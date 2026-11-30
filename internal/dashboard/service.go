@@ -1687,10 +1687,11 @@ func (s *Service) GetModelAssignments() (*ModelAssignmentsDTO, error) {
 	return dto, nil
 }
 
-// GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones (ODD-5.4).
-func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, error) {
-	root := s.getRootPath()
-	specsDir := root
+// specsRepoDir resuelve la carpeta del repositorio de especificaciones: la raíz del proyecto o el
+// repositorio de specs declarado en axiom.yaml.
+func (s *Service) specsRepoDir() (root, specsDir string) {
+	root = s.getRootPath()
+	specsDir = root
 	if cfg, err := workspace.LoadConfig(filepath.Join(root, "axiom.yaml")); err == nil && cfg.Workspace.SpecsRepository != "" {
 		if filepath.IsAbs(cfg.Workspace.SpecsRepository) {
 			specsDir = cfg.Workspace.SpecsRepository
@@ -1698,6 +1699,14 @@ func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, 
 			specsDir = filepath.Join(root, cfg.Workspace.SpecsRepository)
 		}
 	}
+	return root, specsDir
+}
+
+// GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones
+// (ODD-5.4). No toca la red: compara con la referencia remota tal como quedó en el último fetch y
+// dice cuándo fue (last_fetch). El fetch lo hace FetchSpecsRemote, bajo demanda.
+func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, error) {
+	root, specsDir := s.specsRepoDir()
 
 	result := &SpecsSyncStatusDTO{
 		Path:        specsDir,
@@ -1737,16 +1746,12 @@ func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, 
 		return result, nil
 	}
 
-	// 4. Ejecutar git fetch pasivo con timeout corto para no bloquear la UI si no hay conexión
-	fetchCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	cmdFetch := exec.CommandContext(fetchCtx, "git", "fetch", "--quiet")
-	cmdFetch.Dir = specsDir
-	if err := cmdFetch.Run(); err != nil {
-		result.SyncWarning = "No se pudo contactar con el repositorio remoto (posible modo offline o sin red)."
+	// 4. Cuándo se trajo el remoto por última vez (sello compartido o FETCH_HEAD).
+	if last, ok := lastRemoteFetch(specsDir); ok {
+		result.LastFetch = last.UTC().Format(time.RFC3339)
 	}
 
-	// 5. Contar commits por delante / por detrás respecto al tracking upstream (@{u})
+	// 5. Contar commits por delante / por detrás respecto al tracking upstream (@{u}), sin fetch.
 	cmdCount := exec.CommandContext(ctx, "git", "rev-list", "--left-right", "--count", "HEAD...@{u}")
 	cmdCount.Dir = specsDir
 	if out, err := cmdCount.Output(); err == nil {

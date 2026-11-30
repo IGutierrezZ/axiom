@@ -152,6 +152,7 @@ dialog :focus-visible { outline-offset: 1px; }
   border: 1px solid var(--border); font-size: 12px; color: var(--text-2);
 }
 .sync-box .grow { flex: 1; min-width: 0; }
+.sync-box .is-warn { color: var(--warn); }
 .restart-block { display: flex; flex-direction: column; gap: 6px; }
 .restart-block .btn { justify-content: center; }
 .restart-version { font-size: 11px; color: var(--text-3); padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

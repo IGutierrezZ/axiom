@@ -7,6 +7,7 @@ import { isArchived } from './core/increment.js';
 import { doctorSummary, sourceData, refreshOverview, POLLED_SOURCES } from './core/overview.js';
 import { hrefFor } from './core/router.js';
 import { state, on } from './core/state.js';
+import { isAutoCheckEnabled, setAutoCheckEnabled, describeRemoteCheck } from './core/remotecheck.js';
 
 const ROUTE_LABELS = {
   inicio: 'Inicio',
@@ -105,6 +106,78 @@ export function checkSpecsSync() {
   return refreshOverview(['sync']);
 }
 
+// ---- Comprobación del remoto de specs ---------------------------------------
+// El sondeo de 60 s ya no consulta el remoto: el panel lo comprueba al cargarse y al volver a
+// primer plano (POST sin force; el servidor lo limita a una vez cada 5 minutos), y a demanda con
+// «Comprobar ahora» (force). La preferencia «Auto» vive en localStorage.
+
+function localStore() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+let remoteChecking = false;
+let remoteFetchError = '';
+
+export function renderRemoteCheck() {
+  const row = $('#specs-check');
+  if (!row) return;
+  const status = sourceData('sync');
+  if (!status || !status.is_git_repo || !status.remote) {
+    row.hidden = true;
+    return;
+  }
+  row.hidden = false;
+  const view = describeRemoteCheck(status, remoteFetchError);
+  const text = $('#specs-check-text');
+  text.textContent = `Specs: ${view.text}`;
+  text.classList.toggle('is-warn', view.tone === 'warn');
+  const auto = $('#specs-auto-check');
+  if (auto) auto.checked = isAutoCheckEnabled(localStore());
+}
+
+// checkRemote pide al servidor que compare con el remoto. Sin force es la comprobación
+// automática: se omite con la pestaña oculta o con la preferencia desactivada.
+export async function checkRemote({ force = false } = {}) {
+  if (remoteChecking) return;
+  if (!force && (document.hidden || !isAutoCheckEnabled(localStore()))) return;
+  remoteChecking = true;
+  const btn = $('#btn-specs-check');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/workspace/specs/fetch', { method: 'POST', body: { force } });
+    remoteFetchError = (res && res.fetch_error) || '';
+  } catch (err) {
+    remoteFetchError = err.message || 'error';
+  } finally {
+    remoteChecking = false;
+    if (btn) btn.disabled = false;
+  }
+  await refreshOverview(['sync']);
+  renderRemoteCheck();
+}
+
+function initRemoteCheck() {
+  on('overview', renderRemoteCheck);
+  const btn = $('#btn-specs-check');
+  if (btn) btn.addEventListener('click', () => checkRemote({ force: true }));
+  const auto = $('#specs-auto-check');
+  if (auto) {
+    auto.addEventListener('change', () => {
+      setAutoCheckEnabled(localStore(), auto.checked);
+      if (auto.checked) checkRemote();
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkRemote();
+  });
+  window.addEventListener('focus', () => checkRemote());
+  checkRemote();
+}
+
 let reloadWorkspaceFn = async () => {};
 
 // pullSpecs hace pull del repositorio de specs y refresca el estado. Lo usan el
@@ -188,6 +261,7 @@ export function renderProjectBlock() {
 export function initShell({ onRefresh, reloadWorkspace }) {
   initMenu();
   initSpecsPull(reloadWorkspace);
+  initRemoteCheck();
   on('workspace', renderProjectBlock);
   on('overview', renderSyncBanner);
   on('overview', renderNavBadges);
@@ -204,10 +278,11 @@ export function initShell({ onRefresh, reloadWorkspace }) {
     }
   });
 
-  // Sondeo cada 60 s (solo con la pestaña visible): sincronización remota de specs
-  // e insignias. No se repite al cambiar de ruta.
+  // Sondeo cada 60 s (solo con la pestaña visible): insignias; no toca el remoto. No se repite al cambiar de ruta.
   setInterval(() => {
-    if (!document.hidden) refreshOverview(POLLED_SOURCES);
+    if (document.hidden) return;
+    refreshOverview(POLLED_SOURCES);
+    renderRemoteCheck(); // actualiza el «hace N min»
   }, 60000);
 }
 

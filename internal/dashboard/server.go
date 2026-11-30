@@ -116,6 +116,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/integrations/start", s.handleWorkItemStart)
 	s.mux.HandleFunc("/api/integrations/start/discard", s.handleWorkItemDiscard)
 	s.mux.HandleFunc("/api/workspace/specs/sync-status", s.handleSpecsSyncStatus)
+	s.mux.HandleFunc("/api/workspace/specs/fetch", s.handleSpecsFetch)
 	s.mux.HandleFunc("/api/workspace/specs/pull", s.handleSpecsPull)
 	s.mux.HandleFunc("/api/increments", s.handleIncrements)
 	s.mux.HandleFunc("/api/increments/verify", s.handleIncrementVerify)
@@ -558,6 +559,28 @@ func (s *Server) handleSpecsSyncStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dto, err := s.service.GetSpecsSyncStatus(r.Context())
+	if err != nil {
+		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	s.respondJSON(w, http.StatusOK, dto)
+}
+
+// handleSpecsFetch trae el remoto del repositorio de specs si el último fetch tiene más de
+// 5 minutos o el cuerpo pide {"force": true}. Responde 200 con el estado aunque el fetch falle:
+// el fallo viaja en fetch_error, nunca como error HTTP.
+func (s *Server) handleSpecsFetch(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Force bool `json:"force"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body)
+	}
+	dto, err := s.service.FetchSpecsRemote(r.Context(), body.Force)
 	if err != nil {
 		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return

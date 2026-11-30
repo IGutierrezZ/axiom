@@ -97,11 +97,30 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - `go test ./internal/app -run 'Sync|RunArgs'` correcto.
 
   **Comprobación del padre:** repetido `go test ./internal/dashboard -run PostUpdateSync`, correcto. Ya no queda ningún `os.Chdir` de producción en `internal/`. El único que sigue es el directorio neutro de `runUI`, en `cmd/axiom/main.go`, que es legítimo.
-- [ ] T5 · F0-5, comprobación del remoto:
+- [x] T5 · F0-5, comprobación del remoto:
   - el `GET sync-status` deja de hacer `fetch`;
   - un `POST` hace el `fetch` con el intervalo de 5 min, un único `fetch` compartido y sin interacción;
   - en la interfaz: disparadores al cargar y al activar la ventana, botón «Comprobar ahora» y ajuste para desactivarlo;
   - `axiom ui` dispara la comprobación.
+
+  **Ruta:** delegada (escritor acotado, sonnet), por la misma razón de contexto que T4.
+  **Diseño:**
+  - `POST /api/workspace/specs/fetch` con `{"force": bool}`, en `specs_fetch.go`.
+  - El `fetch` se hace una sola vez a la vez por repositorio (mutex y mapa por git common dir), con 10 s de límite y con `GIT_TERMINAL_PROMPT=0` y `GCM_INTERACTIVE=never`.
+  - Usa el sello del autofetch a través de `engine.ReadAutofetchStamp`, `engine.WriteAutofetchStamp` y `engine.AutofetchInterval`, recién exportados.
+  - El `GET` añade `last_fetch`, `fetched` y `fetch_error`, sin cambiar los campos que ya tenía.
+  - En la interfaz, `core/remotecheck.js` y la fila `#specs-check` (texto, casilla «Auto» y botón «Comprobar ahora»). `sync` sale del sondeo de 60 s.
+  - `axiom ui` no necesita cambios: abrir o enfocar la ventana dispara la comprobación.
+
+  **Desviación:** la preferencia «Auto» se guarda en `localStorage` (`axiom.autoRemoteCheck`), por navegador y no en `axiom.yaml`, para no tocar `internal/settings` ni su esquema. El servidor no la comprueba.
+  **Evidencia del escritor:**
+  - `gofmt` y `go vet` limpios;
+  - `go test ./internal/dashboard -run 'SpecsFetch|SpecsSync|RemoteCheck|Sync|Overview|Assets|Settings|…'` correcto;
+  - `go test ./internal/branch/engine -run Autofetch` correcto;
+  - `node --check` de los tres JS tocados.
+
+  **Comprobación del padre:** repetido `go test ./internal/dashboard -run 'SpecsFetch|RemoteCheck'`, correcto.
+  **Pendiente:** probarlo en el navegador y contra un remoto real.
 - [ ] T6 · F0-6, manifiesto de herramientas:
   - Engram: versión y SHA-256 por plataforma;
   - CodeGraph: versión e `integrity`, con `npm pack` y verificación de la huella; comprobar si necesita los scripts de instalación;
@@ -119,4 +138,4 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
 ## Siguiente paso
 
-T5.
+T6.

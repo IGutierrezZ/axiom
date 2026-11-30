@@ -60,6 +60,7 @@ var excludedRoutes = map[string]string{
 	"/api/fs/directories":                 "exploración de directorios del sistema de ficheros",
 	"/api/fs/native-picker":               "selector nativo de carpetas del sistema",
 	"/api/workspace/specs/sync-status":    "estado de git del repositorio de specs; no lee integraciones",
+	"/api/workspace/specs/fetch":          "mutación (POST): git fetch del repositorio de specs, a lo sumo cada 5 minutos",
 	"/api/workspace/specs/pull":           "mutación (POST): git pull del repositorio de specs",
 	"/api/increments/verify":              "mutación (POST): lanza la verificación",
 	"/api/increments/marks":               "mutación (POST): añade una marca de ejecución a pruebas-estado.yaml",
