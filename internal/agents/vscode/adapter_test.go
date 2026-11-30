@@ -3,6 +3,7 @@ package vscode
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -10,32 +11,96 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 )
 
-func TestDetectRequiresVSCodeAndCopilotExtension(t *testing.T) {
-	home := t.TempDir()
-	a := NewAdapter()
-	a.lookPath = func(string) (string, error) { return filepath.Join(home, "bin", "code"), nil }
-
-	if err := os.MkdirAll(filepath.Join(home, ".copilot", "skills"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	installed, _, _, _, err := a.Detect(context.Background(), home)
-	if err != nil || installed {
-		t.Fatalf("Detect() with skills only = %v, %v; want false, nil", installed, err)
-	}
-
-	if err := os.MkdirAll(filepath.Join(home, ".vscode", "extensions", "github.copilot-1.2.3"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	installed, _, _, evidence, err := a.Detect(context.Background(), home)
-	if err != nil || !installed || !evidence {
-		t.Fatalf("Detect() with Copilot extension = %v, %v, %v; want true, true, nil", installed, evidence, err)
+// onPath devuelve un lookPath que solo encuentra los lanzadores indicados.
+func onPath(home string, found ...string) func(string) (string, error) {
+	return func(name string) (string, error) {
+		for _, f := range found {
+			if f == name {
+				return filepath.Join(home, "bin", name), nil
+			}
+		}
+		return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
 	}
 }
 
+// Copilot viene integrado en VS Code: con su lanzador en el PATH basta, sin la extensión
+// github.copilot (en el equipo del usuario ~/.vscode/extensions solo tenía extensions.json).
+func TestDetectFindsVSCodeLauncherWithoutCopilotExtension(t *testing.T) {
+	for _, launcher := range []string{"code", "code-insiders"} {
+		home := t.TempDir()
+		a := NewAdapter()
+		a.lookPath = onPath(home, launcher)
+		installed, binaryPath, _, evidence, err := a.Detect(context.Background(), home)
+		if err != nil || !installed || !evidence || binaryPath != filepath.Join(home, "bin", launcher) {
+			t.Fatalf("Detect() con %s en el PATH = %v, %q, %v, %v; want true, ruta, true, nil", launcher, installed, binaryPath, evidence, err)
+		}
+	}
+}
+
+// Sin lanzador en el PATH, la instalación por defecto de VS Code también cuenta.
+func TestDetectFindsTheDefaultInstallWithoutLauncher(t *testing.T) {
+	cases := map[string][]string{
+		"windows": {"AppData", "Local", "Programs", "Microsoft VS Code", "Code.exe"},
+		"darwin":  {"Applications", "Visual Studio Code.app"},
+	}
+	for goos, rel := range cases {
+		home := t.TempDir()
+		a := NewAdapter()
+		a.lookPath = onPath(home)
+		a.goos = goos
+		a.getenv = func(string) string { return "" }
+		if installed, _, _, _, err := a.Detect(context.Background(), home); err != nil || installed {
+			t.Fatalf("%s: Detect() sin VS Code = %v, %v; want false, nil", goos, installed, err)
+		}
+		path := filepath.Join(append([]string{home}, rel...)...)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		installed, binaryPath, _, evidence, err := a.Detect(context.Background(), home)
+		if err != nil || !installed || !evidence || binaryPath != path {
+			t.Fatalf("%s: Detect() con %s = %v, %q, %v, %v; want true, la ruta, true, nil", goos, path, installed, binaryPath, evidence, err)
+		}
+	}
+}
+
+// Con un HOME que no es el real (pruebas, instalaciones aisladas) no se miran las rutas del
+// sistema ni las variables de entorno: lo que haya instalado en el equipo no se cuela.
+func TestDetectIgnoresSystemPathsOutsideTheRealHome(t *testing.T) {
+	home, programFiles := t.TempDir(), t.TempDir()
+	exe := filepath.Join(programFiles, "Microsoft VS Code", "Code.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := NewAdapter()
+	a.lookPath = onPath(home)
+	a.goos = "windows"
+	a.getenv = func(key string) string {
+		if key == "ProgramFiles" || key == "LOCALAPPDATA" {
+			return programFiles
+		}
+		return ""
+	}
+	if installed, _, _, _, err := a.Detect(context.Background(), home); err != nil || installed {
+		t.Fatalf("Detect() con VS Code solo en el ProgramFiles del entorno = %v, %v; want false, nil", installed, err)
+	}
+}
+
+// Ni la configuración que dejó Axiom ni ~/.copilot (que también crea Copilot CLI) dicen que
+// VS Code esté instalado.
 func TestDetectIgnoresStaleManagedConfiguration(t *testing.T) {
 	home := t.TempDir()
 	a := NewAdapter()
-	a.lookPath = func(string) (string, error) { return filepath.Join(home, "bin", "code"), nil }
+	a.lookPath = onPath(home)
+	a.goos = "linux"
+	if err := os.MkdirAll(filepath.Join(home, ".copilot", "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	for _, path := range []string{a.SystemPromptFile(home), a.MCPConfigPath(home, "codegraph")} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)

@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-11-27 21:58:58 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 645 | **Total Escenarios BDD:** 3224
+> **Última Sincronización:** 2026-11-30 09:13:41 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 645 | **Total Escenarios BDD:** 3227
 
 ---
 
@@ -28,7 +28,7 @@
 | `integration-plugins` | Especificación de integration-plugins | 34 | 194 | [Ver Spec](specs/integration-plugins/spec.md) |
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
-| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 45 | 232 | [Ver Spec](specs/local-web-dashboard/spec.md) |
+| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 45 | 235 | [Ver Spec](specs/local-web-dashboard/spec.md) |
 | `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 57 | [Ver Spec](specs/multi-project-hub/spec.md) |
 | `multi-role-fan-out` | Especificación Viva: Despliegue Multi-Rol y Barrera de Sincronización en SDD | 8 | 13 | [Ver Spec](specs/multi-role-fan-out/spec.md) |
 | `odd-cli-commands` | Especificación de Requerimientos: Comandos CLI para ODD (INC-19) | 4 | 0 | [Ver Spec](specs/odd-cli-commands/spec.md) |
@@ -1633,7 +1633,10 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
   - *Escenario BDD:* Instalar un agente lo registra sin pisar los demás
   - *Escenario BDD:* Un agente sin modo workspace se rechaza antes de escribir
   - *Escenario BDD:* Sin proyecto activo no se instala
-  - *Escenario BDD:* La interfaz no ofrece el botón a un agente sin modo workspace
+  - *Escenario BDD:* La interfaz omite los agentes que no se pueden usar en el proyecto
+  - *Escenario BDD:* Un agente ya instalado se sigue mostrando
+  - *Escenario BDD:* Detectar de nuevo vuelve a consultar los agentes
+  - *Escenario BDD:* El fallo de OpenCode conserva la causa
 - **[RF-WEB-15]** Endpoint de Solo Lectura que Sirve Únicamente `resumen-spec.html` y `resumen-design.html`
   - *Escenario BDD:* Sirve `resumen-spec.html` con las cabeceras de seguridad
   - *Escenario BDD:* Sirve `resumen-design.html`

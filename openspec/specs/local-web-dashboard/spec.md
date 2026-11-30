@@ -384,9 +384,9 @@ El servidor DEBE responder a `GET /api/agents` con la lista de agentes del catá
 
 ### Requirement: Instalar un Agente en el Proyecto Activo desde el Dashboard (RF-WEB-14)
 
-El servidor DEBE exponer `POST /api/agents/install` con un cuerpo `{"agent": "<id>"}` que instala ese único agente en el proyecto activo con el mismo núcleo que `axiom install --scope workspace --agent <id>`, sin depender del directorio actual del proceso. La instalación DEBE añadir el agente a `installed_agents` del estado del proyecto sin quitar los ya registrados. Antes de escribir nada, el servidor DEBE rechazar con `400` y el motivo un agente vacío, desconocido, no seleccionable o sin modo workspace, y con `409` una petición cuya raíz activa no es un proyecto de Axiom (sin marcador de workspace en ella). Un fallo de la instalación DEBE responder `500` con `success: false` y el error. Las instalaciones concurrentes DEBEN ejecutarse de una en una.
+El servidor DEBE exponer `POST /api/agents/install` con un cuerpo `{"agent": "<id>"}` que instala ese único agente en el proyecto activo con el mismo núcleo que `axiom install --scope workspace --agent <id>`, sin depender del directorio actual del proceso. La instalación DEBE añadir el agente a `installed_agents` del estado del proyecto sin quitar los ya registrados. Antes de escribir nada, el servidor DEBE rechazar con `400` y el motivo un agente vacío, desconocido, no seleccionable o sin modo workspace, y con `409` una petición cuya raíz activa no es un proyecto de Axiom (sin marcador de workspace en ella). Un fallo de la instalación DEBE responder `500` con `success: false` y el error, que DEBE conservar la causa real (la orden que falló y por qué) en lugar de un mensaje genérico. Las instalaciones concurrentes DEBEN ejecutarse de una en una.
 
-La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con las tres marcas de cada agente y un botón «Instalar» solo en los agentes admitidos, con modo workspace y no instalados; los que no admiten el ámbito workspace DEBEN mostrar el motivo en lugar del botón. Antes de llamar a la API, la interfaz DEBE pedir confirmación explicando que la instalación escribe en el repositorio y, según el agente, en la carpeta de usuario. Tras instalar, la interfaz DEBE refrescar la lista y el diagnóstico del Doctor.
+La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por agente, detectado en el equipo e instalado en el proyecto, y un botón «Instalar» en los que no están instalados. La lista DEBE omitir los agentes que Axiom no admite y los que no admiten el ámbito workspace, salvo que ya figuren instalados en el proyecto. El bloque DEBE ofrecer «Detectar de nuevo», que vuelve a consultar `GET /api/agents` y repinta solo ese bloque. Antes de llamar a la API de instalación, la interfaz DEBE pedir confirmación explicando que la instalación escribe en el repositorio y, según el agente, en la carpeta de usuario. Tras instalar, la interfaz DEBE refrescar la lista y el diagnóstico del Doctor.
 
 #### Scenario: Instalar un agente lo registra sin pisar los demás
 
@@ -408,11 +408,31 @@ La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con las tres marcas de
 - **CUANDO** se envía `POST /api/agents/install` con un agente válido
 - **ENTONCES** la respuesta es `409` y no se ejecuta ninguna instalación
 
-#### Scenario: La interfaz no ofrece el botón a un agente sin modo workspace
+#### Scenario: La interfaz omite los agentes que no se pueden usar en el proyecto
 
-- **DADO** la pantalla Ecosistema con la lista de agentes cargada
-- **CUANDO** se pinta la fila de un agente con `workspace` falso
-- **ENTONCES** la fila muestra el motivo y no tiene botón «Instalar»
+- **DADO** la pantalla Ecosistema con la lista de agentes cargada, donde `qwen-code` no es admitido y `github-copilot-cli` no tiene modo workspace, y ninguno de los dos está instalado en el proyecto
+- **CUANDO** se pinta el bloque «Agentes»
+- **ENTONCES** ni `qwen-code` ni `github-copilot-cli` figuran en la tabla
+- **Y** la tabla no tiene columna «Admitido»
+
+#### Scenario: Un agente ya instalado se sigue mostrando
+
+- **DADO** un proyecto cuyo estado registra un agente que ya no admite el ámbito workspace
+- **CUANDO** se pinta el bloque «Agentes»
+- **ENTONCES** ese agente figura en la tabla como instalado
+
+#### Scenario: Detectar de nuevo vuelve a consultar los agentes
+
+- **DADO** la pantalla Ecosistema abierta y un agente instalado en el equipo después de cargarla
+- **CUANDO** se pulsa «Detectar de nuevo»
+- **ENTONCES** la interfaz vuelve a pedir `GET /api/agents` y repinta el bloque «Agentes» con la detección actual
+
+#### Scenario: El fallo de OpenCode conserva la causa
+
+- **DADO** un equipo donde `opencode --version` no se puede ejecutar
+- **CUANDO** se instala OpenCode en el proyecto desde el dashboard
+- **ENTONCES** la respuesta es `500` con `success: false`
+- **Y** el error nombra la orden `opencode --version` y la causa del fallo
 
 ### Requirement: Endpoint de Solo Lectura que Sirve Únicamente `resumen-spec.html` y `resumen-design.html` (RF-WEB-15)
 

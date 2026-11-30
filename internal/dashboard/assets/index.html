@@ -396,8 +396,11 @@
 
             <section class="card card-flush eco-wide" aria-labelledby="eco-agents-h">
               <div class="card-head">
-                <h2 class="card-title-h" id="eco-agents-h">Agentes</h2>
-                <span class="kn-count" id="eco-agents-count"></span>
+                <div class="kn-title-row">
+                  <h2 class="card-title-h" id="eco-agents-h">Agentes</h2>
+                  <span class="kn-count" id="eco-agents-count"></span>
+                </div>
+                <button type="button" id="btn-eco-agents-detect" class="btn btn-sm btn-ghost" data-eco-lock title="Vuelve a buscar los agentes en este equipo, por ejemplo tras instalar uno nuevo."><i data-icon="refresh" data-size="14"></i>Detectar de nuevo</button>
               </div>
               <div id="eco-agents-body" class="eco-table-box">
                 <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Consultando los agentes del proyecto…</span></div>
