@@ -396,7 +396,14 @@ La instalación equivale a `axiom install --scope workspace --agent <id>` en la 
 
 #### Modelo por fase desde el dashboard
 
-En **Ecosistema → Modelos** hay una tabla editable por cada adaptador instalado en el proyecto abierto, con una fila por fase SDD (y por agente de Judgment Day) y dos columnas: modelo y esfuerzo. Admiten asignación por fase:
+En **Ecosistema → Modelos** hay una tabla editable por cada adaptador instalado en el proyecto abierto, con una fila por fase SDD (y por agente de Judgment Day) y dos columnas: modelo y esfuerzo. Las filas se agrupan por etapa, en el orden de siempre dentro de cada grupo:
+
+- **Planificación**: de `sdd-init` a `sdd-tasks`.
+- **Implementación**: `sdd-apply`, `sdd-verify` y `sdd-archive`.
+- **Revisión**: los agentes de Judgment Day.
+- **Otros**: `sdd-onboard` y `default`.
+
+Admiten asignación por fase:
 
 - **OpenCode**: proveedor y modelo, elegidos del catálogo de OpenCode (texto libre si el catálogo no está disponible).
 - **Claude Code**: alias de modelo y esfuerzo, restringido a los valores válidos de ese modelo.

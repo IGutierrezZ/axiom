@@ -104,11 +104,16 @@ La suite entera la pasa la CI.
   - Prueba nueva `TestEcosystemTabsAndResultsInPlace`. Comprueba cinco pestañas con su ruta y su panel, la franja de salud fuera de los paneles, `enterEcosystem` sin llamadas a la API, cada resultado en su caja o fila, y Fijar/Soltar con origen. Ejecuta el router en Node: normaliza `#/ecosistema/estado`, una pestaña desconocida y una ruta con un tramo de más.
   - `TestEcosystemLogicRuntime` amplía sus casos con `failureParts`, `backupSourceLabel` y las etiquetas de fijar y soltar.
   - Sin probar en el navegador: arrancar `axiom ui` exige compilar un binario, y Cortex lo borra.
-- [ ] T3 · Modelos por etapa. Incluye:
+- [x] T3 · Modelos por etapa. Incluye:
   - `phaseGroups` en `core/phasemodels.js`;
   - un `<tbody>` por grupo en `ecosystem-models.js`;
   - casos en el arnés de Node y `docs/usage.md`.
   Ruta: inline. `Cubre: (prov:UIP:1)`.
+  Evidencia:
+  - `node --check` ok en `core/phasemodels.js` y `screens/ecosystem-models.js`.
+  - `go test ./internal/dashboard/ -run 'PhaseModels|Ecosystem'` ok.
+  - Prueba nueva `TestPhaseModelsGroupsByStageRuntime`, ejecutada en Node: comprueba las cuatro etapas, el orden dentro de cada grupo, que no aparecen los grupos vacíos y que una fase desconocida cae en Otros.
+  - `TestPhaseModelsUIWiring` exige un `<tbody>` por etapa con su cabecera `colgroup`, y que solo se lean las filas `tr[data-phase]`.
 - [ ] T4 · Reinicio destacado solo cuando hace falta. Incluye:
   - `restartButtonView` en `core/ecosystem.js` y su aplicación en `update.js` cuando cambia la versión;
   - el HTML inicial discreto;

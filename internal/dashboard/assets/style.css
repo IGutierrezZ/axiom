@@ -1025,6 +1025,8 @@ h5.md-h, h6.md-h { font-size: 13px; }
    cabeceras de columna, para que la tabla quepa en su caja con ventanas de unos 1024 px. */
 .eco-agents th[scope="row"] { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); background: transparent; white-space: normal; }
 .eco-models-table select, .eco-models-table input[type="text"] { width: 100%; min-width: 12rem; }
+/* Cabecera de etapa (Planificación, Implementación, Revisión, Otros) dentro de la tabla de modelos. */
+.eco-models-group th { padding-top: 14px; color: var(--text-2); }
 
 .eco-backups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .eco-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 20px; border-top: 1px solid var(--border); }
