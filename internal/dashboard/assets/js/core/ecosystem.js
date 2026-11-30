@@ -190,7 +190,29 @@ export function visibleAgents(list) {
 
 // ---- Última operación ------------------------------------------------------------------
 
-export const OPERATION_LABEL = { sync: 'sync', upgrade: 'upgrade → sync', backup: 'respaldo', restore: 'restauración', install: 'install' };
+export const OPERATION_LABEL = {
+  sync: 'sync', upgrade: 'upgrade → sync', backup: 'respaldo', restore: 'restauración', install: 'install',
+  pin: 'fijar respaldo', unpin: 'soltar respaldo'
+};
+
+// failureParts separa el resultado de una acción fallida en la causa (su primera línea no
+// vacía), que se ve en la fila que la lanzó, y el detalle completo, que solo se ofrece cuando
+// hay más de una línea.
+export function failureParts(text) {
+  const full = String(text ?? '').trim();
+  const lines = full.split('\n').map(line => line.trim()).filter(Boolean);
+  return { summary: lines[0] || '', detail: lines.length > 1 ? full : '' };
+}
+
+// backupSourceLabel nombra la operación que creó un respaldo; los manifiestos antiguos no la
+// guardan y devuelven ''.
+const BACKUP_SOURCE_LABEL = {
+  manual: 'Manual', install: 'Antes de install', sync: 'Antes de sync', upgrade: 'Antes de upgrade', uninstall: 'Antes de uninstall'
+};
+
+export function backupSourceLabel(source) {
+  return BACKUP_SOURCE_LABEL[source] || '';
+}
 
 // operationOutcome decide el estado visible de una operación terminada. Un upgrade que
 // dejó el binario reemplazado acabó bien, pero queda pendiente reiniciar axiom. Uno cuya

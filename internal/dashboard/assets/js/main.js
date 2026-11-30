@@ -16,7 +16,7 @@ import { initShell, setActiveNav, renderBreadcrumb, routeLabel, closeMenu } from
 import { initDetail, enterDetail, refreshDetail } from './screens/detalle.js';
 import { initSettings, loadSettings } from './screens/ajustes.js';
 import { initIntegrations, loadIntegrations } from './screens/integraciones.js';
-import { initEcosystem, loadEcosystem } from './screens/ecosystem.js';
+import { enterEcosystem, initEcosystem, loadEcosystem } from './screens/ecosystem.js';
 import { initIncrements, loadIncrements, renderIncrements } from './screens/incrementos.js';
 import { initInicio, renderInicio } from './screens/inicio.js';
 import { enterSpecs, initLivingDocs, loadLivingDocs } from './screens/livingdoc.js';
@@ -82,6 +82,9 @@ function showView(route, { initial }) {
   if (route.name === 'incremento') enterDetail(route);
   // El visor de specs vivas es una ruta (#/specs/<dominio>): también con atrás y adelante.
   if (route.name === 'specs') enterSpecs(route);
+  // Las pestañas de Ecosistema son rutas (#/ecosistema/<pestaña>): cambiar de pestaña no
+  // recarga datos ni mueve el foco al título.
+  if (route.name === 'ecosistema') enterEcosystem(route);
 
   // Tras navegar (no en la carga inicial) el foco pasa al título de la vista,
   // para que los lectores de pantalla anuncien el cambio. Cambiar de dominio dentro de

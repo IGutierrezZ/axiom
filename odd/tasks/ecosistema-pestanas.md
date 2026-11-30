@@ -88,7 +88,7 @@ La suite entera la pasa la CI.
   - `go test ./internal/backup/ ./internal/app/` ok. Pruebas nuevas en `pin_test.go`: fijar y soltar por el identificador del manifiesto, rechazo de identificadores desconocidos o con `..` sin reescribir nada, y respaldo manual fijado que sobrevive a `Prune`.
   - `go test ./internal/dashboard/ -run 'Security|Origin|Route|Canary|Guard|Mutating|Backup|EcosystemEndpoints|Local'` ok. Pruebas nuevas: `TestCreateBackupIsManualAndPinned` y `TestEcosystemBackupPinEndpoint` (400, 404, 405, fijar y soltar).
   - La ruta nueva queda clasificada en el canario de secretos como mutación.
-- [ ] T2 · Ecosistema por pestañas, con resultados en su sitio. Incluye:
+- [x] T2 · Ecosistema por pestañas, con resultados en su sitio. Incluye:
   - las pestañas en el router (`ECOSYSTEM_TABS`, `#/ecosistema/<pestaña>`) y en `main.js` (`enterEcosystem`);
   - en el HTML, la franja de salud, las pestañas y cinco paneles, con «Crear respaldo» en la tarjeta Respaldos;
   - el sitio de informe en `runOperation`;
@@ -97,6 +97,13 @@ La suite entera la pasa la CI.
   - la marca de avisos en la pestaña Diagnóstico;
   - las pruebas de assets y `docs/usage.md`.
   Ruta: inline. La unidad es grande, pero no hay paralelismo y el contexto lo permite. `Cubre: (prov:UIP:1)`, `RF-UIP-03`.
+  Evidencia:
+  - `node --check` ok en `screens/ecosystem.js`, `core/ecosystem.js`, `core/router.js` y `main.js` (como `.mjs`).
+  - `gofmt` limpio y `go vet ./internal/dashboard/` limpio.
+  - `go test ./internal/dashboard/ -run 'Ecosystem|Restore|Platform|Settings|Branch|Knowledge|Update|MainCheck|Agents|PhaseModels|Integrations'` ok.
+  - Prueba nueva `TestEcosystemTabsAndResultsInPlace`. Comprueba cinco pestañas con su ruta y su panel, la franja de salud fuera de los paneles, `enterEcosystem` sin llamadas a la API, cada resultado en su caja o fila, y Fijar/Soltar con origen. Ejecuta el router en Node: normaliza `#/ecosistema/estado`, una pestaña desconocida y una ruta con un tramo de más.
+  - `TestEcosystemLogicRuntime` amplía sus casos con `failureParts`, `backupSourceLabel` y las etiquetas de fijar y soltar.
+  - Sin probar en el navegador: arrancar `axiom ui` exige compilar un binario, y Cortex lo borra.
 - [ ] T3 · Modelos por etapa. Incluye:
   - `phaseGroups` en `core/phasemodels.js`;
   - un `<tbody>` por grupo en `ecosystem-models.js`;

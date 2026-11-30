@@ -6,11 +6,13 @@
 //   #/specs
 //   #/specs/<dominio>                        (visor de la especificación viva)
 //   #/skills   #/ecosistema   #/integraciones   #/ajustes
+//   #/ecosistema/{agentes,modelos,respaldos,diagnostico}   (#/ecosistema es la pestaña Estado)
 // Por defecto #/inicio. Atrás y adelante funcionan porque cada ruta es una
 // entrada del historial (location.hash).
 
 export const SIMPLE_ROUTES = ['inicio', 'incrementos', 'specs', 'skills', 'ecosistema', 'integraciones', 'ajustes'];
 export const INCREMENT_TABS = ['artefactos', 'roles', 'handoff', 'explicacion', 'pruebas', 'integraciones'];
+export const ECOSYSTEM_TABS = ['estado', 'agentes', 'modelos', 'respaldos', 'diagnostico'];
 
 // parseHash convierte un hash en una ruta {name, change, tab} o {name:'specs', domain}.
 // name es una de SIMPLE_ROUTES o 'incremento' (detalle). Lo desconocido cae en inicio.
@@ -40,6 +42,12 @@ export function parseHash(hash) {
     }
     return { name: 'specs', domain, canonical: parts.length === 2 };
   }
+  if (head === 'ecosistema') {
+    // #/ecosistema es Estado; #/ecosistema/estado y una pestaña desconocida se normalizan.
+    const tab = ECOSYSTEM_TABS.includes(parts[1]) ? parts[1] : 'estado';
+    const canonical = parts.length === 1 || (parts.length === 2 && tab !== 'estado' && tab === parts[1]);
+    return { name: 'ecosistema', tab, canonical };
+  }
   if (SIMPLE_ROUTES.includes(head)) {
     return { name: head, canonical: parts.length === 1 };
   }
@@ -53,6 +61,7 @@ export function hrefFor(name, params = {}) {
     return params.tab && params.tab !== 'artefactos' ? `${base}/${params.tab}` : base;
   }
   if (name === 'specs' && params.domain) return `#/specs/${encodeURIComponent(params.domain)}`;
+  if (name === 'ecosistema' && ECOSYSTEM_TABS.includes(params.tab) && params.tab !== 'estado') return `#/ecosistema/${params.tab}`;
   return `#/${name}`;
 }
 

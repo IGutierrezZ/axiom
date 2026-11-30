@@ -324,6 +324,16 @@
 
           <div id="eco-health"></div>
 
+          <nav class="tabs eco-tabs" aria-label="Secciones de Ecosistema" id="eco-tabs">
+            <a class="tab-link" href="#/ecosistema" data-eco-tab="estado" aria-current="page">Estado</a>
+            <a class="tab-link" href="#/ecosistema/agentes" data-eco-tab="agentes">Agentes</a>
+            <a class="tab-link" href="#/ecosistema/modelos" data-eco-tab="modelos">Modelos</a>
+            <a class="tab-link" href="#/ecosistema/respaldos" data-eco-tab="respaldos">Respaldos</a>
+            <a class="tab-link" href="#/ecosistema/diagnostico" data-eco-tab="diagnostico">Diagnóstico<span class="tab-pill" id="eco-tab-diag-pill" hidden></span></a>
+          </nav>
+          <p id="eco-announce" class="sr-only" role="status" aria-live="polite"></p>
+
+          <div class="eco-panel" data-eco-panel="estado">
           <section class="card card-flush" aria-labelledby="eco-ops-h">
             <div class="card-head"><h2 class="card-title-h" id="eco-ops-h">Operaciones</h2></div>
             <div class="eco-ops">
@@ -350,51 +360,26 @@
                   <span id="eco-main-status" class="eco-op-desc" role="status" aria-live="polite"></span>
                 </div>
               </div>
-              <div class="eco-op">
-                <h3 class="eco-op-title">Crear respaldo</h3>
-                <p class="eco-op-desc">Guarda un snapshot de la configuración en <code>~/.axiom/backups</code> antes de hacer cambios grandes.</p>
-                <button type="button" id="btn-eco-create-backup" class="btn" data-eco-lock><i data-icon="archive"></i>Crear respaldo</button>
-              </div>
             </div>
-            <p id="eco-announce" class="sr-only" role="status" aria-live="polite"></p>
             <details id="eco-last" class="eco-last" hidden>
               <summary data-role="summary"></summary>
               <pre class="console-out" data-role="out" tabindex="0" aria-label="Salida de la última operación"></pre>
             </details>
           </section>
 
-          <section class="card card-flush" aria-labelledby="eco-doctor-h">
+          <section class="card card-flush" aria-labelledby="eco-top-h">
             <div class="card-head">
-              <h2 class="card-title-h" id="eco-doctor-h">Axiom Doctor</h2>
-              <span class="kn-count" id="eco-doctor-count"></span>
+              <h2 class="card-title-h" id="eco-top-h">Topología</h2>
+              <span class="badge badge-mono">axiom.yaml</span>
             </div>
-            <div id="eco-doctor-body" class="eco-table-box">
-              <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Cargando el diagnóstico del sistema…</span></div>
+            <div id="eco-topology-body">
+              <div class="eco-pad"><div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Cargando la topología…</span></div></div>
             </div>
           </section>
+          </div>
 
-          <div class="eco-grid">
-            <section class="card card-flush" aria-labelledby="eco-top-h">
-              <div class="card-head">
-                <h2 class="card-title-h" id="eco-top-h">Topología</h2>
-                <span class="badge badge-mono">axiom.yaml</span>
-              </div>
-              <div id="eco-topology-body">
-                <div class="eco-pad"><div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Cargando la topología…</span></div></div>
-              </div>
-            </section>
-
-            <section class="card card-flush" aria-labelledby="eco-backups-h">
-              <div class="card-head">
-                <h2 class="card-title-h" id="eco-backups-h">Respaldos</h2>
-                <span class="kn-count" id="eco-backups-count"></span>
-              </div>
-              <div id="eco-backups-body">
-                <div class="eco-pad"><div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Consultando los respaldos del sistema…</span></div></div>
-              </div>
-            </section>
-
-            <section class="card card-flush eco-wide" aria-labelledby="eco-agents-h">
+          <div class="eco-panel" data-eco-panel="agentes" hidden>
+            <section class="card card-flush" aria-labelledby="eco-agents-h">
               <div class="card-head">
                 <div class="kn-title-row">
                   <h2 class="card-title-h" id="eco-agents-h">Agentes</h2>
@@ -406,14 +391,48 @@
                 <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Consultando los agentes del proyecto…</span></div>
               </div>
             </section>
+          </div>
 
-            <section class="card card-flush eco-wide" aria-labelledby="eco-models-h">
+          <div class="eco-panel" data-eco-panel="modelos" hidden>
+            <section class="card card-flush" aria-labelledby="eco-models-h">
               <div class="card-head">
                 <h2 class="card-title-h" id="eco-models-h">Modelos</h2>
                 <span class="eco-persona">Persona activa: <span class="mono" id="eco-persona">—</span></span>
               </div>
               <div id="eco-models-body" class="eco-table-box">
                 <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Consultando la asignación de modelos…</span></div>
+              </div>
+            </section>
+          </div>
+
+          <div class="eco-panel" data-eco-panel="respaldos" hidden>
+            <section class="card card-flush" aria-labelledby="eco-backups-h">
+              <div class="card-head">
+                <div class="kn-title-row">
+                  <h2 class="card-title-h" id="eco-backups-h">Respaldos</h2>
+                  <span class="kn-count" id="eco-backups-count"></span>
+                </div>
+                <button type="button" id="btn-eco-create-backup" class="btn btn-sm" data-eco-lock title="Guarda un snapshot de la configuración en ~/.axiom/backups antes de hacer cambios grandes."><i data-icon="archive" data-size="14"></i>Crear respaldo</button>
+              </div>
+              <p class="eco-note eco-backups-note">Se conservan los 5 respaldos sin fijar más recientes: cuando install, sync o upgrade crean uno nuevo, se borran los más antiguos. Un respaldo fijado no cuenta y no se borra. Los que creas aquí nacen fijados; suéltalos para que vuelvan a la rotación.</p>
+              <details id="eco-backups-last" class="eco-last" hidden>
+                <summary data-role="summary"></summary>
+                <pre class="console-out" data-role="out" tabindex="0" aria-label="Salida de la última operación de respaldos"></pre>
+              </details>
+              <div id="eco-backups-body">
+                <div class="eco-pad"><div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Consultando los respaldos del sistema…</span></div></div>
+              </div>
+            </section>
+          </div>
+
+          <div class="eco-panel" data-eco-panel="diagnostico" hidden>
+            <section class="card card-flush" aria-labelledby="eco-doctor-h">
+              <div class="card-head">
+                <h2 class="card-title-h" id="eco-doctor-h">Axiom Doctor</h2>
+                <span class="kn-count" id="eco-doctor-count"></span>
+              </div>
+              <div id="eco-doctor-body" class="eco-table-box">
+                <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Cargando el diagnóstico del sistema…</span></div>
               </div>
             </section>
           </div>
