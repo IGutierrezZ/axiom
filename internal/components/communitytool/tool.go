@@ -12,6 +12,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/agents"
 	piagent "github.com/IGutierrezZ/axiom/v3/internal/agents/pi"
 	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 )
@@ -95,7 +96,7 @@ var definitions = []Definition{
 	{
 		ID:          model.CommunityToolCodeGraph,
 		Name:        "CodeGraph",
-		PackageName: "@colbymchenry/codegraph@latest",
+		PackageName: toolpins.CodeGraph.Spec(),
 		CommandName: "codegraph",
 		RepoURL:     "https://github.com/colbymchenry/codegraph",
 		Description: "Code graph indexing and MCP wiring for supported coding agents",
@@ -181,15 +182,15 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 	// ones it does not. When the installed CLI is provably older, drop the
 	// ids and let CodeGraph select targets itself instead of guessing which
 	// of ours it understands. A CLI that is not installed yet is exempt: the
-	// install command below fetches @latest, which meets the contract.
+	// install below fetches the version pinned by Axiom, which meets the contract.
 	droppedBlindTargets := false
 	if before.CLI == AvailabilityAvailable && len(targets) > 0 {
 		if installed, ok := codeGraphInstalledVersion(before.CLIPath); ok && codeGraphVersionLess(installed, codeGraphUpstreamVersion) {
 			targets = nil
 			droppedBlindTargets = true
 			result.ManualActions = append(result.ManualActions, fmt.Sprintf(
-				"CodeGraph %s is older than the %s target contract Axiom is written against, so agent targets were left to CodeGraph's own detection. Run `npm install -g @colbymchenry/codegraph@latest` (or `pnpm add -g @colbymchenry/codegraph@latest`) and rerun Axiom to get explicit target selection.",
-				installed, codeGraphUpstreamVersion))
+				"CodeGraph %s is older than the %s target contract Axiom is written against, so agent targets were left to CodeGraph's own detection. Install the CodeGraph version pinned by this Axiom release (`npm install -g @colbymchenry/codegraph@%s`, or the `pnpm add -g` equivalent) and rerun Axiom to get explicit target selection.",
+				installed, codeGraphUpstreamVersion, codeGraphPin.Version))
 		}
 	}
 	commands := make([][]string, 0, 2)
@@ -205,6 +206,20 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 		if err != nil {
 			return result, err
 		}
+		// El paquete no se instala por nombre: se obtiene la versión fijada por Axiom,
+		// se verifica su integridad y se instala el fichero verificado. Si algo falla,
+		// no se ejecuta ninguna orden de instalación.
+		packageManager := commands[0][0]
+		packageDir, err := os.MkdirTemp("", "axiom-codegraph-*")
+		if err != nil {
+			return result, fmt.Errorf("create temp dir for CodeGraph package: %w", err)
+		}
+		defer os.RemoveAll(packageDir)
+		packagePath, err := fetchVerifiedCodeGraphPackage(packageManager, runner, packageDir)
+		if err != nil {
+			return rollback(fmt.Errorf("CodeGraph %s: %w", codeGraphPin.Version, err))
+		}
+		commands[0] = codeGraphInstallCommand(packageManager, packagePath)
 		if len(targets) == 0 {
 			commands = commands[:1]
 		}
@@ -536,10 +551,7 @@ func detectCodeGraphPackageManager(detector Detector) (string, error) {
 }
 
 func codeGraphCommands(packageManager string, targets []string) [][]string {
-	installCommand := []string{"npm", "install", "-g", "@colbymchenry/codegraph@latest"}
-	if packageManager == "pnpm" {
-		installCommand = []string{"pnpm", "add", "-g", "@colbymchenry/codegraph@latest"}
-	}
+	installCommand := codeGraphInstallCommand(packageManager, toolpins.CodeGraph.Spec())
 	install := []string{"codegraph", "install", "--yes"}
 	if len(targets) > 0 {
 		install = []string{"codegraph", "install", "--target", strings.Join(targets, ","), "--location", "global", "--yes"}

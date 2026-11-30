@@ -8,7 +8,7 @@ import (
 )
 
 // TestResolveEngramInstallNonBrewReturnsError verifies that after the fix,
-// resolver.go only handles brew. Non-brew cases handled by DownloadLatestBinary.
+// resolver.go only handles brew. Non-brew cases handled by DownloadPinnedBinary.
 // This is tested indirectly via the engram package — after our change,
 // InstallCommand for linux/windows returns an error (those cases removed).
 func TestInstallCommandNonBrewReturnsError(t *testing.T) {

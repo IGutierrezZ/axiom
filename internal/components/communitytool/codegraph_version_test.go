@@ -190,7 +190,7 @@ func TestInstallSkipsTheVersionProbeWhenTheCLIIsNotYetInstalled(t *testing.T) {
 	}
 
 	if probeCalls != 0 {
-		t.Fatalf("probe calls = %d, want 0: a freshly installed @latest CLI already meets the contract", probeCalls)
+		t.Fatalf("probe calls = %d, want 0: a freshly installed pinned CLI already meets the contract", probeCalls)
 	}
 }
 
@@ -211,7 +211,7 @@ func TestInstallCarriesTheVersionGapNoteThroughTheRollbackPath(t *testing.T) {
 	if !hasManualActionContaining(result.ManualActions, "0.9.3") {
 		t.Fatalf("ManualActions = %#v, want the version gap reported on the failure path", result.ManualActions)
 	}
-	if !hasManualActionContaining(result.ManualActions, "@colbymchenry/codegraph@latest") {
+	if !hasManualActionContaining(result.ManualActions, "@colbymchenry/codegraph@"+codeGraphPin.Version) {
 		t.Fatalf("ManualActions = %#v, want the resolving command named", result.ManualActions)
 	}
 }

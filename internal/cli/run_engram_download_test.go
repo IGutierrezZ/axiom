@@ -17,7 +17,7 @@ import (
 
 // TestRunInstallLinuxEngramUsesDownloadNotGoInstall verifies that after the fix,
 // Linux engram installation does NOT use "go install" but instead calls
-// DownloadLatestBinary (i.e. no "go install" in recorder.get()).
+// DownloadPinnedBinary (i.e. no "go install" in recorder.get()).
 func TestRunInstallLinuxEngramUsesDownloadNotGoInstall(t *testing.T) {
 	home := t.TempDir()
 	restoreHome := osUserHomeDir
@@ -575,7 +575,7 @@ func TestRunInstallMacOSEngramStillUsesBrew(t *testing.T) {
 	// DownloadFn should NOT be called for macOS (brew handles it).
 	origDownloadFn := engramDownloadFn
 	engramDownloadFn = func(profile system.PlatformProfile) (string, error) {
-		t.Error("DownloadLatestBinary should NOT be called on macOS (brew handles it)")
+		t.Error("DownloadPinnedBinary should NOT be called on macOS (brew handles it)")
 		return "", nil
 	}
 	t.Cleanup(func() { engramDownloadFn = origDownloadFn })
@@ -685,8 +685,8 @@ func TestRunInstallBetaEngramUsesMainGoInstallAndInstalledBinary(t *testing.T) {
 	}
 }
 
-// Make sure the engram package's DownloadLatestBinary is accessible.
-var _ = engram.DownloadLatestBinary
+// Make sure the engram package's DownloadPinnedBinary is accessible.
+var _ = engram.DownloadPinnedBinary
 
 // TestRunInstallSDDCompletesWhenAutoAddedEngramCannotBeInstalled pins #3725:
 // engram is auto-added by sdd, and when its release cannot be fetched the

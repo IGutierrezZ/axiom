@@ -121,10 +121,31 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
   **Comprobación del padre:** repetido `go test ./internal/dashboard -run 'SpecsFetch|RemoteCheck'`, correcto.
   **Pendiente:** probarlo en el navegador y contra un remoto real.
-- [ ] T6 · F0-6, manifiesto de herramientas:
+- [x] T6 · F0-6, manifiesto de herramientas:
   - Engram: versión y SHA-256 por plataforma;
   - CodeGraph: versión e `integrity`, con `npm pack` y verificación de la huella; comprobar si necesita los scripts de instalación;
   - avisos de actualización comparados con la versión fijada.
+
+  **Ruta:** delegada (escritor acotado, sonnet), por el contexto del padre.
+  **Versiones fijadas** en `internal/components/toolpins`:
+  - Engram 3.7.2, la instalada y última publicada, con los seis SHA-256 de su `checksums.txt`.
+  - CodeGraph 1.6.2, la instalada. La última publicada es la 1.6.7: subirla es una PR del manifiesto.
+
+  **Engram:** `DownloadPinnedBinary` sustituye a `DownloadLatestBinary`. Solo compara con el manifiesto y falla cerrado. Se borran `fetchLatestEngramVersion*` y la búsqueda de releases de `internal/update`, que se quedaban sin llamantes. El aviso de actualización compara con la versión fijada y sin red. Beta y Homebrew no cambian.
+  **CodeGraph:**
+  - `npm pack` (con pnpm, descarga del registro), comprobación de la huella sha512 e instalación del fichero comprobado con `--ignore-scripts`. Sin scripts: el paquete principal no tiene scripts y sus seis `optionalDependencies` tampoco.
+  - Esas dependencias, que llevan el binario de cada plataforma, van fijadas a la versión exacta 1.6.2 por el propio paquete. npm no permite republicar una versión, pero no se comparan con una huella nuestra.
+
+  **Evidencia del escritor:**
+  - `gofmt` y `go vet` limpios en los paquetes tocados;
+  - `go test` localizado correcto en `engram`, `communitytool`, `toolpins`, `update/...`, `cli`, `installcmd` e `integrations -run Imports`;
+  - `deadcode`: sin funciones nuevas inalcanzables.
+
+  **Comprobación del padre:** repetido `go test ./internal/components/engram ./internal/components/toolpins`, correcto, y comprobadas con `npm view` las `optionalDependencies` exactas.
+  **Pendiente:**
+  - instalar de verdad CodeGraph con `npm pack`, lo que no se puede hacer aquí;
+  - en macOS, `brew upgrade` instala la última versión del tap, no la fijada.
+  - `UpsertCodexMCPServerBlock` ya es alcanzable: la base de `deadcode` se puede ajustar con `--update`.
 - [ ] T7 · F0-7, sesión con token:
   - secreto por usuario, código de un solo uso y cookie;
   - `Bearer` para la CLI y los clientes internos;
@@ -138,4 +159,4 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
 ## Siguiente paso
 
-T6.
+T7.

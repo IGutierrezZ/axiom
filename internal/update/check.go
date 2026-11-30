@@ -129,7 +129,7 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 			mainCommit, fetchErr = fetchMainCommit(ctx, tool.Owner, tool.Repo)
 			return
 		}
-		release, fetchErr = fetchLatestReleaseForTool(ctx, tool)
+		release, fetchErr = latestReleaseForTool(ctx, tool)
 	}()
 
 	wg.Wait()
@@ -397,9 +397,17 @@ func shortCommit(sha string) string {
 	return sha[:12]
 }
 
-func fetchLatestReleaseForTool(ctx context.Context, tool ToolInfo) (githubRelease, error) {
-	if pattern := strings.TrimSpace(tool.ReleaseTagPattern); pattern != "" {
-		return fetchLatestReleaseMatchingPattern(ctx, tool.Owner, tool.Repo, pattern)
+// latestReleaseForTool devuelve la release contra la que se compara la herramienta.
+// Con versión fijada por Axiom (PinnedVersion) es la fijada, sin consultar la red: una
+// actualización disponible es solo una versión fijada más nueva que la instalada. Sin
+// ella, la última release publicada upstream.
+func latestReleaseForTool(ctx context.Context, tool ToolInfo) (githubRelease, error) {
+	if pinned := strings.TrimPrefix(strings.TrimSpace(tool.PinnedVersion), "v"); pinned != "" {
+		tag := "v" + pinned
+		return githubRelease{
+			TagName: tag,
+			HTMLURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/%s", tool.Owner, tool.Repo, tag),
+		}, nil
 	}
 	return fetchLatestRelease(ctx, tool.Owner, tool.Repo)
 }
