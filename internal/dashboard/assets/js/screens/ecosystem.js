@@ -10,16 +10,17 @@
 // - Ramas y worktrees (INC-25, C-06-e): la política de ramas y las preferencias personales de
 //   worktree ya no se pintan aquí: se ven y se editan en Ajustes del proyecto (#/ajustes), a la
 //   que enlaza la tarjeta Topología.
-// - Agentes (C-06-g): cada agente del catálogo con tres marcas (admitido, detectado en
-//   el equipo e instalado en el proyecto) y un botón «Instalar» solo en los que se
-//   pueden instalar en el proyecto; los demás dicen por qué. Instalar pide confirmación
-//   (escribe en el repositorio y, según el agente, en la carpeta de usuario).
+// - Agentes (C-06-g): los agentes que se pueden usar en el proyecto, con dos marcas
+//   (detectado en el equipo e instalado en el proyecto) y un botón «Instalar» en los que
+//   faltan; los no admitidos y los que solo tienen configuración global no se listan.
+//   «Detectar de nuevo» vuelve a consultarlos. Instalar pide confirmación (escribe en el
+//   repositorio y, según el agente, en la carpeta de usuario).
 
 import { api, escapeHtml } from '../core/api.js';
 import { $, badge, confirmDialog, promptDialog, setBusy, stateEmpty, stateError, stateLoading, statusPill, tableWrap, toast } from '../core/components.js';
 import {
   OPERATION_LABEL, doctorSections, formatBytes, formatEcosystemUpgradeSequence, healthSummary, mainCheckView, operationOutcome,
-  presentUpgradeError, sortChecks, statusView, upgradeJobResult
+  presentUpgradeError, sortChecks, statusView, upgradeJobResult, visibleAgents
 } from '../core/ecosystem.js';
 import { formatDateTime, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
@@ -178,19 +179,16 @@ async function loadModels() {
 
 let agentsView = null;   // última respuesta de /api/agents, para la confirmación de instalar
 
-const AGENTS_INTRO = 'Admitido: Axiom lo soporta. Detectado: su configuración global existe en este equipo. En el proyecto: figura en .axiom/state.json del proyecto activo, que es lo que sincroniza axiom sync.';
+const AGENTS_INTRO = 'Solo se listan los agentes que se pueden instalar en el proyecto. Detectado: su configuración global existe en este equipo. En el proyecto: figura en .axiom/state.json del proyecto activo, que es lo que sincroniza axiom sync.';
 
 function agentMark(on) {
   return on ? statusPill('ok', 'sí') : '<span class="dim">no</span>';
 }
 
-// agentAction decide qué ofrece cada fila: nada si ya está instalado, el motivo si no
-// se puede instalar en el proyecto y el botón en el resto.
+// agentAction decide qué ofrece cada fila: nada si ya está instalado y el botón en el
+// resto. La tabla solo lista agentes que se pueden instalar en el proyecto (visibleAgents).
 function agentAction(a, project) {
   if (a.installed) return '<span class="dim">—</span>';
-  if (!a.supported || !a.workspace) {
-    return `<span class="eco-note">${escapeHtml(a.reason || 'No se puede instalar en el proyecto.')}</span>`;
-  }
   if (!project) return '<span class="eco-note">Abre un proyecto de Axiom para instalarlo.</span>';
   return `<button type="button" class="btn btn-sm" data-install-agent="${escapeHtml(a.id)}" data-eco-lock${busy ? ' disabled' : ''} aria-label="Instalar ${escapeHtml(a.name)} en el proyecto">${icon('download', 14)}Instalar</button>`;
 }
@@ -198,7 +196,6 @@ function agentAction(a, project) {
 function agentRows(list, project) {
   return list.map(a => `<tr>
       <th scope="row">${escapeHtml(a.name)} <code class="dim">${escapeHtml(a.id)}</code></th>
-      <td>${a.supported ? statusPill('ok', 'sí') : statusPill('neutral', 'no')}</td>
       <td>${agentMark(a.detected)}</td>
       <td>${agentMark(a.installed)}</td>
       <td>${agentAction(a, project)}</td>
@@ -220,15 +217,26 @@ async function loadAgents() {
   const body = $('#eco-agents-body');
   try {
     agentsView = (await api('/api/agents')) || {};
-    const list = Array.isArray(agentsView.agents) ? agentsView.agents : [];
+    const list = visibleAgents(agentsView.agents);
     const installed = list.filter(a => a.installed).length;
     $('#eco-agents-count').textContent = agentsView.recorded ? `${plural(installed, 'instalado', 'instalados')} en el proyecto` : 'sin registrar en el proyecto';
-    const table = `<table class="data-table eco-agents"><thead><tr><th>Agente</th><th>Admitido</th><th>Detectado</th><th>En el proyecto</th><th>Acción</th></tr></thead><tbody>${agentRows(list, agentsView.project)}</tbody></table>`;
+    const table = `<table class="data-table eco-agents"><thead><tr><th>Agente</th><th>Detectado</th><th>En el proyecto</th><th>Acción</th></tr></thead><tbody>${agentRows(list, agentsView.project)}</tbody></table>`;
     body.innerHTML = `<div class="eco-pad"><p class="eco-note">${escapeHtml(AGENTS_INTRO)}</p>${agentsNotice(agentsView)}</div>${tableWrap(table, 'Agentes del proyecto')}`;
   } catch (err) {
     console.error(err);
     $('#eco-agents-count').textContent = '';
     body.innerHTML = `<div class="eco-pad">${stateError(err.message, 'No se pudieron cargar los agentes')}</div>`;
+  }
+}
+
+// redetectAgents responde a «Detectar de nuevo»: GET /api/agents detecta en cada consulta,
+// así que basta con volver a pedirla; solo se repinta el bloque de Agentes.
+async function redetectAgents(button) {
+  const restore = setBusy(button, 'Detectando…');
+  try {
+    await loadAgents();
+  } finally {
+    restore();
   }
 }
 
@@ -430,6 +438,9 @@ export function initEcosystem() {
   $('#btn-eco-check-main').addEventListener('click', event => checkMain(event.currentTarget));
   $('#btn-eco-create-backup').addEventListener('click', event => runBackup(event.currentTarget));
   bindModelsEditor($('#eco-models-body'));
+  $('#btn-eco-agents-detect').addEventListener('click', event => {
+    if (!busy) redetectAgents(event.currentTarget);
+  });
   $('#eco-agents-body').addEventListener('click', event => {
     const button = event.target.closest('[data-install-agent]');
     if (button && !busy) installAgent(button);

@@ -210,6 +210,15 @@ out.mainView = [
   eco.mainCheckView({ status: 'check_failed', current: 'v3.9.0' }),
   eco.mainCheckView(null),
 ].map(v => v.tone + '|' + v.text);
+out.visibleAgents = eco.visibleAgents([
+  { id: 'claude-code', supported: true, workspace: true, installed: true },
+  { id: 'cursor', supported: true, workspace: true, installed: false },
+  { id: 'qwen-code', supported: false, workspace: false, installed: false },
+  { id: 'github-copilot-cli', supported: true, workspace: false, installed: false },
+  { id: 'trae-ide', supported: true, workspace: false, installed: true },
+  null,
+]).map(a => a.id);
+out.visibleAgentsEmpty = [eco.visibleAgents(null), eco.visibleAgents(undefined)].map(l => l.length);
 console.log(JSON.stringify(out));
 `
 	if err := os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
@@ -269,6 +278,8 @@ console.log(JSON.stringify(out));
 		JobFailedSameHint *failedJobView `json:"jobFailedSameHint"`
 		JobFailedBare     *failedJobView `json:"jobFailedBare"`
 		MainView          []string       `json:"mainView"`
+		VisibleAgents     []string       `json:"visibleAgents"`
+		VisibleEmpty      []int          `json:"visibleAgentsEmpty"`
 	}
 	if err := json.Unmarshal(raw, &res); err != nil {
 		t.Fatalf("salida de node ilegible: %v\n%s", err, raw)
@@ -401,6 +412,15 @@ console.log(JSON.stringify(out));
 		if res.MainView[i] != w {
 			t.Errorf("mainCheckView #%d = %q, se esperaba %q", i, res.MainView[i], w)
 		}
+	}
+
+	// Agentes (RF-WEB-14): fuera los no admitidos y los solo globales, salvo que ya estén
+	// instalados en el proyecto; sin lista, ninguno.
+	if got := strings.Join(res.VisibleAgents, ","); got != "claude-code,cursor,trae-ide" {
+		t.Errorf("visibleAgents = %s, se esperaba claude-code,cursor,trae-ide", got)
+	}
+	if len(res.VisibleEmpty) != 2 || res.VisibleEmpty[0] != 0 || res.VisibleEmpty[1] != 0 {
+		t.Errorf("visibleAgents sin lista debe devolver []: %v", res.VisibleEmpty)
 	}
 }
 

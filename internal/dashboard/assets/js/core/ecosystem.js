@@ -179,6 +179,15 @@ export function mainCheckView(info) {
   }
 }
 
+// ---- Agentes -----------------------------------------------------------------------------
+
+// visibleAgents deja en la tabla de Agentes los que se pueden usar en el proyecto: los
+// admitidos con modo workspace y, aunque ya no lo cumplan, los que están instalados en él.
+// Los no admitidos y los que solo tienen configuración global no tendrían nunca botón.
+export function visibleAgents(list) {
+  return (Array.isArray(list) ? list : []).filter(a => a && (a.installed || (a.supported && a.workspace)));
+}
+
 // ---- Última operación ------------------------------------------------------------------
 
 export const OPERATION_LABEL = { sync: 'sync', upgrade: 'upgrade → sync', backup: 'respaldo', restore: 'restauración', install: 'install' };

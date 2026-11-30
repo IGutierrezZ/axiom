@@ -202,11 +202,11 @@ func TestInstallProjectAgentRejectsForeignOrigins(t *testing.T) {
 	}
 }
 
-// El bloque «Agentes» de Ecosistema: marcado, rutas, confirmación previa y motivo en
-// lugar del botón para los agentes que no se pueden instalar en el proyecto.
+// El bloque «Agentes» de Ecosistema (RF-WEB-14): marcado, rutas, solo los agentes que se
+// pueden usar en el proyecto, «Detectar de nuevo» y confirmación previa a instalar.
 func TestEcosystemAgentsBlock(t *testing.T) {
 	html := readAsset(t, "index.html")
-	for _, marker := range []string{`id="eco-agents-body"`, `id="eco-agents-count"`, `id="eco-agents-h"`} {
+	for _, marker := range []string{`id="eco-agents-body"`, `id="eco-agents-count"`, `id="eco-agents-h"`, `id="btn-eco-agents-detect"`} {
 		if !strings.Contains(html, marker) {
 			t.Errorf("index.html no contiene %s", marker)
 		}
@@ -224,11 +224,26 @@ func TestEcosystemAgentsBlock(t *testing.T) {
 	if !strings.Contains(load, "catch (err)") || !strings.Contains(load, "stateError(") {
 		t.Errorf("loadAgents debe capturar su error y mostrarlo con stateError")
 	}
-	// Las tres marcas son columnas de la tabla.
-	for _, col := range []string{"<th>Admitido</th>", "<th>Detectado</th>", "<th>En el proyecto</th>"} {
+	// Dos marcas son columnas de la tabla; «Admitido» ya no, porque la tabla solo lista los
+	// agentes que se pueden usar en el proyecto (visibleAgents, probada en Node).
+	for _, col := range []string{"<th>Detectado</th>", "<th>En el proyecto</th>"} {
 		if !strings.Contains(load, col) {
 			t.Errorf("la tabla de agentes no tiene la columna %s", col)
 		}
+	}
+	if strings.Contains(js, "Admitido") {
+		t.Errorf("la tabla de agentes no debe tener la columna «Admitido»")
+	}
+	if !strings.Contains(load, "visibleAgents(agentsView.agents)") {
+		t.Errorf("loadAgents debe filtrar la lista con visibleAgents")
+	}
+	// «Detectar de nuevo» vuelve a pedir los agentes y repinta solo su bloque.
+	detect := functionBody(t, js, "async function redetectAgents(")
+	if !strings.Contains(detect, "loadAgents()") || strings.Contains(detect, "loadModels()") || !strings.Contains(detect, "setBusy(") {
+		t.Errorf("redetectAgents debe recargar solo los agentes con el botón ocupado: %s", detect)
+	}
+	if !strings.Contains(functionBody(t, js, "export function initEcosystem("), "$('#btn-eco-agents-detect').addEventListener('click'") {
+		t.Errorf("initEcosystem debe enganchar «Detectar de nuevo»")
 	}
 	// La cabecera de fila (el agente) no hereda las mayúsculas ni el no-salto de las de columna:
 	// con ellas la tabla desbordaba su caja a unos 1024 px.
@@ -237,11 +252,11 @@ func TestEcosystemAgentsBlock(t *testing.T) {
 	if !rowHead.MatchString(css) {
 		t.Errorf("style.css debe quitar mayúsculas y no-salto a la cabecera de fila de .eco-agents")
 	}
-	// Sin modo workspace (o no admitido): el motivo, antes y en lugar del botón.
+	// Instalado: nada que ofrecer; sin proyecto: cómo abrir uno; en el resto, el botón.
 	action := functionBody(t, js, "function agentAction(")
-	reason, button := strings.Index(action, "a.reason"), strings.Index(action, "data-install-agent")
-	if !strings.Contains(action, "!a.supported || !a.workspace") || reason < 0 || button < 0 || reason > button {
-		t.Errorf("agentAction debe devolver el motivo antes de ofrecer el botón a un agente sin modo workspace")
+	installed, button := strings.Index(action, "if (a.installed)"), strings.Index(action, "data-install-agent")
+	if installed < 0 || button < 0 || installed > button || !strings.Contains(action, "if (!project)") {
+		t.Errorf("agentAction debe descartar los instalados y los casos sin proyecto antes de ofrecer el botón")
 	}
 	// Instalar confirma antes de llamar a la API y avisa de dónde escribe.
 	install := functionBody(t, js, "async function installAgent(")
