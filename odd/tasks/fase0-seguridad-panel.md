@@ -71,10 +71,17 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - `go test -run TestNativePicker` correcto en las tres pruebas: carpeta inicial filtrada, JSON mal formado con respuesta 400, y script constante con la ruta en el entorno, comillas tipográficas incluidas.
 
   **Pendiente:** no se ha abierto el diálogo real en el panel.
-- [ ] T3 · F0-3, límites del servidor:
+- [x] T3 · F0-3, límites del servidor:
   - `MaxBytesReader` global de 1 MiB, conservando los límites más estrictos que ya existen;
   - `ReadHeaderTimeout` de 5 s e `IdleTimeout` de 120 s;
   - `frame-ancestors 'self'` en la CSP.
+
+  **Ruta:** inline.
+  **Hallazgo:** la CSP general ya llevaba `frame-ancestors 'none'`; solo faltaba en el explicador, que el propio panel enmarca en un iframe con `sandbox=""`, así que lleva `'self'`. Un cuerpo con `Content-Length` mayor de 1 MiB responde 413 sin leerse, y uno sin longitud se corta con `MaxBytesReader`.
+  **Evidencia:** `go vet` limpio; `go test ./internal/dashboard -run 'TestRequestBody|TestServerTimeouts|TestSecurity|Explainer|Settings|Integrations|Marks|Gate'` correcto.
+  **Pendiente:**
+  - comprobar en el navegador que el explicador sigue mostrándose en su iframe;
+  - delta de spec viva para RF-WEB-15, que fija la CSP exacta del explicador.
 - [ ] T4 · F0-4, sync sin `os.Chdir`: la sincronización recibe la raíz del proyecto, extendiendo el punto de entrada común sin crear una variante.
 - [ ] T5 · F0-5, comprobación del remoto:
   - el `GET sync-status` deja de hacer `fetch`;
@@ -98,4 +105,4 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
 ## Siguiente paso
 
-T3.
+T4.

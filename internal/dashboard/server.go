@@ -207,10 +207,14 @@ func (s *Server) serve(listener net.Listener, port int) {
 	s.listener = listener
 	s.port = listener.Addr().(*net.TCPAddr).Port
 
+	// ReadHeaderTimeout corta las conexiones que envían las cabeceras gota a gota e IdleTimeout
+	// cierra las conexiones keep-alive ociosas (F0-3).
 	s.httpServer = &http.Server{
-		Handler:      s.handler(),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		Handler:           s.handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	go func() {
@@ -257,6 +261,10 @@ const dashboardCSP = "default-src 'self'; script-src 'self'; style-src 'self'; i
 	"font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; " +
 	"frame-ancestors 'none'"
 
+// maxRequestBody es el límite global del cuerpo de cualquier petición: 1 MiB, holgado para los
+// JSON del panel, que no recibe ficheros.
+const maxRequestBody = 1 << 20
+
 // isIntegrationsPath dice si la ruta es /api/integrations o cuelga de ella.
 func isIntegrationsPath(path string) bool {
 	return path == "/api/integrations" || strings.HasPrefix(path, "/api/integrations/")
@@ -302,6 +310,20 @@ func (s *Server) withHeaders(next http.Handler) http.Handler {
 		if r.Method == http.MethodOptions {
 			http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 			return
+		}
+
+		// Ningún endpoint recibe subidas: un cuerpo declarado mayor que maxRequestBody se rechaza
+		// sin leerlo, y uno sin longitud declarada se corta al alcanzarlo (F0-3). Los handlers con
+		// un límite más estricto lo siguen aplicando por encima de este.
+		if r.ContentLength > maxRequestBody {
+			s.respondJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
+				"code":  "body_too_large",
+				"error": fmt.Sprintf("El cuerpo de la petición supera %d bytes", maxRequestBody),
+			})
+			return
+		}
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
 		}
 
 		next.ServeHTTP(w, r)
@@ -1144,9 +1166,9 @@ func notesHeader(notes []string) string {
 }
 
 // explainerCSP es la política del HTML explicativo: sin scripts, sin recursos externos y solo
-// imágenes data:. Va en el handler (decisión 8 del diseño) y sustituye a dashboardCSP, que no
-// lleva frame-ancestors 'none' aquí porque este documento se enmarca en un iframe del mismo origen.
-const explainerCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+// imágenes data:. Va en el handler (decisión 8 del diseño) y sustituye a dashboardCSP; lleva
+// frame-ancestors 'self' en lugar de 'none' porque se enmarca en un iframe del mismo origen (F0-3).
+const explainerCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'"
 
 // handleExplainer sirve GET|HEAD /api/explainer?change=<n>&kind=spec|design. La ruta del fichero
 // la construye el servidor a partir del cambio y de una lista blanca de dos nombres.
