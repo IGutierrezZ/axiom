@@ -150,7 +150,21 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - secreto por usuario, código de un solo uso y cookie;
   - `Bearer` para la CLI y los clientes internos;
   - sonda con identidad, rotación del secreto y página de sesión no válida en la interfaz.
-- [ ] T8 · F0-8: `govulncheck` en la CI y una ejecución local.
+- [x] T8 · F0-8: `govulncheck` en la CI y una ejecución local.
+
+  **Ruta:** inline.
+  **Cambios:**
+  - Nuevo job `Govulncheck` en `ci.yml`, con `govulncheck@v1.1.4` y la versión de Go de `go.mod`.
+  - Es informativo: no entra en `Unit Tests`, porque una vulnerabilidad recién publicada en la librería estándar no la provoca la PR que la descubre.
+  - `govulncheck` queda instalado en `go\bin`.
+
+  **Evidencia:** `go test ./internal/assets ./internal/update -run 'Workflow|Formatter|ReleaseSecurity|WindowsDistribution|Shard'` correcto.
+  **Resultado de la ejecución local, con el Go 1.27.0 del equipo:**
+  - 13 vulnerabilidades de la librería estándar alcanzables desde el código: `net/http`, HTTP/2, `crypto/tls`, `crypto/x509`, `net/textproto` y `os`;
+  - corregidas entre la 1.27.2 y la 1.27.4;
+  - 0 en paquetes importados, y 6 en módulos requeridos pero no llamadas.
+
+  **Pendiente de decidir:** las versiones publicadas se compilan con la versión de `go.mod` (`go 1.25.10`). El job de la PR dirá si esa versión también está afectada. Corregirlo es subir la versión de Go, un cambio aparte.
 
 ## Progreso
 
