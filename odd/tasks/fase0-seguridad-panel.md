@@ -82,7 +82,21 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   **Pendiente:**
   - comprobar en el navegador que el explicador sigue mostrándose en su iframe;
   - delta de spec viva para RF-WEB-15, que fija la CSP exacta del explicador.
-- [ ] T4 · F0-4, sync sin `os.Chdir`: la sincronización recibe la raíz del proyecto, extendiendo el punto de entrada común sin crear una variante.
+- [x] T4 · F0-4, sync sin `os.Chdir`: la sincronización recibe la raíz del proyecto, extendiendo el punto de entrada común sin crear una variante.
+
+  **Ruta:** delegada. Un escritor acotado (sonnet) para proteger el contexto del padre: la sesión superaba con creces el umbral orientativo.
+  **Diseño:**
+  - `cli.RunSync` y `app.RunArgs` envuelven a `cli.RunSyncFrom` y `app.RunArgsFrom`, que reciben la carpeta de partida. Vacía, resuelven desde el directorio actual, como la CLI de siempre.
+  - `resolveWorkspaceDirFrom` se extrae de `resolveWorkspaceDir`.
+  - El panel pasa `s.getRootPath()` y ya no llama a `os.Chdir`.
+
+  **Evidencia del escritor:**
+  - `gofmt` y `go vet` limpios en `cli`, `dashboard`, `app` y `cmd/axiom`;
+  - `go test ./internal/dashboard -run 'PostUpdateSync|Sync|Update|Ecosystem'` correcto;
+  - `go test ./internal/cli -run Sync` correcto;
+  - `go test ./internal/app -run 'Sync|RunArgs'` correcto.
+
+  **Comprobación del padre:** repetido `go test ./internal/dashboard -run PostUpdateSync`, correcto. Ya no queda ningún `os.Chdir` de producción en `internal/`. El único que sigue es el directorio neutro de `runUI`, en `cmd/axiom/main.go`, que es legítimo.
 - [ ] T5 · F0-5, comprobación del remoto:
   - el `GET sync-status` deja de hacer `fetch`;
   - un `POST` hace el `fetch` con el intervalo de 5 min, un único `fetch` compartido y sin interacción;
@@ -105,4 +119,4 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
 ## Siguiente paso
 
-T4.
+T5.

@@ -1311,9 +1311,9 @@ func doctorStatusView(status doctor.Status) string {
 
 // runAppArgsFn executes an `axiom` command line in process. It is a
 // package-level seam, like upgradeSequenceReportFn, so tests can observe the
-// `sync` invocation (arguments and working directory) without a real sync
+// `sync` invocation (arguments and project root) without a real sync
 // writing agent configuration into the project and the user's home.
-var runAppArgsFn = app.RunArgs
+var runAppArgsFn = app.RunArgsFrom
 
 // RunSync ejecuta la sincronización de configuraciones y reglas de agentes del
 // proyecto abierto. Solo admite el ámbito 'workspace': el global se pide en la
@@ -1325,17 +1325,10 @@ func (s *Service) RunSync(scopeOpt ...string) (*EcosystemActionResponse, error) 
 			return &EcosystemActionResponse{Success: false, Action: "sync", Error: "el dashboard solo sincroniza el ámbito workspace"}, fmt.Errorf("ámbito de sincronización no admitido en el dashboard: %q", requested)
 		}
 	}
-
-	origWd, getErr := os.Getwd()
-	targetPath := s.getRootPath()
-	if targetPath != "" {
-		if cherr := os.Chdir(targetPath); cherr == nil && getErr == nil {
-			defer func() { _ = os.Chdir(origWd) }()
-		}
-	}
-
+	// La raíz viaja como parámetro: el panel es un servidor concurrente y cambiar el
+	// directorio del proceso (os.Chdir) afectaría a todas las demás peticiones.
 	var buf bytes.Buffer
-	err := runAppArgsFn([]string{"sync", "--scope", scope}, &buf)
+	err := runAppArgsFn([]string{"sync", "--scope", scope}, &buf, s.getRootPath())
 	rawOut := strings.TrimSpace(buf.String())
 	var lines []string
 	if rawOut != "" {

@@ -886,13 +886,13 @@ func TestEcosystemEndpoints(t *testing.T) {
 	waitUpdateFinished(t, svc)
 
 	// The sync phase of upgrade->sync adds one more invocation. Every one of them
-	// must have run with the project as working directory, never the checkout.
+	// must have received the project as start directory, never the checkout.
 	if len(rec.args) != 2 {
 		t.Errorf("tras upgrade se esperaban 2 ejecuciones de sync, registradas: %v", rec.args)
 	}
 	for i, dir := range rec.dirs {
 		if !sameDirectory(t, dir, root) {
-			t.Errorf("sync #%d se ejecutó en %s, se esperaba el proyecto %s", i+1, dir, root)
+			t.Errorf("sync #%d recibió la raíz %s, se esperaba el proyecto %s", i+1, dir, root)
 		}
 	}
 }
