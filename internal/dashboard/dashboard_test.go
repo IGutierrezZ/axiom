@@ -252,18 +252,24 @@ func TestProbeAxiom(t *testing.T) {
 	ctx := context.Background()
 	portOf := func(srv *httptest.Server) int { return srv.Listener.Addr().(*net.TCPAddr).Port }
 
-	axiom := httptest.NewServer(NewServer(NewService(t.TempDir())).Router())
+	s := NewServer(NewService(t.TempDir()))
+	secret := testSecret(t, s)
+	axiom := httptest.NewServer(s.handler())
 	defer axiom.Close()
-	if ok, err := ProbeAxiom(ctx, portOf(axiom)); err != nil || !ok {
-		t.Errorf("ProbeAxiom(axiom) = %v, %v; se esperaba true", ok, err)
+	if got, err := ProbeAxiom(ctx, portOf(axiom), secret); err != nil || got != ProbeOurs {
+		t.Errorf("ProbeAxiom(axiom, secreto propio) = %v, %v; se esperaba ProbeOurs", got, err)
+	}
+	// Un dashboard que se anuncia como Axiom pero rechaza nuestro secreto es ajeno.
+	if got, err := ProbeAxiom(ctx, portOf(axiom), "otro-secreto"); err != nil || got != ProbeForeign {
+		t.Errorf("ProbeAxiom(axiom, secreto ajeno) = %v, %v; se esperaba ProbeForeign", got, err)
 	}
 
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"service":"otra-cosa"}`))
 	}))
 	defer other.Close()
-	if ok, err := ProbeAxiom(ctx, portOf(other)); err != nil || ok {
-		t.Errorf("ProbeAxiom(otra app) = %v, %v; se esperaba false", ok, err)
+	if got, err := ProbeAxiom(ctx, portOf(other), secret); err != nil || got != ProbeNone {
+		t.Errorf("ProbeAxiom(otra app) = %v, %v; se esperaba ProbeNone", got, err)
 	}
 
 	// Puerto sin nada escuchando: se abre y se cierra un listener para obtener uno libre.
@@ -273,8 +279,8 @@ func TestProbeAxiom(t *testing.T) {
 	}
 	free := l.Addr().(*net.TCPAddr).Port
 	_ = l.Close()
-	if ok, err := ProbeAxiom(ctx, free); err != nil || ok {
-		t.Errorf("ProbeAxiom(sin servidor) = %v, %v; se esperaba false", ok, err)
+	if got, err := ProbeAxiom(ctx, free, secret); err != nil || got != ProbeNone {
+		t.Errorf("ProbeAxiom(sin servidor) = %v, %v; se esperaba ProbeNone", got, err)
 	}
 }
 

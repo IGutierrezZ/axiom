@@ -35,7 +35,7 @@ func TestRequestBodyWithoutLengthIsCappedByTheGlobalLimit(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/x", io.MultiReader(strings.NewReader(strings.Repeat("a", maxRequestBody)), strings.NewReader("exceso")))
 	req.Host = "127.0.0.1"
 	req.ContentLength = -1
-	s.withHeaders(probe).ServeHTTP(httptest.NewRecorder(), req)
+	s.authedWrap(s.withHeaders(probe)).ServeHTTP(httptest.NewRecorder(), req)
 	if readErr == nil || read > maxRequestBody {
 		t.Fatalf("se leyeron %d bytes sin error (%v); el límite es %d", read, readErr, maxRequestBody)
 	}

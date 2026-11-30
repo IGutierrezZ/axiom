@@ -1,7 +1,7 @@
 // Estructura de la aplicación: barra lateral, barra superior (miga, actualizar,
 // nuevo incremento), menú plegable en anchos estrechos y aviso de specs.
 
-import { api, escapeHtml } from './core/api.js';
+import { api, escapeHtml, isSessionLost } from './core/api.js';
 import { $, toast, setBusy } from './core/components.js';
 import { isArchived } from './core/increment.js';
 import { doctorSummary, sourceData, refreshOverview, POLLED_SOURCES } from './core/overview.js';
@@ -280,7 +280,7 @@ export function initShell({ onRefresh, reloadWorkspace }) {
 
   // Sondeo cada 60 s (solo con la pestaña visible): insignias; no toca el remoto. No se repite al cambiar de ruta.
   setInterval(() => {
-    if (document.hidden) return;
+    if (document.hidden || isSessionLost()) return;
     refreshOverview(POLLED_SOURCES);
     renderRemoteCheck(); // actualiza el «hace N min»
   }, 60000);

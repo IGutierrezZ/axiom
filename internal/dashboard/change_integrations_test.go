@@ -113,7 +113,7 @@ func changeTabEnv(t *testing.T, files map[string]string) (http.Handler, string, 
 	for rel, content := range files {
 		workspacetest.WriteFile(t, filepath.Join(root, filepath.FromSlash(rel)), content)
 	}
-	return NewServer(NewService(ws.Master)).handler(), root, ws
+	return NewServer(NewService(ws.Master)).authedHandler(), root, ws
 }
 
 func getChangeTab(t *testing.T, h http.Handler, target string) (int, ChangeIntegrationsDTO, string) {
@@ -363,7 +363,7 @@ func TestChangeIntegrationsReadsAnArchivedChange(t *testing.T) {
 	archived := filepath.Join(ws.Home, "changes", "archive", "2026-11-01-viejo")
 	workspacetest.WriteFile(t, filepath.Join(archived, "proposal.md"), "# viejo\n")
 	workspacetest.WriteFile(t, filepath.Join(archived, "integrations.yaml"), strings.ReplaceAll(changeLinksYAML, "change: c", "change: viejo"))
-	h := NewServer(NewService(ws.Master)).handler()
+	h := NewServer(NewService(ws.Master)).authedHandler()
 	code, dto, _ := getChangeTab(t, h, "/api/integrations/change?name=viejo")
 	if code != http.StatusOK || !dto.Archived || len(dto.WorkItems) != 3 || len(dto.Errors) != 0 {
 		t.Errorf("archivado: %d %+v", code, dto)

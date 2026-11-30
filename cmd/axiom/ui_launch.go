@@ -101,7 +101,7 @@ func startDetachedServer(port int, baseDir string) (string, error) {
 
 // runUIDetached lanza el servidor en segundo plano, espera a que responda y
 // abre la ventana. Devuelve el código de salida del proceso lanzador.
-func runUIDetached(port int, baseDir string, noBrowser bool) int {
+func runUIDetached(port int, baseDir, secret string, noBrowser bool) int {
 	if !portIsFree(port) {
 		fmt.Println(errPortBusyMessage(port))
 		return 1
@@ -111,18 +111,46 @@ func runUIDetached(port int, baseDir string, noBrowser bool) int {
 		fmt.Printf("[ERROR] %v\n", err)
 		return 1
 	}
+	var seen dashboard.ProbeResult
 	probe := func(ctx context.Context) bool {
-		ok, _ := dashboard.ProbeAxiom(ctx, port)
-		return ok
+		seen, _ = probeAxiomFn(ctx, port, secret)
+		return seen != dashboard.ProbeNone
 	}
 	if !waitForAxiom(context.Background(), probe, detachPollInterval, detachWaitTimeout) {
 		fmt.Printf("[ERROR] El servidor no respondió en %s. Revisa el registro: %s\n", detachWaitTimeout, logPath)
 		return 1
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d", port)
-	fmt.Printf("Axiom activo en %s\n", url)
-	openUIWindow(url, noBrowser)
+	if seen == dashboard.ProbeForeign {
+		fmt.Println(errPortForeignMessage(port))
+		return 1
+	}
+	fmt.Printf("Axiom activo en http://127.0.0.1:%d\n", port)
+	if err := openUISession(context.Background(), port, secret, noBrowser); err != nil {
+		fmt.Printf("[ERROR] %v\n", err)
+		return 1
+	}
 	return 0
+}
+
+// openUISession pide al servidor propio un código de un solo uso y abre el navegador en el enlace
+// de entrada, que canjea el código por la cookie de sesión. Con --no-browser no emite nada: el
+// código vale 60 s y no debe acabar en un registro (el hijo desacoplado escribe en ui.log).
+func openUISession(ctx context.Context, port int, secret string, noBrowser bool) error {
+	if noBrowser {
+		return nil
+	}
+	code, err := dashboard.RequestSessionCode(ctx, port, secret)
+	if err != nil {
+		return fmt.Errorf("no se pudo iniciar la sesión del panel: %w", err)
+	}
+	openUIWindow(dashboard.AuthURL(port, code), false)
+	return nil
+}
+
+// errPortForeignMessage avisa de que el puerto lo atiende un dashboard que no acepta nuestro secreto.
+func errPortForeignMessage(port int) string {
+	return fmt.Sprintf("[ERROR] El puerto %d lo atiende un dashboard de Axiom que no acepta tu sesión "+
+		"(de otro usuario de esta máquina o de una versión anterior). No se abre. Usa `axiom ui --port <otro>`.", port)
 }
 
 func errPortBusyMessage(port int) string {

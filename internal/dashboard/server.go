@@ -56,6 +56,12 @@ type Server struct {
 	port       int
 	version    string
 
+	// secrets guarda el secreto por usuario; codes, los códigos de un solo uso pendientes (F0-7).
+	// now es el reloj de la sesión: nil usa time.Now y las pruebas lo sustituyen.
+	secrets *secretStore
+	codes   *codeBook
+	now     func() time.Time
+
 	// integrationsLock es el cerrojo de connect y discover (D-05): una petición solapada responde
 	// 409 integration_busy. integrationBudget es su plazo; las pruebas lo reducen.
 	integrationsLock  sync.Mutex
@@ -74,6 +80,8 @@ func NewServer(svc *Service) *Server {
 		mux:               http.NewServeMux(),
 		integrationBudget: defaultIntegrationBudget,
 		workItemBudget:    defaultWorkItemBudget,
+		secrets:           newSecretStore(defaultSecretPath),
+		codes:             &codeBook{},
 	}
 	svc.restartFn = s.relaunchAfterUpdate
 	s.registerRoutes()
@@ -94,6 +102,9 @@ func (s *Server) handler() http.Handler {
 func (s *Server) registerRoutes() {
 	// 1. Endpoints de la API REST
 	s.mux.HandleFunc("/api/health", s.handleHealth)
+	s.mux.HandleFunc("/api/session", s.handleSession)
+	s.mux.HandleFunc("/api/session/code", s.handleSessionCode)
+	s.mux.HandleFunc("/auth", s.handleAuth)
 	s.mux.HandleFunc("/api/projects", s.handleProjects)
 	s.mux.HandleFunc("/api/projects/switch", s.handleProjectsSwitch)
 	s.mux.HandleFunc("/api/projects/add", s.handleProjectsAdd)
@@ -276,7 +287,7 @@ func isIntegrationsPath(path string) bool {
 // de integración y es el blanco del DNS rebinding) y cualquier método que mute en cualquier ruta.
 // El resto (GET y HEAD de los assets estáticos) no expone nada que no sea público en el binario.
 func needsLocalGuard(r *http.Request) bool {
-	if strings.HasPrefix(r.URL.Path, "/api/") || isIntegrationsPath(r.URL.Path) {
+	if strings.HasPrefix(r.URL.Path, "/api/") || isIntegrationsPath(r.URL.Path) || r.URL.Path == pathAuth {
 		return true
 	}
 	switch r.Method {
@@ -310,6 +321,12 @@ func (s *Server) withHeaders(next http.Handler) http.Handler {
 
 		if r.Method == http.MethodOptions {
 			http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Toda la API exige credencial (F0-7): Host y Origin frenan al navegador ajeno, la sesión
+		// frena a otros procesos y a otros usuarios de la máquina que comparten el bucle local.
+		if !s.requireSession(w, r) {
 			return
 		}
 

@@ -1,0 +1,396 @@
+package dashboard
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v3/internal/system"
+)
+
+// Sesión del panel (F0-7). El servidor escucha en el bucle local, que comparten todos los procesos
+// y todos los usuarios de la máquina: Host y Origin frenan al navegador, pero no a otro proceso
+// local. Por eso toda la API exige una credencial: un secreto por usuario (fichero 0600 en el
+// directorio de estado de Axiom) que solo conoce la CLI, y una cookie de sesión firmada con él que
+// el navegador recibe al canjear un código de un solo uso.
+const (
+	// sessionCookieName es la cookie de sesión del navegador. Es HttpOnly: el JS nunca la ve.
+	sessionCookieName = "axiom_session"
+	// sessionCookieTTL es la vigencia de la cookie, y de la firma que lleva.
+	sessionCookieTTL = 30 * 24 * time.Hour
+	// sessionCodeTTL es la vigencia del código de un solo uso de /auth.
+	sessionCodeTTL = 60 * time.Second
+	// maxPendingCodes acota los códigos sin canjear en memoria.
+	maxPendingCodes = 64
+
+	secretFileName = "panel-secret"
+	secretBytes    = 32
+
+	// pathSessionCode y pathSession son los endpoints propios de la sesión.
+	pathSessionCode = "/api/session/code"
+	pathSession     = "/api/session"
+	pathAuth        = "/auth"
+	pathHealth      = "/api/health"
+)
+
+// errSessionSecretMissing la devuelve el almacén cuando no puede cargar ni crear el secreto.
+var errSessionSecretMissing = errors.New("no se pudo cargar el secreto de sesión del panel")
+
+// secretStore lee y crea el secreto por usuario. Vuelve a leer el fichero cuando cambia (fecha o
+// tamaño), de modo que una rotación hecha por otro proceso (`axiom ui --rotate-secret`) surte
+// efecto en un servidor ya en marcha sin reiniciarlo.
+type secretStore struct {
+	pathFn func() (string, error)
+
+	mu     sync.Mutex
+	path   string
+	value  string
+	mtime  time.Time
+	size   int64
+	loaded bool
+}
+
+func newSecretStore(pathFn func() (string, error)) *secretStore {
+	return &secretStore{pathFn: pathFn}
+}
+
+// defaultSecretPath es el fichero del secreto: bajo el directorio de estado de Axiom del usuario
+// (AXIOM_STATE_DIR, o ~/.axiom).
+func defaultSecretPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("no se pudo determinar el directorio del usuario: %w", err)
+	}
+	return filepath.Join(system.AxiomDir(home), secretFileName), nil
+}
+
+// get devuelve el secreto vigente, creándolo si no existe o si el fichero es ilegible.
+func (st *secretStore) get() (string, error) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	path, err := st.pathFn()
+	if err != nil {
+		return "", err
+	}
+	if info, statErr := os.Stat(path); statErr == nil {
+		if st.loaded && st.path == path && st.size == info.Size() && st.mtime.Equal(info.ModTime()) {
+			return st.value, nil
+		}
+		if data, readErr := os.ReadFile(path); readErr == nil {
+			if v := strings.TrimSpace(string(data)); validSecret(v) {
+				st.remember(path, v)
+				return v, nil
+			}
+		}
+	}
+	return st.create(path)
+}
+
+// rotate genera un secreto nuevo y lo escribe de forma atómica; invalida toda sesión anterior.
+func (st *secretStore) rotate() (string, error) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	path, err := st.pathFn()
+	if err != nil {
+		return "", err
+	}
+	return st.create(path)
+}
+
+func (st *secretStore) create(path string) (string, error) {
+	raw := make([]byte, secretBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("%w: %v", errSessionSecretMissing, err)
+	}
+	value := hex.EncodeToString(raw)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", fmt.Errorf("%w: %v", errSessionSecretMissing, err)
+	}
+	if _, err := filemerge.WriteFileAtomicMode(path, []byte(value+"\n"), 0o600); err != nil {
+		return "", fmt.Errorf("%w: %v", errSessionSecretMissing, err)
+	}
+	st.remember(path, value)
+	return value, nil
+}
+
+func (st *secretStore) remember(path, value string) {
+	st.path, st.value, st.loaded = path, value, true
+	if info, err := os.Stat(path); err == nil {
+		st.mtime, st.size = info.ModTime(), info.Size()
+	} else {
+		st.loaded = false
+	}
+}
+
+func validSecret(v string) bool {
+	raw, err := hex.DecodeString(v)
+	return err == nil && len(raw) == secretBytes
+}
+
+// LoadSessionSecret devuelve el secreto del panel del usuario, creándolo la primera vez.
+func LoadSessionSecret() (string, error) {
+	return newSecretStore(defaultSecretPath).get()
+}
+
+// RotateSessionSecret regenera el secreto del panel: todas las sesiones abiertas dejan de valer.
+func RotateSessionSecret() (string, error) {
+	return newSecretStore(defaultSecretPath).rotate()
+}
+
+// signSession firma el instante de emisión con el secreto.
+func signSession(secret string, issuedAt int64) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("axiom-session:" + strconv.FormatInt(issuedAt, 10)))
+	return strconv.FormatInt(issuedAt, 10) + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// validSession comprueba firma y vigencia de una cookie: ni caducada ni con fecha futura.
+func validSession(secret, value string, now time.Time) bool {
+	stamp, _, ok := strings.Cut(value, ".")
+	if !ok {
+		return false
+	}
+	issued, err := strconv.ParseInt(stamp, 10, 64)
+	if err != nil {
+		return false
+	}
+	if issued > now.Unix() || now.Sub(time.Unix(issued, 0)) > sessionCookieTTL {
+		return false
+	}
+	return hmac.Equal([]byte(value), []byte(signSession(secret, issued)))
+}
+
+// codeBook guarda en memoria los códigos de un solo uso pendientes de canjear.
+type codeBook struct {
+	mu    sync.Mutex
+	codes map[string]time.Time
+}
+
+func (b *codeBook) mint(now time.Time) (string, error) {
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	code := base64.RawURLEncoding.EncodeToString(raw)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.codes == nil {
+		b.codes = map[string]time.Time{}
+	}
+	for c, exp := range b.codes {
+		if !now.Before(exp) {
+			delete(b.codes, c)
+		}
+	}
+	if len(b.codes) >= maxPendingCodes {
+		return "", errors.New("demasiados códigos de sesión pendientes")
+	}
+	b.codes[code] = now.Add(sessionCodeTTL)
+	return code, nil
+}
+
+// consume canjea el código: vale una sola vez y solo dentro de su vigencia.
+func (b *codeBook) consume(code string, now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	exp, ok := b.codes[code]
+	if !ok {
+		return false
+	}
+	delete(b.codes, code)
+	return now.Before(exp)
+}
+
+// IssueSessionCode emite un código de un solo uso para entrar desde el navegador. Lo usa
+// `axiom ui` cuando el servidor corre en su propio proceso.
+func (s *Server) IssueSessionCode() (string, error) {
+	return s.codes.mint(s.clock())
+}
+
+func (s *Server) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+// bearerToken extrae el token de «Authorization: Bearer <token>».
+func bearerToken(r *http.Request) string {
+	h := r.Header.Get("Authorization")
+	if len(h) < 7 || !strings.EqualFold(h[:7], "Bearer ") {
+		return ""
+	}
+	return strings.TrimSpace(h[7:])
+}
+
+// hasSecret dice si la petición trae el propio secreto como Bearer.
+func hasSecret(r *http.Request, secret string) bool {
+	tok := bearerToken(r)
+	return tok != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(secret)) == 1
+}
+
+// authenticated dice si la petición trae una credencial válida: el Bearer o la cookie de sesión.
+func (s *Server) authenticated(r *http.Request, secret string) bool {
+	if hasSecret(r, secret) {
+		return true
+	}
+	c, err := r.Cookie(sessionCookieName)
+	return err == nil && validSession(secret, c.Value, s.clock())
+}
+
+// needsSession dice si la ruta exige credencial: toda la API salvo la comprobación de vida y el
+// alta de códigos (que exige el Bearer por su cuenta). Los assets estáticos y /auth son públicos.
+func needsSession(r *http.Request) bool {
+	p := r.URL.Path
+	if !strings.HasPrefix(p, "/api/") {
+		return false
+	}
+	return p != pathHealth && p != pathSessionCode
+}
+
+// requireSession aplica la credencial; devuelve false si ya respondió con el rechazo.
+func (s *Server) requireSession(w http.ResponseWriter, r *http.Request) bool {
+	if !needsSession(r) {
+		return true
+	}
+	secret, err := s.secrets.get()
+	if err != nil {
+		s.respondJSON(w, http.StatusInternalServerError, map[string]string{
+			"code":  "session_unavailable",
+			"error": "No se pudo cargar el secreto de sesión del panel",
+		})
+		return false
+	}
+	if s.authenticated(r, secret) {
+		return true
+	}
+	s.respondJSON(w, http.StatusUnauthorized, map[string]string{
+		"code":  "session_required",
+		"error": "La sesión del panel no es válida o ha caducado: ábrelo con `axiom ui`",
+	})
+	return false
+}
+
+// handleSession responde 200 a quien ya pasó la comprobación de credencial: es la sonda con la que
+// `axiom ui` sabe que el servidor del puerto es el suyo.
+func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	s.respondJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
+}
+
+// handleSessionCode emite un código de un solo uso. Solo se acepta con el secreto como Bearer.
+func (s *Server) handleSessionCode(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	secret, err := s.secrets.get()
+	if err != nil {
+		s.respondJSON(w, http.StatusInternalServerError, map[string]string{
+			"code":  "session_unavailable",
+			"error": "No se pudo cargar el secreto de sesión del panel",
+		})
+		return
+	}
+	if !hasSecret(r, secret) {
+		s.respondJSON(w, http.StatusUnauthorized, map[string]string{
+			"code":  "session_required",
+			"error": "Se necesita el secreto del panel: ábrelo con `axiom ui`",
+		})
+		return
+	}
+	code, err := s.codes.mint(s.clock())
+	if err != nil {
+		s.respondJSON(w, http.StatusTooManyRequests, map[string]string{"code": "too_many_codes", "error": err.Error()})
+		return
+	}
+	s.respondJSON(w, http.StatusOK, map[string]string{"code": code})
+}
+
+// authRejectedPage es lo que ve el navegador con un enlace de sesión inválido, caducado o ya usado.
+// Sin estilos ni scripts en línea: la CSP general no los admite.
+const authRejectedPage = `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Enlace de sesión no válido</title></head>
+<body><h1>Enlace de sesión no válido</h1>
+<p>El enlace de sesión ha caducado o ya se usó. Abre el panel de nuevo con <code>axiom ui</code>.</p>
+</body></html>
+`
+
+// handleAuth canjea el código de un solo uso: fija la cookie de sesión y redirige a la raíz.
+func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	now := s.clock()
+	secret, err := s.secrets.get()
+	code := r.URL.Query().Get("code")
+	if err != nil || code == "" || !s.codes.consume(code, now) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(authRejectedPage))
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    signSession(secret, now.Unix()),
+		Path:     "/",
+		MaxAge:   int(sessionCookieTTL / time.Second),
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+	})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// AuthURL es el enlace de entrada al panel con su código de un solo uso.
+func AuthURL(port int, code string) string {
+	return fmt.Sprintf("http://127.0.0.1:%d%s?code=%s", port, pathAuth, url.QueryEscape(code))
+}
+
+// RequestSessionCode pide un código de un solo uso a un servidor ya en marcha, presentando el
+// secreto como Bearer.
+func RequestSessionCode(ctx context.Context, port int, secret string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		fmt.Sprintf("http://127.0.0.1:%d%s", port, pathSessionCode), nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("el panel rechazó la petición de sesión (HTTP %d)", resp.StatusCode)
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Code == "" {
+		return "", errors.New("respuesta de sesión ilegible")
+	}
+	return body.Code, nil
+}

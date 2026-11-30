@@ -15,7 +15,7 @@ import (
 func securityTarget(t *testing.T) (*Server, http.Handler) {
 	t.Helper()
 	s := NewServer(NewService(t.TempDir()))
-	return s, s.handler()
+	return s, s.authedHandler()
 }
 
 // wantCSPDirectives son las nueve directivas fijas de prov:WEB:1, más style-src 'self' (D-01).

@@ -127,7 +127,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	gw := &fakeGateway{applic: cli.WorkItemApplicability{Applicable: true, Plugin: "fake", RefAlias: "fk"}}
 	svc.SetIntegrationsGateway(gw)
 	srv := NewServer(svc)
-	return &apiEnv{ws: ws, svc: svc, srv: srv, h: srv.handler(), gw: gw, memory: memory, state: state}
+	return &apiEnv{ws: ws, svc: svc, srv: srv, h: srv.authedHandler(), gw: gw, memory: memory, state: state}
 }
 
 type apiResp struct {

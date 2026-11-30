@@ -44,30 +44,57 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	s.respondJSON(w, http.StatusOK, healthResponse{Service: ServiceID, Version: s.version})
 }
 
-// ProbeAxiom informa de si en 127.0.0.1:port ya atiende un dashboard de Axiom,
-// consultando `GET /api/health`. Un puerto sin nada escuchando, o con otra
-// aplicación, devuelve (false, nil): solo los errores de construcción de la
-// petición se propagan.
-func ProbeAxiom(ctx context.Context, port int) (bool, error) {
+// ProbeResult es lo que hay en un puerto local, visto desde `axiom ui`.
+type ProbeResult int
+
+const (
+	// ProbeNone: no escucha nada, o escucha otra aplicación.
+	ProbeNone ProbeResult = iota
+	// ProbeOurs: un dashboard de Axiom que acepta el secreto de este usuario.
+	ProbeOurs
+	// ProbeForeign: se anuncia como dashboard de Axiom pero rechaza el secreto de este usuario
+	// (de otro usuario de la máquina, o una versión anterior sin sesión): no es el nuestro.
+	ProbeForeign
+)
+
+// ProbeAxiom informa de qué atiende en 127.0.0.1:port. Consulta `GET /api/health` y, si se anuncia
+// como dashboard de Axiom, `GET /api/session` presentando el secreto: solo un 200 lo da por
+// propio. Un puerto sin nada escuchando, o con otra aplicación, devuelve (ProbeNone, nil): solo los
+// errores de construcción de la petición se propagan.
+func ProbeAxiom(ctx context.Context, port int, secret string) (ProbeResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 
-	url := fmt.Sprintf("http://127.0.0.1:%d/api/health", port)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	base := fmt.Sprintf("http://127.0.0.1:%d", port)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+pathHealth, nil)
 	if err != nil {
-		return false, err
+		return ProbeNone, err
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return false, nil
+		return ProbeNone, nil
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return false, nil
+		return ProbeNone, nil
 	}
 	var body healthResponse
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return false, nil
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Service != ServiceID {
+		return ProbeNone, nil
 	}
-	return body.Service == ServiceID, nil
+
+	req, err = http.NewRequestWithContext(ctx, http.MethodGet, base+pathSession, nil)
+	if err != nil {
+		return ProbeNone, err
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	auth, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ProbeForeign, nil
+	}
+	defer auth.Body.Close()
+	if auth.StatusCode == http.StatusOK {
+		return ProbeOurs, nil
+	}
+	return ProbeForeign, nil
 }

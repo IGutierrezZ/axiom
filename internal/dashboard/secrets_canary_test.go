@@ -88,6 +88,9 @@ var excludedRoutes = map[string]string{
 	"/api/system/update":                  "mutación (POST): actualiza Axiom",
 	"/api/system/update/status":           "estado de una actualización en curso",
 	"/api/system/restart":                 "mutación (POST): reinicia el dashboard con la última versión",
+	"/api/session":                        "sonda de sesión: responde solo {authenticated:true}; no lee integraciones",
+	"/api/session/code":                   "mutación (POST): emite un código de un solo uso; responde solo el código, nunca el secreto (TestSessionSecretNeverInAnyResponse)",
+	"/auth":                               "canje del código de un solo uso por la cookie de sesión; no lee integraciones",
 	"/icons/icon-192.png":                 "recurso estático",
 	"/icons/icon-512.png":                 "recurso estático",
 	"/icons/icon-maskable-512.png":        "recurso estático",
@@ -174,7 +177,7 @@ func TestNoReadOnlyDashboardRouteReturnsAnIntegrationSecret(t *testing.T) {
 	// Cadena completa de seguridad (handler()) con Host local: la que sirve el proceso real.
 	svc := NewService(ws.Master)
 	svc.SetGatesGateway(cli.NewGatesGateway())
-	handler := NewServer(svc).handler()
+	handler := NewServer(svc).authedHandler()
 	paths := make([]string, 0, len(coveredRoutes))
 	for _, path := range coveredRoutes {
 		paths = append(paths, path)
