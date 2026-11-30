@@ -188,6 +188,26 @@ export function visibleAgents(list) {
   return (Array.isArray(list) ? list : []).filter(a => a && (a.installed || (a.supported && a.workspace)));
 }
 
+// ---- Botón de reinicio de la barra lateral ---------------------------------------------
+
+const RESTART_LATEST = 'Reiniciar con la última versión';
+
+// restartButtonView decide el aspecto del botón de reinicio (RF-UPD-10). Solo se destaca, con
+// «Reiniciar con la última versión», si hay una versión nueva o un reinicio pendiente. En
+// cualquier otro caso, también mientras no se conoce la versión, queda discreto con «Reiniciar»
+// como salida de emergencia. La acción es la misma en los dos casos.
+export function restartButtonView(info) {
+  const status = info && info.status;
+  if (status === 'restart_required') {
+    return { emphasis: true, label: RESTART_LATEST, title: 'Axiom ya está instalado en otra versión: reinicia el dashboard para usarla.' };
+  }
+  if (status === 'update_available' && info.update_available) {
+    const latest = typeof info.latest === 'string' && info.latest ? `Axiom ${info.latest}` : 'la versión nueva de Axiom';
+    return { emphasis: true, label: RESTART_LATEST, title: `Instala ${latest} y reinicia el dashboard.` };
+  }
+  return { emphasis: false, label: 'Reiniciar', title: 'Reinicia el dashboard con el Axiom instalado. Si hay una versión publicada más reciente, la instala antes.' };
+}
+
 // ---- Última operación ------------------------------------------------------------------
 
 export const OPERATION_LABEL = {

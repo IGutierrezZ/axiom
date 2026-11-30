@@ -96,7 +96,7 @@ La suite entera la pasa la CI.
   - el resultado propio de Respaldos, «Fijar» y «Soltar», el origen de cada respaldo y la nota de rotación;
   - la marca de avisos en la pestaña Diagnóstico;
   - las pruebas de assets y `docs/usage.md`.
-  Ruta: inline. La unidad es grande, pero no hay paralelismo y el contexto lo permite. `Cubre: (prov:UIP:1)`, `RF-UIP-03`.
+  Ruta: inline. La unidad es grande, pero no hay paralelismo y el contexto lo permite. `Cubre: RF-UIP-05`, `RF-UIP-03`.
   Evidencia:
   - `node --check` ok en `screens/ecosystem.js`, `core/ecosystem.js`, `core/router.js` y `main.js` (como `.mjs`).
   - `gofmt` limpio y `go vet ./internal/dashboard/` limpio.
@@ -108,26 +108,41 @@ La suite entera la pasa la CI.
   - `phaseGroups` en `core/phasemodels.js`;
   - un `<tbody>` por grupo en `ecosystem-models.js`;
   - casos en el arnés de Node y `docs/usage.md`.
-  Ruta: inline. `Cubre: (prov:UIP:1)`.
+  Ruta: inline. `Cubre: RF-UIP-05`.
   Evidencia:
   - `node --check` ok en `core/phasemodels.js` y `screens/ecosystem-models.js`.
   - `go test ./internal/dashboard/ -run 'PhaseModels|Ecosystem'` ok.
   - Prueba nueva `TestPhaseModelsGroupsByStageRuntime`, ejecutada en Node: comprueba las cuatro etapas, el orden dentro de cada grupo, que no aparecen los grupos vacíos y que una fase desconocida cae en Otros.
   - `TestPhaseModelsUIWiring` exige un `<tbody>` por etapa con su cabecera `colgroup`, y que solo se lean las filas `tr[data-phase]`.
-- [ ] T4 · Reinicio destacado solo cuando hace falta. Incluye:
+- [x] T4 · Reinicio destacado solo cuando hace falta. Incluye:
   - `restartButtonView` en `core/ecosystem.js` y su aplicación en `update.js` cuando cambia la versión;
   - el HTML inicial discreto;
   - las pruebas de assets y de Node y `docs/usage.md`;
   - `axiom archive integrate --odd ecosistema-pestanas`.
   Ruta: inline. `Cubre: RF-UPD-10`.
+  Evidencia:
+  - `node --check` ok en `core/ecosystem.js` y `update.js`.
+  - `gofmt` limpio y `go vet ./internal/dashboard/` limpio.
+  - `go test ./internal/dashboard/ -run 'Restart|Update|Ecosystem|Platform|Version|MainCheck'` ok.
+  - `TestEcosystemLogicRuntime` ejecuta `restartButtonView` en Node con siete estados: solo se destaca con versión nueva o reinicio pendiente.
+  - `TestRestartLatestButtonIsWired` exige el HTML inicial discreto y `on('version', renderRestartButton)`.
+  - `axiom archive integrate --odd ecosistema-pestanas` ok: compone `tui-ui-parity` y `axiom-updater-resilience`, asigna `prov:UIP:1 → RF-UIP-05` y actualiza `openspec/INDEX.md`. Las líneas `Cubre:` y los comentarios de las pruebas pasan a `RF-UIP-05` a mano, porque la integración solo reescribe la delta.
 
 ## Progreso
 
 - 2026-11-30: documento creado tras explorar `internal/backup`, `internal/dashboard` (servicio, servidor y assets) y las specs `tui-ui-parity` y `axiom-updater-resilience`.
+- 2026-11-30: commits de las tareas.
+  - T1: `87590bb8e`, respaldos manuales fijados y `POST /api/ecosystem/backups/pin`.
+  - T2: `3e03a3fa0`, pestañas y resultados en su sitio.
+  - T3: `e07b19002`, modelos por etapa.
+  - T4: el commit de cierre, con el reinicio discreto y la integración de la spec.
+- Sin verificar:
+  - la prueba manual en el dashboard real (pestañas, atrás y adelante, fila de error de un agente, Fijar y Soltar, grupos de modelos y aspecto del botón de reinicio);
+  - la CI.
 
 ## Próximo paso
 
-T1.
+Comprobación previa (`scripts/pre-pr-check.sh`) y PR con la etiqueta `type:feature` cuando lo pida el usuario.
 
 ## Spec viva
 
@@ -162,7 +177,7 @@ El servidor HTTP local DEBE exponer los endpoints `GET /api/ecosystem/backups`, 
 
 ## ADDED Requirements
 
-### Requirement: Ecosistema por pestañas con los resultados junto a su acción (prov:UIP:1)
+### Requirement: Ecosistema por pestañas con los resultados junto a su acción (RF-UIP-05)
 La pantalla Ecosistema del dashboard DEBE mostrar una franja fija con la salud de Axiom y cinco pestañas: Estado (operaciones de sincronizar y actualizar, y topología), Agentes, Modelos, Respaldos y Diagnóstico (Axiom Doctor). Cada pestaña DEBE tener su ruta (`#/ecosistema` para Estado y `#/ecosistema/<pestaña>` para las demás), de modo que atrás y adelante cambien de pestaña. El resultado o el error de una acción DEBE aparecer en la tarjeta o en la fila desde la que se lanzó. La pestaña Diagnóstico DEBE indicar cuántos avisos y errores hay. Los modelos por fase de cada adaptador DEBEN agruparse por etapa: Planificación, Implementación, Revisión y Otros.
 
 #### Scenario: Pestaña por ruta
@@ -206,4 +221,16 @@ El dashboard DEBE ofrecer en todo momento, en la barra lateral, el reinicio forz
 #### Scenario: Reinicio pendiente
 - **DADO** un binario instalado distinto del que sirve el dashboard y sin versión más reciente
 - **ENTONCES** el botón de la barra lateral se destaca con el texto «Reiniciar con la última versión»
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:UIP:1
+    definitive: RF-UIP-05
+    capability: tui-ui-parity
+    requirement: Ecosistema por pestañas con los resultados junto a su acción (RF-UIP-05)
 ```

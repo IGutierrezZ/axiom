@@ -13,6 +13,7 @@
 
 import { api, escapeHtml } from './core/api.js';
 import { $, button, toast, setBusy } from './core/components.js';
+import { restartButtonView } from './core/ecosystem.js';
 import { icon } from './core/icons.js';
 import { state, set, on } from './core/state.js';
 
@@ -363,6 +364,19 @@ function renderRunningVersion() {
   label.title = current || '';
 }
 
+// renderRestartButton destaca el botón de reinicio de la barra lateral solo cuando hace falta
+// (versión nueva o reinicio pendiente, RF-UPD-10); si no, queda discreto. No toca el botón
+// mientras está ocupado: setBusy restaura su contenido al terminar.
+function renderRestartButton() {
+  const btn = $('#btn-axiom-restart');
+  if (!btn || btn.getAttribute('aria-busy') === 'true') return;
+  const view = restartButtonView(state.version);
+  btn.classList.toggle('btn-primary', view.emphasis);
+  btn.classList.toggle('btn-ghost', !view.emphasis);
+  btn.title = view.title;
+  btn.innerHTML = `${icon('refresh', 14)}${escapeHtml(view.label)}`;
+}
+
 function dismiss() {
   if (state.updateJob) rememberDismissed(state.updateJob);
   renderUpdateBanner();
@@ -384,6 +398,7 @@ async function resumeUpdate() {
 export function initUpdate() {
   on('version', renderUpdateBanner);
   on('version', renderRunningVersion);
+  on('version', renderRestartButton);
   on('updateJob', renderUpdateBanner);
   on('updateJob', settleEcosystemWaiter);
   const restartButton = $('#btn-axiom-restart');

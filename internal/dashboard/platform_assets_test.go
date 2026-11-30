@@ -131,7 +131,7 @@ func TestRestoreBackupAsksForConfirmationBeforeCallingTheAPI(t *testing.T) {
 	}
 }
 
-// (prov:UIP:1): Ecosistema tiene una franja de salud fija y cinco pestañas con su ruta, y cada
+// RF-UIP-05: Ecosistema tiene una franja de salud fija y cinco pestañas con su ruta, y cada
 // acción deja su resultado donde se lanzó.
 func TestEcosystemTabsAndResultsInPlace(t *testing.T) {
 	t.Parallel()
@@ -351,6 +351,15 @@ out.failure = [
   eco.failureParts(undefined),
 ];
 out.sources = ['manual', 'install', 'sync', 'upgrade', 'uninstall', '', undefined, 'otro'].map(s => eco.backupSourceLabel(s));
+out.restartButton = [
+  eco.restartButtonView({ status: 'update_available', update_available: true, latest: 'v3.10.0' }),
+  eco.restartButtonView({ status: 'restart_required', installed: 'v3.10.0', current: 'v3.9.1' }),
+  eco.restartButtonView({ status: 'update_available', update_available: false }),
+  eco.restartButtonView({ status: 'up_to_date' }),
+  eco.restartButtonView({ status: 'dev_build' }),
+  eco.restartButtonView({ status: 'check_failed' }),
+  eco.restartButtonView(null),
+].map(v => (v.emphasis ? 'destacado' : 'discreto') + '|' + v.label + '|' + v.title);
 console.log(JSON.stringify(out));
 `
 	if err := os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
@@ -416,7 +425,8 @@ console.log(JSON.stringify(out));
 			Summary string `json:"summary"`
 			Detail  string `json:"detail"`
 		} `json:"failure"`
-		Sources []string `json:"sources"`
+		Sources       []string `json:"sources"`
+		RestartButton []string `json:"restartButton"`
 	}
 	if err := json.Unmarshal(raw, &res); err != nil {
 		t.Fatalf("salida de node ilegible: %v\n%s", err, raw)
@@ -560,7 +570,7 @@ console.log(JSON.stringify(out));
 		t.Errorf("visibleAgents sin lista debe devolver []: %v", res.VisibleEmpty)
 	}
 
-	// (prov:UIP:1): el fallo en la fila muestra la primera línea y ofrece el detalle solo si
+	// RF-UIP-05: el fallo en la fila muestra la primera línea y ofrece el detalle solo si
 	// hay más.
 	if len(res.Failure) != 4 {
 		t.Fatalf("failureParts devolvió %d resultados, se esperaban 4", len(res.Failure))
@@ -582,6 +592,21 @@ console.log(JSON.stringify(out));
 	}
 	if res.Labels["pin"] == "" || res.Labels["unpin"] == "" {
 		t.Errorf("fijar y soltar necesitan su etiqueta de operación: %v", res.Labels)
+	}
+
+	// RF-UPD-10: el botón de reinicio solo se destaca con una versión nueva o un reinicio
+	// pendiente; en el resto de casos, también sin versión conocida, queda discreto.
+	if len(res.RestartButton) != 7 {
+		t.Fatalf("restartButtonView devolvió %d resultados, se esperaban 7", len(res.RestartButton))
+	}
+	for i, prefix := range []string{
+		"destacado|Reiniciar con la última versión|Instala Axiom v3.10.0",
+		"destacado|Reiniciar con la última versión|Axiom ya está instalado en otra versión",
+		"discreto|Reiniciar|", "discreto|Reiniciar|", "discreto|Reiniciar|", "discreto|Reiniciar|", "discreto|Reiniciar|",
+	} {
+		if !strings.HasPrefix(res.RestartButton[i], prefix) {
+			t.Errorf("restartButtonView #%d = %q, se esperaba que empezara por %q", i, res.RestartButton[i], prefix)
+		}
 	}
 }
 

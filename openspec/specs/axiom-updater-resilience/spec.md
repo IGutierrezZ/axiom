@@ -132,18 +132,24 @@ El dashboard DEBE comparar la versión del proceso en ejecución con la del bina
 
 ### Requirement: Reinicio forzado con la última versión (RF-UPD-10)
 
-El dashboard DEBE ofrecer en todo momento la acción «Reiniciar con la última versión» (`POST /api/system/restart`, solo desde el propio dashboard). Esa acción DEBE instalar la última versión publicada cuando el binario instalado esté por detrás y DEBE relanzar siempre el dashboard con el binario instalado, también cuando ya está al día. Si la instalación falla, el dashboard en ejecución DEBE seguir sirviendo y mostrar el motivo con la orden manual del canal en uso: `@main` en el canal beta y `@latest` en el estable.
+El dashboard DEBE ofrecer en todo momento, en la barra lateral, el reinicio forzado (`POST /api/system/restart`, solo desde el propio dashboard). El botón DEBE destacarse con el texto «Reiniciar con la última versión» solo cuando la comprobación de versión indique una versión nueva (`update_available`) o un reinicio pendiente (`restart_required`). En cualquier otro caso DEBE mostrarse discreto con el texto «Reiniciar», y su acción DEBE ser la misma. Esa acción DEBE instalar la última versión publicada cuando el binario instalado esté por detrás y DEBE relanzar siempre el dashboard con el binario instalado, también cuando ya está al día. Si la instalación falla, el dashboard en ejecución DEBE seguir sirviendo y mostrar el motivo con la orden manual del canal en uso: `@main` en el canal beta y `@latest` en el estable.
 
 #### Scenario: Reinicio forzado sin versión nueva
 - **DADO** un dashboard al día
-- **CUANDO** el usuario pulsa «Reiniciar con la última versión»
+- **ENTONCES** el botón de la barra lateral se muestra discreto con el texto «Reiniciar»
+- **CUANDO** el usuario lo pulsa
 - **ENTONCES** no se instala nada
 - **Y** el dashboard se relanza en el mismo puerto y la página se recarga cuando responde el proceso nuevo, aunque la versión sea la misma
 
 #### Scenario: Reinicio forzado con versión nueva
 - **DADO** un binario instalado por detrás de la última versión
-- **CUANDO** el usuario pulsa «Reiniciar con la última versión»
+- **ENTONCES** el botón de la barra lateral se destaca con el texto «Reiniciar con la última versión»
+- **CUANDO** el usuario lo pulsa
 - **ENTONCES** se instala la última versión y el dashboard se relanza con ella
+
+#### Scenario: Reinicio pendiente
+- **DADO** un binario instalado distinto del que sirve el dashboard y sin versión más reciente
+- **ENTONCES** el botón de la barra lateral se destaca con el texto «Reiniciar con la última versión»
 
 ### Requirement: Instalación propia en Windows independiente del nombre apartado (RF-UPD-11)
 

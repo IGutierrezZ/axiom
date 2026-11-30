@@ -215,6 +215,8 @@ Si falla alguna fase, o si el proceso nuevo muere nada más arrancar, el dashboa
 
 En **Ecosistema**, la tarjeta «Actualizar herramientas» actualiza Axiom y las demás herramientas en el canal que elijas (Estable o Main) y después sincroniza el workspace. Corre en el mismo trabajo en segundo plano que el aviso, así que no depende de que la petición termine a tiempo: la tarjeta muestra el resultado por fases al acabar y, si Axiom se ha sustituido, el dashboard se relanza y la página se recarga sola. Si ya hay una actualización en curso, no se lanza otra. **Buscar en main** compara el Axiom instalado con la cabeza de `main` (`GET /api/system/version/main`, sin caché) y dice si va por delante; es la única comprobación de `main`, y solo se hace cuando pulsas el botón. Un binario instalado desde una release no lleva commit, así que solo se muestra cuál es la cabeza de `main`.
 
+La barra lateral tiene siempre un botón de reinicio forzado (`POST /api/system/restart`). Instala la versión publicada más reciente si la hay y relanza el dashboard, aunque ya esté al día. Solo se destaca, con el texto «Reiniciar con la última versión», cuando hay una versión nueva o un reinicio pendiente. El resto del tiempo se ve discreto, con el texto «Reiniciar», como salida de emergencia.
+
 El acceso directo del menú Inicio y la tarea programada `Axiom` (`axiom ui --detach`) apuntan al ejecutable que instaló `install.ps1`. La actualización en Windows exige que ese sea el `axiom` del `PATH` donde se escribe la versión nueva, así que siguen funcionando tras actualizar.
 
 La acción solo se acepta desde el propio dashboard (`127.0.0.1` o `localhost` en su puerto); una página web externa no puede lanzarla.

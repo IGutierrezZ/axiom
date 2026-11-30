@@ -223,7 +223,7 @@ func wantContains(t *testing.T, name string, got, wants []string) {
 
 // La pantalla pinta una tabla por adaptador, valida con el módulo puro antes de enviar y usa
 // solo las rutas del propio servidor (sin CDN).
-// (prov:UIP:1): las fases de cada adaptador se agrupan por etapa sin cambiar su orden, y lo que
+// RF-UIP-05: las fases de cada adaptador se agrupan por etapa sin cambiar su orden, y lo que
 // no es de una etapa conocida cae en «Otros».
 func TestPhaseModelsGroupsByStageRuntime(t *testing.T) {
 	t.Parallel()
