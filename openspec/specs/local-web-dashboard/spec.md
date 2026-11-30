@@ -1253,6 +1253,8 @@ El dashboard DEBE ofrecer una ruta de descubrimiento que, bajo demanda y con el 
 
 El dashboard DEBE ofrecer una pantalla «Integraciones» con entrada en la navegación y ruta por *hash*, generada desde el manifiesto que devuelve `GET /api/integrations` sin conocer ningún plugin concreto. Por cada plugin DEBE ofrecer: activación (`integrations[<plugin>].enabled`), conexión (guardar y eliminar el PAT, mostrar `source`, «Probar conexión» e identidad), y los campos del manifiesto (tipos, eventos, estados, tags y jornada) con un control acorde a su tipo, obligatoriedad, valores permitidos, formato y límites. Los valores se guardan por `PUT /api/settings` en un lote validado por el decodificador estricto (RF-WEB-19). Todo texto del manifiesto, de la configuración y del servicio externo DEBE insertarse como texto, nunca como HTML.
 
+Cada plugin DEBE presentarse plegado por defecto como una fila con su nombre, su estado (activo, desactivado o sin configurar) y, si está activo, el estado de su conexión y la acción «Probar». El nombre DEBE ser un control accesible que despliega y pliega el resto del bloque e indica si está desplegado. El estado de la conexión DEBE deducirse de lo que devuelve `GET /api/integrations`, sin llamar al servicio externo al cargar la pantalla: credencial obligatoria ausente, error de identidad, identidad guardada o sin probar. El resultado de «Probar» DEBE mostrarse junto a la fila aunque el plugin siga plegado, y DEBE sustituir al estado deducido hasta que se guarde la configuración.
+
 La pantalla NO DEBE duplicar los controles de `branch_template`: DEBE enlazar a «Ajustes del proyecto». Cuando el almacén no es escribible, DEBE mostrar la guía de la variable de entorno y no ofrecer un guardado simulado. Cuando `source` es `env`, DEBE indicar que la variable tapa el almacén.
 
 #### Scenario: La pantalla se genera desde el manifiesto
@@ -1297,6 +1299,19 @@ La pantalla NO DEBE duplicar los controles de `branch_template`: DEBE enlazar a 
 - **DADO** una etiqueta o un nombre descubierto con `<script>` en su valor
 - **CUANDO** se abre la pantalla
 - **ENTONCES** el valor aparece literal y no se interpreta como HTML
+
+#### Scenario: Un plugin sin configurar ocupa una sola fila
+- **DADO** un plugin del catálogo sin bloque en `axiom.yaml`
+- **CUANDO** se abre «Integraciones»
+- **ENTONCES** el plugin aparece plegado con su nombre y el estado «Sin configurar», sin estado de conexión ni «Probar»
+- **Y** al desplegarlo se muestran su configuración, sus credenciales y su identidad
+
+#### Scenario: El estado de la conexión se ve plegado
+- **DADO** un plugin activo con una identidad guardada
+- **CUANDO** se abre «Integraciones»
+- **ENTONCES** la fila plegada muestra la identidad y «Probar» sin llamar al servicio externo
+- **CUANDO** la persona pulsa «Probar» y la conexión falla
+- **ENTONCES** la fila muestra la conexión fallida y el motivo junto a ella, con el plugin todavía plegado
 
 ### Requirement: Pestaña «Integraciones» en el Detalle del Cambio con WI, Tasks por Rol, Outbox y Actores (RF-WEB-34)
 

@@ -105,8 +105,35 @@ export function candidatesHtml(pluginId, candidates, groupId) {
 // identitiesHtml muestra la identidad persistida de un plugin.
 export function identitiesHtml(identities) {
   const list = Array.isArray(identities) ? identities : [];
-  if (list.length === 0) return '<p class="eco-note">Sin identidad resuelta todavía. «Probar conexión» la resuelve y la guarda en tu equipo.</p>';
+  if (list.length === 0) return '<p class="eco-note">Sin identidad resuelta todavía. «Probar» la resuelve y la guarda en tu equipo.</p>';
   return `<ul class="int-identities">${list.map(i => `<li><strong>${escapeHtml(i.displayName || i.id)}</strong> <span class="eco-note">${escapeHtml(i.account || '')}${i.resolvedAt ? ` · ${escapeHtml(i.resolvedAt)}` : ''}</span></li>`).join('')}</ul>`;
+}
+
+// connectionView resume la conexión de un plugin para su fila plegada, sin llamar al tracker:
+// sale de lo que trae GET /api/integrations. `probe` es el resultado de «Probar» en esta sesión
+// ('ok' o 'failed') y manda sobre lo deducido. Un plugin sin activar no tiene conexión (null).
+export function connectionView(plugin, probe = '') {
+  if (!plugin || !plugin.enabled) return null;
+  if (probe === 'ok') return { label: 'Conexión correcta', tone: 'ok', title: 'Probada en esta sesión.' };
+  if (probe === 'failed') return { label: 'Conexión fallida', tone: 'bad', title: 'La última prueba de esta sesión falló: el motivo está debajo.' };
+  const secrets = Array.isArray(plugin.secrets) ? plugin.secrets : [];
+  if (secrets.some(s => s.required && s.source === 'missing')) {
+    return { label: 'Falta la credencial', tone: 'warn', title: 'Guarda la credencial al desplegar el plugin.' };
+  }
+  if (plugin.identityError) return { label: 'Revisa la identidad', tone: 'warn', title: plugin.identityError };
+  const identities = Array.isArray(plugin.identities) ? plugin.identities : [];
+  if (identities.length > 0) {
+    const who = identities[0];
+    const when = who.resolvedAt ? `Resuelta el ${who.resolvedAt}. ` : '';
+    return { label: `Identidad: ${who.displayName || who.id}`, tone: 'ok', title: `${when}«Probar» comprueba la conexión ahora.` };
+  }
+  return { label: 'Sin probar', tone: 'neutral', title: '«Probar» comprueba la conexión y guarda tu identidad.' };
+}
+
+// connectionBadgeHtml pinta connectionView como distintivo; vacío si el plugin no está activo.
+export function connectionBadgeHtml(view) {
+  if (!view) return '';
+  return `<span class="badge badge-${view.tone}" title="${escapeHtml(view.title)}">${escapeHtml(view.label)}</span>`;
 }
 
 // discoveryOptions reúne los nombres de tipo y de estado descubiertos, sin duplicados y con el

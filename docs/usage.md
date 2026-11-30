@@ -451,9 +451,15 @@ Todo `/api/*` y toda escritura solo aceptan peticiones del propio dashboard (`12
 
 La pantalla **Integraciones** (`#/integraciones`) se genera del manifiesto de cada plugin del catálogo (hoy `azure-devops`) y sustituye a editar `axiom.yaml` y ejecutar `axiom integrations` a mano:
 
+- **Una fila por plugin.** Cada plugin empieza plegado y su fila muestra:
+  - el nombre, que despliega el resto;
+  - el estado: activo, desactivado o sin configurar;
+  - si está activo, cómo está la conexión y el botón «Probar».
+
+  El estado de la conexión sale de lo guardado, sin llamar al tracker al abrir la pantalla: «Falta la credencial», «Revisa la identidad», «Identidad: \<nombre\>» o «Sin probar». Tras pulsar «Probar» pasa a «Conexión correcta» o «Conexión fallida», con el motivo bajo la fila aunque siga plegada, hasta que guardes otra configuración.
 - **Configuración.** Edita las claves del bloque `integrations` con el mismo escritor, la misma revisión y las mismas validaciones que la pantalla Ajustes (un único `PUT /api/settings`).
 - **PAT.** Se guarda en el almacén del sistema desde un campo de contraseña que se vacía siempre al guardar. El PAT nunca sale del servidor: la pantalla solo muestra su origen (`keyring`, `env` o `missing`), nunca el valor. Máximo 2048 bytes, sin caracteres de control. Si la variable de entorno `AXIOM_INTEGRATION_<PLUGIN>_<SECRETO>` está definida, tapa al almacén y la pantalla lo avisa. En Linux no hay almacén del sistema: solo se admite la variable de entorno, y guardar desde la pantalla se rechaza con una explicación. Borrar el PAT pide confirmación.
-- **Probar conexión y descubrir.** Equivalen a `axiom integrations connect` y `discover` (si hay varios candidatos de identidad, la pantalla los ofrece para elegir). Son de solo lectura salvo la identidad que guarda `connect`, y nunca llaman al tracker sin PAT.
+- **Probar y Descubrir.** Equivalen a `axiom integrations connect` y `discover` (si hay varios candidatos de identidad, la pantalla los ofrece para elegir). Son de solo lectura salvo la identidad que guarda `connect`, y nunca llaman al tracker sin PAT.
 - **Pestaña «Integraciones» del cambio.** En el detalle de un cambio muestra el estado local (sin red): el work item de origen y su enlace, las Tasks vinculadas, las operaciones pendientes del outbox (sin claves ni errores) y las decisiones de puerta. Un error parcial no oculta el resto.
 - **Alta desde un work item.** En la pantalla de incrementos, un campo opcional acepta el identificador o la URL del work item cuando hay un plugin con work items activo. Ejecuta las fases 1 y 2 de `axiom change start` y deja rama y carpeta preparadas; el contenido del work item nunca se copia a `proposal.md`. **El dashboard no sella `kickoff.yaml`**: se sella al retomar el cambio con el orquestador. Si algo falla, la pantalla ofrece **Reintentar** con el mismo work item o **Descartar** (con confirmación) lo que quedó a medias. Sin plugin activo, el alta manual no cambia.
 
