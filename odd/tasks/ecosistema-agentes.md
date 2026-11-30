@@ -40,7 +40,7 @@ Sin configuración de TDD en el proyecto ni en la sesión: comprobaciones funcio
 - [x] T1 · Tabla de Agentes: `visibleAgents` en `core/ecosystem.js` (instalado, o admitido con modo workspace), sin columna «Admitido», texto de introducción con dos marcas y botón «Detectar de nuevo» que recarga solo los agentes; pruebas de assets y casos en Node; `docs/usage.md`. Ruta: inline (unidad pequeña, sin decisiones abiertas). Evidencia: `node --check` de `screens/ecosystem.js` y `core/ecosystem.js` (como `.mjs`) ok; `gofmt` limpio; `go vet ./internal/dashboard/` limpio; `go test ./internal/dashboard/` ok (paquete completo, 187 s), con `TestEcosystemLogicRuntime` ejecutado en Node (casos de `visibleAgents`). `TestEcosystemAgentsBlock` actualizada: sin «Admitido», filtro con `visibleAgents`, `redetectAgents` recarga solo los agentes y está enganchado en `initEcosystem`; `agentAction` ya no tiene la rama del motivo (la tabla no lista esos agentes).
   Cubre: RF-WEB-14
 - [x] T2 · Detección de VS Code sin la extensión de Copilot: `code`/`code-insiders` en el `PATH` o instalación por defecto por sistema operativo; pruebas con `lookPath`, sistema operativo y entorno inyectados; `docs/agents.md`. Ruta: inline. Evidencia: `gofmt` limpio; `go vet ./internal/agents/vscode/` limpio; `go test ./internal/agents/vscode/` ok (nuevas: lanzador sin extensión, instalación por defecto en Windows y macOS, rutas del sistema ignoradas con un HOME que no es el real; la de configuración obsoleta ahora sin VS Code y con `~/.copilot`); `go test ./internal/agents/ ./internal/update/upgrade/ ./internal/components/communitytool/` ok (los llamadores de `DiscoverInstalled`); `go test ./internal/cli/` con las 101 pruebas de `copilot_cli_agent`, `install`, `run_integration`, `sync_copilot_agents`, `workspace_vscode`, `workspace_agents`, `doctor_project` y `sync` ok (132 s) en un equipo con `code` en el `PATH`. Efecto lateral observado: el doctor de proyecto (`doctor_project.go`) usa `configFound` de `Detect` sobre la raíz del proyecto; para VS Code Copilot antes daba siempre «sin configuración» y ahora sigue a la instalación de VS Code, como en la carpeta de usuario.
-- [ ] T3 · Causa real del fallo de `opencode --version` en `DetectRuntimeMajor`: orden, causa y extracto de salida; pruebas; integración de la spec viva. Ruta: inline.
+- [x] T3 · Causa real del fallo de `opencode --version` en `DetectRuntimeMajor`: orden, causa y extracto de salida; pruebas; integración de la spec viva. Ruta: inline. Evidencia: `gofmt` limpio; `go vet ./internal/opencode/` limpio; `go test ./internal/opencode/` ok (nuevas: `TestDetectRuntimeMajorExplainsTheCause` con ejecutable ausente, límite de tiempo, salida enorme, fallo con stderr y versión no reconocida, y `TestOutputExcerptCutsLongLines`); llamadores `go test ./internal/components/opencodeplugin/` y `go test ./internal/components/sdd/ -run 'OpenCode|Opencode'` ok. El límite de 3 s no cambia; ahora es la variable `runtimeProbeTimeout` para que la prueba no espere. `axiom archive integrate --odd ecosistema-agentes` escribió `openspec/specs/local-web-dashboard/spec.md` (RF-WEB-14) y `openspec/INDEX.md`.
   Cubre: RF-WEB-14
 
 ## Spec viva
@@ -106,7 +106,9 @@ La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por age
 ## Progreso
 
 - Worktree creado desde `origin/main` (`3ec8481ac`, merge de la #389). `axiom change start` → `not_applicable` (sin plugin de work item).
+- T1 en `535e137a7`, T2 en `fa11579b1` y T3 en el commit que cierra la feature.
+- Sin verificar: la prueba manual en el dashboard real (tabla, «Detectar de nuevo», VS Code detectado e instalar OpenCode) y la CI.
 
 ## Siguiente paso
 
-T1.
+Comprobación previa (`scripts/pre-pr-check.sh`) y PR con `type:feature`.
