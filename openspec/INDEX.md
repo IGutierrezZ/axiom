@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-11-30 09:13:41 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 645 | **Total Escenarios BDD:** 3227
+> **Última Sincronización:** 2026-11-30 12:27:20 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 646 | **Total Escenarios BDD:** 3234
 
 ---
 
@@ -17,7 +17,7 @@
 | `axiom-sdd-cli-integration` | Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13) | 14 | 83 | [Ver Spec](specs/axiom-sdd-cli-integration/spec.md) |
 | `axiom-skills-index-governance` | Especificación Viva: Gobernanza del Índice Unificado de Skills | 7 | 14 | [Ver Spec](specs/axiom-skills-index-governance/spec.md) |
 | `axiom-tui-branding` | Especificación de Requerimientos: Arranque de axiom, Comandos de Ecosistema en CLI axiom y Pasarela de gentle-ai (INC-14) | 3 | 7 | [Ver Spec](specs/axiom-tui-branding/spec.md) |
-| `axiom-updater-resilience` | Especificación Viva: Resiliencia y Gobernanza del Actualizador Autónomo de Axiom | 13 | 19 | [Ver Spec](specs/axiom-updater-resilience/spec.md) |
+| `axiom-updater-resilience` | Especificación Viva: Resiliencia y Gobernanza del Actualizador Autónomo de Axiom | 13 | 20 | [Ver Spec](specs/axiom-updater-resilience/spec.md) |
 | `axiom-user-state-and-env` | Especificación de Requerimientos: Unificación de Estado en ~/.axiom y Variables AXIOM_* (INC-12) | 5 | 10 | [Ver Spec](specs/axiom-user-state-and-env/spec.md) |
 | `azure-devops-adapter` | Especificación de azure-devops-adapter | 27 | 140 | [Ver Spec](specs/azure-devops-adapter/spec.md) |
 | `change-actor-identity` | Especificación Viva: Identidad Git como Actor de los Artefactos Versionados (RF-ACT-01 a RF-ACT-09) | 9 | 33 | [Ver Spec](specs/change-actor-identity/spec.md) |
@@ -56,7 +56,7 @@
 | `sdd-role-closure-handoff` | Especificación de Requerimientos: Cierre de Último Rol, Aviso Formal y Relevo de Integración (INC-21) | 3 | 20 | [Ver Spec](specs/sdd-role-closure-handoff/spec.md) |
 | `spec-baseline-integration` | Especificación de Requerimientos: Integración de los Cambios en la Baseline del Proyecto (INC-24) | 1 | 7 | [Ver Spec](specs/spec-baseline-integration/spec.md) |
 | `structured-handoffs` | Especificación Viva: Handoffs Estructurados y Ciclo de Vida de Transición | 7 | 13 | [Ver Spec](specs/structured-handoffs/spec.md) |
-| `tui-ui-parity` | Especificación Viva: Gestión del Ecosistema desde la Web UI (antes, paridad entre TUI y Web UI) | 4 | 5 | [Ver Spec](specs/tui-ui-parity/spec.md) |
+| `tui-ui-parity` | Especificación Viva: Gestión del Ecosistema desde la Web UI (antes, paridad entre TUI y Web UI) | 5 | 11 | [Ver Spec](specs/tui-ui-parity/spec.md) |
 | `upstream-absorption-protocol` | Especificación Viva: Protocolo de Absorción por Tandas desde Upstream | 6 | 9 | [Ver Spec](specs/upstream-absorption-protocol/spec.md) |
 | `visual-decoupling` | Especificación de Requerimientos: Desacoplamiento Visual y Limpieza de Marca (Axiom) | 1 | 2 | [Ver Spec](specs/visual-decoupling/spec.md) |
 | `workspace-topology` | Especificación Viva: Topología de Workspace y CLI de Axiom | 24 | 177 | [Ver Spec](specs/workspace-topology/spec.md) |
@@ -338,6 +338,7 @@ Estrategias y salvaguardas de actualización del binario `axiom` para entornos W
 - **[RF-UPD-10]** Reinicio forzado con la última versión
   - *Escenario BDD:* Reinicio forzado sin versión nueva
   - *Escenario BDD:* Reinicio forzado con versión nueva
+  - *Escenario BDD:* Reinicio pendiente
 - **[RF-UPD-11]** Instalación propia en Windows independiente del nombre apartado
   - *Escenario BDD:* Nombre apartado ocupado por un dashboard anterior
   - *Escenario BDD:* Falla la sustitución
@@ -4040,8 +4041,15 @@ Permite a los usuarios operar las tareas de mantenimiento, diagnóstico y config
   - *Escenario BDD:* Ejecución de actualización encadenada a sincronización
 - **[RF-UIP-03]** Gestión Visual de Respaldos en Web UI
   - *Escenario BDD:* Listado y creación de un respaldo desde el navegador
+  - *Escenario BDD:* Un respaldo manual sobrevive a la rotación
+  - *Escenario BDD:* Soltar un respaldo lo devuelve a la rotación
+  - *Escenario BDD:* Fijar un respaldo inexistente
 - **[RF-UIP-04]** Inspección y Configuración de Modelos de IA en Web UI
   - *Escenario BDD:* Consulta de modelos asignados en el Dashboard
+- **[RF-UIP-05]** Ecosistema por pestañas con los resultados junto a su acción
+  - *Escenario BDD:* Pestaña por ruta
+  - *Escenario BDD:* Error de instalación en la fila del agente
+  - *Escenario BDD:* Modelos agrupados por etapa
 
 ### Dominio: `upstream-absorption-protocol` — Especificación Viva: Protocolo de Absorción por Tandas desde Upstream
 

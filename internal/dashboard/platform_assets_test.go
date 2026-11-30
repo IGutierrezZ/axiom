@@ -83,7 +83,7 @@ func TestEcosystemUsesTheSharedDoctorCache(t *testing.T) {
 	// Las rutas de los demás bloques y de las operaciones siguen siendo las del servidor. La de
 	// actualizar la lanza startEcosystemUpgrade de update.js, dueño del trabajo en segundo plano
 	// (TestEcosystemUpgradeUIFollowsTheBackgroundJob).
-	for _, route := range []string{"/api/workspace", "/api/ecosystem/models", "/api/ecosystem/backups", "/api/ecosystem/sync", "/api/ecosystem/backups/create", "/api/ecosystem/backups/restore"} {
+	for _, route := range []string{"/api/workspace", "/api/ecosystem/models", "/api/ecosystem/backups", "/api/ecosystem/sync", "/api/ecosystem/backups/create", "/api/ecosystem/backups/restore", "/api/ecosystem/backups/pin"} {
 		if !strings.Contains(js, "'"+route+"'") {
 			t.Errorf("ecosystem.js no usa %s", route)
 		}
@@ -128,6 +128,131 @@ func TestRestoreBackupAsksForConfirmationBeforeCallingTheAPI(t *testing.T) {
 		if !strings.Contains(js, marker) {
 			t.Errorf("ecosystem.js no contiene %q", marker)
 		}
+	}
+}
+
+// RF-UIP-05: Ecosistema tiene una franja de salud fija y cinco pestañas con su ruta, y cada
+// acción deja su resultado donde se lanzó.
+func TestEcosystemTabsAndResultsInPlace(t *testing.T) {
+	t.Parallel()
+	html := readAsset(t, "index.html")
+	start, end := strings.Index(html, `id="view-ecosistema"`), strings.Index(html, `id="view-integraciones"`)
+	if start < 0 || end < start {
+		t.Fatalf("index.html: no se localiza la vista de Ecosistema")
+	}
+	view := html[start:end]
+	panel := func(tab string) string {
+		i := strings.Index(view, `data-eco-panel="`+tab+`"`)
+		if i < 0 {
+			t.Fatalf("falta el panel %s", tab)
+		}
+		rest := view[i+1:]
+		if j := strings.Index(rest, `data-eco-panel="`); j >= 0 {
+			return rest[:j]
+		}
+		return rest
+	}
+	contents := map[string][]string{
+		"estado":      {`id="btn-eco-sync"`, `id="btn-eco-upgrade"`, `id="btn-eco-check-main"`, `<details id="eco-last"`, `id="eco-topology-body"`},
+		"agentes":     {`id="btn-eco-agents-detect"`, `id="eco-agents-body"`},
+		"modelos":     {`id="eco-models-body"`},
+		"respaldos":   {`id="btn-eco-create-backup"`, `<details id="eco-backups-last"`, `id="eco-backups-body"`},
+		"diagnostico": {`id="eco-doctor-body"`},
+	}
+	hrefs := map[string]string{"estado": "#/ecosistema", "agentes": "#/ecosistema/agentes", "modelos": "#/ecosistema/modelos", "respaldos": "#/ecosistema/respaldos", "diagnostico": "#/ecosistema/diagnostico"}
+	for tab, markers := range contents {
+		if !strings.Contains(view, `href="`+hrefs[tab]+`" data-eco-tab="`+tab+`"`) {
+			t.Errorf("falta la pestaña %s con la ruta %s", tab, hrefs[tab])
+		}
+		body := panel(tab)
+		for _, m := range markers {
+			if !strings.Contains(body, m) {
+				t.Errorf("el panel %s no contiene %s", tab, m)
+			}
+		}
+	}
+	if strings.Count(view, `data-eco-panel="`) != 5 || strings.Count(view, `data-eco-panel="estado">`) != 1 || strings.Count(view, "hidden>") < 4 {
+		t.Errorf("deben existir cinco paneles y solo Estado visible al cargar")
+	}
+	// La franja de salud está fuera de los paneles: se ve en todas las pestañas.
+	if h, tabs, first := strings.Index(view, `id="eco-health"`), strings.Index(view, `id="eco-tabs"`), strings.Index(view, `data-eco-panel="`); h < 0 || h > tabs || h > first {
+		t.Errorf("#eco-health debe ir antes de las pestañas y fuera de los paneles")
+	}
+	if !strings.Contains(view, `id="eco-tab-diag-pill"`) {
+		t.Errorf("la pestaña Diagnóstico debe llevar la marca de avisos")
+	}
+
+	if main := readAsset(t, "js/main.js"); !strings.Contains(main, "if (route.name === 'ecosistema') enterEcosystem(route);") {
+		t.Errorf("main.js debe aplicar la pestaña de la ruta con enterEcosystem")
+	}
+	js := readAsset(t, "js/screens/ecosystem.js")
+	if body := functionBody(t, js, "export function enterEcosystem("); !strings.Contains(body, "aria-current") || !strings.Contains(body, "data-eco-panel") || strings.Contains(body, "api(") {
+		t.Errorf("enterEcosystem debe marcar la pestaña y mostrar su panel sin recargar datos")
+	}
+	if !strings.Contains(functionBody(t, js, "function renderDiagnosisPill("), "healthSummary(") {
+		t.Errorf("la marca de Diagnóstico debe salir del resumen del Doctor")
+	}
+	// Resultados en su sitio: sincronizar y actualizar en «Última operación» de Estado (la caja
+	// por defecto), los respaldos en su tarjeta y la instalación en la fila del agente.
+	if !strings.Contains(js, "box = $('#eco-last')") {
+		t.Errorf("runOperation debe informar por defecto en #eco-last")
+	}
+	for _, fn := range []string{"async function runBackup(", "async function restoreBackup(", "async function toggleBackupPin("} {
+		if !strings.Contains(functionBody(t, js, fn), "box: $('#eco-backups-last')") {
+			t.Errorf("%s debe dejar su resultado en la tarjeta Respaldos", fn)
+		}
+	}
+	install := functionBody(t, js, "async function installAgent(")
+	if !strings.Contains(install, "box: null") || !strings.Contains(install, "agentFailures.set(") || !strings.Contains(install, "agentFailures.delete(") {
+		t.Errorf("installAgent debe dejar el fallo en la fila del agente y limpiarlo al instalar bien")
+	}
+	if !strings.Contains(functionBody(t, js, "function agentRows("), "agentFailureRow(a)") || !strings.Contains(functionBody(t, js, "function agentFailureRow("), "failureParts(") {
+		t.Errorf("la tabla de agentes debe pintar el fallo bajo su fila, con la causa y el detalle")
+	}
+	if pin := functionBody(t, js, "async function toggleBackupPin("); !strings.Contains(pin, "'/api/ecosystem/backups/pin'") || !strings.Contains(pin, "{ name, pinned }") {
+		t.Errorf("toggleBackupPin debe enviar name y pinned a /api/ecosystem/backups/pin")
+	}
+	if item := functionBody(t, js, "function backupItem("); !strings.Contains(item, "data-pin=") || !strings.Contains(item, "data-eco-lock") || !strings.Contains(item, "backupSourceLabel(") {
+		t.Errorf("cada respaldo debe ofrecer Fijar o Soltar, bloqueable, y mostrar su origen")
+	}
+
+	// El router se ejecuta con Node: pestaña por ruta, normalización y vuelta a la ruta.
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node no está disponible: se omite la ejecución del router")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "router.mjs"), []byte(readAsset(t, "js/core/router.js")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := `import { parseHash, hrefFor } from './router.mjs';
+const out = ['#/ecosistema', '#/ecosistema/agentes', '#/ecosistema/diagnostico', '#/ecosistema/estado', '#/ecosistema/otra', '#/ecosistema/agentes/x']
+  .map(h => { const r = parseHash(h); return [r.name, r.tab, r.canonical, hrefFor(r.name, r)].join('|'); });
+console.log(JSON.stringify(out));
+`
+	if err := os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, "run.mjs")
+	cmd.Dir = dir
+	raw, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("node falló: %v\n%s", err, raw)
+	}
+	var got []string
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("salida de node ilegible: %v\n%s", err, raw)
+	}
+	want := []string{
+		"ecosistema|estado|true|#/ecosistema",
+		"ecosistema|agentes|true|#/ecosistema/agentes",
+		"ecosistema|diagnostico|true|#/ecosistema/diagnostico",
+		"ecosistema|estado|false|#/ecosistema",
+		"ecosistema|estado|false|#/ecosistema",
+		"ecosistema|agentes|false|#/ecosistema/agentes",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("rutas de Ecosistema:\n%s\nse esperaba:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
@@ -219,6 +344,22 @@ out.visibleAgents = eco.visibleAgents([
   null,
 ]).map(a => a.id);
 out.visibleAgentsEmpty = [eco.visibleAgents(null), eco.visibleAgents(undefined)].map(l => l.length);
+out.failure = [
+  eco.failureParts('\n  opencode --version no respondió en 3s\nsalida: x\n'),
+  eco.failureParts('una sola línea'),
+  eco.failureParts(''),
+  eco.failureParts(undefined),
+];
+out.sources = ['manual', 'install', 'sync', 'upgrade', 'uninstall', '', undefined, 'otro'].map(s => eco.backupSourceLabel(s));
+out.restartButton = [
+  eco.restartButtonView({ status: 'update_available', update_available: true, latest: 'v3.10.0' }),
+  eco.restartButtonView({ status: 'restart_required', installed: 'v3.10.0', current: 'v3.9.1' }),
+  eco.restartButtonView({ status: 'update_available', update_available: false }),
+  eco.restartButtonView({ status: 'up_to_date' }),
+  eco.restartButtonView({ status: 'dev_build' }),
+  eco.restartButtonView({ status: 'check_failed' }),
+  eco.restartButtonView(null),
+].map(v => (v.emphasis ? 'destacado' : 'discreto') + '|' + v.label + '|' + v.title);
 console.log(JSON.stringify(out));
 `
 	if err := os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
@@ -280,6 +421,12 @@ console.log(JSON.stringify(out));
 		MainView          []string       `json:"mainView"`
 		VisibleAgents     []string       `json:"visibleAgents"`
 		VisibleEmpty      []int          `json:"visibleAgentsEmpty"`
+		Failure           []struct {
+			Summary string `json:"summary"`
+			Detail  string `json:"detail"`
+		} `json:"failure"`
+		Sources       []string `json:"sources"`
+		RestartButton []string `json:"restartButton"`
 	}
 	if err := json.Unmarshal(raw, &res); err != nil {
 		t.Fatalf("salida de node ilegible: %v\n%s", err, raw)
@@ -421,6 +568,45 @@ console.log(JSON.stringify(out));
 	}
 	if len(res.VisibleEmpty) != 2 || res.VisibleEmpty[0] != 0 || res.VisibleEmpty[1] != 0 {
 		t.Errorf("visibleAgents sin lista debe devolver []: %v", res.VisibleEmpty)
+	}
+
+	// RF-UIP-05: el fallo en la fila muestra la primera línea y ofrece el detalle solo si
+	// hay más.
+	if len(res.Failure) != 4 {
+		t.Fatalf("failureParts devolvió %d resultados, se esperaban 4", len(res.Failure))
+	}
+	if f := res.Failure[0]; f.Summary != "opencode --version no respondió en 3s" || f.Detail != "opencode --version no respondió en 3s\nsalida: x" {
+		t.Errorf("failureParts con varias líneas = %+v", f)
+	}
+	if f := res.Failure[1]; f.Summary != "una sola línea" || f.Detail != "" {
+		t.Errorf("failureParts con una línea = %+v", f)
+	}
+	for i, f := range res.Failure[2:] {
+		if f.Summary != "" || f.Detail != "" {
+			t.Errorf("failureParts vacío #%d = %+v", i, f)
+		}
+	}
+	// RF-UIP-03: el origen de cada respaldo, en castellano; lo desconocido no se inventa.
+	if got := strings.Join(res.Sources, ","); got != "Manual,Antes de install,Antes de sync,Antes de upgrade,Antes de uninstall,,," {
+		t.Errorf("backupSourceLabel = %s", got)
+	}
+	if res.Labels["pin"] == "" || res.Labels["unpin"] == "" {
+		t.Errorf("fijar y soltar necesitan su etiqueta de operación: %v", res.Labels)
+	}
+
+	// RF-UPD-10: el botón de reinicio solo se destaca con una versión nueva o un reinicio
+	// pendiente; en el resto de casos, también sin versión conocida, queda discreto.
+	if len(res.RestartButton) != 7 {
+		t.Fatalf("restartButtonView devolvió %d resultados, se esperaban 7", len(res.RestartButton))
+	}
+	for i, prefix := range []string{
+		"destacado|Reiniciar con la última versión|Instala Axiom v3.10.0",
+		"destacado|Reiniciar con la última versión|Axiom ya está instalado en otra versión",
+		"discreto|Reiniciar|", "discreto|Reiniciar|", "discreto|Reiniciar|", "discreto|Reiniciar|", "discreto|Reiniciar|",
+	} {
+		if !strings.HasPrefix(res.RestartButton[i], prefix) {
+			t.Errorf("restartButtonView #%d = %q, se esperaba que empezara por %q", i, res.RestartButton[i], prefix)
+		}
 	}
 }
 

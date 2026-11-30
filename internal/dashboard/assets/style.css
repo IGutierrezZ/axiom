@@ -642,6 +642,7 @@ dialog.modal::backdrop { background: rgba(10, 10, 14, .55); }
 .tab-pill { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: var(--radius-full); }
 .tab-pill-ok { background: var(--ok-soft); color: var(--ok); }
 .tab-pill-warn { background: var(--warn-soft); color: var(--warn); }
+.tab-pill-bad { background: var(--bad-soft); color: var(--bad); }
 
 /* Artefactos: lista y visor */
 .dt-artifacts { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
@@ -986,8 +987,10 @@ h5.md-h, h6.md-h { font-size: 13px; }
 .eco-doctor-section { margin: 0; padding: 14px 20px 8px; font-size: 13px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .eco-details { color: var(--text-2); }
 
-.eco-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 20px; align-items: start; }
-.eco-wide { grid-column: 1 / -1; }
+/* Ecosistema por pestañas: la franja de salud queda fija y cada panel es una pestaña (#/ecosistema/<pestaña>). */
+.eco-tabs { margin-bottom: -4px; }
+.eco-panel { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.eco-panel[hidden] { display: none; }
 .eco-pad { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
 .eco-persona { font-size: 12px; color: var(--text-2); }
 .eco-persona .mono { font-weight: 600; color: var(--text); }
@@ -1022,6 +1025,8 @@ h5.md-h, h6.md-h { font-size: 13px; }
    cabeceras de columna, para que la tabla quepa en su caja con ventanas de unos 1024 px. */
 .eco-agents th[scope="row"] { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); background: transparent; white-space: normal; }
 .eco-models-table select, .eco-models-table input[type="text"] { width: 100%; min-width: 12rem; }
+/* Cabecera de etapa (Planificación, Implementación, Revisión, Otros) dentro de la tabla de modelos. */
+.eco-models-group th { padding-top: 14px; color: var(--text-2); }
 
 .eco-backups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .eco-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 20px; border-top: 1px solid var(--border); }
@@ -1031,10 +1036,20 @@ h5.md-h, h6.md-h { font-size: 13px; }
 .eco-backup-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; }
 .eco-backup-meta { font-size: 12px; color: var(--text-3); }
 .eco-backup-meta code { font-size: 11px; }
+.eco-backup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.eco-backups-note { margin: 0; padding: 12px 20px 0; }
+
+/* Fallo de una acción en la fila que la lanzó (instalar un agente): la causa visible y el detalle desplegable. */
+.eco-row-error td, .data-table tbody tr.eco-row-error:hover td { background: var(--bad-soft); }
+.eco-row-error .eco-error-line { margin: 0; color: var(--bad); font-weight: 600; overflow-wrap: anywhere; }
+.eco-row-error.is-warn td, .data-table tbody tr.eco-row-error.is-warn:hover td { background: var(--warn-soft); }
+.eco-row-error.is-warn .eco-error-line { color: var(--warn); }
+.eco-row-error details { margin-top: 6px; font-size: 12px; }
+.eco-row-error pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
 @media (max-width: 480px) {
   .eco-banner { padding: 14px; }
-  .eco-op, .eco-last > summary, .eco-backup, .eco-pad { padding-left: 14px; padding-right: 14px; }
+  .eco-op, .eco-last > summary, .eco-backup, .eco-pad, .eco-backups-note { padding-left: 14px; padding-right: 14px; }
   .eco-table-box > .state { margin-left: 14px; margin-right: 14px; }
   .eco-last .console-out { padding-left: 14px; padding-right: 14px; }
   .eco-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }

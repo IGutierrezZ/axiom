@@ -188,9 +188,51 @@ export function visibleAgents(list) {
   return (Array.isArray(list) ? list : []).filter(a => a && (a.installed || (a.supported && a.workspace)));
 }
 
+// ---- Botón de reinicio de la barra lateral ---------------------------------------------
+
+const RESTART_LATEST = 'Reiniciar con la última versión';
+
+// restartButtonView decide el aspecto del botón de reinicio (RF-UPD-10). Solo se destaca, con
+// «Reiniciar con la última versión», si hay una versión nueva o un reinicio pendiente. En
+// cualquier otro caso, también mientras no se conoce la versión, queda discreto con «Reiniciar»
+// como salida de emergencia. La acción es la misma en los dos casos.
+export function restartButtonView(info) {
+  const status = info && info.status;
+  if (status === 'restart_required') {
+    return { emphasis: true, label: RESTART_LATEST, title: 'Axiom ya está instalado en otra versión: reinicia el dashboard para usarla.' };
+  }
+  if (status === 'update_available' && info.update_available) {
+    const latest = typeof info.latest === 'string' && info.latest ? `Axiom ${info.latest}` : 'la versión nueva de Axiom';
+    return { emphasis: true, label: RESTART_LATEST, title: `Instala ${latest} y reinicia el dashboard.` };
+  }
+  return { emphasis: false, label: 'Reiniciar', title: 'Reinicia el dashboard con el Axiom instalado. Si hay una versión publicada más reciente, la instala antes.' };
+}
+
 // ---- Última operación ------------------------------------------------------------------
 
-export const OPERATION_LABEL = { sync: 'sync', upgrade: 'upgrade → sync', backup: 'respaldo', restore: 'restauración', install: 'install' };
+export const OPERATION_LABEL = {
+  sync: 'sync', upgrade: 'upgrade → sync', backup: 'respaldo', restore: 'restauración', install: 'install',
+  pin: 'fijar respaldo', unpin: 'soltar respaldo'
+};
+
+// failureParts separa el resultado de una acción fallida en la causa (su primera línea no
+// vacía), que se ve en la fila que la lanzó, y el detalle completo, que solo se ofrece cuando
+// hay más de una línea.
+export function failureParts(text) {
+  const full = String(text ?? '').trim();
+  const lines = full.split('\n').map(line => line.trim()).filter(Boolean);
+  return { summary: lines[0] || '', detail: lines.length > 1 ? full : '' };
+}
+
+// backupSourceLabel nombra la operación que creó un respaldo; los manifiestos antiguos no la
+// guardan y devuelven ''.
+const BACKUP_SOURCE_LABEL = {
+  manual: 'Manual', install: 'Antes de install', sync: 'Antes de sync', upgrade: 'Antes de upgrade', uninstall: 'Antes de uninstall'
+};
+
+export function backupSourceLabel(source) {
+  return BACKUP_SOURCE_LABEL[source] || '';
+}
 
 // operationOutcome decide el estado visible de una operación terminada. Un upgrade que
 // dejó el binario reemplazado acabó bien, pero queda pendiente reiniciar axiom. Uno cuya

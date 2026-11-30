@@ -99,6 +99,25 @@ export function rowsFor(block) {
   });
 }
 
+// PHASE_STAGES reparte las fases por etapa del flujo. Lo que no está aquí (sdd-onboard,
+// default o una fase nueva) cae en «Otros».
+const PHASE_STAGES = [
+  { id: 'planificacion', label: 'Planificación', phases: ['sdd-init', 'sdd-explore', 'sdd-research', 'sdd-propose', 'sdd-spec', 'sdd-design', 'sdd-tasks'] },
+  { id: 'implementacion', label: 'Implementación', phases: ['sdd-apply', 'sdd-verify', 'sdd-archive'] },
+  { id: 'revision', label: 'Revisión', phases: ['jd-judge-a', 'jd-judge-b', 'jd-fix-agent'] }
+];
+
+// phaseGroups agrupa las filas por etapa (Planificación, Implementación, Revisión y Otros),
+// conserva el orden de las filas dentro de cada grupo y omite los grupos vacíos.
+export function phaseGroups(rows) {
+  const groups = [...PHASE_STAGES.map(s => ({ id: s.id, label: s.label, rows: [] })), { id: 'otros', label: 'Otros', rows: [] }];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const index = PHASE_STAGES.findIndex(s => s.phases.includes(row.phase));
+    groups[index < 0 ? groups.length - 1 : index].rows.push(row);
+  }
+  return groups.filter(g => g.rows.length > 0);
+}
+
 function clean(row) {
   return { phase: row.phase, model: String(row.model ?? '').trim(), effort: String(row.effort ?? '').trim() };
 }

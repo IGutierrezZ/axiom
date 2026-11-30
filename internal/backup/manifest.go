@@ -44,6 +44,9 @@ const (
 	BackupSourceUpgrade BackupSource = "upgrade"
 	// BackupSourceUninstall indicates the backup was created before an uninstall run.
 	BackupSourceUninstall BackupSource = "uninstall"
+	// BackupSourceManual indica un respaldo creado a mano desde el dashboard. Se crea fijado, así
+	// que la retención no lo poda hasta que se suelte.
+	BackupSourceManual BackupSource = "manual"
 )
 
 // Label returns a human-readable string for the BackupSource.
@@ -58,6 +61,8 @@ func (s BackupSource) Label() string {
 		return "upgrade"
 	case BackupSourceUninstall:
 		return "uninstall"
+	case BackupSourceManual:
+		return "manual"
 	default:
 		return "unknown source"
 	}

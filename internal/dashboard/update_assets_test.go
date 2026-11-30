@@ -80,15 +80,16 @@ func TestUpdateBannerOffersRestartWhenTheInstalledBinaryDiffers(t *testing.T) {
 	}
 }
 
-// El botón permanente «Reiniciar con la última versión» lanza el reinicio forzado y
-// la página se recarga cuando responde otra instancia del servidor, aunque la versión
-// no cambie (RF-UPD-10).
+// El botón permanente de reinicio lanza el reinicio forzado y la página se recarga cuando
+// responde otra instancia del servidor, aunque la versión no cambie (RF-UPD-10). Nace
+// discreto («Reiniciar») y solo se destaca con «Reiniciar con la última versión» cuando la
+// versión lo pide (restartButtonView, probado en TestEcosystemLogicRuntime).
 func TestRestartLatestButtonIsWired(t *testing.T) {
 	t.Parallel()
 	index := getAsset(t, assetServer(t), "/").Body.String()
 	for _, marker := range []string{
-		`id="btn-axiom-restart"`,
-		"Reiniciar con la última versión",
+		`id="btn-axiom-restart" class="btn btn-sm btn-ghost"`,
+		`</i>Reiniciar</button>`,
 		`id="axiom-running-version"`,
 	} {
 		if !strings.Contains(index, marker) {
@@ -102,6 +103,8 @@ func TestRestartLatestButtonIsWired(t *testing.T) {
 		"restartInstance = currentInstance();",
 		"info.instance !== restartInstance",
 		"on('version', renderRunningVersion)",
+		"on('version', renderRestartButton)",
+		"restartButtonView(state.version)",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("js/update.js no contiene %q", marker)

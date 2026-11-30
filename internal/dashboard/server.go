@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/backup"
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/explainer"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
@@ -142,6 +143,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/ecosystem/backups", s.handleEcosystemBackups)
 	s.mux.HandleFunc("/api/ecosystem/backups/create", s.handleEcosystemBackupCreate)
 	s.mux.HandleFunc("/api/ecosystem/backups/restore", s.handleEcosystemBackupRestore)
+	s.mux.HandleFunc("/api/ecosystem/backups/pin", s.handleEcosystemBackupPin)
 	s.mux.HandleFunc("/api/ecosystem/models", s.handleEcosystemModels)
 	s.mux.HandleFunc("/api/system/version", s.handleSystemVersion)
 	s.mux.HandleFunc("/api/system/version/main", s.handleSystemVersionMain)
@@ -958,6 +960,29 @@ func (s *Server) handleEcosystemBackupRestore(w http.ResponseWriter, r *http.Req
 		return
 	}
 	s.respondJSON(w, http.StatusOK, resp)
+}
+
+// handleEcosystemBackupPin fija o suelta un respaldo (RF-UIP-03): un respaldo fijado no entra en
+// la rotación. Exige el identificador y el valor de pinned.
+func (s *Server) handleEcosystemBackupPin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	var req BackupActionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" || req.Pinned == nil {
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Identificador de respaldo (name) y valor de pinned requeridos"})
+		return
+	}
+	item, err := s.service.SetBackupPinned(req.Name, *req.Pinned)
+	switch {
+	case errors.Is(err, backup.ErrBackupNotFound):
+		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": fmt.Sprintf("No existe el respaldo %s", req.Name)})
+	case err != nil:
+		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+	default:
+		s.respondJSON(w, http.StatusOK, item)
+	}
 }
 
 // handleEcosystemModels responde GET y POST /api/ecosystem/models sobre el proyecto

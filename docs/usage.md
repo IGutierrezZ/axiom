@@ -215,6 +215,8 @@ Si falla alguna fase, o si el proceso nuevo muere nada más arrancar, el dashboa
 
 En **Ecosistema**, la tarjeta «Actualizar herramientas» actualiza Axiom y las demás herramientas en el canal que elijas (Estable o Main) y después sincroniza el workspace. Corre en el mismo trabajo en segundo plano que el aviso, así que no depende de que la petición termine a tiempo: la tarjeta muestra el resultado por fases al acabar y, si Axiom se ha sustituido, el dashboard se relanza y la página se recarga sola. Si ya hay una actualización en curso, no se lanza otra. **Buscar en main** compara el Axiom instalado con la cabeza de `main` (`GET /api/system/version/main`, sin caché) y dice si va por delante; es la única comprobación de `main`, y solo se hace cuando pulsas el botón. Un binario instalado desde una release no lleva commit, así que solo se muestra cuál es la cabeza de `main`.
 
+La barra lateral tiene siempre un botón de reinicio forzado (`POST /api/system/restart`). Instala la versión publicada más reciente si la hay y relanza el dashboard, aunque ya esté al día. Solo se destaca, con el texto «Reiniciar con la última versión», cuando hay una versión nueva o un reinicio pendiente. El resto del tiempo se ve discreto, con el texto «Reiniciar», como salida de emergencia.
+
 El acceso directo del menú Inicio y la tarea programada `Axiom` (`axiom ui --detach`) apuntan al ejecutable que instaló `install.ps1`. La actualización en Windows exige que ese sea el `axiom` del `PATH` donde se escribe la versión nueva, así que siguen funcionando tras actualizar.
 
 La acción solo se acepta desde el propio dashboard (`127.0.0.1` o `localhost` en su puerto); una página web externa no puede lanzarla.
@@ -266,7 +268,7 @@ Each check reports **pass**, **warn**, or **fail** with an optional remedy hint.
 
 Las comprobaciones de proyecto se hacen sobre la raíz del proyecto: en la CLI, la que contiene la carpeta actual; en el dashboard, el proyecto abierto. Ninguna usa la red.
 
-En el dashboard (`axiom ui`), el doctor se ejecuta al abrirlo y cada vez que cambias de proyecto. El informe del proyecto anterior desaparece en cuanto cambias. La pantalla Ecosistema muestra dos secciones, **Global** y **Proyecto**, y el estado general es correcto solo si ninguna comprobación falla.
+En el dashboard (`axiom ui`), el doctor se ejecuta al abrirlo y cada vez que cambias de proyecto. El informe del proyecto anterior desaparece en cuanto cambias. La pestaña **Ecosistema → Diagnóstico** muestra dos secciones, **Global** y **Proyecto**, y el estado general es correcto solo si ninguna comprobación falla. La franja de salud, sobre las pestañas, resume ese estado en todas ellas, y la pestaña Diagnóstico lleva la cuenta de avisos y errores.
 
 ### Contexto duplicado entre usuario y workspace
 
@@ -340,6 +342,36 @@ Los adaptadores se instalan después de escribir el proyecto, en su carpeta y co
 
 `POST /api/projects/init` solo acepta peticiones del propio dashboard (`127.0.0.1` o `localhost` en su puerto): con un `Origin` o `Host` ajenos responde `403` sin hacer nada.
 
+#### Pantalla Ecosistema
+
+Ecosistema tiene una franja fija con la salud de Axiom y cinco pestañas, cada una con su ruta, así que atrás y adelante cambian de pestaña:
+
+| Pestaña | Ruta | Qué contiene |
+|---------|------|--------------|
+| Estado | `#/ecosistema` | Sincronizar, Actualizar herramientas (con «Buscar en main»), su «Última operación» y la topología |
+| Agentes | `#/ecosistema/agentes` | Los agentes del proyecto |
+| Modelos | `#/ecosistema/modelos` | El modelo por fase de cada adaptador |
+| Respaldos | `#/ecosistema/respaldos` | Los respaldos, «Crear respaldo» y su resultado |
+| Diagnóstico | `#/ecosistema/diagnostico` | Axiom Doctor |
+
+El resultado de cada acción aparece donde se lanzó: sincronizar y actualizar, en «Última operación» de Estado; las acciones sobre respaldos, en la tarjeta Respaldos; un fallo al instalar un agente, en una fila bajo ese agente, con la causa a la vista y el resto en «Ver detalle».
+
+#### Respaldos desde el dashboard
+
+Se conservan los 5 respaldos sin fijar más recientes: cuando `install`, `sync` o `upgrade` crean uno nuevo, se borran los más antiguos. Un respaldo fijado no cuenta y no se borra nunca de forma automática.
+
+- **Crear respaldo** guarda la configuración de Axiom (`~/.axiom`, la de OpenCode y el `axiom.yaml` del proyecto) en un respaldo con origen `manual`, ya fijado.
+- **Fijar** saca cualquier respaldo de la rotación y **Soltar** lo devuelve a ella. Soltar es la forma de deshacerte de un respaldo manual: lo borrará la siguiente rotación cuando haya 5 respaldos sin fijar más recientes.
+- **Restaurar** pide confirmación antes de sustituir los archivos.
+
+`POST /api/ecosystem/backups/pin` con `{"name": "<id>", "pinned": true|false}` fija o suelta un respaldo y solo reescribe su manifiesto. Responde así:
+
+- `400` si faltan `name` o `pinned`;
+- `404` si no existe ningún respaldo con ese identificador;
+- `403` sin hacer nada a una petición con un `Origin` o `Host` ajenos.
+
+`GET /api/ecosystem/backups` incluye el origen de cada respaldo (`source`).
+
 #### Agentes del proyecto desde el dashboard
 
 En **Ecosistema → Agentes** aparecen los agentes que se pueden instalar en el proyecto, con dos marcas:
@@ -349,7 +381,7 @@ En **Ecosistema → Agentes** aparecen los agentes que se pueden instalar en el 
 
 No se listan los agentes que Axiom no admite (Qwen Code) ni los que solo tienen configuración global (Trae, Antigravity, Pi y Copilot CLI), salvo que ya figuren instalados en el proyecto. `GET /api/agents` sigue devolviendo el catálogo completo, con `supported`, `workspace` y el motivo (`reason`).
 
-**Detectar de nuevo**, en la cabecera del bloque, vuelve a buscar los agentes en el equipo (por ejemplo, tras instalar uno) sin recargar el resto de la pantalla.
+**Detectar de nuevo**, en la cabecera del bloque, vuelve a buscar los agentes en el equipo (por ejemplo, tras instalar uno) sin recargar el resto de la pantalla. Si falla la instalación de un agente, la causa queda en una fila bajo él hasta que se instale bien o recargues la página.
 
 Mientras el proyecto no registra su lista (solo la escribe `axiom install`), `axiom sync` trabaja con los agentes que detecta en la carpeta de usuario sin guardarlos, y `axiom doctor` avisa en `state:json`. La pantalla lo dice.
 
@@ -366,7 +398,14 @@ La instalación equivale a `axiom install --scope workspace --agent <id>` en la 
 
 #### Modelo por fase desde el dashboard
 
-En **Ecosistema → Modelos** hay una tabla editable por cada adaptador instalado en el proyecto abierto, con una fila por fase SDD (y por agente de Judgment Day) y dos columnas: modelo y esfuerzo. Admiten asignación por fase:
+En **Ecosistema → Modelos** hay una tabla editable por cada adaptador instalado en el proyecto abierto, con una fila por fase SDD (y por agente de Judgment Day) y dos columnas: modelo y esfuerzo. Las filas se agrupan por etapa, en el orden de siempre dentro de cada grupo:
+
+- **Planificación**: de `sdd-init` a `sdd-tasks`.
+- **Implementación**: `sdd-apply`, `sdd-verify` y `sdd-archive`.
+- **Revisión**: los agentes de Judgment Day.
+- **Otros**: `sdd-onboard` y `default`.
+
+Admiten asignación por fase:
 
 - **OpenCode**: proveedor y modelo, elegidos del catálogo de OpenCode (texto libre si el catálogo no está disponible).
 - **Claude Code**: alias de modelo y esfuerzo, restringido a los valores válidos de ese modelo.

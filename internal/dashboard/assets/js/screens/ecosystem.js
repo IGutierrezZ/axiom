@@ -1,12 +1,19 @@
-// Ecosistema (#/ecosistema): salud de Axiom (Doctor), operaciones de plataforma
-// (sync, upgrade, respaldo), topología, modelos y respaldos.
+// Ecosistema (#/ecosistema): una franja fija con la salud de Axiom y cinco pestañas, cada una
+// con su ruta (#/ecosistema/<pestaña>): Estado (sincronizar, actualizar y topología), Agentes,
+// Modelos, Respaldos y Diagnóstico (Axiom Doctor).
 //
 // - El Doctor sale de la caché de Inicio (overview.js): no se consulta dos veces y
-//   «Volver a diagnosticar» la actualiza, igual que la insignia de la barra lateral.
-// - Cada bloque carga y falla por separado: uno que falle no vacía la página.
-// - Las operaciones deshabilitan sus botones mientras corren y dejan su resultado
-//   en «Última operación» (solo las hechas en esta sesión de la página).
-// - Restaurar un respaldo pide confirmación explícita antes de llamar a la API.
+//   «Volver a diagnosticar» la actualiza, igual que la insignia de la barra lateral. La
+//   pestaña Diagnóstico lleva la cuenta de avisos y errores.
+// - Cada bloque carga y falla por separado: uno que falle no vacía la página. Cambiar de
+//   pestaña no recarga nada.
+// - Las operaciones deshabilitan sus botones mientras corren y dejan su resultado donde se
+//   lanzaron (solo las hechas en esta sesión de la página): sincronizar y actualizar en
+//   «Última operación» de Estado; crear, restaurar, fijar y soltar respaldos en la tarjeta
+//   Respaldos; un fallo al instalar un agente, en una fila bajo ese agente.
+// - Restaurar un respaldo pide confirmación explícita antes de llamar a la API. Los
+//   respaldos creados aquí nacen fijados (la rotación no los borra); «Soltar» los devuelve a
+//   la rotación y «Fijar» protege cualquier otro.
 // - Ramas y worktrees (INC-25, C-06-e): la política de ramas y las preferencias personales de
 //   worktree ya no se pintan aquí: se ven y se editan en Ajustes del proyecto (#/ajustes), a la
 //   que enlaza la tarjeta Topología.
@@ -17,10 +24,10 @@
 //   repositorio y, según el agente, en la carpeta de usuario).
 
 import { api, escapeHtml } from '../core/api.js';
-import { $, badge, confirmDialog, promptDialog, setBusy, stateEmpty, stateError, stateLoading, statusPill, tableWrap, toast } from '../core/components.js';
+import { $, $all, badge, confirmDialog, promptDialog, setBusy, stateEmpty, stateError, stateLoading, statusPill, tableWrap, toast } from '../core/components.js';
 import {
-  OPERATION_LABEL, doctorSections, formatBytes, formatEcosystemUpgradeSequence, healthSummary, mainCheckView, operationOutcome,
-  presentUpgradeError, sortChecks, statusView, upgradeJobResult, visibleAgents
+  OPERATION_LABEL, backupSourceLabel, doctorSections, failureParts, formatBytes, formatEcosystemUpgradeSequence, healthSummary,
+  mainCheckView, operationOutcome, presentUpgradeError, sortChecks, statusView, upgradeJobResult, visibleAgents
 } from '../core/ecosystem.js';
 import { formatDateTime, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
@@ -101,6 +108,35 @@ function renderDoctor(force = false) {
   $('#eco-doctor-body').innerHTML = doctorBody(entry);
   const total = entry.data && Array.isArray(entry.data.checks) ? entry.data.checks.length : 0;
   $('#eco-doctor-count').textContent = entry.data ? plural(total, 'comprobación', 'comprobaciones') : '';
+  renderDiagnosisPill(entry);
+}
+
+// renderDiagnosisPill marca la pestaña Diagnóstico con los avisos y errores del Doctor, para
+// que se vean sin abrirla.
+function renderDiagnosisPill(entry) {
+  const pill = $('#eco-tab-diag-pill');
+  const sum = entry.data ? healthSummary(entry.data) : null;
+  const issues = sum ? sum.warnings + sum.errors : 0;
+  pill.hidden = issues === 0;
+  if (issues === 0) return;
+  pill.className = `tab-pill tab-pill-${sum.errors > 0 ? 'bad' : 'warn'}`;
+  pill.textContent = String(issues);
+  pill.title = [sum.errors ? plural(sum.errors, 'error', 'errores') : '', sum.warnings ? plural(sum.warnings, 'aviso', 'avisos') : ''].filter(Boolean).join(' y ');
+}
+
+// ---- Pestañas ------------------------------------------------------------------------------
+
+// enterEcosystem muestra la pestaña de la ruta (#/ecosistema/<pestaña>; sin pestaña, Estado).
+// Solo cambia lo visible: los datos ya están cargados.
+export function enterEcosystem(route) {
+  const tab = (route && route.tab) || 'estado';
+  $all('#eco-tabs .tab-link').forEach(link => {
+    if (link.getAttribute('data-eco-tab') === tab) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  $all('#view-ecosistema [data-eco-panel]').forEach(panel => {
+    panel.hidden = panel.getAttribute('data-eco-panel') !== tab;
+  });
 }
 
 async function diagnose() {
@@ -193,13 +229,28 @@ function agentAction(a, project) {
   return `<button type="button" class="btn btn-sm" data-install-agent="${escapeHtml(a.id)}" data-eco-lock${busy ? ' disabled' : ''} aria-label="Instalar ${escapeHtml(a.name)} en el proyecto">${icon('download', 14)}Instalar</button>`;
 }
 
+// agentFailures guarda, por agente, el último intento de instalar que no acabó bien en esta
+// página, para pintarlo bajo su fila hasta que se instale bien o se recargue la página.
+const agentFailures = new Map();
+
+function agentFailureRow(a) {
+  const failure = agentFailures.get(a.id);
+  if (!failure) return '';
+  const { summary, detail } = failureParts(failure.text);
+  const lead = failure.tone === 'bad' ? 'No se pudo instalar' : 'Instalado con avisos';
+  const more = detail ? `<details><summary>Ver detalle</summary><pre>${escapeHtml(detail)}</pre></details>` : '';
+  return `<tr class="eco-row-error${failure.tone === 'bad' ? '' : ' is-warn'}" data-agent-failure="${escapeHtml(a.id)}">
+      <td colspan="4"><p class="eco-error-line" role="alert">${escapeHtml(lead)}${summary ? `: ${escapeHtml(summary)}` : ''}</p>${more}</td>
+    </tr>`;
+}
+
 function agentRows(list, project) {
   return list.map(a => `<tr>
       <th scope="row">${escapeHtml(a.name)} <code class="dim">${escapeHtml(a.id)}</code></th>
       <td>${agentMark(a.detected)}</td>
       <td>${agentMark(a.installed)}</td>
       <td>${agentAction(a, project)}</td>
-    </tr>`).join('');
+    </tr>${agentFailureRow(a)}`).join('');
 }
 
 // agentsNotice explica lo que condiciona la lista: el estado ilegible, una carpeta que
@@ -256,6 +307,12 @@ async function installAgent(button) {
     run: () => api('/api/agents/install', { body: { agent: id } }),
     present: data => data.message || `${a.name} instalado en el proyecto.`,
     presentError: err => [err.data && err.data.message, err.message].filter(Boolean).join('\n'),
+    // El resultado va a la fila del agente, no a «Última operación» de Estado.
+    box: null,
+    onDone: (result, text) => {
+      if (result.tone === 'ok') agentFailures.delete(id);
+      else agentFailures.set(id, { tone: result.tone, text });
+    },
     refresh: () => Promise.all([loadAgents(), loadModels(), refreshAfterChange()])
   });
   if (outcome) toast(outcome.tone === 'bad' ? `No se pudo instalar ${a.name}` : `${a.name} instalado en el proyecto`, outcome.tone === 'bad' ? 'bad' : 'ok');
@@ -267,13 +324,20 @@ function backupItem(b) {
   const when = formatDateTime(b.created);
   const size = formatBytes(b.size_bytes);
   const files = Array.isArray(b.files) && b.files.length > 0 ? plural(b.files.length, 'archivo', 'archivos') : '';
-  const meta = [when, size, files].filter(Boolean).map(escapeHtml);
+  const meta = [backupSourceLabel(b.source), when, size, files].filter(Boolean).map(escapeHtml);
+  const disabled = busy ? ' disabled' : '';
+  const pin = b.pinned
+    ? `<button type="button" class="btn btn-sm btn-ghost" data-pin="${escapeHtml(b.name)}" data-pinned="false" data-eco-lock${disabled} title="Lo devuelve a la rotación: se borrará cuando haya 5 respaldos sin fijar más recientes." aria-label="Soltar el respaldo ${escapeHtml(b.name)}">${icon('pin', 14)}Soltar</button>`
+    : `<button type="button" class="btn btn-sm btn-ghost" data-pin="${escapeHtml(b.name)}" data-pinned="true" data-eco-lock${disabled} title="Lo saca de la rotación: no se borrará hasta que lo sueltes." aria-label="Fijar el respaldo ${escapeHtml(b.name)}">${icon('pin', 14)}Fijar</button>`;
   return `<li class="eco-backup">
     <div class="eco-backup-main">
       <span class="eco-backup-title">${escapeHtml(b.description || 'Sin descripción')}${b.pinned ? ` ${badge('accent', 'Fijado', 'pin')}` : ''}</span>
       <span class="eco-backup-meta">${meta.join(' · ')}${meta.length ? ' · ' : ''}<code title="Identificador del respaldo">${escapeHtml(b.name)}</code></span>
     </div>
-    <button type="button" class="btn btn-sm" data-restore="${escapeHtml(b.name)}" data-eco-lock${busy ? ' disabled' : ''} aria-label="Restaurar el respaldo ${escapeHtml(b.name)}">Restaurar</button>
+    <div class="eco-backup-actions">
+      ${pin}
+      <button type="button" class="btn btn-sm" data-restore="${escapeHtml(b.name)}" data-eco-lock${disabled} aria-label="Restaurar el respaldo ${escapeHtml(b.name)}">Restaurar</button>
+    </div>
   </li>`;
 }
 
@@ -300,8 +364,10 @@ export async function loadEcosystem() {
 
 // ---- Última operación ----------------------------------------------------------------------
 
-function renderLast({ kind, at, running = false, outcome = null, text = '' }) {
-  const box = $('#eco-last');
+// renderLast pinta el resultado de una operación en su caja (<details> con resumen y salida):
+// la de Estado para sincronizar y actualizar, la de Respaldos para crear, restaurar, fijar y
+// soltar.
+function renderLast(box, { kind, at, running = false, outcome = null, text = '' }) {
   box.hidden = false;
   const pill = running ? statusPill('neutral', 'en curso') : statusPill(outcome.tone, outcome.text);
   const tone = running ? '' : outcome.tone === 'ok' ? 'ok' : outcome.tone === 'bad' ? 'error' : '';
@@ -318,14 +384,16 @@ function announce(text) {
   if (live) live.textContent = text;
 }
 
-// runOperation ejecuta una operación del servidor: bloquea el resto, muestra el
-// progreso, deja el resultado en «Última operación» y refresca lo que pudo cambiar.
-async function runOperation({ kind, button, busyLabel, progress, run, present, presentError, refresh }) {
+// runOperation ejecuta una operación del servidor: bloquea el resto, muestra el progreso,
+// deja el resultado donde se lanzó y refresca lo que pudo cambiar. box es la caja de
+// resultado (por defecto «Última operación» de Estado; null si el resultado va en otro
+// sitio) y onDone recibe el resultado para pintarlo fuera de una caja (la fila de un agente).
+async function runOperation({ kind, button, busyLabel, progress, run, present, presentError, refresh, box = $('#eco-last'), onDone = null }) {
   if (busy) return;
   setLocked(true);
   const restore = setBusy(button, busyLabel);
   const at = new Date().toISOString();
-  renderLast({ kind, at, running: true, text: progress });
+  if (box) renderLast(box, { kind, at, running: true, text: progress });
   announce(`${busyLabel} ${progress}`);
   let outcome;
   let text;
@@ -339,7 +407,8 @@ async function runOperation({ kind, button, busyLabel, progress, run, present, p
   }
   restore();
   setLocked(false);
-  renderLast({ kind, at, outcome, text });
+  if (box) renderLast(box, { kind, at, outcome, text });
+  if (onDone) onDone(outcome, text);
   announce(`Operación ${OPERATION_LABEL[kind]} terminada: ${outcome.text}.`);
   await refresh();
   return outcome;
@@ -403,8 +472,9 @@ async function runBackup(button) {
   const outcome = await runOperation({
     kind: 'backup', button, busyLabel: 'Creando…', progress: 'Creando el respaldo…',
     run: () => api('/api/ecosystem/backups/create', { body: { description: description.trim() } }),
-    present: data => `Respaldo creado con el identificador ${data.name}${data.description ? `\nDescripción: ${data.description}` : ''}`,
+    present: data => `Respaldo creado y fijado con el identificador ${data.name}${data.description ? `\nDescripción: ${data.description}` : ''}\nNo entra en la rotación hasta que lo sueltes.`,
     presentError: err => `No se pudo crear el respaldo: ${err.message}`,
+    box: $('#eco-backups-last'),
     refresh: loadBackups
   });
   if (outcome) toast(outcome.tone === 'bad' ? 'No se pudo crear el respaldo' : 'Respaldo creado', outcome.tone === 'bad' ? 'bad' : 'ok');
@@ -427,9 +497,29 @@ async function restoreBackup(button) {
     run: () => api('/api/ecosystem/backups/restore', { body: { name } }),
     present: data => (data.output || []).join('\n') || data.message || `Respaldo ${name} restaurado.`,
     presentError: err => `No se pudo restaurar el respaldo ${name}: ${err.message}`,
+    box: $('#eco-backups-last'),
     refresh: refreshAfterChange
   });
   if (outcome) toast(outcome.tone === 'bad' ? 'No se pudo restaurar el respaldo' : 'Respaldo restaurado', outcome.tone === 'bad' ? 'bad' : 'ok');
+}
+
+// toggleBackupPin fija o suelta un respaldo. Fijado, la rotación no lo borra; suelto, vuelve a
+// contar entre los respaldos que se conservan.
+async function toggleBackupPin(button) {
+  const name = button.getAttribute('data-pin');
+  const pinned = button.getAttribute('data-pinned') === 'true';
+  const outcome = await runOperation({
+    kind: pinned ? 'pin' : 'unpin', button, busyLabel: pinned ? 'Fijando…' : 'Soltando…',
+    progress: `${pinned ? 'Fijando' : 'Soltando'} el respaldo ${name}…`,
+    run: () => api('/api/ecosystem/backups/pin', { body: { name, pinned } }),
+    present: () => pinned
+      ? `Respaldo ${name} fijado: no se borrará hasta que lo sueltes.`
+      : `Respaldo ${name} suelto: vuelve a la rotación y se borrará cuando haya 5 respaldos sin fijar más recientes.`,
+    presentError: err => `No se pudo ${pinned ? 'fijar' : 'soltar'} el respaldo ${name}: ${err.message}`,
+    box: $('#eco-backups-last'),
+    refresh: loadBackups
+  });
+  if (outcome && outcome.tone === 'bad') toast(`No se pudo ${pinned ? 'fijar' : 'soltar'} el respaldo`, 'bad');
 }
 
 export function initEcosystem() {
@@ -446,8 +536,11 @@ export function initEcosystem() {
     if (button && !busy) installAgent(button);
   });
   $('#eco-backups-body').addEventListener('click', event => {
-    const button = event.target.closest('[data-restore]');
-    if (button && !busy) restoreBackup(button);
+    if (busy) return;
+    const restore = event.target.closest('[data-restore]');
+    if (restore) restoreBackup(restore);
+    const pin = event.target.closest('[data-pin]');
+    if (pin) toggleBackupPin(pin);
   });
   $('#eco-health').addEventListener('click', event => {
     if (event.target.closest('#btn-eco-diagnose')) diagnose();

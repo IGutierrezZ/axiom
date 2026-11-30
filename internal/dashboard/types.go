@@ -531,18 +531,23 @@ type DoctorReport struct {
 
 // BackupItem describe un snapshot o respaldo gestionado en ~/.axiom/backups/.
 type BackupItem struct {
-	Name        string   `json:"name"`
-	Created     string   `json:"created"`
-	Description string   `json:"description"`
-	Pinned      bool     `json:"pinned"`
-	Files       []string `json:"files,omitempty"`
-	SizeBytes   int64    `json:"size_bytes,omitempty"`
+	Name        string `json:"name"`
+	Created     string `json:"created"`
+	Description string `json:"description"`
+	Pinned      bool   `json:"pinned"`
+	// Source es la operación que creó el respaldo (install, sync, upgrade, uninstall o manual);
+	// vacío en los manifiestos antiguos.
+	Source    string   `json:"source,omitempty"`
+	Files     []string `json:"files,omitempty"`
+	SizeBytes int64    `json:"size_bytes,omitempty"`
 }
 
-// BackupActionRequest define la solicitud para crear o restaurar un respaldo.
+// BackupActionRequest define la solicitud para crear, restaurar, fijar o soltar un respaldo.
+// Pinned solo lo usa POST /api/ecosystem/backups/pin, que lo exige.
 type BackupActionRequest struct {
 	Name        string `json:"name,omitempty"`
 	Description string `json:"description,omitempty"`
+	Pinned      *bool  `json:"pinned,omitempty"`
 }
 
 // EcosystemSyncRequest encapsula los parámetros de sincronización desde la API.

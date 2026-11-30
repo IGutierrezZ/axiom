@@ -223,9 +223,52 @@ func wantContains(t *testing.T, name string, got, wants []string) {
 
 // La pantalla pinta una tabla por adaptador, valida con el módulo puro antes de enviar y usa
 // solo las rutas del propio servidor (sin CDN).
+// RF-UIP-05: las fases de cada adaptador se agrupan por etapa sin cambiar su orden, y lo que
+// no es de una etapa conocida cae en «Otros».
+func TestPhaseModelsGroupsByStageRuntime(t *testing.T) {
+	t.Parallel()
+	out := runNodeModules(t, []string{"phasemodels"},
+		"import * as pm from './phasemodels.mjs';\n"+
+			"const rows = ['sdd-init', 'sdd-explore', 'sdd-tasks', 'sdd-apply', 'sdd-verify', 'sdd-archive', 'sdd-onboard', 'jd-judge-a', 'jd-fix-agent', 'default', 'nueva'].map(phase => ({ phase, model: '', effort: '' }));\n"+
+			"const show = groups => groups.map(g => g.label + ':' + g.rows.map(r => r.phase).join(','));\n"+
+			"console.log(JSON.stringify({\n"+
+			"  all: show(pm.phaseGroups(rows)),\n"+
+			"  reordered: show(pm.phaseGroups([{ phase: 'sdd-verify' }, { phase: 'sdd-spec' }, { phase: 'sdd-apply' }])),\n"+
+			"  empty: [pm.phaseGroups([]).length, pm.phaseGroups(null).length],\n"+
+			"}));\n")
+	var res struct {
+		All       []string `json:"all"`
+		Reordered []string `json:"reordered"`
+		Empty     []int    `json:"empty"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		t.Fatalf("salida de node ilegible: %v\n%s", err, out)
+	}
+	want := []string{
+		"Planificación:sdd-init,sdd-explore,sdd-tasks",
+		"Implementación:sdd-apply,sdd-verify,sdd-archive",
+		"Revisión:jd-judge-a,jd-fix-agent",
+		"Otros:sdd-onboard,default,nueva",
+	}
+	if strings.Join(res.All, "|") != strings.Join(want, "|") {
+		t.Errorf("phaseGroups = %q, quiero %q", res.All, want)
+	}
+	// El orden dentro del grupo es el de las filas, y un grupo sin filas no aparece.
+	if got := strings.Join(res.Reordered, "|"); got != "Planificación:sdd-spec|Implementación:sdd-verify,sdd-apply" {
+		t.Errorf("phaseGroups con otro orden = %s", got)
+	}
+	if res.Empty[0] != 0 || res.Empty[1] != 0 {
+		t.Errorf("phaseGroups sin filas debe devolver []: %v", res.Empty)
+	}
+}
+
 func TestPhaseModelsUIWiring(t *testing.T) {
 	t.Parallel()
 	eco, screen, html, css := readAsset(t, "js/screens/ecosystem.js"), readAsset(t, "js/screens/ecosystem-models.js"), readAsset(t, "index.html"), readAsset(t, "style.css")
+	// Un <tbody> por etapa, con su fila de cabecera sin data-phase (readRows solo lee las fases).
+	if !strings.Contains(screen, "phaseGroups(rowsFor(block))") || !strings.Contains(screen, `scope="colgroup"`) || !strings.Contains(screen, "tr[data-phase]") {
+		t.Error("ecosystem-models.js debe pintar las fases agrupadas por etapa y leer solo las filas de fase")
+	}
 	for _, marker := range []string{"from './ecosystem-models.js'", "modelsHtml(data.adapters)", "bindModelsEditor("} {
 		if !strings.Contains(eco, marker) {
 			t.Errorf("ecosystem.js debe contener %q", marker)

@@ -1,6 +1,7 @@
 // Modelo por fase (Ecosistema): una tabla editable por adaptador instalado en el proyecto
 // abierto (OpenCode, Claude Code y GitHub Copilot). Cada fila es una fase SDD con su modelo
-// y su esfuerzo; «Guardar» envía solo lo que cambió a POST /api/ecosystem/models, que lo
+// y su esfuerzo, agrupada por etapa (phaseGroups: Planificación, Implementación, Revisión y
+// Otros); «Guardar» envía solo lo que cambió a POST /api/ecosystem/models, que lo
 // guarda en .axiom/state.json y regenera los ficheros del adaptador en el proyecto.
 //
 // La lógica (opciones, validación, parche) vive en core/phasemodels.js, sin DOM y probada con
@@ -10,7 +11,7 @@
 import { api, escapeHtml } from '../core/api.js';
 import { setBusy, stateEmpty, tableWrap, toast } from '../core/components.js';
 import {
-  NO_CHANGES_MESSAGE, buildPatch, defaultLabel, effortInput, modelInput, rowsFor, savedMessage, withSavedAssignments
+  NO_CHANGES_MESSAGE, buildPatch, defaultLabel, effortInput, modelInput, phaseGroups, rowsFor, savedMessage, withSavedAssignments
 } from '../core/phasemodels.js';
 import { violationsFromError } from '../core/projectform.js';
 
@@ -71,8 +72,17 @@ function rowHtml(block, row) {
   </tr>`;
 }
 
+// groupHtml pinta una etapa (Planificación, Implementación, Revisión u Otros) como un <tbody>
+// con su fila de cabecera; la cabecera no lleva data-phase, así que readRows la ignora.
+function groupHtml(block, group) {
+  return `<tbody data-pm-group="${escapeHtml(group.id)}">
+    <tr class="eco-models-group"><th scope="colgroup" colspan="3">${escapeHtml(group.label)}</th></tr>
+    ${group.rows.map(row => rowHtml(block, row)).join('')}
+  </tbody>`;
+}
+
 function sectionHtml(block) {
-  const rows = rowsFor(block).map(row => rowHtml(block, row)).join('');
+  const rows = phaseGroups(rowsFor(block)).map(group => groupHtml(block, group)).join('');
   const datalist = modelInput(block).kind === 'text'
     ? `<datalist id="pm-dl-${escapeHtml(block.id)}">${(block.options?.suggestions || []).map(s => `<option value="${escapeHtml(s)}"></option>`).join('')}</datalist>`
     : '';
@@ -87,7 +97,7 @@ function sectionHtml(block) {
       ${dest ? `<span class="eco-note">Se regenera en ${dest}</span>` : ''}
     </div>
     ${notes}${catalogError}
-    ${tableWrap(`<table class="data-table eco-models-table"><thead><tr><th>Fase</th><th>Modelo</th><th>Esfuerzo / variante</th></tr></thead><tbody>${rows}</tbody></table>${datalist}`, `Modelos por fase de ${block.name}`)}
+    ${tableWrap(`<table class="data-table eco-models-table"><thead><tr><th>Fase</th><th>Modelo</th><th>Esfuerzo / variante</th></tr></thead>${rows}</table>${datalist}`, `Modelos por fase de ${block.name}`)}
     <div class="eco-wt-actions">
       <button type="button" class="btn btn-primary" data-pm-save>Guardar modelos de ${escapeHtml(block.name)}</button>
       <span class="eco-note" data-pm-status role="status"></span>
