@@ -1,6 +1,9 @@
 package dashboard
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,5 +106,84 @@ func TestCreateBackupFollowsAxiomStateDir(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].Name != item.Name {
 		t.Errorf("GetBackups() = %v, se esperaba el respaldo recién creado", items)
+	}
+}
+
+// RF-UIP-03: el respaldo bajo demanda se guarda con origen manual y fijado, para que la rotación
+// de install, sync y upgrade no lo borre; el listado devuelve ese origen.
+func TestCreateBackupIsManualAndPinned(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("AXIOM_STATE_DIR", "")
+
+	svc := NewService(t.TempDir())
+	item, err := svc.CreateBackup("")
+	if err != nil {
+		t.Fatalf("CreateBackup: %v", err)
+	}
+	if !item.Pinned || item.Source != string(backup.BackupSourceManual) {
+		t.Errorf("CreateBackup = %+v; se esperaba fijado y con origen manual", item)
+	}
+	m, err := backup.ReadManifest(filepath.Join(backup.BackupRootFor(home), item.Name, backup.ManifestFilename))
+	if err != nil {
+		t.Fatalf("ReadManifest: %v", err)
+	}
+	if !m.Pinned || m.Source != backup.BackupSourceManual {
+		t.Errorf("manifiesto = pinned %v, source %q; se esperaba fijado y manual", m.Pinned, m.Source)
+	}
+	items, _ := svc.GetBackups()
+	if len(items) != 1 || items[0].Source != "manual" || !items[0].Pinned {
+		t.Errorf("GetBackups() = %+v; se esperaba el respaldo manual fijado", items)
+	}
+}
+
+// RF-UIP-03: POST /api/ecosystem/backups/pin fija y suelta por identificador, exige name y
+// pinned (400) y responde 404 sin tocar nada si el respaldo no existe.
+func TestEcosystemBackupPinEndpoint(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("AXIOM_STATE_DIR", "")
+
+	dir := filepath.Join(backup.BackupRootFor(home), "carpeta")
+	manifestPath := filepath.Join(dir, backup.ManifestFilename)
+	if err := backup.WriteManifest(manifestPath, backup.Manifest{ID: "20261130120000", CreatedAt: time.Now().UTC(), RootDir: dir, Source: backup.BackupSourceSync}); err != nil {
+		t.Fatalf("WriteManifest: %v", err)
+	}
+	router := NewServer(NewService(t.TempDir())).Router()
+	post := func(body string) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		router.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/ecosystem/backups/pin", strings.NewReader(body)))
+		return rr
+	}
+
+	for _, body := range []string{`{"pinned":true}`, `{"name":"20261130120000"}`, `no es json`} {
+		if rr := post(body); rr.Code != http.StatusBadRequest {
+			t.Errorf("POST %s = %d; se esperaba 400", body, rr.Code)
+		}
+	}
+	if rr := post(`{"name":"no-existe","pinned":true}`); rr.Code != http.StatusNotFound {
+		t.Errorf("respaldo inexistente = %d; se esperaba 404", rr.Code)
+	}
+
+	rr := post(`{"name":"20261130120000","pinned":true}`)
+	var item BackupItem
+	if rr.Code != http.StatusOK || json.Unmarshal(rr.Body.Bytes(), &item) != nil || !item.Pinned || item.Source != "sync" {
+		t.Fatalf("fijar = %d %s; se esperaba 200 con el respaldo fijado", rr.Code, rr.Body.String())
+	}
+	if m, _ := backup.ReadManifest(manifestPath); !m.Pinned {
+		t.Error("el manifiesto no quedó fijado")
+	}
+	if rr := post(`{"name":"20261130120000","pinned":false}`); rr.Code != http.StatusOK {
+		t.Fatalf("soltar = %d; se esperaba 200", rr.Code)
+	}
+	if m, _ := backup.ReadManifest(manifestPath); m.Pinned {
+		t.Error("el manifiesto sigue fijado tras soltarlo")
+	}
+	rrGet := httptest.NewRecorder()
+	router.ServeHTTP(rrGet, httptest.NewRequest(http.MethodGet, "/api/ecosystem/backups/pin", nil))
+	if rrGet.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET = %d; se esperaba 405", rrGet.Code)
 	}
 }

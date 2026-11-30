@@ -1504,6 +1504,7 @@ func (s *Service) GetBackups() ([]BackupItem, error) {
 			Created:     m.CreatedAt.Format(time.RFC3339),
 			Description: m.Description,
 			Pinned:      m.Pinned,
+			Source:      string(m.Source),
 			Files:       files,
 			SizeBytes:   backupSizeBytes(m.RootDir),
 		})
@@ -1532,7 +1533,9 @@ func backupSizeBytes(root string) int64 {
 	return total
 }
 
-// CreateBackup genera un snapshot de respaldo bajo demanda.
+// CreateBackup genera un snapshot de respaldo bajo demanda. Se guarda con origen manual y
+// fijado (RF-UIP-03): la rotación que hacen install, sync y upgrade no lo borra hasta que el
+// usuario lo suelte.
 func (s *Service) CreateBackup(description string) (*BackupItem, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -1564,9 +1567,11 @@ func (s *Service) CreateBackup(description string) (*BackupItem, error) {
 	if err != nil {
 		return nil, fmt.Errorf("crear snapshot: %w", err)
 	}
-	if description != "" {
-		manifest.Description = description
-		_ = backup.WriteManifest(filepath.Join(snapshotDir, backup.ManifestFilename), manifest)
+	manifest.Description = description
+	manifest.Source = backup.BackupSourceManual
+	manifest.Pinned = true
+	if err := backup.WriteManifest(filepath.Join(snapshotDir, backup.ManifestFilename), manifest); err != nil {
+		return nil, fmt.Errorf("fijar el respaldo %s: %w", manifest.ID, err)
 	}
 
 	return &BackupItem{
@@ -1574,6 +1579,27 @@ func (s *Service) CreateBackup(description string) (*BackupItem, error) {
 		Created:     manifest.CreatedAt.Format(time.RFC3339),
 		Description: manifest.Description,
 		Pinned:      manifest.Pinned,
+		Source:      string(manifest.Source),
+	}, nil
+}
+
+// SetBackupPinned fija o suelta un respaldo de la raíz de respaldos por su identificador. Un
+// respaldo que no existe devuelve backup.ErrBackupNotFound.
+func (s *Service) SetBackupPinned(name string, pinned bool) (*BackupItem, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, fmt.Errorf("obtener directorio de usuario: %w", err)
+	}
+	m, err := backup.SetPinned(backup.BackupRootFor(home), name, pinned)
+	if err != nil {
+		return nil, err
+	}
+	return &BackupItem{
+		Name:        m.ID,
+		Created:     m.CreatedAt.Format(time.RFC3339),
+		Description: m.Description,
+		Pinned:      m.Pinned,
+		Source:      string(m.Source),
 	}, nil
 }
 
