@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-11-30 12:27:20 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 646 | **Total Escenarios BDD:** 3234
+> **Última Sincronización:** 2026-11-30 20:25:37 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 646 | **Total Escenarios BDD:** 3236
 
 ---
 
@@ -28,7 +28,7 @@
 | `integration-plugins` | Especificación de integration-plugins | 34 | 194 | [Ver Spec](specs/integration-plugins/spec.md) |
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
-| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 45 | 235 | [Ver Spec](specs/local-web-dashboard/spec.md) |
+| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 45 | 237 | [Ver Spec](specs/local-web-dashboard/spec.md) |
 | `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 57 | [Ver Spec](specs/multi-project-hub/spec.md) |
 | `multi-role-fan-out` | Especificación Viva: Despliegue Multi-Rol y Barrera de Sincronización en SDD | 8 | 13 | [Ver Spec](specs/multi-role-fan-out/spec.md) |
 | `odd-cli-commands` | Especificación de Requerimientos: Comandos CLI para ODD (INC-19) | 4 | 0 | [Ver Spec](specs/odd-cli-commands/spec.md) |
@@ -1787,6 +1787,8 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
   - *Escenario BDD:* Linux sin almacén muestra la guía y no simula guardado
   - *Escenario BDD:* Variable de entorno que tapa el almacén
   - *Escenario BDD:* Texto hostil del manifiesto o del servicio externo se muestra como texto
+  - *Escenario BDD:* Un plugin sin configurar ocupa una sola fila
+  - *Escenario BDD:* El estado de la conexión se ve plegado
 - **[RF-WEB-34]** Pestaña «Integraciones» en el Detalle del Cambio con WI, Tasks por Rol, Outbox y Actores
   - *Escenario BDD:* Cambio con WI y Tasks por rol
   - *Escenario BDD:* Outbox pendiente

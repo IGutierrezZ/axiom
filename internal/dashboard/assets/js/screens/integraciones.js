@@ -9,19 +9,24 @@
 // - El PAT es de solo entrada: type="password", autocomplete="off", se vacía tras guardar y no
 //   entra nunca en el lote de ajustes ni en el almacenamiento del navegador. Se envía solo a
 //   POST /api/integrations/secret.
-// - Probar conexión y Descubrir operan con lo guardado: se desactivan con cambios sin guardar.
+// - Probar y Descubrir operan con lo guardado: se desactivan con cambios sin guardar.
+// - Cada plugin es una fila plegada (RF-WEB-33): nombre, id, estado, conexión (connectionView, sin
+//   red) y «Probar» si está activo. El nombre despliega el resto (h2 > button[aria-expanded]). El
+//   resultado de «Probar» sale bajo la fila, visible aunque siga plegado.
 // - Todo texto se inserta con escapeHtml o textContent; los enlaces externos, con safeExternalURL.
 
 import { api, escapeHtml } from '../core/api.js';
 import { $, confirmDialog, setBusy, stateEmpty, stateError, toast } from '../core/components.js';
 import {
-  candidatesHtml, datalistHtml, discoveryHtml, discoveryOptions, errorBoxHtml, identitiesHtml,
-  isFreeText, noStoreGuidance, notFoundInTracker, secretRowHtml, sourceView
+  candidatesHtml, connectionBadgeHtml, connectionView, datalistHtml, discoveryHtml, discoveryOptions,
+  errorBoxHtml, identitiesHtml, isFreeText, noStoreGuidance, notFoundInTracker, secretRowHtml, sourceView
 } from '../core/integrations.js';
 import { collectChanges, controlHtml, errorView, settingId } from '../core/settings.js';
 
 let current = null; // último GET /api/integrations pintado
 const discoveries = new Map(); // plugin → opciones descubiertas (sugerencias), solo en memoria
+const expanded = new Set(); // plugins desplegados: se conservan al repintar
+const probes = new Map(); // plugin → 'ok' | 'failed' de «Probar» en esta sesión; se olvida al guardar
 
 function announce(text) {
   const region = $('#integrations-announce');
@@ -86,9 +91,19 @@ function pluginHtml(plugin, index, writable) {
     ? '<span class="badge badge-ok">Activo</span>'
     : `<span class="badge badge-neutral">${plugin.declared ? 'Desactivado' : 'Sin configurar'}</span>`;
   const identityError = plugin.identityError ? `<p class="alert alert-warn" role="status">${escapeHtml(plugin.identityError)}</p>` : '';
+  const open = expanded.has(m.id);
+  const probe = plugin.enabled
+    ? '<button type="button" class="btn btn-sm int-probe" data-connect title="Comprueba la conexión con lo guardado en axiom.yaml.">Probar</button>'
+    : '';
   return `<section class="card card-flush int-plugin" data-plugin-block data-plugin="${escapeHtml(m.id)}" aria-labelledby="${id}-h">
-    <div class="card-head"><h2 class="card-title-h" id="${id}-h">${escapeHtml(m.title || m.id)}</h2><span class="badge badge-mono">${escapeHtml(m.id)}</span> ${state}</div>
-    <div class="eco-pad">
+    <div class="int-row">
+      <h2 class="int-title" id="${id}-h"><button type="button" class="int-toggle" data-int-toggle aria-expanded="${open}" aria-controls="${id}-body">${escapeHtml(m.title || m.id)}</button></h2>
+      <span class="badge badge-mono">${escapeHtml(m.id)}</span> ${state}
+      <span data-connection>${connectionBadgeHtml(connectionView(plugin, probes.get(m.id)))}</span>
+      ${probe}
+    </div>
+    <div class="int-status" data-plugin-status role="status" aria-live="polite"></div>
+    <div class="eco-pad int-body" id="${id}-body"${open ? '' : ' hidden'}>
       <p class="eco-note">Desactivar el plugin (<code>enabled: false</code>) no borra las operaciones pendientes de la outbox: quedan pendientes (<code>plugin_not_configured</code>) hasta que lo actives de nuevo.</p>
       <h3 class="eco-sub">Configuración del proyecto</h3>
       <div class="field-grid">${fields || '<p class="dim">Este plugin no declara configuración.</p>'}</div>
@@ -97,14 +112,29 @@ function pluginHtml(plugin, index, writable) {
       <h3 class="eco-sub">Identidad en el tracker</h3>
       ${identityError}<div data-identities>${identitiesHtml(plugin.identities)}</div>
       <div class="eco-wt-actions">
-        <button type="button" class="btn btn-sm" data-connect>Probar conexión</button>
         <button type="button" class="btn btn-sm" data-discover>Descubrir</button>
-        <span class="eco-note">Operan con lo guardado en axiom.yaml.</span>
+        <span class="eco-note">Usa lo guardado en axiom.yaml, igual que «Probar».</span>
       </div>
-      <div data-plugin-status role="status" aria-live="polite"></div>
       <div data-discovery-box></div>
     </div>
   </section>`;
+}
+
+// togglePlugin pliega o despliega el bloque de un plugin y lo recuerda para el próximo repintado.
+function togglePlugin(block, button) {
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  button.setAttribute('aria-expanded', String(open));
+  const body = document.getElementById(button.getAttribute('aria-controls'));
+  if (body) body.hidden = !open;
+  if (open) expanded.add(block.dataset.plugin);
+  else expanded.delete(block.dataset.plugin);
+}
+
+// showConnection repinta el distintivo de conexión de la fila tras «Probar».
+function showConnection(block) {
+  const plugin = current && current.plugins.find(p => p.manifest.id === block.dataset.plugin);
+  const slot = block.querySelector('[data-connection]');
+  if (plugin && slot) slot.innerHTML = connectionBadgeHtml(connectionView(plugin, probes.get(plugin.manifest.id)));
 }
 
 function renderScreen(data) {
@@ -165,6 +195,7 @@ async function saveConfig() {
   statusLine('');
   try {
     const result = await api('/api/settings', { method: 'PUT', body: { revision: current.revision, changes } });
+    probes.clear(); // con otra configuración, lo probado antes ya no vale
     await loadIntegrations();
     statusLine(`<p class="field-hint text-ok">${result.changed ? 'Configuración guardada en axiom.yaml. Solo afecta a cambios nuevos.' : 'No había nada que cambiar en axiom.yaml.'}</p>`);
     announce('Configuración guardada');
@@ -252,16 +283,20 @@ async function connect(block, user, button) {
     const replaced = result.replaced ? ` Sustituye a ${escapeHtml(result.replaced.displayName || result.replaced.id)}.` : '';
     box.innerHTML = `<div class="alert alert-ok" role="status"><p>Conexión correcta. Identidad guardada: <strong>${escapeHtml(who)}</strong>.${replaced}</p></div>`;
     block.querySelector('[data-identities]').innerHTML = identitiesHtml([result.identity]);
+    probes.set(block.dataset.plugin, 'ok');
     announce('Conexión correcta');
   } catch (err) {
     const data = err.data || {};
     if (Array.isArray(data.candidates) && data.candidates.length) {
+      // Hay candidatos: el tracker respondió y falta elegir identidad; la fila no cambia de estado.
       box.innerHTML = `${data.code === 'identity_user_unknown' ? errorBoxHtml(err) : ''}${candidatesHtml(block.dataset.plugin, data.candidates, `identity-${block.dataset.plugin}`)}`;
     } else {
       box.innerHTML = errorBoxHtml(err);
+      probes.set(block.dataset.plugin, 'failed');
     }
     announce('La conexión no se pudo completar');
   } finally {
+    showConnection(block);
     restore();
     refreshActionState();
   }
@@ -341,6 +376,8 @@ export function initIntegrations() {
     if (del) { deleteSecret(del); return; }
     const block = event.target.closest('[data-plugin-block]');
     if (!block) return;
+    const toggle = event.target.closest('[data-int-toggle]');
+    if (toggle) { togglePlugin(block, toggle); return; }
     const probe = event.target.closest('[data-connect]');
     if (probe) { connect(block, '', probe); return; }
     const find = event.target.closest('[data-discover]');
