@@ -11,7 +11,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,6 +22,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/explainer"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
@@ -603,7 +603,7 @@ func (s *Server) handleIncrementVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.service.VerifyIncrement(req.Name)
 	if err != nil {
-		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
 		return
 	}
 	s.respondJSON(w, http.StatusOK, res)
@@ -623,7 +623,7 @@ func (s *Server) handleIncrementDetail(w http.ResponseWriter, r *http.Request) {
 
 	dto, err := s.service.GetIncrementDetail(name)
 	if err != nil {
-		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
 		return
 	}
 	s.respondJSON(w, http.StatusOK, dto)
@@ -646,7 +646,7 @@ func (s *Server) handleMigrateCumulative(w http.ResponseWriter, r *http.Request)
 
 	count, err := s.service.MigrateIncompleteTasksToCumulative(req.Change, req.Role)
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusInternalServerError), map[string]string{"error": err.Error()})
 		return
 	}
 
@@ -829,7 +829,7 @@ func (s *Server) handleArchiveSpecDetail(w http.ResponseWriter, r *http.Request)
 	}
 	entry, content, err := s.service.GetLivingSpecDetail(domain)
 	if err != nil {
-		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
 		return
 	}
 	s.respondJSON(w, http.StatusOK, map[string]interface{}{
@@ -1144,14 +1144,6 @@ func notesHeader(notes []string) string {
 // lleva frame-ancestors 'none' aquí porque este documento se enmarca en un iframe del mismo origen.
 const explainerCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
-var explainerChangeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`)
-
-// validExplainerChangeName acepta solo nombres de cambio simples: rechaza vacío, ".", "..",
-// separadores, ":", espacios, NUL y cualquier escape ya decodificado.
-func validExplainerChangeName(name string) bool {
-	return explainerChangeName.MatchString(name) && !strings.Contains(name, "..")
-}
-
 // handleExplainer sirve GET|HEAD /api/explainer?change=<n>&kind=spec|design. La ruta del fichero
 // la construye el servidor a partir del cambio y de una lista blanca de dos nombres.
 func (s *Server) handleExplainer(w http.ResponseWriter, r *http.Request) {
@@ -1166,7 +1158,7 @@ func (s *Server) handleExplainer(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	change, kind := query.Get("change"), explainer.Kind(query.Get("kind"))
-	if !validExplainerChangeName(change) || !explainer.ValidKind(kind) {
+	if pathsafe.Component(change) != nil || !explainer.ValidKind(kind) {
 		http.Error(w, "Cambio o tipo de resumen inválidos", http.StatusBadRequest)
 		return
 	}
@@ -1188,4 +1180,13 @@ func (s *Server) handleExplainer(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		_, _ = w.Write(data)
 	}
+}
+
+// nameErrorStatus es el código HTTP de un error de servicio: 400 cuando la causa es un nombre de
+// la petición que no es un único componente de ruta (pathsafe), y fallback en cualquier otro caso.
+func nameErrorStatus(err error, fallback int) int {
+	if errors.Is(err, pathsafe.ErrInvalidComponent) {
+		return http.StatusBadRequest
+	}
+	return fallback
 }

@@ -1,0 +1,94 @@
+# ODD: Fase 0 de la auditoría de producción: seguridad del panel y herramientas fijadas (fase0-seguridad-panel)
+
+> **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/fase0-seguridad-panel.md`. Espejo Engram: `odd/fase0-seguridad-panel/tasks`.
+> Rama: `fix/fase0-seguridad-panel` · worktree `C:\repos\axiom-wt\fase0-seguridad-panel\axiom`.
+
+## Objetivo
+
+Cerrar los fallos explotables del panel local y fijar las versiones de Engram y CodeGraph antes de pilotar Axiom con equipos que trabajan en aplicaciones de producción.
+
+## Problema y porqué
+
+La auditoría de `docs/audits/2026-11-27-auditoria-produccion-multiequipo.md` encontró:
+
+- una API del panel que no autentica a quien llama (B-02);
+- rutas construidas con nombres sin validar y un script de PowerShell interpolado (B-03);
+- cuerpos sin límite y sin `ReadHeaderTimeout` (M-06);
+- Engram y CodeGraph instalados en su última versión sin una huella independiente (B-04, M-04);
+- un `git fetch` en cada sondeo del panel (A-01);
+- un `os.Chdir` en un servidor concurrente (A-03).
+
+La sección 11 del informe describe cada acción y su comprobación. Todas las acciones las aprobó el usuario el 2026-11-30.
+
+## Decisiones
+
+- **F0-5.** El panel comprueba el remoto al ejecutar `axiom ui`, al cargar la página y al volver a la pestaña o a la PWA, como mucho cada 5 minutos por repositorio (sello del autofetch) y sin interacción. El botón «Comprobar ahora» se salta el intervalo, y un ajuste desactiva la comprobación automática.
+- **F0-6.** Cada versión de Axiom fija Engram (versión y SHA-256 por plataforma) y CodeGraph (versión npm e `integrity`) en un manifiesto incrustado en el binario. Subir cualquiera de las dos exige una versión de Axiom. Cuándo actualizar lo decide cada persona.
+- **F0-7.** Secreto por usuario, código de un solo uso para abrir el navegador, cookie `HttpOnly` y `SameSite=Strict`, `Authorization: Bearer` para la CLI, y una sonda de `axiom ui` que exige identidad. La guarda de `Host` y `Origin` se mantiene.
+- **Informe.** Sale en esta misma PR, porque el repositorio es público y no debe publicarse antes de la corrección. Sus commits se trajeron con `cherry-pick` desde `inc/auditoria-produccion`.
+
+## Alcance autorizado
+
+- Paquetes de Go: `internal/dashboard/` (código, assets y pruebas), `internal/livingdoc/`, `internal/autoskill/`, `internal/cli/` (sync y restore), `cmd/axiom/` (`axiom ui`), `internal/components/engram/`, `internal/components/communitytool/` y `internal/update/upgrade/`.
+- CI: `.github/workflows/` (govulncheck).
+- Documentación y especificación:
+  - documentos de uso afectados en `docs/`;
+  - el informe de auditoría;
+  - este documento;
+  - la spec viva `local-web-dashboard` mediante `axiom archive integrate`.
+
+## Modo TDD
+
+`openspec/config.yaml` declara `strict_tdd: false`, y no hay configuración de sesión: se hacen comprobaciones funcionales. Ejecutor: `go test` localizado (`-run`) en los paquetes tocados, `node --check` de los JS tocados y `scripts/pre-pr-check.sh` antes de la PR. La suite entera la pasa la CI.
+
+## Entrega
+
+`single-pr`, con un commit por tarea. Previsión: unas 2000 líneas, la mayor parte en T7. `axiom.yaml` no declara `delivery.split_hint_lines`.
+
+## Tareas
+
+- [x] T1 · F0-1, nombres validados y rutas contenidas:
+  - un validador único de un componente de ruta más la comprobación de contención con `filepath.Rel`, que sustituye a `validMarksChange` y `validExplainerChangeName`;
+  - aplicarlo en `locateIncrement` y sus llamantes, `GetSpecDetail`, `migrate-cumulative` (`change` y `role`), `autoskill.Manager.Approve`, el rechazo de skills y `RestoreBackup`;
+  - archivados por coincidencia exacta, por `AAAA-MM-DD-<nombre>` o por `<nombre>-`, con error si hay varias coincidencias.
+
+  **Ruta:** inline (unidades pequeñas sin decisiones abiertas).
+  **Commit:** `6895eefce`.
+  **Evidencia:** `go vet` limpio; `gofmt` limpio; `go test` correcto en:
+  - `./internal/pathsafe`;
+  - `./internal/livingdoc`;
+  - `./internal/dashboard`, con `-run` sobre incrementos, explicador, marcas, puertas, integraciones y listados;
+  - `./internal/autoskill`, con `-run Approve|Reject`.
+
+  **Hallazgo:** `RestoreBackup` no componía rutas: resuelve el respaldo por ID entre los listados. El riesgo real era que un ID que empieza por guion se leyera como bandera (`--list`), y ahora se rechaza. El validador acepta nombres con espacios internos o Unicode, más laxo que la expresión regular del explicador; la contención la garantiza `pathsafe`.
+- [ ] T2 · F0-2, selector de carpetas de Windows:
+  - el script pasa a ser una constante y la ruta inicial viaja por la variable de entorno `AXIOM_PICKER_INITIAL`, solo si es una carpeta absoluta que existe;
+  - el error al decodificar el JSON deja de ignorarse.
+- [ ] T3 · F0-3, límites del servidor:
+  - `MaxBytesReader` global de 1 MiB, conservando los límites más estrictos que ya existen;
+  - `ReadHeaderTimeout` de 5 s e `IdleTimeout` de 120 s;
+  - `frame-ancestors 'self'` en la CSP.
+- [ ] T4 · F0-4, sync sin `os.Chdir`: la sincronización recibe la raíz del proyecto, extendiendo el punto de entrada común sin crear una variante.
+- [ ] T5 · F0-5, comprobación del remoto:
+  - el `GET sync-status` deja de hacer `fetch`;
+  - un `POST` hace el `fetch` con el intervalo de 5 min, un único `fetch` compartido y sin interacción;
+  - en la interfaz: disparadores al cargar y al activar la ventana, botón «Comprobar ahora» y ajuste para desactivarlo;
+  - `axiom ui` dispara la comprobación.
+- [ ] T6 · F0-6, manifiesto de herramientas:
+  - Engram: versión y SHA-256 por plataforma;
+  - CodeGraph: versión e `integrity`, con `npm pack` y verificación de la huella; comprobar si necesita los scripts de instalación;
+  - avisos de actualización comparados con la versión fijada.
+- [ ] T7 · F0-7, sesión con token:
+  - secreto por usuario, código de un solo uso y cookie;
+  - `Bearer` para la CLI y los clientes internos;
+  - sonda con identidad, rotación del secreto y página de sesión no válida en la interfaz.
+- [ ] T8 · F0-8: `govulncheck` en la CI y una ejecución local.
+
+## Progreso
+
+- 2026-11-30: worktree creado sobre `a8a9020a0`; informe traído en los commits `42088addb` y `008489767`.
+- 2026-11-30: T1 hecha. Las fases 1 y 2 se analizan en sesiones aparte, sin implementar hasta cerrar esta.
+
+## Siguiente paso
+
+T2.

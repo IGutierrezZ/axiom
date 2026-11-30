@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
@@ -36,9 +38,15 @@ func registeredIncrements(loc workspace.Location) (map[string]engine.RegisteredC
 
 // locateIncrement busca el incremento por nombre: primero el cambio activo de un worktree registrado
 // (prevalece sobre el del checkout principal), después el activo del checkout principal, el archivado
-// exacto y, por último, el archivado por prefijo o sufijo (ej. `inc-01` en `2026-09-14-inc-01-...`).
-// Un fallo de Locate se propaga tal cual, con su causa y su continuación.
+// exacto y, por último, el archivado cuyo nombre sin fecha es el pedido o empieza por él seguido de
+// guion (ej. `inc-01` en `2026-09-14-inc-01-algo`). Un nombre que no sea un único componente de ruta
+// se rechaza con pathsafe.ErrInvalidComponent antes de componer ninguna ruta, y varias candidatas
+// archivadas son un error que las nombra. Un fallo de Locate se propaga tal cual, con su causa y su
+// continuación.
 func (s *Service) locateIncrement(name string) (incrementLocation, error) {
+	if err := pathsafe.Component(name); err != nil {
+		return incrementLocation{}, err
+	}
 	loc, err := workspace.Locate(s.getRootPath())
 	if err != nil {
 		return incrementLocation{}, err
@@ -63,17 +71,35 @@ func (s *Service) locateIncrement(name string) (incrementLocation, error) {
 		return incrementLocation{path: archivePath, kind: "archived"}, nil
 	}
 
-	// 4. Probar en archivados buscando por sufijo
+	// 4. Probar en archivados por el nombre sin fecha
 	archiveDir := filepath.Join(root, "changes", "archive")
+	var candidates []string
 	if entries, err := os.ReadDir(archiveDir); err == nil {
 		for _, e := range entries {
-			if e.IsDir() && (strings.Contains(e.Name(), name) || strings.HasSuffix(e.Name(), name)) {
-				return incrementLocation{path: filepath.Join(archiveDir, e.Name()), kind: "archived"}, nil
+			if e.IsDir() && archivedNameMatches(e.Name(), name) {
+				candidates = append(candidates, e.Name())
 			}
 		}
 	}
+	switch len(candidates) {
+	case 0:
+		return incrementLocation{}, fmt.Errorf("incremento '%s' no encontrado", name)
+	case 1:
+		return incrementLocation{path: filepath.Join(archiveDir, candidates[0]), kind: "archived"}, nil
+	default:
+		return incrementLocation{}, fmt.Errorf("el nombre '%s' es ambiguo entre varios incrementos archivados (%s): usa el nombre completo",
+			name, strings.Join(candidates, ", "))
+	}
+}
 
-	return incrementLocation{}, fmt.Errorf("incremento '%s' no encontrado", name)
+// archivedDatePrefix es el prefijo de fecha que el archivado antepone al nombre del cambio.
+var archivedDatePrefix = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-`)
+
+// archivedNameMatches dice si la carpeta archivada dir corresponde al nombre pedido: su nombre sin
+// la fecha del archivado es name, o empieza por name seguido de guion.
+func archivedNameMatches(dir, name string) bool {
+	rest := archivedDatePrefix.ReplaceAllString(dir, "")
+	return rest == name || strings.HasPrefix(rest, name+"-")
 }
 
 // pendingArchiveNote es el aviso de los cambios pendientes de archivar (RF-BRA-21): nombra cada uno con

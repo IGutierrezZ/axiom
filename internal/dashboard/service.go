@@ -33,6 +33,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/livingdoc"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/skillregistry"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
@@ -974,6 +975,11 @@ func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, err
 
 // MigrateIncompleteTasksToCumulative transfiere tareas pendientes de un rol no bloqueante a su incremento acumulativo correspondiente.
 func (s *Service) MigrateIncompleteTasksToCumulative(changeName, role string) (int, error) {
+	// El rol compone `tasks.<rol>.md` y `changes/cumulative-<rol>`: tiene que ser un único
+	// componente de ruta antes de tocar el disco.
+	if err := pathsafe.Component(role); err != nil {
+		return 0, err
+	}
 	path, kind, err := s.FindIncrementPath(changeName)
 	if err != nil {
 		return 0, err
@@ -1603,8 +1609,20 @@ func (s *Service) SetBackupPinned(name string, pinned bool) (*BackupItem, error)
 	}, nil
 }
 
-// RestoreBackup restaura un respaldo previo por su ID.
+// RestoreBackup restaura un respaldo previo por su ID. El ID se pasa como argumento posicional de
+// `axiom restore`: uno que empiece por guion se leería como bandera, así que se rechaza antes.
 func (s *Service) RestoreBackup(name string) (*EcosystemActionResponse, error) {
+	if err := pathsafe.Component(name); err != nil || strings.HasPrefix(name, "-") {
+		if err == nil {
+			err = fmt.Errorf("%w %q: empieza por guion", pathsafe.ErrInvalidComponent, name)
+		}
+		return &EcosystemActionResponse{
+			Success: false,
+			Action:  "restore",
+			Message: "Identificador de respaldo no válido",
+			Error:   err.Error(),
+		}, nil
+	}
 	var buf bytes.Buffer
 	err := cli.RunRestore([]string{name, "--yes"}, &buf)
 	rawOut := strings.TrimSpace(buf.String())

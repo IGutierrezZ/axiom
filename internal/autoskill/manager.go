@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/skillcheck"
 )
 
@@ -293,6 +294,9 @@ func (m *Manager) Approve(skillName string) (ApproveOutcome, error) {
 	if skillName == "" {
 		return ApproveOutcome{}, errors.New("nombre de skill no puede estar vacío")
 	}
+	if err := pathsafe.Component(skillName); err != nil {
+		return ApproveOutcome{}, err
+	}
 
 	sourceDir := filepath.Join(m.inboxDir, skillName)
 	if _, err := os.Stat(sourceDir); os.IsNotExist(err) {
@@ -407,6 +411,9 @@ func (m *Manager) Reject(skillName string) error {
 	skillName = strings.TrimSpace(skillName)
 	if skillName == "" {
 		return errors.New("nombre de skill no puede estar vacío")
+	}
+	if err := pathsafe.Component(skillName); err != nil {
+		return err
 	}
 
 	targetDir := filepath.Join(m.inboxDir, skillName)
