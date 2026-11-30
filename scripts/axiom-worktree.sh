@@ -6,7 +6,10 @@
 # decisión de la persona):
 #
 #   new  <slug> [prefijo] [--lane l]  axiom branch ensure --cwd <checkout principal> --change <slug> --lane l [--prefix p] --json
-#   pr   <slug> [--lane l]            push de la rama del cambio y PR hacia el prTarget de axiom branch status --lane l --json.
+#   pr   <slug> --label t [--lane l]  push de la rama del cambio y PR hacia el prTarget de axiom branch status --lane l --json,
+#                          creada ya con la etiqueta `type:t`. El check `Check PR Has type:* Label`
+#                          (.github/workflows/pr-check.yml) se lanza al abrirse la PR: etiquetarla
+#                          después hace que esa primera ejecución falle y GitHub avise por correo.
 #                          Antes de subir la rama ejecuta el scripts/pre-pr-check.sh del worktree (gofmt,
 #                          guardas transversales y deadcode); si falla, no sube la rama ni crea la PR
 #   done <slug> [--lane l] [--force]  axiom branch done --cwd <checkout principal> --change <slug> --lane l --fetch y,
@@ -29,10 +32,11 @@ VERB="${1:-}"
 SLUG="${2:-}"
 PREFIX=""
 LANE="sdd"
+LABEL=""
 FORCE=0
 
 usage() {
-    echo "Uso: $0 {new|pr|done} <slug> [feat|inc|fix|refactor] [--lane sdd|odd] [--force]"
+    echo "Uso: $0 {new|pr|done} <slug> [feat|inc|fix|refactor] [--label tipo] [--lane sdd|odd] [--force]"
     exit 1
 }
 
@@ -60,6 +64,16 @@ for ((i = 2; i < ${#ARGS[@]}; i++)); do
             i=$((i + 1))
             ;;
         --lane=*) LANE="${ARGS[$i]#--lane=}" ;;
+        # Tipo de la PR (`pr`): se crea ya con la etiqueta `type:<tipo>` que exige pr-check.yml.
+        --label)
+            if [ $((i + 1)) -ge ${#ARGS[@]} ]; then
+                echo "ERROR: --label necesita un valor (bug, feature, refactor, docs, chore o breaking-change)." >&2
+                exit 1
+            fi
+            LABEL="${ARGS[$((i + 1))]}"
+            i=$((i + 1))
+            ;;
+        --label=*) LABEL="${ARGS[$i]#--label=}" ;;
     esac
 done
 
@@ -138,10 +152,21 @@ case "$VERB" in
             echo "[OK] Worktree: $path"
         done <<< "$WORKTREES"
         echo "[INFO] Trabaja con rutas absolutas dentro de esos directorios (--cwd y git -C)."
-        echo "[INFO] Al verificar, ejecuta: scripts/axiom-worktree.sh pr $SLUG"
+        echo "[INFO] Al verificar, ejecuta: scripts/axiom-worktree.sh pr $SLUG --label <tipo> --lane $LANE"
         ;;
 
     pr)
+        # Sin etiqueta al crearla, la primera ejecución de pr-check.yml (evento `opened`) falla.
+        if [ -z "$LABEL" ]; then
+            echo "ERROR: Falta --label: la PR debe crearse ya con su etiqueta type:*. Valores: bug, feature, refactor, docs, chore, breaking-change." >&2
+            exit 1
+        fi
+        if ! [[ "$LABEL" =~ ^(bug|feature|refactor|docs|chore|breaking-change)$ ]]; then
+            echo "ERROR: Etiqueta inválida '$LABEL'. Usa bug, feature, refactor, docs, chore o breaking-change." >&2
+            exit 1
+        fi
+        TYPE_LABEL="type:$LABEL"
+
         STATUS="$(axiom branch status --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --json)"
         # Rama del cambio, su worktree y la base del PR (`prTarget`) salen del plan del producto.
         CHANGE_BRANCH="$(printf '%s\n' "$STATUS" | awk '
@@ -180,7 +205,7 @@ case "$VERB" in
         if [ -f "$PRE_CHECK" ]; then
             echo "[INFO] Comprobación previa a la PR (gofmt, guardas transversales y deadcode)..."
             if ! "$BASH" "$PRE_CHECK"; then
-                echo "ERROR: La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.sh pr $SLUG --lane $LANE" >&2
+                echo "ERROR: La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.sh pr $SLUG --label $LABEL --lane $LANE" >&2
                 exit 1
             fi
         else
@@ -191,14 +216,15 @@ case "$VERB" in
         git -C "$WT_PATH" push -u origin "$BRANCH"
 
         REMOTE_URL="$(git -C "$WT_PATH" remote get-url origin | sed 's/\.git$//')"
-        COMPARE_URL="$REMOTE_URL/compare/$PR_TARGET...$BRANCH?expand=1"
+        COMPARE_URL="$REMOTE_URL/compare/$PR_TARGET...$BRANCH?expand=1&labels=type%3A$LABEL"
         # HOST/OWNER/REPO de origin (https o ssh) para no depender de 'gh repo set-default'.
         GH_REPO="$(printf '%s' "$REMOTE_URL" | sed -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://)?([^@/]+@)?([^/:]+)[:/]#\3/#')"
 
         if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-            echo "[INFO] Creando Pull Request mediante gh CLI (base: $PR_TARGET)..."
-            (cd "$WT_PATH" && gh pr create --repo "$GH_REPO" --base "$PR_TARGET" --head "$BRANCH" --fill)
+            echo "[INFO] Creando Pull Request mediante gh CLI (base: $PR_TARGET, etiqueta: $TYPE_LABEL)..."
+            (cd "$WT_PATH" && gh pr create --repo "$GH_REPO" --base "$PR_TARGET" --head "$BRANCH" --fill --label "$TYPE_LABEL")
             echo "[OK] Pull Request creado exitosamente."
+            echo "[INFO] Estará lista cuando pasen los checks obligatorios (el resto es informativo): gh pr checks $BRANCH --repo $GH_REPO --required --watch"
         else
             echo "[AVISO] gh CLI no disponible o no autenticado. Abre el PR manualmente en GitHub:"
             echo "$COMPARE_URL"
