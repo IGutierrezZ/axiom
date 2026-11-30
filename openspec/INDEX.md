@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-11-30 20:25:37 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 646 | **Total Escenarios BDD:** 3236
+> **Última Sincronización:** 2026-11-30 23:41:26 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 652 | **Total Escenarios BDD:** 3260
 
 ---
 
@@ -28,7 +28,7 @@
 | `integration-plugins` | Especificación de integration-plugins | 34 | 194 | [Ver Spec](specs/integration-plugins/spec.md) |
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
-| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 45 | 237 | [Ver Spec](specs/local-web-dashboard/spec.md) |
+| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 51 | 261 | [Ver Spec](specs/local-web-dashboard/spec.md) |
 | `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 57 | [Ver Spec](specs/multi-project-hub/spec.md) |
 | `multi-role-fan-out` | Especificación Viva: Despliegue Multi-Rol y Barrera de Sincronización en SDD | 8 | 13 | [Ver Spec](specs/multi-role-fan-out/spec.md) |
 | `odd-cli-commands` | Especificación de Requerimientos: Comandos CLI para ODD (INC-19) | 4 | 0 | [Ver Spec](specs/odd-cli-commands/spec.md) |
@@ -1598,6 +1598,7 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
   - *Escenario BDD:* Inicio del servidor en puerto por defecto con apertura de navegador
   - *Escenario BDD:* Detección y fallback ante puerto ocupado
   - *Escenario BDD:* Ejecución en modo headless con --no-browser
+  - *Escenario BDD:* Un servidor ajeno en el puerto no recibe el secreto
 - **[RF-WEB-09]** Crear un Cambio desde el Dashboard Invoca `ensure` Antes de Escribir
   - *Escenario BDD:* La creación prepara la rama y escribe en el worktree
   - *Escenario BDD:* Modo `ask` devuelve la decisión sin escribir
@@ -1850,6 +1851,35 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
 - **[RF-WEB-45]** Rutas de Puertas Clasificadas en el Canario de Secretos y sin Estilos ni Scripts en Línea
   - *Escenario BDD:* Canario
   - *Escenario BDD:* CSP
+- **[RF-WEB-46]** Sesión del Panel con Secreto por Usuario, Código de Un Solo Uso y Cookie Firmada
+  - *Escenario BDD:* El código se canjea una sola vez por la cookie
+  - *Escenario BDD:* Un código caducado o de otro puerto se rechaza
+  - *Escenario BDD:* El código no viaja en los argumentos del navegador
+  - *Escenario BDD:* Sin secreto el servidor no lo regenera
+- **[RF-WEB-47]** La API Niega por Defecto Salvo `GET /api/health` y el Reto de Identidad
+  - *Escenario BDD:* Una ruta de la API sin sesión responde 401
+  - *Escenario BDD:* Una ruta con segmentos sin normalizar no esquiva la guarda
+  - *Escenario BDD:* Las dos excepciones públicas
+  - *Escenario BDD:* La interfaz avisa de la sesión no válida
+- **[RF-WEB-48]** Sonda de Identidad por Reto sin Enviar el Secreto y Rotación con `--rotate-secret`
+  - *Escenario BDD:* La sonda no entrega el secreto a un servidor ajeno
+  - *Escenario BDD:* Un servidor propio demuestra su identidad
+  - *Escenario BDD:* Rotar el secreto invalida las sesiones
+- **[RF-WEB-49]** Comprobación del Remoto al Activar el Panel, con Intervalo, Una Sola Ejecución y Sin Interacción
+  - *Escenario BDD:* Leer el estado no hace fetch
+  - *Escenario BDD:* El intervalo de 5 minutos se comparte
+  - *Escenario BDD:* «Comprobar ahora» se salta el intervalo
+  - *Escenario BDD:* Peticiones concurrentes hacen un solo fetch
+  - *Escenario BDD:* El fetch no pide credenciales
+- **[RF-WEB-50]** Límites de Petición y Tiempos de Espera del Servidor
+  - *Escenario BDD:* Un cuerpo declarado mayor de 1 MiB responde 413
+  - *Escenario BDD:* Un cuerpo sin longitud se corta
+  - *Escenario BDD:* Los tiempos de espera del servidor están fijados
+- **[RF-WEB-51]** Nombres de Cambio, Rol y Copia Validados como un Único Componente de Ruta
+  - *Escenario BDD:* Un nombre con separadores o `..` se rechaza
+  - *Escenario BDD:* Un identificador que empieza por guion no es una bandera
+  - *Escenario BDD:* Un archivado se localiza sin subcadena
+  - *Escenario BDD:* Varias coincidencias son ambiguas
 
 ### Dominio: `multi-project-hub` — Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08)
 

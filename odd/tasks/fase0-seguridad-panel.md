@@ -146,10 +146,24 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - instalar de verdad CodeGraph con `npm pack`, lo que no se puede hacer aquí;
   - en macOS, `brew upgrade` instala la última versión del tap, no la fijada.
   - `UpsertCodexMCPServerBlock` ya es alcanzable: la base de `deadcode` se puede ajustar con `--update`.
-- [ ] T7 · F0-7, sesión con token:
-  - secreto por usuario, código de un solo uso y cookie;
-  - `Bearer` para la CLI y los clientes internos;
-  - sonda con identidad, rotación del secreto y página de sesión no válida en la interfaz.
+- [x] T7 · F0-7, sesión con token:
+  - secreto por usuario, código de un solo uso y cookie `HttpOnly` firmada con HMAC (30 días);
+  - API con denegación por defecto y dos excepciones públicas (`/api/health` y el reto de identidad);
+  - sonda de `axiom ui` por reto-respuesta atado al puerto, rotación con `--rotate-secret` y página superpuesta de sesión no válida en la interfaz.
+
+  **Ruta:** delegada (escritor acotado, sonnet) más dos revisiones de seguridad independientes de solo lectura.
+  **Commits:**
+  - `6941d801d`: secreto, código de un solo uso, cookie HMAC, API con denegación por defecto y rotación.
+  - `9639d6724` (revisión 1, CRÍTICO): la sonda de la CLI enviaba el secreto como `Bearer` a lo que escuchase en el puerto. Pasa a reto-respuesta (`GET /api/session/challenge`) atado al puerto, los códigos se generan en local atados al puerto, ningún cliente de Axiom envía `Authorization`, la denegación por defecto normaliza con `path.Clean` y en Unix se comprueban propietario y permisos.
+  - `b0be7d4bf` (revisión 2, ALTO): el código de un solo uso viajaba en los argumentos del navegador y se podía leer por `/proc`. Se abre una página puente `ui-open.html` (0600); el servidor ya no regenera el secreto y responde 503 si falta.
+
+  **Riesgos residuales** (documentados en `docs/usage.md`):
+  - la cookie se envía a cualquier puerto de `127.0.0.1` (mitigación: `axiom ui --rotate-secret`; un canal por usuario queda para la fase 1);
+  - en Windows no se comprueban la ACL ni el propietario;
+  - un programa malicioso con el mismo usuario.
+
+  **Comprobación del padre:** `go test ./internal/dashboard -run 'OpenBridge|Challenge|Secret|Probe|Code'` correcto.
+  **Pendiente:** el flujo real en navegador y PWA (página puente `file://`, `/auth`, cookie y panel), al menos en Windows.
 - [x] T8 · F0-8: `govulncheck` en la CI y una ejecución local.
 
   **Ruta:** inline.
@@ -166,11 +180,286 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
   **Pendiente de decidir:** las versiones publicadas se compilan con la versión de `go.mod` (`go 1.25.10`). El job de la PR dirá si esa versión también está afectada. Corregirlo es subir la versión de Go, un cambio aparte.
 
+## Spec viva
+
+### Capacidad: local-web-dashboard
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Subcomando axiom ui y Control del Servidor (RF-WEB-08)
+
+El comando `axiom ui` DEBE iniciar el servidor HTTP en el puerto indicado por `--port` (por defecto `8080`). Si el puerto especificado o por defecto ya está ocupado, el comando DEBE buscar de forma incremental el siguiente puerto libre disponible e informar en consola. Salvo que se indique `--no-browser`, el comando DEBE lanzar automáticamente el navegador predeterminado del sistema operativo con una sesión válida, sin que el código de un solo uso viaje en los argumentos del navegador. Además, DEBE escuchar señales de interrupción (`SIGINT` / `SIGTERM`) para realizar un cierre ordenado (*graceful shutdown*).
+
+Si ya hay un servidor en el puerto, `axiom ui` NO DEBE reutilizarlo por responder a una sonda de vida: DEBE comprobar su identidad con el reto de la sesión del panel, sin enviarle nunca el secreto, y solo abre la ventana cuando el servidor demuestra que comparte el secreto del usuario. Si lo ocupa otra aplicación, o un dashboard que no acepta la sesión del usuario, DEBE fallar con un error que sugiere `--port` y no abrir el navegador.
+
+#### Scenario: Inicio del servidor en puerto por defecto con apertura de navegador
+- **DADO** el comando `axiom ui` ejecutado sin parámetros
+- **CUANDO** el puerto 8080 está libre
+- **ENTONCES** el servidor se inicia en `http://127.0.0.1:8080`
+- **Y** se envía la orden de abrir el navegador, y la URL con el código no figura en los argumentos de ningún proceso
+- **Y** se muestra en consola el mensaje de inicio y la instrucción para detener con `Ctrl+C`
+
+#### Scenario: Detección y fallback ante puerto ocupado
+- **DADO** que el puerto 8080 está en uso por otro proceso
+- **CUANDO** el usuario ejecuta `axiom ui`
+- **ENTONCES** el sistema detecta la ocupación y se vincula al siguiente puerto libre (ej. `8081`)
+- **Y** notifica en consola el puerto final utilizado
+
+#### Scenario: Ejecución en modo headless con --no-browser
+- **DADO** el comando ejecutado con la bandera `axiom ui --no-browser`
+- **CUANDO** el servidor arranca
+- **ENTONCES** el servidor HTTP queda a la escucha normalmente pero NO se invoca el navegador del sistema
+
+#### Scenario: Un servidor ajeno en el puerto no recibe el secreto
+- **DADO** un proceso que no es un dashboard de Axiom y atiende el puerto
+- **CUANDO** el usuario ejecuta `axiom ui`
+- **ENTONCES** el comando no envía ninguna credencial a ese proceso
+- **Y** falla con un error que sugiere `--port` y no abre el navegador
+
+### Requirement: Endpoint de Solo Lectura que Sirve Únicamente `resumen-spec.html` y `resumen-design.html` (RF-WEB-15)
+
+El dashboard DEBE exponer un endpoint de solo lectura (método GET) que sirva el contenido de `resumen-spec.html` o de `resumen-design.html` de un cambio, y ningún otro fichero. El nombre del fichero DEBE validarse contra una lista blanca de exactamente esos dos nombres. El nombre del cambio DEBE rechazarse (error de cliente) cuando contenga `..`, un separador de ruta (`/` o `\`), su forma codificada (por ejemplo `%2e%2e`, `%2f`, `%5c`) o un byte nulo, sin llegar a leer del disco. Un fichero fuera de la lista blanca DEBE rechazarse sin leer del disco. Si el cambio no existe o el fichero no existe, la respuesta DEBE ser 404. Un método distinto de GET DEBE rechazarse.
+
+La respuesta correcta DEBE llevar, fijadas por el propio endpoint:
+
+- `Content-Type: text/html; charset=utf-8`;
+- `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'`, con ese valor exacto, porque el propio panel enmarca el explicador en un `iframe` del mismo origen;
+- `X-Content-Type-Options: nosniff`.
+
+El endpoint NO DEBE modificar ningún fichero ni estado, y NO DEBE ampliar la lista de ficheros servibles.
+
+#### Scenario: Sirve `resumen-spec.html` con las cabeceras de seguridad
+
+- **DADO** un cambio con `resumen-spec.html`
+- **CUANDO** se pide ese fichero al endpoint
+- **ENTONCES** la respuesta es 200 con el contenido del fichero
+- **Y** `Content-Security-Policy` vale exactamente `default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'`
+- **Y** `X-Content-Type-Options` vale `nosniff`
+- **Y** `Content-Type` es `text/html; charset=utf-8`
+
+#### Scenario: Sirve `resumen-design.html`
+
+- **DADO** un cambio con `resumen-design.html`
+- **CUANDO** se pide ese fichero al endpoint
+- **ENTONCES** la respuesta es 200 con el contenido del fichero y las mismas cabeceras
+
+#### Scenario: Cualquier otro fichero se rechaza
+
+- **DADO** un cambio con `spec.md`, `kickoff.yaml` y `proposal.md`
+- **CUANDO** se pide al endpoint `spec.md`, `kickoff.yaml`, `proposal.md` o `resumen-tasks.html`
+- **ENTONCES** todas las peticiones se rechazan con un error de cliente
+- **Y** ninguna devuelve contenido del fichero
+
+#### Scenario: Nombre de cambio con `..` o separadores
+
+- **DADO** un directorio hermano fuera de `openspec/changes/` con un `resumen-spec.html`
+- **CUANDO** se pide con el cambio `..`, `../x`, `x/..`, `%2e%2e`, `a%2fb` o `a\b`
+- **ENTONCES** todas se rechazan con un error de cliente
+- **Y** no se devuelve el contenido de ningún fichero fuera de la carpeta del cambio
+
+#### Scenario: Fichero ausente
+
+- **DADO** un cambio sin `resumen-design.html`
+- **CUANDO** se pide ese fichero al endpoint
+- **ENTONCES** la respuesta es 404
+
+#### Scenario: Cambio inexistente
+
+- **DADO** un nombre de cambio válido sin carpeta
+- **CUANDO** se pide `resumen-spec.html`
+- **ENTONCES** la respuesta es 404
+
+#### Scenario: Método distinto de GET
+
+- **DADO** el endpoint
+- **CUANDO** se envía POST, PUT o DELETE
+- **ENTONCES** la petición se rechaza
+- **Y** no se modifica ningún fichero
+
+## ADDED Requirements
+
+### Requirement: Sesión del Panel con Secreto por Usuario, Código de Un Solo Uso y Cookie Firmada (RF-WEB-46)
+
+El servidor DEBE exigir una credencial en toda la API, porque el bucle local lo comparten todos los procesos y usuarios de la máquina. La credencial es un secreto por usuario (fichero `panel-secret`, permisos 0600, en el directorio de estado de Axiom) que solo conoce la CLI, y una cookie `axiom_session` firmada con HMAC-SHA256 con ese secreto, `HttpOnly`, `SameSite=Strict` y con vigencia de 30 días. El navegador DEBE recibir la cookie al canjear en `GET /auth` un código de un solo uso, que la CLI genera localmente, queda atado al puerto y caduca a los 60 s; el código se entrega en una página puente `ui-open.html` (permisos 0600) y nunca en los argumentos del proceso del navegador. Un código ya canjeado, caducado o de otro puerto DEBE rechazarse. Si el secreto no se puede cargar, el servidor NO DEBE regenerarlo y DEBE responder `503`. En Unix, DEBE rechazarse un secreto o un directorio de otro usuario o con permisos abiertos. Ningún cliente de Axiom DEBE enviar `Authorization` ni el secreto por la red.
+
+#### Scenario: El código se canjea una sola vez por la cookie
+- **DADO** un código vigente generado para el puerto del servidor
+- **CUANDO** el navegador pide `/auth` con ese código
+- **ENTONCES** la respuesta establece `axiom_session` con `HttpOnly`, `SameSite=Strict` y 30 días de vigencia
+- **Y** un segundo canje del mismo código se rechaza
+
+#### Scenario: Un código caducado o de otro puerto se rechaza
+- **DADO** un código con más de 60 s, o generado para otro puerto
+- **CUANDO** se pide `/auth` con él
+- **ENTONCES** la respuesta es un rechazo y no se establece ninguna cookie
+
+#### Scenario: El código no viaja en los argumentos del navegador
+- **DADO** el comando `axiom ui` con apertura de navegador
+- **CUANDO** se abre la ventana
+- **ENTONCES** el navegador recibe la ruta de la página puente `ui-open.html` y no la URL con el código
+- **Y** la página puente tiene permisos 0600
+
+#### Scenario: Sin secreto el servidor no lo regenera
+- **DADO** un servidor en marcha cuyo fichero `panel-secret` ya no existe
+- **CUANDO** llega una petición a la API
+- **ENTONCES** la respuesta es `503` y el servidor no crea un secreto nuevo
+
+### Requirement: La API Niega por Defecto Salvo `GET /api/health` y el Reto de Identidad (RF-WEB-47)
+
+Toda ruta bajo `/api` DEBE exigir sesión válida (cookie firmada), con la ruta ya normalizada con `path.Clean`, salvo exactamente dos excepciones públicas por `GET`: `/api/health` y `/api/session/challenge`. Los recursos estáticos y `/auth` son públicos. Una petición sin sesión válida DEBE responder `401` con el código `session_required` y un mensaje en castellano, y la interfaz DEBE mostrar entonces una página superpuesta que indica que hay que abrir el panel con `axiom ui`. Una ruta nueva bajo `/api` NO DEBE quedar pública por omisión.
+
+#### Scenario: Una ruta de la API sin sesión responde 401
+- **DADO** una petición a `/api/workspace` sin cookie de sesión
+- **CUANDO** el servidor la atiende
+- **ENTONCES** la respuesta es `401` con el código `session_required`
+
+#### Scenario: Una ruta con segmentos sin normalizar no esquiva la guarda
+- **DADO** una petición a `/api/./health/../workspace` sin cookie
+- **CUANDO** el servidor la atiende
+- **ENTONCES** la respuesta es `401`
+
+#### Scenario: Las dos excepciones públicas
+- **DADO** una petición `GET` sin cookie a `/api/health` o a `/api/session/challenge`
+- **CUANDO** el servidor la atiende
+- **ENTONCES** no se exige sesión
+
+#### Scenario: La interfaz avisa de la sesión no válida
+- **DADO** el panel abierto con una cookie caducada
+- **CUANDO** una llamada a la API responde `401`
+- **ENTONCES** la interfaz muestra una página superpuesta que pide abrir el panel con `axiom ui`
+
+### Requirement: Sonda de Identidad por Reto sin Enviar el Secreto y Rotación con `--rotate-secret` (RF-WEB-48)
+
+Para decidir si un servidor ya en marcha es un dashboard propio, `axiom ui` DEBE plantearle `GET /api/session/challenge?nonce=<aleatorio>` y verificar que la respuesta demuestra que el servidor conoce el secreto del usuario, atada al puerto, sin enviar nunca el secreto ni `Authorization` a quien escucha. `axiom ui --rotate-secret` DEBE regenerar el secreto antes de arrancar, invalidar todas las sesiones abiertas y seguir arrancando con una sesión nueva; el servidor ya en marcha DEBE reconocer la rotación sin reiniciarse.
+
+#### Scenario: La sonda no entrega el secreto a un servidor ajeno
+- **DADO** un servidor que atiende el puerto y no conoce el secreto
+- **CUANDO** `axiom ui` le plantea el reto
+- **ENTONCES** la respuesta no demuestra identidad y `axiom ui` no abre la ventana
+- **Y** el servidor no ha recibido el secreto
+
+#### Scenario: Un servidor propio demuestra su identidad
+- **DADO** un dashboard propio del mismo usuario en el puerto
+- **CUANDO** `axiom ui` le plantea el reto
+- **ENTONCES** la respuesta lo identifica y `axiom ui` solo abre la ventana con una sesión nueva
+
+#### Scenario: Rotar el secreto invalida las sesiones
+- **DADO** un navegador con una cookie válida
+- **CUANDO** se ejecuta `axiom ui --rotate-secret`
+- **ENTONCES** la cookie anterior deja de ser válida y el panel responde `401` hasta abrir una sesión nueva
+
+### Requirement: Comprobación del Remoto al Activar el Panel, con Intervalo, Una Sola Ejecución y Sin Interacción (RF-WEB-49)
+
+El estado de sincronización de las specs (`GET` de `sync-status`) NO DEBE ejecutar `git fetch`. El `fetch` DEBE hacerse solo con `POST /api/workspace/specs/fetch` (cuerpo `{"force": bool}`), que lo ejecuta como mucho cada 5 minutos por repositorio, compartiendo el sello del autofetch, salvo con `force`; una sola vez a la vez por repositorio (peticiones concurrentes comparten el resultado), con 10 s de límite y sin interacción (`GIT_TERMINAL_PROMPT=0` y `GCM_INTERACTIVE=never`). La interfaz DEBE disparar la comprobación al cargar la página y al volver a la pestaña o a la PWA, ofrecer el botón «Comprobar ahora», que se salta el intervalo, y una preferencia «Auto» que desactiva la comprobación automática; el sondeo periódico de 60 s NO DEBE incluir `sync`.
+
+#### Scenario: Leer el estado no hace fetch
+- **DADO** un repositorio con remoto
+- **CUANDO** se pide el estado de sincronización de las specs
+- **ENTONCES** no se ejecuta ningún `git fetch`
+
+#### Scenario: El intervalo de 5 minutos se comparte
+- **DADO** una comprobación hecha hace menos de 5 minutos
+- **CUANDO** se envía `POST /api/workspace/specs/fetch` sin `force`
+- **ENTONCES** no se ejecuta otro `fetch` y la respuesta indica la fecha de la última comprobación
+
+#### Scenario: «Comprobar ahora» se salta el intervalo
+- **DADO** una comprobación hecha hace menos de 5 minutos
+- **CUANDO** se envía el `POST` con `{"force": true}`
+- **ENTONCES** se ejecuta el `fetch`
+
+#### Scenario: Peticiones concurrentes hacen un solo fetch
+- **DADO** dos peticiones simultáneas al mismo repositorio
+- **CUANDO** el servidor las atiende
+- **ENTONCES** se ejecuta un único `fetch` y ambas reciben su resultado
+
+#### Scenario: El fetch no pide credenciales
+- **DADO** un remoto que exigiría credenciales interactivas
+- **CUANDO** se ejecuta la comprobación
+- **ENTONCES** el `fetch` falla sin bloquearse y el error se devuelve en `fetch_error`
+
+### Requirement: Límites de Petición y Tiempos de Espera del Servidor (RF-WEB-50)
+
+El servidor DEBE limitar el cuerpo de toda petición a 1 MiB, conservando los límites más estrictos que ya existan en cada ruta: una petición con `Content-Length` mayor DEBE responder `413` sin leerse, y una sin longitud DEBE cortarse al leer más de 1 MiB. El servidor DEBE fijar `ReadHeaderTimeout` de 5 s e `IdleTimeout` de 120 s.
+
+#### Scenario: Un cuerpo declarado mayor de 1 MiB responde 413
+- **DADO** una petición `POST` con `Content-Length` mayor de 1 MiB
+- **CUANDO** el servidor la atiende
+- **ENTONCES** la respuesta es `413` y no se lee el cuerpo
+
+#### Scenario: Un cuerpo sin longitud se corta
+- **DADO** una petición sin `Content-Length` con más de 1 MiB de cuerpo
+- **CUANDO** el servidor lo lee
+- **ENTONCES** la lectura falla y la petición se rechaza
+
+#### Scenario: Los tiempos de espera del servidor están fijados
+- **DADO** un servidor creado por el panel
+- **CUANDO** se inspecciona su configuración
+- **ENTONCES** `ReadHeaderTimeout` vale 5 s e `IdleTimeout` 120 s
+
+### Requirement: Nombres de Cambio, Rol y Copia Validados como un Único Componente de Ruta (RF-WEB-51)
+
+Todo nombre recibido del cliente que el servidor use para componer una ruta (cambio, rol, identificador de skill o de copia de seguridad) DEBE validarse como un único componente de ruta: no vacío, sin separadores, sin `..`, sin bytes nulos y sin empezar por guion, y la ruta resultante DEBE comprobarse contenida en su raíz. Un nombre no válido DEBE responder `400` sin leer ni escribir en disco. La búsqueda de un cambio archivado DEBE hacerse por coincidencia exacta, por `AAAA-MM-DD-<nombre>` o por `<nombre>-` y NO DEBE usar coincidencia por subcadena; si varias carpetas coinciden, DEBE devolver un error de ambigüedad en lugar de elegir una.
+
+#### Scenario: Un nombre con separadores o `..` se rechaza
+- **DADO** un cambio con nombre `../otro` o `a/b`
+- **CUANDO** se pide su detalle o se ejecuta una acción sobre él
+- **ENTONCES** la respuesta es `400` y no se accede al disco
+
+#### Scenario: Un identificador que empieza por guion no es una bandera
+- **DADO** un identificador de copia `--list`
+- **CUANDO** se pide restaurarla
+- **ENTONCES** se rechaza como nombre no válido
+
+#### Scenario: Un archivado se localiza sin subcadena
+- **DADO** una carpeta archivada `2026-01-01-abc-extra` y una petición del nombre `abc`
+- **CUANDO** se busca el cambio archivado
+- **ENTONCES** `abc` solo coincide con `abc`, `AAAA-MM-DD-abc` o `abc-…`, no con `abc` como subcadena de otro nombre
+
+#### Scenario: Varias coincidencias son ambiguas
+- **DADO** dos carpetas archivadas que coinciden con el mismo nombre
+- **CUANDO** se busca el cambio
+- **ENTONCES** se devuelve un error de ambigüedad y no se elige ninguna
+```
+
 ## Progreso
 
 - 2026-11-30: worktree creado sobre `a8a9020a0`; informe traído en los commits `42088addb` y `008489767`.
 - 2026-11-30: T1 hecha. Las fases 1 y 2 se analizan en sesiones aparte, sin implementar hasta cerrar esta.
+- 2026-12-01: T2 a T8 hechas (selector de Windows, límites del servidor, sync sin `os.Chdir`, comprobación del remoto, manifiesto de herramientas, sesión con token y `govulncheck`). Falta la verificación en navegador.
 
 ## Siguiente paso
 
-T7.
+Verificación en navegador y PR.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-46
+    capability: local-web-dashboard
+    requirement: Sesión del Panel con Secreto por Usuario, Código de Un Solo Uso y Cookie Firmada (RF-WEB-46)
+  - provisional: prov:WEB:2
+    definitive: RF-WEB-47
+    capability: local-web-dashboard
+    requirement: La API Niega por Defecto Salvo `GET /api/health` y el Reto de Identidad (RF-WEB-47)
+  - provisional: prov:WEB:3
+    definitive: RF-WEB-48
+    capability: local-web-dashboard
+    requirement: Sonda de Identidad por Reto sin Enviar el Secreto y Rotación con `--rotate-secret` (RF-WEB-48)
+  - provisional: prov:WEB:4
+    definitive: RF-WEB-49
+    capability: local-web-dashboard
+    requirement: Comprobación del Remoto al Activar el Panel, con Intervalo, Una Sola Ejecución y Sin Interacción (RF-WEB-49)
+  - provisional: prov:WEB:5
+    definitive: RF-WEB-50
+    capability: local-web-dashboard
+    requirement: Límites de Petición y Tiempos de Espera del Servidor (RF-WEB-50)
+  - provisional: prov:WEB:6
+    definitive: RF-WEB-51
+    capability: local-web-dashboard
+    requirement: Nombres de Cambio, Rol y Copia Validados como un Único Componente de Ruta (RF-WEB-51)
+```
