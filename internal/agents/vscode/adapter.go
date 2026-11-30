@@ -17,6 +17,10 @@ import (
 
 type Adapter struct {
 	lookPath func(string) (string, error)
+	// goos y getenv fijan el sistema operativo y el entorno en las pruebas de detección;
+	// vacíos, valen runtime.GOOS y os.Getenv.
+	goos   string
+	getenv func(string) string
 }
 
 func NewAdapter() *Adapter {
@@ -37,28 +41,71 @@ func (a *Adapter) Tier() model.SupportTier {
 
 // --- Detection ---
 
+// launchers son los lanzadores que el instalador de VS Code deja en el PATH (estable e Insiders).
+var launchers = []string{"code", "code-insiders"}
+
+// Detect da VS Code Copilot por instalado cuando lo está VS Code: su lanzador en el PATH o su
+// instalación por defecto. Copilot viene integrado en VS Code, así que no se exige la extensión
+// github.copilot, que en una instalación reciente no existe. La configuración que escribe Axiom
+// no cuenta como señal: puede quedar de una instalación anterior.
 func (a *Adapter) Detect(_ context.Context, homeDir string) (bool, string, string, bool, error) {
-	binaryPath, err := a.lookPath("code")
-	if err != nil {
+	configPath := a.vscodeUserDir(homeDir)
+	for _, name := range launchers {
+		binaryPath, err := a.lookPath(name)
+		if err == nil {
+			return true, binaryPath, configPath, true, nil
+		}
 		if !errors.Is(err, exec.ErrNotFound) {
 			return false, "", "", false, err
 		}
-		return false, "", "", false, nil
 	}
-	extensionsDir := filepath.Join(homeDir, ".vscode", "extensions")
-	entries, err := os.ReadDir(extensionsDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false, binaryPath, extensionsDir, false, nil
-		}
-		return false, "", extensionsDir, false, err
-	}
-	for _, entry := range entries {
-		if entry.IsDir() && system.IsCopilotExtensionDir(entry.Name()) {
-			return true, binaryPath, extensionsDir, true, nil
+	for _, path := range a.installPaths(homeDir) {
+		if _, err := os.Stat(path); err == nil {
+			return true, path, configPath, true, nil
 		}
 	}
-	return false, binaryPath, extensionsDir, false, nil
+	return false, "", configPath, false, nil
+}
+
+// installPaths lista dónde deja VS Code su instalación por defecto, para cuando su lanzador no
+// está en el PATH (en macOS el instalador no lo añade). En Linux los paquetes dejan `code` en el
+// PATH. Las rutas del sistema y las variables de entorno solo cuentan con el HOME real: quien
+// pasa una raíz propia (pruebas, instalaciones aisladas) no debe ver lo que hay en el equipo.
+func (a *Adapter) installPaths(homeDir string) []string {
+	goos, getenv := a.goos, a.getenv
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	realHome := isRealUserHome(homeDir)
+	switch goos {
+	case "darwin":
+		paths := []string{filepath.Join(homeDir, "Applications", "Visual Studio Code.app")}
+		if realHome {
+			paths = append(paths, "/Applications/Visual Studio Code.app")
+		}
+		return paths
+	case "windows":
+		local := filepath.Join(homeDir, "AppData", "Local")
+		if realHome {
+			if localAppData := strings.TrimSpace(getenv("LOCALAPPDATA")); filepath.IsAbs(localAppData) {
+				local = localAppData
+			}
+		}
+		paths := []string{filepath.Join(local, "Programs", "Microsoft VS Code", "Code.exe")}
+		if realHome {
+			for _, key := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+				if dir := strings.TrimSpace(getenv(key)); filepath.IsAbs(dir) {
+					paths = append(paths, filepath.Join(dir, "Microsoft VS Code", "Code.exe"))
+				}
+			}
+		}
+		return paths
+	default:
+		return nil
+	}
 }
 
 // --- Installation ---
