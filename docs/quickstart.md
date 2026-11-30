@@ -5,8 +5,8 @@ Axiom es el producto de este repositorio. Esta guía cubre la instalación con u
 ## Requisitos
 
 - Linux y macOS: solo `curl`; el instalador descarga el archivo firmado de la última release. No hacen falta Go ni Git.
-- Windows: Go 1.25.10 o posterior (el binario oficial está retenido hasta la firma Authenticode, ver [`release-signing.md`](release-signing.md)). Si falta, `winget install --id GoLang.Go -e` y abre una terminal nueva.
-- Go 1.25.10 o posterior y Git 2.38 o posterior solo si vas a contribuir o compilar desde el checkout (sección «Contribuir / desarrollo»).
+- Windows: Go 1.27.4 o posterior (el binario oficial está retenido hasta la firma Authenticode, ver [`release-signing.md`](release-signing.md)). Si falta, `winget install --id GoLang.Go -e` y abre una terminal nueva.
+- Go 1.27.4 o posterior y Git 2.38 o posterior solo si vas a contribuir o compilar desde el checkout (sección «Contribuir / desarrollo»).
 - Node.js 18 y npm. Axiom los comprueba y muestra una advertencia con una sugerencia si faltan; no los instala. Son necesarios para CodeGraph y para las integraciones que usan paquetes npm.
 - Pi disponible como `pi` en `PATH` si vas a seleccionar esa integración.
 - Axiom admite macOS, Linux y Windows. En Linux, la compatibilidad de instalación se limita a Ubuntu/Debian, Arch y Fedora/RHEL y sus derivados indicados por el diagnóstico.

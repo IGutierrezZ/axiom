@@ -47,7 +47,7 @@ func TestSelfHintDerivedFromToolInfo(t *testing.T) {
 			name:    "fork windows degrades to clone and build without go install",
 			tool:    forkSourceTool,
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget"},
-			want:    WindowsDistributionHoldMessage + " Install/update from source with Go 1.25.10+: " + forkCloneBuild,
+			want:    WindowsDistributionHoldMessage + " Install/update from source with Go 1.27.4+: " + forkCloneBuild,
 		},
 		{
 			name:          "upstream macOS brew-owned still gets the binary hint (no Axiom formula)",
@@ -72,7 +72,7 @@ func TestSelfHintDerivedFromToolInfo(t *testing.T) {
 			name:    "upstream windows keeps resolvable go install from ToolInfo",
 			tool:    upstreamSourceTool,
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget"},
-			want:    WindowsDistributionHoldMessage + " Install/update from source with Go 1.25.10+: " + upstreamGoInstall,
+			want:    WindowsDistributionHoldMessage + " Install/update from source with Go 1.27.4+: " + upstreamGoInstall,
 		},
 	}
 

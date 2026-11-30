@@ -737,7 +737,7 @@ func binaryUpgrade(ctx context.Context, r update.UpdateResult, profile system.Pl
 
 func selfWindowsSourceInstallHint(r update.UpdateResult) string {
 	return update.WindowsDistributionHoldMessage + " " +
-		"No binary or remote script was downloaded or executed. Install/update from source with Go 1.25.10+:\n  " +
+		"No binary or remote script was downloaded or executed. Install/update from source with Go 1.27.4+:\n  " +
 		update.SourceInstallCommand(r.Tool, r.LatestVersion)
 }
 

@@ -7,7 +7,7 @@
     Installs Axiom from source with Go. Official Windows binary distribution
     and Scoop are temporarily unavailable until public-trust Authenticode signing
     is enforced. Accepted channels: stable (default), beta, nightly. Needs Go
-    1.25.10 or newer. It also runs piped (irm <raw script URL> | iex), the
+    1.27.4 or newer. It also runs piped (irm <raw script URL> | iex), the
     one-line install documented in the README; parameters live inside Main so no
     top-level param block breaks that form.
 
@@ -92,7 +92,7 @@ function Get-Platform {
 function Test-Prerequisites {
     Write-Step "Checking prerequisites"
     if (-not (Get-Command "go" -ErrorAction SilentlyContinue)) {
-        Stop-WithError "$WINDOWS_DISTRIBUTION_HOLD Go 1.25.10 or newer is required to install from source. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again or run: $STABLE_SOURCE_COMMAND"
+        Stop-WithError "$WINDOWS_DISTRIBUTION_HOLD Go 1.27.4 or newer is required to install from source. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again or run: $STABLE_SOURCE_COMMAND"
     }
     Write-Success "Go is available"
 }
@@ -101,7 +101,7 @@ function Get-InstallMethod {
     param([string]$Forced, [string]$Channel)
 
     if ($Forced -eq "binary") {
-        Stop-WithError "$WINDOWS_DISTRIBUTION_HOLD No unsigned binary will be downloaded or executed. Install from source with Go 1.25.10 or newer: $STABLE_SOURCE_COMMAND"
+        Stop-WithError "$WINDOWS_DISTRIBUTION_HOLD No unsigned binary will be downloaded or executed. Install from source with Go 1.27.4 or newer: $STABLE_SOURCE_COMMAND"
     }
     if ($Channel -eq "beta") {
         Write-Info "Using beta channel - installing $BINARY_NAME from main via go install"

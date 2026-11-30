@@ -1,6 +1,6 @@
 module github.com/IGutierrezZ/axiom/v3
 
-go 1.25.10
+go 1.27.4
 
 require (
 	github.com/BurntSushi/toml v1.5.0

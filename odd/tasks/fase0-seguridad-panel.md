@@ -178,7 +178,18 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - corregidas entre la 1.27.2 y la 1.27.4;
   - 0 en paquetes importados, y 6 en módulos requeridos pero no llamadas.
 
-  **Pendiente de decidir:** las versiones publicadas se compilan con la versión de `go.mod` (`go 1.25.10`). El job de la PR dirá si esa versión también está afectada. Corregirlo es subir la versión de Go, un cambio aparte.
+  **Resuelto en T9:** las versiones publicadas se compilaban con la versión de `go.mod` (`go 1.25.10`); el usuario decidió subir a la última versión estable.
+- [x] T9 · Go 1.27.4, la última versión estable según `go.dev/dl`, aprobada por el usuario el 2026-12-01.
+  - **Cambio:** directiva `go 1.27.4` en `go.mod`, de modo que `setup-go` la lee en la CI y en la release, y `go install` la exige o la descarga con `GOTOOLCHAIN=auto`.
+  - **Textos:** «Go 1.25.10+» pasa a «Go 1.27.4+» en `docs/platforms.md`, `docs/quickstart.md`, `docs/release-signing.md`, `scripts/install.ps1`, `scripts/install.sh`, `internal/update/instructions.go`, `internal/update/upgrade/strategy.go` y sus pruebas.
+  - **Ruta:** inline.
+  - **Evidencia:**
+    - `go mod tidy` sin cambios en `go.sum`;
+    - `go vet ./...` limpio;
+    - `govulncheck ./...`: 0 vulnerabilidades alcanzables y 4 en módulos requeridos que no se llaman;
+    - `go test -run` correcto en `./internal/update/...`, `./internal/assets` y `./internal/releaseprovenance`;
+    - `scripts/pre-pr-check.sh` en verde, con `deadcode` v0.49.0, que funciona con Go 1.27.
+  - **No cambia:** el Go instalado en el sistema (1.27.0). Dentro del repositorio se usa 1.27.4 porque `GOTOOLCHAIN=auto` lo descargó.
 
 ## Spec viva
 
@@ -427,6 +438,7 @@ Todo nombre recibido del cliente que el servidor use para componer una ruta (cam
 - 2026-11-30: worktree creado sobre `a8a9020a0`; informe traído en los commits `42088addb` y `008489767`.
 - 2026-11-30: T1 hecha. Las fases 1 y 2 se analizan en sesiones aparte, sin implementar hasta cerrar esta.
 - 2026-12-01: T2 a T8 hechas (selector de Windows, límites del servidor, sync sin `os.Chdir`, comprobación del remoto, manifiesto de herramientas, sesión con token y `govulncheck`). Falta la verificación en navegador.
+- 2026-12-01: T9, Go 1.27.4 en `go.mod`; `govulncheck` sin vulnerabilidades alcanzables.
 
 ## Siguiente paso
 

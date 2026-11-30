@@ -92,7 +92,7 @@ func selfToolHint(tool ToolInfo, profile system.PlatformProfile) string {
 	case "darwin":
 		return tool.Name + " upgrade (downloads pre-built binary)"
 	case "windows":
-		return WindowsDistributionHoldMessage + " Install/update from source with Go 1.25.10+: " + SourceInstallCommand(tool, "")
+		return WindowsDistributionHoldMessage + " Install/update from source with Go 1.27.4+: " + SourceInstallCommand(tool, "")
 	default:
 		return ""
 	}
