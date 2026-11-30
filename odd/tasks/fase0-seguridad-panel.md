@@ -53,7 +53,7 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - archivados por coincidencia exacta, por `AAAA-MM-DD-<nombre>` o por `<nombre>-`, con error si hay varias coincidencias.
 
   **Ruta:** inline (unidades pequeñas sin decisiones abiertas).
-  **Commit:** `6895eefce`.
+  **Commit:** `5148f4f02`.
   **Evidencia:** `go vet` limpio; `gofmt` limpio; `go test` correcto en:
   - `./internal/pathsafe`;
   - `./internal/livingdoc`;
@@ -61,9 +61,16 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - `./internal/autoskill`, con `-run Approve|Reject`.
 
   **Hallazgo:** `RestoreBackup` no componía rutas: resuelve el respaldo por ID entre los listados. El riesgo real era que un ID que empieza por guion se leyera como bandera (`--list`), y ahora se rechaza. El validador acepta nombres con espacios internos o Unicode, más laxo que la expresión regular del explicador; la contención la garantiza `pathsafe`.
-- [ ] T2 · F0-2, selector de carpetas de Windows:
+- [x] T2 · F0-2, selector de carpetas de Windows:
   - el script pasa a ser una constante y la ruta inicial viaja por la variable de entorno `AXIOM_PICKER_INITIAL`, solo si es una carpeta absoluta que existe;
   - el error al decodificar el JSON deja de ignorarse.
+
+  **Ruta:** inline.
+  **Evidencia:**
+  - `go vet ./internal/dashboard` limpio en Windows y con `GOOS=linux`;
+  - `go test -run TestNativePicker` correcto en las tres pruebas: carpeta inicial filtrada, JSON mal formado con respuesta 400, y script constante con la ruta en el entorno, comillas tipográficas incluidas.
+
+  **Pendiente:** no se ha abierto el diálogo real en el panel.
 - [ ] T3 · F0-3, límites del servidor:
   - `MaxBytesReader` global de 1 MiB, conservando los límites más estrictos que ya existen;
   - `ReadHeaderTimeout` de 5 s e `IdleTimeout` de 120 s;
@@ -91,4 +98,4 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
 ## Siguiente paso
 
-T2.
+T3.

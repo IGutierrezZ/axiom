@@ -493,7 +493,11 @@ func (s *Server) handleFSNativePicker(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req NativePickerRequest
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	// Un cuerpo vacío abre el selector sin carpeta inicial; un JSON mal formado es un error.
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido: " + err.Error()})
+		return
+	}
 
 	selected, err := s.service.PickFolderNative(r.Context(), req.InitialPath)
 	if err != nil {
