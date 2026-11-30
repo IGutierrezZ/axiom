@@ -9,13 +9,11 @@ on:
     # tiene que revalidar.
     types: [opened, synchronize, labeled, unlabeled]
 
-# Una ejecución nueva deja obsoleta a la anterior del mismo disparador sobre la
-# misma referencia, así que se cancela en lugar de encolarse detrás. El nombre
-# del evento forma parte de la clave para que una etiqueta no cancele la
-# validación de un push a la PR.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+# Sin `concurrency`: crear la PR ya etiquetada lanza a la vez `opened` y
+# `labeled`, y los dos tienen el mismo `github.event_name` (`pull_request`; la
+# acción va en `github.event.action`). Una clave con cancelación dejaba así un
+# run CANCELLED en cada PR. Cada ejecución lee las etiquetas actuales de la PR
+# y dura segundos: es más simple dejar que terminen todas que cancelarlas.
 
 jobs:
   check-type-label:

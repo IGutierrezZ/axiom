@@ -199,6 +199,7 @@ case "$VERB" in
             echo "[INFO] Creando Pull Request mediante gh CLI (base: $PR_TARGET)..."
             (cd "$WT_PATH" && gh pr create --repo "$GH_REPO" --base "$PR_TARGET" --head "$BRANCH" --fill)
             echo "[OK] Pull Request creado exitosamente."
+            echo "[INFO] Estará lista cuando pasen los checks obligatorios (el resto es informativo): gh pr checks $BRANCH --repo $GH_REPO --required --watch"
         else
             echo "[AVISO] gh CLI no disponible o no autenticado. Abre el PR manualmente en GitHub:"
             echo "$COMPARE_URL"

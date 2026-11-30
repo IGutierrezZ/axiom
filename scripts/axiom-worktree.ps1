@@ -244,6 +244,7 @@ switch ($Verb) {
                     & gh pr create --repo $ghRepo --base $prTarget --head $branch --fill --label $typeLabel
                     if ($LASTEXITCODE -eq 0) {
                         Ok "Pull Request creado exitosamente."
+                        Info "Estará lista cuando pasen los checks obligatorios (el resto es informativo): gh pr checks $branch --repo $ghRepo --required --watch"
                         return
                     }
                 }
