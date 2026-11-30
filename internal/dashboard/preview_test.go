@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
@@ -70,7 +71,11 @@ func TestDashboardPreview(t *testing.T) {
 	if err != nil {
 		t.Fatalf("iniciar la vista previa: %v", err)
 	}
-	code, err := server.IssueSessionCode()
+	secret, err := LoadSessionSecret()
+	if err != nil {
+		t.Fatalf("cargar el secreto: %v", err)
+	}
+	code, err := NewSessionCode(secret, actual, time.Now())
 	if err != nil {
 		t.Fatalf("emitir el código de sesión: %v", err)
 	}

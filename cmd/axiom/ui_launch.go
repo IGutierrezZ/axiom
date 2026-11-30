@@ -125,21 +125,22 @@ func runUIDetached(port int, baseDir, secret string, noBrowser bool) int {
 		return 1
 	}
 	fmt.Printf("Axiom activo en http://127.0.0.1:%d\n", port)
-	if err := openUISession(context.Background(), port, secret, noBrowser); err != nil {
+	if err := openUISession(port, secret, noBrowser); err != nil {
 		fmt.Printf("[ERROR] %v\n", err)
 		return 1
 	}
 	return 0
 }
 
-// openUISession pide al servidor propio un código de un solo uso y abre el navegador en el enlace
-// de entrada, que canjea el código por la cookie de sesión. Con --no-browser no emite nada: el
-// código vale 60 s y no debe acabar en un registro (el hijo desacoplado escribe en ui.log).
-func openUISession(ctx context.Context, port int, secret string, noBrowser bool) error {
+// openUISession acuña en local un código de un solo uso ligado al puerto y abre el navegador en el
+// enlace de entrada, que lo canjea por la cookie de sesión. No hay ninguna petición al servidor: el
+// secreto no sale del proceso. Con --no-browser no emite nada: el código vale 60 s y no debe acabar
+// en un registro (el hijo desacoplado escribe en ui.log).
+func openUISession(port int, secret string, noBrowser bool) error {
 	if noBrowser {
 		return nil
 	}
-	code, err := dashboard.RequestSessionCode(ctx, port, secret)
+	code, err := dashboard.NewSessionCode(secret, port, time.Now())
 	if err != nil {
 		return fmt.Errorf("no se pudo iniciar la sesión del panel: %w", err)
 	}

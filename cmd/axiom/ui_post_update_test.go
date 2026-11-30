@@ -132,7 +132,7 @@ func TestParseUIFlagsRotateSecret(t *testing.T) {
 
 // Con --no-browser no se pide ningún código: no hay petición al servidor.
 func TestOpenUISessionNoBrowserMakesNoRequest(t *testing.T) {
-	if err := openUISession(context.Background(), 1, "s", true); err != nil {
+	if err := openUISession(1, "s", true); err != nil {
 		t.Fatalf("openUISession(noBrowser) = %v", err)
 	}
 }

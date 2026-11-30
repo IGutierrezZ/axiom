@@ -1,19 +1,19 @@
 package dashboard
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -42,11 +42,15 @@ const (
 	secretFileName = "panel-secret"
 	secretBytes    = 32
 
-	// pathSessionCode y pathSession son los endpoints propios de la sesión.
-	pathSessionCode = "/api/session/code"
-	pathSession     = "/api/session"
-	pathAuth        = "/auth"
-	pathHealth      = "/api/health"
+	// maxUsedCodes acota los códigos canjeados que se recuerdan hasta que caducan.
+	maxUsedCodes = 4096
+	// probeNonceBytes es el tamaño del reto de identidad de la CLI.
+	probeNonceBytes = 32
+
+	// pathChallenge es el reto de identidad; pathAuth, el canje del código.
+	pathChallenge = "/api/session/challenge"
+	pathAuth      = "/auth"
+	pathHealth    = "/api/health"
 )
 
 // errSessionSecretMissing la devuelve el almacén cuando no puede cargar ni crear el secreto.
@@ -88,7 +92,12 @@ func (st *secretStore) get() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := checkSecretPerms(path); err != nil {
+		return "", fmt.Errorf("%w: %v", errSessionSecretMissing, err)
+	}
+	existed := false
 	if info, statErr := os.Stat(path); statErr == nil {
+		existed = true
 		if st.loaded && st.path == path && st.size == info.Size() && st.mtime.Equal(info.ModTime()) {
 			return st.value, nil
 		}
@@ -98,6 +107,9 @@ func (st *secretStore) get() (string, error) {
 				return v, nil
 			}
 		}
+	}
+	if existed {
+		fmt.Fprintf(os.Stderr, "Aviso: el secreto del panel (%s) era ilegible o no válido: se regenera y las sesiones abiertas dejan de valer.\n", path)
 	}
 	return st.create(path)
 }
@@ -109,6 +121,9 @@ func (st *secretStore) rotate() (string, error) {
 	path, err := st.pathFn()
 	if err != nil {
 		return "", err
+	}
+	if err := checkSecretPerms(path); err != nil {
+		return "", fmt.Errorf("%w: %v", errSessionSecretMissing, err)
 	}
 	return st.create(path)
 }
@@ -176,51 +191,61 @@ func validSession(secret, value string, now time.Time) bool {
 	return hmac.Equal([]byte(value), []byte(signSession(secret, issued)))
 }
 
-// codeBook guarda en memoria los códigos de un solo uso pendientes de canjear.
+// codeBook recuerda los códigos de un solo uso ya canjeados hasta que caducan, para que ninguno
+// valga dos veces. Los códigos no se guardan al acuñarlos: los acuña la CLI con el secreto.
 type codeBook struct {
-	mu    sync.Mutex
-	codes map[string]time.Time
+	mu   sync.Mutex
+	used map[string]time.Time
 }
 
-func (b *codeBook) mint(now time.Time) (string, error) {
-	raw := make([]byte, 24)
+// NewSessionCode acuña un código de un solo uso para entrar al panel que escucha en port:
+// «<emitido>.<aleatorio>.<HMAC(secreto, "axiom-code:"+puerto+":"+emitido+":"+aleatorio)>». Lo
+// acuña la CLI en local, sin HTTP: el secreto no sale del proceso. Va ligado al puerto, así que
+// un servidor de otro puerto no puede canjearlo.
+func NewSessionCode(secret string, port int, now time.Time) (string, error) {
+	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
-	code := base64.RawURLEncoding.EncodeToString(raw)
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.codes == nil {
-		b.codes = map[string]time.Time{}
-	}
-	for c, exp := range b.codes {
-		if !now.Before(exp) {
-			delete(b.codes, c)
-		}
-	}
-	if len(b.codes) >= maxPendingCodes {
-		return "", errors.New("demasiados códigos de sesión pendientes")
-	}
-	b.codes[code] = now.Add(sessionCodeTTL)
-	return code, nil
+	return codeFor(secret, port, now.Unix(), hex.EncodeToString(raw)), nil
 }
 
-// consume canjea el código: vale una sola vez y solo dentro de su vigencia.
-func (b *codeBook) consume(code string, now time.Time) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	exp, ok := b.codes[code]
-	if !ok {
+func codeFor(secret string, port int, issued int64, nonce string) string {
+	stamp := strconv.FormatInt(issued, 10)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("axiom-code:" + strconv.Itoa(port) + ":" + stamp + ":" + nonce))
+	return stamp + "." + nonce + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// redeem valida y consume el código: firma con este puerto, dentro de su vigencia, sin fecha
+// futura y no canjeado antes.
+func (b *codeBook) redeem(secret string, port int, code string, now time.Time) bool {
+	parts := strings.Split(code, ".")
+	if len(parts) != 3 || len(parts[1]) != 32 {
 		return false
 	}
-	delete(b.codes, code)
-	return now.Before(exp)
-}
-
-// IssueSessionCode emite un código de un solo uso para entrar desde el navegador. Lo usa
-// `axiom ui` cuando el servidor corre en su propio proceso.
-func (s *Server) IssueSessionCode() (string, error) {
-	return s.codes.mint(s.clock())
+	issued, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || issued > now.Unix() || now.Sub(time.Unix(issued, 0)) > sessionCodeTTL {
+		return false
+	}
+	if !hmac.Equal([]byte(code), []byte(codeFor(secret, port, issued, parts[1]))) {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.used == nil {
+		b.used = map[string]time.Time{}
+	}
+	for c, exp := range b.used {
+		if !now.Before(exp) {
+			delete(b.used, c)
+		}
+	}
+	if _, seen := b.used[code]; seen || len(b.used) >= maxUsedCodes {
+		return false
+	}
+	b.used[code] = time.Unix(issued, 0).Add(sessionCodeTTL)
+	return true
 }
 
 func (s *Server) clock() time.Time {
@@ -228,6 +253,20 @@ func (s *Server) clock() time.Time {
 		return s.now()
 	}
 	return time.Now()
+}
+
+// listenPort es el puerto en el que escucha este servidor: el enlazado o, sin servidor propio
+// (pruebas con httptest), el de la conexión de la petición.
+func (s *Server) listenPort(r *http.Request) int {
+	if s.port != 0 {
+		return s.port
+	}
+	if addr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
+		if tcp, ok := addr.(*net.TCPAddr); ok {
+			return tcp.Port
+		}
+	}
+	return 0
 }
 
 // bearerToken extrae el token de «Authorization: Bearer <token>».
@@ -239,7 +278,8 @@ func bearerToken(r *http.Request) string {
 	return strings.TrimSpace(h[7:])
 }
 
-// hasSecret dice si la petición trae el propio secreto como Bearer.
+// hasSecret dice si la petición trae el propio secreto como Bearer. Es para automatización y
+// pruebas: ningún cliente de Axiom lo envía.
 func hasSecret(r *http.Request, secret string) bool {
 	tok := bearerToken(r)
 	return tok != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(secret)) == 1
@@ -254,14 +294,28 @@ func (s *Server) authenticated(r *http.Request, secret string) bool {
 	return err == nil && validSession(secret, c.Value, s.clock())
 }
 
-// needsSession dice si la ruta exige credencial: toda la API salvo la comprobación de vida y el
-// alta de códigos (que exige el Bearer por su cuenta). Los assets estáticos y /auth son públicos.
+// inAPISpace dice si la ruta, tal cual llega o ya normalizada, cae en /api o bajo /api/.
+func inAPISpace(p string) bool {
+	for _, candidate := range []string{p, path.Clean(p)} {
+		if candidate == "/api" || strings.HasPrefix(candidate, "/api/") {
+			return true
+		}
+	}
+	return false
+}
+
+// needsSession niega por defecto: toda ruta de la API exige credencial salvo la lista blanca
+// explícita (GET de la comprobación de vida y del reto de identidad), y solo si la ruta ya viene
+// normalizada. Los assets estáticos y /auth son públicos.
 func needsSession(r *http.Request) bool {
 	p := r.URL.Path
-	if !strings.HasPrefix(p, "/api/") {
+	if !inAPISpace(p) {
 		return false
 	}
-	return p != pathHealth && p != pathSessionCode
+	if r.Method == http.MethodGet && (p == pathHealth || p == pathChallenge) {
+		return false
+	}
+	return true
 }
 
 // requireSession aplica la credencial; devuelve false si ya respondió con el rechazo.
@@ -271,10 +325,7 @@ func (s *Server) requireSession(w http.ResponseWriter, r *http.Request) bool {
 	}
 	secret, err := s.secrets.get()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{
-			"code":  "session_unavailable",
-			"error": "No se pudo cargar el secreto de sesión del panel",
-		})
+		s.respondSessionUnavailable(w)
 		return false
 	}
 	if s.authenticated(r, secret) {
@@ -287,43 +338,49 @@ func (s *Server) requireSession(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
-// handleSession responde 200 a quien ya pasó la comprobación de credencial: es la sonda con la que
-// `axiom ui` sabe que el servidor del puerto es el suyo.
-func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
+func (s *Server) respondSessionUnavailable(w http.ResponseWriter) {
+	s.respondJSON(w, http.StatusInternalServerError, map[string]string{
+		"code":  "session_unavailable",
+		"error": "No se pudo cargar el secreto de sesión del panel",
+	})
+}
+
+// probeProof es la respuesta al reto: HMAC(secreto, "axiom-probe:"+puerto+":"+nonce), en hex.
+// Va ligada al puerto en que escucha el servidor.
+func probeProof(secret string, port int, nonce string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("axiom-probe:" + strconv.Itoa(port) + ":" + nonce))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// validNonce exige hex de longitud fija (32 bytes).
+func validNonce(n string) bool {
+	if len(n) != 2*probeNonceBytes {
+		return false
+	}
+	_, err := hex.DecodeString(n)
+	return err == nil
+}
+
+// handleChallenge demuestra que este servidor conoce el secreto sin revelarlo: firma el reto de la
+// CLI junto con su propio puerto. Es público (pasa la guarda Host/Origin, no la de sesión).
+func (s *Server) handleChallenge(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	s.respondJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
-}
-
-// handleSessionCode emite un código de un solo uso. Solo se acepta con el secreto como Bearer.
-func (s *Server) handleSessionCode(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+	nonce := r.URL.Query().Get("nonce")
+	if !validNonce(nonce) {
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"code": "bad_nonce", "error": "nonce inválido"})
 		return
 	}
 	secret, err := s.secrets.get()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{
-			"code":  "session_unavailable",
-			"error": "No se pudo cargar el secreto de sesión del panel",
-		})
+		s.respondSessionUnavailable(w)
 		return
 	}
-	if !hasSecret(r, secret) {
-		s.respondJSON(w, http.StatusUnauthorized, map[string]string{
-			"code":  "session_required",
-			"error": "Se necesita el secreto del panel: ábrelo con `axiom ui`",
-		})
-		return
-	}
-	code, err := s.codes.mint(s.clock())
-	if err != nil {
-		s.respondJSON(w, http.StatusTooManyRequests, map[string]string{"code": "too_many_codes", "error": err.Error()})
-		return
-	}
-	s.respondJSON(w, http.StatusOK, map[string]string{"code": code})
+	w.Header().Set("Cache-Control", "no-store")
+	s.respondJSON(w, http.StatusOK, map[string]string{"proof": probeProof(secret, s.listenPort(r), nonce)})
 }
 
 // authRejectedPage es lo que ve el navegador con un enlace de sesión inválido, caducado o ya usado.
@@ -345,7 +402,7 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 	now := s.clock()
 	secret, err := s.secrets.get()
 	code := r.URL.Query().Get("code")
-	if err != nil || code == "" || !s.codes.consume(code, now) {
+	if err != nil || code == "" || !s.codes.redeem(secret, s.listenPort(r), code, now) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(authRejectedPage))
@@ -365,32 +422,4 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 // AuthURL es el enlace de entrada al panel con su código de un solo uso.
 func AuthURL(port int, code string) string {
 	return fmt.Sprintf("http://127.0.0.1:%d%s?code=%s", port, pathAuth, url.QueryEscape(code))
-}
-
-// RequestSessionCode pide un código de un solo uso a un servidor ya en marcha, presentando el
-// secreto como Bearer.
-func RequestSessionCode(ctx context.Context, port int, secret string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		fmt.Sprintf("http://127.0.0.1:%d%s", port, pathSessionCode), nil)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Authorization", "Bearer "+secret)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("el panel rechazó la petición de sesión (HTTP %d)", resp.StatusCode)
-	}
-	var body struct {
-		Code string `json:"code"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Code == "" {
-		return "", errors.New("respuesta de sesión ilegible")
-	}
-	return body.Code, nil
 }

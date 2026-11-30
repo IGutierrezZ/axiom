@@ -2,9 +2,13 @@ package dashboard
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 )
@@ -50,17 +54,19 @@ type ProbeResult int
 const (
 	// ProbeNone: no escucha nada, o escucha otra aplicación.
 	ProbeNone ProbeResult = iota
-	// ProbeOurs: un dashboard de Axiom que acepta el secreto de este usuario.
+	// ProbeOurs: un dashboard de Axiom que demuestra conocer el secreto de este usuario.
 	ProbeOurs
-	// ProbeForeign: se anuncia como dashboard de Axiom pero rechaza el secreto de este usuario
-	// (de otro usuario de la máquina, o una versión anterior sin sesión): no es el nuestro.
+	// ProbeForeign: se anuncia como dashboard de Axiom pero no supera el reto con el secreto de
+	// este usuario (de otro usuario de la máquina, una versión anterior o un impostor).
 	ProbeForeign
 )
 
 // ProbeAxiom informa de qué atiende en 127.0.0.1:port. Consulta `GET /api/health` y, si se anuncia
-// como dashboard de Axiom, `GET /api/session` presentando el secreto: solo un 200 lo da por
-// propio. Un puerto sin nada escuchando, o con otra aplicación, devuelve (ProbeNone, nil): solo los
-// errores de construcción de la petición se propagan.
+// como dashboard de Axiom, le plantea un reto: `GET /api/session/challenge?nonce=<aleatorio>`. Solo
+// quien conoce el secreto firma el reto, ligado al puerto al que nos conectamos; la CLI calcula el
+// valor esperado en local y lo compara en tiempo constante. El secreto, ni nada derivado que sirva
+// en otro puerto, sale nunca del proceso. Un puerto sin nada escuchando, o con otra aplicación,
+// devuelve (ProbeNone, nil): solo los errores de construcción de la petición se propagan.
 func ProbeAxiom(ctx context.Context, port int, secret string) (ProbeResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
@@ -83,17 +89,30 @@ func ProbeAxiom(ctx context.Context, port int, secret string) (ProbeResult, erro
 		return ProbeNone, nil
 	}
 
-	req, err = http.NewRequestWithContext(ctx, http.MethodGet, base+pathSession, nil)
+	raw := make([]byte, probeNonceBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return ProbeNone, err
+	}
+	nonce := hex.EncodeToString(raw)
+	req, err = http.NewRequestWithContext(ctx, http.MethodGet, base+pathChallenge+"?nonce="+nonce, nil)
 	if err != nil {
 		return ProbeNone, err
 	}
-	req.Header.Set("Authorization", "Bearer "+secret)
-	auth, err := http.DefaultClient.Do(req)
+	chal, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return ProbeForeign, nil
 	}
-	defer auth.Body.Close()
-	if auth.StatusCode == http.StatusOK {
+	defer chal.Body.Close()
+	if chal.StatusCode != http.StatusOK {
+		return ProbeForeign, nil
+	}
+	var proof struct {
+		Proof string `json:"proof"`
+	}
+	if err := json.NewDecoder(io.LimitReader(chal.Body, 4096)).Decode(&proof); err != nil {
+		return ProbeForeign, nil
+	}
+	if hmac.Equal([]byte(proof.Proof), []byte(probeProof(secret, port, nonce))) {
 		return ProbeOurs, nil
 	}
 	return ProbeForeign, nil

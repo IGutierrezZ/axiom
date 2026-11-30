@@ -1222,7 +1222,7 @@ func runUI(args []string) {
 		os.Exit(1)
 	case dashboard.ProbeOurs:
 		fmt.Printf("Axiom ya está activo en http://127.0.0.1:%d\n", *portFlag)
-		if err := openUISession(context.Background(), *portFlag, secret, *noBrowserFlag); err != nil {
+		if err := openUISession(*portFlag, secret, *noBrowserFlag); err != nil {
 			fmt.Printf("[ERROR] %v\n", err)
 			os.Exit(1)
 		}
@@ -1275,7 +1275,7 @@ func runUI(args []string) {
 
 	if !*noBrowserFlag {
 		// El código de un solo uso se emite en el propio proceso: no hace falta ir por HTTP.
-		if code, codeErr := server.IssueSessionCode(); codeErr != nil {
+		if code, codeErr := dashboard.NewSessionCode(secret, actualPort, time.Now()); codeErr != nil {
 			fmt.Printf("  (Aviso: no se pudo emitir el enlace de sesión: %v)\n", codeErr)
 		} else {
 			go func() {

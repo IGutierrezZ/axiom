@@ -102,8 +102,7 @@ func (s *Server) handler() http.Handler {
 func (s *Server) registerRoutes() {
 	// 1. Endpoints de la API REST
 	s.mux.HandleFunc("/api/health", s.handleHealth)
-	s.mux.HandleFunc("/api/session", s.handleSession)
-	s.mux.HandleFunc("/api/session/code", s.handleSessionCode)
+	s.mux.HandleFunc("/api/session/challenge", s.handleChallenge)
 	s.mux.HandleFunc("/auth", s.handleAuth)
 	s.mux.HandleFunc("/api/projects", s.handleProjects)
 	s.mux.HandleFunc("/api/projects/switch", s.handleProjectsSwitch)
@@ -287,7 +286,7 @@ func isIntegrationsPath(path string) bool {
 // de integración y es el blanco del DNS rebinding) y cualquier método que mute en cualquier ruta.
 // El resto (GET y HEAD de los assets estáticos) no expone nada que no sea público en el binario.
 func needsLocalGuard(r *http.Request) bool {
-	if strings.HasPrefix(r.URL.Path, "/api/") || isIntegrationsPath(r.URL.Path) || r.URL.Path == pathAuth {
+	if strings.HasPrefix(r.URL.Path, "/api/") || isIntegrationsPath(r.URL.Path) || r.URL.Path == pathAuth || inAPISpace(r.URL.Path) {
 		return true
 	}
 	switch r.Method {
