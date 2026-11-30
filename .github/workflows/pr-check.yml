@@ -2,58 +2,19 @@ name: PR Validation
 
 on:
   pull_request:
-    # Sin `edited` (C-08-k): las dos comprobaciones (una sola etiqueta `type:*`
-    # y autor de confianza o `safe:external`) no miran ni el título ni la
-    # descripción, así que editarlos no puede cambiar el resultado.
-    # `unlabeled` se queda: quitar una etiqueta sobrante o `safe:external`
-    # tiene que revalidar.
+    # Una sola comprobación, obligatoria en el ruleset de `main`: autor de
+    # confianza o etiqueta `safe:external`. Sin `edited` (C-08-k): no mira ni el
+    # título ni la descripción. `labeled` y `unlabeled` se quedan: poner o
+    # quitar `safe:external` tiene que revalidar.
     types: [opened, synchronize, labeled, unlabeled]
 
-# Sin `concurrency`: crear la PR ya etiquetada lanza a la vez `opened` y
-# `labeled`, y los dos tienen el mismo `github.event_name` (`pull_request`; la
-# acción va en `github.event.action`). Una clave con cancelación dejaba así un
-# run CANCELLED en cada PR. Cada ejecución lee las etiquetas actuales de la PR
-# y dura segundos: es más simple dejar que terminen todas que cancelarlas.
+# Sin `concurrency`: un check obligatorio no puede quedar CANCELLED, porque
+# GitHub lo cuenta como no superado aunque otra ejecución del mismo commit
+# pase. Dos eventos simultáneos de una PR (`opened` y `labeled`) comparten
+# `github.event_name` (`pull_request`), así que una clave con cancelación
+# cancelaba uno. Cada ejecución lee las etiquetas actuales y dura segundos.
 
 jobs:
-  check-type-label:
-    name: Check PR Has type:* Label
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify PR has exactly one type:* label
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b  # v7.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.payload.pull_request.number,
-            });
-
-            const labels = pr.labels.map(l => l.name);
-            const typeLabels = labels.filter(l => l.startsWith('type:'));
-
-            console.log(`All PR labels: ${labels.join(', ') || '(none)'}`);
-            console.log(`type:* labels found: ${typeLabels.join(', ') || '(none)'}`);
-
-            if (typeLabels.length === 0) {
-              core.setFailed(
-                '❌ PR must have exactly one type:* label.\n\n' +
-                'Valid labels:\n' +
-                '  type:bug, type:feature, type:refactor,\n' +
-                '  type:docs, type:chore, type:breaking-change\n\n' +
-                'Ask a maintainer to add the appropriate label.'
-              );
-            } else if (typeLabels.length > 1) {
-              core.setFailed(
-                `❌ PR has ${typeLabels.length} type:* labels: ${typeLabels.join(', ')}\n` +
-                'A PR must have exactly ONE type:* label. Please remove the extra one(s).'
-              );
-            } else {
-              console.log(`✅ PR has type label: ${typeLabels[0]}`);
-            }
-
   check-trusted-author:
     name: Verify PR Origin & Authority
     runs-on: ubuntu-latest

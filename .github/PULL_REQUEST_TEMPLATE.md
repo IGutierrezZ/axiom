@@ -2,19 +2,6 @@
 
 ---
 
-## 🏷️ PR Type
-
-What kind of change does this PR introduce?
-
-- [ ] `type:bug` — Bug fix (non-breaking change that fixes an issue)
-- [ ] `type:feature` — New feature (non-breaking change that adds functionality)
-- [ ] `type:docs` — Documentation only
-- [ ] `type:refactor` — Code refactoring (no functional changes)
-- [ ] `type:chore` — Build, CI, or tooling changes
-- [ ] `type:breaking-change` — Breaking change (fix or feature that changes existing behavior)
-
----
-
 ## 📝 Summary
 
 <!-- Provide a clear and concise description of what this PR does and why. -->
@@ -68,11 +55,11 @@ go run ./internal/gofmtcheck
 
 ## 🤖 Automated Checks
 
-The following checks run automatically on this PR:
+These are the required checks of `main` (`gh pr checks <number> --required`); every other check is informational:
 
 | Check | Status | Description |
 |-------|--------|-------------|
-| Check PR Has `type:*` Label | ⏳ | Exactly one `type:*` label must be applied |
+| Verify PR Origin & Authority | ⏳ | Trusted author, or the `safe:external` label applied by the owner after review |
 | Unit Tests | ⏳ | `go test ./...` must pass |
 | Go Format | ⏳ | `go run ./internal/gofmtcheck` must pass |
 
@@ -80,7 +67,6 @@ The following checks run automatically on this PR:
 
 ## ✅ Contributor Checklist
 
-- [ ] I have added the appropriate `type:*` label to this PR
 - [ ] Unit tests pass (`go test ./...`)
 - [ ] Go format passes (`go run ./internal/gofmtcheck`)
 - [ ] I have updated documentation if necessary
