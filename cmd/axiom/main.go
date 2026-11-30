@@ -1274,15 +1274,13 @@ func runUI(args []string) {
 	fmt.Println("================================================================================")
 
 	if !*noBrowserFlag {
-		// El código de un solo uso se emite en el propio proceso: no hace falta ir por HTTP.
-		if code, codeErr := dashboard.NewSessionCode(secret, actualPort, time.Now()); codeErr != nil {
-			fmt.Printf("  (Aviso: no se pudo emitir el enlace de sesión: %v)\n", codeErr)
-		} else {
-			go func() {
-				time.Sleep(150 * time.Millisecond)
-				openUIWindow(dashboard.AuthURL(actualPort, code), false)
-			}()
-		}
+		// El código se acuña en el propio proceso y el navegador se abre con una página puente.
+		go func() {
+			time.Sleep(150 * time.Millisecond)
+			if err := openUISession(actualPort, secret, false); err != nil {
+				fmt.Printf("  (Aviso: no se pudo abrir el panel con sesión: %v)\n", err)
+			}
+		}()
 	} else {
 		fmt.Println("  Para entrar desde el navegador, ejecuta `axiom ui` en otra terminal (abre un enlace de sesión de un solo uso).")
 	}

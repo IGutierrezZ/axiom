@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -134,5 +136,36 @@ func TestParseUIFlagsRotateSecret(t *testing.T) {
 func TestOpenUISessionNoBrowserMakesNoRequest(t *testing.T) {
 	if err := openUISession(1, "s", true); err != nil {
 		t.Fatalf("openUISession(noBrowser) = %v", err)
+	}
+}
+
+// El navegador se abre con la ruta de la página puente: el código de un solo uso nunca viaja en los
+// argumentos del proceso, y está en el fichero, que es 0600.
+func TestOpenUISessionKeepsTheCodeOutOfArgv(t *testing.T) {
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	orig := openBrowserFn
+	t.Cleanup(func() { openBrowserFn = orig })
+	var arg string
+	openBrowserFn = func(target string) error {
+		arg = target
+		return nil
+	}
+	if err := openUISession(47700, "a1b2", false); err != nil {
+		t.Fatalf("openUISession: %v", err)
+	}
+	if arg == "" || strings.Contains(arg, "code=") || strings.Contains(arg, "/auth") {
+		t.Fatalf("el navegador recibió %q: no puede llevar el código ni la URL de canje", arg)
+	}
+	data, err := os.ReadFile(arg)
+	if err != nil {
+		t.Fatalf("la página puente no existe: %v", err)
+	}
+	if !strings.Contains(string(data), "http://127.0.0.1:47700/auth?code=") {
+		t.Errorf("la página puente no contiene la URL de canje:\n%s", data)
+	}
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(arg); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("la página puente debe ser 0600: %v %v", info, err)
+		}
 	}
 }

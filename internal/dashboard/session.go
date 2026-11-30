@@ -84,7 +84,46 @@ func defaultSecretPath() (string, error) {
 	return filepath.Join(system.AxiomDir(home), secretFileName), nil
 }
 
-// get devuelve el secreto vigente, creándolo si no existe o si el fichero es ilegible.
+// errSecretUnreadable indica que el fichero del secreto no existe o no es válido.
+var errSecretUnreadable = errors.New("el secreto del panel no existe o no es válido")
+
+// read devuelve el secreto del fichero sin escribir nada, con la caché por fecha y tamaño.
+// existed dice si había fichero (aunque no fuera válido). Con st.mu tomado.
+func (st *secretStore) read(path string) (value string, existed bool, err error) {
+	if err := checkSecretPerms(path); err != nil {
+		return "", false, fmt.Errorf("%w: %v", errSessionSecretMissing, err)
+	}
+	info, statErr := os.Stat(path)
+	if statErr != nil {
+		return "", false, errSecretUnreadable
+	}
+	if st.loaded && st.path == path && st.size == info.Size() && st.mtime.Equal(info.ModTime()) {
+		return st.value, true, nil
+	}
+	if data, readErr := os.ReadFile(path); readErr == nil {
+		if v := strings.TrimSpace(string(data)); validSecret(v) {
+			st.remember(path, v)
+			return v, true, nil
+		}
+	}
+	return "", true, errSecretUnreadable
+}
+
+// load es la lectura de solo lectura del servidor: valida credenciales y responde al reto, pero
+// nunca crea ni regenera el secreto. Sin secreto válido falla cerrado.
+func (st *secretStore) load() (string, error) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	path, err := st.pathFn()
+	if err != nil {
+		return "", err
+	}
+	v, _, err := st.read(path)
+	return v, err
+}
+
+// get devuelve el secreto vigente, creándolo si no existe o si el fichero es ilegible. Solo lo
+// llama la CLI al arrancar `axiom ui` (y las pruebas): el servidor usa load.
 func (st *secretStore) get() (string, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -92,21 +131,12 @@ func (st *secretStore) get() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := checkSecretPerms(path); err != nil {
-		return "", fmt.Errorf("%w: %v", errSessionSecretMissing, err)
+	v, existed, err := st.read(path)
+	if err == nil {
+		return v, nil
 	}
-	existed := false
-	if info, statErr := os.Stat(path); statErr == nil {
-		existed = true
-		if st.loaded && st.path == path && st.size == info.Size() && st.mtime.Equal(info.ModTime()) {
-			return st.value, nil
-		}
-		if data, readErr := os.ReadFile(path); readErr == nil {
-			if v := strings.TrimSpace(string(data)); validSecret(v) {
-				st.remember(path, v)
-				return v, nil
-			}
-		}
+	if !errors.Is(err, errSecretUnreadable) {
+		return "", err
 	}
 	if existed {
 		fmt.Fprintf(os.Stderr, "Aviso: el secreto del panel (%s) era ilegible o no válido: se regenera y las sesiones abiertas dejan de valer.\n", path)
@@ -323,7 +353,7 @@ func (s *Server) requireSession(w http.ResponseWriter, r *http.Request) bool {
 	if !needsSession(r) {
 		return true
 	}
-	secret, err := s.secrets.get()
+	secret, err := s.secrets.load()
 	if err != nil {
 		s.respondSessionUnavailable(w)
 		return false
@@ -339,7 +369,7 @@ func (s *Server) requireSession(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) respondSessionUnavailable(w http.ResponseWriter) {
-	s.respondJSON(w, http.StatusInternalServerError, map[string]string{
+	s.respondJSON(w, http.StatusServiceUnavailable, map[string]string{
 		"code":  "session_unavailable",
 		"error": "No se pudo cargar el secreto de sesión del panel",
 	})
@@ -374,7 +404,7 @@ func (s *Server) handleChallenge(w http.ResponseWriter, r *http.Request) {
 		s.respondJSON(w, http.StatusBadRequest, map[string]string{"code": "bad_nonce", "error": "nonce inválido"})
 		return
 	}
-	secret, err := s.secrets.get()
+	secret, err := s.secrets.load()
 	if err != nil {
 		s.respondSessionUnavailable(w)
 		return
@@ -400,7 +430,7 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	now := s.clock()
-	secret, err := s.secrets.get()
+	secret, err := s.secrets.load()
 	code := r.URL.Query().Get("code")
 	if err != nil || code == "" || !s.codes.redeem(secret, s.listenPort(r), code, now) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

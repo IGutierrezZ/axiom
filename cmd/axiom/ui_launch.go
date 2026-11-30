@@ -20,15 +20,8 @@ const (
 	detachPollInterval = 200 * time.Millisecond
 )
 
-// openUIWindow abre el navegador por defecto en url, salvo con --no-browser.
-func openUIWindow(url string, noBrowser bool) {
-	if noBrowser {
-		return
-	}
-	if err := openBrowser(url); err != nil {
-		fmt.Printf("  (Aviso: No se pudo abrir el navegador automáticamente: %v)\n", err)
-	}
-}
+// openBrowserFn es la costura del navegador: las pruebas la sustituyen para ver qué argumento recibe.
+var openBrowserFn = openBrowser
 
 // detachedChildArgs construye los argumentos del servidor desacoplado: nunca
 // lleva --detach (evita un bucle de relanzamientos) y nunca abre el navegador.
@@ -132,10 +125,12 @@ func runUIDetached(port int, baseDir, secret string, noBrowser bool) int {
 	return 0
 }
 
-// openUISession acuña en local un código de un solo uso ligado al puerto y abre el navegador en el
-// enlace de entrada, que lo canjea por la cookie de sesión. No hay ninguna petición al servidor: el
-// secreto no sale del proceso. Con --no-browser no emite nada: el código vale 60 s y no debe acabar
-// en un registro (el hijo desacoplado escribe en ui.log).
+// openUISession acuña en local un código de un solo uso ligado al puerto, lo deja en una página
+// puente (ui-open.html, 0600, en el directorio de estado del usuario) y abre el navegador con la
+// ruta de ESA página, nunca con la URL de canje: la ruta puede verse en los argumentos del proceso
+// del navegador, el código no. No hay ninguna petición al servidor: el secreto no sale del proceso.
+// La página puente caduca sola con el código (60 s): un proceso que sigue vivo la borra pasado ese
+// plazo y uno que sale enseguida la deja. Con --no-browser no emite nada.
 func openUISession(port int, secret string, noBrowser bool) error {
 	if noBrowser {
 		return nil
@@ -144,7 +139,14 @@ func openUISession(port int, secret string, noBrowser bool) error {
 	if err != nil {
 		return fmt.Errorf("no se pudo iniciar la sesión del panel: %w", err)
 	}
-	openUIWindow(dashboard.AuthURL(port, code), false)
+	page, err := dashboard.WriteOpenBridge(port, code)
+	if err != nil {
+		return err
+	}
+	dashboard.ScheduleOpenBridgeCleanup()
+	if err := openBrowserFn(page); err != nil {
+		fmt.Printf("  (Aviso: No se pudo abrir el navegador automáticamente: %v)\n", err)
+	}
 	return nil
 }
 
