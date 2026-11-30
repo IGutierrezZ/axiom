@@ -132,8 +132,8 @@ Cada fase se valora antes de implementarse, y cada acción se puede aceptar, aju
 
 | Fase | Objetivo | Hallazgos |
 |---|---|---|
-| **F0** (días, antes del piloto) | Cerrar los fallos explotables del panel y el riesgo de Engram. Detalle en la sección 11. | B-02, B-03, M-06, B-04, A-01 (solo el `git fetch`), A-03 |
-| **F1** (antes de extender el uso) | Distribución corporativa, control central y gobierno. | B-01, B-05, A-02, A-01 (caché), B-06, M-03, M-04, M-05, M-14 |
+| **F0** (días, antes del piloto) | Cerrar los fallos explotables del panel y fijar las versiones de Engram y CodeGraph. Detalle en la sección 11. | B-02, B-03, M-06, B-04, M-04 (CodeGraph), A-01 (solo el `git fetch`), A-03 |
+| **F1** (antes de extender el uso) | Distribución corporativa, control central y gobierno. | B-01, B-05, A-02, A-01 (caché), B-06, M-03, M-04 (MCP con `npx`), M-05, M-14 |
 | **F2** (sostenibilidad a años vista) | Mantenibilidad, pruebas y escala. | M-01, M-02, M-07 a M-13, L-01 a L-07 |
 
 ## 10. Límites del análisis
@@ -190,25 +190,46 @@ Cada fase se valora antes de implementarse, y cada acción se puede aceptar, aju
 ### F0-5. Sin `git fetch` en el sondeo del panel (A-01, parcial)
 
 - **Problema.** `GET /api/workspace/specs/sync-status` ejecuta `git fetch` contra el remoto en cada llamada, y el panel lo pide cada 60 s en cada pestaña visible. Con muchos desarrolladores, eso multiplica el tráfico contra el servidor Git corporativo, puede disparar el gestor de credenciales y cambia las ramas remotas locales sin que nadie lo pida. Contradice además la regla de Axiom de que el `fetch` lo decide la persona.
-- **Corrección.**
-  - El estado se calcula contra la rama remota tal como quedó en el último `fetch`, y la respuesta dice cuándo fue (fecha de `FETCH_HEAD`).
-  - La interfaz muestra «comparado con el remoto de hace N min» y un botón «Comprobar remoto» que llama a un endpoint `POST`: la pulsación es la autorización.
-  - Con autofetch activado (`axiom autofetch enable`), el panel puede comprobar el remoto por su cuenta, respetando el intervalo mínimo de 5 minutos del autofetch.
-- **Qué cambia para el usuario.** El indicador de commits por detrás puede quedarse desfasado hasta que se pulse el botón, y lo indica. Quien quiera el comportamiento automático activa autofetch.
-- **Comprobación.** Prueba de que el `GET` no ejecuta `git fetch` y de que el `POST` y el autofetch sí, respetando el intervalo.
+- **Corrección (decidida el 2026-11-30).**
+  - El `GET` de estado deja de hacer `fetch`. Compara con la rama remota del último `fetch` y dice cuándo fue (fecha de `FETCH_HEAD`): «comparado con el remoto de hace N min».
+  - El `fetch` se lanza con un `POST` en estos momentos:
+    - al ejecutar `axiom ui`;
+    - al cargar la página;
+    - al volver a la pestaña o a la ventana de la PWA (`visibilitychange` y `focus`).
+  - El servidor solo hace el `fetch` si el último tiene más de 5 minutos. Reutiliza el sello del autofetch ([`autofetch_stamp.go`](../../internal/branch/engine/autofetch_stamp.go#L23)), compartido por pestañas, PWA y CLI. Si llegan varias peticiones a la vez, todas comparten un único `fetch`.
+  - El botón «Comprobar ahora» hace el `fetch` sin esperar al intervalo.
+  - Se ejecuta sin interacción (`GIT_TERMINAL_PROMPT=0` y `GCM_INTERACTIVE=never`). Si el remoto pide credenciales, el panel muestra «no se pudo comprobar» y no abre ninguna ventana.
+  - Abrir o activar el panel cuenta como decisión de la persona. Un ajuste del panel desactiva la comprobación automática y deja solo el botón.
+  - Con la pestaña oculta nunca se hace `fetch`.
+- **Qué cambia para el usuario.** El indicador se actualiza al mirarlo, no cada 60 s, y nunca hay más de un `fetch` cada 5 minutos por repositorio.
+- **Comprobación.** Pruebas de que:
+  - el `GET` no ejecuta `git fetch`;
+  - el `POST` respeta el intervalo y comparte un único `fetch` entre peticiones simultáneas;
+  - el botón ignora el intervalo;
+  - el ajuste desactivado no dispara nada.
 - **Tamaño:** M (Go y JavaScript).
 
-### F0-6. Engram con versión y digest fijados (B-04)
+### F0-6. Engram y CodeGraph con versión y huella fijadas (B-04, M-04 en parte)
 
-- **Problema.** Axiom instala siempre la última versión de Engram y la verifica con un `checksums.txt` descargado de la misma release. Si alguien compromete el repositorio de Engram o la cuenta que publica, el checksum cuadra igualmente, y ese binario se ejecuta en cada sesión de cada agente de cada desarrollador.
+- **Problema.**
+  - Axiom instala siempre la última versión de Engram y la verifica con un `checksums.txt` descargado de la misma release. Si alguien compromete el repositorio de Engram o la cuenta que publica, el checksum cuadra igualmente, y ese binario se ejecuta en cada sesión de cada agente de cada desarrollador.
+  - CodeGraph tiene el mismo problema por npm: se instala con `npm install -g @colbymchenry/codegraph@latest` ([`tool.go`](../../internal/components/communitytool/tool.go#L539)), sin versión fija y ejecutando los scripts de instalación del paquete.
+  - Además, una versión nueva de cualquiera de las dos llega a los equipos sin haberla probado nunca con Axiom.
+- **Decisión (2026-11-30).** Cada versión de Axiom fija la versión exacta de Engram y de CodeGraph con la que se ha probado. Para subir cualquiera de las dos se publica una versión de Axiom, de modo que el responsable comprueba antes que no rompe nada. Cuándo actualizar sigue siendo cosa de cada persona (botón de Ecosistema o `axiom upgrade`): solo cambia a qué versión.
 - **Corrección.**
-  - Axiom incluye un manifiesto con la versión de Engram aprobada y el SHA-256 de cada plataforma. Instala exactamente esa versión y compara con el digest del manifiesto, no con el de la release.
-  - El manifiesto viaja dentro del binario de Axiom, que ya se firma con minisign, y hereda su cadena de confianza.
-  - Subir de versión Engram es una PR que actualiza el manifiesto. Se puede automatizar con un workflow que abra la PR cuando salga una release, y una persona la revisa.
-  - El aviso de actualización de Engram compara con la versión fijada, no con la última publicada.
-  - El canal beta (`go install …@main`) no cambia en esta fase; la política de organización de la fase 1 podrá prohibirlo.
-- **Qué cambia para el usuario.** Las versiones nuevas de Engram llegan con las de Axiom, no el mismo día de su publicación.
-- **Comprobación.** Pruebas con un servidor falso: digest correcto; digest distinto, que falla cerrado aunque `checksums.txt` cuadre; y plataforma sin entrada.
+  - Manifiesto de herramientas incrustado en el binario de Axiom, que ya se firma con minisign y hereda su cadena de confianza. Contiene:
+    - **Engram:** versión y SHA-256 de cada plataforma. Axiom descarga esa versión exacta y compara con el manifiesto, no con el `checksums.txt` de la release.
+    - **CodeGraph:** versión exacta y huella `integrity` (SHA-512) del paquete npm. Axiom descarga el paquete (`npm pack <paquete>@<versión>`), comprueba la huella e instala ese fichero. Además, una versión publicada en npm no se puede sustituir.
+  - Los avisos de actualización de Engram y CodeGraph comparan con la versión fijada, no con la última publicada. El mensaje que hoy recomienda `@latest` a quien tiene un CodeGraph antiguo pasa a recomendar la versión fijada.
+  - Subir de versión es una PR que actualiza el manifiesto, se prueba y sale en la siguiente versión de Axiom. Opcionalmente, un workflow abre esa PR cuando aparece una versión nueva.
+  - Antes de implementarlo se comprueba si CodeGraph necesita sus scripts de instalación, por ejemplo para módulos nativos. Si no los necesita, se instala con `--ignore-scripts`.
+  - El canal beta (`go install …@main` de Engram) no cambia en esta fase; la política de organización de la fase 1 podrá prohibirlo.
+- **Qué cambia para el usuario.** Las versiones nuevas de Engram y CodeGraph llegan con las de Axiom, ya probadas, y no el mismo día en que se publican.
+- **Comprobación.** Pruebas con un servidor y un registro falsos:
+  - huella correcta;
+  - huella distinta, que falla cerrado aunque el `checksums.txt` cuadre;
+  - plataforma sin entrada en el manifiesto;
+  - versión de CodeGraph distinta de la fijada.
 - **Límite.** En macOS, Engram llega por Homebrew, cuya fórmula controla el autor de Engram; queda fuera de esta acción.
 - **Tamaño:** M.
 
