@@ -9,10 +9,7 @@
     decisión de la persona):
 
     new  <slug> [-Lane l] [-Prefix p]  axiom branch ensure --cwd <checkout principal> --change <slug> --lane l [--prefix p] --json
-    pr   <slug> -Label t [-Lane l]  push de la rama del cambio y PR hacia el prTarget de axiom branch status --lane l --json,
-                             creada ya con la etiqueta `type:t`. El check `Check PR Has type:* Label`
-                             (.github/workflows/pr-check.yml) se lanza al abrirse la PR: etiquetarla
-                             después hace que esa primera ejecución falle y GitHub avise por correo.
+    pr   <slug> [-Lane l]           push de la rama del cambio y PR hacia el prTarget de axiom branch status --lane l --json.
                              Antes de subir la rama ejecuta con Git Bash el scripts/pre-pr-check.sh
                              del worktree (gofmt, guardas transversales y deadcode); si falla, no sube
                              la rama ni crea la PR
@@ -33,7 +30,7 @@
 
 .USAGE
     scripts/axiom-worktree.ps1 new <slug> [-Lane sdd|odd] [-Prefix feat|inc|fix|refactor]
-    scripts/axiom-worktree.ps1 pr <slug> -Label bug|feature|refactor|docs|chore|breaking-change [-Lane sdd|odd]
+    scripts/axiom-worktree.ps1 pr <slug> [-Lane sdd|odd]
     scripts/axiom-worktree.ps1 done <slug> [-Lane sdd|odd] [-Force]
 #>
 param(
@@ -53,11 +50,6 @@ param(
     [Parameter(Mandatory = $false)]
     [ValidateSet('sdd', 'odd')]
     [string]$Lane = 'sdd',
-
-    # Tipo de la PR (`pr`): se crea ya con la etiqueta `type:<tipo>` que exige pr-check.yml.
-    [Parameter(Mandatory = $false)]
-    [ValidateSet('bug', 'feature', 'refactor', 'docs', 'chore', 'breaking-change')]
-    [string]$Label,
 
     [Parameter(Mandatory = $false)]
     [switch]$Force
@@ -156,16 +148,10 @@ switch ($Verb) {
         }
         foreach ($path in $worktrees) { Ok "Worktree: $path" }
         Info 'Trabaja con rutas absolutas dentro de esos directorios (--cwd y git -C).'
-        Info "Al verificar, ejecuta: scripts/axiom-worktree.ps1 pr $Slug -Label <tipo>"
+        Info "Al verificar, ejecuta: scripts/axiom-worktree.ps1 pr $Slug -Lane $Lane"
     }
 
     'pr' {
-        # Sin etiqueta al crearla, la primera ejecución de pr-check.yml (evento `opened`) falla.
-        if (-not $Label) {
-            Fail "Falta -Label: la PR debe crearse ya con su etiqueta type:*. Valores: bug, feature, refactor, docs, chore, breaking-change."
-        }
-        $typeLabel = "type:$Label"
-
         $lines =& axiom branch status --cwd $mainRoot --change $Slug --lane $Lane --json 2>&1
         $exitCode = $LASTEXITCODE
         $text = ($lines | ForEach-Object { "$_" }) -join "`n"
@@ -215,7 +201,7 @@ switch ($Verb) {
             Info "Comprobación previa a la PR (gofmt, guardas transversales y deadcode)..."
             & $bash ($preCheck -replace '\\', '/')
             if ($LASTEXITCODE -ne 0) {
-                Fail "La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.ps1 pr $Slug -Label $Label -Lane $Lane"
+                Fail "La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.ps1 pr $Slug -Lane $Lane"
             }
         }
         else {
@@ -230,7 +216,7 @@ switch ($Verb) {
 
         $remoteUrl = (git -C $wtPath remote get-url origin 2>$null).Trim()
         $remoteUrl = $remoteUrl -replace '\.git$', ''
-        $compareUrl = "$remoteUrl/compare/$prTarget...$branch" + '?expand=1&labels=' + [uri]::EscapeDataString($typeLabel)
+        $compareUrl = "$remoteUrl/compare/$prTarget...$branch" + '?expand=1'
         # HOST/OWNER/REPO de origin (https o ssh) para no depender de 'gh repo set-default'.
         $ghRepo = $remoteUrl -replace '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:[^@/]+@)?([^/:]+)[:/]', '$1/'
 
@@ -238,10 +224,10 @@ switch ($Verb) {
         if ($gh) {
             gh auth status 2>$null
             if ($LASTEXITCODE -eq 0) {
-                Info "Creando el Pull Request mediante gh CLI (base: $prTarget, etiqueta: $typeLabel)..."
+                Info "Creando el Pull Request mediante gh CLI (base: $prTarget)..."
                 Push-Location $wtPath
                 try {
-                    & gh pr create --repo $ghRepo --base $prTarget --head $branch --fill --label $typeLabel
+                    & gh pr create --repo $ghRepo --base $prTarget --head $branch --fill
                     if ($LASTEXITCODE -eq 0) {
                         Ok "Pull Request creado exitosamente."
                         Info "Estará lista cuando pasen los checks obligatorios (el resto es informativo): gh pr checks $branch --repo $ghRepo --required --watch"

@@ -4,284 +4,41 @@ description: "Create Axiom pull requests. Trigger: creating, opening, or prepari
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "2.0"
+  version: "3.0"
 ---
 
-# Axiom — Branch & PR Skill
+# Axiom — Ramas y PRs
 
-## When to Use
+## Cuándo usarla
 
-Load this skill whenever you need to:
-- Create a branch for a new fix or feature
-- Open a pull request on [IGutierrezZ/axiom](https://github.com/IGutierrezZ/axiom). Always pass `--repo IGutierrezZ/axiom`: GitHub marks this repository as a fork, so `gh` must never fall back to an upstream repository.
-- Prepare changes for review
+Al preparar la rama de un cambio, abrir una PR en [IGutierrezZ/axiom](https://github.com/IGutierrezZ/axiom) o comprobar si una PR está lista. Es el resumen operativo; las reglas completas están en `AGENTS.md` (sección ODD-5) y en `CLAUDE.md`.
 
-## Critical Rules
+## Reglas
 
-1. **Ordinary `type:*` categorization** — CI rejects zero or multiple type labels. Route it through the canonical issue-creation workflow contract: a current direct human instruction binds the exact target/action, target-host capability is verified, and it uses one bounded mutation and target-host readback; otherwise wait without mutation.
-2. **Protected policy labels** — Adding or removing `size:exception` requires verified policy authority from a target-host repository maintainer or repository-authorized approver for the exact target/action, plus authenticated actor target-host `viewerPermission` `MAINTAIN` or `ADMIN`. `size:exception` additionally requires documented over-budget rationale.
-3. **Automated checks must pass** — see the Automated Checks table below.
-4. **No `Co-Authored-By` trailers** — never add AI attribution to commits.
-5. **No force-push to main/master** — protected branch.
+1. **Rama y worktree, solo con el envoltorio.** `scripts/axiom-worktree.ps1 new <slug> [-Lane odd] [-Prefix feat|inc|fix|refactor]` (o `scripts/axiom-worktree.sh`) llama a `axiom branch ensure` y deja el worktree en `C:\repos\axiom-wt\<slug>\axiom`. El checkout principal está siempre en `main`: ahí nunca `git checkout -b`, `git switch -c`, commits ni ediciones. Nunca `EnterWorktree` / `ExitWorktree`.
+2. **Commits.** Conventional Commits, uno por unidad de trabajo, con sus pruebas y su documentación. Sin `Co-Authored-By` ni atribución de IA.
+3. **Pruebas locales.** Solo los paquetes tocados (`go test <paquetes> -count=1`, acotado con `-run`). La suite completa la pasa la CI de la PR.
+4. **Abrir la PR.** `scripts/axiom-worktree.ps1 pr <slug> [-Lane odd]` exige el worktree limpio, ejecuta `scripts/pre-pr-check.sh` (gofmt, guardas transversales y deadcode; si falla, no sube nada), sube la rama y crea la PR con `gh pr create --fill` hacia el `prTarget` de `axiom branch status --json`. La PR va sin etiquetas.
+5. **`gh` siempre con `--repo IGutierrezZ/axiom`.** GitHub marca el repositorio como fork y `gh` no debe caer en otro.
+6. **Decisiones de la persona.** Subir código, abrir la PR y fusionar. Nunca force-push a `main`.
 
-## Workflow
+## Cuándo está lista
 
-```
-1. Create a branch from main using the naming convention below
+- Solo deciden los checks obligatorios del ruleset de `main`. La fuente de verdad es GitHub, no una lista copiada:
 
-2. Implement changes following specs and design
+  ```bash
+  gh pr checks <n> --repo IGutierrezZ/axiom --required --watch
+  ```
 
-3. Run checks locally (format + unit + E2E)
+- El resto de checks es informativo: uno cancelado o fallido que no sea obligatorio no bloquea la fusión ni el auto-merge, y no se reejecuta.
+- Si falla `Verify PR Origin & Authority`, la PR es de un autor que no está en la lista de confianza de `.github/workflows/pr-check.yml`. Solo el propietario, tras revisarla, le pone la etiqueta `safe:external`; un agente nunca la pone.
 
-4. Commit using Conventional Commits format
+## Después de fusionar
 
-5. Open a PR
-   → Declare exactly ONE type:* result in the PR body
-   → Use the canonical issue-creation workflow contract before any PR-label mutation
-   → Fill in the PR body using the template
-
-6. All automated checks must pass before merge
-```
-
----
-
-## Branch Naming
-
-Branch names **must** match this pattern:
-
-```
-^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)\/[a-z0-9._-]+$
-```
-
-| Type | Example |
-|------|---------|
-| `feat/` | `feat/user-login` |
-| `fix/` | `fix/duplicate-observation-insert` |
-| `docs/` | `docs/api-reference-update` |
-| `refactor/` | `refactor/extract-query-sanitizer` |
-| `chore/` | `chore/bump-bubbletea-v0.26` |
-| `style/` | `style/fix-linter-warnings` |
-| `perf/` | `perf/optimize-catalog-loading` |
-| `test/` | `test/add-pipeline-coverage` |
-| `build/` | `build/update-goreleaser-config` |
-| `ci/` | `ci/add-e2e-docker-job` |
-| `revert/` | `revert/undo-model-picker-change` |
-
-**Rules:**
-- All lowercase
-- Use hyphens, dots, or underscores as separators (no spaces, no uppercase)
-- Description must be short and descriptive
-
----
-
-## PR Body Format
-
-The PR body must follow the template at `.github/PULL_REQUEST_TEMPLATE.md`. All sections are required unless marked optional.
-
-```markdown
-## 🏷️ PR Type
-
-- [ ] `type:bug` — Bug fix (non-breaking change that fixes an issue)
-- [ ] `type:feature` — New feature (non-breaking change that adds functionality)
-- [ ] `type:docs` — Documentation only
-- [ ] `type:refactor` — Code refactoring (no functional changes)
-- [ ] `type:chore` — Build, CI, or tooling changes
-- [ ] `type:breaking-change` — Breaking change
-
-## 📝 Summary
-
-<!-- Clear description of what this PR does and why. -->
-
-## 📂 Changes
-
-| File / Area | What Changed |
-|-------------|-------------|
-| `path/to/file` | Brief description |
-
-## 🧪 Test Plan
-
-**Unit Tests**
-\`\`\`bash
-go test ./...
-\`\`\`
-
-**Go Format**
-\`\`\`bash
-go run ./internal/gofmtcheck
-\`\`\`
-
-**E2E Tests** (Docker required)
-\`\`\`bash
-cd e2e && ./docker-test.sh
-\`\`\`
-
-- [ ] Unit tests pass (`go test ./...`)
-- [ ] Go format passes (`go run ./internal/gofmtcheck`)
-- [ ] E2E tests pass (`cd e2e && ./docker-test.sh`)
-- [ ] Manually tested locally
-
-## ✅ Contributor Checklist
-
-- [ ] API read-back confirms exactly one appropriate `type:*` label on this PR
-- [ ] Unit tests pass (`go test ./...`)
-- [ ] E2E tests pass (`cd e2e && ./docker-test.sh`)
-- [ ] I have updated documentation if necessary
-- [ ] My commits follow Conventional Commits format
-- [ ] My commits do not include `Co-Authored-By` trailers
-```
-
----
-
-## Automated Checks
-
-These checks run on every PR and **all must pass** before merge:
-
-| Check | What It Verifies | How to Fix |
-|-------|-----------------|------------|
-| **Check PR Cognitive Load** | PR meets the repository's size policy or has `size:exception` | Follow the repository's size policy: split the PR, or document the `size:exception` rationale and verify policy authority before its canonical workflow action |
-| **Check PR Has `type:*` Label** | Exactly one `type:*` label is applied to the PR | Use the canonical issue-creation workflow contract only when a current direct instruction and target-host capability authorize the exact action; otherwise wait |
-| **Unit Tests** | `go test ./...` passes | Fix failing tests before pushing |
-| **Go Format** | `go run ./internal/gofmtcheck` passes | Format malformed Go files before pushing |
-| **E2E Tests** | `cd e2e && ./docker-test.sh` passes | Fix failing E2E scenarios before pushing |
-
----
-
-## Conventional Commits
-
-Commit messages **must** match this pattern:
-
-```
-^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9\._-]+\))?!?: .+
-```
-
-### Format
-
-```
-<type>(<optional-scope>)!: <description>
-
-[optional body]
-
-[optional footer]
-```
-
-### Allowed Types
-
-| Type | Purpose | PR Label |
-|------|---------|----------|
-| `feat` | New feature | `type:feature` |
-| `fix` | Bug fix | `type:bug` |
-| `docs` | Documentation only | `type:docs` |
-| `refactor` | Code change (no behavior change) | `type:refactor` |
-| `chore` | Maintenance, dependencies, tooling | `type:chore` |
-| `style` | Formatting, linting (no logic change) | `type:chore` |
-| `perf` | Performance improvement | `type:feature` |
-| `test` | Adding or updating tests | `type:chore` |
-| `build` | Build system or external deps | `type:chore` |
-| `ci` | CI configuration | `type:chore` |
-| `revert` | Reverts a previous commit | matches reverted type |
-
-### Breaking Changes
-
-Add `!` after the type/scope:
-
-```
-feat(cli)!: rename --config flag to --config-file
-
-BREAKING CHANGE: the --config flag has been renamed to --config-file.
-```
-
-Breaking changes map to `type:breaking-change` label.
-
-### Examples
-
-```
-feat(cli): add progress bar to installation steps
-fix(agent): correct Claude Code detection on macOS
-docs: update contributing guide
-chore(deps): bump bubbletea to v0.26
-refactor(pipeline): extract step executor
-style: fix linter warnings in catalog package
-perf(system): cache OS detection result
-test(installer): add coverage for catalog step execution
-build: update goreleaser config for arm64
-ci: split unit and e2e test jobs
-revert: undo model picker redesign
-feat(cli)!: change default config path
-```
-
----
-
-## Commands
-
-### Setup
+La fusión es con merge commit, sin squash. Luego:
 
 ```bash
-# Create branch
-git checkout main && git pull
-git checkout -b fix/<short-description>
+scripts/axiom-worktree.ps1 done <slug> [-Lane odd]
 ```
 
-### Testing Locally
-
-```bash
-# Unit tests
-go test ./...
-
-# Go format
-go run ./internal/gofmtcheck
-
-# Unit tests — specific package
-go test ./internal/cli/...
-
-# Unit tests — verbose
-go test -v ./...
-
-# E2E tests (Docker must be running)
-cd e2e && ./docker-test.sh
-```
-
-### Open a PR
-
-```bash
-gh pr create \
-  --repo IGutierrezZ/axiom \
-  --title "fix(agent): correct Claude Code detection on Linux" \
-  --body "$(cat <<'EOF'
-## 🏷️ PR Type
-
-- [x] \`type:bug\` — Bug fix (non-breaking change that fixes an issue)
-
-## 📝 Summary
-
-Fixes Claude Code binary detection failing on Linux when HOME is not set.
-
-## 📂 Changes
-
-| File / Area | What Changed |
-|-------------|-------------|
-| \`internal/agents/claude.go\` | Added HOME env var fallback |
-
-## 🧪 Test Plan
-
-- [x] Unit tests pass (\`go test ./...\`)
-- [x] E2E tests pass (\`cd e2e && ./docker-test.sh\`)
-- [x] Manually tested locally
-
-## ✅ Contributor Checklist
-
-- [x] API read-back confirms exactly one appropriate \`type:*\` label on this PR
-- [x] Unit tests pass (\`go test ./...\`)
-- [x] E2E tests pass (\`cd e2e && ./docker-test.sh\`)
-- [x] I have updated documentation if necessary
-- [x] My commits follow Conventional Commits format
-- [x] My commits do not include \`Co-Authored-By\` trailers
-EOF
-)"
-```
-
-### Check PR Status
-
-```bash
-gh pr checks --repo IGutierrezZ/axiom <PR-number>
-gh pr view --repo IGutierrezZ/axiom <PR-number>
-```
+`done` confirma la fusión, retira el worktree y la rama local, y avanza `main` por fast-forward. Tras la PR de archivo de un cambio SDD se repite con el mismo `<slug>`.

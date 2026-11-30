@@ -310,30 +310,11 @@ func TestScriptsAxiomWorktreeShellPrTakesTheBaseFromPrTarget(t *testing.T) {
 	f.git(t, f.proj, "worktree", "add", "-q", "-b", "inc/demo", worktree, "main")
 	f.writeJSON(t, "status.json", demoChange(f, "inc/demo", "release", true))
 
-	for _, tc := range []struct {
-		name, want string
-		args       []string
-	}{
-		{"sin --label", "Falta --label", nil},
-		{"--label fuera del dominio", "Etiqueta inválida", []string{"--label", "otro"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			args := append([]string{"scripts/axiom-worktree.sh", "pr", "demo"}, tc.args...)
-			_, stderr, code := f.run(t, bash, args...)
-			if code == 0 || !strings.Contains(stderr, tc.want) {
-				t.Fatalf("pr %s debía rechazarse con %q, salió con %d:\n%s", tc.name, tc.want, code, stderr)
-			}
-			if log := f.logText(t); strings.Contains(log, "gh pr create") || strings.Contains(log, "axiom branch status") {
-				t.Errorf("pr %s no debía consultar el estado ni abrir el PR:\n%s", tc.name, log)
-			}
-		})
-	}
-
 	t.Run("worktree con cambios sin confirmar", func(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(worktree, "dirty.txt"), []byte("x\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		_, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo", "--label", "chore")
+		_, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo")
 		if code == 0 || !strings.Contains(stderr, "cambios sin commitear") {
 			t.Fatalf("pr debía rechazar un worktree sucio, salió con %d:\n%s", code, stderr)
 		}
@@ -346,7 +327,7 @@ func TestScriptsAxiomWorktreeShellPrTakesTheBaseFromPrTarget(t *testing.T) {
 	})
 
 	t.Run("sube la rama y abre el PR hacia prTarget", func(t *testing.T) {
-		stdout, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo", "--label", "chore")
+		stdout, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo")
 		if code != 0 {
 			t.Fatalf("pr salió con %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 		}
@@ -360,8 +341,8 @@ func TestScriptsAxiomWorktreeShellPrTakesTheBaseFromPrTarget(t *testing.T) {
 		if !strings.Contains(log, "--base release --head inc/demo") {
 			t.Errorf("pr no tomó la base de prTarget (release):\n%s", log)
 		}
-		if !strings.Contains(log, "--fill --label type:chore") {
-			t.Errorf("pr no creó el PR ya con la etiqueta type:chore:\n%s", log)
+		if strings.Contains(log, "--label") {
+			t.Errorf("pr no debe etiquetar el PR:\n%s", log)
 		}
 		if got := f.git(t, f.remote, "branch", "--list", "inc/demo"); !strings.Contains(got, "inc/demo") {
 			t.Errorf("pr no publicó la rama en origin:\n%s", got)
@@ -373,7 +354,7 @@ func TestScriptsAxiomWorktreeShellPrTakesTheBaseFromPrTarget(t *testing.T) {
 		if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		stdout, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo", "--label", "chore")
+		stdout, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo")
 		if code == 0 || !strings.Contains(stderr, "PRECHECK-ROJO") || !strings.Contains(stderr, "La comprobación previa falló") {
 			t.Fatalf("pr debía parar con la comprobación previa en rojo, salió con %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 		}
@@ -390,7 +371,7 @@ func TestScriptsAxiomWorktreeShellPrTakesTheBaseFromPrTarget(t *testing.T) {
 		if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		stdout, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo", "--label", "chore")
+		stdout, stderr, code := f.run(t, bash, "scripts/axiom-worktree.sh", "pr", "demo")
 		if code != 0 {
 			t.Fatalf("pr salió con %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 		}
@@ -504,7 +485,7 @@ func TestScriptsAxiomWorktreeShellForwardsLane(t *testing.T) {
 		want string
 	}{
 		{"new", []string{"fix", "--lane", "odd"}, `(?m)^axiom branch ensure --cwd \S*proj --change demo --lane odd --mode worktree --prefix fix --json$`},
-		{"pr", []string{"--label", "chore", "--lane", "odd"}, `(?m)^axiom branch status --cwd \S*proj --change demo --lane odd --json$`},
+		{"pr", []string{"--lane", "odd"}, `(?m)^axiom branch status --cwd \S*proj --change demo --lane odd --json$`},
 		{"done", []string{"--lane=odd", "--force"}, `(?m)^axiom branch done --cwd \S*proj --change demo --lane odd --fetch --force$`},
 	} {
 		if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
@@ -597,7 +578,7 @@ func TestScriptsAxiomWorktreePowerShellDrivesAxiomBranch(t *testing.T) {
 			want string
 		}{
 			{"new", []string{"-Prefix", "fix"}, `(?m)^axiom branch ensure --cwd \S*proj --change demo --lane odd --mode worktree --prefix fix --json\s*$`},
-			{"pr", []string{"-Label", "chore"}, `(?m)^axiom branch status --cwd \S*proj --change demo --lane odd --json\s*$`},
+			{"pr", nil, `(?m)^axiom branch status --cwd \S*proj --change demo --lane odd --json\s*$`},
 			{"done", []string{"-Force"}, `(?m)^axiom branch done --cwd \S*proj --change demo --lane odd --fetch --force\s*$`},
 		} {
 			if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
@@ -619,29 +600,21 @@ func TestScriptsAxiomWorktreePowerShellDrivesAxiomBranch(t *testing.T) {
 		}
 	})
 
-	t.Run("pr sin -Label", func(t *testing.T) {
+	t.Run("pr", func(t *testing.T) {
 		if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		stdout, _, code := f.run(t, powershell, powerShellArgs(script, "pr", "demo")...)
-		if code == 0 || !strings.Contains(stdout, "Falta -Label") {
-			t.Fatalf("pr sin -Label debía rechazarse, salió con %d:\n%s", code, stdout)
-		}
-		if strings.Contains(f.logText(t), "gh pr create") {
-			t.Error("pr abrió un PR sin etiqueta type:*")
-		}
-	})
-
-	t.Run("pr", func(t *testing.T) {
-		stdout, stderr, code := f.run(t, powershell, powerShellArgs(script, "pr", "demo", "-Label", "chore")...)
+		stdout, stderr, code := f.run(t, powershell, powerShellArgs(script, "pr", "demo")...)
 		if code != 0 {
 			t.Fatalf("pr salió con %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 		}
 		if !strings.Contains(f.logText(t), "--base release --head inc/demo") {
 			t.Errorf("pr no tomó la base de prTarget (release):\n%s", f.logText(t))
 		}
-		if !strings.Contains(f.logText(t), "--label type:chore") {
-			t.Errorf("pr no creó el PR con su etiqueta type:chore:\n%s", f.logText(t))
+		// Sin etiqueta: el único check de PR Validation mira el autor, y etiquetar
+		// al crear lanzaría un segundo run por el evento `labeled`.
+		if strings.Contains(f.logText(t), "--label") {
+			t.Errorf("pr no debe etiquetar el PR:\n%s", f.logText(t))
 		}
 		if got := f.git(t, f.remote, "branch", "--list", "inc/demo"); !strings.Contains(got, "inc/demo") {
 			t.Errorf("pr no publicó la rama en origin:\n%s", got)
@@ -658,7 +631,7 @@ func TestScriptsAxiomWorktreePowerShellDrivesAxiomBranch(t *testing.T) {
 		if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		stdout, stderr, code := f.run(t, powershell, powerShellArgs(script, "pr", "demo", "-Label", "chore")...)
+		stdout, stderr, code := f.run(t, powershell, powerShellArgs(script, "pr", "demo")...)
 		if code == 0 || !strings.Contains(stdout+stderr, "PRECHECK-ROJO") || !strings.Contains(stdout, "La comprobación previa falló") {
 			t.Fatalf("pr debía parar con la comprobación previa en rojo, salió con %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 		}
@@ -675,7 +648,7 @@ func TestScriptsAxiomWorktreePowerShellDrivesAxiomBranch(t *testing.T) {
 		if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		stdout, stderr, code := f.run(t, powershell, powerShellArgs(script, "pr", "demo", "-Label", "chore")...)
+		stdout, stderr, code := f.run(t, powershell, powerShellArgs(script, "pr", "demo")...)
 		if code != 0 {
 			t.Fatalf("pr salió con %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 		}
@@ -821,7 +794,7 @@ func TestScriptsAxiomWorktreePrTargetsTheMainBranchOfTheSecondStage(t *testing.T
 	f.git(t, f.proj, "worktree", "add", "-q", "-b", "inc/demo", worktree, "main")
 	f.writeJSON(t, "status.json", demoChange(f, "inc/demo", "master", true))
 
-	if stdout, stderr, code := f.run(t, bashPath(t), "scripts/axiom-worktree.sh", "pr", "demo", "--label", "chore"); code != 0 {
+	if stdout, stderr, code := f.run(t, bashPath(t), "scripts/axiom-worktree.sh", "pr", "demo"); code != 0 {
 		t.Fatalf("pr salió con %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}
 	if !strings.Contains(f.logText(t), "--base master --head inc/demo") {
