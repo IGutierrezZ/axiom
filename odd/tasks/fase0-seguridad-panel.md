@@ -168,7 +168,7 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
 
   **Ruta:** inline.
   **Cambios:**
-  - Nuevo job `Govulncheck` en `ci.yml`, con `govulncheck@v1.1.4` y la versión de Go de `go.mod`.
+  - Nuevo job `Govulncheck` en `ci.yml`, con `govulncheck@v1.10.0` (la v1.1.4 entra en pánico con Go 1.27 en Linux por su `x/tools` antiguo) y la versión de Go de `go.mod`.
   - Es informativo: no entra en `Unit Tests`, porque una vulnerabilidad recién publicada en la librería estándar no la provoca la PR que la descubre.
   - `govulncheck` queda instalado en `go\bin`.
 
