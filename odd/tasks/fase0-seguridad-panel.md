@@ -194,7 +194,39 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
   - **Huella:** `integrity` tomada de `npm view @colbymchenry/codegraph@1.6.7 dist.integrity`.
   - **Scripts de instalación:** el paquete principal no tiene scripts; las `optionalDependencies` siguen fijadas a la versión exacta 1.6.7 y la de `win32-x64` tampoco tiene scripts ni dependencias.
   - **Evidencia:** `go test ./internal/components/toolpins ./internal/components/communitytool` correcto.
-  - **Pendiente:** instalarlo de verdad con el `axiom` de la rama y sincronizar.
+  - **Instalado y verificado en T11.**
+- [x] T11 · CodeGraph sube a la versión fijada (commit `294d1157e`). Al usarlo de verdad apareció un hueco de T6: un CodeGraph ya instalado y configurado nunca subía a la versión fijada, porque `InstallWithHome` lo daba por bueno y `axiom upgrade` no lo conocía.
+  - **Ruta:** delegada (escritor acotado, sonnet).
+  - **Corrección:**
+    - `InstallWithHome` instala la versión fijada cuando la instalada es más antigua; nunca baja de versión.
+    - `codegraph` entra en `update.Tools` con `PinnedVersion` y una estrategia `community-tool` que reutiliza `communitytool.Install`.
+  - **Evidencia del escritor:**
+    - `go test ./internal/components/communitytool` y `./internal/update` correctos;
+    - `-run` en `update/...`, `app` y `cli` correcto;
+    - `pre-pr-check.sh` en verde.
+    - Además, `TestNoUpdatesPath` fallaba ya en la base por simular Engram 0.3.2 frente a la versión fijada; se corrige.
+
+## Verificación en local (2026-12-01)
+
+- **Go del sistema:** 1.27.4, con `winget`.
+- **Axiom de la rama:** `go install ./cmd/axiom` dio `v3.9.1-0.20261201002120-294d1157e689`. El panel anterior se detuvo y se relanzó con `axiom ui --detach`.
+- **Panel, sin credenciales con `curl`:**
+  - `/api/health` 200, `/` 200 y `/api/session/challenge` 200;
+  - `/api/increments` 401 con `session_required`;
+  - `POST /api/projects/init` 401;
+  - `/auth` con un código falso, 401.
+- **Panel, con `axiom ui`:** reconoce el panel como propio («ya activo»).
+- **Navegador integrado sin sesión:** muestra la superposición «Sesión no válida».
+- **CodeGraph:**
+  - `axiom upgrade --dry-run codegraph` propone 1.6.2 → 1.6.7;
+  - `axiom upgrade codegraph`: `[ok] codegraph 1.6.2 → 1.6.7`, por el camino `npm pack`, comprobación de la huella e instalación con `--ignore-scripts`;
+  - `codegraph --version` da 1.6.7.
+- **Engram:** 3.7.2, ya la última; sin cambios.
+- **Sincronización:** `axiom sync --agent claude-code` correcto, con el checkout principal limpio después.
+- **`axiom doctor`:** 13 correctos y 1 aviso, ya presente antes (`project:skills`: referencias que faltan en `axiom-branch-pr`).
+- **Pendiente:**
+  - que el usuario confirme en su navegador la entrada por la página puente;
+  - abrir la PR.
 
 ## Spec viva
 
