@@ -82,7 +82,22 @@ Orden ajustado respecto al encargo: cada commit debe dejar las pruebas en verde,
   - `TestAxiomWindowsStableUpgradeRoutesToBinaryDownload`, que sustituye a la prueba que exigía el aviso manual y ya no usa la identidad gentle-ai.
 
   **Hallazgo:** el nombre `download_windows_test.go` habría limitado el fichero a Windows por la convención `_windows` de Go, así que se llama `download_zip_test.go`.
-- [ ] T3 · `install.ps1`: descarga del `zip`, checksum, firma minisign si hay `minisign.exe` (si no, aviso visible), instalación en una carpeta de usuario y PATH.
+  **Commit:** `0f48a6747`.
+- [x] T3 · `install.ps1`:
+  - el canal estable (por defecto) descarga el `zip` de la última release con `checksums.txt` y su `.minisig`, y comprueba el SHA-256 con coincidencia exacta del nombre y una sola entrada;
+  - si `minisign.exe` está en el `PATH`, verifica la firma con las claves fijadas en el script y exige el comentario `repo=IGutierrezZ/axiom;tag=vX.Y.Z`. Si la firma no verifica, no instala nada. Si no hay `minisign.exe`, instala comprobando solo el checksum y muestra un aviso visible;
+  - instala en `%LOCALAPPDATA%\Programs\Axiom\bin` (o `-InstallDir`), apartando el `axiom.exe` en uso, y añade la carpeta al `PATH` de usuario. Avisa si otro `axiom.exe` anterior en el `PATH` lo tapa;
+  - la beta sigue con `go install …@main`, igual que `-Method go`, y solo ese camino exige Go.
+
+  **Ruta:** inline.
+  **Evidencia:**
+  - el parser de PowerShell analiza `scripts/install.ps1` sin errores;
+  - `go test ./internal/update -run 'InstallPs1|WindowsInstallScript|InstallScripts|TestOfficialRelease|TestWindowsArtifact'` correcto. Incluye `TestInstallPs1BinaryVerificationFunctions`, que ejecuta las funciones reales en `powershell.exe` con un `minisign` falso escrito como `.cmd`. Cubre el checksum exacto, la ausencia de la entrada, la entrada duplicada, la ausencia de `minisign`, la firma válida, la firma de otra etiqueta, la firma inválida y la sustitución del binario.
+
+  **Pendiente:** no se ha ejecutado una instalación real, porque todavía no existe una release con el `zip` de Windows.
+  **Hallazgos:**
+  - Las claves públicas de minisign no estaban en el repositorio, solo en la variable `MINISIGN_PUBLIC_KEYS`. La clave se fija en `install.ps1` y hay que actualizarla con cada rotación.
+  - En PowerShell 5.1, con `$ErrorActionPreference = "Stop"`, el stderr de un comando nativo es un error terminante. La verificación baja la preferencia a `Continue` solo mientras llama a `minisign`.
 - [ ] T4 · Guardas y documentación: revertir D1; `docs/release-signing.md`, `docs/platforms.md`, `docs/quickstart.md` y el README; restos de gentle-ai en `internal/update/upgrade/windows_distribution_policy_test.go`; spec viva.
 
 ## Progreso

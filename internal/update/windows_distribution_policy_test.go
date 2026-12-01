@@ -84,27 +84,6 @@ func TestWindowsArtifactWorkflowBuildsWithoutPublishing(t *testing.T) {
 	}
 }
 
-func TestWindowsInstallAndUpgradeContainNoRemoteBinaryOrScriptPath(t *testing.T) {
-	installer := readRepositoryFile(t, "scripts", "install.ps1")
-	strategy := readRepositoryFile(t, "internal", "update", "upgrade", "strategy.go")
-	instructions := readRepositoryFile(t, "internal", "update", "instructions.go")
-	for name, content := range map[string]string{"scripts/install.ps1": installer, "strategy.go": strategy, "instructions.go": instructions} {
-		for _, forbidden := range []string{"Install-ViaBinary", "_windows_", "scripts/install.ps1", "ExecutionPolicy", "checksumsUrl"} {
-			if strings.Contains(content, forbidden) {
-				t.Errorf("%s retains forbidden Windows distribution path %q", name, forbidden)
-			}
-		}
-	}
-	for _, required := range []string{
-		"Windows binary distribution and Scoop are temporarily unavailable",
-		"go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest",
-	} {
-		if !strings.Contains(installer, required) {
-			t.Errorf("Windows installer is missing safe source guidance %q", required)
-		}
-	}
-}
-
 func TestReleaseDistributionPolicyAssertionFailsClosed(t *testing.T) {
 	root := newReleasePolicyFixture(t)
 	if output, err := runReleasePolicy(root); err != nil {

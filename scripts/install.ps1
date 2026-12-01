@@ -1,12 +1,19 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Axiom source installer for Windows.
+    Axiom installer for Windows.
 
 .DESCRIPTION
-    Installs Axiom from source with Go. Official Windows binary distribution
-    and Scoop are temporarily unavailable until public-trust Authenticode signing
-    is enforced. Accepted channels: stable (default), beta, nightly. Needs Go
+    The stable channel (default) downloads the published Windows zip of the
+    latest release, checks its SHA-256 against checksums.txt and installs
+    axiom.exe in a per-user folder that it adds to the user PATH. No Go is
+    needed. The binary is not Authenticode-signed: its integrity comes from
+    checksums.txt, which each release signs with minisign. When minisign.exe is
+    on PATH the script verifies that signature with the release keys pinned
+    below; without it, it installs on the checksum alone and says so. Later
+    upgrades (axiom upgrade) always verify the signature from the binary.
+
+    The beta channel (also "nightly") builds main with go install and needs Go
     1.27.4 or newer. It also runs piped (irm <raw script URL> | iex), the
     one-line install documented in the README; parameters live inside Main so no
     top-level param block breaks that form.
@@ -15,11 +22,11 @@
     .\install.ps1
 
 .EXAMPLE
-    .\install.ps1 -Method go -Channel beta
+    # Install the binary in another folder.
+    .\install.ps1 -InstallDir "$env:USERPROFILE\bin"
 
 .EXAMPLE
-    # The legacy binary method fails closed with source-install guidance.
-    .\install.ps1 -Method binary
+    .\install.ps1 -Method go -Channel beta
 
 .EXAMPLE
     # Do not start the dashboard server when you sign in to Windows.
@@ -50,9 +57,12 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $GITHUB_OWNER = "IGutierrezZ"
 $GITHUB_REPO = "axiom"
 $BINARY_NAME = "axiom"
-$WINDOWS_DISTRIBUTION_HOLD = "Windows binary distribution and Scoop are temporarily unavailable until publicly trusted Authenticode signing is enforced."
-$STABLE_SOURCE_COMMAND = "go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest"
 $AUTOSTART_TASK_NAME = "Axiom"
+# Release signing keys (minisign public keys, comma-separated during a
+# rotation). They must match the MINISIGN_PUBLIC_KEYS repository variable that
+# the release embeds in every binary; docs/release-signing.md explains rotation.
+$RELEASE_MINISIGN_PUBLIC_KEYS = "RWSZwJjaoob/ilJVE/euPsmItnPaiMrIfBxvae8EHOikMovt4Gw8J67C"
+$DEFAULT_INSTALL_DIR = Join-Path $env:LOCALAPPDATA "Programs\Axiom\bin"
 
 function Write-Info    { param([string]$Message) Write-Host "[info]    $Message" -ForegroundColor Blue }
 function Write-Success { param([string]$Message) Write-Host "[ok]      $Message" -ForegroundColor Green }
@@ -85,14 +95,15 @@ function Get-Platform {
     if (-not [Environment]::Is64BitOperatingSystem) {
         Stop-WithError "32-bit Windows is not supported."
     }
-    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") { "arm64" } else { "amd64" }
     Write-Success "Platform: Windows ($arch)"
+    return $arch
 }
 
 function Test-Prerequisites {
     Write-Step "Checking prerequisites"
     if (-not (Get-Command "go" -ErrorAction SilentlyContinue)) {
-        Stop-WithError "$WINDOWS_DISTRIBUTION_HOLD Go 1.27.4 or newer is required to install from source. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again or run: $STABLE_SOURCE_COMMAND"
+        Stop-WithError "The beta channel builds main from source and needs Go 1.27.4 or newer. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again. The stable channel needs no Go."
     }
     Write-Success "Go is available"
 }
@@ -100,15 +111,19 @@ function Test-Prerequisites {
 function Get-InstallMethod {
     param([string]$Forced, [string]$Channel)
 
-    if ($Forced -eq "binary") {
-        Stop-WithError "$WINDOWS_DISTRIBUTION_HOLD No unsigned binary will be downloaded or executed. Install from source with Go 1.27.4 or newer: $STABLE_SOURCE_COMMAND"
-    }
     if ($Channel -eq "beta") {
+        if ($Forced -eq "binary") {
+            Stop-WithError "The beta channel has no published binary: it builds main with go install. Use -Method go, or the stable channel for the binary."
+        }
         Write-Info "Using beta channel - installing $BINARY_NAME from main via go install"
-    } else {
-        Write-Info "Using source installation via go install"
+        return "go"
     }
-    return "go"
+    if ($Forced -eq "go") {
+        Write-Info "Using source installation via go install"
+        return "go"
+    }
+    Write-Info "Using the published Windows binary"
+    return "binary"
 }
 
 function Install-ViaGo {
@@ -142,6 +157,168 @@ function Install-ViaGo {
     }
     Confirm-UserPath -Dir $gobin
     Write-Success "Installed $BINARY_NAME from source via go install"
+    return (Join-Path $gobin "$BINARY_NAME.exe")
+}
+
+function Get-LatestReleaseVersion {
+    $api = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
+    try {
+        $release = Invoke-RestMethod -Uri $api -Headers @{ "User-Agent" = "axiom-install" } -UseBasicParsing
+    } catch {
+        Stop-WithError ("Could not read the latest release from {0}: {1}" -f $api, $_.Exception.Message)
+    }
+    $tag = [string]$release.tag_name
+    if ($tag -notmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+        Stop-WithError ("The latest release tag is not an exact stable version: '{0}'" -f $tag)
+    }
+    return $tag.Substring(1)
+}
+
+# Returns the SHA-256 that checksums.txt lists for $AssetName. The name must
+# appear on exactly one line and match exactly: a prefix or a second entry
+# fails, so the manifest cannot be ambiguous about which digest applies.
+function Get-ExpectedChecksum {
+    param([string]$ChecksumsPath, [string]$AssetName)
+
+    $found = @()
+    foreach ($line in Get-Content -LiteralPath $ChecksumsPath) {
+        $fields = $line.Trim() -split '\s+'
+        if ($fields.Count -eq 2 -and $fields[1].TrimStart('*') -ceq $AssetName) {
+            $found += $fields[0]
+        }
+    }
+    if ($found.Count -ne 1) {
+        Stop-WithError ("checksums.txt lists {0} entries for {1}; expected exactly one." -f $found.Count, $AssetName)
+    }
+    if ($found[0] -notmatch '^[0-9a-fA-F]{64}$') {
+        Stop-WithError ("checksums.txt has a malformed digest for {0}." -f $AssetName)
+    }
+    return $found[0].ToLowerInvariant()
+}
+
+# Verifies the minisign signature of checksums.txt when minisign.exe is
+# available. Returns $true when verified and $false when minisign is missing;
+# any failed verification stops the install.
+function Test-ChecksumsSignature {
+    param([string]$ChecksumsPath, [string]$SignaturePath, [string]$Tag)
+
+    $minisign = Get-Command "minisign" -ErrorAction SilentlyContinue
+    if (-not $minisign) {
+        return $false
+    }
+    $expectedComment = "repo=$GITHUB_OWNER/$GITHUB_REPO;tag=$Tag"
+    foreach ($key in $RELEASE_MINISIGN_PUBLIC_KEYS.Split(',')) {
+        # Windows PowerShell 5.1 turns a native command's stderr into a
+        # terminating error under "Stop"; a key that does not match must only
+        # move on to the next one.
+        $previousPreference = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            $trusted = & $minisign.Source -V -Q -m $ChecksumsPath -x $SignaturePath -P $key.Trim() 2>$null
+            $exitCode = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previousPreference
+        }
+        if ($exitCode -eq 0) {
+            if (([string]$trusted).Trim() -cne $expectedComment) {
+                Stop-WithError ("The checksums.txt signature belongs to another release: '{0}', expected '{1}'." -f ([string]$trusted).Trim(), $expectedComment)
+            }
+            return $true
+        }
+    }
+    Stop-WithError "The minisign signature of checksums.txt does not verify with the pinned release keys. Nothing was installed."
+}
+
+# Puts $Source at $Destination. A running axiom.exe cannot be overwritten on
+# Windows, only renamed, so the current one is moved aside to a unique .old
+# name first and moved back if the new one cannot take its place.
+function Install-BinaryFile {
+    param([string]$Source, [string]$Destination)
+
+    $aside = $null
+    if (Test-Path -LiteralPath $Destination) {
+        $aside = "{0}.{1}.old" -f $Destination, (Get-Date -Format "yyyyMMddTHHmmssfff")
+        Move-Item -LiteralPath $Destination -Destination $aside
+    }
+    try {
+        Move-Item -LiteralPath $Source -Destination $Destination
+    } catch {
+        if ($aside) { Move-Item -LiteralPath $aside -Destination $Destination -Force }
+        Stop-WithError ("Could not install {0}: {1}" -f $Destination, $_.Exception.Message)
+    }
+    if ($aside) { Remove-Item -LiteralPath $aside -Force -ErrorAction SilentlyContinue }
+    $dir = Split-Path -Parent $Destination
+    Get-ChildItem -LiteralPath $dir -Filter "$BINARY_NAME.exe.*.old" -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+}
+
+function Install-ViaBinary {
+    param([string]$Arch, [string]$InstallDir)
+
+    Write-Step "Installing the published Windows binary"
+    # Windows PowerShell 5.1 may default to TLS 1.0; GitHub requires 1.2.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $ProgressPreference = "SilentlyContinue"
+
+    $version = Get-LatestReleaseVersion
+    $tag = "v$version"
+    $assetName = "{0}_{1}_windows_{2}.zip" -f $BINARY_NAME, $version, $Arch
+    $baseUrl = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/download/$tag"
+    Write-Info "Release: $tag ($assetName)"
+
+    $work = Join-Path ([IO.Path]::GetTempPath()) ("axiom-install-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $work | Out-Null
+    try {
+        $zipPath = Join-Path $work $assetName
+        $checksumsPath = Join-Path $work "checksums.txt"
+        $signaturePath = Join-Path $work "checksums.txt.minisig"
+        try {
+            Invoke-WebRequest -Uri "$baseUrl/checksums.txt" -OutFile $checksumsPath -UseBasicParsing
+            Invoke-WebRequest -Uri "$baseUrl/checksums.txt.minisig" -OutFile $signaturePath -UseBasicParsing
+            Invoke-WebRequest -Uri "$baseUrl/$assetName" -OutFile $zipPath -UseBasicParsing
+        } catch {
+            Stop-WithError ("Could not download the release files from {0}: {1}" -f $baseUrl, $_.Exception.Message)
+        }
+
+        if (Test-ChecksumsSignature -ChecksumsPath $checksumsPath -SignaturePath $signaturePath -Tag $tag) {
+            Write-Success "Signature of checksums.txt verified with minisign"
+        } else {
+            Write-Host ""
+            Write-Warn "minisign.exe was not found: the signature of checksums.txt was NOT verified."
+            Write-Warn "The binary is checked only against the SHA-256 in checksums.txt, downloaded over HTTPS from GitHub."
+            Write-Warn "To verify the signature, install minisign (winget install jedisct1.minisign) and run this installer again."
+            Write-Warn "Later upgrades (axiom upgrade) always verify the signature."
+            Write-Host ""
+        }
+
+        $expected = Get-ExpectedChecksum -ChecksumsPath $checksumsPath -AssetName $assetName
+        $actual = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $expected) {
+            Stop-WithError ("Checksum mismatch for {0}: expected {1}, got {2}. Nothing was installed." -f $assetName, $expected, $actual)
+        }
+        Write-Success "SHA-256 of $assetName matches checksums.txt"
+
+        $extractDir = Join-Path $work "extract"
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir
+        $candidates = @(Get-ChildItem -LiteralPath $extractDir -Recurse -File -Filter "$BINARY_NAME.exe")
+        if ($candidates.Count -ne 1) {
+            Stop-WithError ("The release zip holds {0} copies of {1}.exe; expected exactly one." -f $candidates.Count, $BINARY_NAME)
+        }
+
+        if (-not (Test-Path -LiteralPath $InstallDir)) {
+            New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+        }
+        $destination = Join-Path $InstallDir "$BINARY_NAME.exe"
+        $staged = Join-Path $InstallDir ("{0}.exe.new" -f $BINARY_NAME)
+        Copy-Item -LiteralPath $candidates[0].FullName -Destination $staged -Force
+        Install-BinaryFile -Source $staged -Destination $destination
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    Confirm-UserPath -Dir $InstallDir
+    Write-Success "Installed $BINARY_NAME $version at $destination"
+    return $destination
 }
 
 function ConvertTo-PathKey {
@@ -242,25 +419,28 @@ function Add-GoEnvPattern {
 }
 
 function Test-Installation {
+    param([string]$BinaryPath)
+
     Write-Step "Verifying installation"
-    $gobin = & go env GOBIN 2>$null
-    if (-not $gobin) {
-        $gopath = & go env GOPATH 2>$null
-        $gobin = Join-Path $gopath "bin"
-    }
-    $binaryPath = Join-Path $gobin "$BINARY_NAME.exe"
-    if (-not (Test-Path $binaryPath)) {
-        Write-Warn "Could not verify $binaryPath. Check go env GOBIN and go env GOPATH."
+    if (-not $BinaryPath -or -not (Test-Path -LiteralPath $BinaryPath)) {
+        Write-Warn "Could not verify $BinaryPath."
         return
     }
 
     # The binary only honors AXIOM_NO_SELF_UPDATE (internal/app/selfupdate.go);
     # any other name would let this version check trigger a self-update.
     $env:AXIOM_NO_SELF_UPDATE = "1"
-    $versionOutput = & $binaryPath --version 2>&1
+    $versionOutput = & $BinaryPath --version 2>&1
     Remove-Item Env:AXIOM_NO_SELF_UPDATE -ErrorAction SilentlyContinue
-    Write-Success "$BINARY_NAME installed at $binaryPath`: $versionOutput"
-    return $binaryPath
+    Write-Success "$BINARY_NAME installed at $BinaryPath`: $versionOutput"
+
+    # An older axiom.exe earlier in PATH (for example one built with go install)
+    # would still win in new terminals.
+    $resolved = Get-Command "$BINARY_NAME.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($resolved -and $resolved.Source -and ($resolved.Source -ine $BinaryPath)) {
+        Write-Warn ("{0} resolves first to {1}. Remove that copy or put {2} earlier in PATH." -f $BINARY_NAME, $resolved.Source, (Split-Path -Parent $BinaryPath))
+    }
+    return $BinaryPath
 }
 
 function New-AxiomShortcut {
@@ -408,20 +588,23 @@ function Main {
 
     Show-Banner
     if ($Insecure) {
-        Stop-WithError "$WINDOWS_DISTRIBUTION_HOLD The legacy -Insecure switch cannot bypass this policy. $STABLE_SOURCE_COMMAND"
-    }
-    if ($InstallDir) {
-        Stop-WithError "-InstallDir is unavailable for source installation. Configure go env GOBIN instead."
+        Stop-WithError "-Insecure is not supported: the checksum is always verified."
     }
     if ($Channel -eq "nightly") { $Channel = "beta" }
 
     $installMethod = Get-InstallMethod -Forced $Method -Channel $Channel
-    Get-Platform
-    Test-Prerequisites
-    if ($installMethod -eq "go") {
-        Install-ViaGo -Channel $Channel
+    if ($InstallDir -and $installMethod -eq "go") {
+        Stop-WithError "-InstallDir only applies to the binary install. For go install, configure go env GOBIN instead."
     }
-    $binaryPath = Test-Installation
+    $arch = Get-Platform
+    if ($installMethod -eq "go") {
+        Test-Prerequisites
+        $installed = Install-ViaGo -Channel $Channel
+    } else {
+        if (-not $InstallDir) { $InstallDir = $DEFAULT_INSTALL_DIR }
+        $installed = Install-ViaBinary -Arch $arch -InstallDir $InstallDir
+    }
+    $binaryPath = Test-Installation -BinaryPath $installed
     $shortcuts = $false
     if (-not $NoShortcut) {
         $shortcuts = New-AxiomShortcuts -BinaryPath $binaryPath
