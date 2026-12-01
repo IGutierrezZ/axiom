@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
@@ -131,7 +132,11 @@ func (s *Service) GetSpecDetail(domain string) (*LivingSpecEntry, string, error)
 	if err != nil {
 		return nil, "", err
 	}
-	specPath := filepath.Join(specsRootOf(loc), domain, "spec.md")
+	domainDir, err := pathsafe.Join(specsRootOf(loc), domain)
+	if err != nil {
+		return nil, "", fmt.Errorf("dominio de especificación viva no válido: %w", err)
+	}
+	specPath := filepath.Join(domainDir, "spec.md")
 	contentBytes, err := os.ReadFile(specPath)
 	if err != nil {
 		return nil, "", fmt.Errorf("especificación viva para dominio '%s' no encontrada: %w", domain, err)

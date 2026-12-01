@@ -20,15 +20,8 @@ const (
 	detachPollInterval = 200 * time.Millisecond
 )
 
-// openUIWindow abre el navegador por defecto en url, salvo con --no-browser.
-func openUIWindow(url string, noBrowser bool) {
-	if noBrowser {
-		return
-	}
-	if err := openBrowser(url); err != nil {
-		fmt.Printf("  (Aviso: No se pudo abrir el navegador automáticamente: %v)\n", err)
-	}
-}
+// openBrowserFn es la costura del navegador: las pruebas la sustituyen para ver qué argumento recibe.
+var openBrowserFn = openBrowser
 
 // detachedChildArgs construye los argumentos del servidor desacoplado: nunca
 // lleva --detach (evita un bucle de relanzamientos) y nunca abre el navegador.
@@ -101,7 +94,7 @@ func startDetachedServer(port int, baseDir string) (string, error) {
 
 // runUIDetached lanza el servidor en segundo plano, espera a que responda y
 // abre la ventana. Devuelve el código de salida del proceso lanzador.
-func runUIDetached(port int, baseDir string, noBrowser bool) int {
+func runUIDetached(port int, baseDir, secret string, noBrowser bool) int {
 	if !portIsFree(port) {
 		fmt.Println(errPortBusyMessage(port))
 		return 1
@@ -111,18 +104,56 @@ func runUIDetached(port int, baseDir string, noBrowser bool) int {
 		fmt.Printf("[ERROR] %v\n", err)
 		return 1
 	}
+	var seen dashboard.ProbeResult
 	probe := func(ctx context.Context) bool {
-		ok, _ := dashboard.ProbeAxiom(ctx, port)
-		return ok
+		seen, _ = probeAxiomFn(ctx, port, secret)
+		return seen != dashboard.ProbeNone
 	}
 	if !waitForAxiom(context.Background(), probe, detachPollInterval, detachWaitTimeout) {
 		fmt.Printf("[ERROR] El servidor no respondió en %s. Revisa el registro: %s\n", detachWaitTimeout, logPath)
 		return 1
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d", port)
-	fmt.Printf("Axiom activo en %s\n", url)
-	openUIWindow(url, noBrowser)
+	if seen == dashboard.ProbeForeign {
+		fmt.Println(errPortForeignMessage(port))
+		return 1
+	}
+	fmt.Printf("Axiom activo en http://127.0.0.1:%d\n", port)
+	if err := openUISession(port, secret, noBrowser); err != nil {
+		fmt.Printf("[ERROR] %v\n", err)
+		return 1
+	}
 	return 0
+}
+
+// openUISession acuña en local un código de un solo uso ligado al puerto, lo deja en una página
+// puente (ui-open.html, 0600, en el directorio de estado del usuario) y abre el navegador con la
+// ruta de ESA página, nunca con la URL de canje: la ruta puede verse en los argumentos del proceso
+// del navegador, el código no. No hay ninguna petición al servidor: el secreto no sale del proceso.
+// La página puente caduca sola con el código (60 s): un proceso que sigue vivo la borra pasado ese
+// plazo y uno que sale enseguida la deja. Con --no-browser no emite nada.
+func openUISession(port int, secret string, noBrowser bool) error {
+	if noBrowser {
+		return nil
+	}
+	code, err := dashboard.NewSessionCode(secret, port, time.Now())
+	if err != nil {
+		return fmt.Errorf("no se pudo iniciar la sesión del panel: %w", err)
+	}
+	page, err := dashboard.WriteOpenBridge(port, code)
+	if err != nil {
+		return err
+	}
+	dashboard.ScheduleOpenBridgeCleanup()
+	if err := openBrowserFn(page); err != nil {
+		fmt.Printf("  (Aviso: No se pudo abrir el navegador automáticamente: %v)\n", err)
+	}
+	return nil
+}
+
+// errPortForeignMessage avisa de que el puerto lo atiende un dashboard que no acepta nuestro secreto.
+func errPortForeignMessage(port int) string {
+	return fmt.Sprintf("[ERROR] El puerto %d lo atiende un dashboard de Axiom que no acepta tu sesión "+
+		"(de otro usuario de esta máquina o de una versión anterior). No se abre. Usa `axiom ui --port <otro>`.", port)
 }
 
 func errPortBusyMessage(port int) string {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
@@ -70,7 +71,15 @@ func TestDashboardPreview(t *testing.T) {
 	if err != nil {
 		t.Fatalf("iniciar la vista previa: %v", err)
 	}
-	fmt.Printf("Vista previa del dashboard: http://127.0.0.1:%d/ (raíz: %s)\n", actual, root)
+	secret, err := LoadSessionSecret()
+	if err != nil {
+		t.Fatalf("cargar el secreto: %v", err)
+	}
+	code, err := NewSessionCode(secret, actual, time.Now())
+	if err != nil {
+		t.Fatalf("emitir el código de sesión: %v", err)
+	}
+	fmt.Printf("Vista previa del dashboard (enlace de un solo uso, 60 s): %s (raíz: %s)\n", AuthURL(actual, code), root)
 	fmt.Println("Interrumpe el proceso (Ctrl+C o taskkill) para terminar.")
 
 	interrupt := make(chan os.Signal, 1)

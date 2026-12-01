@@ -99,3 +99,18 @@ func writeAutofetchStamp(commonDir string, at time.Time) error {
 	}
 	return nil
 }
+
+// AutofetchInterval es el tiempo mínimo entre dos fetch automáticos. Lo comparten el CLI y el
+// panel para que pestañas, PWA y órdenes no sumen peticiones al remoto.
+func AutofetchInterval() time.Duration { return autofetchInterval }
+
+// ReadAutofetchStamp lee el instante del último fetch correcto registrado en el sello
+// compartido del repositorio (ok falso si no hay sello válido).
+func ReadAutofetchStamp(commonDir string, now time.Time) (time.Time, bool) {
+	return readAutofetchStamp(commonDir, now)
+}
+
+// WriteAutofetchStamp registra en el sello compartido un fetch correcto hecho en at.
+func WriteAutofetchStamp(commonDir string, at time.Time) error {
+	return writeAutofetchStamp(commonDir, at)
+}

@@ -25,15 +25,15 @@ import (
 // engramDownloadFn is the function used to download the engram binary on the stable channel.
 // Package-level var for testability — swapped in tests to avoid real network calls.
 var engramDownloadFn = func(profile system.PlatformProfile) (string, error) {
-	return engram.DownloadLatestBinary(profile, false)
+	return engram.DownloadPinnedBinary(profile, false)
 }
 
 // engramBetaInstallFn installs engram from HEAD via `go install @main` (beta channel).
-// It delegates to engram.DownloadLatestBinary(profile, true), which is the single
+// It delegates to engram.DownloadPinnedBinary(profile, true), which is the single
 // canonical beta path shared with the install-time flow. Package-level var for
 // testability — swapped in tests to avoid real go install/network calls.
 var engramBetaInstallFn = func(profile system.PlatformProfile) (string, error) {
-	return engram.DownloadLatestBinary(profile, true)
+	return engram.DownloadPinnedBinary(profile, true)
 }
 
 // execCommand is a package-level var declared in executor.go (same package).
@@ -74,7 +74,7 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 	ownership := update.HomebrewNone
 	// Axiom itself has no Homebrew formula: its tap would be Gentleman-Programming's,
 	// not ours, so it is never routed to brew even when a same-named package exists.
-	if profile.PackageManager == "brew" && r.Tool.InstallMethod != update.InstallOpenCodePlugin && !update.IsSelfToolName(r.Tool.Name) {
+	if profile.PackageManager == "brew" && r.Tool.InstallMethod != update.InstallOpenCodePlugin && r.Tool.InstallMethod != update.InstallCommunityTool && !update.IsSelfToolName(r.Tool.Name) {
 		var err error
 		ownership, err = homebrewOwnershipDetector(r.Tool.Name)
 		if err != nil {
@@ -105,6 +105,8 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 		return false, binaryUpgrade(ctx, r, profile)
 	case update.InstallScript:
 		return false, scriptUpgrade(ctx, r, profile)
+	case update.InstallCommunityTool:
+		return false, communityToolUpgrade(ctx, r)
 	case update.InstallOpenCodePlugin:
 		_, err := opencodePluginUpgrade(ctx, r)
 		return false, err
@@ -704,7 +706,7 @@ func prependGoPattern(existing, pattern string) string {
 
 // binaryUpgrade handles binary-release upgrades via GitHub Releases asset download.
 //
-// engram has its own cross-platform binary downloader (DownloadLatestBinary) that
+// engram has its own cross-platform binary downloader (DownloadPinnedBinary) that
 // works on all platforms including Windows. Other Windows binary upgrades return
 // ManualFallbackError so the executor surfaces them as UpgradeSkipped.
 func binaryUpgrade(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile) error {
@@ -737,7 +739,7 @@ func binaryUpgrade(ctx context.Context, r update.UpdateResult, profile system.Pl
 
 func selfWindowsSourceInstallHint(r update.UpdateResult) string {
 	return update.WindowsDistributionHoldMessage + " " +
-		"No binary or remote script was downloaded or executed. Install/update from source with Go 1.25.10+:\n  " +
+		"No binary or remote script was downloaded or executed. Install/update from source with Go 1.27.4+:\n  " +
 		update.SourceInstallCommand(r.Tool, r.LatestVersion)
 }
 
@@ -761,7 +763,7 @@ func engramBinaryUpgrade(profile system.PlatformProfile) error {
 	var binaryPath string
 	if channel.IsBeta() {
 		// Beta channel: install engram from HEAD via engramBetaInstallFn, which
-		// delegates to engram.DownloadLatestBinary(profile, true). This is the
+		// delegates to engram.DownloadPinnedBinary(profile, true). This is the
 		// single canonical beta path shared with the install-time flow in
 		// internal/cli/run.go (installBetaEngramFromMain). The previous inline
 		// `go install` block is removed — all beta logic lives in download.go.

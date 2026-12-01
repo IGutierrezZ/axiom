@@ -2,6 +2,8 @@ package update
 
 import (
 	"path/filepath"
+
+	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
 )
 
 // Tools is the static registry of managed tools that can be checked for updates.
@@ -36,12 +38,14 @@ var Tools = []ToolInfo{
 		GoModulePath: "github.com/IGutierrezZ/axiom/v3",
 	},
 	{
-		Name:              "engram",
-		Owner:             "Gentleman-Programming",
-		Repo:              "engram",
-		DetectCmd:         []string{"engram", "version"},
-		VersionPrefix:     "v",
-		ReleaseTagPattern: `^v[0-9]+\.[0-9]+\.[0-9]+$`,
+		Name:          "engram",
+		Owner:         "Gentleman-Programming",
+		Repo:          "engram",
+		DetectCmd:     []string{"engram", "version"},
+		VersionPrefix: "v",
+		// Axiom fija la versión de Engram con la que se probó (toolpins): la comprobación
+		// compara con ella, nunca con la última release upstream.
+		PinnedVersion: toolpins.Engram.Version,
 		// engram: Homebrew when the package is brew-owned, binary download elsewhere.
 		InstallMethod: InstallBinary,
 		// FallbackPaths covers the Windows stale-PATH scenario (and Linux ~/.local/bin
@@ -80,5 +84,17 @@ var Tools = []ToolInfo{
 		VersionPrefix: "v",
 		InstallMethod: InstallOpenCodePlugin,
 		NpmPackage:    "opencode-sdd-engram-manage",
+	},
+	{
+		Name:      "codegraph",
+		Owner:     "colbymchenry",
+		Repo:      "codegraph",
+		DetectCmd: []string{"codegraph", "--version"},
+		// Axiom fija la versión de CodeGraph con la que se probó (toolpins): la comprobación
+		// compara con ella, sin consultar la red, y la actualización reutiliza el instalador
+		// verificado de communitytool.
+		VersionPrefix: "v",
+		PinnedVersion: toolpins.CodeGraph.Version,
+		InstallMethod: InstallCommunityTool,
 	},
 }

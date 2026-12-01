@@ -23,9 +23,10 @@ export const SOURCES = {
 // Estas fuentes devuelven una lista; un `null` (lista vacía en Go) se normaliza a [].
 const LIST_SOURCES = new Set(['increments', 'inbox']);
 
-// El sondeo de 60 s solo repite lo que alimenta las insignias y el aviso de specs;
-// el catálogo de specs se actualiza al cargar y con Actualizar.
-export const POLLED_SOURCES = ['increments', 'doctor', 'sync', 'inbox'];
+// El sondeo de 60 s solo repite lo que alimenta las insignias. El estado de sincronización de
+// specs ('sync') no se sondea: se refresca al cargar, con Actualizar y tras cada comprobación del
+// remoto (shell.js); el catálogo de specs, al cargar y con Actualizar.
+export const POLLED_SOURCES = ['increments', 'doctor', 'inbox'];
 
 state.overview = Object.fromEntries(Object.keys(SOURCES).map(key => [key, { status: 'loading', data: null, error: '' }]));
 

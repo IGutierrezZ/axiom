@@ -73,13 +73,10 @@ func stubAppRun(t *testing.T) *syncRecorder {
 		upgradeSequenceReportFn = origReport
 	})
 
-	runAppArgsFn = func(args []string, _ io.Writer) error {
-		wd, err := os.Getwd()
-		if err != nil {
-			return err
-		}
+	runAppArgsFn = func(args []string, _ io.Writer, startDir string) error {
+		// El panel pasa la raíz como parámetro: no debe cambiar el cwd del proceso.
 		rec.args = append(rec.args, append([]string(nil), args...))
-		rec.dirs = append(rec.dirs, wd)
+		rec.dirs = append(rec.dirs, startDir)
 		return nil
 	}
 	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, channel ...string) (app.UpgradeRunReport, error) {

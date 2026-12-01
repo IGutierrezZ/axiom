@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 )
 
@@ -944,78 +945,6 @@ func TestFetchLatestRelease(t *testing.T) {
 	}
 }
 
-func TestFetchLatestReleaseMatchingPatternSkipsPiChannel(t *testing.T) {
-	var serverURL string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/Gentleman-Programming/engram/releases" || r.URL.Query().Get("per_page") != "100" {
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Query().Get("page") {
-		case "":
-			w.Header().Set("Link", fmt.Sprintf(`<%s/repos/Gentleman-Programming/engram/releases?per_page=100&page=2>; rel="next"`, serverURL))
-			json.NewEncoder(w).Encode([]githubRelease{
-				{TagName: "pi-v0.1.7", HTMLURL: "https://github.com/Gentleman-Programming/engram/releases/tag/pi-v0.1.7"},
-			})
-		case "2":
-			json.NewEncoder(w).Encode([]githubRelease{
-				{TagName: "v1.15.13", HTMLURL: "https://github.com/Gentleman-Programming/engram/releases/tag/v1.15.13"},
-			})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	serverURL = server.URL
-	defer server.Close()
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	simulateStrayForeignRequest(t, server)
-
-	release, err := fetchLatestReleaseMatchingPattern(context.Background(), "Gentleman-Programming", "engram", `^v[0-9]+\.[0-9]+\.[0-9]+$`)
-	if err != nil {
-		t.Fatalf("fetchLatestReleaseMatchingPattern() error = %v", err)
-	}
-	if release.TagName != "v1.15.13" {
-		t.Fatalf("TagName = %q, want v1.15.13", release.TagName)
-	}
-}
-
-func TestFetchLatestReleaseMatchingPatternRejectsPaginationLoop(t *testing.T) {
-	var serverURL string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Link", fmt.Sprintf(`<%s/repos/Gentleman-Programming/engram/releases?per_page=100>; rel="next"`, serverURL))
-		json.NewEncoder(w).Encode([]githubRelease{{TagName: "pi-v0.1.7"}})
-	}))
-	serverURL = server.URL
-	defer server.Close()
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	_, err := fetchLatestReleaseMatchingPattern(context.Background(), "Gentleman-Programming", "engram", `^v[0-9]+\.[0-9]+\.[0-9]+$`)
-	if err == nil || !strings.Contains(err.Error(), "pagination loop detected") {
-		t.Fatalf("expected pagination loop error, got %v", err)
-	}
-}
-
-func TestNextGitHubPageFindsRelAfterOtherParameters(t *testing.T) {
-	got := nextGitHubPage(`<https://api.github.com/repos/o/r/releases?per_page=100&page=2>; type="application/json"; rel="next"`)
-	want := "https://api.github.com/repos/o/r/releases?per_page=100&page=2"
-	if got != want {
-		t.Fatalf("nextGitHubPage() = %q, want %q", got, want)
-	}
-}
-
 // TestFetchLatestRelease_Timeout verifies timeout handling.
 func TestFetchLatestRelease_Timeout(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1125,8 +1054,6 @@ func TestCheckAll(t *testing.T) {
 			release = githubRelease{TagName: "v0.4.0", HTMLURL: "https://github.com/Joaquinvesapa/sub-agent-statusline/releases/tag/v0.4.0"}
 		case contains(path, "sdd-engram-plugin"):
 			release = githubRelease{TagName: "v1.1.7", HTMLURL: "https://github.com/j0k3r-dev-rgl/sdd-engram-plugin/releases/tag/v1.1.7"}
-		case contains(path, "engram"):
-			release = githubRelease{TagName: "v0.4.0", HTMLURL: "https://github.com/Gentleman-Programming/engram/releases/tag/v0.4.0"}
 		}
 		json.NewEncoder(w).Encode(release)
 	}))
@@ -1167,37 +1094,30 @@ func TestCheckAll(t *testing.T) {
 	profile := system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}
 	results := CheckAll(context.Background(), "1.5.0", profile)
 
-	if len(results) != 4 {
-		t.Fatalf("len(results) = %d, want 4", len(results))
+	if len(results) != 5 {
+		t.Fatalf("len(results) = %d, want 5", len(results))
 	}
 
 	// axiom: 1.5.0 local == 1.5.0 remote → UpToDate
 	assertResult(t, results[0], "axiom", UpToDate, "1.5.0", "1.5.0")
 
-	// engram: 0.3.2 local < 0.4.0 remote → UpdateAvailable
-	assertResult(t, results[1], "engram", UpdateAvailable, "0.3.2", "0.4.0")
+	// engram: 0.3.2 local < versión fijada por Axiom → UpdateAvailable (sin consultar la red)
+	assertResult(t, results[1], "engram", UpdateAvailable, "0.3.2", toolpins.Engram.Version)
 
 	assertResult(t, results[2], "opencode-subagent-statusline", NotInstalled, "", "0.4.0")
 	assertResult(t, results[3], "opencode-sdd-engram-manage", NotInstalled, "", "1.1.7")
+	assertResult(t, results[4], "codegraph", NotInstalled, "", toolpins.CodeGraph.Version)
 }
 
-func TestCheckSingleTool_EngramUsesBinaryReleaseChannel(t *testing.T) {
+// TestCheckSingleTool_EngramComparesWithPinnedVersion fija que la comprobación de
+// Engram se compara con la versión fijada por Axiom y nunca consulta la red: ni una
+// release upstream más nueva ni un fallo de GitHub cambian el resultado.
+func TestCheckSingleTool_EngramComparesWithPinnedVersion(t *testing.T) {
 	mockNoHomebrew(t)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/engram/releases":
-			json.NewEncoder(w).Encode([]githubRelease{
-				{TagName: "pi-v0.1.7", HTMLURL: "https://github.com/Gentleman-Programming/engram/releases/tag/pi-v0.1.7"},
-				{TagName: "v1.15.13", HTMLURL: "https://github.com/Gentleman-Programming/engram/releases/tag/v1.15.13"},
-			})
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
+	pinned := toolpins.Engram.Version
+	parts := parseVersionParts(pinned)
+	newer := fmt.Sprintf("%d.%d.%d", parts[0], parts[1], parts[2]+1)
+	older := fmt.Sprintf("%d.0.0", parts[0]-1)
 
 	origClient := httpClient
 	origLookPath := lookPath
@@ -1207,28 +1127,46 @@ func TestCheckSingleTool_EngramUsesBinaryReleaseChannel(t *testing.T) {
 		lookPath = origLookPath
 		execCommand = origExecCommand
 	})
-
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
+	httpClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		t.Errorf("la comprobación de Engram no debe usar la red: %s", r.URL)
+		return nil, fmt.Errorf("sin red en la prueba")
+	})}
 	lookPath = func(name string) (string, error) {
 		if name == "engram" {
 			return "/usr/local/bin/engram", nil
 		}
 		return "", fmt.Errorf("not found")
 	}
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		if name == "engram" {
-			return mockCmd("echo", "engram 1.15.13")
-		}
-		return mockCmd("false")
-	}
 
-	result := checkSingleTool(context.Background(), Tools[1], "dev", system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}, "")
-	assertResult(t, result, "engram", UpToDate, "1.15.13", "1.15.13")
-	if result.ReleaseURL != "https://github.com/Gentleman-Programming/engram/releases/tag/v1.15.13" {
-		t.Fatalf("ReleaseURL = %q, want binary channel release", result.ReleaseURL)
+	tests := []struct {
+		name      string
+		installed string
+		want      UpdateStatus
+	}{
+		{"instalada más antigua que la fijada", older, UpdateAvailable},
+		{"instalada igual a la fijada", pinned, UpToDate},
+		{"instalada más nueva que la fijada", newer, UpToDate},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			execCommand = func(name string, args ...string) *exec.Cmd {
+				if name == "engram" {
+					return mockCmd("echo", "engram "+tt.installed)
+				}
+				return mockCmd("false")
+			}
+			result := checkSingleTool(context.Background(), Tools[1], "dev", system.PlatformProfile{OS: "linux", PackageManager: "apt", Supported: true}, "")
+			assertResult(t, result, "engram", tt.want, tt.installed, pinned)
+			if want := "https://github.com/Gentleman-Programming/engram/releases/tag/v" + pinned; result.ReleaseURL != want {
+				t.Fatalf("ReleaseURL = %q, want %q", result.ReleaseURL, want)
+			}
+		})
 	}
 }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return fn(r) }
 
 func TestCheckAll_NetworkError(t *testing.T) {
 	// Server that immediately closes connections.
@@ -1271,8 +1209,9 @@ func TestCheckAll_NetworkError(t *testing.T) {
 		t.Fatalf("axiom expected error, got nil")
 	}
 
-	if results[1].Status != CheckFailed {
-		t.Fatalf("engram status = %q, want %q", results[1].Status, CheckFailed)
+	// engram se compara con la versión fijada y no usa la red: no instalado, sin fallo.
+	if results[1].Status != NotInstalled {
+		t.Fatalf("engram status = %q, want %q", results[1].Status, NotInstalled)
 	}
 }
 
@@ -1349,7 +1288,7 @@ func TestUpdateHint(t *testing.T) {
 			name:    "axiom windows",
 			tool:    upstreamSourceTool,
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget"},
-			want:    "Windows binary distribution and Scoop are temporarily unavailable until publicly trusted Authenticode signing is enforced. Install/update from source with Go 1.25.10+: go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest",
+			want:    "Windows binary distribution and Scoop are temporarily unavailable until publicly trusted Authenticode signing is enforced. Install/update from source with Go 1.27.4+: go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest",
 		},
 		{
 			name:          "engram macOS brew-owned",
@@ -1558,8 +1497,8 @@ func TestParseVersionFromOutput(t *testing.T) {
 
 // TestRegistryContents verifies the registry has all expected tools.
 func TestRegistryContents(t *testing.T) {
-	if len(Tools) != 4 {
-		t.Fatalf("len(Tools) = %d, want 4", len(Tools))
+	if len(Tools) != 5 {
+		t.Fatalf("len(Tools) = %d, want 5", len(Tools))
 	}
 
 	expected := map[string]struct {
@@ -1570,6 +1509,7 @@ func TestRegistryContents(t *testing.T) {
 		"engram":                       {owner: "Gentleman-Programming", repo: "engram"},
 		"opencode-subagent-statusline": {owner: "Joaquinvesapa", repo: "sub-agent-statusline"},
 		"opencode-sdd-engram-manage":   {owner: "j0k3r-dev-rgl", repo: "sdd-engram-plugin"},
+		"codegraph":                    {owner: "colbymchenry", repo: "codegraph"},
 	}
 
 	for _, tool := range Tools {
@@ -1594,8 +1534,11 @@ func TestRegistryContents(t *testing.T) {
 	if Tools[1].DetectCmd == nil {
 		t.Fatalf("engram DetectCmd should not be nil")
 	}
-	if Tools[1].ReleaseTagPattern != `^v[0-9]+\.[0-9]+\.[0-9]+$` {
-		t.Fatalf("engram ReleaseTagPattern = %q, want binary v* channel pattern", Tools[1].ReleaseTagPattern)
+	if Tools[1].PinnedVersion != toolpins.Engram.Version {
+		t.Fatalf("engram PinnedVersion = %q, want %q (manifiesto de Axiom)", Tools[1].PinnedVersion, toolpins.Engram.Version)
+	}
+	if Tools[4].PinnedVersion != toolpins.CodeGraph.Version || Tools[4].InstallMethod != InstallCommunityTool {
+		t.Fatalf("codegraph debe llevar la versión fijada de Axiom y el método community-tool, tiene %q y %q", Tools[4].PinnedVersion, Tools[4].InstallMethod)
 	}
 	if Tools[2].NpmPackage == "" || Tools[3].NpmPackage == "" {
 		t.Fatalf("OpenCode plugin tools should declare NpmPackage")
@@ -1928,7 +1871,7 @@ func TestNoUpdatesPath(t *testing.T) {
 	}
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		if name == "engram" {
-			return mockCmd("echo", "engram v0.3.2")
+			return mockCmd("echo", "engram v"+toolpins.Engram.Version)
 		}
 		return mockCmd("false")
 	}
@@ -2254,6 +2197,65 @@ func TestIsBetaUpdateChannelPrecedence(t *testing.T) {
 			if got := isBetaChannel(effectiveChannel("")); got != tt.wantBeta {
 				t.Fatalf("isBetaChannel(effectiveChannel(\"\")) = %v, want %v", got, tt.wantBeta)
 			}
+		})
+	}
+}
+
+// TestCheckSingleTool_CodeGraphComparesWithPinnedVersion fija que CodeGraph se compara con
+// la versión fijada por Axiom sin consultar la red: más antigua que la fijada ofrece la
+// actualización; igual o más nueva no.
+func TestCheckSingleTool_CodeGraphComparesWithPinnedVersion(t *testing.T) {
+	mockNoHomebrew(t)
+	pinned := toolpins.CodeGraph.Version
+	parts := parseVersionParts(pinned)
+	newer := fmt.Sprintf("%d.%d.%d", parts[0], parts[1], parts[2]+1)
+	older := fmt.Sprintf("%d.%d.0", parts[0], parts[1]-1)
+
+	origClient := httpClient
+	origLookPath := lookPath
+	origExecCommand := execCommand
+	t.Cleanup(func() {
+		httpClient = origClient
+		lookPath = origLookPath
+		execCommand = origExecCommand
+	})
+	httpClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		t.Errorf("la comprobación de CodeGraph no debe usar la red: %s", r.URL)
+		return nil, fmt.Errorf("sin red en la prueba")
+	})}
+	lookPath = func(name string) (string, error) {
+		if name == "codegraph" {
+			return "/usr/local/bin/codegraph", nil
+		}
+		return "", fmt.Errorf("not found")
+	}
+
+	var codegraph ToolInfo
+	for _, tool := range Tools {
+		if tool.Name == "codegraph" {
+			codegraph = tool
+		}
+	}
+	tests := []struct {
+		name      string
+		installed string
+		want      UpdateStatus
+	}{
+		{"instalada más antigua que la fijada", older, UpdateAvailable},
+		{"instalada igual a la fijada", pinned, UpToDate},
+		{"instalada más nueva que la fijada", newer, UpToDate},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			execCommand = func(name string, args ...string) *exec.Cmd {
+				if name == "codegraph" {
+					return mockCmd("echo", "CodeGraph v"+tt.installed)
+				}
+				return mockCmd("false")
+			}
+			// Con Homebrew como gestor, CodeGraph tampoco consulta su propiedad.
+			result := checkSingleTool(context.Background(), codegraph, "dev", system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}, "")
+			assertResult(t, result, "codegraph", tt.want, tt.installed, pinned)
 		})
 	}
 }

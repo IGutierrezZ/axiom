@@ -31,6 +31,7 @@ func postUpdateService(t *testing.T) *Service {
 
 type syncInvocation struct {
 	args []string
+	dir  string
 }
 
 // stubRunAppArgs sustituye la ejecución en proceso de `axiom ...` y registra cada
@@ -40,8 +41,8 @@ func stubRunAppArgs(t *testing.T, run func(args []string, out io.Writer) error) 
 	var calls []syncInvocation
 	orig := runAppArgsFn
 	t.Cleanup(func() { runAppArgsFn = orig })
-	runAppArgsFn = func(args []string, out io.Writer) error {
-		calls = append(calls, syncInvocation{args: append([]string(nil), args...)})
+	runAppArgsFn = func(args []string, out io.Writer, startDir string) error {
+		calls = append(calls, syncInvocation{args: append([]string(nil), args...), dir: startDir})
 		return run(args, out)
 	}
 	return &calls

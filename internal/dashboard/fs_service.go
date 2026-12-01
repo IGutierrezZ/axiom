@@ -113,8 +113,22 @@ func (s *Service) BrowseDirectories(targetPath string) (*FileSystemBrowseResult,
 }
 
 // PickFolderNative invoca el selector de carpetas nativo del sistema operativo si está soportado.
+// La carpeta inicial solo se pasa si es una carpeta absoluta que existe; cualquier otro valor
+// abre el selector sin carpeta inicial.
 func (s *Service) PickFolderNative(ctx context.Context, initialPath string) (string, error) {
-	return pickFolderNative(ctx, initialPath)
+	return pickFolderNative(ctx, nativePickerInitial(initialPath))
+}
+
+// nativePickerInitial devuelve initialPath limpio si es una carpeta absoluta que existe, o "".
+func nativePickerInitial(initialPath string) string {
+	if initialPath == "" || !filepath.IsAbs(initialPath) {
+		return ""
+	}
+	clean := filepath.Clean(initialPath)
+	if !isDir(clean) {
+		return ""
+	}
+	return clean
 }
 
 func isDir(p string) bool {

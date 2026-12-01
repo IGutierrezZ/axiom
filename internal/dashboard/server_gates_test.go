@@ -130,7 +130,7 @@ func newGatesEnv(t *testing.T) *gatesEnv {
 	svc := NewServiceWithHub(ws.Master, nil)
 	gw := &fakeGatesGateway{stop: gateStopFor(ws.Master, "spec")}
 	svc.SetGatesGateway(gw)
-	return &gatesEnv{t: t, ws: ws, svc: svc, handler: NewServer(svc).handler(), gw: gw, root: ws.Master}
+	return &gatesEnv{t: t, ws: ws, svc: svc, handler: NewServer(svc).authedHandler(), gw: gw, root: ws.Master}
 }
 
 type gateResp struct {
@@ -672,7 +672,7 @@ func TestGateRoutesNeverEchoTheSecret(t *testing.T) {
 
 	svc := NewServiceWithHub(ws.Master, nil)
 	svc.SetGatesGateway(cli.NewGatesGateway())
-	e := &gatesEnv{t: t, ws: ws, svc: svc, handler: NewServer(svc).handler(), root: ws.Master}
+	e := &gatesEnv{t: t, ws: ws, svc: svc, handler: NewServer(svc).authedHandler(), root: ws.Master}
 
 	stop := e.get("/api/increments/gate/stop?change=c")
 	digest, _ := stop.Body["stop"].(map[string]any)["digest"].(string)

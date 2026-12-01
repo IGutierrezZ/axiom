@@ -12,6 +12,39 @@ export class ApiError extends Error {
   }
 }
 
+// Sesión del panel (F0-7): el servidor responde 401 `session_required` cuando falta la cookie de
+// sesión o ha caducado. La cookie es HttpOnly y el secreto nunca llega al JS: lo único posible es
+// avisar, de forma persistente, de que hay que abrir el panel de nuevo con `axiom ui`.
+const SESSION_LOST_MESSAGE = 'La sesión del panel no es válida o ha caducado. Ábrelo con `axiom ui`.';
+let sessionLost = false;
+
+// isSessionLost dice si ya se detectó la sesión perdida; los sondeos lo consultan para parar.
+export function isSessionLost() {
+  return sessionLost;
+}
+
+function markSessionLost() {
+  if (sessionLost) return;
+  sessionLost = true;
+  if (typeof document === 'undefined' || !document.body) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'session-lost';
+  overlay.className = 'session-lost';
+  overlay.setAttribute('role', 'alertdialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'session-lost-title');
+  const box = document.createElement('div');
+  box.className = 'session-lost-box';
+  const title = document.createElement('h2');
+  title.id = 'session-lost-title';
+  title.textContent = 'Sesión no válida';
+  const text = document.createElement('p');
+  text.textContent = SESSION_LOST_MESSAGE;
+  box.append(title, text);
+  overlay.append(box);
+  document.body.append(overlay);
+}
+
 function errorMessage(data, status, statusText) {
   if (data && typeof data === 'object') {
     if (data.error) return String(data.error);
@@ -57,6 +90,12 @@ async function request(path, opts) {
     init.body = JSON.stringify(opts.body);
   }
 
+  // Con la sesión perdida no se vuelve a llamar a la API (salvo la comprobación de vida): así
+  // se detienen los sondeos y no se acumulan 401.
+  if (sessionLost && path !== '/api/health') {
+    throw new ApiError(SESSION_LOST_MESSAGE, 401, { code: 'session_required', error: SESSION_LOST_MESSAGE });
+  }
+
   let res;
   try {
     res = await fetch(path, init);
@@ -72,6 +111,10 @@ async function request(path, opts) {
     } catch (_) {
       data = { message: text };
     }
+  }
+  if (res.status === 401 && data && data.code === 'session_required') {
+    markSessionLost();
+    throw new ApiError(SESSION_LOST_MESSAGE, 401, data);
   }
   if (!res.ok) {
     throw new ApiError(errorMessage(data, res.status, res.statusText), res.status, data);

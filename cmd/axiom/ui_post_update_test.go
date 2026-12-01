@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
+	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,12 +82,12 @@ func TestPostUpdateSyncSkipsTheIdempotencyProbe(t *testing.T) {
 	var probes int
 	orig := probeAxiomFn
 	t.Cleanup(func() { probeAxiomFn = orig })
-	probeAxiomFn = func(context.Context, int) (bool, error) {
+	probeAxiomFn = func(context.Context, int, string) (dashboard.ProbeResult, error) {
 		probes++
-		return true, nil // «hay un Axiom en el puerto»
+		return dashboard.ProbeOurs, nil // «hay un Axiom propio en el puerto»
 	}
 
-	if dashboardAlreadyRunning(context.Background(), uiOptions{port: 47700, postUpdateSync: true}) {
+	if dashboardAlreadyRunning(context.Background(), uiOptions{port: 47700, postUpdateSync: true}, "s") != dashboard.ProbeNone {
 		t.Fatal("con --post-update-sync no debe darse por activo un Axiom ya existente")
 	}
 	if probes != 0 {
@@ -92,7 +95,77 @@ func TestPostUpdateSyncSkipsTheIdempotencyProbe(t *testing.T) {
 	}
 
 	// El arranque normal sí es idempotente.
-	if !dashboardAlreadyRunning(context.Background(), uiOptions{port: 47700}) || probes != 1 {
+	if dashboardAlreadyRunning(context.Background(), uiOptions{port: 47700}, "s") != dashboard.ProbeOurs || probes != 1 {
 		t.Fatalf("el arranque normal debe sondear y reutilizar el Axiom activo (sondeos=%d)", probes)
+	}
+}
+
+// F0-7: un dashboard que se anuncia como Axiom pero rechaza el secreto de este usuario se
+// distingue del propio, y el sondeo recibe el secreto.
+func TestDashboardAlreadyRunningDistinguishesForeign(t *testing.T) {
+	orig := probeAxiomFn
+	t.Cleanup(func() { probeAxiomFn = orig })
+	var gotSecret string
+	probeAxiomFn = func(_ context.Context, _ int, secret string) (dashboard.ProbeResult, error) {
+		gotSecret = secret
+		return dashboard.ProbeForeign, nil
+	}
+	if got := dashboardAlreadyRunning(context.Background(), uiOptions{port: 47700}, "mi-secreto"); got != dashboard.ProbeForeign {
+		t.Fatalf("resultado = %v, se esperaba ProbeForeign", got)
+	}
+	if gotSecret != "mi-secreto" {
+		t.Errorf("el sondeo debe presentar el secreto del usuario, recibió %q", gotSecret)
+	}
+	msg := errPortForeignMessage(47700)
+	if !strings.Contains(msg, "47700") || !strings.Contains(msg, "--port") {
+		t.Errorf("el aviso debe nombrar el puerto y sugerir --port: %q", msg)
+	}
+}
+
+func TestParseUIFlagsRotateSecret(t *testing.T) {
+	got, err := parseUIFlags([]string{"--rotate-secret"})
+	if err != nil || !got.rotateSecret {
+		t.Fatalf("--rotate-secret = %+v, %v", got, err)
+	}
+	if def, _ := parseUIFlags(nil); def.rotateSecret {
+		t.Error("rotateSecret debe estar apagado por defecto")
+	}
+}
+
+// Con --no-browser no se pide ningún código: no hay petición al servidor.
+func TestOpenUISessionNoBrowserMakesNoRequest(t *testing.T) {
+	if err := openUISession(1, "s", true); err != nil {
+		t.Fatalf("openUISession(noBrowser) = %v", err)
+	}
+}
+
+// El navegador se abre con la ruta de la página puente: el código de un solo uso nunca viaja en los
+// argumentos del proceso, y está en el fichero, que es 0600.
+func TestOpenUISessionKeepsTheCodeOutOfArgv(t *testing.T) {
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	orig := openBrowserFn
+	t.Cleanup(func() { openBrowserFn = orig })
+	var arg string
+	openBrowserFn = func(target string) error {
+		arg = target
+		return nil
+	}
+	if err := openUISession(47700, "a1b2", false); err != nil {
+		t.Fatalf("openUISession: %v", err)
+	}
+	if arg == "" || strings.Contains(arg, "code=") || strings.Contains(arg, "/auth") {
+		t.Fatalf("el navegador recibió %q: no puede llevar el código ni la URL de canje", arg)
+	}
+	data, err := os.ReadFile(arg)
+	if err != nil {
+		t.Fatalf("la página puente no existe: %v", err)
+	}
+	if !strings.Contains(string(data), "http://127.0.0.1:47700/auth?code=") {
+		t.Errorf("la página puente no contiene la URL de canje:\n%s", data)
+	}
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(arg); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("la página puente debe ser 0600: %v %v", info, err)
+		}
 	}
 }

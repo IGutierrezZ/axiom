@@ -47,7 +47,7 @@ func newWIEnv(t *testing.T, mode string) *wiEnv {
 	gw := &fakeGateway{applic: cli.WorkItemApplicability{Applicable: true, Plugin: "fake", RefAlias: "fk"}}
 	svc.SetIntegrationsGateway(gw)
 	srv := NewServer(svc)
-	return &wiEnv{ws: ws, svc: svc, srv: srv, h: srv.handler(), gw: gw}
+	return &wiEnv{ws: ws, svc: svc, srv: srv, h: srv.authedHandler(), gw: gw}
 }
 
 // api reutiliza el cliente de las pruebas de integraciones sobre la cadena completa.

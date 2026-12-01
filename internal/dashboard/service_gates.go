@@ -9,6 +9,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
@@ -318,7 +319,7 @@ func (s *Service) openGateSession(ctx context.Context, change string) (*gateSess
 
 // GateStop devuelve la parada del cambio, o su ausencia con el motivo (D11).
 func (s *Service) GateStop(ctx context.Context, change string) (*GateStopResponse, *MarksRefusal) {
-	if !validMarksChange(change) {
+	if pathsafe.Component(change) != nil {
 		return nil, jsonBodyInvalid(codeGateBodyInvalid, "el nombre del cambio no es válido")
 	}
 	gw := s.gatesGateway()
@@ -414,7 +415,7 @@ func gatePublicationDTO(p *sddstatus.PublicationProjection) *GatePublicationDTO 
 // RecordGate registra la decisión de la puerta proyectada (D8). Cada paso responde y para; ninguno
 // escribe antes del último, que delega en el núcleo con el digest que la persona vio.
 func (s *Service) RecordGate(ctx context.Context, req GateRecordRequest) (*GateRecorded, *MarksRefusal) {
-	if !validMarksChange(req.Change) {
+	if pathsafe.Component(req.Change) != nil {
 		return nil, jsonBodyInvalid(codeGateBodyInvalid, "el nombre del cambio no es válido")
 	}
 	if !req.Confirm {
@@ -557,7 +558,7 @@ func gateNotices(notices []cli.GateNotice) []GateNoticeDTO {
 // aprobación sin publicar y la publicación tras una cesión usan la misma ruta. Nunca ejecuta
 // `pushCommand`.
 func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*GatePublished, *MarksRefusal) {
-	if !validMarksChange(req.Change) {
+	if pathsafe.Component(req.Change) != nil {
 		return nil, jsonBodyInvalid(codeGateBodyInvalid, "el nombre del cambio no es válido")
 	}
 	if !req.Confirm {

@@ -11,7 +11,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,6 +22,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/explainer"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
@@ -56,6 +56,12 @@ type Server struct {
 	port       int
 	version    string
 
+	// secrets guarda el secreto por usuario; codes, los códigos de un solo uso pendientes (F0-7).
+	// now es el reloj de la sesión: nil usa time.Now y las pruebas lo sustituyen.
+	secrets *secretStore
+	codes   *codeBook
+	now     func() time.Time
+
 	// integrationsLock es el cerrojo de connect y discover (D-05): una petición solapada responde
 	// 409 integration_busy. integrationBudget es su plazo; las pruebas lo reducen.
 	integrationsLock  sync.Mutex
@@ -74,6 +80,8 @@ func NewServer(svc *Service) *Server {
 		mux:               http.NewServeMux(),
 		integrationBudget: defaultIntegrationBudget,
 		workItemBudget:    defaultWorkItemBudget,
+		secrets:           newSecretStore(defaultSecretPath),
+		codes:             &codeBook{},
 	}
 	svc.restartFn = s.relaunchAfterUpdate
 	s.registerRoutes()
@@ -94,6 +102,8 @@ func (s *Server) handler() http.Handler {
 func (s *Server) registerRoutes() {
 	// 1. Endpoints de la API REST
 	s.mux.HandleFunc("/api/health", s.handleHealth)
+	s.mux.HandleFunc("/api/session/challenge", s.handleChallenge)
+	s.mux.HandleFunc("/auth", s.handleAuth)
 	s.mux.HandleFunc("/api/projects", s.handleProjects)
 	s.mux.HandleFunc("/api/projects/switch", s.handleProjectsSwitch)
 	s.mux.HandleFunc("/api/projects/add", s.handleProjectsAdd)
@@ -116,6 +126,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/integrations/start", s.handleWorkItemStart)
 	s.mux.HandleFunc("/api/integrations/start/discard", s.handleWorkItemDiscard)
 	s.mux.HandleFunc("/api/workspace/specs/sync-status", s.handleSpecsSyncStatus)
+	s.mux.HandleFunc("/api/workspace/specs/fetch", s.handleSpecsFetch)
 	s.mux.HandleFunc("/api/workspace/specs/pull", s.handleSpecsPull)
 	s.mux.HandleFunc("/api/increments", s.handleIncrements)
 	s.mux.HandleFunc("/api/increments/verify", s.handleIncrementVerify)
@@ -207,10 +218,14 @@ func (s *Server) serve(listener net.Listener, port int) {
 	s.listener = listener
 	s.port = listener.Addr().(*net.TCPAddr).Port
 
+	// ReadHeaderTimeout corta las conexiones que envían las cabeceras gota a gota e IdleTimeout
+	// cierra las conexiones keep-alive ociosas (F0-3).
 	s.httpServer = &http.Server{
-		Handler:      s.handler(),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		Handler:           s.handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	go func() {
@@ -257,6 +272,10 @@ const dashboardCSP = "default-src 'self'; script-src 'self'; style-src 'self'; i
 	"font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; " +
 	"frame-ancestors 'none'"
 
+// maxRequestBody es el límite global del cuerpo de cualquier petición: 1 MiB, holgado para los
+// JSON del panel, que no recibe ficheros.
+const maxRequestBody = 1 << 20
+
 // isIntegrationsPath dice si la ruta es /api/integrations o cuelga de ella.
 func isIntegrationsPath(path string) bool {
 	return path == "/api/integrations" || strings.HasPrefix(path, "/api/integrations/")
@@ -267,7 +286,7 @@ func isIntegrationsPath(path string) bool {
 // de integración y es el blanco del DNS rebinding) y cualquier método que mute en cualquier ruta.
 // El resto (GET y HEAD de los assets estáticos) no expone nada que no sea público en el binario.
 func needsLocalGuard(r *http.Request) bool {
-	if strings.HasPrefix(r.URL.Path, "/api/") || isIntegrationsPath(r.URL.Path) {
+	if strings.HasPrefix(r.URL.Path, "/api/") || isIntegrationsPath(r.URL.Path) || r.URL.Path == pathAuth || inAPISpace(r.URL.Path) {
 		return true
 	}
 	switch r.Method {
@@ -302,6 +321,26 @@ func (s *Server) withHeaders(next http.Handler) http.Handler {
 		if r.Method == http.MethodOptions {
 			http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 			return
+		}
+
+		// Toda la API exige credencial (F0-7): Host y Origin frenan al navegador ajeno, la sesión
+		// frena a otros procesos y a otros usuarios de la máquina que comparten el bucle local.
+		if !s.requireSession(w, r) {
+			return
+		}
+
+		// Ningún endpoint recibe subidas: un cuerpo declarado mayor que maxRequestBody se rechaza
+		// sin leerlo, y uno sin longitud declarada se corta al alcanzarlo (F0-3). Los handlers con
+		// un límite más estricto lo siguen aplicando por encima de este.
+		if r.ContentLength > maxRequestBody {
+			s.respondJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
+				"code":  "body_too_large",
+				"error": fmt.Sprintf("El cuerpo de la petición supera %d bytes", maxRequestBody),
+			})
+			return
+		}
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
 		}
 
 		next.ServeHTTP(w, r)
@@ -493,7 +532,11 @@ func (s *Server) handleFSNativePicker(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req NativePickerRequest
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	// Un cuerpo vacío abre el selector sin carpeta inicial; un JSON mal formado es un error.
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido: " + err.Error()})
+		return
+	}
 
 	selected, err := s.service.PickFolderNative(r.Context(), req.InitialPath)
 	if err != nil {
@@ -532,6 +575,28 @@ func (s *Server) handleSpecsSyncStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dto, err := s.service.GetSpecsSyncStatus(r.Context())
+	if err != nil {
+		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	s.respondJSON(w, http.StatusOK, dto)
+}
+
+// handleSpecsFetch trae el remoto del repositorio de specs si el último fetch tiene más de
+// 5 minutos o el cuerpo pide {"force": true}. Responde 200 con el estado aunque el fetch falle:
+// el fallo viaja en fetch_error, nunca como error HTTP.
+func (s *Server) handleSpecsFetch(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Force bool `json:"force"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body)
+	}
+	dto, err := s.service.FetchSpecsRemote(r.Context(), body.Force)
 	if err != nil {
 		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
@@ -603,7 +668,7 @@ func (s *Server) handleIncrementVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.service.VerifyIncrement(req.Name)
 	if err != nil {
-		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
 		return
 	}
 	s.respondJSON(w, http.StatusOK, res)
@@ -623,7 +688,7 @@ func (s *Server) handleIncrementDetail(w http.ResponseWriter, r *http.Request) {
 
 	dto, err := s.service.GetIncrementDetail(name)
 	if err != nil {
-		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
 		return
 	}
 	s.respondJSON(w, http.StatusOK, dto)
@@ -646,7 +711,7 @@ func (s *Server) handleMigrateCumulative(w http.ResponseWriter, r *http.Request)
 
 	count, err := s.service.MigrateIncompleteTasksToCumulative(req.Change, req.Role)
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusInternalServerError), map[string]string{"error": err.Error()})
 		return
 	}
 
@@ -829,7 +894,7 @@ func (s *Server) handleArchiveSpecDetail(w http.ResponseWriter, r *http.Request)
 	}
 	entry, content, err := s.service.GetLivingSpecDetail(domain)
 	if err != nil {
-		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
 		return
 	}
 	s.respondJSON(w, http.StatusOK, map[string]interface{}{
@@ -1140,17 +1205,9 @@ func notesHeader(notes []string) string {
 }
 
 // explainerCSP es la política del HTML explicativo: sin scripts, sin recursos externos y solo
-// imágenes data:. Va en el handler (decisión 8 del diseño) y sustituye a dashboardCSP, que no
-// lleva frame-ancestors 'none' aquí porque este documento se enmarca en un iframe del mismo origen.
-const explainerCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
-
-var explainerChangeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`)
-
-// validExplainerChangeName acepta solo nombres de cambio simples: rechaza vacío, ".", "..",
-// separadores, ":", espacios, NUL y cualquier escape ya decodificado.
-func validExplainerChangeName(name string) bool {
-	return explainerChangeName.MatchString(name) && !strings.Contains(name, "..")
-}
+// imágenes data:. Va en el handler (decisión 8 del diseño) y sustituye a dashboardCSP; lleva
+// frame-ancestors 'self' en lugar de 'none' porque se enmarca en un iframe del mismo origen (F0-3).
+const explainerCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'"
 
 // handleExplainer sirve GET|HEAD /api/explainer?change=<n>&kind=spec|design. La ruta del fichero
 // la construye el servidor a partir del cambio y de una lista blanca de dos nombres.
@@ -1166,7 +1223,7 @@ func (s *Server) handleExplainer(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	change, kind := query.Get("change"), explainer.Kind(query.Get("kind"))
-	if !validExplainerChangeName(change) || !explainer.ValidKind(kind) {
+	if pathsafe.Component(change) != nil || !explainer.ValidKind(kind) {
 		http.Error(w, "Cambio o tipo de resumen inválidos", http.StatusBadRequest)
 		return
 	}
@@ -1188,4 +1245,13 @@ func (s *Server) handleExplainer(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		_, _ = w.Write(data)
 	}
+}
+
+// nameErrorStatus es el código HTTP de un error de servicio: 400 cuando la causa es un nombre de
+// la petición que no es un único componente de ruta (pathsafe), y fallback en cualquier otro caso.
+func nameErrorStatus(err error, fallback int) int {
+	if errors.Is(err, pathsafe.ErrInvalidComponent) {
+		return http.StatusBadRequest
+	}
+	return fallback
 }

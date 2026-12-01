@@ -17,6 +17,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
@@ -164,18 +165,6 @@ func marksBusy() *MarksRefusal {
 		"espera a que termine y repite")
 }
 
-// validMarksChange rechaza todo nombre que no sea un único componente de ruta, antes de componer
-// ninguna ruta con él.
-func validMarksChange(change string) bool {
-	if change == "" || change == "." || change == ".." || change != strings.TrimSpace(change) {
-		return false
-	}
-	if strings.ContainsAny(change, "/\\:\x00") || filepath.IsAbs(change) || filepath.VolumeName(change) != "" {
-		return false
-	}
-	return filepath.Base(change) == change
-}
-
 func marksBodyInvalid(message string) *MarksRefusal {
 	return jsonBodyInvalid(codeMarksBodyInvalid, message)
 }
@@ -209,7 +198,7 @@ func (s *Service) marksAvailability(change string) (marksContext, *MarksRefusal)
 // marksAvailabilityAt evalúa D14 con el motivo de topología antes que `marks_publisher_missing`:
 // topología, publicador, tipo de cambio (ODD, archivado), función activa y batería.
 func (s *Service) marksAvailabilityAt(loc workspace.Location, change string) (marksContext, *MarksRefusal) {
-	if !validMarksChange(change) {
+	if pathsafe.Component(change) != nil {
 		return marksContext{}, marksBodyInvalid("el nombre del cambio no es válido")
 	}
 	if topology, _ := loc.GoverningTopology(); topology != workspace.TopologyMultirepo {
@@ -388,7 +377,7 @@ func (s *Service) incrementAcceptanceMarks(loc workspace.Location, change string
 // RecordMark valida y añade una marca a `pruebas-estado.yaml` del cambio (D5, D6, D7). Solo añade:
 // el contenido previo del fichero es prefijo exacto del nuevo.
 func (s *Service) RecordMark(ctx context.Context, req MarkRequest) (*MarkRecorded, *MarksRefusal) {
-	if !validMarksChange(req.Change) {
+	if pathsafe.Component(req.Change) != nil {
 		return nil, marksBodyInvalid("el nombre del cambio no es válido")
 	}
 	mc, refusal := s.marksAvailability(req.Change)
@@ -492,7 +481,7 @@ func writeFileAtomic(dir, dest string, data []byte) error {
 // confirmación se comprueba antes de leer nada de git; sin pendientes responde
 // `nothing_to_publish` sin llamar al publicador.
 func (s *Service) PublishMarks(ctx context.Context, req PublishMarksRequest) (*MarksPublished, *MarksRefusal) {
-	if !validMarksChange(req.Change) {
+	if pathsafe.Component(req.Change) != nil {
 		return nil, marksBodyInvalid("el nombre del cambio no es válido")
 	}
 	if !req.Confirm {

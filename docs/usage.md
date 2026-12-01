@@ -322,9 +322,21 @@ axiom ui                 # abre el panel en el navegador por defecto
 axiom ui --detach        # servidor en segundo plano, sin consola, y abre el navegador
 axiom ui --port 47800    # otro puerto (la PWA instalada queda ligada al puerto original)
 axiom ui --no-browser    # solo el servidor, sin abrir ventana
+axiom ui --rotate-secret # regenera el secreto del panel (invalida todas las sesiones) y arranca con una sesión nueva
 ```
 
-Es idempotente: si ya hay un Axiom escuchando en el puerto, solo abre la ventana. Si lo ocupa otra aplicación, falla con un error que sugiere `--port`.
+Es idempotente: si ya hay un Axiom propio escuchando en el puerto, solo abre la ventana con una sesión nueva. Si lo ocupa otra aplicación, falla con un error que sugiere `--port`. Si lo atiende un dashboard de Axiom que no acepta tu sesión (de otro usuario de la máquina o de una versión anterior), tampoco lo abre y sugiere `--port`.
+
+#### Sesión del panel
+
+El panel escucha en el bucle local, que comparten todos los procesos y todos los usuarios de la máquina (un VDI o un Terminal Server, por ejemplo). Por eso toda la API exige una sesión; solo `GET /api/health` (comprobación de vida) y los recursos estáticos son públicos.
+
+- **Secreto por usuario.** La primera vez, Axiom genera 32 bytes aleatorios y los guarda en `panel-secret`, dentro de tu directorio de estado (`~/.axiom`, o `AXIOM_STATE_DIR`), con permisos `0600`. Dura entre reinicios y actualizaciones. Nunca se escribe en registros, ni en una URL, ni lo devuelve ningún endpoint.
+- **Identidad sin enviar el secreto.** La CLI nunca manda el secreto, ni cabecera `Authorization`, a lo que escuche en el puerto. Para saber si el panel es el tuyo le plantea un reto (`GET /api/session/challenge?nonce=<aleatorio>`): solo quien conoce el secreto firma el reto, ligado al puerto, y la CLI comprueba la firma en local. Si no coincide, el panel es ajeno y no se abre. El servidor sigue aceptando `Authorization: Bearer <secreto>` para automatización y pruebas, pero ningún cliente de Axiom lo envía.
+- **Enlace de un solo uso.** `axiom ui` acuña el código en local (firmado con el secreto y ligado al puerto, sin ninguna petición HTTP) y lo deja en una página puente, `ui-open.html`, en tu directorio de estado (modo `0600`, escritura atómica, misma comprobación de propietario y permisos que el secreto). El navegador se abre con la ruta de esa página, no con la URL: la ruta puede verse en los argumentos del proceso, el código no. La página redirige a `http://127.0.0.1:47700/auth?code=<código>`, que el navegador canjea por una cookie antes de volver a `/`. El código vale 60 segundos y una sola vez; el servidor en primer plano borra la página pasado ese plazo y los comandos que salen enseguida la dejan, porque caduca sola. Un enlace caducado, reutilizado o de otro puerto muestra una página que pide abrir el panel de nuevo con `axiom ui`. Con `--no-browser` no se emite ningún enlace: ejecuta `axiom ui` para entrar. Solo la CLI crea o regenera el secreto (con aviso si estaba corrupto); el servidor solo lo lee y, si no puede, responde 503 y rechaza toda credencial.
+- **Cookie de sesión.** `axiom_session` va firmada con el secreto (HMAC-SHA256), es `HttpOnly` y `SameSite=Strict`, y vale 30 días. Sobrevive a reinicios y actualizaciones del servidor; la PWA instalada comparte la cookie del perfil del navegador y mantiene `/` como página de inicio. Si caduca, el panel avisa de que hay que abrirlo con `axiom ui`.
+- **Rotación.** `axiom ui --rotate-secret` regenera el secreto de forma atómica, invalida todas las cookies y todos los códigos pendientes y continúa como un `axiom ui` normal, con un enlace nuevo.
+- **Límites.** Un programa que ya se ejecute con tu usuario puede leer `panel-secret` y usar el panel: la sesión protege frente a otros usuarios, no frente a software malicioso con tu cuenta. **La cookie se envía a cualquier puerto de `127.0.0.1`:** si visitas un servidor de otro usuario en otro puerto (por ejemplo, la PWA abriendo `47700` mientras tu panel corre en otro), lo recibe y puede usarla contra tu panel hasta 30 días o hasta que ejecutes `axiom ui --rotate-secret`; si lo sospechas, rota el secreto. En Unix, Axiom rechaza un secreto o un directorio de otro usuario o con permisos abiertos. **En Windows no se comprueban la ACL ni el propietario:** se confía en la ACL heredada de tu perfil, así que con `AXIOM_STATE_DIR` en una ruta compartida el secreto queda expuesto; usa siempre una carpeta de tu perfil.
 
 #### Alta de proyecto desde el dashboard
 
@@ -489,7 +501,7 @@ Como el resto de rutas de escritura, solo aceptan peticiones locales (`403` con 
 
 El flujo recomendado es instalar el panel como aplicación (PWA) desde el navegador y anclar ese icono; el servidor arranca solo con Windows.
 
-1. **Abre el panel.** El instalador (`scripts/install.ps1`) crea el acceso directo `Axiom` en el menú Inicio (`axiom ui --detach`, minimizado). Con `-NoShortcut` no se crea. También puedes entrar en `http://127.0.0.1:47700`.
+1. **Abre el panel.** El instalador (`scripts/install.ps1`) crea el acceso directo `Axiom` en el menú Inicio (`axiom ui --detach`, minimizado). Con `-NoShortcut` no se crea. Entrar directamente en `http://127.0.0.1:47700` sin sesión no funciona: abre el panel con el acceso directo o con `axiom ui` (véase [Sesión del panel](#sesión-del-panel)).
 2. **Instálalo como aplicación.** En Chrome o Edge, usa el icono de instalar de la barra de direcciones o el botón **Instalar aplicación** del panel.
 3. **Ancla el icono.** Ancla a la barra de tareas el icono de la aplicación instalada (no el del navegador).
 4. **Servidor con Windows.** El instalador registra la tarea programada de usuario `Axiom` (al iniciar sesión, con 30 s de retraso, sin elevación) que ejecuta `axiom ui --detach --no-browser`, y la arranca una vez al instalar. Con `-NoAutostart` no se registra; entonces, arranca el servidor con `axiom ui --detach` o con el acceso directo. Para quitarla: `Unregister-ScheduledTask -TaskName Axiom -Confirm:$false`. No hay desinstalador del acceso directo: bórralo a mano del menú Inicio.

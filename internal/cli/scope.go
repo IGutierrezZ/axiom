@@ -97,6 +97,13 @@ func resolveWorkspaceDir(scope InstallScope, homeDir string) (dir, notice string
 	if err != nil {
 		return "", ""
 	}
+	return resolveWorkspaceDirFrom(cwd, scope, homeDir)
+}
+
+// resolveWorkspaceDirFrom es resolveWorkspaceDir con la carpeta de partida ya
+// decidida (cwd): el CLI pasa la del proceso y el panel la raíz del proyecto
+// abierto, sin cambiar el directorio del proceso.
+func resolveWorkspaceDirFrom(cwd string, scope InstallScope, homeDir string) (dir, notice string) {
 	if scope != ScopeWorkspace {
 		return cwd, ""
 	}

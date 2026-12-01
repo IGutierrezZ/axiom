@@ -1115,6 +1115,8 @@ type uiOptions struct {
 	// mismo: el proceso nuevo debe quedarse con el MISMO puerto y sincronizar el
 	// workspace con los assets de la versión nueva.
 	postUpdateSync bool
+	// rotateSecret regenera el secreto del panel antes de arrancar (F0-7).
+	rotateSecret bool
 }
 
 // postUpdatePortWait es lo que el proceso relanzado espera a que el viejo libere el puerto.
@@ -1128,26 +1130,28 @@ func parseUIFlags(args []string) (uiOptions, error) {
 	fs.BoolVar(&opts.detach, "detach", false, "Lanzar el servidor en segundo plano sin consola, abrir la ventana y salir")
 	fs.StringVar(&opts.path, "path", ".", "Ruta base del espacio de trabajo")
 	fs.BoolVar(&opts.postUpdateSync, "post-update-sync", false, "Uso interno: arranque tras una actualización desde el dashboard (mismo puerto y sincronización del workspace)")
+	fs.BoolVar(&opts.rotateSecret, "rotate-secret", false, "Regenerar el secreto del panel: invalida todas las sesiones abiertas y sigue arrancando con una sesión nueva")
 	if err := fs.Parse(args); err != nil {
 		return uiOptions{}, err
 	}
 	return opts, nil
 }
 
-// probeAxiomFn es la costura del sondeo de /api/health; las pruebas la sustituyen.
+// probeAxiomFn es la costura del sondeo del puerto; las pruebas la sustituyen.
 var probeAxiomFn = dashboard.ProbeAxiom
 
-// dashboardAlreadyRunning dice si ya hay un Axiom sirviendo en el puerto pedido. Con
+// dashboardAlreadyRunning dice qué hay en el puerto pedido: ProbeOurs si es un Axiom que acepta el
+// secreto de este usuario, ProbeForeign si se anuncia como Axiom pero lo rechaza. Con
 // --post-update-sync NUNCA se sondea: el proceso relanzado se encuentra al dashboard
 // viejo aún sirviendo (hasta que este confirma que el hijo sigue vivo y cierra), y
 // tomarlo por «ya activo» haría salir al hijo y fallar la actualización. En ese caso
 // el hijo debe esperar a que el puerto quede libre (ListenAndServeWithRetry).
-func dashboardAlreadyRunning(ctx context.Context, opts uiOptions) bool {
+func dashboardAlreadyRunning(ctx context.Context, opts uiOptions, secret string) dashboard.ProbeResult {
 	if opts.postUpdateSync {
-		return false
+		return dashboard.ProbeNone
 	}
-	running, _ := probeAxiomFn(ctx, opts.port)
-	return running
+	result, _ := probeAxiomFn(ctx, opts.port, secret)
+	return result
 }
 
 // startDashboardServer enlaza el servidor. Tras una actualización exige el mismo
@@ -1194,17 +1198,40 @@ func runUI(args []string) {
 	// como cwd para no bloquear su borrado en Windows (worktrees).
 	_ = os.Chdir(dashboard.ServerWorkDir(baseDir))
 
-	// Idempotencia: si ya hay un Axiom en el puerto, solo se abre la ventana.
-	if dashboardAlreadyRunning(context.Background(), opts) {
-		existingURL := fmt.Sprintf("http://127.0.0.1:%d", *portFlag)
-		fmt.Printf("Axiom ya está activo en %s\n", existingURL)
-		openUIWindow(existingURL, *noBrowserFlag)
+	// Secreto del panel (F0-7): con --rotate-secret se regenera antes de nada, y un servidor ya en
+	// marcha lo relee solo, así que sus sesiones abiertas dejan de valer al instante.
+	if opts.rotateSecret {
+		if _, err := dashboard.RotateSessionSecret(); err != nil {
+			fmt.Printf("[ERROR] No se pudo regenerar el secreto del panel: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("Secreto del panel regenerado: todas las sesiones abiertas quedan invalidadas.")
+	}
+	secret, err := dashboard.LoadSessionSecret()
+	if err != nil {
+		fmt.Printf("[ERROR] No se pudo cargar el secreto del panel: %v\n", err)
+		os.Exit(1)
+	}
+
+	// Idempotencia: si ya hay un Axiom propio en el puerto, solo se abre la ventana con una
+	// sesión nueva. Si el puerto lo atiende un dashboard que rechaza nuestro secreto, es de otro
+	// usuario (o de una versión anterior): nunca se abre.
+	switch dashboardAlreadyRunning(context.Background(), opts, secret) {
+	case dashboard.ProbeForeign:
+		fmt.Println(errPortForeignMessage(*portFlag))
+		os.Exit(1)
+	case dashboard.ProbeOurs:
+		fmt.Printf("Axiom ya está activo en http://127.0.0.1:%d\n", *portFlag)
+		if err := openUISession(*portFlag, secret, *noBrowserFlag); err != nil {
+			fmt.Printf("[ERROR] %v\n", err)
+			os.Exit(1)
+		}
 		return
 	}
 
 	// Arranque desacoplado: el servidor vive en un proceso hijo sin consola.
 	if *detachFlag {
-		os.Exit(runUIDetached(*portFlag, baseDir, *noBrowserFlag))
+		os.Exit(runUIDetached(*portFlag, baseDir, secret, *noBrowserFlag))
 	}
 
 	svc := dashboard.NewServiceWithHub(baseDir, hubMgr)
@@ -1247,10 +1274,15 @@ func runUI(args []string) {
 	fmt.Println("================================================================================")
 
 	if !*noBrowserFlag {
+		// El código se acuña en el propio proceso y el navegador se abre con una página puente.
 		go func() {
 			time.Sleep(150 * time.Millisecond)
-			openUIWindow(url, false)
+			if err := openUISession(actualPort, secret, false); err != nil {
+				fmt.Printf("  (Aviso: no se pudo abrir el panel con sesión: %v)\n", err)
+			}
 		}()
+	} else {
+		fmt.Println("  Para entrar desde el navegador, ejecuta `axiom ui` en otra terminal (abre un enlace de sesión de un solo uso).")
 	}
 
 	// Esperar señal de parada

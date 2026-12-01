@@ -182,7 +182,7 @@ install_go() {
     step "Installing via go install"
 
     if ! command -v go &>/dev/null; then
-        fatal "Go 1.25.10 or newer is required for --method go. Install it from https://go.dev/dl/ or use the default binary method."
+        fatal "Go 1.27.4 or newer is required for --method go. Install it from https://go.dev/dl/ or use the default binary method."
     fi
 
     local version="latest"

@@ -1868,6 +1868,15 @@ func persistSyncManagedAssetStateWithBackground(store state.Store, selection mod
 // It parses CLI flags, discovers agents, builds the selection, then delegates
 // to RunSyncWithSelection for the actual sync execution.
 func RunSync(args []string) (SyncResult, error) {
+	return RunSyncFrom(args, "")
+}
+
+// RunSyncFrom es RunSync con la carpeta de partida explícita: con startDir vacío
+// parte de la carpeta actual del proceso (el CLI); con una ruta, parte de ella sin
+// consultar ni cambiar el directorio del proceso (el panel, que es un servidor
+// concurrente). En ámbito workspace la raíz se resuelve desde esa carpeta igual
+// que desde el cwd; en otros ámbitos startDir no interviene.
+func RunSyncFrom(args []string, startDir string) (SyncResult, error) {
 	flags, err := ParseSyncFlags(args)
 	if err != nil {
 		return SyncResult{}, err
@@ -1885,7 +1894,12 @@ func RunSync(args []string) (SyncResult, error) {
 
 	// En ámbito workspace la raíz es la del proyecto aunque se lance desde una
 	// subcarpeta; el aviso sale por stderr para no mezclarse con el informe.
-	workspaceDir, rootNotice := resolveWorkspaceDir(scope, homeDir)
+	var workspaceDir, rootNotice string
+	if startDir == "" {
+		workspaceDir, rootNotice = resolveWorkspaceDir(scope, homeDir)
+	} else {
+		workspaceDir, rootNotice = resolveWorkspaceDirFrom(startDir, scope, homeDir)
+	}
 	noteWorkspaceRoot(rootNotice)
 	return runSyncResolved(flags, scope, homeDir, workspaceDir, nil)
 }

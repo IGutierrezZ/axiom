@@ -15,6 +15,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/agents"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 )
 
@@ -33,6 +34,7 @@ func TestMain(m *testing.M) {
 		return "/bin", nil
 	}
 	codeGraphCLIUsable = func(string) bool { return true }
+	installFakeCodeGraphPackage(testCodeGraphPackage)
 	piCodeGraphEffectiveMCPProbe = func(string) (PiCodeGraphMCPProbeResult, error) {
 		return PiCodeGraphMCPProbeResult{
 			AdapterAvailable: true,
@@ -78,14 +80,14 @@ func TestDefinitionsIncludesCodeGraph(t *testing.T) {
 	if !ok {
 		t.Fatal("CodeGraph definition not found")
 	}
-	if def.PackageName != "@colbymchenry/codegraph@latest" || def.CommandName != "codegraph" {
+	if def.PackageName != toolpins.CodeGraph.Spec() || def.CommandName != "codegraph" {
 		t.Fatalf("CodeGraph definition = %#v", def)
 	}
 }
 
 func TestCodeGraphCommands(t *testing.T) {
 	want := [][]string{
-		{"npm", "install", "-g", "@colbymchenry/codegraph@latest"},
+		{"npm", "install", "-g", "--ignore-scripts", toolpins.CodeGraph.Spec()},
 		{"codegraph", "install", "--yes"},
 	}
 	if got := CodeGraphCommands(); !reflect.DeepEqual(got, want) {
@@ -109,7 +111,7 @@ func TestCodeGraphCommandsForDetectorUsesPnpmWhenNpmIsUnavailable(t *testing.T) 
 		t.Fatalf("CodeGraphCommandsForDetector() error = %v", err)
 	}
 	want := [][]string{
-		{"pnpm", "add", "-g", "@colbymchenry/codegraph@latest"},
+		{"pnpm", "add", "-g", "--ignore-scripts", toolpins.CodeGraph.Spec()},
 		{"codegraph", "install", "--yes"},
 	}
 	if !reflect.DeepEqual(commands, want) {
@@ -150,7 +152,7 @@ func TestCodeGraphCommandsForDetectorPrefersNpmWhenBothExist(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CodeGraphCommandsForDetector() error = %v", err)
 	}
-	if got := commands[0]; !reflect.DeepEqual(got, []string{"npm", "install", "-g", "@colbymchenry/codegraph@latest"}) {
+	if got := commands[0]; !reflect.DeepEqual(got, []string{"npm", "install", "-g", "--ignore-scripts", toolpins.CodeGraph.Spec()}) {
 		t.Fatalf("CodeGraphCommandsForDetector()[0] = %#v, want npm install", got)
 	}
 }
@@ -177,7 +179,7 @@ func TestInstallUsesPnpmWhenNpmIsUnavailable(t *testing.T) {
 	var commands []string
 	installed := false
 	_, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", t.TempDir(), RunnerFunc(func(name string, args ...string) error {
-		commands = append(commands, strings.Join(append([]string{name}, args...), " "))
+		commands = append(commands, recordedCommand(name, args))
 		installed = true
 		return nil
 	}), DetectorFunc(func(string) (string, error) {
@@ -190,7 +192,7 @@ func TestInstallUsesPnpmWhenNpmIsUnavailable(t *testing.T) {
 		t.Fatalf("InstallWithHome() error = %v", err)
 	}
 	want := []string{
-		"pnpm add -g @colbymchenry/codegraph@latest",
+		"pnpm add -g --ignore-scripts " + verifiedPackage,
 	}
 	if !reflect.DeepEqual(commands, want) {
 		t.Fatalf("commands = %#v, want %#v", commands, want)
@@ -204,7 +206,7 @@ func TestInstallWithHomeReportsPiChildClassifications(t *testing.T) {
 	installed := false
 	var commands []string
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "", home, RunnerFunc(func(name string, args ...string) error {
-		commands = append(commands, strings.Join(append([]string{name}, args...), " "))
+		commands = append(commands, recordedCommand(name, args))
 		installed = true
 		return nil
 	}), DetectorFunc(func(string) (string, error) {
@@ -219,7 +221,7 @@ func TestInstallWithHomeReportsPiChildClassifications(t *testing.T) {
 	if result.PiCodeGraph == nil || len(result.PiCodeGraph.Children) != 1 || result.PiCodeGraph.Children[0].Classification != PiChildCompatible {
 		t.Fatalf("PiCodeGraph classifications = %#v", result.PiCodeGraph)
 	}
-	if !reflect.DeepEqual(commands, []string{"npm install -g @colbymchenry/codegraph@latest"}) {
+	if !reflect.DeepEqual(commands, []string{"npm install -g --ignore-scripts " + verifiedPackage}) {
 		t.Fatalf("Pi-only commands = %#v, want package install without synthetic target", commands)
 	}
 }
@@ -879,7 +881,7 @@ func TestReconcileOpenCodeCodeGraphUsesUpstreamInstaller(t *testing.T) {
 
 	var command string
 	result, err := ReconcileOpenCodeCodeGraph(home, RunnerFunc(func(name string, args ...string) error {
-		command = strings.Join(append([]string{name}, args...), " ")
+		command = recordedCommand(name, args)
 		mustWrite(t, settingsPath, `{"mcp":{"user":{"type":"remote","url":"https://example.com"},"codegraph":{"type":"local","command":["codegraph","serve","--mcp"],"enabled":true}}}`)
 		return nil
 	}))
@@ -957,7 +959,7 @@ func TestInstallUsesUnifiedAntigravityConfigWithoutMigratedMarker(t *testing.T) 
 	mustWrite(t, filepath.Join(home, ".gemini", "antigravity-cli", "settings.json"), `{}`)
 
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(name string, args ...string) error {
-		command := strings.Join(append([]string{name}, args...), " ")
+		command := recordedCommand(name, args)
 		if command != "codegraph install --target antigravity,gemini --location global --yes" {
 			t.Fatalf("command = %q, want targeted Antigravity install", command)
 		}
@@ -992,7 +994,7 @@ func TestInstallRepairsRelativeAntigravityCommand(t *testing.T) {
 	mustWrite(t, filepath.Join(home, ".gemini", "settings.json"), `{"mcpServers":{"codegraph":{"command":"codegraph","args":["serve","--mcp"]}}}`)
 
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(name string, args ...string) error {
-		command := strings.Join(append([]string{name}, args...), " ")
+		command := recordedCommand(name, args)
 		if command != "codegraph install --target antigravity,gemini --location global --yes" {
 			t.Fatalf("command = %q, want targeted Antigravity repair", command)
 		}
@@ -1263,7 +1265,7 @@ func TestInstallRepairsMissingCLIWhenAgentMarkerExists(t *testing.T) {
 	var commands []string
 	installed := false
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(name string, args ...string) error {
-		commands = append(commands, strings.Join(append([]string{name}, args...), " "))
+		commands = append(commands, recordedCommand(name, args))
 		installed = true
 		return nil
 	}), DetectorFunc(func(string) (string, error) {
@@ -1276,7 +1278,7 @@ func TestInstallRepairsMissingCLIWhenAgentMarkerExists(t *testing.T) {
 		t.Fatalf("InstallWithHome() error = %v", err)
 	}
 	want := []string{
-		"npm install -g @colbymchenry/codegraph@latest",
+		"npm install -g --ignore-scripts " + verifiedPackage,
 	}
 	if !reflect.DeepEqual(commands, want) {
 		t.Fatalf("commands = %#v, want %#v", commands, want)
@@ -1351,7 +1353,7 @@ func TestInstallRejectsWSLWindowsNPMShimAfterPackageInstall(t *testing.T) {
 
 	var runnerCalls []string
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(name string, args ...string) error {
-		runnerCalls = append(runnerCalls, strings.Join(append([]string{name}, args...), " "))
+		runnerCalls = append(runnerCalls, recordedCommand(name, args))
 		if name != "npm" {
 			return errors.New("CodeGraph runner must not receive a rejected shim")
 		}
@@ -1362,7 +1364,7 @@ func TestInstallRejectsWSLWindowsNPMShimAfterPackageInstall(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "did not leave a runnable codegraph CLI available") {
 		t.Fatalf("InstallWithHome() error = %v, want unavailable CodeGraph outcome after package install", err)
 	}
-	if !reflect.DeepEqual(runnerCalls, []string{"npm install -g @colbymchenry/codegraph@latest"}) {
+	if !reflect.DeepEqual(runnerCalls, []string{"npm install -g --ignore-scripts " + verifiedPackage}) {
 		t.Fatalf("runner calls = %#v, want package install before stale-shim re-admission blocks CodeGraph", runnerCalls)
 	}
 	if result.StatusBefore == nil || result.StatusBefore.CLI != AvailabilityMissing || result.StatusBefore.CLIPath != "" {
@@ -1405,7 +1407,7 @@ func TestInstallFailurePaths(t *testing.T) {
 		if result.Tool != model.CommunityToolCodeGraph {
 			t.Fatalf("result tool = %q, want CodeGraph", result.Tool)
 		}
-		if len(result.CommandsRun) != 1 || !strings.Contains(result.CommandsRun[0], "npm install -g @colbymchenry/codegraph@latest") {
+		if len(result.CommandsRun) != 1 || !strings.Contains(normalizeRecorded(result.CommandsRun[0]), "npm install -g --ignore-scripts "+verifiedPackage) {
 			t.Fatalf("CommandsRun = %#v, want failed CLI install command", result.CommandsRun)
 		}
 	})
@@ -1438,8 +1440,8 @@ func TestInstallFailurePaths(t *testing.T) {
 		if len(result.CommandsRun) != 2 {
 			t.Fatalf("CommandsRun = %#v, want CLI install and failed agent wiring command", result.CommandsRun)
 		}
-		got := strings.Join(result.CommandsRun, "\n")
-		if !strings.Contains(got, "npm install -g @colbymchenry/codegraph@latest") || !strings.Contains(got, "codegraph install --target claude") || strings.Contains(got, "codegraph init") {
+		got := normalizeRecorded(strings.Join(result.CommandsRun, "\n"))
+		if !strings.Contains(got, "npm install -g --ignore-scripts "+verifiedPackage) || !strings.Contains(got, "codegraph install --target claude") || strings.Contains(got, "codegraph init") {
 			t.Fatalf("CommandsRun = %#v, want CLI install and agent wiring commands only", result.CommandsRun)
 		}
 	})

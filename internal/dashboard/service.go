@@ -33,6 +33,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/livingdoc"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/skillregistry"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
@@ -974,6 +975,11 @@ func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, err
 
 // MigrateIncompleteTasksToCumulative transfiere tareas pendientes de un rol no bloqueante a su incremento acumulativo correspondiente.
 func (s *Service) MigrateIncompleteTasksToCumulative(changeName, role string) (int, error) {
+	// El rol compone `tasks.<rol>.md` y `changes/cumulative-<rol>`: tiene que ser un único
+	// componente de ruta antes de tocar el disco.
+	if err := pathsafe.Component(role); err != nil {
+		return 0, err
+	}
 	path, kind, err := s.FindIncrementPath(changeName)
 	if err != nil {
 		return 0, err
@@ -1305,9 +1311,9 @@ func doctorStatusView(status doctor.Status) string {
 
 // runAppArgsFn executes an `axiom` command line in process. It is a
 // package-level seam, like upgradeSequenceReportFn, so tests can observe the
-// `sync` invocation (arguments and working directory) without a real sync
+// `sync` invocation (arguments and project root) without a real sync
 // writing agent configuration into the project and the user's home.
-var runAppArgsFn = app.RunArgs
+var runAppArgsFn = app.RunArgsFrom
 
 // RunSync ejecuta la sincronización de configuraciones y reglas de agentes del
 // proyecto abierto. Solo admite el ámbito 'workspace': el global se pide en la
@@ -1319,17 +1325,10 @@ func (s *Service) RunSync(scopeOpt ...string) (*EcosystemActionResponse, error) 
 			return &EcosystemActionResponse{Success: false, Action: "sync", Error: "el dashboard solo sincroniza el ámbito workspace"}, fmt.Errorf("ámbito de sincronización no admitido en el dashboard: %q", requested)
 		}
 	}
-
-	origWd, getErr := os.Getwd()
-	targetPath := s.getRootPath()
-	if targetPath != "" {
-		if cherr := os.Chdir(targetPath); cherr == nil && getErr == nil {
-			defer func() { _ = os.Chdir(origWd) }()
-		}
-	}
-
+	// La raíz viaja como parámetro: el panel es un servidor concurrente y cambiar el
+	// directorio del proceso (os.Chdir) afectaría a todas las demás peticiones.
 	var buf bytes.Buffer
-	err := runAppArgsFn([]string{"sync", "--scope", scope}, &buf)
+	err := runAppArgsFn([]string{"sync", "--scope", scope}, &buf, s.getRootPath())
 	rawOut := strings.TrimSpace(buf.String())
 	var lines []string
 	if rawOut != "" {
@@ -1603,8 +1602,20 @@ func (s *Service) SetBackupPinned(name string, pinned bool) (*BackupItem, error)
 	}, nil
 }
 
-// RestoreBackup restaura un respaldo previo por su ID.
+// RestoreBackup restaura un respaldo previo por su ID. El ID se pasa como argumento posicional de
+// `axiom restore`: uno que empiece por guion se leería como bandera, así que se rechaza antes.
 func (s *Service) RestoreBackup(name string) (*EcosystemActionResponse, error) {
+	if err := pathsafe.Component(name); err != nil || strings.HasPrefix(name, "-") {
+		if err == nil {
+			err = fmt.Errorf("%w %q: empieza por guion", pathsafe.ErrInvalidComponent, name)
+		}
+		return &EcosystemActionResponse{
+			Success: false,
+			Action:  "restore",
+			Message: "Identificador de respaldo no válido",
+			Error:   err.Error(),
+		}, nil
+	}
 	var buf bytes.Buffer
 	err := cli.RunRestore([]string{name, "--yes"}, &buf)
 	rawOut := strings.TrimSpace(buf.String())
@@ -1676,10 +1687,11 @@ func (s *Service) GetModelAssignments() (*ModelAssignmentsDTO, error) {
 	return dto, nil
 }
 
-// GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones (ODD-5.4).
-func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, error) {
-	root := s.getRootPath()
-	specsDir := root
+// specsRepoDir resuelve la carpeta del repositorio de especificaciones: la raíz del proyecto o el
+// repositorio de specs declarado en axiom.yaml.
+func (s *Service) specsRepoDir() (root, specsDir string) {
+	root = s.getRootPath()
+	specsDir = root
 	if cfg, err := workspace.LoadConfig(filepath.Join(root, "axiom.yaml")); err == nil && cfg.Workspace.SpecsRepository != "" {
 		if filepath.IsAbs(cfg.Workspace.SpecsRepository) {
 			specsDir = cfg.Workspace.SpecsRepository
@@ -1687,6 +1699,14 @@ func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, 
 			specsDir = filepath.Join(root, cfg.Workspace.SpecsRepository)
 		}
 	}
+	return root, specsDir
+}
+
+// GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones
+// (ODD-5.4). No toca la red: compara con la referencia remota tal como quedó en el último fetch y
+// dice cuándo fue (last_fetch). El fetch lo hace FetchSpecsRemote, bajo demanda.
+func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, error) {
+	root, specsDir := s.specsRepoDir()
 
 	result := &SpecsSyncStatusDTO{
 		Path:        specsDir,
@@ -1726,16 +1746,12 @@ func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, 
 		return result, nil
 	}
 
-	// 4. Ejecutar git fetch pasivo con timeout corto para no bloquear la UI si no hay conexión
-	fetchCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	cmdFetch := exec.CommandContext(fetchCtx, "git", "fetch", "--quiet")
-	cmdFetch.Dir = specsDir
-	if err := cmdFetch.Run(); err != nil {
-		result.SyncWarning = "No se pudo contactar con el repositorio remoto (posible modo offline o sin red)."
+	// 4. Cuándo se trajo el remoto por última vez (sello compartido o FETCH_HEAD).
+	if last, ok := lastRemoteFetch(specsDir); ok {
+		result.LastFetch = last.UTC().Format(time.RFC3339)
 	}
 
-	// 5. Contar commits por delante / por detrás respecto al tracking upstream (@{u})
+	// 5. Contar commits por delante / por detrás respecto al tracking upstream (@{u}), sin fetch.
 	cmdCount := exec.CommandContext(ctx, "git", "rev-list", "--left-right", "--count", "HEAD...@{u}")
 	cmdCount.Dir = specsDir
 	if out, err := cmdCount.Output(); err == nil {

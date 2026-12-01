@@ -12,6 +12,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
 )
 
 // Pestaña «Integraciones» del cambio (D-07). Es de solo lectura: no ejecuta ni reintenta la outbox
@@ -65,7 +66,7 @@ func changeFolderFor(changeRoot string) (integrations.Folder, bool) {
 // GetChangeIntegrations arma la pestaña del cambio. Un nombre inválido o un cambio inexistente son
 // fallos tipados; cualquier lectura que falle es un error parcial en la propia respuesta.
 func (s *Service) GetChangeIntegrations(name string) (*ChangeIntegrationsDTO, *integrationsError) {
-	if !validExplainerChangeName(name) {
+	if pathsafe.Component(name) != nil {
 		return nil, integrationsFail(400, "invalid_change_name", "el nombre del cambio no es válido")
 	}
 	location, err := s.locateIncrement(name)

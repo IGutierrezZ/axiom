@@ -10,9 +10,9 @@ import (
 
 // El proceso de `axiom ui` ya no tiene el workspace como directorio de trabajo
 // (ServerWorkDir). La sincronización posterior a la actualización debe seguir
-// apuntando a la raíz de --path: RunSync entra en ella con un Chdir temporal y
-// restaura el directorio anterior.
-func TestPostUpdateSync_TargetsThePathRootWhileTheProcessCwdIsElsewhere(t *testing.T) {
+// apuntando a la raíz de --path, que recibe como parámetro: el directorio del
+// proceso no cambia en ningún momento (el panel es un servidor concurrente).
+func TestPostUpdateSync_TargetsThePathRootWithoutChangingTheProcessCwd(t *testing.T) {
 	neutral := t.TempDir()
 	orig, err := os.Getwd()
 	if err != nil {
@@ -26,8 +26,13 @@ func TestPostUpdateSync_TargetsThePathRootWhileTheProcessCwdIsElsewhere(t *testi
 	svc := postUpdateService(t)
 	root := svc.getRootPath()
 
+	same := func(a, b string) bool {
+		ea, _ := filepath.EvalSymlinks(a)
+		eb, _ := filepath.EvalSymlinks(b)
+		return ea == eb
+	}
 	var cwdDuringSync string
-	stubRunAppArgs(t, func(_ []string, _ io.Writer) error {
+	calls := stubRunAppArgs(t, func(_ []string, _ io.Writer) error {
 		cwdDuringSync, _ = os.Getwd()
 		return nil
 	})
@@ -38,16 +43,14 @@ func TestPostUpdateSync_TargetsThePathRootWhileTheProcessCwdIsElsewhere(t *testi
 		t.Fatalf("estado = %+v", st)
 	}
 
-	same := func(a, b string) bool {
-		ea, _ := filepath.EvalSymlinks(a)
-		eb, _ := filepath.EvalSymlinks(b)
-		return ea == eb
+	if len(*calls) != 1 || !same((*calls)[0].dir, root) {
+		t.Fatalf("invocaciones = %+v, quiero una sola con la raíz %q como parámetro", *calls, root)
 	}
-	if !same(cwdDuringSync, root) {
-		t.Fatalf("la sincronización corrió en %q, quiero la raíz %q", cwdDuringSync, root)
+	if !same(cwdDuringSync, neutral) {
+		t.Fatalf("durante la sincronización el cwd era %q, quiero el neutro %q sin cambios", cwdDuringSync, neutral)
 	}
 	if after, _ := os.Getwd(); !same(after, neutral) {
-		t.Fatalf("el cwd tras sincronizar es %q, quiero el neutro %q restaurado", after, neutral)
+		t.Fatalf("el cwd tras sincronizar es %q, quiero el neutro %q", after, neutral)
 	}
 }
 

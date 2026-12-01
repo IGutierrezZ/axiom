@@ -1733,7 +1733,7 @@ func TestEngramBinaryUpgrade_StableChannelCallsDownloadFn(t *testing.T) {
 // TestEngramBinaryUpgrade_BetaChannelUsesGoInstallMain verifies that when
 // AXIOM_CHANNEL=beta, engramBinaryUpgrade delegates to
 // engramBetaInstallFn (the consolidated beta path, backed by
-// engram.DownloadLatestBinary(profile, true) in production). The stable
+// engram.DownloadPinnedBinary(profile, true) in production). The stable
 // engramDownloadFn must NOT be called.
 func TestEngramBinaryUpgrade_BetaChannelUsesGoInstallMain(t *testing.T) {
 	t.Setenv("AXIOM_CHANNEL", "beta")

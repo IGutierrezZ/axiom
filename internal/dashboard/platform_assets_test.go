@@ -617,3 +617,81 @@ type failedJobView struct {
 	Phases  bool   `json:"phases"`
 	Present string `json:"present"`
 }
+
+// La comprobación del remoto de specs no se sondea: se dispara al cargar y al volver a primer plano.
+func TestRemoteCheckWiring(t *testing.T) {
+	t.Parallel()
+	over := readAsset(t, "js/core/overview.js")
+	if regexp.MustCompile(`POLLED_SOURCES = \[[^\]]*'sync'`).MatchString(over) {
+		t.Errorf("'sync' no debe estar en POLLED_SOURCES: el sondeo no consulta el remoto")
+	}
+	shell := readAsset(t, "js/shell.js")
+	for _, marker := range []string{
+		"/api/workspace/specs/fetch", "visibilitychange", "addEventListener('focus'", "document.hidden",
+		"{ force: true }", "btn-specs-check", "isAutoCheckEnabled",
+	} {
+		if !strings.Contains(shell, marker) {
+			t.Errorf("shell.js no contiene %q", marker)
+		}
+	}
+	html := readAsset(t, "index.html")
+	for _, id := range []string{`id="btn-specs-check"`, `id="specs-auto-check"`, `id="specs-check-text"`} {
+		if !strings.Contains(html, id) {
+			t.Errorf("index.html no contiene %s", id)
+		}
+	}
+}
+
+// El formato «hace N min» y la preferencia se ejecutan de verdad con Node.
+func TestRemoteCheckLogicRuntime(t *testing.T) {
+	t.Parallel()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node no está disponible")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "remotecheck.mjs"), []byte(readAsset(t, "js/core/remotecheck.js")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := `import * as rc from './remotecheck.mjs';
+const now = Date.parse('2026-01-01T12:00:00Z');
+const ago = (ms) => new Date(now - ms).toISOString();
+const out = [
+  rc.formatLastFetch('', now), rc.formatLastFetch(undefined, now), rc.formatLastFetch('basura', now),
+  rc.formatLastFetch(ago(20000), now), rc.formatLastFetch(ago(7 * 60000), now),
+  rc.formatLastFetch(ago(3 * 3600000), now), rc.formatLastFetch(ago(50 * 3600000), now),
+  rc.describeRemoteCheck({ last_fetch: ago(60000) }, '', now).text,
+  rc.describeRemoteCheck({ last_fetch: ago(60000) }, 'timeout', now).text,
+];
+const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+out.push(String(rc.isAutoCheckEnabled(mem)));
+rc.setAutoCheckEnabled(mem, false); out.push(String(rc.isAutoCheckEnabled(mem)));
+rc.setAutoCheckEnabled(mem, true); out.push(String(rc.isAutoCheckEnabled(mem)));
+const broken = { getItem() { throw new Error('bloqueado'); }, setItem() { throw new Error('bloqueado'); } };
+out.push(String(rc.isAutoCheckEnabled(broken))); rc.setAutoCheckEnabled(broken, false);
+console.log(JSON.stringify(out));
+`
+	if err := os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, "run.mjs")
+	cmd.Dir = dir
+	raw, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("node falló: %v\n%s", err, raw)
+	}
+	var got []string
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("salida de node ilegible: %v\n%s", err, raw)
+	}
+	want := []string{
+		"nunca comprobado", "nunca comprobado", "nunca comprobado",
+		"comparado con el remoto hace menos de un minuto", "comparado con el remoto hace 7 min",
+		"comparado con el remoto hace 3 h", "comparado con el remoto hace 2 d",
+		"comparado con el remoto hace 1 min", "no se pudo comprobar",
+		"true", "false", "true", "true",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("remotecheck:\n%s\nse esperaba:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

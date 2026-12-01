@@ -60,6 +60,7 @@ var excludedRoutes = map[string]string{
 	"/api/fs/directories":                 "exploración de directorios del sistema de ficheros",
 	"/api/fs/native-picker":               "selector nativo de carpetas del sistema",
 	"/api/workspace/specs/sync-status":    "estado de git del repositorio de specs; no lee integraciones",
+	"/api/workspace/specs/fetch":          "mutación (POST): git fetch del repositorio de specs, a lo sumo cada 5 minutos",
 	"/api/workspace/specs/pull":           "mutación (POST): git pull del repositorio de specs",
 	"/api/increments/verify":              "mutación (POST): lanza la verificación",
 	"/api/increments/marks":               "mutación (POST): añade una marca de ejecución a pruebas-estado.yaml",
@@ -87,6 +88,8 @@ var excludedRoutes = map[string]string{
 	"/api/system/update":                  "mutación (POST): actualiza Axiom",
 	"/api/system/update/status":           "estado de una actualización en curso",
 	"/api/system/restart":                 "mutación (POST): reinicia el dashboard con la última versión",
+	"/api/session/challenge":              "reto de identidad público: firma el nonce de la CLI con el secreto, sin revelarlo (TestChallengeVerifiesAndIsBoundToPort)",
+	"/auth":                               "canje del código de un solo uso por la cookie de sesión; no lee integraciones",
 	"/icons/icon-192.png":                 "recurso estático",
 	"/icons/icon-512.png":                 "recurso estático",
 	"/icons/icon-maskable-512.png":        "recurso estático",
@@ -173,7 +176,7 @@ func TestNoReadOnlyDashboardRouteReturnsAnIntegrationSecret(t *testing.T) {
 	// Cadena completa de seguridad (handler()) con Host local: la que sirve el proceso real.
 	svc := NewService(ws.Master)
 	svc.SetGatesGateway(cli.NewGatesGateway())
-	handler := NewServer(svc).handler()
+	handler := NewServer(svc).authedHandler()
 	paths := make([]string, 0, len(coveredRoutes))
 	for _, path := range coveredRoutes {
 		paths = append(paths, path)

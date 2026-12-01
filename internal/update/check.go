@@ -87,7 +87,7 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	homebrewOwnership := HomebrewNone
 	// Axiom itself has no Homebrew formula: never probe ownership for it, so no
 	// brew hint can name Gentleman-Programming's same-named formula.
-	if profile.PackageManager == "brew" && strings.TrimSpace(tool.NpmPackage) == "" && !IsSelfToolName(tool.Name) {
+	if profile.PackageManager == "brew" && strings.TrimSpace(tool.NpmPackage) == "" && tool.InstallMethod != InstallCommunityTool && !IsSelfToolName(tool.Name) {
 		var err error
 		homebrewOwnership, err = homebrewOwnershipDetector(tool.Name)
 		if err != nil {
@@ -129,7 +129,7 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 			mainCommit, fetchErr = fetchMainCommit(ctx, tool.Owner, tool.Repo)
 			return
 		}
-		release, fetchErr = fetchLatestReleaseForTool(ctx, tool)
+		release, fetchErr = latestReleaseForTool(ctx, tool)
 	}()
 
 	wg.Wait()
@@ -397,9 +397,17 @@ func shortCommit(sha string) string {
 	return sha[:12]
 }
 
-func fetchLatestReleaseForTool(ctx context.Context, tool ToolInfo) (githubRelease, error) {
-	if pattern := strings.TrimSpace(tool.ReleaseTagPattern); pattern != "" {
-		return fetchLatestReleaseMatchingPattern(ctx, tool.Owner, tool.Repo, pattern)
+// latestReleaseForTool devuelve la release contra la que se compara la herramienta.
+// Con versión fijada por Axiom (PinnedVersion) es la fijada, sin consultar la red: una
+// actualización disponible es solo una versión fijada más nueva que la instalada. Sin
+// ella, la última release publicada upstream.
+func latestReleaseForTool(ctx context.Context, tool ToolInfo) (githubRelease, error) {
+	if pinned := strings.TrimPrefix(strings.TrimSpace(tool.PinnedVersion), "v"); pinned != "" {
+		tag := "v" + pinned
+		return githubRelease{
+			TagName: tag,
+			HTMLURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/%s", tool.Owner, tool.Repo, tag),
+		}, nil
 	}
 	return fetchLatestRelease(ctx, tool.Owner, tool.Repo)
 }

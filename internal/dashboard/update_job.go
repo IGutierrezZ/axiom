@@ -443,11 +443,10 @@ const manualSyncHint = "axiom sync --scope workspace"
 // Deja el estado en `syncing` de forma síncrona (la UI que recarga lo ve ya) y
 // ejecuta la sincronización en segundo plano. El proceso NO tiene el workspace como
 // directorio de trabajo (runUI lo deja en un directorio neutro, ServerWorkDir): la raíz
-// sincronizada es la de --path (getRootPath), porque RunSync entra en ella con un
-// os.Chdir temporal y restaura el directorio anterior al terminar. Ese cambio es del
-// proceso entero: mientras dura, otras acciones que dependan del cwd lo verían en el
-// workspace (riesgo previo de RunSync, anotado como seguimiento). Un POST /api/system/update durante la sincronización devuelve este mismo
-// trabajo en lugar de lanzar otro. Si ya hay un trabajo en curso no hace nada.
+// sincronizada es la de --path (getRootPath), que RunSync pasa como parámetro al
+// sync (sin os.Chdir: el directorio del proceso no cambia). Un POST /api/system/update
+// durante la sincronización devuelve este mismo trabajo en lugar de lanzar otro. Si ya
+// hay un trabajo en curso no hace nada.
 func (s *Service) StartPostUpdateSync() {
 	j := &s.update
 	j.mu.Lock()

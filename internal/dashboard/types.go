@@ -713,6 +713,12 @@ type SpecsSyncStatusDTO struct {
 	Ahead       int    `json:"ahead"`
 	SyncWarning string `json:"sync_warning,omitempty"`
 	LastChecked string `json:"last_checked"`
+	// LastFetch es el instante (RFC 3339) del último fetch correcto; vacío si nunca se comprobó.
+	LastFetch string `json:"last_fetch,omitempty"`
+	// Fetched indica que esta respuesta ha ejecutado un fetch (solo en POST).
+	Fetched bool `json:"fetched,omitempty"`
+	// FetchError explica por qué no se pudo comprobar el remoto (solo en POST).
+	FetchError string `json:"fetch_error,omitempty"`
 }
 
 // SpecsPullResultDTO describe el resultado de ejecutar pull sobre el repositorio de specs.

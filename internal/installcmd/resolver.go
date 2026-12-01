@@ -264,7 +264,7 @@ func validateGoForModuleInstall(profile system.PlatformProfile) error {
 
 // resolveEngramInstall returns the correct install command sequence for Engram per platform.
 // - darwin (brew): brew tap + brew install (via Gentleman-Programming/homebrew-tap)
-// - linux/windows: returns an error — callers must use engram.DownloadLatestBinary() instead.
+// - linux/windows: returns an error — callers must use engram.DownloadPinnedBinary() instead.
 //
 // The go install method has been removed because it required Go 1.24+ which most
 // users on Linux/Windows don't have. Pre-built binaries are available at:
@@ -279,7 +279,7 @@ func resolveEngramInstall(profile system.PlatformProfile) (CommandSequence, erro
 		}, nil
 	default:
 		return nil, fmt.Errorf(
-			"engram on %q/%q uses direct binary download — use engram.DownloadLatestBinary() instead of CommandSequence",
+			"engram on %q/%q uses direct binary download — use engram.DownloadPinnedBinary() instead of CommandSequence",
 			profile.OS, profile.PackageManager,
 		)
 	}

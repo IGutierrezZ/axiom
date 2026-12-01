@@ -493,28 +493,28 @@ func TestResolveComponentInstall(t *testing.T) {
 			component: model.ComponentEngram,
 			want:      CommandSequence{{"brew", "tap", "Gentleman-Programming/homebrew-tap"}, {"brew", "install", "engram"}},
 		},
-		// Linux and Windows engram now use DownloadLatestBinary() — resolver returns error.
+		// Linux and Windows engram now use DownloadPinnedBinary() — resolver returns error.
 		// These cases are handled by run.go's componentApplyStep directly.
 		{
-			name:      "engram on ubuntu returns error (uses DownloadLatestBinary instead)",
+			name:      "engram on ubuntu returns error (uses DownloadPinnedBinary instead)",
 			profile:   system.PlatformProfile{OS: "linux", LinuxDistro: system.LinuxDistroUbuntu, PackageManager: "apt"},
 			component: model.ComponentEngram,
 			wantErr:   true,
 		},
 		{
-			name:      "engram on arch returns error (uses DownloadLatestBinary instead)",
+			name:      "engram on arch returns error (uses DownloadPinnedBinary instead)",
 			profile:   system.PlatformProfile{OS: "linux", LinuxDistro: system.LinuxDistroArch, PackageManager: "pacman"},
 			component: model.ComponentEngram,
 			wantErr:   true,
 		},
 		{
-			name:      "engram on fedora returns error (uses DownloadLatestBinary instead)",
+			name:      "engram on fedora returns error (uses DownloadPinnedBinary instead)",
 			profile:   system.PlatformProfile{OS: "linux", LinuxDistro: system.LinuxDistroFedora, PackageManager: "dnf"},
 			component: model.ComponentEngram,
 			wantErr:   true,
 		},
 		{
-			name:      "engram on windows returns error (uses DownloadLatestBinary instead)",
+			name:      "engram on windows returns error (uses DownloadPinnedBinary instead)",
 			profile:   system.PlatformProfile{OS: "windows", PackageManager: "winget"},
 			component: model.ComponentEngram,
 			wantErr:   true,

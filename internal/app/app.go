@@ -75,6 +75,14 @@ func clearPendingSyncAfterDeferredSync(homeDir string, fallback state.InstallSta
 }
 
 func RunArgs(args []string, stdout io.Writer) error {
+	return RunArgsFrom(args, stdout, "")
+}
+
+// RunArgsFrom es RunArgs con la carpeta de partida explícita para `sync`: con
+// startDir vacío parte de la carpeta actual del proceso (el CLI); con una ruta, el
+// panel sincroniza ese proyecto sin cambiar el directorio del proceso. Los demás
+// comandos ignoran startDir.
+func RunArgsFrom(args []string, stdout io.Writer, startDir string) error {
 	if len(args) == 0 && (!isattyFn(os.Stdin.Fd()) || !isattyFn(os.Stdout.Fd())) {
 		return errors.New(nonInteractiveStartError)
 	}
@@ -278,7 +286,7 @@ func RunArgs(args []string, stdout io.Writer) error {
 
 		return nil
 	case "sync":
-		syncResult, err := cli.RunSync(args[1:])
+		syncResult, err := cli.RunSyncFrom(args[1:], startDir)
 		if err != nil {
 			return err
 		}
