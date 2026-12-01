@@ -7,8 +7,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 )
 
-const WindowsDistributionHoldMessage = "Windows binary distribution and Scoop are temporarily unavailable until publicly trusted Authenticode signing is enforced."
-
 // SourceInstallCommand returns the actionable install/update instruction for a
 // tool at an exact release, a beta main build, or the latest release when
 // version is empty. It emits a `go install` ONLY when the tool's declared module
@@ -91,10 +89,9 @@ func selfToolHint(tool ToolInfo, profile system.PlatformProfile) string {
 	switch profile.OS {
 	case "linux":
 		return "curl -fsSL https://raw.githubusercontent.com/" + tool.Owner + "/" + tool.Repo + "/main/scripts/install.sh | bash"
-	case "darwin":
+	case "darwin", "windows":
+		// Windows downloads its published zip too (F1-10).
 		return tool.Name + " upgrade (downloads pre-built binary)"
-	case "windows":
-		return WindowsDistributionHoldMessage + " Install/update from source with Go 1.27.4+: " + SourceInstallCommand(tool, "")
 	default:
 		return ""
 	}

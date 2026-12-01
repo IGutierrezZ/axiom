@@ -1288,7 +1288,7 @@ func TestUpdateHint(t *testing.T) {
 			name:    "axiom windows",
 			tool:    upstreamSourceTool,
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget"},
-			want:    "Windows binary distribution and Scoop are temporarily unavailable until publicly trusted Authenticode signing is enforced. Install/update from source with Go 1.27.4+: go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest",
+			want:    "axiom upgrade (downloads pre-built binary)",
 		},
 		{
 			name:          "engram macOS brew-owned",

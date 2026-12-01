@@ -20,6 +20,7 @@ import (
 
 	minisign "github.com/jedisct1/go-minisign"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/binarchive"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 	"github.com/IGutierrezZ/axiom/v3/internal/update"
@@ -87,10 +88,12 @@ var (
 // manifest and its exact repository/tag binding, parse one unique archive
 // digest, then download/check/extract and finally replace the binary.
 //
-// This function is not called on Windows — callers (strategy.go) gate it via
-// platform check and return a manual fallback error instead.
+// On Windows only the self-tool is downloaded (F1-10): its release ships a zip
+// holding <name>.exe, and the running executable is moved aside before the new
+// one takes its name (swapSelfBinary), because Windows does not let a running
+// image be overwritten. Other tools keep their manual Windows fallback.
 func Download(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile) error {
-	if profile.OS == "windows" {
+	if profile.OS == "windows" && !update.IsSelfTool(r.Tool) {
 		hint := r.UpdateHint
 		if hint == "" {
 			hint = fmt.Sprintf("Download from https://github.com/%s/%s/releases", r.Tool.Owner, r.Tool.Repo)
@@ -157,6 +160,23 @@ func Download(ctx context.Context, r update.UpdateResult, profile system.Platfor
 	}
 	defer f.Close()
 
+	if profile.OS == "windows" {
+		info, err := f.Stat()
+		if err != nil {
+			return fmt.Errorf("open archive: %w", err)
+		}
+		if err := binarchive.ExtractZipBinary(f, info.Size(), goInstallBinaryName(r.Tool.Name, "windows"), tmpBinaryPath); err != nil {
+			return fmt.Errorf("extract %s: %w", r.Tool.Name, err)
+		}
+		// The running executable cannot be overwritten on Windows, only
+		// renamed: it is moved aside and the verified binary takes its name.
+		// A go-install installation migrates here, in its own directory.
+		if err := swapSelfBinary(tmpBinaryPath, binaryPath); err != nil {
+			return fmt.Errorf("replace %q: %w", binaryPath, err)
+		}
+		return nil
+	}
+
 	if err := extractBinaryFromTarGz(f, r.Tool.Name, tmpBinaryPath); err != nil {
 		return fmt.Errorf("extract %s: %w", r.Tool.Name, err)
 	}
@@ -172,9 +192,14 @@ func Download(ctx context.Context, r update.UpdateResult, profile system.Platfor
 // resolveArchiveName returns the GoReleaser archive filename for the given
 // repo/version/os/arch combination.
 //
-// Convention: {repo}_{version}_{os}_{arch}.tar.gz
+// Convention: {repo}_{version}_{os}_{arch}.tar.gz, and .zip on Windows
+// (format_overrides in .goreleaser.yaml).
 func resolveArchiveName(repo, version, goos, goarch string) string {
-	return fmt.Sprintf("%s_%s_%s_%s.tar.gz", repo, version, goos, goarch)
+	extension := "tar.gz"
+	if goos == "windows" {
+		extension = "zip"
+	}
+	return fmt.Sprintf("%s_%s_%s_%s.%s", repo, version, goos, goarch, extension)
 }
 
 // resolveAssetURL constructs the GitHub Releases asset download URL.

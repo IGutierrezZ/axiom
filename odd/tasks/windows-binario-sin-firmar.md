@@ -62,12 +62,26 @@ Orden ajustado respecto al encargo: cada commit debe dejar las pruebas en verde,
   - Los metadatos de Windows salen del código de GoReleaser v2.15.2: el binario se llama `axiom.exe` (`Extra.Binary` sigue siendo `axiom`), el `zip` lista `axiom.exe` en `Binaries`, y los destinos son `windows_amd64_v1` y `windows_arm64_v8.0`.
   - El hook de procedencia rechaza una ejecución manual sobre una rama. El workflow le retira la identidad de GitHub Actions para que escriba el manifiesto local, que declara que no hay procedencia de release.
   - `promote-stable-rc.yml` ya omitía el archivo de procedencia en su lista, a diferencia de `promote-stable-preflight.sh`. Se deja como estaba, porque está fuera de alcance.
-- [ ] T2 · Actualizador:
-  - `selfUpgradeMethod` devuelve `InstallBinary` en Windows;
-  - `Download` acepta Windows y `zip`, con el extractor compartido movido desde `internal/components/engram/download.go`;
-  - sustitución del `.exe` en uso con `swapSelfBinary`;
-  - retirar `WindowsDistributionHoldMessage` y sus usos;
-  - pruebas del actualizador con un `zip` falso y de la migración desde `go install`.
+  **Commit:** `18d2be9c9`.
+- [x] T2 · Actualizador:
+  - `selfUpgradeMethod(tool, profile, beta)` devuelve `InstallBinary` para el canal estable en todos los sistemas, Windows incluido. La beta de Windows sigue en `go install …@main`, o en compilación desde el código si `go install` no resuelve;
+  - `upgradeMethod(r, profile)` aplica esa regla de canal donde se conoce el resultado: `runStrategy`, `executeOne`, `ExecuteWithOptions` y la comprobación previa del destino de Go, que ahora solo afecta a la beta de Windows;
+  - `Download` acepta Windows para Axiom: el `zip` (`resolveArchiveName`) pasa la misma autenticación minisign y el mismo checksum, se extrae `axiom.exe` y el `.exe` en uso se sustituye con `swapSelfBinary`. Una instalación hecha con `go install` se migra en su propia carpeta. El resto de herramientas conserva su aviso manual en Windows;
+  - extractor compartido `internal/binarchive.ExtractZipBinary`: exige exactamente un fichero regular con ese nombre, limita el tamaño y no deja nada si falla. Engram lo usa; se retiran `extractZipBinary`, `byteReaderAt` y el `downloadAndExtractZip` sin llamantes (también de `.deadcode-baseline.txt`);
+  - retirados `WindowsDistributionHoldMessage` y `selfWindowsSourceInstallHint`. La pista de Windows pasa a ser `axiom upgrade (downloads pre-built binary)`.
+
+  **Ruta:** el código, inline. La adaptación de las pruebas de enrutado y las pruebas nuevas de `Download` se delegaron en un escritor acotado, para proteger el contexto del orquestador (sesión larga). El orquestador repitió su comando de prueba.
+  **Evidencia:**
+  - `go build ./...` correcto;
+  - `go vet` limpio en Windows y con `GOOS=linux` (`./internal/update/...`, `./internal/binarchive`, `./internal/components/engram`);
+  - `go test` correcto en `./internal/binarchive`, `./internal/components/engram`, `./internal/update` y `./internal/update/upgrade` (este último entero y con `-run 'Windows|Method|Download|Beta|Routing|Strategy'`).
+
+  Pruebas nuevas:
+  - `download_zip_test.go`: migración de un `axiom.exe` en un `go/bin` al binario publicado; checksum erróneo y `zip` sin binario que dejan el anterior intacto; herramienta ajena sin red; nombre del archivo por sistema;
+  - `TestUpgradeMethodSelfToolBetaRouting`;
+  - `TestAxiomWindowsStableUpgradeRoutesToBinaryDownload`, que sustituye a la prueba que exigía el aviso manual y ya no usa la identidad gentle-ai.
+
+  **Hallazgo:** el nombre `download_windows_test.go` habría limitado el fichero a Windows por la convención `_windows` de Go, así que se llama `download_zip_test.go`.
 - [ ] T3 · `install.ps1`: descarga del `zip`, checksum, firma minisign si hay `minisign.exe` (si no, aviso visible), instalación en una carpeta de usuario y PATH.
 - [ ] T4 · Guardas y documentación: revertir D1; `docs/release-signing.md`, `docs/platforms.md`, `docs/quickstart.md` y el README; restos de gentle-ai en `internal/update/upgrade/windows_distribution_policy_test.go`; spec viva.
 

@@ -278,49 +278,36 @@ func TestRunStrategy_GoInstallFailure(t *testing.T) {
 	}
 }
 
-// TestEffectiveMethodAxiomOnWindowsUsesFailClosedBinaryPolicy verifies that
-// Windows never routes axiom through a remote installer, and that when no
-// usable `go install` target is declared it falls back to the binary strategy —
-// which on Windows is an explicit refusal naming a runnable source-install
-// command, not a download.
-func TestEffectiveMethodAxiomOnWindowsUsesFailClosedBinaryPolicy(t *testing.T) {
+// TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy verifies that a stable
+// axiom upgrade on Windows is the published, minisign-authenticated binary,
+// never a remote installer script, a go install or a source build, whatever
+// the declared install method. Only a beta result keeps the local-compilation
+// routes.
+func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 	tests := []struct {
 		name string
 		tool update.ToolInfo
 	}{
-		{
-			name: "binary remains policy boundary",
-			tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary},
-		},
-		{
-			name: "legacy script declaration is disabled",
-			tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallScript},
-		},
+		{name: "binary declaration", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary}},
+		{name: "legacy script declaration is disabled", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallScript}},
+		{name: "go import path does not divert a stable upgrade", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v3"}},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: true}
-			method := effectiveMethod(tc.tool, profile)
-			if method == update.InstallScript || method == update.InstallBinary {
-				t.Errorf("effectiveMethod(%q) = %q, want InstallSourceBuild for unresolvable go install", tc.tool.Name, method)
+			if method := effectiveMethod(tc.tool, profile); method != update.InstallBinary {
+				t.Errorf("effectiveMethod(%q) = %q, want %q", tc.tool.Name, method, update.InstallBinary)
 			}
 		})
 	}
 
-	// Renamed from "Go availability still requires an explicit source install",
-	// which encoded the previous policy: Windows refused to self-upgrade even
-	// with Go on PATH. That policy has been changed deliberately. No signed
-	// Windows binary is published, so there is no asset to download and verify
-	// with minisign; a pinned `go install <importPath>@vX.Y.Z` — still checked
-	// against the Go checksum database, since goInstallUpgrade does not touch
-	// cmd.Env — is the only automatic upgrade path Windows has.
-	t.Run("Go availability upgrades through a pinned go install", func(t *testing.T) {
+	t.Run("beta keeps the go install route", func(t *testing.T) {
 		tool := update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v3"}
 		profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: true}
-		method := effectiveMethod(tool, profile)
-		if method != update.InstallGoInstall {
-			t.Errorf("effectiveMethod(%q) = %q, want %q", tool.Name, method, update.InstallGoInstall)
+		r := update.UpdateResult{Tool: tool, LatestVersion: "main@abc1234", Status: update.UpdateAvailable}
+		if method := upgradeMethod(r, profile); method != update.InstallGoInstall {
+			t.Errorf("upgradeMethod(beta) = %q, want %q", method, update.InstallGoInstall)
 		}
 	})
 }

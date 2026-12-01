@@ -65,7 +65,8 @@ type strategyOutcome struct {
 //   - brew profile → brewUpgrade for tools Homebrew owns (never Axiom itself)
 //   - go-install method + apt/pacman/other → goInstallUpgrade
 //   - binary method + linux/darwin → binaryUpgrade
-//   - binary method + windows → manualFallback (axiom explains the signed-distribution hold)
+//   - binary method + windows → binaryUpgrade for axiom (zip, swapped in while
+//     running); manualFallback for other tools
 //   - script method + linux/darwin + other → scriptUpgrade (curl | bash install.sh)
 //   - script method + windows → manualFallback
 //   - OpenCode plugin method → update materialized package in ~/.config/opencode when possible
@@ -85,7 +86,7 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 		return false, goInstallMainUpgrade(r.Tool)
 	}
 
-	method := effectiveMethod(r.Tool, profile)
+	method := upgradeMethod(r, profile)
 	if ownership != update.HomebrewNone {
 		method = update.InstallBrew
 	}
@@ -707,20 +708,17 @@ func prependGoPattern(existing, pattern string) string {
 // binaryUpgrade handles binary-release upgrades via GitHub Releases asset download.
 //
 // engram has its own cross-platform binary downloader (DownloadPinnedBinary) that
-// works on all platforms including Windows. Other Windows binary upgrades return
-// ManualFallbackError so the executor surfaces them as UpgradeSkipped.
+// works on all platforms including Windows. Axiom downloads its own Windows zip
+// (F1-10). Other Windows binary upgrades return ManualFallbackError so the
+// executor surfaces them as UpgradeSkipped.
 func binaryUpgrade(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile) error {
-	if profile.OS == "windows" && update.IsSelfTool(r.Tool) {
-		return &ManualFallbackError{Hint: selfWindowsSourceInstallHint(r)}
-	}
-
 	// engram: always use its dedicated binary downloader regardless of platform
 	// (except brew, which is handled by effectiveMethod before we get here).
 	if r.Tool.Name == "engram" {
 		return engramBinaryUpgrade(profile)
 	}
 
-	if profile.OS == "windows" {
+	if profile.OS == "windows" && !update.IsSelfTool(r.Tool) {
 		// Windows binary auto-upgrade is not supported for generic tools yet.
 		// Return a ManualFallbackError so the executor surfaces this as UpgradeSkipped
 		// with an actionable hint — NOT as UpgradeFailed.
@@ -733,14 +731,9 @@ func binaryUpgrade(ctx context.Context, r update.UpdateResult, profile system.Pl
 		}
 	}
 
-	// For Linux/macOS binary installs: delegate to the download package.
+	// Linux/macOS binary installs and the Windows self-tool: delegate to the
+	// download package.
 	return downloadAndReplace(ctx, r, profile)
-}
-
-func selfWindowsSourceInstallHint(r update.UpdateResult) string {
-	return update.WindowsDistributionHoldMessage + " " +
-		"No binary or remote script was downloaded or executed. Install/update from source with Go 1.27.4+:\n  " +
-		update.SourceInstallCommand(r.Tool, r.LatestVersion)
 }
 
 // engramBinaryUpgrade downloads or installs the latest engram binary.

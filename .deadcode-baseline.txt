@@ -54,7 +54,6 @@ internal/components/communitytool/pi_codegraph.go	verifyPiMCP
 internal/components/communitytool/tool.go	CodeGraphCommands
 internal/components/communitytool/tool.go	CodeGraphCommandsForDetector
 internal/components/engram/download.go	downloadAndExtractTarGz
-internal/components/engram/download.go	downloadAndExtractZip
 internal/components/engram/inject.go	Inject
 internal/components/engram/inject.go	SetLookPathForTest
 internal/components/engram/inject.go	engramServerJSON

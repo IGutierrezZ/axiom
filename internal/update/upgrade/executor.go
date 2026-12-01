@@ -515,7 +515,7 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 	// Executable tools: run upgrade strategy.
 	for _, candidate := range executable {
 		r := candidate.result
-		method := effectiveMethod(r.Tool, profile)
+		method := upgradeMethod(r, profile)
 		msg := fmt.Sprintf("Upgrading %s via %s (%s → %s)", r.Tool.Name, method, r.InstalledVersion, r.LatestVersion)
 		sp := NewSpinner(pw, msg)
 		toolResult := executeOne(ctx, r, profile, dryRun, candidate.goInstallDestination)
@@ -564,7 +564,7 @@ func preflightWindowsSelfBinaryUpgrades(executable []executableUpdate, profile s
 	skipped := make([]ToolUpgradeResult, 0)
 	for _, candidate := range executable {
 		r := candidate.result
-		if profile.OS != "windows" || !update.IsSelfTool(r.Tool) || effectiveMethod(r.Tool, profile) != update.InstallGoInstall {
+		if profile.OS != "windows" || !update.IsSelfTool(r.Tool) || upgradeMethod(r, profile) != update.InstallGoInstall {
 			remaining = append(remaining, candidate)
 			continue
 		}
@@ -576,7 +576,7 @@ func preflightWindowsSelfBinaryUpgrades(executable []executableUpdate, profile s
 					ToolName:   r.Tool.Name,
 					OldVersion: r.InstalledVersion,
 					NewVersion: r.LatestVersion,
-					Method:     effectiveMethod(r.Tool, profile),
+					Method:     upgradeMethod(r, profile),
 					Status:     UpgradeSkipped,
 					ManualHint: hint,
 				})
@@ -604,7 +604,7 @@ func executeOne(ctx context.Context, r update.UpdateResult, profile system.Platf
 		ToolName:   r.Tool.Name,
 		OldVersion: r.InstalledVersion,
 		NewVersion: r.LatestVersion,
-		Method:     effectiveMethod(r.Tool, profile),
+		Method:     upgradeMethod(r, profile),
 	}
 
 	if dryRun {
@@ -661,7 +661,7 @@ func effectiveMethod(tool update.ToolInfo, profile system.PlatformProfile) updat
 	// Axiom has no Homebrew formula (a same-named one belongs to Gentleman-Programming),
 	// so the self tool is resolved before any Homebrew ownership check.
 	if update.IsSelfTool(tool) {
-		return selfUpgradeMethod(tool, profile)
+		return selfUpgradeMethod(tool, profile, false)
 	}
 	if profile.PackageManager == "brew" && homebrewPackageInstalled(tool.Name) {
 		return update.InstallBrew
@@ -672,19 +672,32 @@ func effectiveMethod(tool update.ToolInfo, profile system.PlatformProfile) updat
 	return tool.InstallMethod
 }
 
+// upgradeMethod resolves the strategy for one update result. It differs from
+// effectiveMethod only for a beta self-upgrade on Windows, whose target is the
+// main branch and therefore has no published binary to download.
+func upgradeMethod(r update.UpdateResult, profile system.PlatformProfile) update.InstallMethod {
+	if IsSelfBetaUpgrade(r) {
+		return selfUpgradeMethod(r.Tool, profile, true)
+	}
+	return effectiveMethod(r.Tool, profile)
+}
+
 // selfUpgradeMethod resolves how the self-tool upgrades itself, once
 // Homebrew ownership has already been ruled out.
 //
-// Trust anchors differ by platform (D-02):
-//
-//   - Linux and macOS publish signed release binaries → InstallBinary.
-//   - Windows with GoInstallResolvable() → InstallGoInstall (checksum-verified).
-//   - Windows without resolvable go install → InstallSourceBuild (clone + build).
+//   - A stable release on every platform, Windows included (F1-10), is the
+//     published binary, authenticated by the minisign-signed checksum
+//     manifest → InstallBinary. A Windows installation made with `go install`
+//     migrates to it on its next stable upgrade.
+//   - A beta (main) build on Windows is compiled locally: with
+//     GoInstallResolvable() → InstallGoInstall, otherwise InstallSourceBuild
+//     (clone + build). On Linux and macOS runStrategy sends the beta to
+//     `go install …@main` before any method is consulted.
 //
 // This function is the ONLY place the self-tool's method is decided, which
 // keeps the routing structural rather than incidental.
-func selfUpgradeMethod(tool update.ToolInfo, profile system.PlatformProfile) update.InstallMethod {
-	if profile.OS == "windows" {
+func selfUpgradeMethod(tool update.ToolInfo, profile system.PlatformProfile, beta bool) update.InstallMethod {
+	if beta && profile.OS == "windows" {
 		if profile.GoAvailable && tool.GoInstallResolvable() {
 			return update.InstallGoInstall
 		}
