@@ -599,6 +599,8 @@ func agentConfigDir(homeDir, agentID string) string {
 		return filepath.Join(cfgBase, "Code")
 	case "codex":
 		return filepath.Join(homeDir, ".codex")
+	case "kiro":
+		return filepath.Join(homeDir, ".kiro")
 	default:
 		return ""
 	}

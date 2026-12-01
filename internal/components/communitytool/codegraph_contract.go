@@ -46,6 +46,8 @@ var codeGraphCompatibilityTable = map[model.AgentID]codeGraphCompatibility{
 	// CodeGraph tiene el destino `copilot-cli` (comprobado con `codegraph install
 	// --print-config copilot-cli`, 1.6.2): escribe <COPILOT_HOME|~/.copilot>/mcp-config.json.
 	model.AgentGitHubCopilotCLI: nativeCompatibility(model.AgentGitHubCopilotCLI, "copilot-cli"),
+	// Kiro queda fuera de CodeGraph hasta que su cableado MCP tenga pruebas propias (T4).
+	model.AgentKiro: excludedCompatibility(model.AgentKiro),
 }
 
 func nativeCompatibility(id model.AgentID, target string) codeGraphCompatibility {

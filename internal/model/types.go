@@ -72,6 +72,11 @@ const (
 // carpeta de skills.
 const AgentGitHubCopilotCLI AgentID = "github-copilot-cli"
 
+// AgentKiro cubre Kiro IDE (1.0+) y Kiro CLI (V3+, binario `kiro-cli`): los dos
+// leen la misma configuración de ~/.kiro y de <proyecto>/.kiro, así que Axiom la
+// escribe una sola vez. No es el retirado `kiro-ide`, que el estado sigue ignorando.
+const AgentKiro AgentID = "kiro"
+
 // SupportTier indicates how fully an agent supports the Gentleman AI ecosystem.
 // All current agents receive the full SDD orchestrator, skill files, MCP config,
 // and system prompt injection. The tier is kept as metadata for display purposes.
@@ -226,6 +231,7 @@ var knownAgentIDs = map[AgentID]struct{}{
 	AgentPi:               {},
 	AgentTrae:             {},
 	AgentGitHubCopilotCLI: {},
+	AgentKiro:             {},
 }
 
 // IsKnownAgentID dice si Axiom admite el agente. Un identificador que no lo es

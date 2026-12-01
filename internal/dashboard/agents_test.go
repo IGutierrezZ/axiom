@@ -140,7 +140,7 @@ func TestInstallProjectAgentRejectsBeforeWriting(t *testing.T) {
 	}{
 		{"sin modo workspace", "proyecto", `{"agent":"github-copilot-cli"}`, http.StatusBadRequest},
 		{"no seleccionable", "proyecto", `{"agent":"qwen-code"}`, http.StatusBadRequest},
-		{"desconocido", "proyecto", `{"agent":"kiro"}`, http.StatusBadRequest},
+		{"desconocido", "proyecto", `{"agent":"kiro-ide"}`, http.StatusBadRequest},
 		{"vacío", "proyecto", `{}`, http.StatusBadRequest},
 		{"JSON inválido", "proyecto", `{`, http.StatusBadRequest},
 		{"sin proyecto activo", "", `{"agent":"cursor"}`, http.StatusConflict},

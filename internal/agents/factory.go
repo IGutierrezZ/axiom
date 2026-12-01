@@ -9,6 +9,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/copilotcli"
 	cursoradapter "github.com/IGutierrezZ/axiom/v3/internal/agents/cursor"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/gemini"
+	"github.com/IGutierrezZ/axiom/v3/internal/agents/kiro"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/pi"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/qwen"
@@ -29,6 +30,7 @@ var defaultAgentIDs = []model.AgentID{
 	model.AgentPi,
 	model.AgentTrae,
 	model.AgentGitHubCopilotCLI,
+	model.AgentKiro,
 }
 
 func NewAdapter(agent model.AgentID) (Adapter, error) {
@@ -55,6 +57,8 @@ func NewAdapter(agent model.AgentID) (Adapter, error) {
 		return trae.NewAdapter(), nil
 	case model.AgentGitHubCopilotCLI:
 		return copilotcli.NewAdapter(), nil
+	case model.AgentKiro:
+		return kiro.NewAdapter(), nil
 	default:
 		return nil, AgentNotSupportedError{Agent: agent}
 	}

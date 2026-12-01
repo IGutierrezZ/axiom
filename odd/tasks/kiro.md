@@ -88,7 +88,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
 
 ## Tareas
 
-- [ ] T1 · **Registro y adaptador `kiro`.**
+- [x] T1 · **Registro y adaptador `kiro`.**
   - `AgentKiro` en `model`, catálogo, factoría y manifiesto de capacidades (como Cursor).
   - Adaptador nuevo con:
     - rutas de `~/.kiro` (instrucciones, agentes, skills, `settings/mcp.json`, hooks);
@@ -142,8 +142,30 @@ Pendiente (T8).
 
 ## Progreso
 
-Sin tareas cerradas.
+### T1 · Registro y adaptador `kiro`
+
+- **Alta del agente.** `model.AgentKiro` (`"kiro"`) en `knownAgentIDs`, catálogo («Kiro», `~/.kiro`), factoría, manifiesto, `config_scan`, `validate` (detección por defecto) y `doctor` (`agentConfigDir`).
+- **Adaptador nuevo `internal/agents/kiro`:**
+  - Rutas bajo `<raíz>/.kiro`, que valen igual para `~` y para un proyecto: `steering/axiom.md` con `StrategyFileReplace` (sin front matter, Kiro lo incluye siempre), `skills/` y `settings/mcp.json` con `StrategyMCPConfigFile`.
+  - Heredado `steering/gentle-ai.md` retirado por `LegacySystemPromptFiles`.
+  - `SettingsPath` vacío: Kiro no tiene un `settings.json` en el que Axiom escriba; los permisos van en los agentes (T4).
+- **Detección.** Kiro está instalado si encuentra en el PATH `kiro-cli` (Kiro CLI) o `kiro` (lanzador de Kiro IDE), o si existe `~/.kiro`. Lo de `kiro` como lanzador del IDE sale del adaptador antiguo; la documentación de kiro.dev no lo confirma, pero da igual porque `~/.kiro` basta para detectarlo.
+- **Capacidades incrementales.** Cada tarea enciende lo suyo, para que ningún commit intermedio escriba algo a medias:
+  - T1 declara `Skills`, `SystemPrompt` y `MCP`. Hasta T2 recibe el orquestador genérico, como Pi y Trae.
+  - `FileSubAgents` llega en T3.
+  - CodeGraph queda como `excludedCompatibility` hasta T4.
+  - `InstallCommand` devuelve `AgentNotInstallableError` hasta T7.
+- **Modo workspace.** `agentSupportsWorkspace` admite Kiro por defecto. Sin `WithWorkspace`, sus rutas cuelgan de la raíz del proyecto, como las de Claude Code. Lo comprueba T6.
+- `semantic/detector.go`, que citaba el mapeo, ya no existe en HEAD: no hay nada que tocar.
+- **Pruebas:**
+  - `agents/kiro/adapter_test.go`: detección, rutas, estrategias e instalación.
+  - Recuentos de agentes (11 → 12) en `agents`, `catalog`, `agentguidance` y `sdd`, y la tabla de detección de `cli`.
+  - La prueba del dashboard que usaba `kiro` como agente desconocido pasa a `kiro-ide` (el retirado).
+- **Evidencia:**
+  - `gofmt` limpio y `go vet` limpio en los paquetes tocados.
+  - `go test` ok en `agents/...`, `model`, `catalog`, `system`, `state`, `components/{communitytool,agentguidance,sdd,engram,mcp,persona,permissions,uninstall}`, `components` (goldens), `app`, `skillregistry` y `dashboard`.
+  - En `cli`, con `-run` de detección, doctor, workspace y validación.
 
 ## Siguiente paso
 
-T1 · Registro y adaptador `kiro`.
+T2 · Instrucciones y orquestador.

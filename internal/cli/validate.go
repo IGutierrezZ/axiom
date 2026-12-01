@@ -150,6 +150,8 @@ func defaultAgentsFromDetection(detection system.DetectionResult) []model.AgentI
 			agents = append(agents, model.AgentPi)
 		case string(model.AgentTrae):
 			agents = append(agents, model.AgentTrae)
+		case string(model.AgentKiro):
+			agents = append(agents, model.AgentKiro)
 		}
 	}
 
