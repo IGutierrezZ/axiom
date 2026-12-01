@@ -107,7 +107,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
   - Skills en `.kiro/skills/`.
   - Goldens.
 - [x] T4 · **MCP y permisos.** Engram, Context7 y CodeGraph en `settings/mcp.json`, con la tabla de compatibilidad de CodeGraph y los permisos del agente.
-- [ ] T5 · **Hooks.**
+- [x] T5 · **Hooks.**
   - Hook de skill-registry en `.kiro/hooks/axiom-skill-registry.json` (`version: v1`, evento portable) por el mecanismo genérico de hooks por fichero, si encaja.
   - Tiene que ser inerte fuera de proyectos Axiom (`odd/tasks/huella-usuario-workspace.md`).
   - Valorar en la misma tarea la guarda de rama (`axiom branch guard`) con Pre Tool Use.
@@ -229,6 +229,34 @@ Pendiente (T8).
   - La matriz de protocolo de Engram suma Kiro (10 → 11).
 - **Evidencia:** `gofmt` limpio, `go vet ./internal/components/...` limpio, y `go test` ok en `components` (goldens), `sdd`, `engram`, `mcp`, `permissions`, `communitytool` y `uninstall`.
 
+- Commit: `25f06b063`.
+
+### T5 · Hooks
+
+- **Evidencia (kiro.dev/docs/hooks, /hooks/types y /hooks/actions, 2026-12-01):**
+  - Cada hook es un `.kiro/hooks/<id>.json` independiente con `version: "v1"` y una lista `hooks`, y el `trigger` va en PascalCase.
+  - `SessionStart` es el literal canónico (CLI V3; acepta `AgentSpawn` por compatibilidad).
+  - Las acciones `command` se ejecutan en la raíz del proyecto, con el contexto por stdin.
+  - Un código distinto de 0 solo bloquea en Pre Tool Use y Prompt Submit.
+  - `.kiro/hooks/` lo cargan Kiro IDE 1.0 y Kiro CLI V3; `~/.kiro/hooks/` solo Kiro CLI V3.
+- **Hook del registro de skills.** Fichero propio de Axiom `<raíz>/.kiro/hooks/axiom-skill-registry.json` (`KiroSkillRegistryHooksFile` y `KiroSkillRegistryHooksJSON`):
+  - Un único hook `SessionStart` con `axiom skill-registry refresh --quiet --no-gitignore --cwd .` y 30 s de límite.
+  - `--cwd .` porque Kiro ejecuta en la raíz del proyecto; así no depende de la shell, sin `$PWD` ni `|| true`.
+  - El comando no hace nada fuera de un proyecto Axiom (`odd/tasks/huella-usuario-workspace.md`).
+  - Se escribe desde `installSkillRegistryAutomation` en los dos ámbitos: en global solo lo usará Kiro CLI.
+- **Guarda de rama: fuera de alcance.**
+  - `axiom branch guard` solo entiende la carga de Claude, Codex, OpenCode y VS Code.
+  - kiro.dev no documenta qué recibe Pre Tool Use para las herramientas nativas de escritura (solo trae ejemplos de MCP y PermissionRequest).
+  - Un hook que no entienda la carga, o bloquearía todo (código distinto de 0) o no protegería nada. Queda como posible cambio aparte, cuando se pueda observar la carga real.
+- **Copia de seguridad y desinstalación:**
+  - `componentPaths` (`cli/run.go`) incluye el fichero en la copia de SDD.
+  - `uninstall` lo retira solo si su contenido es el que escribe Axiom. Para ello se extrae `removeAxiomOwnedFile` del borrado del fichero de la guarda de rama de VS Code, que ahora la reutiliza sin cambiar de comportamiento. Si la persona lo editó, se conserva y avisa en `ManualActions`.
+  - Los demás ficheros de `.kiro/hooks` no se tocan.
+- **Pruebas:**
+  - `sdd/kiro_hooks_test.go`: contenido, esquema v1, `SessionStart`, comando, idempotencia y que `Inject` lo instala.
+  - `uninstall/kiro_hooks_test.go`: lo retira y conserva un hook de la persona; si se editó, lo conserva con un aviso.
+- **Evidencia:** `gofmt` limpio, `go vet` limpio en `sdd`, `uninstall` y `cli`, y `go test` ok en `components/sdd`, `components/uninstall`, `components` (goldens) y `cli -run 'ComponentPaths|Verification|Uninstall|Backup'`.
+
 ## Siguiente paso
 
-T5 · Hooks.
+T6 · Workspace y desinstalación.

@@ -1416,6 +1416,17 @@ func installSkillRegistryAutomation(homeDir string, adapter agents.Adapter) (Inj
 		}
 		return InjectionResult{Changed: changed || branchGuardChanged || autofetchChanged, Files: []string{hooksPath}}, nil
 	}
+	if adapter.Agent() == model.AgentKiro {
+		// Kiro solo recibe el refresco del registro de skills. La guarda de rama no:
+		// axiom branch guard no conoce la carga que Kiro envía a PreToolUse para sus
+		// herramientas nativas, que kiro.dev no documenta.
+		hooksPath := KiroSkillRegistryHooksFile(adapter, homeDir)
+		write, err := filemerge.WriteFileAtomic(hooksPath, KiroSkillRegistryHooksJSON(), 0o644)
+		if err != nil {
+			return InjectionResult{}, fmt.Errorf("install Kiro skill-registry hook: %w", err)
+		}
+		return InjectionResult{Changed: write.Changed, Files: []string{hooksPath}}, nil
+	}
 	if provider, ok := adapter.(agents.BranchGuardHooksFileProvider); ok {
 		hooksPath := provider.BranchGuardHooksFile(homeDir)
 		if hooksPath == "" {

@@ -2509,6 +2509,10 @@ func componentPathsWithWorkspaceScoped(homeDir, workspaceDir string, scope Insta
 				// <project>/.codex/hooks.json for a workspace one.
 				paths = append(paths, filepath.Join(adapter.GlobalConfigDir(targetDir), "hooks.json"))
 			}
+			if adapter.Agent() == model.AgentKiro {
+				// Kiro: el hook del registro de skills va en su propio fichero de .kiro/hooks.
+				paths = append(paths, sdd.KiroSkillRegistryHooksFile(adapter, targetDir))
+			}
 			if provider, ok := adapter.(agents.BranchGuardHooksFileProvider); ok {
 				// VS Code Copilot en el proyecto: el hook de la guarda de rama va en su
 				// propio fichero de .github/hooks.
