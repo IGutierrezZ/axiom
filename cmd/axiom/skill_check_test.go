@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 )
 
 func writeCheckSkill(t *testing.T, project, rel, body string) {
@@ -29,7 +31,7 @@ func TestSkillCheckJSONConErroresSaleConUno(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit = %d, want 1 (stderr=%q)", code, stderr.String())
 	}
-	var rep skillCheckReport
+	var rep cli.SkillCheckReport
 	if err := json.Unmarshal(stdout.Bytes(), &rep); err != nil {
 		t.Fatalf("JSON inválido: %v\n%s", err, stdout.String())
 	}

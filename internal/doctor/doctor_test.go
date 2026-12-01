@@ -107,3 +107,36 @@ func TestReportMarshalsStableJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestActionsForAllowlist(t *testing.T) {
+	cases := []struct {
+		remedy RemedyID
+		want   []Action
+	}{
+		{RemedySync, []Action{{ActionSync, ActionConfirmation}}},
+		{RemedyFixSkills, []Action{{ActionSkillCheck, ActionAutomatic}, {ActionSkillIndexRefresh, ActionConfirmation}}},
+		{RemedyInstall, nil},
+		{RemedyFreeDiskSpace, nil},
+		{RemedyID("unknown"), nil},
+	}
+	for _, tc := range cases {
+		got := ActionsFor(tc.remedy)
+		if len(got) != len(tc.want) {
+			t.Fatalf("ActionsFor(%s) = %v, want %v", tc.remedy, got, tc.want)
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Fatalf("ActionsFor(%s)[%d] = %v, want %v", tc.remedy, i, got[i], tc.want[i])
+			}
+		}
+	}
+	if a, ok := LookupAction("skill-check"); !ok || a.NeedsConfirmation() {
+		t.Fatalf("skill-check debe existir y no pedir confirmación: %v %v", a, ok)
+	}
+	if a, ok := LookupAction("sync"); !ok || !a.NeedsConfirmation() {
+		t.Fatalf("sync debe pedir confirmación: %v %v", a, ok)
+	}
+	if _, ok := LookupAction("rm -rf"); ok {
+		t.Fatal("una acción fuera de la lista no debe resolverse")
+	}
+}

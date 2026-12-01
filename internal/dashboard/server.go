@@ -149,6 +149,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/archive/specs/", s.handleArchiveSpecDetail)
 	s.mux.HandleFunc("/api/archive/sync", s.handleArchiveSync)
 	s.mux.HandleFunc("/api/ecosystem/doctor", s.handleEcosystemDoctor)
+	s.mux.HandleFunc("/api/ecosystem/doctor/action", s.handleEcosystemDoctorAction)
 	s.mux.HandleFunc("/api/ecosystem/sync", s.handleEcosystemSync)
 	s.mux.HandleFunc("/api/ecosystem/upgrade", s.handleEcosystemUpgrade)
 	s.mux.HandleFunc("/api/ecosystem/backups", s.handleEcosystemBackups)
@@ -937,6 +938,31 @@ func (s *Server) handleEcosystemDoctor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.respondJSON(w, http.StatusOK, report)
+}
+
+// handleEcosystemDoctorAction responde POST /api/ecosystem/doctor/action {"action": "<id>"}: ejecuta
+// una acción de remedio de la lista cerrada del servidor. Una acción desconocida es 400.
+func (s *Server) handleEcosystemDoctorAction(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	var req DoctorActionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "cuerpo no válido"})
+		return
+	}
+	resp, err := s.service.RunDoctorAction(req.Action)
+	switch {
+	case errors.Is(err, ErrUnknownDoctorAction):
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	case errors.Is(err, ErrDoctorActionBusy):
+		s.respondJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+	case err != nil:
+		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+	default:
+		s.respondJSON(w, http.StatusOK, resp)
+	}
 }
 
 func (s *Server) handleEcosystemSync(w http.ResponseWriter, r *http.Request) {

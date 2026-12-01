@@ -76,6 +76,7 @@ var excludedRoutes = map[string]string{
 	"/api/explainer":                      "sirve solo resumen-spec.html o resumen-design.html de la carpeta del cambio; no lee integraciones",
 	"/api/archive/sync":                   "mutación (POST): regenera INDEX.md",
 	"/api/ecosystem/doctor":               "diagnóstico del ecosistema de la máquina",
+	"/api/ecosystem/doctor/action":        "mutación (POST): ejecuta una acción de remedio de la lista cerrada",
 	"/api/ecosystem/sync":                 "mutación (POST): sincroniza agentes",
 	"/api/ecosystem/upgrade":              "mutación (POST): actualiza herramientas",
 	"/api/ecosystem/backups":              "lista copias de seguridad de la máquina",
