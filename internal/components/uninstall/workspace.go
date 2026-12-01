@@ -334,6 +334,14 @@ func (s *Service) removeManagedOutputStyle(path, assetPath string) operation {
 // contenido es el que escribe Axiom; si el usuario lo editó, lo conserva y avisa. Los
 // demás ficheros de .github/hooks son del equipo y no se tocan.
 func (s *Service) removeManagedBranchGuardHooksFile(path string, agentID model.AgentID) operation {
+	return s.removeAxiomOwnedFile(path, sdd.VSCodeBranchGuardHooksJSON(agentID))
+}
+
+// removeAxiomOwnedFile borra un fichero que es entero de Axiom (el de la guarda de
+// rama de VS Code, el del registro de skills de Kiro) solo si su contenido es
+// exactamente managedContent, sin contar los finales de línea; si el usuario lo
+// editó, lo conserva y avisa.
+func (s *Service) removeAxiomOwnedFile(path string, managedContent []byte) operation {
 	return operation{
 		typeID: opRemoveFile,
 		path:   path,
@@ -345,7 +353,7 @@ func (s *Service) removeManagedBranchGuardHooksFile(path string, agentID model.A
 				}
 				return false, false, err
 			}
-			managed := strings.ReplaceAll(string(sdd.VSCodeBranchGuardHooksJSON(agentID)), "\r\n", "\n")
+			managed := strings.ReplaceAll(string(managedContent), "\r\n", "\n")
 			if strings.ReplaceAll(string(content), "\r\n", "\n") != managed {
 				s.notices = append(s.notices, fmt.Sprintf("Conservado %s: su contenido no es el que instala Axiom (lo editaste tú). Bórralo a mano si ya no lo necesitas.", path))
 				return false, false, nil

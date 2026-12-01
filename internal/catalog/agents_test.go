@@ -103,7 +103,7 @@ func TestModelKnownAgentsMatchCatalog(t *testing.T) {
 		}
 	}
 	known := 0
-	for _, id := range []model.AgentID{model.AgentClaudeCode, model.AgentOpenCode, model.AgentGeminiCLI, model.AgentCursor, model.AgentVSCodeCopilot, model.AgentCodex, model.AgentAntigravity, model.AgentQwenCode, model.AgentPi, model.AgentTrae, model.AgentGitHubCopilotCLI} {
+	for _, id := range []model.AgentID{model.AgentClaudeCode, model.AgentOpenCode, model.AgentGeminiCLI, model.AgentCursor, model.AgentVSCodeCopilot, model.AgentCodex, model.AgentAntigravity, model.AgentQwenCode, model.AgentPi, model.AgentTrae, model.AgentGitHubCopilotCLI, model.AgentKiro} {
 		if model.IsKnownAgentID(id) {
 			known++
 		}

@@ -15,6 +15,7 @@ import (
 	codexagent "github.com/IGutierrezZ/axiom/v3/internal/agents/codex"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/cursor"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/gemini"
+	"github.com/IGutierrezZ/axiom/v3/internal/agents/kiro"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
 	"github.com/IGutierrezZ/axiom/v3/internal/assets"
@@ -36,6 +37,7 @@ func geminiAdapter() agents.Adapter      { return gemini.NewAdapter() }
 func vscodeAdapter() agents.Adapter      { return vscode.NewAdapter() }
 func codexAdapter() agents.Adapter       { return codexagent.NewAdapter() }
 func antigravityAdapter() agents.Adapter { return antigravity.NewAdapter() }
+func kiroAdapter() agents.Adapter        { return kiro.NewAdapter() }
 
 // ---------------------------------------------------------------------------
 // Existing golden tests (context7, presets, SDD command)
@@ -293,6 +295,52 @@ func TestGoldenSDD_VSCode(t *testing.T) {
 	skillsDir := filepath.Join(home, ".copilot", "skills")
 	for _, name := range expectedSkills {
 		path := filepath.Join(skillsDir, name, "SKILL.md")
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("expected SDD skill file %q not found: %v", name, err)
+		}
+	}
+}
+
+// Kiro (IDE y CLI) recibe el orquestador genérico como steering propio de Axiom,
+// sin front matter: Kiro lo incluye siempre.
+func TestGoldenSDD_Kiro(t *testing.T) {
+	home := t.TempDir()
+
+	result, err := sdd.Inject(home, kiroAdapter(), "")
+	if err != nil {
+		t.Fatalf("sdd.Inject(kiro) error = %v", err)
+	}
+	if !result.Changed {
+		t.Fatalf("sdd.Inject(kiro) changed = false")
+	}
+
+	steering := readTestFile(t, filepath.Join(home, ".kiro", "steering", "axiom.md"))
+	if strings.HasPrefix(string(steering), "---") {
+		t.Fatalf("el steering de Axiom no debe llevar front matter: Kiro lo incluiría según su modo")
+	}
+	assertGolden(t, "sdd-kiro-steering.golden", steering)
+
+	skillInit := readTestFile(t, filepath.Join(home, ".kiro", "skills", "sdd-init", "SKILL.md"))
+	assertGolden(t, "sdd-kiro-skill-sdd-init.golden", skillInit)
+
+	// Un agente de fase que escribe y un juez de solo lectura.
+	assertGolden(t, "sdd-kiro-agent-sdd-apply.golden", readTestFile(t, filepath.Join(home, ".kiro", "agents", "sdd-apply.md")))
+	assertGolden(t, "sdd-kiro-agent-jd-judge-a.golden", readTestFile(t, filepath.Join(home, ".kiro", "agents", "jd-judge-a.md")))
+	agents, err := os.ReadDir(filepath.Join(home, ".kiro", "agents"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 14 {
+		t.Errorf("~/.kiro/agents tiene %d agentes, quiero 14 (11 fases y 3 de Judgment Day)", len(agents))
+	}
+
+	expectedSkills := []string{
+		"sdd-init", "sdd-apply", "sdd-archive", "sdd-explore",
+		"sdd-propose", "sdd-research", "sdd-spec", "sdd-design", "sdd-tasks", "sdd-verify",
+		"sdd-onboard",
+	}
+	for _, name := range expectedSkills {
+		path := filepath.Join(home, ".kiro", "skills", name, "SKILL.md")
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("expected SDD skill file %q not found: %v", name, err)
 		}

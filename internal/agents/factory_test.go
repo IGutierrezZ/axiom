@@ -166,6 +166,7 @@ func TestDefaultRegistrySupportedAgentsMatchesFactoryAgents(t *testing.T) {
 		model.AgentCursor,
 		model.AgentGeminiCLI,
 		model.AgentGitHubCopilotCLI,
+		model.AgentKiro,
 		model.AgentOpenCode,
 		model.AgentPi,
 		model.AgentQwenCode,

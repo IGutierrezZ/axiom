@@ -14,6 +14,9 @@ import (
 
 const (
 	claudeCodeGraphToolGrant = "mcp__codegraph__codegraph_explore"
+	// kiroCodeGraphToolGrant da a un agente de Kiro todas las herramientas del
+	// servidor MCP codegraph (selector `@servidor`, https://kiro.dev/docs/custom-agents/configuration-reference/).
+	kiroCodeGraphToolGrant = "@codegraph"
 )
 
 // readSkillContent reads the embedded skill content for the given phase.
@@ -164,6 +167,8 @@ func injectCodeGraphToolGrantIntoPrompt(prompt string, agentID model.AgentID, gu
 	switch agentID {
 	case model.AgentClaudeCode:
 		grant = claudeCodeGraphToolGrant
+	case model.AgentKiro:
+		grant = kiroCodeGraphToolGrant
 	default:
 		return prompt
 	}

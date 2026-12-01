@@ -21,6 +21,7 @@ var allAgents = []Agent{
 	{ID: model.AgentPi, Name: "Pi", Tier: model.TierFull, ConfigPath: "~/.pi"},
 	{ID: model.AgentTrae, Name: "Trae IDE", Tier: model.TierFull, ConfigPath: "~/.trae"},
 	{ID: model.AgentGitHubCopilotCLI, Name: "GitHub Copilot CLI", Tier: model.TierFull, ConfigPath: "~/.copilot"},
+	{ID: model.AgentKiro, Name: "Kiro", Tier: model.TierFull, ConfigPath: "~/.kiro"},
 }
 
 // mvpAgents are the original MVP agents (Claude Code, OpenCode).

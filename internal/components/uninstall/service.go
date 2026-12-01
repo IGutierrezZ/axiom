@@ -989,6 +989,11 @@ func (s *Service) componentOperations(adapter agents.Adapter, componentID model.
 			targets = append(targets, path)
 			ops = append(ops, rewriteSkillRegistryHook(path, adapter.Agent()))
 		}
+		if adapter.Agent() == model.AgentKiro {
+			path := sdd.KiroSkillRegistryHooksFile(adapter, homeDir)
+			targets = append(targets, path)
+			ops = append(ops, s.removeAxiomOwnedFile(path, sdd.KiroSkillRegistryHooksJSON()), quietDirIfEmpty(filepath.Dir(path)))
+		}
 		if provider, ok := adapter.(agents.BranchGuardHooksFileProvider); ok {
 			if path := provider.BranchGuardHooksFile(homeDir); path != "" {
 				targets = append(targets, path)

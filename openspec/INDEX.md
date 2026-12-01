@@ -2,7 +2,7 @@
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
 > **Última Sincronización:** 2026-12-01 15:37:06 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 654 | **Total Escenarios BDD:** 3264
+> **Total Dominios:** 50 | **Total Requerimientos:** 655 | **Total Escenarios BDD:** 3268
 
 ---
 
@@ -50,7 +50,7 @@
 | `sdd-independent-review` | Especificación de Requerimientos: Revisión Independiente en SDD (verify técnico por rol, juicio opcional y revisión de cobertura) | 12 | 80 | [Ver Spec](specs/sdd-independent-review/spec.md) |
 | `sdd-iso-evidence` | Especificación: Evidencias ISO Opcionales del SDD (carril-sdd-versatil) | 10 | 122 | [Ver Spec](specs/sdd-iso-evidence/spec.md) |
 | `sdd-lane-kickoff` | Especificación de Requerimientos: Selección Temprana y Bloqueante de Carril ODD/SDD en el Kickoff (INC-21) | 26 | 173 | [Ver Spec](specs/sdd-lane-kickoff/spec.md) |
-| `sdd-orchestrator-assets` | SDD Orchestrator Assets Specification | 33 | 120 | [Ver Spec](specs/sdd-orchestrator-assets/spec.md) |
+| `sdd-orchestrator-assets` | SDD Orchestrator Assets Specification | 34 | 123 | [Ver Spec](specs/sdd-orchestrator-assets/spec.md) |
 | `sdd-preflight-configuration` | Especificación de Requerimientos: Cuestionario Pre-Vuelo de SDD, Modalidad de Avance y Asignación Obligatoria de Roles (INC-21) | 16 | 118 | [Ver Spec](specs/sdd-preflight-configuration/spec.md) |
 | `sdd-research` | sdd-research Specification | 3 | 9 | [Ver Spec](specs/sdd-research/spec.md) |
 | `sdd-role-closure-handoff` | Especificación de Requerimientos: Cierre de Último Rol, Aviso Formal y Relevo de Integración (INC-21) | 3 | 20 | [Ver Spec](specs/sdd-role-closure-handoff/spec.md) |
@@ -58,7 +58,7 @@
 | `structured-handoffs` | Especificación Viva: Handoffs Estructurados y Ciclo de Vida de Transición | 7 | 13 | [Ver Spec](specs/structured-handoffs/spec.md) |
 | `tui-ui-parity` | Especificación Viva: Gestión del Ecosistema desde la Web UI (antes, paridad entre TUI y Web UI) | 5 | 11 | [Ver Spec](specs/tui-ui-parity/spec.md) |
 | `upstream-absorption-protocol` | Especificación Viva: Protocolo de Absorción por Tandas desde Upstream | 6 | 9 | [Ver Spec](specs/upstream-absorption-protocol/spec.md) |
-| `visual-decoupling` | Especificación de Requerimientos: Desacoplamiento Visual y Limpieza de Marca (Axiom) | 1 | 2 | [Ver Spec](specs/visual-decoupling/spec.md) |
+| `visual-decoupling` | Especificación de Requerimientos: Desacoplamiento Visual y Limpieza de Marca (Axiom) | 1 | 3 | [Ver Spec](specs/visual-decoupling/spec.md) |
 | `workspace-topology` | Especificación Viva: Topología de Workspace y CLI de Axiom | 24 | 177 | [Ver Spec](specs/workspace-topology/spec.md) |
 
 ---
@@ -3833,6 +3833,10 @@ Defines required behavior for agent-specific SDD orchestrator guidance assets so
   - *Escenario BDD:* Todos los runtimes contienen la doctrina
   - *Escenario BDD:* Goldens actualizados
   - *Escenario BDD:* Sin secretos en la doctrina
+- **[RF-ORQ-34]** Activos SDD de Kiro para Kiro IDE y Kiro CLI
+  - *Escenario BDD:* Instalación de Kiro en el proyecto
+  - *Escenario BDD:* Una fase de Kiro no delega
+  - *Escenario BDD:* Desinstalación con un hook editado
 
 ### Dominio: `sdd-preflight-configuration` — Especificación de Requerimientos: Cuestionario Pre-Vuelo de SDD, Modalidad de Avance y Asignación Obligatoria de Roles (INC-21)
 
@@ -4120,6 +4124,7 @@ Definir de forma exhaustiva y verificable los requerimientos y escenarios de pru
 - **[RF-VIS-01]** Rutas de instrucciones con nomenclatura Axiom
   - *Escenario BDD:* Archivo de instrucciones en VS Code Copilot
   - *Escenario BDD:* Directorio de modelos en Pi
+  - *Escenario BDD:* Archivo de steering en Kiro
 
 ### Dominio: `workspace-topology` — Especificación Viva: Topología de Workspace y CLI de Axiom
 
