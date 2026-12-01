@@ -629,13 +629,14 @@ func TestRemoteCheckWiring(t *testing.T) {
 	for _, marker := range []string{
 		"/api/workspace/repos/fetch", "visibilitychange", "addEventListener('focus'", "document.hidden",
 		"{ force: true }", "btn-specs-check", "isAutoCheckEnabled",
+		"/api/workspace/repos/pull", "/api/workspace/repos/sync-status", "data-repo-pull", "repo-sync-list", "view.canPull",
 	} {
 		if !strings.Contains(shell, marker) {
 			t.Errorf("shell.js no contiene %q", marker)
 		}
 	}
 	html := readAsset(t, "index.html")
-	for _, id := range []string{`id="btn-specs-check"`, `id="specs-auto-check"`, `id="specs-check-text"`} {
+	for _, id := range []string{`id="btn-specs-check"`, `id="specs-auto-check"`, `id="specs-check-text"`, `id="repo-sync-list"`} {
 		if !strings.Contains(html, id) {
 			t.Errorf("index.html no contiene %s", id)
 		}
@@ -669,6 +670,16 @@ rc.setAutoCheckEnabled(mem, false); out.push(String(rc.isAutoCheckEnabled(mem)))
 rc.setAutoCheckEnabled(mem, true); out.push(String(rc.isAutoCheckEnabled(mem)));
 const broken = { getItem() { throw new Error('bloqueado'); }, setItem() { throw new Error('bloqueado'); } };
 out.push(String(rc.isAutoCheckEnabled(broken))); rc.setAutoCheckEnabled(broken, false);
+const d = (o) => rc.describeRepo(o);
+out.push(d({ is_git_repo: true, has_upstream: true }).summary);
+const behind = d({ is_git_repo: true, has_upstream: true, behind: 2, ahead: 0, can_pull: true });
+out.push(behind.summary + '|' + behind.canPull + '|' + behind.tone);
+const noUp = d({ is_git_repo: true, has_upstream: false, blocked_reason: 'La rama no tiene rama remota asociada' });
+out.push(noUp.summary + '|' + noUp.reason + '|' + noUp.canPull);
+const dirty = d({ is_git_repo: true, has_upstream: true, behind: 1, dirty: true, blocked_reason: 'Hay cambios locales sin confirmar' });
+out.push(dirty.summary + '|' + dirty.reason + '|' + dirty.canPull);
+out.push(rc.oldestLastFetch([{ has_upstream: true, last_fetch: '2026-01-01T11:00:00Z' }, { has_upstream: true, last_fetch: '2026-01-01T10:00:00Z' }, { has_upstream: false }]));
+out.push('[' + rc.oldestLastFetch([{ has_upstream: true, last_fetch: '2026-01-01T11:00:00Z' }, { has_upstream: true }]) + ']');
 console.log(JSON.stringify(out));
 `
 	if err := os.WriteFile(filepath.Join(dir, "run.mjs"), []byte(script), 0o600); err != nil {
@@ -690,6 +701,8 @@ console.log(JSON.stringify(out));
 		"comparado con el remoto hace 3 h", "comparado con el remoto hace 2 d",
 		"comparado con el remoto hace 1 min", "no se pudo comprobar",
 		"true", "false", "true", "true",
+		"al día", "↓2 ↑0|true|warn", "sin comparar|La rama no tiene rama remota asociada|false",
+		"↓1 ↑0|Hay cambios locales sin confirmar|false", "2026-01-01T10:00:00Z", "[]",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("remotecheck:\n%s\nse esperaba:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
