@@ -34,13 +34,13 @@ Cuando un check del Diagnóstico (Axiom Doctor) recomienda una acción segura, e
 
 ## Tareas
 
-- [x] T1 · Texto de la skill: los envoltorios se nombran como ficheros de la carpeta `scripts` de la raíz del repositorio y el único comando con ruta va en un bloque de código. **Ruta:** inline. **Evidencia:** `axiom skill check` en el worktree: 31 skills, 0 errores, 0 avisos. **Commit:** (pendiente)
+- [x] T1 · Texto de la skill: los envoltorios se nombran como ficheros de la carpeta `scripts` de la raíz del repositorio y el único comando con ruta va en un bloque de código. **Ruta:** inline. **Evidencia:** `axiom skill check` en el worktree: 31 skills, 0 errores, 0 avisos. **Commit:** `3f581d367`
 - [x] T2 · Remedios con acción, backend: `internal/doctor/actions.go` (lista cerrada `skill-check`, `skill-index-refresh`, `sync`); `RunSkillCheck` extraído de `cmd/axiom` a `internal/cli` y usado por la CLI y el panel; `Service.RunDoctorAction` en proceso, salida a 64 KB, serializado con `opMu` (que ahora también toma `RunSync`, por tanto el trabajo de actualización) y rechazado con 409 si hay una actualización en curso; `POST /api/ecosystem/doctor/action` (400 si desconocida); `DoctorCheck` con `remedy_id` y `actions` (aditivo). `Eligible`/`ActionMode` de los remedios no cambian. **Ruta:** inline. **Evidencia:** `go test` de `./internal/dashboard` (`DoctorAction|LimitOutput|Canary|EcosystemSync|Doctor`), `./internal/doctor`, `./internal/cli` (`Action|Remedy|Skill`) y `./cmd/axiom` (`SkillCheck`) correctos. **Commit:** (pendiente)
 - [ ] T3 · Interfaz: botones y panel «Resultado». **Ruta:** inline.
 
 ## Progreso
 
-- 2026-12-01: worktree creado y documento registrado. T1 hecha.
+- 2026-12-01: worktree creado y documento registrado. T1 y T2 hechas.
 
 ## Siguiente paso
 
