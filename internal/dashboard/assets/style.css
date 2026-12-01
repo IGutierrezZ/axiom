@@ -531,10 +531,10 @@ dialog.modal::backdrop { background: rgba(10, 10, 14, .55); }
 .ix-label { font-size: 13px; color: var(--text-3); margin-right: 4px; }
 .chip.mono { font-size: 12px; }
 
-/* Tablero: las columnas vacías (salvo Verify) se pliegan a una franja estrecha con
-   su etiqueta y su cuenta, así que las siete fases caben sin esconder Verify ni Archive. */
+/* Tablero: las siete fases son columnas iguales; en pantallas estrechas el contenedor se desplaza en
+   horizontal y, a 640 px o menos, se apilan. Los archivados van plegados y paginados. */
 .ix-board-wrap { overflow-x: auto; padding-bottom: 8px; max-width: 100%; border-radius: var(--radius-xl); }
-.ix-board { display: grid; grid-template-columns: var(--ix-cols, repeat(auto-fit, minmax(9.25rem, 1fr))); gap: 12px; align-items: start; min-width: 0; }
+.ix-board { display: grid; grid-template-columns: repeat(7, minmax(11rem, 1fr)); gap: 12px; align-items: start; min-width: 0; }
 .ix-col {
   display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; min-height: 12rem;
   border-radius: var(--radius-xl); background: var(--surface-2);
@@ -547,15 +547,14 @@ dialog.modal::backdrop { background: rgba(10, 10, 14, .55); }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-full); padding: 0 7px;
 }
 .ix-col-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ix-col-toggle { align-self: flex-start; }
+.ix-col .ix-more { margin-top: 0; }
+.ix-card.is-compact { gap: 6px; padding: 8px 12px; }
+.ix-card.is-compact .ix-name { font-size: 13px; font-weight: 500; }
 .ix-col-empty {
   padding: 14px 8px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg);
   text-align: center; font-size: 12px; color: var(--text-3);
 }
-.ix-col.is-collapsed { align-items: center; padding: 10px 6px; }
-.ix-col.is-collapsed .ix-col-head { flex-direction: column; padding: 4px 0; gap: 10px; }
-.ix-col.is-collapsed .ix-col-title { writing-mode: vertical-rl; color: var(--text-2); font-weight: 600; }
-.ix-col.is-collapsed .ix-col-count { margin-left: 0; order: -1; }
-.ix-col.is-collapsed .ix-col-num { display: none; }
 
 .ix-card {
   position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; min-width: 0;
@@ -591,14 +590,10 @@ dialog.modal::backdrop { background: rgba(10, 10, 14, .55); }
 .mini-seg.is-current { width: 22px; background: var(--accent); }
 .mini-phase { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); }
 
-/* A 390 px las fases se apilan: una columna por fase, las vacías como filas finas. */
+/* A 390 px las fases se apilan: una columna por fase. */
 @media (max-width: 640px) {
   .ix-board { grid-template-columns: minmax(0, 1fr); }
   .ix-col { min-height: 0; }
-  .ix-col.is-collapsed { flex-direction: row; align-items: center; padding: 8px 10px; }
-  .ix-col.is-collapsed .ix-col-head { flex-direction: row; padding: 0; gap: 8px; flex: 1; }
-  .ix-col.is-collapsed .ix-col-title { writing-mode: horizontal-tb; }
-  .ix-col.is-collapsed .ix-col-count { order: 0; margin-left: auto; }
 }
 
 /* -------------------------------------------------------------------------

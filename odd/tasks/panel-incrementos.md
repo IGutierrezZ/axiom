@@ -40,7 +40,8 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
   - Commit `03cf7617f`. `go test ./internal/branch/engine -run "RegisteredChanges|MissingWorktreeWarning|DoneCleansTheRegistry|ODDWorktree"` ok. Verificado con git real que `Done` marca la rama ausente (`OutcomeAbsent`) y borra el registro.
 - [x] T2 · Servicio y endpoints `GET /api/branch/stale` y `POST /api/branch/stale/resolve`, con pruebas y canario. Ruta: inline.
   - `go test ./internal/dashboard -run "StaleWorktree|Canary|Route|Origin|Mutat"` ok (ambas acciones, `done` y `ensure`, ejercitadas con git real).
-- [ ] T3 · Tablero: columnas iguales, Archive plegada, paginación de archivados en tablero y lista, tarjeta compacta, CSS y pruebas de assets. Ruta: inline.
+- [x] T3 · Tablero: columnas iguales, Archive plegada, paginación de archivados en tablero y lista, tarjeta compacta, CSS y pruebas de assets. Ruta: inline.
+  - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow"` ok; `node --check` del módulo ok. No se probó en un navegador.
 - [ ] T4 · Avisos con botón en la pantalla (`confirmDialog`, resultado en línea, recarga) y pruebas de assets. Ruta: inline.
 - [ ] T5 · Spec viva, documentación y cierre. Ruta: inline.
 
@@ -54,4 +55,4 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
 
 ## Siguiente paso
 
-T3.
+T4.

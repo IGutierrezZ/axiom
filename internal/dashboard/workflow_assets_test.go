@@ -35,12 +35,12 @@ func TestWorkflowAssetsAreServed(t *testing.T) {
 	}
 }
 
-// El tablero cubre las siete fases, pliega las columnas vacías y recuerda la vista y el filtro.
+// El tablero cubre las siete fases en columnas iguales, pliega los archivados y recuerda la vista y el filtro.
 func TestIncrementsScreenBoardListAndFilters(t *testing.T) {
 	t.Parallel()
 	inc := readAsset(t, "js/screens/incrementos.js")
 	for _, marker := range []string{
-		"ix-board", "ix-col", "is-collapsed", "ALWAYS_OPEN", "Ver los ${archivedAll.length} archivados",
+		"ix-board", "ix-col", "ARCHIVED_PAGE", "toggle-archived", "more-archived", "aria-expanded", "aria-controls", "Mostrar archivados", "Ocultar archivados", "Ver los ${archivedAll.length} archivados", "axiom.inc.archived",
 		"listHtml(", "boardHtml(", "tableWrap(", "miniStepper(",
 		"data-view", "aria-pressed", "data-filter", "data-role",
 		"'axiom.inc.view'", "'axiom.inc.filter'", "'axiom.inc.role'", "window.localStorage",
@@ -232,7 +232,7 @@ func TestApplyStepShowsPerRoleProgressWhenMultirole(t *testing.T) {
 func TestIncrementStylesDefineTheirComponentsWithTokens(t *testing.T) {
 	t.Parallel()
 	css := readAsset(t, "style.css")
-	for _, marker := range []string{".ix-board", ".ix-col.is-collapsed", ".mini-stepper", ".type-chip", ".dt-steps", ".dt-banner", ".dt-role", ".md-tasks", ".md-code", ".tab-pill", "@media (max-width: 640px)"} {
+	for _, marker := range []string{".ix-board", ".ix-col-toggle", ".mini-stepper", ".type-chip", ".dt-steps", ".dt-banner", ".dt-role", ".md-tasks", ".md-code", ".tab-pill", "@media (max-width: 640px)"} {
 		if !strings.Contains(css, marker) {
 			t.Errorf("style.css no contiene %q", marker)
 		}
@@ -469,5 +469,26 @@ func TestExplainerTab(t *testing.T) {
 	}
 	if !strings.Contains(readAsset(t, "js/screens/detalle.js"), "renderExplainer(") {
 		t.Error("detalle.js no pinta la pestaña «Explicación»")
+	}
+}
+
+// Las siete columnas del tablero son iguales: ni franjas plegadas ni columnas siempre abiertas, y los
+// archivados no se pintan de golpe.
+func TestIncrementsBoardColumnsAreEqualAndArchivedArePaginated(t *testing.T) {
+	t.Parallel()
+	inc := readAsset(t, "js/screens/incrementos.js")
+	for _, banned := range []string{"is-collapsed", "ALWAYS_OPEN", "RECENT_ARCHIVED", "data-ix-cols"} {
+		if strings.Contains(inc, banned) {
+			t.Errorf("incrementos.js no debe contener %q", banned)
+		}
+	}
+	css := readAsset(t, "style.css")
+	if strings.Contains(css, "is-collapsed") || !strings.Contains(css, "repeat(7, minmax(11rem, 1fr))") {
+		t.Error("style.css: las siete columnas deben ser iguales y sin franjas plegadas")
+	}
+	for _, marker := range []string{"archivedShown", "slice(0, archivedShown)", "moreHtml(", "archivedCardHtml("} {
+		if !strings.Contains(inc, marker) {
+			t.Errorf("incrementos.js no contiene %q", marker)
+		}
 	}
 }

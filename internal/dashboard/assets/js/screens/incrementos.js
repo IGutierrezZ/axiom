@@ -17,10 +17,8 @@ import { PHASES, phaseIndex, typeInfo, typeChip, flagBadge, progressBar, miniSte
 import { hrefFor, navigate } from '../core/router.js';
 import { state, set } from '../core/state.js';
 
-// Cuántos archivados se muestran, atenuados, en la columna Archive del tablero.
-const RECENT_ARCHIVED = 3;
-// Una columna vacía se pliega a una franja, salvo las de fases con acción.
-const ALWAYS_OPEN = new Set(['verify']);
+// Los archivados se pintan de 20 en 20 (tablero y lista): con cientos de cambios no se vuelcan de golpe.
+const ARCHIVED_PAGE = 20;
 
 const FILTERS = [
   { id: 'all', label: 'Activos', test: () => true },
@@ -36,7 +34,7 @@ const FILTERS = [
 
 // ---- Preferencias del visor (solo comodidad; sin almacenamiento no pasa nada) ---------
 
-const PREF_KEYS = { view: 'axiom.inc.view', filter: 'axiom.inc.filter', role: 'axiom.inc.role' };
+const PREF_KEYS = { view: 'axiom.inc.view', filter: 'axiom.inc.filter', role: 'axiom.inc.role', archived: 'axiom.inc.archived' };
 
 function readPref(key, fallback, allowed) {
   try {
@@ -59,12 +57,14 @@ function writePref(key, value) {
 const prefs = {
   view: readPref(PREF_KEYS.view, 'board', ['board', 'list']),
   filter: readPref(PREF_KEYS.filter, 'all', FILTERS.map(f => f.id)),
-  role: readPref(PREF_KEYS.role, '')
+  role: readPref(PREF_KEYS.role, ''),
+  archived: readPref(PREF_KEYS.archived, 'closed', ['open', 'closed'])
 };
 
 let loadState = 'loading'; // loading | ready | error
 let loadError = '';
 let notes = [];            // avisos del listado (cabecera X-Axiom-Notes)
+let archivedShown = ARCHIVED_PAGE; // cuántos archivados se ven (se reinicia al cambiar de vista o de filtro)
 
 function setPref(name, value) {
   prefs[name] = value;
@@ -142,15 +142,27 @@ function nameHtml(inc, link, cls) {
   return `<a${cls ? ` class="${cls}"` : ''} href="${link}">${escapeHtml(inc.name)}</a>`;
 }
 
+// Tarjeta compacta de un incremento archivado: nombre, tipo, tareas, fecha y la insignia «Archivado»,
+// sin barra de progreso (un archivado está siempre al 100 %). Es la que se pinta por centenares.
+function archivedCardHtml(inc) {
+  const link = hrefFor('incremento', { change: inc.name });
+  const tasks = inc.tasks_total > 0 ? `<span class="ix-note">${inc.tasks_completed}/${inc.tasks_total} tareas</span>` : '';
+  const footer = [tasks, `<span class="badge badge-neutral">${icon('archive', 13)}Archivado</span>`, dateHtml(inc)].filter(Boolean).join('');
+  return `<article class="ix-card is-archived is-compact">
+    <div class="ix-card-top">${typeChip(inc)}</div>
+    <h4 class="ix-name">${nameHtml(inc, link)}</h4>
+    <div class="ix-card-foot">${footer}</div>
+  </article>`;
+}
+
 function cardHtml(inc) {
-  const archived = isArchived(inc);
+  if (isArchived(inc)) return archivedCardHtml(inc);
   const link = hrefFor('incremento', { change: inc.name });
   const progress = inc.tasks_total > 0
     ? `<div class="ix-progress"><div class="ix-row"><span>${inc.tasks_completed}/${inc.tasks_total} tareas</span><span class="mono">${inc.progress_pct}%</span></div>${progressBar(inc.progress_pct, `Tareas de ${inc.name}`)}</div>`
-    : (archived ? '' : '<span class="ix-note">Sin tareas todavía</span>');
-  const flag = archived ? `<span class="badge badge-neutral">${icon('archive', 13)}Archivado</span>` : flagBadge(inc);
-  const footer = [flag, pendingArchiveBadge(inc), branchBadge(inc), dateHtml(inc)].filter(Boolean).join('');
-  return `<article class="ix-card${archived ? ' is-archived' : ''}">
+    : '<span class="ix-note">Sin tareas todavía</span>';
+  const footer = [flagBadge(inc), pendingArchiveBadge(inc), branchBadge(inc), dateHtml(inc)].filter(Boolean).join('');
+  return `<article class="ix-card">
     <div class="ix-card-top">${typeChip(inc)}</div>
     <h4 class="ix-name">${nameHtml(inc, link)}</h4>
     ${progress}
@@ -158,25 +170,44 @@ function cardHtml(inc) {
   </article>`;
 }
 
-function boardHtml(items, archivedExtra) {
+// moreHtml es el botón «Mostrar N más» de una lista de archivados paginada (vacío si ya se ven todos).
+function moreHtml(total) {
+  if (total <= archivedShown) return '';
+  const next = Math.min(ARCHIVED_PAGE, total - archivedShown);
+  return `<p class="ix-more">${button({ label: `Mostrar ${next} más`, size: 'sm', variant: 'ghost', attrs: 'data-action="more-archived"' })}</p>`;
+}
+
+const ARCHIVED_LIST_ID = 'ix-archived-list';
+
+// columnHtml pinta una fase del tablero. Todas son iguales; la de Archive lleva además el botón que
+// despliega sus archivados, plegados por defecto, y los pagina de 20 en 20. Los cambios activos que
+// esperan archivarse se ven siempre.
+function columnHtml(phase, i, list) {
+  const isArchive = phase.id === 'archive';
+  const active = isArchive ? list.filter(inc => !isArchived(inc)) : list;
+  const archived = isArchive ? list.filter(isArchived) : [];
+  const open = archived.length > 0 && prefs.archived === 'open';
+  const head = `<div class="ix-col-head"><span class="ix-col-num">0${i + 1}</span><h3 class="ix-col-title" id="ix-h-${phase.id}">${escapeHtml(phase.label)}</h3><span class="ix-col-count">${list.length}<span class="sr-only"> ${list.length === 1 ? 'incremento' : 'incrementos'}</span></span></div>`;
+  const toggle = archived.length === 0 ? '' :
+    `<button type="button" class="btn btn-ghost btn-sm ix-col-toggle" data-action="toggle-archived" aria-expanded="${open}" aria-controls="${ARCHIVED_LIST_ID}">${icon('archive', 13)}${open ? 'Ocultar archivados' : 'Mostrar archivados'}</button>`;
+  const activeList = active.length === 0 ? '' : `<ul class="ix-col-list">${active.map(inc => `<li>${cardHtml(inc)}</li>`).join('')}</ul>`;
+  const archivedList = !open ? '' :
+    `<ul class="ix-col-list" id="${ARCHIVED_LIST_ID}">${archived.slice(0, archivedShown).map(inc => `<li>${cardHtml(inc)}</li>`).join('')}</ul>${moreHtml(archived.length)}`;
+  const empty = list.length === 0 ? '<p class="ix-col-empty">Sin incrementos en esta fase</p>' : '';
+  return `<section class="ix-col" aria-labelledby="ix-h-${phase.id}">${head}${toggle}${activeList}${archivedList}${empty}</section>`;
+}
+
+function boardHtml(items) {
   const byPhase = PHASES.map(() => []);
-  items.concat(archivedExtra).forEach(inc => byPhase[phaseIndex(inc.phase)].push(inc));
-  const cols = PHASES.map((phase, i) => {
-    const list = byPhase[i];
-    const collapsed = list.length === 0 && !ALWAYS_OPEN.has(phase.id);
-    const head = `<div class="ix-col-head"><span class="ix-col-num">0${i + 1}</span><h3 class="ix-col-title" id="ix-h-${phase.id}">${escapeHtml(phase.label)}</h3><span class="ix-col-count">${list.length}<span class="sr-only"> ${list.length === 1 ? 'incremento' : 'incrementos'}</span></span></div>`;
-    const body = collapsed ? '' :
-      (list.length === 0
-        ? '<p class="ix-col-empty">Sin incrementos en esta fase</p>'
-        : `<ul class="ix-col-list">${list.map(inc => `<li>${cardHtml(inc)}</li>`).join('')}</ul>`);
-    return { collapsed, html: `<section class="ix-col${collapsed ? ' is-collapsed' : ''}" aria-labelledby="ix-h-${phase.id}">${head}${body}</section>` };
-  });
-  const template = cols.map(c => (c.collapsed ? '3.25rem' : 'minmax(9.25rem, 1fr)')).join(' ');
-  return `<div class="ix-board-wrap" role="region" aria-label="Tablero de incrementos por fase" tabindex="0"><div class="ix-board" data-ix-cols="${template}">${cols.map(c => c.html).join('')}</div></div>`;
+  items.forEach(inc => byPhase[phaseIndex(inc.phase)].push(inc));
+  const cols = PHASES.map((phase, i) => columnHtml(phase, i, byPhase[i]));
+  return `<div class="ix-board-wrap" role="region" aria-label="Tablero de incrementos por fase" tabindex="0"><div class="ix-board">${cols.join('')}</div></div>`;
 }
 
 function listHtml(items) {
-  const rows = items.map(inc => {
+  const paged = prefs.filter === 'archived';
+  const shown = paged ? items.slice(0, archivedShown) : items;
+  const rows = shown.map(inc => {
     const progress = inc.tasks_total > 0 ? `${inc.tasks_completed}/${inc.tasks_total} · ${inc.progress_pct}%` : 'Sin tareas';
     return `<tr>
       <td>${nameHtml(inc, hrefFor('incremento', { change: inc.name }), 'ix-name-link')}</td>
@@ -186,7 +217,7 @@ function listHtml(items) {
       <td><span class="ix-state-cell">${isArchived(inc) ? `<span class="badge badge-neutral">${icon('archive', 13)}Archivado</span>` : flagBadge(inc)}${pendingArchiveBadge(inc)}${branchBadge(inc)}</span>${dateHtml(inc)}</td>
     </tr>`;
   }).join('');
-  return tableWrap(`<table class="data-table ix-table"><thead><tr><th scope="col">Incremento</th><th scope="col">Tipo</th><th scope="col">Fase</th><th scope="col">Progreso</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`, 'Lista de incrementos');
+  return tableWrap(`<table class="data-table ix-table"><thead><tr><th scope="col">Incremento</th><th scope="col">Tipo</th><th scope="col">Fase</th><th scope="col">Progreso</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`, 'Lista de incrementos') + (paged ? moreHtml(items.length) : '');
 }
 
 // ---- Pintado ------------------------------------------------------------------------------------
@@ -253,15 +284,15 @@ function paint() {
   const items = visibleItems();
   const archivedAll = state.increments.filter(isArchived);
   const showArchived = prefs.filter === 'all' && !effectiveRole() && prefs.view === 'board';
-  // La columna de archivo del tablero muestra los últimos cambios SDD archivados; los documentos ODD
-  // integrados (sin fecha) solo salen con el filtro «Archivados».
-  const archivedExtra = showArchived ? archivedAll.filter(inc => inc.change_type !== 'odd').slice(0, RECENT_ARCHIVED) : [];
+  // En «Activos» el tablero suma a su columna Archive los archivados SDD (plegados y paginados); los
+  // documentos ODD integrados, sin fecha, solo salen con el filtro «Archivados».
+  const archivedExtra = showArchived ? archivedAll.filter(inc => inc.change_type !== 'odd') : [];
 
   let body;
-  if (items.length === 0) {
+  if (items.length === 0 && archivedExtra.length === 0) {
     body = `<div class="state">${icon('inbox', 24)}<span class="state-title">Ningún incremento coincide con este filtro</span>${button({ label: 'Quitar filtros', size: 'sm', attrs: 'data-action="reset"' })}</div>`;
   } else {
-    body = prefs.view === 'list' ? listHtml(items) : boardHtml(items, archivedExtra);
+    body = prefs.view === 'list' ? listHtml(items) : boardHtml(items.concat(archivedExtra));
   }
 
   let more = '';
@@ -304,6 +335,7 @@ function initControls() {
     const btn = event.target.closest('[data-view]');
     if (!btn) return;
     setPref('view', btn.getAttribute('data-view'));
+    archivedShown = ARCHIVED_PAGE;
     renderIncrements();
   });
 
@@ -311,6 +343,7 @@ function initControls() {
     const btn = event.target.closest('[data-filter]');
     if (!btn) return;
     setPref('filter', btn.getAttribute('data-filter'));
+    archivedShown = ARCHIVED_PAGE;
     renderIncrements();
   });
 
@@ -333,13 +366,23 @@ function initControls() {
         return;
       case 'reset':
         setPref('filter', 'all');
+        archivedShown = ARCHIVED_PAGE;
         setPref('role', '');
+        break;
+      case 'toggle-archived':
+        setPref('archived', prefs.archived === 'open' ? 'closed' : 'open');
+        archivedShown = ARCHIVED_PAGE;
+        break;
+      case 'more-archived':
+        archivedShown += ARCHIVED_PAGE;
         break;
       case 'archived':
         setPref('filter', 'archived');
+        archivedShown = ARCHIVED_PAGE;
         break;
       case 'active':
         setPref('filter', 'all');
+        archivedShown = ARCHIVED_PAGE;
         break;
       default:
         return;
