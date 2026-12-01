@@ -1022,3 +1022,33 @@ type DoctorAction struct {
 type DoctorActionRequest struct {
 	Action string `json:"action"`
 }
+
+// StaleWorktreeDTO es una entrada del registro local cuyo worktree ya no existe, con la acción que la
+// resuelve (`done` si la rama ya no existe, `ensure` si existe) y el aviso de texto que la nombra, el mismo
+// de `X-Axiom-Notes`. Lo devuelve `GET /api/branch/stale`.
+type StaleWorktreeDTO struct {
+	Change       string `json:"change"`
+	Lane         string `json:"lane"`
+	Kind         string `json:"kind"`
+	Branch       string `json:"branch"`
+	Worktree     string `json:"worktree"`
+	BranchExists bool   `json:"branch_exists"`
+	Action       string `json:"action"`
+	Warning      string `json:"warning"`
+}
+
+// ResolveStaleRequest identifica la entrada obsoleta a resolver. El servidor la localiza por sí mismo:
+// nunca recibe rutas ni órdenes. Kind es `change` (por defecto) o `archive`.
+type ResolveStaleRequest struct {
+	Change string `json:"change"`
+	Lane   string `json:"lane"`
+	Kind   string `json:"kind"`
+}
+
+// ResolveStaleResponse es el resultado de resolver una entrada obsoleta.
+type ResolveStaleResponse struct {
+	Success bool   `json:"success"`
+	Action  string `json:"action"`
+	Change  string `json:"change"`
+	Message string `json:"message"`
+}

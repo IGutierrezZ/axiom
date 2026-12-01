@@ -36,8 +36,10 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
 
 ## Tareas
 
-- [ ] T1 · Motor: `StaleWorktree`, aviso con `done` o `ensure` según exista la rama, y prueba en repos temporales de que `Done` limpia el registro de una rama ausente. Ruta: inline.
-- [ ] T2 · Servicio y endpoints `GET /api/branch/stale` y `POST /api/branch/stale/resolve`, con pruebas y canario. Ruta: inline.
+- [x] T1 · Motor: `StaleWorktree`, aviso con `done` o `ensure` según exista la rama, y prueba en repos temporales de que `Done` limpia el registro de una rama ausente. Ruta: inline.
+  - Commit `03cf7617f`. `go test ./internal/branch/engine -run "RegisteredChanges|MissingWorktreeWarning|DoneCleansTheRegistry|ODDWorktree"` ok. Verificado con git real que `Done` marca la rama ausente (`OutcomeAbsent`) y borra el registro.
+- [x] T2 · Servicio y endpoints `GET /api/branch/stale` y `POST /api/branch/stale/resolve`, con pruebas y canario. Ruta: inline.
+  - `go test ./internal/dashboard -run "StaleWorktree|Canary|Route|Origin|Mutat"` ok (ambas acciones, `done` y `ensure`, ejercitadas con git real).
 - [ ] T3 · Tablero: columnas iguales, Archive plegada, paginación de archivados en tablero y lista, tarjeta compacta, CSS y pruebas de assets. Ruta: inline.
 - [ ] T4 · Avisos con botón en la pantalla (`confirmDialog`, resultado en línea, recarga) y pruebas de assets. Ruta: inline.
 - [ ] T5 · Spec viva, documentación y cierre. Ruta: inline.
@@ -48,8 +50,8 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
 
 ## Progreso y evidencia
 
-- Sin commits todavía.
+- T1: 03cf7617f. T2: ver el registro de git (commit `feat(dashboard): endpoints de worktrees obsoletos`).
 
 ## Siguiente paso
 
-T1.
+T3.
