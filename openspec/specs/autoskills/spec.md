@@ -63,7 +63,7 @@ El motor de detección analiza el código fuente y las configuraciones de los re
 
 ### Requirement: Detección de Stack Multi-Rol basada en `axiom.yaml` (RF-ASK-04)
 
-El detector DEBE cargar la configuración del workspace desde `axiom.yaml`, iterar sobre todos los roles configurados y evaluar las tecnologías declaradas o presentes en las rutas de sus repositorios asociados.
+El detector DEBE cargar la configuración del workspace desde `axiom.yaml`, iterar sobre todos los roles configurados y evaluar las tecnologías declaradas o presentes en las rutas de todos los repositorios del proyecto. Las rutas relativas de los repositorios MUST resolverse contra la carpeta maestra del workspace, como hace `axiom doctor`, y cada repositorio MUST analizarse una sola vez aunque lo declaren varios roles (se atribuye al primero por orden alfabético). En un proyecto monorepo-embedded se analiza su único repositorio.
 
 #### Scenario: Detección de tecnologías en repositorios de roles
 - **DADO** un archivo `axiom.yaml` con roles asociados a directorios de repositorios locales
@@ -71,7 +71,10 @@ El detector DEBE cargar la configuración del workspace desde `axiom.yaml`, iter
 - **ENTONCES** se identifican las tecnologías de cada rol evaluando dependencias en `package.json`, `go.mod`, `Cargo.toml` u otros manifiestos
 - **Y** cada tecnología detectada se vincula con el rol correspondiente y con sus skills asociadas según `SKILLS_MAP`
 
----
+#### Scenario: Repositorio compartido por varios roles
+- **DADO** un `axiom.yaml` multirepo en el que dos roles declaran el mismo repositorio, uno con ruta `repo-api` y otro con `./repo-api`
+- **CUANDO** se ejecuta el detector de tecnologías
+- **ENTONCES** el repositorio se analiza una sola vez y cada tecnología se detecta una sola vez
 
 ### Requirement: Reglas de Detección basadas en `SKILLS_MAP` (RF-ASK-05)
 
@@ -92,58 +95,21 @@ El detector DEBE evaluar las reglas de `SKILLS_MAP` considerando:
 
 El analizador heurístico examina el código fuente local de los repositorios vinculados para extraer patrones arquitectónicos y convenciones internas propias del proyecto Axiom.
 
-### Requirement: Minería de Convenciones en Código Go (RF-ASK-06)
-
-El minero DEBE inspeccionar archivos `.go` del repositorio e identificar patrones recurrentes, incluyendo:
-1. Estructura de pruebas tabulares (*table-driven tests* con `tests := []struct{...}`).
-2. Organización de paquetes internos en `internal/` (Clean Architecture / encapsulación).
-3. Manejo y propagación idiomática de errores en Go mediante formato `fmt.Errorf("...: %w", err)`.
-
-#### Scenario: Detección de pruebas tabulares en Go
-- **DADO** un repositorio en Go que contiene suites de pruebas estructuradas como pruebas tabulares
-- **CUANDO** el minero heurístico analiza los archivos `*_test.go`
-- **ENTONCES** reconoce el patrón `table-driven-tests`
-- **Y** formula una propuesta de skill local `axiom-go-table-tests`
-
----
-
-### Requirement: Generación Canónica de Borradores de Skill Minada (RF-ASK-07)
-
-Cada patrón detectado por el minero DEBE formularse como un documento canónico `SKILL.md` que incluya:
-1. Un bloque de frontmatter al inicio del fichero, delimitado por `---`, con `name` igual al directorio de la skill, `description` entrecomillada en una sola línea que contenga `Trigger:`, y `metadata` con `origin: mined` y `trigger`. No DEBE llevar otras claves de primer nivel que las admitidas para las skills de Axiom.
-2. Sección de Propósito y Reglas del patrón en español.
-3. Ejemplos de código correctos (*Do*) e incorrectos (*Don't*) basados en la estructura del propio repositorio.
-
-#### Scenario: Generación estructurada de borrador de skill minada
-- **DADO** un patrón de arquitectura detectado por el minero
-- **CUANDO** se genera la propuesta de skill
-- **ENTONCES** el archivo `SKILL.md` resultante sigue estrictamente el formato canónico de skills de Axiom
-- **Y** queda redactado en español castellano con ejemplos del repositorio
-
-#### Scenario: Frontmatter válido de la skill minada
-- **DADO** un patrón detectado por el minero
-- **CUANDO** se genera su `SKILL.md`
-- **ENTONCES** el fichero empieza con `---` y su frontmatter declara `name` igual al directorio de la skill
-- **Y** la `description` es una cadena entrecomillada de una línea que contiene `Trigger:`
-- **Y** `origin: mined` y el disparador figuran bajo `metadata`
-
 ## 4. Capacidad: `autoskill-governance-inbox`
 
 El buzón transitorio implementa la compuerta de gobernanza *Human-in-the-Loop*. Ninguna skill se instala directamente en producción sin revisión y aprobación humana explícita.
 
 ### Requirement: Depósito de Propuestas en Bandeja de Entrada Transitoria (RF-ASK-08)
 
-Tanto las skills detectadas desde el registro de `midudev` como las minadas localmente DEBEN depositarse en la ruta transitoria `.axiom/skills/inbox/<nombre>/`, compuesta por:
+Las skills detectadas desde el registro de `midudev` DEBEN depositarse en la ruta transitoria `.axiom/skills/inbox/<nombre>/`, compuesta por:
 1. `SKILL.md`: El contenido completo de la directriz.
-2. `metadata.json`: Metadatos que certifican el origen (`midudev` o `mined`), URL o fuente, suma SHA-256, estado de verificación criptográfica (`verified: true`), rol asignado, fecha de propuesta y justificación de detección.
+2. `metadata.json`: Metadatos que certifican el origen (`midudev`), URL o fuente, suma SHA-256, estado de verificación criptográfica (`verified: true`), rol asignado, fecha de propuesta y justificación de detección.
 
 #### Scenario: Depósito de propuesta de skill en el buzón
 - **DADO** un escaneo que descubre una nueva skill aplicable
 - **CUANDO** el gestor de buzón procesa la coincidencia
 - **ENTONCES** se crea la carpeta `.axiom/skills/inbox/<nombre>/`
 - **Y** se escriben los archivos `SKILL.md` y `metadata.json` con su estado pendiente de aprobación
-
----
 
 ### Requirement: Aprobación y Promoción Atómica a Producción (RF-ASK-09)
 
@@ -185,7 +151,7 @@ El binario de línea de comandos `axiom` incorpora el grupo de comandos `axiom s
 ### Requirement: Subcomandos de la CLI `axiom skill` (RF-ASK-11)
 
 El comando `axiom skill` DEBE soportar los siguientes subcomandos:
-1. `axiom skill scan [--role <rol>] [--path <directorio>] [--offline]`: Ejecuta la detección contra `midudev/autoskills` y la minería heurística, poblando el buzón transitorio.
+1. `axiom skill scan [--role <rol>] [--path <directorio>] [--offline]`: Detecta el stack de todos los repositorios del proyecto y propone las skills del catálogo de `midudev/autoskills` que le corresponden, poblando el buzón transitorio. Con `--offline` lee el registro solo de la caché local.
 2. `axiom skill list [--inbox] [--path <directorio>]`: Lista las skills activas en el proyecto o, con la bandera `--inbox`, lista las propuestas pendientes de revisión con su procedencia y estado SHA-256.
 3. `axiom skill approve <nombre> [--path <directorio>]`: Aprueba e instala una skill en `skills/`.
 4. `axiom skill reject <nombre> [--path <directorio>]`: Rechaza y elimina una propuesta del buzón.
@@ -198,9 +164,7 @@ El comando `axiom skill` DEBE soportar los siguientes subcomandos:
 #### Scenario: Listado del buzón por línea de comandos
 - **DADO** un buzón con propuestas pendientes
 - **CUANDO** se ejecuta `axiom skill list --inbox`
-- **ENTONCES** la CLI imprime una tabla formateada con: Nombre de la Skill, Origen (`midudev` / `mined`), Estado SHA-256 (`VERIFICADO`) y Rol asociado
-
----
+- **ENTONCES** la CLI imprime una tabla formateada con: Nombre de la Skill, Origen (`midudev`), Estado SHA-256 (`VERIFICADO`) y Rol asociado
 
 ## 6. Capacidad: `axiom-dashboard-skill-inbox`
 
@@ -210,7 +174,7 @@ El servidor local y el frontend web de Axiom extienden sus funcionalidades para 
 
 El servidor en `internal/dashboard/server.go` DEBE exponer las siguientes rutas REST:
 1. `GET /api/skills/inbox`: Retorna la lista JSON de propuestas en el buzón con su metadata y contenido.
-2. `POST /api/skills/scan`: Ejecuta el escaneo de tecnologías y minería, retornando el reporte de detección.
+2. `POST /api/skills/scan`: Ejecuta el análisis del stack de todos los repositorios del proyecto y deposita las skills del catálogo que le corresponden, retornando el reporte de detección.
 3. `POST /api/skills/approve`: Recibe `{"name": "nombre"}` y aprueba la skill especificada.
 4. `POST /api/skills/reject`: Recibe `{"name": "nombre"}` y descarta la propuesta especificada.
 
@@ -219,14 +183,13 @@ El servidor en `internal/dashboard/server.go` DEBE exponer las siguientes rutas 
 - **CUANDO** un cliente realiza una petición `GET /api/skills/inbox`
 - **ENTONCES** el servidor responde con código `200 OK` y un array JSON de propuestas con sus atributos completos
 
----
-
 ### Requirement: Interfaz Web SPA para el Buzón de Skills (RF-ASK-13)
 
-La pestaña de "Skills" en el dashboard web DEBE incluir un panel interactivo del "Buzón de Autoskills (Gobernanza Human-in-the-Loop)", permitiendo a los desarrolladores visualizar la procedencia de cada skill (insignia `midudev auditado` o `minería local`), su hash SHA-256 verificado, inspeccionar el contenido markdown y pulsar los botones "Aprobar" o "Rechazar" con actualización reactiva inmediata de la vista.
+La pestaña de "Skills" en el dashboard web DEBE incluir un botón «Analizar stack» que detecta el stack de todos los repositorios del proyecto y propone skills del catálogo de autoskills, y un panel interactivo del "Buzón de Autoskills (Gobernanza Human-in-the-Loop)", permitiendo a los desarrolladores visualizar la procedencia de cada skill (insignia `midudev auditado`), su hash SHA-256 verificado, inspeccionar el contenido markdown y pulsar los botones "Aprobar" o "Rechazar" con actualización reactiva inmediata de la vista.
 
 #### Scenario: Aprobación visual de una skill desde la interfaz web
 - **DADO** una propuesta mostrada en el panel del buzón en la interfaz web
 - **CUANDO** el usuario presiona el botón "Aprobar" en la tarjeta de la skill
 - **ENTONCES** la interfaz envía una petición `POST /api/skills/approve`
 - **Y** al recibir respuesta exitosa, actualiza la lista de skills activas y remueve la tarjeta del buzón
+

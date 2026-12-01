@@ -44,11 +44,12 @@ Que el botón de la pantalla Skills del dashboard (y `axiom skill scan`) haga ú
 
 - T1: `go vet` limpio en autoskill, dashboard y cmd/axiom; `go test ./internal/autoskill/...` ok; `go test ./cmd/axiom -run Skill` ok; `go test ./internal/dashboard -run Skill` ok. `offline` se conserva (ver Decisiones). Commit: `54b59a16f`.
 - T2: `go test ./internal/autoskill/...` ok (incluye `TestDetectorCubreTodosLosRepositoriosDelProyecto`, multirepo con repositorio compartido por dos roles). Commit: `f0eed3517`.
-- T3: botón «Analizar stack» con su `title`, mensajes sin minería y `ORIGIN_LABEL` solo con `midudev` (un origen antiguo `mined` en un buzón existente se muestra con su valor crudo); `go test ./internal/dashboard -run 'Skill|Scan|Asset|Static'` ok. Un `go test ./internal/dashboard` completo falló mientras se editaban ficheros del worktree en paralelo (mensaje de una guarda sobre escrituras en el checkout); se deja a la CI.
+- T3: botón «Analizar stack» con su `title`, mensajes sin minería y `ORIGIN_LABEL` solo con `midudev` (un origen antiguo `mined` en un buzón existente se muestra con su valor crudo); `go test ./internal/dashboard -run 'Skill|Scan|Asset|Static'` ok. Un `go test ./internal/dashboard` completo falló mientras se editaban ficheros del worktree en paralelo (mensaje de una guarda sobre escrituras en el checkout); se deja a la CI. Commit: `e441e41f0`.
+- T4: `manual-de-inicio` (sección 7) y la visión empresarial (2.6) sin minería; `README` y `components.md` no la describían. `axiom archive integrate --odd skills-solo-autoskills`: capacidad `autoskills` composed (RF-ASK-06 y 07 eliminados; RF-ASK-04, 08, 11, 12 y 13 modificados; 655 → 653 requisitos). Quedan en la spec el título, el Propósito y el encabezado vacío de la capacidad `autoskill-heuristic-miner`, que el delta no puede reescribir (no se edita `openspec/specs` a mano).
 
 ## Siguiente paso
 
-Cierre.
+Ninguno: pendiente la PR (decisión de la persona).
 
 ## Spec viva
 

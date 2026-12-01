@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-01 15:37:06 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 655 | **Total Escenarios BDD:** 3268
+> **Última Sincronización:** 2026-12-01 17:44:53 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 653 | **Total Escenarios BDD:** 3266
 
 ---
 
@@ -11,7 +11,7 @@
 | Dominio | Título de la Especificación | Reqs | Escenarios | Enlace |
 | :--- | :--- | :---: | :---: | :--- |
 | `antigravity-support` | Antigravity support | 4 | 4 | [Ver Spec](specs/antigravity-support/spec.md) |
-| `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) y Minería Heurística con Gobernanza Human-in-the-Loop | 13 | 18 | [Ver Spec](specs/autoskills/spec.md) |
+| `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) y Minería Heurística con Gobernanza Human-in-the-Loop | 11 | 16 | [Ver Spec](specs/autoskills/spec.md) |
 | `axiom-binary-ci-coverage` | Especificación Viva: Cobertura de Integración Continua sobre el Binario Canónico | 2 | 2 | [Ver Spec](specs/axiom-binary-ci-coverage/spec.md) |
 | `axiom-distribution-identity` | Especificación Viva: Identidad de Distribución de Axiom | 11 | 15 | [Ver Spec](specs/axiom-distribution-identity/spec.md) |
 | `axiom-sdd-cli-integration` | Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13) | 14 | 83 | [Ver Spec](specs/axiom-sdd-cli-integration/spec.md) |
@@ -96,13 +96,9 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
   - *Escenario BDD:* Escaneo en modo offline utilizando caché local
 - **[RF-ASK-04]** Detección de Stack Multi-Rol basada en `axiom.yaml`
   - *Escenario BDD:* Detección de tecnologías en repositorios de roles
+  - *Escenario BDD:* Repositorio compartido por varios roles
 - **[RF-ASK-05]** Reglas de Detección basadas en `SKILLS_MAP`
   - *Escenario BDD:* Detección de framework web por archivo de configuración y dependencias
-- **[RF-ASK-06]** Minería de Convenciones en Código Go
-  - *Escenario BDD:* Detección de pruebas tabulares en Go
-- **[RF-ASK-07]** Generación Canónica de Borradores de Skill Minada
-  - *Escenario BDD:* Generación estructurada de borrador de skill minada
-  - *Escenario BDD:* Frontmatter válido de la skill minada
 - **[RF-ASK-08]** Depósito de Propuestas en Bandeja de Entrada Transitoria
   - *Escenario BDD:* Depósito de propuesta de skill en el buzón
 - **[RF-ASK-09]** Aprobación y Promoción Atómica a Producción
