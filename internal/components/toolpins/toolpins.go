@@ -67,9 +67,9 @@ var Engram = EngramPin{
 }
 
 // CodeGraph es la versión de CodeGraph con la que se probó esta versión de Axiom.
-// Integridad tomada de `npm view @colbymchenry/codegraph@1.6.2 dist.integrity`.
+// Integridad tomada de `npm view @colbymchenry/codegraph@1.6.7 dist.integrity`.
 var CodeGraph = CodeGraphPin{
 	Package:   "@colbymchenry/codegraph",
-	Version:   "1.6.2",
-	Integrity: "sha512-hODH/mGnCf3IUMs6rzktv/zbecJIKJfdZAYHZ9mqecb0G7ZkHaA8CZafDVnswANFEL1YFcG+lfAwc5SIXzUH6Q==",
+	Version:   "1.6.7",
+	Integrity: "sha512-A3k8VPDF8T5bpVHuLVzpWvBgl3Hh4avvWlFYo6jY7CAEZ7Qcx1fFVvN/aFkPAEIRpFlkr7fs0v3R6yHRx0bNgw==",
 }

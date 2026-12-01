@@ -189,7 +189,12 @@ La sección 11 del informe describe cada acción y su comprobación. Todas las a
     - `govulncheck ./...`: 0 vulnerabilidades alcanzables y 4 en módulos requeridos que no se llaman;
     - `go test -run` correcto en `./internal/update/...`, `./internal/assets` y `./internal/releaseprovenance`;
     - `scripts/pre-pr-check.sh` en verde, con `deadcode` v0.49.0, que funciona con Go 1.27.
-  - **No cambia:** el Go instalado en el sistema (1.27.0). Dentro del repositorio se usa 1.27.4 porque `GOTOOLCHAIN=auto` lo descargó.
+  - **Sistema:** el Go del sistema se actualizó después a 1.27.4 con `winget upgrade --id GoLang.Go -e`, a petición del usuario.
+- [x] T10 · CodeGraph fijado en 1.6.7, la última publicada. Engram 3.7.2 sigue siendo la última y no cambia. Lo pidió el usuario el 2026-12-01.
+  - **Huella:** `integrity` tomada de `npm view @colbymchenry/codegraph@1.6.7 dist.integrity`.
+  - **Scripts de instalación:** el paquete principal no tiene scripts; las `optionalDependencies` siguen fijadas a la versión exacta 1.6.7 y la de `win32-x64` tampoco tiene scripts ni dependencias.
+  - **Evidencia:** `go test ./internal/components/toolpins ./internal/components/communitytool` correcto.
+  - **Pendiente:** instalarlo de verdad con el `axiom` de la rama y sincronizar.
 
 ## Spec viva
 
