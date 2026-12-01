@@ -36,7 +36,7 @@ Cuando un check del Diagnóstico (Axiom Doctor) recomienda una acción segura, e
 
 - [x] T1 · Texto de la skill: los envoltorios se nombran como ficheros de la carpeta `scripts` de la raíz del repositorio y el único comando con ruta va en un bloque de código. **Ruta:** inline. **Evidencia:** `axiom skill check` en el worktree: 31 skills, 0 errores, 0 avisos. **Commit:** `3f581d367`
 - [x] T2 · Remedios con acción, backend: `internal/doctor/actions.go` (lista cerrada `skill-check`, `skill-index-refresh`, `sync`); `RunSkillCheck` extraído de `cmd/axiom` a `internal/cli` y usado por la CLI y el panel; `Service.RunDoctorAction` en proceso, salida a 64 KB, serializado con `opMu` (que ahora también toma `RunSync`, por tanto el trabajo de actualización) y rechazado con 409 si hay una actualización en curso; `POST /api/ecosystem/doctor/action` (400 si desconocida); `DoctorCheck` con `remedy_id` y `actions` (aditivo). `Eligible`/`ActionMode` de los remedios no cambian. **Ruta:** inline. **Evidencia:** `go test` de `./internal/dashboard` (`DoctorAction|LimitOutput|Canary|EcosystemSync|Doctor`), `./internal/doctor`, `./internal/cli` (`Action|Remedy|Skill`) y `./cmd/axiom` (`SkillCheck`) correctos. **Commit:** `e830d10f4`
-- [x] T3 · Interfaz: en la columna Recomendación del Doctor, un botón por acción que ofrece el servidor; las acciones que escriben abren `confirmDialog` con lo que cambia; el resultado va a la caja «Resultado» (`#eco-doctor-last`) bajo la tabla, con comando, estado y hora (`renderLast` admite título); al terminar se vuelve a diagnosticar. **Ruta:** inline. **Evidencia:** `go test ./internal/dashboard -run 'Ecosystem|Doctor|Asset|Canary|JS'` correcto, con `TestDoctorRemedyActionsUI` nuevo. **Commit:** (pendiente)
+- [x] T3 · Interfaz: en la columna Recomendación del Doctor, un botón por acción que ofrece el servidor; las acciones que escriben abren `confirmDialog` con lo que cambia; el resultado va a la caja «Resultado» (`#eco-doctor-last`) bajo la tabla, con comando, estado y hora (`renderLast` admite título); al terminar se vuelve a diagnosticar. **Ruta:** inline. **Evidencia:** `go test ./internal/dashboard -run 'Ecosystem|Doctor|Asset|Canary|JS'` correcto, con `TestDoctorRemedyActionsUI` nuevo. **Commit:** `90499ec6a`
 
 ## Progreso
 
@@ -45,3 +45,50 @@ Cuando un check del Diagnóstico (Axiom Doctor) recomienda una acción segura, e
 ## Siguiente paso
 
 Spec viva, `axiom archive integrate --odd panel-doctor-remedios`, `scripts/pre-pr-check.sh` y la PR, que decide el usuario.
+
+## Spec viva
+
+### Capacidad: local-web-dashboard
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Acciones de Remedio del Doctor de Lista Cerrada Ejecutables desde el Diagnóstico (prov:WEB:1)
+
+El servidor DEBE exponer `POST /api/ecosystem/doctor/action` con un cuerpo `{"action": "<id>"}` que ejecuta en proceso una acción de remedio del Doctor sobre el proyecto abierto y responde con un `EcosystemActionResponse`. El conjunto de acciones MUST ser una lista cerrada del servidor, sin argumentos libres ni subprocesos: `skill-check` (solo lectura, modo `automatic`: el equivalente de `axiom skill check`), `skill-index-refresh` (reescribe un índice derivado, modo `confirmation`: `axiom skill index refresh`) y `sync` (modo `confirmation`: `axiom sync --scope workspace`). Una acción fuera de la lista MUST responder 400 y no ejecutar nada. La respuesta MUST llevar la salida capturada, acotada a 64 KB con un aviso cuando se recorte. Las acciones MUST serializarse con la sincronización y el trabajo de actualización del proceso: si hay otra operación en curso, la petición MUST responder 409. La ruta MUST tener las mismas protecciones que los demás POST (método, límite de cuerpo, Host y Origin locales y credencial) y figurar en el canario de secretos.
+
+Cada comprobación de `GET /api/ecosystem/doctor` con remedio MUST llevar, de forma aditiva, `remedy_id` y `actions` (`id`, `label`, `mode`, `needs_confirmation`). `project:skills` MUST ofrecer `skill-check` y `skill-index-refresh`; los remedios de sincronización MUST ofrecer `sync`; el resto de remedios MUST seguir siendo manuales y sin acciones.
+
+#### Scenario: Una acción de la lista se ejecuta y devuelve su salida
+
+- **DADO** el panel abierto sobre un proyecto
+- **CUANDO** se envía `POST /api/ecosystem/doctor/action` con `{"action": "skill-check"}`
+- **ENTONCES** responde 200 con `success`, `action` `skill-check` y la salida del informe
+
+#### Scenario: Una acción desconocida se rechaza
+
+- **CUANDO** se envía una acción que no está en la lista cerrada
+- **ENTONCES** responde 400 y no se ejecuta ningún comando
+
+#### Scenario: Otra operación en curso
+
+- **DADO** una sincronización o una actualización en curso
+- **CUANDO** se pide una acción de remedio
+- **ENTONCES** responde 409 y no se solapan
+
+### Requirement: Botones de Remedio y Caja de Resultado en el Diagnóstico (prov:WEB:2)
+
+La tabla del Doctor MUST mostrar, en la columna Recomendación, un botón por cada acción que ofrece el servidor para esa comprobación. Una acción que escribe (`needs_confirmation`) MUST abrir una confirmación que explique qué cambiará antes de llamar a la API. El resultado MUST mostrarse en una caja «Resultado» justo debajo de la tabla, con el nombre del comando, si terminó bien o con errores, la hora y la salida en monoespaciado con desplazamiento. Al terminar, la interfaz MUST volver a ejecutar el diagnóstico para refrescar la tabla. Las comprobaciones sin acciones MUST mostrar solo el texto de la recomendación.
+
+#### Scenario: Ejecutar skill check desde el diagnóstico
+
+- **DADO** el aviso `project:skills` con su recomendación
+- **CUANDO** se pulsa «Ejecutar axiom skill check»
+- **ENTONCES** la caja «Resultado» muestra el comando, el resultado, la hora y la salida
+- **Y** la tabla se vuelve a diagnosticar
+
+#### Scenario: Una acción que escribe pide confirmación
+
+- **CUANDO** se pulsa «Regenerar índice de skills»
+- **ENTONCES** se pide confirmación con lo que cambia antes de ejecutar
+```
