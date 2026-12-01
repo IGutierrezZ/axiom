@@ -25,15 +25,13 @@ El sistema DEBE aplicar, en entorno Windows, una estrategia de actualización de
 
 ### Requirement: Predicado de identidad del módulo para Go install (RF-UPD-02)
 
-Las instrucciones de instalación y las comprobaciones de compatibilidad DEBEN derivarse de la estructura `ToolInfo` asociada al binario (`GoModulePath`, `GoImportPath`), reconociendo la identidad del fork mediante el predicado `IsSelfToolName`/`IsSelfTool`. La función `GoInstallResolvable()` DEBE validar que la ruta declarada sea alcanzable mediante `go install` estándar antes de seleccionar esa estrategia.
+Las instrucciones de instalación y las comprobaciones de compatibilidad DEBEN derivarse de la estructura `ToolInfo` asociada al binario (`GoModulePath`, `GoImportPath`), reconociendo la identidad del fork mediante el predicado `IsSelfToolName`/`IsSelfTool`. La función `GoInstallResolvable()` DEBE validar que la ruta declarada sea alcanzable mediante `go install` estándar antes de seleccionar esa estrategia. Esta regla decide la compilación local del canal beta; el canal estable usa el binario publicado en todos los sistemas.
 
 #### Scenario: Ruteo condicionado por resolubilidad de módulo
 - **DADO** que `GoInstallResolvable()` retorna falso para el binario `axiom`
-- **CUANDO** se resuelve el método de actualización en Windows
+- **CUANDO** se resuelve el método de una actualización beta (`main@<sha>`) en Windows
 - **ENTONCES** el actualizador selecciona la estrategia de construcción desde código fuente (`InstallSourceBuild`) o degradación manual
 - **Y** no invoca `go install` contra un import path no coincidente con `go.mod`
-
----
 
 ### Requirement: Salvaguardas de actualización ancladas a la identidad del fork (RF-UPD-03)
 
@@ -189,4 +187,20 @@ El dashboard DEBE exponer `GET /api/system/version/main`, que compara el binario
 - **CUANDO** el usuario pulsa «Buscar en main»
 - **ENTONCES** la tarjeta muestra `main@<sha>` como versión disponible
 - **Y** para instalarla basta con elegir el canal Main y pulsar «Actualizar»
+
+### Requirement: Actualización estable de Windows con el binario publicado (RF-UPD-14)
+
+En el canal estable, `axiom upgrade` DEBE actualizar Axiom en Windows con el `zip` publicado de su arquitectura, igual que en Linux y macOS: autentica `checksums.txt` con las claves minisign incrustadas y el comentario `repo=<owner>/<repo>;tag=v<versión>`, comprueba el SHA-256 del `zip` y extrae exactamente un `axiom.exe`. El ejecutable en uso DEBE apartarse con un nombre único terminado en `.old` antes de que el nuevo ocupe su ruta, y DEBE restaurarse si la sustitución falla. Una instalación hecha con `go install` DEBE migrar al binario publicado, en su misma ruta, en su siguiente actualización estable. El canal beta en Windows sigue compilando `main` con `go install`. Las demás herramientas sin descarga propia en Windows conservan la instrucción manual.
+
+#### Scenario: Migración desde go install
+- **DADO** un `axiom.exe` instalado con `go install` en el `GOBIN` del usuario
+- **CUANDO** se ejecuta `axiom upgrade` en el canal estable
+- **ENTONCES** se descarga y verifica `axiom_<versión>_windows_<arquitectura>.zip`
+- **Y** el `axiom.exe` de esa ruta pasa a ser el binario publicado, sin compilar nada
+
+#### Scenario: Checksum que no coincide
+- **DADO** un `zip` cuyo SHA-256 no coincide con el de `checksums.txt`
+- **CUANDO** se ejecuta la actualización estable en Windows
+- **ENTONCES** la actualización falla
+- **Y** el `axiom.exe` instalado no cambia
 

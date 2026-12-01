@@ -589,17 +589,27 @@ const releasePolicyArtifactsFixture = `[
 
 const releasePolicyRunID = "release-policy-test-run"
 
-func TestWindowsDistributionRestorationGateIsDocumented(t *testing.T) {
+// The unsigned Windows distribution (F1-10) must say what protects it, how it
+// is reviewed before publication and what each install path verifies.
+func TestUnsignedWindowsDistributionIsDocumented(t *testing.T) {
 	docs := readRepositoryFile(t, "README.md") + readRepositoryFile(t, "docs", "release-signing.md")
 	for _, required := range []string{
-		"publicly trusted RSA Authenticode",
-		"Azure Artifact Signing",
-		"amd64 and arm64",
-		"before archive and checksum generation",
-		"fails if either executable is unsigned",
+		"### Windows distribution (unsigned binary)",
+		"**not Authenticode-signed**",
+		"axiom_X.Y.Z_windows_amd64.zip",
+		"repo=IGutierrezZ/axiom;tag=vX.Y.Z",
+		".github/workflows/windows-artifact.yml",
+		"$RELEASE_MINISIGN_PUBLIC_KEYS",
+		"remains a later improvement, not a precondition",
+		"#windows-distribution-unsigned-binary",
 	} {
 		if !strings.Contains(docs, required) {
-			t.Errorf("Windows distribution restoration gate is missing %q", required)
+			t.Errorf("Windows distribution documentation is missing %q", required)
+		}
+	}
+	for _, stale := range []string{"restoration gate", "temporarily omitted", "binario oficial sigue retenido"} {
+		if strings.Contains(docs, stale) {
+			t.Errorf("Windows distribution documentation still describes the hold: %q", stale)
 		}
 	}
 }

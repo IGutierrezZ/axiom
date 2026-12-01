@@ -5,7 +5,7 @@ Axiom es el producto de este repositorio. Esta guía cubre la instalación con u
 ## Requisitos
 
 - Linux y macOS: solo `curl`; el instalador descarga el archivo firmado de la última release. No hacen falta Go ni Git.
-- Windows: Go 1.27.4 o posterior (el binario oficial está retenido hasta la firma Authenticode, ver [`release-signing.md`](release-signing.md)). Si falta, `winget install --id GoLang.Go -e` y abre una terminal nueva.
+- Windows: solo PowerShell; el instalador descarga el `zip` de la última release. No hacen falta Go ni Git. Opcional: `minisign` (`winget install jedisct1.minisign`) para que el instalador verifique también la firma (ver [`release-signing.md`](release-signing.md#windows-distribution-unsigned-binary)).
 - Go 1.27.4 o posterior y Git 2.38 o posterior solo si vas a contribuir o compilar desde el checkout (sección «Contribuir / desarrollo»).
 - Node.js 18 y npm. Axiom los comprueba y muestra una advertencia con una sugerencia si faltan; no los instala. Son necesarios para CodeGraph y para las integraciones que usan paquetes npm.
 - Pi disponible como `pi` en `PATH` si vas a seleccionar esa integración.
@@ -29,7 +29,7 @@ irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1
 axiom version
 ```
 
-El script de Windows ejecuta `go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest`; el ejecutable queda en el directorio `bin` de Go (`GOBIN` o, si no está definido, `GOPATH/bin`), que debe estar en `PATH`. Para instalar desde `main` (canal beta): en Linux y macOS, `curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | AXIOM_CHANNEL=beta bash` (la variable debe aplicarse a `bash`, no a `curl`); en PowerShell, `$env:AXIOM_CHANNEL = "beta"` antes del comando `irm ... | iex`.
+El script de Windows descarga `axiom_<versión>_windows_<arquitectura>.zip`, comprueba su SHA-256 en `checksums.txt` e instala `axiom.exe` en `%LOCALAPPDATA%\Programs\Axiom\bin` (otra carpeta con `-InstallDir`). El ejecutable no lleva firma Authenticode: su integridad la da `checksums.txt`, firmado con minisign. Si `minisign.exe` está en el `PATH`, el script verifica esa firma; si no, instala comprobando solo el checksum y lo avisa. Las actualizaciones (`axiom upgrade`) verifican siempre la firma. Para instalar desde `main` (canal beta, que compila con Go 1.27.4 o posterior): en Linux y macOS, `curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | AXIOM_CHANNEL=beta bash` (la variable debe aplicarse a `bash`, no a `curl`); en PowerShell, `$env:AXIOM_CHANNEL = "beta"` antes del comando `irm ... | iex`.
 
 Si ese directorio no está en el `PATH`, los instaladores lo añaden por ti. `install.ps1` lo añade al `PATH` de usuario (`HKCU\Environment`) sin duplicarlo y conservando el tipo `REG_EXPAND_SZ` y las variables sin expandir. `install.sh` añade al fichero de arranque de tu shell (`~/.bashrc`, o `~/.bash_profile` en macOS; `~/.zshrc`; `~/.config/fish/config.fish`) una línea marcada con `# axiom: PATH` que no se repite. Si la shell no se reconoce, solo avisa y muestra la línea que debes añadir. Abre una terminal nueva para que surta efecto. Con `AXIOM_NO_PERSISTENT_PATH=1` los instaladores no tocan el `PATH` y solo avisan.
 

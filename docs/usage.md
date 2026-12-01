@@ -211,7 +211,7 @@ Al abrirse, `axiom ui` comprueba si hay una versión publicada más nueva. Solo 
 2. Relanza el dashboard con el binario nuevo, sin consola y en el mismo puerto (el fijo `47700`, o el que hayas pasado con `--port`), de modo que la URL y la aplicación instalada (PWA) siguen siendo las mismas. La página se recarga sola cuando responde la versión nueva. Lo que escriba el proceso relanzado queda en `ui.log` (`%LOCALAPPDATA%\axiom\ui.log` en Windows; el directorio de caché del usuario en otros sistemas).
 3. El binario nuevo sincroniza el workspace abierto (`axiom sync --scope workspace`). El proceso viejo nunca sincroniza, porque lo haría con los recursos de la versión anterior. Si la carpeta abierta no tiene `axiom.yaml`, no se sincroniza.
 
-Si falla alguna fase, o si el proceso nuevo muere nada más arrancar, el dashboard viejo sigue funcionando y el aviso muestra el comando para hacerlo a mano (`axiom ui --path "<carpeta>"`) y, en el segundo caso, la ruta de `ui.log`. En Windows la actualización usa `go install`. Para que funcione, Go tiene que estar instalado y el `axiom` del `PATH` tiene que ser el de `GOBIN`. Si no es así, el aviso muestra el comando manual.
+Si falla alguna fase, o si el proceso nuevo muere nada más arrancar, el dashboard viejo sigue funcionando y el aviso muestra el comando para hacerlo a mano (`axiom ui --path "<carpeta>"`) y, en el segundo caso, la ruta de `ui.log`. En Windows, el canal estable descarga el `zip` publicado y sustituye el `axiom.exe` del `PATH` aunque esté en uso; el canal Main compila con `go install`, que necesita Go y que el `axiom` del `PATH` sea el de `GOBIN` (si no, el aviso muestra el comando manual).
 
 En **Ecosistema**, la tarjeta «Actualizar herramientas» actualiza Axiom y las demás herramientas en el canal que elijas (Estable o Main) y después sincroniza el workspace. Corre en el mismo trabajo en segundo plano que el aviso, así que no depende de que la petición termine a tiempo: la tarjeta muestra el resultado por fases al acabar y, si Axiom se ha sustituido, el dashboard se relanza y la página se recarga sola. Si ya hay una actualización en curso, no se lanza otra. **Buscar en main** compara el Axiom instalado con la cabeza de `main` (`GET /api/system/version/main`, sin caché) y dice si va por delante; es la única comprobación de `main`, y solo se hace cuando pulsas el botón. Un binario instalado desde una release no lleva commit, así que solo se muestra cuál es la cabeza de `main`.
 
@@ -678,7 +678,7 @@ axiom install --agent gemini-cli
 
 ### Install and update troubleshooting
 
-La ruta vigente de instalación de Axiom (un comando por plataforma, con `go install` en Windows) figura en el [Inicio rápido](quickstart.md). Los comandos `brew install`/`brew upgrade` de Gentle AI no instalan Axiom. Si falla una configuración o sincronización, ejecuta `axiom doctor` y revisa el informe de verificación antes de volver a intentarlo.
+La ruta vigente de instalación de Axiom (un comando por plataforma; en Windows, el `zip` publicado) figura en el [Inicio rápido](quickstart.md). Los comandos `brew install`/`brew upgrade` de Gentle AI no instalan Axiom. Si falla una configuración o sincronización, ejecuta `axiom doctor` y revisa el informe de verificación antes de volver a intentarlo.
 
 
 ---
