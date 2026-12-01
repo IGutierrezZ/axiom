@@ -37,23 +37,72 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
 ## Tareas
 
 - [x] T1 · Motor: `StaleWorktree`, aviso con `done` o `ensure` según exista la rama, y prueba en repos temporales de que `Done` limpia el registro de una rama ausente. Ruta: inline.
-  - Commit `03cf7617f`. `go test ./internal/branch/engine -run "RegisteredChanges|MissingWorktreeWarning|DoneCleansTheRegistry|ODDWorktree"` ok. Verificado con git real que `Done` marca la rama ausente (`OutcomeAbsent`) y borra el registro.
+  - Commit `065252d46`. `go test ./internal/branch/engine -run "RegisteredChanges|MissingWorktreeWarning|DoneCleansTheRegistry|ODDWorktree"` ok. Verificado con git real que `Done` marca la rama ausente (`OutcomeAbsent`) y borra el registro.
 - [x] T2 · Servicio y endpoints `GET /api/branch/stale` y `POST /api/branch/stale/resolve`, con pruebas y canario. Ruta: inline.
   - `go test ./internal/dashboard -run "StaleWorktree|Canary|Route|Origin|Mutat"` ok (ambas acciones, `done` y `ensure`, ejercitadas con git real).
 - [x] T3 · Tablero: columnas iguales, Archive plegada, paginación de archivados en tablero y lista, tarjeta compacta, CSS y pruebas de assets. Ruta: inline.
   - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow"` ok; `node --check` del módulo ok. No se probó en un navegador.
 - [x] T4 · Avisos con botón en la pantalla (`confirmDialog`, resultado en línea, recarga) y pruebas de assets. Ruta: inline.
   - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow|Canary"` ok; `node --check` ok. No se probó en un navegador.
-- [ ] T5 · Spec viva, documentación y cierre. Ruta: inline.
+- [x] T5 · Spec viva, documentación y cierre. Ruta: inline.
+  - `axiom archive integrate --odd panel-incrementos`: `prov:WEB:1` → `RF-WEB-54` en `local-web-dashboard` y `openspec/INDEX.md`. No hay documentación en `docs/` que describa el tablero ni el aviso.
 
 ## Spec viva
 
-(Pendiente de T5.)
+Se añade un requisito a `local-web-dashboard`: el endpoint de worktrees desaparecidos. Lo demás (columnas iguales del tablero, archivados plegados y paginados, botón en el aviso) es presentación de la pantalla y no está descrito en la spec: la cabecera `X-Axiom-Notes` y su escenario vigente no cambian; solo el texto de la continuación del aviso, que la spec no fija.
+
+### Capacidad: local-web-dashboard
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Worktrees Desaparecidos con su Acción (RF-WEB-54)
+
+El servidor DEBE responder a `GET /api/branch/stale` con las entradas del registro local de ramas, de los carriles `sdd` y `odd`, cuyo worktree ya no existe, cada una con su cambio, carril, clase (`change` o `archive`), rama, ruta del worktree, si la rama sigue existiendo (`branch_exists`, en local o como rama de seguimiento de `origin`), la acción que la resuelve (`action`) y el aviso de texto que la nombra. La acción es `ensure` si la rama existe y `done` si no: restaurar el worktree de una rama ya inexistente recrearía una rama de un cambio terminado. La consulta es de solo lectura y NO DEBE lanzar procesos de git. El servidor DEBE responder a `POST /api/branch/stale/resolve` con `{change, lane, kind}`: recalcula la lista, localiza la entrada y ejecuta en proceso `done` (rama ausente) o `ensure` en modo `worktree` (rama presente); NUNCA acepta rutas ni órdenes del cliente. Una entrada que ya no es obsoleta DEBE responder `404`, un rechazo de `done` o `ensure` un `409` tipado con su código y su continuación, y un nombre, carril o clase no válidos un `400`.
+
+#### Scenario: Una rama inexistente se limpia del registro
+
+- **DADO** una entrada del registro local de `x` cuyo worktree y cuya rama ya no existen
+- **CUANDO** se solicita `GET /api/branch/stale`
+- **ENTONCES** la entrada de `x` lleva `branch_exists` falso y la acción `done`
+- **Y** `POST /api/branch/stale/resolve` con `{"change":"x","lane":"sdd"}` responde `200`, borra la entrada del registro y no crea ninguna rama
+
+#### Scenario: Una rama existente se restaura
+
+- **DADO** una entrada del registro local de `x` cuyo worktree no existe pero cuya rama sí
+- **CUANDO** se solicita `POST /api/branch/stale/resolve` con `{"change":"x","lane":"sdd"}`
+- **ENTONCES** la respuesta es `200` con la acción `ensure` y el worktree de la rama vuelve a existir
+
+#### Scenario: Una entrada ya resuelta responde 404
+
+- **DADO** un cambio que ya no figura como worktree desaparecido
+- **CUANDO** se solicita `POST /api/branch/stale/resolve` para él
+- **ENTONCES** la respuesta es `404`
+```
+
+## Correcciones de la revisión
+
+- El texto de confirmación del aviso con rama inexistente decía que solo se borraba la entrada del registro. Es falso: `done` procesa todas las ramas del cambio en todos sus repositorios, elimina las fusionadas con su worktree, conserva las no fusionadas y borra del registro las entradas de las ramas ausentes. El botón pasa a «Cerrar con done», el diálogo lo explica y el resultado resume lo eliminado, lo conservado y lo que ya no existía; un 409 o un resultado parcial se muestra como «No se completó: …» con su continuación.
+- La existencia de la rama la decide ahora git, como `Done` (rama local y, si no, la de seguimiento de `origin`), solo para entradas con worktree desaparecido; si git no responde, se cae a leer las referencias de los ficheros.
+- Con el filtro «Archivados» la sección de archivados se abre por defecto (paginada de 20 en 20); en los demás filtros sigue plegada salvo que lo recordado diga lo contrario.
+- El estado «Ejecutando…» se ve en la línea de estado de los avisos hasta que la recarga repinta, y los botones quedan deshabilitados mientras tanto.
 
 ## Progreso y evidencia
 
-- T1: 03cf7617f. T2: ver el registro de git (commit `feat(dashboard): endpoints de worktrees obsoletos`).
+- T1 `065252d46`, T2 `58fd233f7`, T3 `3cfecc9eb`, T4 `238d24c7f`, T5: commit de cierre (spec viva).
 
 ## Siguiente paso
 
-T5.
+Cerrar: pre-pr-check y entrega (la PR es del usuario).
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-54
+    capability: local-web-dashboard
+    requirement: Worktrees Desaparecidos con su Acción (RF-WEB-54)
+```
