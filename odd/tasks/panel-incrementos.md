@@ -42,7 +42,8 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
   - `go test ./internal/dashboard -run "StaleWorktree|Canary|Route|Origin|Mutat"` ok (ambas acciones, `done` y `ensure`, ejercitadas con git real).
 - [x] T3 · Tablero: columnas iguales, Archive plegada, paginación de archivados en tablero y lista, tarjeta compacta, CSS y pruebas de assets. Ruta: inline.
   - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow"` ok; `node --check` del módulo ok. No se probó en un navegador.
-- [ ] T4 · Avisos con botón en la pantalla (`confirmDialog`, resultado en línea, recarga) y pruebas de assets. Ruta: inline.
+- [x] T4 · Avisos con botón en la pantalla (`confirmDialog`, resultado en línea, recarga) y pruebas de assets. Ruta: inline.
+  - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow|Canary"` ok; `node --check` ok. No se probó en un navegador.
 - [ ] T5 · Spec viva, documentación y cierre. Ruta: inline.
 
 ## Spec viva
@@ -55,4 +56,4 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
 
 ## Siguiente paso
 
-T4.
+T5.

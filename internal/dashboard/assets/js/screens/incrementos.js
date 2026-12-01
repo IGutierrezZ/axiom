@@ -64,7 +64,11 @@ const prefs = {
 let loadState = 'loading'; // loading | ready | error
 let loadError = '';
 let notes = [];            // avisos del listado (cabecera X-Axiom-Notes)
+let stale = [];            // worktrees desaparecidos con su acción (GET /api/branch/stale)
+let staleOutcome = '';     // resultado de la última acción sobre un aviso; sobrevive a la recarga del listado
+let staleBusy = false;     // hay una acción de aviso en curso
 let archivedShown = ARCHIVED_PAGE; // cuántos archivados se ven (se reinicia al cambiar de vista o de filtro)
+let archivedOverride = null;       // apertura elegida en esta vista de la sección de archivados (null: la por defecto)
 
 function setPref(name, value) {
   prefs[name] = value;
@@ -182,11 +186,18 @@ const ARCHIVED_LIST_ID = 'ix-archived-list';
 // columnHtml pinta una fase del tablero. Todas son iguales; la de Archive lleva además el botón que
 // despliega sus archivados, plegados por defecto, y los pagina de 20 en 20. Los cambios activos que
 // esperan archivarse se ven siempre.
+// archivedOpen dice si la sección de archivados está desplegada: lo que se eligió en esta vista; si no, abierta
+// con el filtro «Archivados» (se pidió verlos) y, en los demás, lo recordado (plegada por defecto).
+function archivedOpen() {
+  if (archivedOverride !== null) return archivedOverride;
+  return prefs.filter === 'archived' || prefs.archived === 'open';
+}
+
 function columnHtml(phase, i, list) {
   const isArchive = phase.id === 'archive';
   const active = isArchive ? list.filter(inc => !isArchived(inc)) : list;
   const archived = isArchive ? list.filter(isArchived) : [];
-  const open = archived.length > 0 && prefs.archived === 'open';
+  const open = archived.length > 0 && archivedOpen();
   const head = `<div class="ix-col-head"><span class="ix-col-num">0${i + 1}</span><h3 class="ix-col-title" id="ix-h-${phase.id}">${escapeHtml(phase.label)}</h3><span class="ix-col-count">${list.length}<span class="sr-only"> ${list.length === 1 ? 'incremento' : 'incrementos'}</span></span></div>`;
   const toggle = archived.length === 0 ? '' :
     `<button type="button" class="btn btn-ghost btn-sm ix-col-toggle" data-action="toggle-archived" aria-expanded="${open}" aria-controls="${ARCHIVED_LIST_ID}">${icon('archive', 13)}${open ? 'Ocultar archivados' : 'Mostrar archivados'}</button>`;
@@ -248,8 +259,31 @@ export function renderIncrements() {
   restoreFocus(key);
 }
 
+// staleFor devuelve el registro estructurado de un aviso de worktree desaparecido: el servidor genera el
+// aviso y el registro con la misma función, así que el texto coincide exactamente. Los demás avisos no
+// tienen registro y se muestran como texto.
+function staleFor(note) {
+  return stale.find(entry => entry.warning === note) || null;
+}
+
+const STALE_LABELS = { done: 'Cerrar con done', ensure: 'Restaurar worktree' };
+
+function staleLabel(entry) {
+  return STALE_LABELS[entry.action] || STALE_LABELS.done;
+}
+
+// staleConfirmText dice exactamente qué ejecuta el botón: la misma orden que recomienda el aviso.
+function staleConfirmText(entry) {
+  if (entry.action !== 'done') {
+    return `La rama ${entry.branch} del cambio ${entry.change} sigue existiendo, pero su worktree (${entry.worktree}) ya no. Se ejecutará «axiom branch ensure --change ${entry.change}» y se volverá a crear el worktree en modo worktree.`;
+  }
+  const lane = entry.lane === 'odd' ? ' --lane odd' : '';
+  return `Se ejecutará «axiom branch done --change ${entry.change}${lane}», la orden que recomienda el aviso. La rama ${entry.branch} ya no existe, pero la orden procesa todas las ramas del cambio en todos sus repositorios: elimina, junto con su worktree, las ramas del cambio, de rol y de archivado cuya fusión esté confirmada; conserva las que no estén fusionadas (el resultado indica cuáles y por qué); y borra del registro local las entradas de las ramas que ya no existen. No toca nada en origin.`;
+}
+
 // renderNotes pinta los avisos del listado. Los redacta el servidor y pueden nombrar
-// rutas: cada uno va como texto, nunca como HTML. Sin avisos la región se oculta.
+// rutas: cada uno va como texto, nunca como HTML. Sin avisos la región se oculta. Los de worktree
+// desaparecido llevan además el botón de la acción que los resuelve.
 function renderNotes() {
   const box = $('#increments-notes');
   const list = $('#increments-notes-list');
@@ -257,10 +291,54 @@ function renderNotes() {
   list.textContent = '';
   notes.forEach((note) => {
     const item = document.createElement('li');
-    item.textContent = note;
+    const text = document.createElement('span');
+    text.textContent = note;
+    item.appendChild(text);
+    const entry = staleFor(note);
+    if (entry) {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'btn btn-secondary btn-sm ix-stale-action';
+      action.setAttribute('data-stale-index', String(stale.indexOf(entry)));
+      action.disabled = staleBusy;
+      action.textContent = staleLabel(entry);
+      item.append(' ', action);
+    }
     list.appendChild(item);
   });
-  box.hidden = notes.length === 0;
+  if (staleOutcome) {
+    const done = document.createElement('li');
+    done.setAttribute('role', 'status');
+    done.textContent = staleOutcome;
+    list.appendChild(done);
+  }
+  box.hidden = notes.length === 0 && !staleOutcome;
+}
+
+// resolveStale confirma y ejecuta la acción de un aviso de worktree desaparecido. El cliente solo envía
+// el cambio, el carril y la clase: el servidor decide la acción y la ejecuta. El progreso y el resultado
+// (lo eliminado y lo conservado, o el rechazo) se muestran en la línea de estado de los avisos, que
+// sobrevive a la recarga del listado.
+async function resolveStale(button) {
+  const entry = stale[Number(button.getAttribute('data-stale-index'))];
+  if (!entry || staleBusy) return;
+  const confirmed = await confirmDialog({ title: staleLabel(entry), message: staleConfirmText(entry), confirmLabel: staleLabel(entry) });
+  if (!confirmed) return;
+  staleBusy = true;
+  staleOutcome = 'Ejecutando…';
+  renderNotes();
+  try {
+    const res = await api('/api/branch/stale/resolve', { body: { change: entry.change, lane: entry.lane, kind: entry.kind } });
+    staleOutcome = res && res.message ? res.message : 'Hecho.';
+    staleBusy = false;
+    await loadIncrements();
+  } catch (err) {
+    const continuation = err && err.data && err.data.continuation;
+    staleOutcome = `No se completó: ${err.message}${continuation ? ` Continuación: ${continuation}` : ''}`;
+    staleBusy = false;
+    if (err && (err.status === 404 || err.status === 409)) await loadIncrements();
+    else renderNotes();
+  }
 }
 
 function paint() {
@@ -313,15 +391,28 @@ function announce(text) {
   if (live) live.textContent = text;
 }
 
+// loadStale pide los worktrees desaparecidos con su acción. Es un complemento de los avisos: si falla,
+// los avisos siguen saliendo como texto.
+async function loadStale() {
+  try {
+    const list = await api('/api/branch/stale');
+    return Array.isArray(list) ? list : [];
+  } catch (_) {
+    return [];
+  }
+}
+
 export async function loadIncrements() {
   try {
     const { data, headers } = await apiWithHeaders('/api/increments');
     notes = parseNotes(headers.get('X-Axiom-Notes'));
+    stale = await loadStale();
     set('increments', data || []);
     loadState = 'ready';
   } catch (err) {
     console.error(err);
     notes = [];
+    stale = [];
     loadState = 'error';
     loadError = err.message;
   }
@@ -336,6 +427,7 @@ function initControls() {
     if (!btn) return;
     setPref('view', btn.getAttribute('data-view'));
     archivedShown = ARCHIVED_PAGE;
+    archivedOverride = null;
     renderIncrements();
   });
 
@@ -344,6 +436,7 @@ function initControls() {
     if (!btn) return;
     setPref('filter', btn.getAttribute('data-filter'));
     archivedShown = ARCHIVED_PAGE;
+    archivedOverride = null;
     renderIncrements();
   });
 
@@ -353,6 +446,11 @@ function initControls() {
     const role = btn.getAttribute('data-role');
     setPref('role', effectiveRole() === role.toLowerCase() ? '' : role);
     renderIncrements();
+  });
+
+  $('#increments-notes-list').addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-stale-index]');
+    if (btn && !btn.disabled) resolveStale(btn);
   });
 
   $('#increments-container').addEventListener('click', (event) => {
@@ -367,22 +465,28 @@ function initControls() {
       case 'reset':
         setPref('filter', 'all');
         archivedShown = ARCHIVED_PAGE;
+        archivedOverride = null;
         setPref('role', '');
         break;
-      case 'toggle-archived':
-        setPref('archived', prefs.archived === 'open' ? 'closed' : 'open');
+      case 'toggle-archived': {
+        const next = !archivedOpen();
+        archivedOverride = next;
+        if (prefs.filter !== 'archived') setPref('archived', next ? 'open' : 'closed');
         archivedShown = ARCHIVED_PAGE;
         break;
+      }
       case 'more-archived':
         archivedShown += ARCHIVED_PAGE;
         break;
       case 'archived':
         setPref('filter', 'archived');
         archivedShown = ARCHIVED_PAGE;
+        archivedOverride = null;
         break;
       case 'active':
         setPref('filter', 'all');
         archivedShown = ARCHIVED_PAGE;
+        archivedOverride = null;
         break;
       default:
         return;

@@ -486,9 +486,28 @@ func TestIncrementsBoardColumnsAreEqualAndArchivedArePaginated(t *testing.T) {
 	if strings.Contains(css, "is-collapsed") || !strings.Contains(css, "repeat(7, minmax(11rem, 1fr))") {
 		t.Error("style.css: las siete columnas deben ser iguales y sin franjas plegadas")
 	}
-	for _, marker := range []string{"archivedShown", "slice(0, archivedShown)", "moreHtml(", "archivedCardHtml("} {
+	for _, marker := range []string{"archivedOpen()", "archivedOverride", "prefs.filter === 'archived' || prefs.archived === 'open'", "archivedShown", "slice(0, archivedShown)", "moreHtml(", "archivedCardHtml("} {
 		if !strings.Contains(inc, marker) {
 			t.Errorf("incrementos.js no contiene %q", marker)
 		}
+	}
+}
+
+// Los avisos de worktree desaparecido llevan un botón que pide confirmación y solo envía cambio, carril y
+// clase; el texto del aviso sigue pintándose con textContent.
+func TestIncrementsStaleWorktreeNotesOfferTheirAction(t *testing.T) {
+	t.Parallel()
+	inc := readAsset(t, "js/screens/incrementos.js")
+	for _, marker := range []string{
+		"'/api/branch/stale'", "'/api/branch/stale/resolve'", "Cerrar con done", "Restaurar worktree", "staleBusy", "Ejecutando…", "No se completó:", "conserva las que no estén fusionadas",
+		"confirmDialog(", "data-stale-index", "entry.warning === note", "text.textContent = note",
+		"body: { change: entry.change, lane: entry.lane, kind: entry.kind }",
+	} {
+		if !strings.Contains(inc, marker) {
+			t.Errorf("incrementos.js no contiene %q", marker)
+		}
+	}
+	if strings.Contains(inc, "innerHTML = note") || strings.Contains(inc, "entry.worktree }") {
+		t.Error("incrementos.js no debe enviar rutas ni pintar avisos como HTML")
 	}
 }
