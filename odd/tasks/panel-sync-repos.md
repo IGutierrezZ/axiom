@@ -104,8 +104,9 @@ El panel DEBE listar un repositorio por fila (specs y cada rol) con su rama, sus
 ## Progreso y evidencia
 
 - T1: commit `f43b10ef5`. `go test ./internal/dashboard -run TestRemoteCheck|HomeAssets|Assets` correcto.
-- T2: `workspace.ProjectRepositories` (doctor lo reutiliza), `internal/dashboard/repos_sync.go` (estado, fetch paralelo con sello y singleflight por git common dir, pull `--ff-only` con cerrojo y política releída), rutas `repos/*`; retiradas `specs/fetch` y `specs/pull`. Pruebas con remoto bare real: pull limpio, sucio, divergido, sin upstream, id desconocido (404), sin duplicados. `shell.js` mínimo adaptado a las rutas nuevas hasta T3.
-- T3: lista `#repo-sync-list` (una fila por repositorio, Pull solo con `can_pull`, motivo en texto), `pullRepo`/`pullSpecs` en `shell.js` (Inicio y aviso reutilizan `pullSpecs`), `describeRepo`/`oldestLastFetch` en `remotecheck.js`. Pruebas de assets y de lógica con Node. Spec viva integrada: RF-WEB-49 modificado y RF-WEB-52 nuevo (`axiom archive integrate --odd panel-sync-repos`).
+- T2 (commit `389b22238`): `workspace.ProjectRepositories` (doctor lo reutiliza), `internal/dashboard/repos_sync.go` (estado, fetch paralelo con sello y singleflight por git common dir, pull `--ff-only` con cerrojo y política releída), rutas `repos/*`; retiradas `specs/fetch` y `specs/pull`. Pruebas con remoto bare real: pull limpio, sucio, divergido, sin upstream, id desconocido (404), sin duplicados. `shell.js` mínimo adaptado a las rutas nuevas hasta T3.
+- T3 (commit `965a67912`): lista `#repo-sync-list` (una fila por repositorio, Pull solo con `can_pull`, motivo en texto), `pullRepo`/`pullSpecs` en `shell.js` (Inicio y aviso reutilizan `pullSpecs`), `describeRepo`/`oldestLastFetch` en `remotecheck.js`. Pruebas de assets y de lógica con Node. Spec viva integrada: RF-WEB-49 modificado y RF-WEB-52 nuevo (`axiom archive integrate --odd panel-sync-repos`).
+- `scripts/pre-pr-check.sh`: verde (gofmt, guardas, deadcode). Se ajustó `.deadcode-baseline.txt` (una entrada ajena ya alcanzable).
 
 ### Correcciones de la revisión
 
