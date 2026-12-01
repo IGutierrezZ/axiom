@@ -71,8 +71,15 @@ func listingChanges(t *testing.T, loc workspace.Location) ([]RegisteredChange, [
 	gitcommon.Observe = func(dir string, args []string) { processes = append(processes, append([]string{dir}, args...)) }
 	t.Cleanup(func() { gitcommon.Observe = nil })
 	changes, warnings := Default().RegisteredChanges(context.Background(), loc)
-	if len(processes) != 0 {
-		t.Errorf("RegisteredChanges solo lee ficheros y no lanza procesos de git: %v", processes)
+	var unexpected [][]string
+	for _, process := range processes {
+		// Solo se admite la comprobación de si existe la rama de un worktree desaparecido.
+		if len(process) < 3 || process[1] != "rev-parse" || process[2] != "--verify" {
+			unexpected = append(unexpected, process)
+		}
+	}
+	if len(unexpected) != 0 {
+		t.Errorf("RegisteredChanges solo lee ficheros y no lanza más procesos de git que la comprobación de la rama: %v", unexpected)
 	}
 	return changes, warnings
 }
@@ -141,8 +148,8 @@ func TestRegisteredChangesOmitsAMissingWorktreeWithAWarning(t *testing.T) {
 	if len(got) != 1 || got[0].Name != "a" {
 		t.Errorf("RegisteredChanges() = %+v, se esperaba solo el cambio a", got)
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], missing) || !strings.Contains(warnings[0], "axiom branch ensure --change b") {
-		t.Errorf("avisos = %q, se esperaba uno que nombre %s y la continuación `axiom branch ensure --change b`", warnings, missing)
+	if len(warnings) != 1 || !strings.Contains(warnings[0], missing) || !strings.Contains(warnings[0], "axiom branch done --change b") {
+		t.Errorf("avisos = %q, se esperaba uno que nombre %s y la continuación `axiom branch done --change b` (la rama feat/b no existe)", warnings, missing)
 	}
 }
 
@@ -224,5 +231,43 @@ func TestRegisteredChangesWarnsAboutAnUnreadableRegistryFile(t *testing.T) {
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], file) || !strings.Contains(warnings[0], "axiom branch ensure --change") {
 		t.Errorf("avisos = %q, se esperaba uno que nombre %s y la continuación de reconstruirlo", warnings, file)
+	}
+}
+
+// Con la rama aún existente (suelta o empaquetada) el aviso recomienda restaurar el worktree con `ensure`,
+// y con el carril ODD o la rama de archivado añade el indicador que la orden necesita.
+func TestMissingWorktreeWarningRecommendsEnsureOnlyWhenTheBranchExists(t *testing.T) {
+	root, loc := listingProject(t)
+	missing := filepath.Join(canonicalDirectory(t, t.TempDir()), "ya-no-existe")
+	saveListing(t, root, "b", branch.ModeWorktree, listingBranch("feat/b", branch.KindChange, missing))
+	saveListing(t, root, "c", branch.ModeWorktree, listingBranch("feat/c-archive", branch.KindArchive, missing))
+	if err := os.MkdirAll(filepath.Join(root, ".git", "refs", "heads", "feat"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".git", "refs", "heads", "feat", "b"), []byte("0123456789012345678901234567890123456789\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".git", "packed-refs"), []byte("# pack-refs\n0123456789012345678901234567890123456789 refs/remotes/origin/feat/c-archive\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stale := Default().StaleWorktrees(context.Background(), loc)
+
+	if len(stale) != 2 {
+		t.Fatalf("StaleWorktrees() = %+v, se esperaban 2 entradas", stale)
+	}
+	byChange := map[string]StaleWorktree{}
+	for _, s := range stale {
+		byChange[s.Change] = s
+	}
+	if b := byChange["b"]; !b.BranchExists || b.Action() != StaleActionEnsure || !strings.Contains(b.Warning(), "restáuralo con `axiom branch ensure --change b") {
+		t.Errorf("b = %+v: %s", b, b.Warning())
+	}
+	if c := byChange["c"]; !c.BranchExists || !strings.HasSuffix(c.Warning(), "--archive`)") {
+		t.Errorf("c = %+v: %s", c, c.Warning())
+	}
+	gone := StaleWorktree{Change: "d", Lane: branch.LaneODD, Branch: "feat/d", WorkspaceRoot: root}
+	if gone.Action() != StaleActionDone || !strings.HasSuffix(gone.Warning(), "--lane odd`)") {
+		t.Errorf("d: %s", gone.Warning())
 	}
 }
