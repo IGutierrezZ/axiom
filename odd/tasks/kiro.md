@@ -410,6 +410,7 @@ Se cierra sin código: las tres decisiones son no añadir nada.
   - `scripts/pre-pr-check.sh`: `gofmt`, guardas y ratchet de código muerto, todo en verde.
   - El ratchet avisa de que `UpsertCodexMCPServerBlock` (Codex) ya no está muerto. Viene de `main` y no es de Kiro, así que no se ajusta el registro base en esta PR.
   - `go test ./internal/workspace/ -run Docs` ok.
+- **CI de la PR #396.** `Go Tests (cli)` falló en `TestNormalizeInstallFlagsDefaults`. Sin detección, la selección por defecto son todos los agentes seleccionables del catálogo, y la prueba fijaba la lista sin `kiro`: era un recuento que se escapó en T1. Se añade `model.AgentKiro` al final de la lista esperada en un commit de corrección, sin reescribir el historial publicado. Verificado con `go test ./internal/cli/ -run 'NormalizeInstallFlags|DefaultAgents|SelectableAgents|InstallFlags'`.
 - **Pendiente fuera del código:** probar en una instalación real de Kiro IDE y de Kiro CLI en Windows que `~` se expande al leer `~/.kiro/skills/...` y que los subagentes y el hook se cargan.
 
 ## Siguiente paso
