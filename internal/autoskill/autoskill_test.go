@@ -163,53 +163,6 @@ func TestDetector(t *testing.T) {
 	}
 }
 
-func TestMiner(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	// Crear archivo Go con pruebas tabulares y envoltorio de errores
-	testFile := `package foo_test
-
-import (
-	"fmt"
-	"testing"
-)
-
-func TestTableDriven(t *testing.T) {
-	tests := []struct {
-		name string
-	}{
-		{name: "test 1"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_ = fmt.Errorf("error envuelto: %w", nil)
-		})
-	}
-}
-`
-	_ = os.WriteFile(filepath.Join(tmpDir, "sample_test.go"), []byte(testFile), 0644)
-
-	miner := NewMiner()
-	proposals, err := miner.MinePatterns(tmpDir)
-	if err != nil {
-		t.Fatalf("MinePatterns() falló: %v", err)
-	}
-
-	foundTableTests := false
-	for _, p := range proposals {
-		if p.Name == "axiom-go-table-tests" {
-			foundTableTests = true
-			if !strings.Contains(p.SkillMD, "Table-Driven Tests") {
-				t.Errorf("Contenido de SkillMD minado inesperado: %s", p.SkillMD)
-			}
-		}
-	}
-
-	if !foundTableTests {
-		t.Error("Miner no descubrió el patrón axiom-go-table-tests")
-	}
-}
-
 func TestManagerLifecycle(t *testing.T) {
 	tmpDir := t.TempDir()
 
@@ -255,8 +208,7 @@ func TestManagerLifecycle(t *testing.T) {
 		HTTPClient: server.Client(),
 	})
 	detector := NewDetector(SKILLS_MAP)
-	miner := NewMiner()
-	manager := NewManager(tmpDir, client, detector, miner)
+	manager := NewManager(tmpDir, client, detector)
 
 	ctx := context.Background()
 

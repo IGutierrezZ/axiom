@@ -122,7 +122,7 @@ COMANDOS DE GOBERNANZA Y WORKSPACE:
   role list            Lista los roles asignados en el diseño y su política de compuerta
   role status          Muestra el progreso de tareas y verificación de cada rol
   role barrier         Evalúa la barrera de sincronización multi-rol antes de archivar o abrir PR
-  skill scan           Detecta tecnologías y mina patrones locales, depositando candidatos en el buzón
+  skill scan           Detecta el stack de todos los repositorios y propone skills del catálogo de autoskills en el buzón
   skill list           Lista las skills activas o propuestas pendientes en el buzón transitorio (--inbox)
   skill index          Regenera (refresh) o consulta (list) el índice unificado de skills
   skill approve        Aprueba e instala formalmente una skill desde el buzón transitorio a skills/
@@ -1317,7 +1317,7 @@ func runSkillScan(args []string) {
 	fs := flag.NewFlagSet("skill scan", flag.ExitOnError)
 	pathFlag := fs.String("path", ".", "Ruta a la carpeta maestra del espacio de trabajo")
 	roleFlag := fs.String("role", "", "Filtrar escaneo por un rol específico")
-	offlineFlag := fs.Bool("offline", false, "Operar sin consultar la red, utilizando solo caché local y minería")
+	offlineFlag := fs.Bool("offline", false, "Operar sin consultar la red, leyendo el registro solo de la caché local")
 
 	if err := fs.Parse(args); err != nil {
 		fmt.Printf("Error al analizar banderas: %v\n", err)
@@ -1330,20 +1330,20 @@ func runSkillScan(args []string) {
 		os.Exit(1)
 	}
 
-	manager := autoskill.NewManager(baseDir, nil, nil, nil)
+	manager := autoskill.NewManager(baseDir, nil, nil)
 	fmt.Println("================================================================================")
-	fmt.Println("       Axiom — Escaneo de Autoskills & Minería Heurística de Repositorio")
+	fmt.Println("       Axiom — Escaneo de Autoskills (stack → catálogo de skills)")
 	fmt.Println("================================================================================")
 	fmt.Printf("  Espacio de Trabajo: %s\n", baseDir)
 	if *roleFlag != "" {
 		fmt.Printf("  Rol objetivo:       %s\n", *roleFlag)
 	}
-	modeStr := "Online (Registro midudev/autoskills & Minería)"
+	modeStr := "Online (Registro midudev/autoskills)"
 	if *offlineFlag {
-		modeStr = "Offline (Caché & Minería)"
+		modeStr = "Offline (Caché del registro)"
 	}
 	fmt.Printf("  Modo:               %s\n", modeStr)
-	fmt.Println("  Analizando dependencias, configuraciones y código fuente...")
+	fmt.Println("  Analizando dependencias y configuraciones de todos los repositorios del proyecto...")
 	fmt.Println("--------------------------------------------------------------------------------")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
@@ -1356,15 +1356,9 @@ func runSkillScan(args []string) {
 	}
 
 	fmt.Printf("  Tecnologías Detectadas: %s\n", strings.Join(report.DetectedTechnologies, ", "))
-	fmt.Printf("  Nuevas Skills Propuestas: %d (%d de midudev auditado, %d de minería local)\n",
-		len(report.SkillsProposed), report.RegistrySkillsCount, report.MinedSkillsCount)
+	fmt.Printf("  Nuevas Skills Propuestas: %d (%d de midudev auditado)\n",
+		len(report.SkillsProposed), report.RegistrySkillsCount)
 	fmt.Printf("  Total en Buzón Transitorio: %d\n", report.TotalInInbox)
-	for _, inv := range report.SkillsInvalid {
-		fmt.Printf("  Descartada por validación: %s\n", inv.Name)
-		for _, f := range inv.Errors {
-			fmt.Printf("    - %s: %s\n", f.Rule, f.Message)
-		}
-	}
 
 	if len(report.SkillsProposed) > 0 {
 		fmt.Println("\nPropuestas añadidas al buzón (.axiom/skills/inbox/):")
@@ -1401,7 +1395,7 @@ func runSkillList(args []string) {
 	}
 
 	if *inboxFlag {
-		manager := autoskill.NewManager(baseDir, nil, nil, nil)
+		manager := autoskill.NewManager(baseDir, nil, nil)
 		inbox, err := manager.ListInbox()
 		if err != nil {
 			fmt.Printf("Error leyendo buzón: %v\n", err)
@@ -1516,7 +1510,7 @@ func runSkillApprove(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	manager := autoskill.NewManager(baseDir, nil, nil, nil)
+	manager := autoskill.NewManager(baseDir, nil, nil)
 	manager.RegenerateIndex = app.RegenerateSkillsIndex
 	outcome, err := manager.Approve(skillName)
 	if err != nil {
@@ -1554,7 +1548,7 @@ func runSkillReject(args []string) {
 		os.Exit(1)
 	}
 
-	manager := autoskill.NewManager(baseDir, nil, nil, nil)
+	manager := autoskill.NewManager(baseDir, nil, nil)
 	if err := manager.Reject(skillName); err != nil {
 		fmt.Printf("Error al descartar propuesta '%s': %v\n", skillName, err)
 		os.Exit(1)
