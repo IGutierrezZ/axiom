@@ -100,7 +100,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
   - Personas.
   - Entrega del prompt: global en `~/.kiro/steering/axiom.md` con `inclusion: always`, reutilizando el *front matter* de steering si sigue sirviendo o con un caso mínimo nuevo. En workspace, decidir entre `AGENTS.md` (Kiro lo lee siempre) y `.kiro/steering/axiom.md`, sin duplicar instrucciones.
   - Goldens.
-- [ ] T3 · **Subagentes y skills.**
+- [x] T3 · **Subagentes y skills.**
   - `.kiro/agents/sdd-*.md` y `jd-*.md` con `permissions`: los jueces de Judgment Day, de solo lectura.
   - `tools` con `@engram` y `@codegraph` donde corresponda.
   - Sin `model`.
@@ -185,6 +185,31 @@ Pendiente (T8).
   - Golden nuevo `TestGoldenSDD_Kiro`: `sdd-kiro-steering.golden` y `sdd-kiro-skill-sdd-init.golden`. Es idéntico al de VS Code salvo su front matter, y la prueba exige que el steering no lleve front matter.
 - **Evidencia:** `gofmt` limpio, `go vet` limpio, y `go test` ok en `components/sdd`, `components/persona`, `components/agentguidance`, `assets` y `components` (goldens; los de los demás agentes, sin cambios).
 
+- Commit: `16ddaca5b`.
+
+### T3 · Subagentes y skills
+
+- **Hueco cerrado (kiro.dev, 2026-12-01):**
+  - Cualquier agente de `.kiro/agents` se puede invocar como subagente, en el IDE y en el CLI (https://kiro.dev/docs/custom-agents/subagents/). Se le nombra por su `name`.
+  - Quien delega necesita la herramienta `subagent`. El agente por defecto la tiene, y los agentes de fase no la llevan.
+  - El formato `.md` lleva la configuración en el front matter y el prompt en el cuerpo. `permissions.rules` admite `capability` (`fs_write`, `shell`…), `match` y `effect` (`allow`/`ask`/`deny`), y `deny` gana siempre (https://kiro.dev/docs/custom-agents/configuration-reference/).
+- **14 agentes nuevos en `internal/assets/kiro/agents/`**, generados a partir de los actuales: las 11 fases `sdd-*` con el cuerpo de las de Cursor, y `jd-judge-a`, `jd-judge-b` y `jd-fix-agent` con el de Claude, que es el único con jueces. El front matter es propio de Kiro:
+  - `tools` explícito, sin `subagent`, `@builtin` ni `*`, para que una fase no delegue;
+  - `includeMcpJson: true`, para que `@engram` vea el servidor de `settings/mcp.json`;
+  - sin `model`: usa el modelo activo de Kiro;
+  - sin los campos de CLI 2.x.
+- **Permisos:**
+  - Las fases que escriben llevan `["read", "write", "shell", "web", "@engram"]`.
+  - Los jueces (`["read", "@engram"]`) y `sdd-research` (`["read", "web", "@engram"]`) son de solo lectura, con `deny` de `fs_write` y `shell` (RF-ORQ-16; `sdd-research` ya era `readonly` en Cursor).
+- **Rutas de skills.** Se resuelven con `{{AXIOM_SKILLS_DIR}}`: `~/.kiro/skills` en global y `.kiro/skills` en workspace. No se recupera `{{AXIOM_SKILLS_DIR_WIN}}`. Riesgo pendiente de comprobar en un Windows real: que Kiro expanda `~` al leer el fichero.
+- **Adaptador:** `FileSubAgents` encendido en el manifiesto, `SubAgentsDir` = `<raíz>/.kiro/agents` y `EmbeddedSubAgentsDir` = `kiro/agents`. `all:kiro` se añade al `go:embed`.
+- **Skills.** Ya se instalaban en `.kiro/skills` desde T1: el golden de T2 comprueba las 11 de SDD.
+- **Pruebas:**
+  - `assets/kiro_agents_test.go` fija el esquema: campos obligatorios, campos prohibidos, solo lectura por agente y los 14 ficheros.
+  - Goldens `sdd-kiro-agent-sdd-apply` y `sdd-kiro-agent-jd-judge-a`, y recuento de 14 agentes en `~/.kiro/agents`.
+  - La prueba del adaptador cubre `SubAgentsDir`.
+- **Evidencia:** `gofmt` limpio, `go vet` limpio, y `go test` ok en `agents/...`, `assets`, `components` (goldens), `components/sdd`, `components/uninstall`, `components/persona` y `skillregistry`.
+
 ## Siguiente paso
 
-T3 · Subagentes y skills.
+T4 · MCP y permisos.

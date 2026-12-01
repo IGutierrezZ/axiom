@@ -323,6 +323,17 @@ func TestGoldenSDD_Kiro(t *testing.T) {
 	skillInit := readTestFile(t, filepath.Join(home, ".kiro", "skills", "sdd-init", "SKILL.md"))
 	assertGolden(t, "sdd-kiro-skill-sdd-init.golden", skillInit)
 
+	// Un agente de fase que escribe y un juez de solo lectura.
+	assertGolden(t, "sdd-kiro-agent-sdd-apply.golden", readTestFile(t, filepath.Join(home, ".kiro", "agents", "sdd-apply.md")))
+	assertGolden(t, "sdd-kiro-agent-jd-judge-a.golden", readTestFile(t, filepath.Join(home, ".kiro", "agents", "jd-judge-a.md")))
+	agents, err := os.ReadDir(filepath.Join(home, ".kiro", "agents"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 14 {
+		t.Errorf("~/.kiro/agents tiene %d agentes, quiero 14 (11 fases y 3 de Judgment Day)", len(agents))
+	}
+
 	expectedSkills := []string{
 		"sdd-init", "sdd-apply", "sdd-archive", "sdd-explore",
 		"sdd-propose", "sdd-research", "sdd-spec", "sdd-design", "sdd-tasks", "sdd-verify",

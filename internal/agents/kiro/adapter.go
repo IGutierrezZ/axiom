@@ -4,6 +4,7 @@
 //
 //	steering/       instrucciones persistentes (Axiom escribe steering/axiom.md)
 //	skills/         skills, una carpeta por skill con su SKILL.md
+//	agents/         agentes personalizados (.md con front matter), uno por fase SDD
 //	settings/       mcp.json, con la clave mcpServers
 //
 // En ámbito workspace las mismas rutas cuelgan de la raíz del proyecto: Axiom
@@ -161,12 +162,14 @@ func (a *Adapter) SupportsSubAgents() bool {
 	return a.CapabilityManifest().Features.FileSubAgents
 }
 
-func (a *Adapter) SubAgentsDir(_ string) string {
-	return ""
+// SubAgentsDir es la carpeta de agentes personalizados de Kiro. Kiro IDE y Kiro
+// CLI los cargan de ahí y cualquiera de ellos se puede invocar como subagente.
+func (a *Adapter) SubAgentsDir(homeDir string) string {
+	return filepath.Join(a.kiroRoot(homeDir), "agents")
 }
 
 func (a *Adapter) EmbeddedSubAgentsDir() string {
-	return ""
+	return "kiro/agents"
 }
 
 func (a *Adapter) SupportsSkills() bool {

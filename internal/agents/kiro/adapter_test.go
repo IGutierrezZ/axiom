@@ -135,6 +135,7 @@ func TestPathsHangFromKiroRoot(t *testing.T) {
 			"SystemPromptDir":  {a.SystemPromptDir(root), filepath.Join(kiro, "steering")},
 			"SystemPromptFile": {a.SystemPromptFile(root), filepath.Join(kiro, "steering", "axiom.md")},
 			"SkillsDir":        {a.SkillsDir(root), filepath.Join(kiro, "skills")},
+			"SubAgentsDir":     {a.SubAgentsDir(root), filepath.Join(kiro, "agents")},
 			"MCPConfigPath":    {a.MCPConfigPath(root, "engram"), filepath.Join(kiro, "settings", "mcp.json")},
 		}
 		for name, got := range checks {
@@ -166,8 +167,11 @@ func TestStrategiesAndCapabilities(t *testing.T) {
 	if !a.SupportsSkills() || !a.SupportsSystemPrompt() || !a.SupportsMCP() {
 		t.Errorf("Kiro debe admitir skills, prompt de sistema y MCP")
 	}
-	if a.SupportsOutputStyles() || a.SupportsSlashCommands() || a.SupportsSubAgents() {
-		t.Errorf("Kiro no declara todavía estilos de salida, comandos ni subagentes")
+	if !a.SupportsSubAgents() || a.EmbeddedSubAgentsDir() != "kiro/agents" {
+		t.Errorf("Kiro debe admitir subagentes desde kiro/agents")
+	}
+	if a.SupportsOutputStyles() || a.SupportsSlashCommands() {
+		t.Errorf("Kiro no declara estilos de salida ni comandos")
 	}
 	if a.SettingsPath(filepath.Join("home", "persona")) != "" {
 		t.Errorf("SettingsPath debe estar vacío: Axiom no escribe en un settings.json de Kiro")
