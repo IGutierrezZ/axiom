@@ -1,0 +1,47 @@
+# ODD: Remedios ejecutables desde el Diagnóstico del panel (panel-doctor-remedios)
+
+> **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/panel-doctor-remedios.md`. Espejo Engram: `odd/panel-doctor-remedios/tasks`.
+> Rama: `inc/panel-doctor-remedios` · worktree `C:\repos\axiom-wt\panel-doctor-remedios\axiom`.
+
+## Objetivo
+
+Cuando un check del Diagnóstico (Axiom Doctor) recomienda una acción segura, el panel ofrece un botón que la ejecuta y un lugar donde ver su resultado. Además, `project:skills` deja de avisar por un falso positivo.
+
+## Problema y porqué
+
+- `project:skills` avisa «0 error(s), 3 warning(s) across 50 skills; e.g. axiom-branch-pr: reference-missing». Causa: `skills/axiom-branch-pr/SKILL.md` nombraba `scripts/axiom-worktree.ps1`, `scripts/axiom-worktree.sh` y `scripts/pre-pr-check.sh` (scripts de la raíz del repositorio) con la forma de ruta sin delimitar que `internal/skillcheck/references.go` interpreta como referencia local de la skill. La regla es correcta; el texto era ambiguo.
+- El Doctor modela remedios (`RemedyID`, `ActionMode`, `Remedy`) pero no hay ejecutor: el panel solo copia `Remedy.Description` a `DoctorCheck.Recommendation` como texto plano.
+
+## Decisiones
+
+- No se toca la regla de `skillcheck`: se reescribe el texto de la skill.
+- Lista cerrada en el servidor, sin argv libre ni subproceso: `skill-check` (solo lectura, automática), `skill-index-refresh` (escribe un índice derivado, confirmación), `sync` (confirmación, reutiliza `RunSync`).
+- Se ejecuta en proceso con la salida capturada y truncada a 64 KB, serializada con el resto de operaciones de sync/actualización.
+- `POST /api/ecosystem/doctor/action` devuelve `EcosystemActionResponse`, con las mismas protecciones que los demás POST.
+- Todo lo demás sigue siendo manual: sin botón.
+
+## Alcance autorizado
+
+`skills/axiom-branch-pr/SKILL.md`; `internal/doctor/`; `internal/cli/doctor_skills.go`; extracción mínima de `cmd/axiom/main.go` a `internal/app` o `internal/cli`; `internal/dashboard/` (servicio, servidor, tipos, `assets/js/screens/ecosystem.js` y pruebas); spec viva `local-web-dashboard`.
+
+## Modo TDD
+
+`openspec/config.yaml` declara `strict_tdd: false`: comprobaciones funcionales con `go test` localizado y `scripts/pre-pr-check.sh` antes de la PR. La suite entera la pasa la CI. No se compilan binarios sueltos (Cortex).
+
+## Entrega
+
+`single-pr`, un commit por tarea. `axiom.yaml` no declara `delivery.split_hint_lines`.
+
+## Tareas
+
+- [x] T1 · Texto de la skill: los envoltorios se nombran como ficheros de la carpeta `scripts` de la raíz del repositorio y el único comando con ruta va en un bloque de código. **Ruta:** inline. **Evidencia:** `axiom skill check` en el worktree: 31 skills, 0 errores, 0 avisos. **Commit:** (pendiente)
+- [ ] T2 · Remedios con acción, backend. **Ruta:** inline.
+- [ ] T3 · Interfaz: botones y panel «Resultado». **Ruta:** inline.
+
+## Progreso
+
+- 2026-12-01: worktree creado y documento registrado. T1 hecha.
+
+## Siguiente paso
+
+T2.

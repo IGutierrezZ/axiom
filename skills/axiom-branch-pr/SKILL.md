@@ -15,10 +15,10 @@ Al preparar la rama de un cambio, abrir una PR en [IGutierrezZ/axiom](https://gi
 
 ## Reglas
 
-1. **Rama y worktree, solo con el envoltorio.** `scripts/axiom-worktree.ps1 new <slug> [-Lane odd] [-Prefix feat|inc|fix|refactor]` (o `scripts/axiom-worktree.sh`) llama a `axiom branch ensure` y deja el worktree en `C:\repos\axiom-wt\<slug>\axiom`. El checkout principal está siempre en `main`: ahí nunca `git checkout -b`, `git switch -c`, commits ni ediciones. Nunca `EnterWorktree` / `ExitWorktree`.
+1. **Rama y worktree, solo con el envoltorio.** Los envoltorios (`axiom-worktree.ps1` y `axiom-worktree.sh`) viven en la carpeta `scripts` de la raíz del repositorio, no en esta skill. `new <slug> [-Lane odd] [-Prefix feat|inc|fix|refactor]` llama a `axiom branch ensure` y deja el worktree en `C:\repos\axiom-wt\<slug>\axiom`. El checkout principal está siempre en `main`: ahí nunca `git checkout -b`, `git switch -c`, commits ni ediciones. Nunca `EnterWorktree` / `ExitWorktree`.
 2. **Commits.** Conventional Commits, uno por unidad de trabajo, con sus pruebas y su documentación. Sin `Co-Authored-By` ni atribución de IA.
 3. **Pruebas locales.** Solo los paquetes tocados (`go test <paquetes> -count=1`, acotado con `-run`). La suite completa la pasa la CI de la PR.
-4. **Abrir la PR.** `scripts/axiom-worktree.ps1 pr <slug> [-Lane odd]` exige el worktree limpio, ejecuta `scripts/pre-pr-check.sh` (gofmt, guardas transversales y deadcode; si falla, no sube nada), sube la rama y crea la PR con `gh pr create --fill` hacia el `prTarget` de `axiom branch status --json`. La PR va sin etiquetas.
+4. **Abrir la PR.** `pr <slug> [-Lane odd]` del mismo envoltorio exige el worktree limpio, ejecuta `pre-pr-check.sh` (también en la carpeta `scripts` de la raíz; gofmt, guardas transversales y deadcode; si falla, no sube nada), sube la rama y crea la PR con `gh pr create --fill` hacia el `prTarget` de `axiom branch status --json`. La PR va sin etiquetas.
 5. **`gh` siempre con `--repo IGutierrezZ/axiom`.** GitHub marca el repositorio como fork y `gh` no debe caer en otro.
 6. **Decisiones de la persona.** Subir código, abrir la PR y fusionar. Nunca force-push a `main`.
 
@@ -38,7 +38,9 @@ Al preparar la rama de un cambio, abrir una PR en [IGutierrezZ/axiom](https://gi
 La fusión es con merge commit, sin squash. Luego:
 
 ```bash
-scripts/axiom-worktree.ps1 done <slug> [-Lane odd]
+# desde la raíz del repositorio
+scripts/axiom-worktree.ps1 done <slug> [-Lane odd]   # Windows
+./scripts/axiom-worktree.sh done <slug> [--lane odd]  # bash
 ```
 
 `done` confirma la fusión, retira el worktree y la rama local, y avanza `main` por fast-forward. Tras la PR de archivo de un cambio SDD se repite con el mismo `<slug>`.
