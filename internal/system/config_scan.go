@@ -41,6 +41,7 @@ func knownAgentConfigDirs(homeDir string) []ConfigState {
 		{Agent: "pi", Path: filepath.Join(homeDir, ".pi")},
 		{Agent: "trae-ide", Path: filepath.Join(homeDir, ".trae")},
 		{Agent: "github-copilot-cli", Path: copilotconfig.Root(homeDir)},
+		{Agent: "kiro", Path: filepath.Join(homeDir, ".kiro")},
 	}
 }
 

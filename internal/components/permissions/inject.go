@@ -155,6 +155,11 @@ func agentOverlay(id model.AgentID) []byte {
 	case model.AgentCursor:
 		// Cursor manages permissions via cli-config.json, not settings.json.
 		return nil
+	case model.AgentKiro:
+		// Kiro no tiene un settings.json de permisos: cada agente lleva los suyos en
+		// su bloque permissions (.kiro/agents, componente sdd). Axiom no impone un
+		// modo de autoaprobación al agente por defecto.
+		return nil
 	case model.AgentCodex:
 		// Codex relies on its built-in default permissions. axiom writes
 		// nothing to Codex's permissions config — not a profile, and not the

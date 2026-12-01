@@ -249,6 +249,9 @@ var featureClaimsByAgent = map[model.AgentID]AgentFeatureClaims{
 	model.AgentGitHubCopilotCLI: {
 		Skills: true, SystemPrompt: true, MCP: true,
 	},
+	model.AgentKiro: {
+		FileSubAgents: true, Skills: true, SystemPrompt: true, MCP: true,
+	},
 	model.AgentOpenCode: {
 		SlashCommands: true, Skills: true, SystemPrompt: true, MCP: true,
 	},

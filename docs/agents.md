@@ -15,6 +15,7 @@
 | VS Code Copilot | `vscode-copilot` | Yes          | Yes | Full (runSubagent; agentes `.agent.md` por fase, solo en el proyecto) | No            | No             | `~/.copilot` (skills, `mcp-config.json`) + VS Code User profile (prompts) |
 | GitHub Copilot CLI | `github-copilot-cli` | Yes      | Yes | Agentes `.agent.md` por fase, en `.github/agents` del proyecto (delegación por `description`) | No            | No             | `~/.copilot` o `$COPILOT_HOME` (solo global) |
 | Codex           | `codex`          | Yes          | Yes | Native multi-agent (default; solo fallback) | No            | No             | `~/.codex`                          |
+| Kiro (IDE y CLI) | `kiro`          | Yes          | Yes | Full (agentes personalizados de `.kiro/agents`) | No        | No             | `~/.kiro`                           |
 | Antigravity     | `antigravity`    | Yes (native) | Yes | Solo-agent + Mission Control     | No            | No             | `~/.gemini/antigravity`             |
 | Qwen Code (no disponible de momento) | `qwen-code`      | Yes          | Yes | Full (native sub-agents)         | No            | Yes            | `~/.qwen`                           |
 | Trae            | `trae-ide`       | Yes          | Yes | Solo-agent                       | No            | No             | `~/.trae`                           |
@@ -47,6 +48,7 @@ El ámbito workspace es el predeterminado de la CLI. Axiom escribe en la raíz d
 | Codex | `developer_instructions` de `.codex/config.toml` (bloque `<!-- axiom:workspace-instructions -->`) y `.codex/axiom-instructions.md` | `.codex/config.toml`, `.codex/hooks.json`; exige proyecto de confianza | `.agents/skills` |
 | VS Code Copilot | `.github/instructions/axiom.instructions.md` (`applyTo: "**"`) | MCP en `.mcp.json` (`mcpServers`, compartido con Claude Code), `.github/agents/` (un `.agent.md` por fase SDD) y `.github/hooks/axiom-branch-guard.json` (guarda de rama); sin prompts | `.agents/skills` |
 | Cursor | `.cursor/rules/axiom.mdc` | `.cursor/` (`agents/`, `mcp.json`) | `.agents/skills` |
+| Kiro | `.kiro/steering/axiom.md` | `.kiro/` (`agents/`, `settings/mcp.json`, `hooks/`) | `.kiro/skills` |
 
 - **Sin modo workspace.** Trae, Antigravity, Pi y GitHub Copilot CLI solo tienen configuración global: con `--scope workspace` se omiten con un aviso en castellano y Axiom nunca cae a escribir en su configuración de usuario. Para instalarlos hay que pedir `--scope global` de forma expresa. Pi se omite porque `pi install -l` solo cubre los paquetes (`.pi/settings.json`), mientras que `pi-engram init`, `~/.pi/npm/package.json` y el prompt de sistema solo tienen ruta de usuario. Antigravity queda aplazado: sus reglas de proyecto limitan el tamaño de cada fichero y el orquestador de Axiom no cabe en una sola regla.
 - **No seleccionable.** Qwen Code ya no se puede elegir (véase [Agentes no disponibles de momento](#agentes-no-disponibles-de-momento)).
@@ -65,6 +67,7 @@ Con `--scope workspace`, Axiom escribe las skills en el menor número de carpeta
 | OpenCode | `.agents/skills` | Busca en `.opencode/skills`, `.claude/skills` y `.agents/skills` ([opencode.ai/docs/skills](https://opencode.ai/docs/skills/)). |
 | Gemini CLI | `.agents/skills` | `.agents/skills` es un alias de `.gemini/skills` y gana a esta en el mismo nivel ([docs/cli/skills.md](https://raw.githubusercontent.com/google-gemini/gemini-cli/main/docs/cli/skills.md)). |
 | Cursor | `.agents/skills` | Carga `.agents/skills` y `.cursor/skills` como carpetas de proyecto ([cursor.com/docs/context/skills](https://cursor.com/docs/context/skills)). |
+| Kiro | `.kiro/skills` | Kiro IDE no lee `.agents/skills`, así que conserva su carpeta. Kiro CLI 3.7.1+ también lee `.agents/skills`, pero en el mismo ámbito gana `.kiro/skills`, por lo que no hay duplicados ([kiro.dev/docs/skills](https://kiro.dev/docs/skills/)). |
 | Claude Code | `.claude/skills` | No lee `.agents/skills` ([code.claude.com/docs/en/skills](https://code.claude.com/docs/en/skills)). Solo se escribe si Claude Code está entre los agentes. |
 
 - La carpeta compartida se escribe una sola vez por ejecución, aunque varios agentes la usen, y no aparece repetida en la copia de seguridad ni en la verificación. Con solo Claude Code no se crea `.agents/skills`.
@@ -79,7 +82,7 @@ Con `--scope workspace`, Axiom escribe las skills en el menor número de carpeta
 
 | Model                 | How It Works                                                                                                                                                                                       | Agents                                                                                                    |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Full (sub-agents)** | Each SDD phase runs in an isolated context window via native sub-agent delegation, package-managed subagents, or an OpenCode-compatible overlay. The orchestrator coordinates; sub-agents execute. | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Pi (Qwen Code, con adaptador conservado pero no seleccionable) |
+| **Full (sub-agents)** | Each SDD phase runs in an isolated context window via native sub-agent delegation, package-managed subagents, or an OpenCode-compatible overlay. The orchestrator coordinates; sub-agents execute. | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Kiro, Pi (Qwen Code, con adaptador conservado pero no seleccionable) |
 | **Native multi-agent** | The orchestrator delegates through the agent's native collaboration tools when configured and available, with inline execution as a graceful fallback. | Codex |
 | **Solo-agent**        | All SDD phases run inline in the same conversation. The orchestrator IS the executor. Engram™ provides cross-phase persistence.                                                                     | Antigravity, Trae                                                                     |
 
@@ -99,11 +102,11 @@ Antigravity is an agent-first platform with built-in sub-agents (Browser, Termin
 
 ## SDD Mode Support
 
-| Feature          | Claude Code | OpenCode | Gemini CLI | Cursor | VS Code Copilot | Codex | Antigravity | Qwen Code | Trae |   Pi    |
-| ---------------- | :---------: | :------: | :--------: | :----: | :-------------: | :---: | :---------: | :-------: | :--: | :-----: |
-| SDD orchestrator |     Yes     |   Yes    |    Yes     |  Yes   |       Yes       |  Yes  |     Yes     |    Yes    | Yes  |   Yes   |
-| Single-mode SDD  |     Yes     |   Yes    |    Yes     |  Yes   |       Yes       |  Yes  |     Yes     |    Yes    | Yes  |   Yes   |
-| Multi-mode SDD   |      —      |   Yes    |     —      |   —    |        —        |   —   |      —      |     —     |  —   | Yes** |
+| Feature          | Claude Code | OpenCode | Gemini CLI | Cursor | VS Code Copilot | Codex | Kiro | Antigravity | Qwen Code | Trae |   Pi    |
+| ---------------- | :---------: | :------: | :--------: | :----: | :-------------: | :---: | :--: | :---------: | :-------: | :--: | :-----: |
+| SDD orchestrator |     Yes     |   Yes    |    Yes     |  Yes   |       Yes       |  Yes  | Yes  |     Yes     |    Yes    | Yes  |   Yes   |
+| Single-mode SDD  |     Yes     |   Yes    |    Yes     |  Yes   |       Yes       |  Yes  | Yes  |     Yes     |    Yes    | Yes  |   Yes   |
+| Multi-mode SDD   |      —      |   Yes    |     —      |   —    |        —        |   —   |  —   |      —      |     —     |  —   | Yes** |
 
 **Multi-mode** (assigning different AI models to each SDD phase) is supported by **OpenCode** through the OpenCode-compatible multi-mode overlay. All other agents run in **single-mode** — the orchestrator manages everything using whatever model the agent is already running.
 
@@ -252,6 +255,17 @@ Fuentes: [referencia del fichero de agente personalizado de VS Code](https://cod
   - **Sin escritura en HOME**: Axiom no escribe la confianza del proyecto en `~/.codex/config.toml`. Al terminar avisa de que Codex pedirá confiar en el proyecto la primera vez y de que cada hook se aprueba por hash. Tampoco se escriben los ficheros de perfil `<carril>.config.toml` (Codex ignora `profiles` en proyecto), ni se valida el ejecutable de Codex, que solo servía para esos perfiles. Los permisos no se escriben en ningún ámbito: Codex usa los suyos.
   - **`engram setup codex`**: con `--scope workspace` Axiom no lo ejecuta, porque escribe en `~/.codex`, y lo avisa como acción manual. El MCP de Engram ya queda declarado en `.codex/config.toml`, así que el comando solo hace falta si además quieres el registro de usuario; ejecutarlo escribe fuera del proyecto. Con `--scope global` se ejecuta como siempre.
   - La instalación global no cambia.
+
+### Kiro
+
+Un único adaptador (`kiro`) cubre Kiro IDE (1.0+) y Kiro CLI (V3+, binario `kiro-cli`): los dos leen la misma configuración en `~/.kiro` y en `<proyecto>/.kiro`. Detalle completo en [Kiro](kiro.md).
+
+- **Detección**: el binario `kiro-cli` o `kiro` en el `PATH`, o la carpeta `~/.kiro`. Axiom no instala Kiro: instálalo desde [kiro.dev](https://kiro.dev).
+- **Instrucciones**: `<raíz>/.kiro/steering/axiom.md` (orquestador SDD y persona, sin cabecera, que Kiro incluye siempre). Kiro también lee el `AGENTS.md` del equipo, que Axiom no toca.
+- **Agentes**: 14 agentes personalizados en `<raíz>/.kiro/agents/` (las 11 fases `sdd-*` y los tres de Judgment Day), sin campo `model`. Los jueces y `sdd-research` son de solo lectura. Cualquier agente de esa carpeta se puede invocar como subagente desde el chat de Kiro.
+- **Skills**: `<raíz>/.kiro/skills/`; **MCP**: `<raíz>/.kiro/settings/mcp.json` (clave `mcpServers`); **hook**: `<raíz>/.kiro/hooks/axiom-skill-registry.json`.
+- **Ámbitos**: admite `--scope workspace` (raíz = el proyecto) y `--scope global` (raíz = `~`).
+- **Limitaciones**: sin guarda de rama, sin prompts ni comandos de barra, sin selector de modelos y sin permisos escritos por Axiom.
 
 ### Antigravity
 

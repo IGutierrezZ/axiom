@@ -30,7 +30,7 @@ func TestSessionPreflightActualProjectionInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 	covered := map[string]bool{}
-	for _, agent := range []model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentAntigravity, model.AgentQwenCode, model.AgentCodex, model.AgentOpenCode, model.AgentClaudeCode} {
+	for _, agent := range []model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentAntigravity, model.AgentQwenCode, model.AgentCodex, model.AgentKiro, model.AgentOpenCode, model.AgentClaudeCode} {
 		t.Run(string(agent), func(t *testing.T) {
 			// OpenCode share a template. Claude's full projection is lazy;
 			// its always-on bootstrap is a consumer.
@@ -80,7 +80,7 @@ func TestSessionPreflightActualProjectionInventory(t *testing.T) {
 }
 
 func TestFallbackSessionPreflightCohort(t *testing.T) {
-	for _, agent := range []model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentAntigravity, model.AgentQwenCode, model.AgentCodex} {
+	for _, agent := range []model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentAntigravity, model.AgentQwenCode, model.AgentCodex, model.AgentKiro} {
 		t.Run(string(agent), func(t *testing.T) {
 			got := composeOrchestratorPrompt(agent)
 			if agent == model.AgentCodex && !strings.Contains(got, "{{CODEX_PHASE_EFFORTS}}") {

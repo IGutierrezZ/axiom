@@ -46,7 +46,7 @@ func TestRegisteredAgentsRenderStatusContinuationContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	ids := registry.SupportedAgents()
-	if len(ids) != 11 {
+	if len(ids) != 12 {
 		t.Fatalf("registered cohort changed: %v", ids)
 	}
 	templates := map[string]bool{}
@@ -154,6 +154,7 @@ func TestEveryRuntimeRendersTheSharedSections(t *testing.T) {
 		model.AgentOpenCode, model.AgentCursor, model.AgentGeminiCLI, model.AgentQwenCode,
 		model.AgentCodex,
 		model.AgentClaudeCode, model.AgentAntigravity, model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI,
+		model.AgentKiro,
 	} {
 		rendered := renderSDDOrchestratorAsset(agent)
 		if agent == model.AgentClaudeCode {
@@ -184,6 +185,7 @@ func TestNoRawSharedSectionPlaceholderSurvivesRendering(t *testing.T) {
 		model.AgentOpenCode, model.AgentCursor, model.AgentGeminiCLI, model.AgentQwenCode,
 		model.AgentCodex,
 		model.AgentAntigravity, model.AgentClaudeCode, model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI,
+		model.AgentKiro,
 	} {
 		if rendered := renderSDDOrchestratorAsset(agent); strings.Contains(rendered, "{{AXIOM_SDD_SECTION:") {
 			t.Errorf("%s kept a raw shared-section placeholder", agent)

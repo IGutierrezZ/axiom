@@ -377,8 +377,8 @@ Research MUST be optional before selection; no-request changes MUST skip only th
 
 ### Requirement: Optional Research Lifecycle Parity Across Catalog Agents (RF-ORQ-15)
 
-All source orchestrator templates MUST render equivalent optional research lifecycle guidance; mappings MAY be shared. Every AgentID returned by `catalog.AllAgents()` MUST render that guidance, including Pi/VS Code Copilot/Trae using the generic runtime family.
-(Previously: «All 12 source orchestrator templates» and «all 16 supported IDs», including OpenCode/Kilocode sharing and OpenClaw in the generic family; the requirement also demanded that every rendered variant carry the canonical bounded review execution contract, which belonged to RDD and is retired.)
+All source orchestrator templates MUST render equivalent optional research lifecycle guidance; mappings MAY be shared. Every AgentID returned by `catalog.AllAgents()` MUST render that guidance, including Pi/VS Code Copilot/Trae/Kiro using the generic runtime family.
+(Previously: the generic runtime family listed Pi, VS Code Copilot and Trae; Kiro returns to the catalog as `kiro` and uses the generic template.)
 
 #### Scenario: Catalog-derived parity test renders all agents
 
@@ -390,8 +390,8 @@ All source orchestrator templates MUST render equivalent optional research lifec
 
 ### Requirement: Read-Only Judgment Day Judges (RF-ORQ-16)
 
-Every Judgment Day judge (`jd-judge-a`, `jd-judge-b`) MUST be structurally read-only for its adapter. OpenCode overlays MUST explicitly disable write, edit, bash, and task for these roles; Claude/Cursor assets MUST use their equivalent read-only capability boundary.
-(Previously: Kiro and Kimi assets were also listed; the requirement covered every dedicated reviewer, Judgment Day judge, and refuter, and reviewers and refuters belonged to RDD and are retired.)
+Every Judgment Day judge (`jd-judge-a`, `jd-judge-b`) MUST be structurally read-only for its adapter. OpenCode overlays MUST explicitly disable write, edit, bash, and task for these roles; Claude/Cursor assets MUST use their equivalent read-only capability boundary; Kiro agents MUST omit the `write` and `shell` tools and MUST deny the `fs_write` and `shell` capabilities in their `permissions` rules.
+(Previously: only Claude and Cursor assets were listed besides the OpenCode overlays.)
 
 #### Scenario: Judge finishes
 
@@ -933,3 +933,29 @@ La doctrina de los requisitos anteriores DEBE tener una única fuente proyectada
 - **DADO** el texto proyectado
 - **CUANDO** se escanea
 - **ENTONCES** no contiene ningún valor de secreto
+### Requirement: Activos SDD de Kiro para Kiro IDE y Kiro CLI (RF-ORQ-34)
+
+El agente `kiro` DEBE cubrir con un único juego de activos Kiro IDE 1.0 o posterior y Kiro CLI V3 o posterior, que leen la misma configuración en `<raíz>/.kiro`, donde la raíz es la carpeta de usuario con `--scope global` y la del proyecto con `--scope workspace`. Axiom DEBE escribir el orquestador SDD genérico y la persona en `<raíz>/.kiro/steering/axiom.md` sin front matter, para que Kiro lo incluya siempre, y NO DEBE escribir el `AGENTS.md` del proyecto con ese fin. DEBE instalar en `<raíz>/.kiro/agents` un agente Markdown por cada fase SDD (`sdd-init`, `sdd-explore`, `sdd-propose`, `sdd-research`, `sdd-spec`, `sdd-design`, `sdd-tasks`, `sdd-apply`, `sdd-verify`, `sdd-archive`, `sdd-onboard`) y por cada rol de Judgment Day (`jd-judge-a`, `jd-judge-b`, `jd-fix-agent`), cuyo front matter declare `name`, `description`, una lista explícita `tools` sin `subagent`, `@builtin` ni `*`, e `includeMcpJson: true`, y NO declare `model` ni los campos de Kiro CLI 2.x (`allowedTools`, `toolsSettings`, `toolAliases`, `keyboardShortcut`). Con CodeGraph activo, cada agente DEBE recibir `"@codegraph"` una sola vez en su lista `tools`. Axiom DEBE instalar en `<raíz>/.kiro/hooks/axiom-skill-registry.json` un fichero propio con esquema `version: "v1"` y un único hook `SessionStart` que ejecute `axiom skill-registry refresh --quiet --no-gitignore --cwd .`, y la desinstalación DEBE retirarlo solo si su contenido es el que escribió Axiom.
+
+#### Scenario: Instalación de Kiro en el proyecto
+
+- **DADO** un proyecto sin carpeta `.kiro`
+- **CUANDO** se ejecuta `axiom install --scope workspace --agent kiro`
+- **ENTONCES** existen `.kiro/steering/axiom.md` sin front matter, los catorce agentes de `.kiro/agents`, las skills de `.kiro/skills` y `.kiro/hooks/axiom-skill-registry.json`
+- **Y** `.kiro/settings/mcp.json` declara `engram` en `mcpServers`
+- **Y** no se crea `AGENTS.md` ni cambia ningún fichero de la carpeta de usuario
+
+#### Scenario: Una fase de Kiro no delega
+
+- **DADO** los agentes de Kiro que instala Axiom
+- **CUANDO** se inspecciona el front matter de cada uno
+- **ENTONCES** su lista `tools` no contiene `subagent`, `@builtin` ni `*`
+- **Y** no declara `model`
+
+#### Scenario: Desinstalación con un hook editado
+
+- **DADO** una instalación de Kiro cuyo `.kiro/hooks/axiom-skill-registry.json` editó la persona
+- **CUANDO** se desinstala Kiro
+- **ENTONCES** el fichero se conserva y la desinstalación avisa de ello
+- **Y** los demás ficheros de `.kiro/hooks` no se tocan
+
