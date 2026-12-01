@@ -216,3 +216,81 @@ func TestDefaultCodeGraphFetchPackagePnpmDownloadsFromRegistry(t *testing.T) {
 		t.Fatalf("contenido descargado = %q", data)
 	}
 }
+
+// pinCodeGraphVersion cambia la versión fijada durante la prueba. Las pruebas del
+// contrato de objetivos (codeGraphUpstreamVersion) la igualan a la instalada para que
+// la actualización a la versión fijada no tape lo que comprueban.
+func pinCodeGraphVersion(t *testing.T, version string) {
+	t.Helper()
+	previous := codeGraphPin
+	codeGraphPin.Version = version
+	t.Cleanup(func() { codeGraphPin = previous })
+}
+
+// installCodeGraphWithInstalledVersion ejecuta InstallWithHome con una CLI ya instalada
+// en la versión dada y devuelve las órdenes ejecutadas y el resultado.
+func installCodeGraphWithInstalledVersion(t *testing.T, version string, ok bool) (Result, []string) {
+	t.Helper()
+	home := installHomeWithTwoNativeTargets(t)
+	stubCodeGraphVersion(t, version, ok)
+	previousLookPath := codeGraphPackageLookPath
+	t.Cleanup(func() { codeGraphPackageLookPath = previousLookPath })
+	codeGraphPackageLookPath = func(name string) (string, error) {
+		if name == "npm" {
+			return "/bin/npm", nil
+		}
+		return "", errors.New("not found")
+	}
+	var commands []string
+	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(name string, args ...string) error {
+		commands = append(commands, recordedCommand(name, args))
+		mustWrite(t, filepath.Join(home, ".claude.json"), `{"mcpServers":{"codegraph":{"command":"codegraph","args":["serve","--mcp"]}}}`)
+		mustWrite(t, filepath.Join(home, ".cursor", "mcp.json"), `{"mcpServers":{"codegraph":{"command":"codegraph"}}}`)
+		return nil
+	}), DetectorFunc(func(string) (string, error) { return "/bin/codegraph", nil }))
+	if err != nil {
+		t.Fatalf("InstallWithHome() error = %v", err)
+	}
+	return result, commands
+}
+
+func TestInstallUpdatesInstalledCodeGraphOlderThanThePin(t *testing.T) {
+	pinCodeGraphVersion(t, "1.6.7")
+	_, commands := installCodeGraphWithInstalledVersion(t, "1.6.2", true)
+
+	want := []string{
+		"npm install -g --ignore-scripts " + verifiedPackage,
+		"codegraph install --target claude,cursor --location global --yes",
+	}
+	if !reflect.DeepEqual(commands, want) {
+		t.Fatalf("órdenes = %#v, want %#v", commands, want)
+	}
+}
+
+func TestInstallLeavesCodeGraphAtOrAboveThePinAlone(t *testing.T) {
+	for _, installed := range []string{"1.6.7", "1.7.0"} {
+		t.Run(installed, func(t *testing.T) {
+			pinCodeGraphVersion(t, "1.6.7")
+			_, commands := installCodeGraphWithInstalledVersion(t, installed, true)
+			for _, command := range commands {
+				if strings.HasPrefix(command, "npm ") {
+					t.Fatalf("con %s instalada no debe reinstalarse el paquete: %#v", installed, commands)
+				}
+			}
+		})
+	}
+}
+
+func TestInstallWarnsWhenInstalledCodeGraphVersionIsUnreadable(t *testing.T) {
+	pinCodeGraphVersion(t, "1.6.7")
+	result, commands := installCodeGraphWithInstalledVersion(t, "", false)
+
+	for _, command := range commands {
+		if strings.HasPrefix(command, "npm ") {
+			t.Fatalf("una versión ilegible no debe reinstalar el paquete: %#v", commands)
+		}
+	}
+	if !hasManualActionContaining(result.ManualActions, "No se pudo leer la versión") {
+		t.Fatalf("ManualActions = %#v, want aviso de versión ilegible", result.ManualActions)
+	}
+}

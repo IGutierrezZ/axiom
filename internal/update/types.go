@@ -52,6 +52,9 @@ const (
 	// (git clone of the exact tag, then go build). Used as the resilient
 	// Windows path when `go install` is not resolvable (RF-UPD-01, D-02).
 	InstallSourceBuild InstallMethod = "source-build"
+	// InstallCommunityTool actualiza la herramienta con el instalador de herramientas de
+	// la comunidad de Axiom: instala la versión fijada, verificada, y reconcilia los agentes.
+	InstallCommunityTool InstallMethod = "community-tool"
 )
 
 // ToolInfo describes a managed tool that can be checked for updates.

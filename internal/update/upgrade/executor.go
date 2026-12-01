@@ -652,6 +652,9 @@ func executeOne(ctx context.Context, r update.UpdateResult, profile system.Platf
 //     GoImportPath, go-install is preferred over a direct binary download.
 //  5. Otherwise the tool's declared InstallMethod is used as-is.
 func effectiveMethod(tool update.ToolInfo, profile system.PlatformProfile) update.InstallMethod {
+	if tool.InstallMethod == update.InstallCommunityTool {
+		return update.InstallCommunityTool
+	}
 	if tool.InstallMethod == update.InstallOpenCodePlugin {
 		return update.InstallOpenCodePlugin
 	}

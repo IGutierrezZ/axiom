@@ -81,6 +81,7 @@ func installHomeWithTwoNativeTargets(t *testing.T) string {
 func TestInstallDropsBlindTargetsWhenInstalledCodeGraphPredatesTheContract(t *testing.T) {
 	home := installHomeWithTwoNativeTargets(t)
 	stubCodeGraphVersion(t, "0.9.3", true)
+	pinCodeGraphVersion(t, "0.9.3")
 
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(string, ...string) error {
 		mustWrite(t, filepath.Join(home, ".claude.json"), `{"mcpServers":{"codegraph":{"command":"codegraph","args":["serve","--mcp"]}}}`)
@@ -103,6 +104,7 @@ func TestInstallDropsBlindTargetsWhenInstalledCodeGraphPredatesTheContract(t *te
 func TestInstallKeepsExplicitTargetsWhenInstalledCodeGraphMeetsTheContract(t *testing.T) {
 	home := installHomeWithTwoNativeTargets(t)
 	stubCodeGraphVersion(t, codeGraphUpstreamVersion, true)
+	pinCodeGraphVersion(t, codeGraphUpstreamVersion)
 
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(string, ...string) error {
 		mustWrite(t, filepath.Join(home, ".claude.json"), `{"mcpServers":{"codegraph":{"command":"codegraph","args":["serve","--mcp"]}}}`)
@@ -201,6 +203,7 @@ func TestInstallSkipsTheVersionProbeWhenTheCLIIsNotYetInstalled(t *testing.T) {
 func TestInstallCarriesTheVersionGapNoteThroughTheRollbackPath(t *testing.T) {
 	home := installHomeWithTwoNativeTargets(t)
 	stubCodeGraphVersion(t, "0.9.3", true)
+	pinCodeGraphVersion(t, "0.9.3")
 
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(string, ...string) error {
 		return errors.New("upstream install rejected the invocation")

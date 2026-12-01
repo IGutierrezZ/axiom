@@ -1094,8 +1094,8 @@ func TestCheckAll(t *testing.T) {
 	profile := system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}
 	results := CheckAll(context.Background(), "1.5.0", profile)
 
-	if len(results) != 4 {
-		t.Fatalf("len(results) = %d, want 4", len(results))
+	if len(results) != 5 {
+		t.Fatalf("len(results) = %d, want 5", len(results))
 	}
 
 	// axiom: 1.5.0 local == 1.5.0 remote → UpToDate
@@ -1106,6 +1106,7 @@ func TestCheckAll(t *testing.T) {
 
 	assertResult(t, results[2], "opencode-subagent-statusline", NotInstalled, "", "0.4.0")
 	assertResult(t, results[3], "opencode-sdd-engram-manage", NotInstalled, "", "1.1.7")
+	assertResult(t, results[4], "codegraph", NotInstalled, "", toolpins.CodeGraph.Version)
 }
 
 // TestCheckSingleTool_EngramComparesWithPinnedVersion fija que la comprobación de
@@ -1496,8 +1497,8 @@ func TestParseVersionFromOutput(t *testing.T) {
 
 // TestRegistryContents verifies the registry has all expected tools.
 func TestRegistryContents(t *testing.T) {
-	if len(Tools) != 4 {
-		t.Fatalf("len(Tools) = %d, want 4", len(Tools))
+	if len(Tools) != 5 {
+		t.Fatalf("len(Tools) = %d, want 5", len(Tools))
 	}
 
 	expected := map[string]struct {
@@ -1508,6 +1509,7 @@ func TestRegistryContents(t *testing.T) {
 		"engram":                       {owner: "Gentleman-Programming", repo: "engram"},
 		"opencode-subagent-statusline": {owner: "Joaquinvesapa", repo: "sub-agent-statusline"},
 		"opencode-sdd-engram-manage":   {owner: "j0k3r-dev-rgl", repo: "sdd-engram-plugin"},
+		"codegraph":                    {owner: "colbymchenry", repo: "codegraph"},
 	}
 
 	for _, tool := range Tools {
@@ -1534,6 +1536,9 @@ func TestRegistryContents(t *testing.T) {
 	}
 	if Tools[1].PinnedVersion != toolpins.Engram.Version {
 		t.Fatalf("engram PinnedVersion = %q, want %q (manifiesto de Axiom)", Tools[1].PinnedVersion, toolpins.Engram.Version)
+	}
+	if Tools[4].PinnedVersion != toolpins.CodeGraph.Version || Tools[4].InstallMethod != InstallCommunityTool {
+		t.Fatalf("codegraph debe llevar la versión fijada de Axiom y el método community-tool, tiene %q y %q", Tools[4].PinnedVersion, Tools[4].InstallMethod)
 	}
 	if Tools[2].NpmPackage == "" || Tools[3].NpmPackage == "" {
 		t.Fatalf("OpenCode plugin tools should declare NpmPackage")
@@ -1866,7 +1871,7 @@ func TestNoUpdatesPath(t *testing.T) {
 	}
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		if name == "engram" {
-			return mockCmd("echo", "engram v0.3.2")
+			return mockCmd("echo", "engram v"+toolpins.Engram.Version)
 		}
 		return mockCmd("false")
 	}
@@ -2192,6 +2197,65 @@ func TestIsBetaUpdateChannelPrecedence(t *testing.T) {
 			if got := isBetaChannel(effectiveChannel("")); got != tt.wantBeta {
 				t.Fatalf("isBetaChannel(effectiveChannel(\"\")) = %v, want %v", got, tt.wantBeta)
 			}
+		})
+	}
+}
+
+// TestCheckSingleTool_CodeGraphComparesWithPinnedVersion fija que CodeGraph se compara con
+// la versión fijada por Axiom sin consultar la red: más antigua que la fijada ofrece la
+// actualización; igual o más nueva no.
+func TestCheckSingleTool_CodeGraphComparesWithPinnedVersion(t *testing.T) {
+	mockNoHomebrew(t)
+	pinned := toolpins.CodeGraph.Version
+	parts := parseVersionParts(pinned)
+	newer := fmt.Sprintf("%d.%d.%d", parts[0], parts[1], parts[2]+1)
+	older := fmt.Sprintf("%d.%d.0", parts[0], parts[1]-1)
+
+	origClient := httpClient
+	origLookPath := lookPath
+	origExecCommand := execCommand
+	t.Cleanup(func() {
+		httpClient = origClient
+		lookPath = origLookPath
+		execCommand = origExecCommand
+	})
+	httpClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		t.Errorf("la comprobación de CodeGraph no debe usar la red: %s", r.URL)
+		return nil, fmt.Errorf("sin red en la prueba")
+	})}
+	lookPath = func(name string) (string, error) {
+		if name == "codegraph" {
+			return "/usr/local/bin/codegraph", nil
+		}
+		return "", fmt.Errorf("not found")
+	}
+
+	var codegraph ToolInfo
+	for _, tool := range Tools {
+		if tool.Name == "codegraph" {
+			codegraph = tool
+		}
+	}
+	tests := []struct {
+		name      string
+		installed string
+		want      UpdateStatus
+	}{
+		{"instalada más antigua que la fijada", older, UpdateAvailable},
+		{"instalada igual a la fijada", pinned, UpToDate},
+		{"instalada más nueva que la fijada", newer, UpToDate},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			execCommand = func(name string, args ...string) *exec.Cmd {
+				if name == "codegraph" {
+					return mockCmd("echo", "CodeGraph v"+tt.installed)
+				}
+				return mockCmd("false")
+			}
+			// Con Homebrew como gestor, CodeGraph tampoco consulta su propiedad.
+			result := checkSingleTool(context.Background(), codegraph, "dev", system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}, "")
+			assertResult(t, result, "codegraph", tt.want, tt.installed, pinned)
 		})
 	}
 }

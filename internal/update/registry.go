@@ -85,4 +85,16 @@ var Tools = []ToolInfo{
 		InstallMethod: InstallOpenCodePlugin,
 		NpmPackage:    "opencode-sdd-engram-manage",
 	},
+	{
+		Name:      "codegraph",
+		Owner:     "colbymchenry",
+		Repo:      "codegraph",
+		DetectCmd: []string{"codegraph", "--version"},
+		// Axiom fija la versión de CodeGraph con la que se probó (toolpins): la comprobación
+		// compara con ella, sin consultar la red, y la actualización reutiliza el instalador
+		// verificado de communitytool.
+		VersionPrefix: "v",
+		PinnedVersion: toolpins.CodeGraph.Version,
+		InstallMethod: InstallCommunityTool,
+	},
 }

@@ -58,6 +58,8 @@ func updateHint(tool ToolInfo, profile system.PlatformProfile) string {
 	switch tool.Name {
 	case "engram":
 		return engramHint(profile)
+	case "codegraph":
+		return "axiom upgrade (instala la versión de CodeGraph fijada por Axiom)"
 	case "opencode-subagent-statusline", "opencode-sdd-engram-manage":
 		return "axiom upgrade updates ~/.config/opencode npm deps, clears this plugin's @latest cache, then requires OpenCode restart/reload"
 	default:

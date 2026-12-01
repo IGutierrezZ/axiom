@@ -87,7 +87,7 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	homebrewOwnership := HomebrewNone
 	// Axiom itself has no Homebrew formula: never probe ownership for it, so no
 	// brew hint can name Gentleman-Programming's same-named formula.
-	if profile.PackageManager == "brew" && strings.TrimSpace(tool.NpmPackage) == "" && !IsSelfToolName(tool.Name) {
+	if profile.PackageManager == "brew" && strings.TrimSpace(tool.NpmPackage) == "" && tool.InstallMethod != InstallCommunityTool && !IsSelfToolName(tool.Name) {
 		var err error
 		homebrewOwnership, err = homebrewOwnershipDetector(tool.Name)
 		if err != nil {

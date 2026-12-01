@@ -141,7 +141,16 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 		}
 		return result, cause
 	}
-	if before.CodeGraphReconcileSatisfied() || codeGraphCanRepairWithoutFullInstall(homeDir, before) {
+	// Una CLI instalada más antigua que la versión fijada por Axiom no se da por buena:
+	// se pasa por la instalación verificada de la versión fijada. Nunca se baja de
+	// versión, y una versión ilegible no se toca (se avisa).
+	pinnedUpdate, unreadableVersion := codeGraphNeedsPinnedUpdate(before)
+	if unreadableVersion {
+		result.ManualActions = append(result.ManualActions, fmt.Sprintf(
+			"No se pudo leer la versión de CodeGraph instalada, así que no se compara con la versión %s fijada por Axiom. Si quieres esa versión, ejecuta `npm install -g @colbymchenry/codegraph@%s`.",
+			codeGraphPin.Version, codeGraphPin.Version))
+	}
+	if !pinnedUpdate && (before.CodeGraphReconcileSatisfied() || codeGraphCanRepairWithoutFullInstall(homeDir, before)) {
 		if NeedsOpenCodeCodeGraphReconcile(homeDir) {
 			result.CommandsRun = append(result.CommandsRun, "codegraph install --target opencode --location global --yes")
 		}
@@ -184,7 +193,7 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 	// of ours it understands. A CLI that is not installed yet is exempt: the
 	// install below fetches the version pinned by Axiom, which meets the contract.
 	droppedBlindTargets := false
-	if before.CLI == AvailabilityAvailable && len(targets) > 0 {
+	if before.CLI == AvailabilityAvailable && len(targets) > 0 && !pinnedUpdate {
 		if installed, ok := codeGraphInstalledVersion(before.CLIPath); ok && codeGraphVersionLess(installed, codeGraphUpstreamVersion) {
 			targets = nil
 			droppedBlindTargets = true
@@ -200,7 +209,8 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 	case droppedBlindTargets:
 		commands = append(commands, []string{"codegraph", "install", "--yes"})
 	}
-	if before.CLI != AvailabilityAvailable {
+	needsPackageInstall := before.CLI != AvailabilityAvailable || pinnedUpdate
+	if needsPackageInstall {
 		var err error
 		commands, err = CodeGraphCommandsForDetectorAndTargets(DetectorFunc(codeGraphPackageLookPath), targets)
 		if err != nil {
@@ -232,7 +242,7 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 		if err := runner.Run(command[0], command[1:]...); err != nil {
 			return rollback(fmt.Errorf("run %q: %w", strings.Join(command, " "), err))
 		}
-		if before.CLI != AvailabilityAvailable && index == 0 {
+		if needsPackageInstall && index == 0 {
 			afterPackageInstall := DetectStatus(id, homeDir, detector)
 			result.StatusAfter = &afterPackageInstall
 			if afterPackageInstall.CLI != AvailabilityAvailable {
@@ -261,6 +271,19 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 	}
 	result.ManualActions = append(result.ManualActions, "CodeGraph CLI was installed and supported agents were connected. Project indexes will be created automatically when an enabled agent opens inside a project.")
 	return result, nil
+}
+
+// codeGraphNeedsPinnedUpdate indica si la CLI instalada es más antigua que la versión
+// fijada por Axiom. unreadable es true cuando hay CLI pero no se pudo leer su versión.
+func codeGraphNeedsPinnedUpdate(status Status) (outdated bool, unreadable bool) {
+	if status.CLI != AvailabilityAvailable {
+		return false, false
+	}
+	installed, ok := codeGraphInstalledVersion(status.CLIPath)
+	if !ok {
+		return false, true
+	}
+	return codeGraphVersionLess(installed, codeGraphPin.Version), false
 }
 
 func codeGraphCanRepairWithoutFullInstall(homeDir string, status Status) bool {

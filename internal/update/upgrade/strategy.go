@@ -74,7 +74,7 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 	ownership := update.HomebrewNone
 	// Axiom itself has no Homebrew formula: its tap would be Gentleman-Programming's,
 	// not ours, so it is never routed to brew even when a same-named package exists.
-	if profile.PackageManager == "brew" && r.Tool.InstallMethod != update.InstallOpenCodePlugin && !update.IsSelfToolName(r.Tool.Name) {
+	if profile.PackageManager == "brew" && r.Tool.InstallMethod != update.InstallOpenCodePlugin && r.Tool.InstallMethod != update.InstallCommunityTool && !update.IsSelfToolName(r.Tool.Name) {
 		var err error
 		ownership, err = homebrewOwnershipDetector(r.Tool.Name)
 		if err != nil {
@@ -105,6 +105,8 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 		return false, binaryUpgrade(ctx, r, profile)
 	case update.InstallScript:
 		return false, scriptUpgrade(ctx, r, profile)
+	case update.InstallCommunityTool:
+		return false, communityToolUpgrade(ctx, r)
 	case update.InstallOpenCodePlugin:
 		_, err := opencodePluginUpgrade(ctx, r)
 		return false, err
