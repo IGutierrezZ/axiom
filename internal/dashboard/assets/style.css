@@ -153,6 +153,12 @@ dialog :focus-visible { outline-offset: 1px; }
 }
 .sync-box .grow { flex: 1; min-width: 0; }
 .sync-box .is-warn { color: var(--warn); }
+.sync-box .link-btn { white-space: nowrap; }
+/* Variante en columna: el texto ocupa su propia línea (a 248 px, junto a los controles quedaba en ~30 px)
+   y los controles van debajo, en una fila que solo se parte si no caben. */
+.sync-box-stack { flex-direction: column; align-items: stretch; gap: 6px; }
+.sync-box-stack .grow { flex: none; overflow-wrap: anywhere; }
+.sync-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .restart-block { display: flex; flex-direction: column; gap: 6px; }
 .restart-block .btn { justify-content: center; }
 .restart-version { font-size: 11px; color: var(--text-3); padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
