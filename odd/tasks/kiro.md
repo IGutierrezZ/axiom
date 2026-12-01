@@ -121,7 +121,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
   - `installcmd` de `kiro-cli` (macOS, Linux y Windows si hay instalador documentado).
   - Decidir si los comandos de Axiom van en `.kiro/prompts/`.
   - Interacción con `.agents/skills/` compartido, sin duplicar skills.
-- [ ] T8 · **Docs, specs vivas y criterio.**
+- [x] T8 · **Docs, specs vivas y criterio.**
   - `docs/kiro.md` nuevo y las docs que enumeran agentes.
   - `## Spec viva` con las enumeraciones de agentes y plantillas.
   - `axiom archive integrate --odd kiro`.
@@ -138,7 +138,92 @@ Ruta de todas las tareas: inline. Cada tarea es una unidad pequeña sobre el pat
 
 ## Spec viva
 
-Pendiente (T8).
+Recoge los activos que Axiom genera para Kiro y añade Kiro a las enumeraciones de las specs vivas que C-08-d había recortado al retirar `kiro-ide`. No cambia ningún requisito de los demás agentes.
+
+### Capacidad: sdd-orchestrator-assets
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Activos SDD de Kiro para Kiro IDE y Kiro CLI (RF-ORQ-34)
+
+El agente `kiro` DEBE cubrir con un único juego de activos Kiro IDE 1.0 o posterior y Kiro CLI V3 o posterior, que leen la misma configuración en `<raíz>/.kiro`, donde la raíz es la carpeta de usuario con `--scope global` y la del proyecto con `--scope workspace`. Axiom DEBE escribir el orquestador SDD genérico y la persona en `<raíz>/.kiro/steering/axiom.md` sin front matter, para que Kiro lo incluya siempre, y NO DEBE escribir el `AGENTS.md` del proyecto con ese fin. DEBE instalar en `<raíz>/.kiro/agents` un agente Markdown por cada fase SDD (`sdd-init`, `sdd-explore`, `sdd-propose`, `sdd-research`, `sdd-spec`, `sdd-design`, `sdd-tasks`, `sdd-apply`, `sdd-verify`, `sdd-archive`, `sdd-onboard`) y por cada rol de Judgment Day (`jd-judge-a`, `jd-judge-b`, `jd-fix-agent`), cuyo front matter declare `name`, `description`, una lista explícita `tools` sin `subagent`, `@builtin` ni `*`, e `includeMcpJson: true`, y NO declare `model` ni los campos de Kiro CLI 2.x (`allowedTools`, `toolsSettings`, `toolAliases`, `keyboardShortcut`). Con CodeGraph activo, cada agente DEBE recibir `"@codegraph"` una sola vez en su lista `tools`. Axiom DEBE instalar en `<raíz>/.kiro/hooks/axiom-skill-registry.json` un fichero propio con esquema `version: "v1"` y un único hook `SessionStart` que ejecute `axiom skill-registry refresh --quiet --no-gitignore --cwd .`, y la desinstalación DEBE retirarlo solo si su contenido es el que escribió Axiom.
+
+#### Scenario: Instalación de Kiro en el proyecto
+
+- **DADO** un proyecto sin carpeta `.kiro`
+- **CUANDO** se ejecuta `axiom install --scope workspace --agent kiro`
+- **ENTONCES** existen `.kiro/steering/axiom.md` sin front matter, los catorce agentes de `.kiro/agents`, las skills de `.kiro/skills` y `.kiro/hooks/axiom-skill-registry.json`
+- **Y** `.kiro/settings/mcp.json` declara `engram` en `mcpServers`
+- **Y** no se crea `AGENTS.md` ni cambia ningún fichero de la carpeta de usuario
+
+#### Scenario: Una fase de Kiro no delega
+
+- **DADO** los agentes de Kiro que instala Axiom
+- **CUANDO** se inspecciona el front matter de cada uno
+- **ENTONCES** su lista `tools` no contiene `subagent`, `@builtin` ni `*`
+- **Y** no declara `model`
+
+#### Scenario: Desinstalación con un hook editado
+
+- **DADO** una instalación de Kiro cuyo `.kiro/hooks/axiom-skill-registry.json` editó la persona
+- **CUANDO** se desinstala Kiro
+- **ENTONCES** el fichero se conserva y la desinstalación avisa de ello
+- **Y** los demás ficheros de `.kiro/hooks` no se tocan
+
+## MODIFIED Requirements
+
+### Requirement: Optional Research Lifecycle Parity Across Catalog Agents (RF-ORQ-15)
+
+All source orchestrator templates MUST render equivalent optional research lifecycle guidance; mappings MAY be shared. Every AgentID returned by `catalog.AllAgents()` MUST render that guidance, including Pi/VS Code Copilot/Trae/Kiro using the generic runtime family.
+(Previously: the generic runtime family listed Pi, VS Code Copilot and Trae; Kiro returns to the catalog as `kiro` and uses the generic template.)
+
+#### Scenario: Catalog-derived parity test renders all agents
+
+- GIVEN the current catalog's supported AgentIDs
+- WHEN each ID is passed through the real orchestrator asset renderer
+- THEN every rendered variant contains the optional research lifecycle guidance
+- AND no rendered variant contains a `Review Execution Contract` section, its marker, `review/start(target)` or a refuter batch
+- AND optional research guidance is rendered identically across the equivalent runtime families
+
+### Requirement: Read-Only Judgment Day Judges (RF-ORQ-16)
+
+Every Judgment Day judge (`jd-judge-a`, `jd-judge-b`) MUST be structurally read-only for its adapter. OpenCode overlays MUST explicitly disable write, edit, bash, and task for these roles; Claude/Cursor assets MUST use their equivalent read-only capability boundary; Kiro agents MUST omit the `write` and `shell` tools and MUST deny the `fs_write` and `shell` capabilities in their `permissions` rules.
+(Previously: only Claude and Cursor assets were listed besides the OpenCode overlays.)
+
+#### Scenario: Judge finishes
+
+- GIVEN a Judgment Day judge receives its target
+- WHEN its sweep completes
+- THEN it returns structured findings and terminates
+- AND it cannot modify files or launch another role
+```
+
+### Capacidad: visual-decoupling
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Rutas de instrucciones con nomenclatura Axiom (RF-VIS-01)
+Los adaptadores de agentes DEBEN utilizar rutas y nombres de archivos que contengan el prefijo o identificador `axiom` en lugar de `gentle-ai`.
+(Previously: no fijaba la ruta del steering de Kiro, que vuelve al catálogo como `kiro`.)
+
+#### Scenario: Archivo de instrucciones en VS Code Copilot
+- **DADO** el adaptador de VS Code Copilot
+- **CUANDO** se consulta la ruta del archivo de system prompt mediante `SystemPromptFile()`
+- **ENTONCES** el nombre del archivo retornado es `axiom.instructions.md` (ubicado en la carpeta de prompts del usuario)
+
+#### Scenario: Directorio de modelos en Pi
+- **DADO** el adaptador de Pi
+- **CUANDO** se resuelve la configuración de modelos
+- **ENTONCES** la ruta de configuración apunta a `~/.pi/axiom/`
+
+#### Scenario: Archivo de steering en Kiro
+- **DADO** el adaptador de Kiro
+- **CUANDO** se consulta la ruta del archivo de system prompt mediante `SystemPromptFile()`
+- **ENTONCES** la ruta retornada es `~/.kiro/steering/axiom.md`
+- **Y** el steering heredado `~/.kiro/steering/gentle-ai.md` figura en `LegacySystemPromptFiles()`
+```
 
 ## Progreso
 
@@ -301,6 +386,44 @@ Se cierra sin código: las tres decisiones son no añadir nada.
 - **`AGENTS.md` del proyecto.** Kiro lo incluye siempre. Axiom solo escribe ahí el bloque `axiom:skills-index` del registro de skills, con marcadores, nunca el orquestador. No hay instrucciones duplicadas con `.kiro/steering/axiom.md`, y el índice le sirve a Kiro.
 - **Global y proyecto a la vez.** Si existen `~/.kiro/steering/axiom.md` y `<proyecto>/.kiro/steering/axiom.md`, con el mismo nombre gana el del proyecto (https://kiro.dev/docs/steering/). `axiom doctor` informa de la duplicidad con la comprobación genérica `ContextDuplicates`, que ya recorre Kiro por el registro.
 
+- Commit: `6160d9514`.
+
+### T8 · Docs, specs vivas y criterio
+
+- **Docs.** Ruta delegada en un escritor, por paralelismo con la spec viva: superficies disjuntas.
+  - `docs/kiro.md` es nuevo: instalación, qué escribe y dónde, subagentes, MCP y CodeGraph, hook, permisos, desinstalación y limitaciones conocidas.
+  - Kiro se añade a las tablas y listas de agentes de `docs/agents.md` (matriz, modo workspace, skills en workspace, SDD y sección propia), `README.md` (de 10 a 11 integraciones), `PRD.md`, `docs/{architecture,codebase/interfaces,components,intended-usage,manual-de-inicio,platforms,usage}.md`.
+  - El padre lo revisó contra el código: es documentación pasiva, así que basta la relectura estructural, y se repitió el contrato de docs.
+- **Spec viva.** Integrada con `axiom archive integrate --odd kiro` (antes validada con `--check`):
+  - `sdd-orchestrator-assets`: ADDED `prov:ORQ:1 → RF-ORQ-34` (activos de Kiro) y MODIFIED RF-ORQ-15 (Kiro en la familia genérica) y RF-ORQ-16 (frontera de solo lectura de los jueces de Kiro).
+  - `visual-decoupling`: MODIFIED RF-VIS-01, con el escenario del steering de Kiro.
+  - Se actualiza `openspec/INDEX.md`.
+  - `tui-ui-parity` no se toca: el doctor del panel no enumera agentes por nombre en el código.
+- **Criterio de terminado:**
+  - Instalación y sincronización en los dos ámbitos, con pruebas de HOME aislado (T2–T6).
+  - Workspace sin escribir en `~/.kiro` (T4 y T6).
+  - Desinstalación en los dos ámbitos (T5 y T6).
+  - Goldens de los demás agentes sin cambios.
+  - `go vet` limpio y `go test` en verde en los paquetes tocados.
+  - Único cambio fuera de Kiro: `.kiro/skills` en `PROJECT_MARKERS` de los plugins de OpenCode, impuesto por la prueba de paridad (T6).
+- **Evidencia:**
+  - `scripts/pre-pr-check.sh`: `gofmt`, guardas y ratchet de código muerto, todo en verde.
+  - El ratchet avisa de que `UpsertCodexMCPServerBlock` (Codex) ya no está muerto. Viene de `main` y no es de Kiro, así que no se ajusta el registro base en esta PR.
+  - `go test ./internal/workspace/ -run Docs` ok.
+- **Pendiente fuera del código:** probar en una instalación real de Kiro IDE y de Kiro CLI en Windows que `~` se expande al leer `~/.kiro/skills/...` y que los subagentes y el hook se cargan.
+
 ## Siguiente paso
 
-T8 · Docs, specs vivas y criterio.
+PR con `scripts/axiom-worktree.ps1 pr kiro -Lane odd`, CI, merge y `done`. Antes conviene una prueba manual en Kiro (pendiente de arriba).
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ORQ:1
+    definitive: RF-ORQ-34
+    capability: sdd-orchestrator-assets
+    requirement: Activos SDD de Kiro para Kiro IDE y Kiro CLI (RF-ORQ-34)
+```

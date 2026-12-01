@@ -62,6 +62,7 @@ Support depends on the agent:
 | Agent | How multi-mode works |
 | ----- | -------------------- |
 | **OpenCode** | SDD Profiles generate `axiom-orchestrator` plus phase sub-agents in `opencode.json` |
+| **Kiro** | Single-mode; the phase agents in `.kiro/agents` use the model active in Kiro (no `model` field) |
 | **Pi** | Owned by `gentle-pi` through Pi-managed agents, chains, and model overrides |
 | **Others** | Single-mode SDD; one active model handles all phases |
 
@@ -101,7 +102,7 @@ This pattern works today in several delegation models:
 
 | Model | Agents | How it runs |
 | ----- | ------ | ----------- |
-| **Full sub-agents** | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Qwen Code, Pi | Each SDD phase can run in a focused context through native delegation, package-managed subagents, or an OpenCode-compatible overlay |
+| **Full sub-agents** | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Kiro, Qwen Code, Pi | Each SDD phase can run in a focused context through native delegation, package-managed subagents, or an OpenCode-compatible overlay |
 | **Solo-agent** | Codex, Antigravity, Trae | SDD phases run inline in one conversation; Engram still provides cross-phase persistence when available |
 
 You don't need to configure any of this. The installer sets up the right model for your agent, and the orchestrator manages delegation automatically.

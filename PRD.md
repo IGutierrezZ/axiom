@@ -221,6 +221,7 @@ The installer supports configuring the Gentleman ecosystem into ANY AI coding ag
 | VSCode + Copilot/Cline | `~/.vscode/` + extension settings | Partial: skills via workspace rules, MCP via extensions | P1 |
 | Xcode + AI extensions | Xcode config paths | Minimal: persona via project rules | P2 |
 | JetBrains + AI Assistant | IDE config paths | Partial: rules, MCP via plugins | P2 |
+| Kiro (IDE y CLI) | `~/.kiro/` | Full: steering, subagents, skills, MCP, hooks | P1 |
 | Antigravity | TBD (emerging agent) | TBD — implement via Agent interface when stable | P2 |
 | Zed + AI | `~/.config/zed/` | Partial: assistant rules, MCP | P2 |
 
@@ -228,7 +229,7 @@ The installer supports configuring the Gentleman ecosystem into ANY AI coding ag
 
 | Tier | What Gets Configured | Agents |
 |------|---------------------|--------|
-| **Full** | Engram plugin + MCP servers + skills + SDD orchestrator + persona + theme + permissions + statusline + hooks | Claude Code, OpenCode |
+| **Full** | Engram plugin + MCP servers + skills + SDD orchestrator + persona + theme + permissions + statusline + hooks | Claude Code, OpenCode, Kiro |
 | **Good** | Skills + MCP servers + SDD (inline mode, no sub-agents) + persona rules | Cursor, VSCode |
 | **Partial** | Skills via system instructions + MCP where supported + persona | Gemini CLI, Codex, JetBrains, Zed |
 | **Minimal** | Persona and coding conventions via project/workspace rules | Xcode, Antigravity, any emerging agent |
@@ -977,7 +978,8 @@ gentle-ai/
 │   │   ├── opencode.go             # OpenCode install + config
 │   │   ├── cursor.go               # Cursor install + config
 │   │   ├── gemini_cli.go           # Gemini CLI install + config
-│   │   └── codex.go                # Codex install + config
+│   │   ├── codex.go                # Codex install + config
+│   │   └── kiro/                   # Kiro (IDE y CLI) install + config
 │   ├── components/
 │   │   ├── engram.go               # Engram install + config per agent
 │   │   ├── sdd.go                  # SDD skills install + orchestrator config

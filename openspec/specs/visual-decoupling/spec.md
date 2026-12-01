@@ -12,7 +12,7 @@ Alineación de nombres de archivos de configuración e instrucciones hacia el es
 
 ### Requirement: Rutas de instrucciones con nomenclatura Axiom (RF-VIS-01)
 Los adaptadores de agentes DEBEN utilizar rutas y nombres de archivos que contengan el prefijo o identificador `axiom` en lugar de `gentle-ai`.
-(Previously: también fijaba la ruta del steering de Kiro IDE, `~/.kiro/steering/axiom.md`, agente retirado por C-08-d.)
+(Previously: no fijaba la ruta del steering de Kiro, que vuelve al catálogo como `kiro`.)
 
 #### Scenario: Archivo de instrucciones en VS Code Copilot
 - **DADO** el adaptador de VS Code Copilot
@@ -23,4 +23,10 @@ Los adaptadores de agentes DEBEN utilizar rutas y nombres de archivos que conten
 - **DADO** el adaptador de Pi
 - **CUANDO** se resuelve la configuración de modelos
 - **ENTONCES** la ruta de configuración apunta a `~/.pi/axiom/`
+
+#### Scenario: Archivo de steering en Kiro
+- **DADO** el adaptador de Kiro
+- **CUANDO** se consulta la ruta del archivo de system prompt mediante `SystemPromptFile()`
+- **ENTONCES** la ruta retornada es `~/.kiro/steering/axiom.md`
+- **Y** el steering heredado `~/.kiro/steering/gentle-ai.md` figura en `LegacySystemPromptFiles()`
 
