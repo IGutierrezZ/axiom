@@ -33,6 +33,10 @@ archives=(
   "axiom_${version}_darwin_arm64.tar.gz"
   "axiom_${version}_linux_amd64.tar.gz"
   "axiom_${version}_linux_arm64.tar.gz"
+  # Windows se publica en zip y sin firma Authenticode (F1-10); su integridad
+  # la da el mismo manifiesto firmado con minisign.
+  "axiom_${version}_windows_amd64.zip"
+  "axiom_${version}_windows_arm64.zip"
   # The deterministic provenance manifest (#3854) is a signed, checksummed
   # archive like the others: the publication policy requires it, so the
   # verifier must expect it too, or every stable after v2.4.0 fails here

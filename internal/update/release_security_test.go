@@ -184,7 +184,7 @@ printf '%s\n' "$*" >>"$GH_CALL_LOG"
 tag=${RELEASE_VERIFICATION_TAG:-$GITHUB_REF_NAME}
 if [[ "$1" == api && "$2" == "repos/$GITHUB_REPOSITORY/releases/tags/$tag" ]]; then
   cat <<JSON
-{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[{"name":"axiom_1.2.3_darwin_amd64.tar.gz"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz"},{"name":"axiom_1.2.3_linux_amd64.tar.gz"},{"name":"axiom_1.2.3_linux_arm64.tar.gz"},{"name":"axiom-release-provenance-v1.tar.gz"},{"name":"checksums.txt"},{"name":"checksums.txt.minisig"}]}
+{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[{"name":"axiom_1.2.3_darwin_amd64.tar.gz"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz"},{"name":"axiom_1.2.3_linux_amd64.tar.gz"},{"name":"axiom_1.2.3_linux_arm64.tar.gz"},{"name":"axiom_1.2.3_windows_amd64.zip"},{"name":"axiom_1.2.3_windows_arm64.zip"},{"name":"axiom-release-provenance-v1.tar.gz"},{"name":"checksums.txt"},{"name":"checksums.txt.minisig"}]}
 JSON
   exit 0
 fi
@@ -202,8 +202,11 @@ if [[ "$1" == release && "$2" == download && "$3" == "$tag" ]]; then
   for platform in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
     printf 'archive %s\n' "$platform" >"$directory/axiom_1.2.3_${platform}.tar.gz"
   done
+  for platform in windows_amd64 windows_arm64; do
+    printf 'archive %s\n' "$platform" >"$directory/axiom_1.2.3_${platform}.zip"
+  done
   printf 'release provenance\n' >"$directory/axiom-release-provenance-v1.tar.gz"
-  (cd "$directory" && sha256sum axiom_1.2.3_*.tar.gz axiom-release-provenance-v1.tar.gz >checksums.txt)
+  (cd "$directory" && sha256sum axiom_1.2.3_*.tar.gz axiom_1.2.3_*.zip axiom-release-provenance-v1.tar.gz >checksums.txt)
   printf 'test signature\n' >"$directory/checksums.txt.minisig"
   exit 0
 fi

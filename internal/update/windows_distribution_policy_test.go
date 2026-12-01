@@ -16,19 +16,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func TestOfficialReleaseOmitsUnsignedWindowsDistribution(t *testing.T) {
+// The official release publishes Windows as an unsigned zip (F1-10), covered
+// by the same minisign-signed checksum manifest as every other target. Scoop
+// stays out: nothing publishes or maintains a bucket.
+func TestOfficialReleasePublishesWindowsZipUnderTheSignedManifest(t *testing.T) {
 	config := readRepositoryFile(t, ".goreleaser.yaml")
-	for _, forbidden := range []*regexp.Regexp{
-		regexp.MustCompile(`(?mi)^\s*-\s*windows\s*$`),
-		regexp.MustCompile(`(?mi)^\s*scoops\s*:`),
-	} {
-		if forbidden.MatchString(config) {
-			t.Errorf("GoReleaser config still enables forbidden Windows distribution: %s", forbidden)
-		}
+	if regexp.MustCompile(`(?mi)^\s*scoops\s*:`).MatchString(config) {
+		t.Error("GoReleaser config enables a Scoop bucket that nothing maintains")
 	}
-	for _, required := range []string{"- linux", "- darwin", "brews:", "artifacts: checksum"} {
+	for _, required := range []string{"- linux", "- darwin", "- windows", "format_overrides:", "goos: windows", "- zip", "artifacts: checksum"} {
 		if !strings.Contains(config, required) {
-			t.Errorf("GoReleaser config lost non-Windows release behavior %q", required)
+			t.Errorf("GoReleaser config lost release behavior %q", required)
 		}
 	}
 
@@ -44,10 +42,7 @@ func TestOfficialReleaseOmitsUnsignedWindowsDistribution(t *testing.T) {
 	}
 
 	verify := readRepositoryFile(t, "scripts", "verify-release-assets.sh")
-	if strings.Contains(strings.ToLower(verify), "_windows_") {
-		t.Fatal("remote release verifier still expects Windows assets")
-	}
-	for _, required := range []string{"_linux_amd64.tar.gz", "_linux_arm64.tar.gz", "_darwin_amd64.tar.gz", "_darwin_arm64.tar.gz"} {
+	for _, required := range []string{"_linux_amd64.tar.gz", "_linux_arm64.tar.gz", "_darwin_amd64.tar.gz", "_darwin_arm64.tar.gz", "_windows_amd64.zip", "_windows_arm64.zip"} {
 		if !strings.Contains(verify, required) {
 			t.Errorf("remote release verifier lost %q", required)
 		}
@@ -56,6 +51,36 @@ func TestOfficialReleaseOmitsUnsignedWindowsDistribution(t *testing.T) {
 	if !strings.Contains(workflow, "Resolve release distribution plan without publishing") ||
 		!strings.Contains(workflow, "./scripts/verify-release-distribution-policy.sh") {
 		t.Fatal("release workflow does not resolve and validate the distribution plan before publication")
+	}
+}
+
+// Security reviews the Windows zip before it is published: a manual workflow
+// builds it as a snapshot and uploads it as a run artifact. It must stay
+// read-only, never sign, and never publish.
+func TestWindowsArtifactWorkflowBuildsWithoutPublishing(t *testing.T) {
+	workflow := readRepositoryFile(t, ".github", "workflows", "windows-artifact.yml")
+	for _, required := range []string{
+		"workflow_dispatch:",
+		"contents: read",
+		"goreleaser release --snapshot --clean --skip=sign,publish",
+		"./scripts/verify-release-distribution-policy.sh",
+		"_windows_amd64.zip",
+		"_windows_arm64.zip",
+		"actions/upload-artifact@",
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Errorf("Windows artifact workflow is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"contents: write", "secrets.", "MINISIGN_SECRET", "gh release", "push:", "pull_request"} {
+		if strings.Contains(workflow, forbidden) {
+			t.Errorf("Windows artifact workflow must not contain %q", forbidden)
+		}
+	}
+	for _, line := range strings.Split(workflow, "\n") {
+		if uses := strings.TrimSpace(line); strings.HasPrefix(uses, "uses:") && !regexp.MustCompile(`@[0-9a-f]{40}\b`).MatchString(uses) {
+			t.Errorf("Windows artifact workflow action is not pinned to a full commit SHA: %s", uses)
+		}
 	}
 }
 
@@ -93,13 +118,41 @@ func TestReleaseDistributionPolicyAssertionFailsClosed(t *testing.T) {
 		{
 			name: "omitted goos uses unsafe GoReleaser defaults",
 			mutate: func(t *testing.T, root string) {
-				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "    goos:\n      - linux\n      - darwin\n", "")
+				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "    goos:\n      - linux\n      - darwin\n      - windows\n", "")
 			},
 		},
 		{
 			name: "extra build target",
 			mutate: func(t *testing.T, root string) {
-				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "      - darwin\n    goarch:", "      - darwin\n      - freebsd\n    goarch:")
+				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "      - windows\n    goarch:", "      - windows\n      - freebsd\n    goarch:")
+			},
+		},
+		{
+			name: "Windows dropped from the build matrix",
+			mutate: func(t *testing.T, root string) {
+				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "      - darwin\n      - windows\n", "      - darwin\n")
+			},
+		},
+		{
+			name: "Windows archive format override removed",
+			mutate: func(t *testing.T, root string) {
+				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "        formats:\n          - zip\n", "        formats:\n          - tar.gz\n")
+			},
+		},
+		{
+			name: "resolved Windows archive shipped as tar.gz",
+			mutate: func(t *testing.T, root string) {
+				replaceReleasePolicyFile(t, root, filepath.Join("dist", "artifacts.json"),
+					`{"name":"axiom_0.0.0-SNAPSHOT_windows_amd64.zip","path":"dist/axiom_0.0.0-SNAPSHOT_windows_amd64.zip","goos":"windows","goarch":"amd64","target":"windows_amd64_v1","type":"Archive","extra":{"Binaries":["axiom.exe"],"Format":"zip","ID":"default"}}`,
+					`{"name":"axiom_0.0.0-SNAPSHOT_windows_amd64.tar.gz","path":"dist/axiom_0.0.0-SNAPSHOT_windows_amd64.tar.gz","goos":"windows","goarch":"amd64","target":"windows_amd64_v1","type":"Archive","extra":{"Binaries":["axiom.exe"],"Format":"tar.gz","ID":"default"}}`)
+			},
+		},
+		{
+			name: "resolved Windows binary without its .exe name",
+			mutate: func(t *testing.T, root string) {
+				replaceReleasePolicyFile(t, root, filepath.Join("dist", "artifacts.json"),
+					`{"name":"axiom.exe","path":"dist/axiom_windows_arm64_v8.0/axiom.exe"`,
+					`{"name":"axiom","path":"dist/axiom_windows_arm64_v8.0/axiom"`)
 			},
 		},
 		{
@@ -141,9 +194,9 @@ func TestReleaseDistributionPolicyAssertionFailsClosed(t *testing.T) {
 			},
 		},
 		{
-			name: "unexpected resolved Windows artifact",
+			name: "unexpected resolved 32-bit Windows artifact",
 			mutate: func(t *testing.T, root string) {
-				replaceReleasePolicyFile(t, root, filepath.Join("dist", "artifacts.json"), "\n]", ",\n  {"+`"name":"axiom","path":"dist/gentle-ai_windows_amd64_v1/gentle-ai.exe","goos":"windows","goarch":"amd64","target":"windows_amd64_v1","type":"Binary","extra":{"Binary":"axiom","ID":"axiom"}`+"}\n]")
+				replaceReleasePolicyFile(t, root, filepath.Join("dist", "artifacts.json"), "\n]", ",\n  {"+`"name":"axiom.exe","path":"dist/axiom_windows_386_sse2/axiom.exe","goos":"windows","goarch":"386","target":"windows_386_sse2","type":"Binary","extra":{"Binary":"axiom","ID":"axiom"}`+"}\n]")
 			},
 		},
 		{
@@ -543,10 +596,14 @@ const releasePolicyArtifactsFixture = `[
   {"name":"axiom","path":"dist/axiom_linux_arm64_v8.0/axiom","goos":"linux","goarch":"arm64","target":"linux_arm64_v8.0","type":"Binary","extra":{"Binary":"axiom","ID":"axiom"}},
   {"name":"axiom","path":"dist/axiom_darwin_amd64_v1/axiom","goos":"darwin","goarch":"amd64","target":"darwin_amd64_v1","type":"Binary","extra":{"Binary":"axiom","ID":"axiom"}},
   {"name":"axiom","path":"dist/axiom_darwin_arm64_v8.0/axiom","goos":"darwin","goarch":"arm64","target":"darwin_arm64_v8.0","type":"Binary","extra":{"Binary":"axiom","ID":"axiom"}},
+  {"name":"axiom.exe","path":"dist/axiom_windows_amd64_v1/axiom.exe","goos":"windows","goarch":"amd64","target":"windows_amd64_v1","type":"Binary","extra":{"Binary":"axiom","Ext":".exe","ID":"axiom"}},
+  {"name":"axiom.exe","path":"dist/axiom_windows_arm64_v8.0/axiom.exe","goos":"windows","goarch":"arm64","target":"windows_arm64_v8.0","type":"Binary","extra":{"Binary":"axiom","Ext":".exe","ID":"axiom"}},
   {"name":"axiom_0.0.0-SNAPSHOT_linux_amd64.tar.gz","path":"dist/axiom_0.0.0-SNAPSHOT_linux_amd64.tar.gz","goos":"linux","goarch":"amd64","target":"linux_amd64_v1","type":"Archive","extra":{"Binaries":["axiom"],"Format":"tar.gz","ID":"default"}},
   {"name":"axiom_0.0.0-SNAPSHOT_linux_arm64.tar.gz","path":"dist/axiom_0.0.0-SNAPSHOT_linux_arm64.tar.gz","goos":"linux","goarch":"arm64","target":"linux_arm64_v8.0","type":"Archive","extra":{"Binaries":["axiom"],"Format":"tar.gz","ID":"default"}},
   {"name":"axiom_0.0.0-SNAPSHOT_darwin_amd64.tar.gz","path":"dist/axiom_0.0.0-SNAPSHOT_darwin_amd64.tar.gz","goos":"darwin","goarch":"amd64","target":"darwin_amd64_v1","type":"Archive","extra":{"Binaries":["axiom"],"Format":"tar.gz","ID":"default"}},
   {"name":"axiom_0.0.0-SNAPSHOT_darwin_arm64.tar.gz","path":"dist/axiom_0.0.0-SNAPSHOT_darwin_arm64.tar.gz","goos":"darwin","goarch":"arm64","target":"darwin_arm64_v8.0","type":"Archive","extra":{"Binaries":["axiom"],"Format":"tar.gz","ID":"default"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_windows_amd64.zip","path":"dist/axiom_0.0.0-SNAPSHOT_windows_amd64.zip","goos":"windows","goarch":"amd64","target":"windows_amd64_v1","type":"Archive","extra":{"Binaries":["axiom.exe"],"Format":"zip","ID":"default"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_windows_arm64.zip","path":"dist/axiom_0.0.0-SNAPSHOT_windows_arm64.zip","goos":"windows","goarch":"arm64","target":"windows_arm64_v8.0","type":"Archive","extra":{"Binaries":["axiom.exe"],"Format":"zip","ID":"default"}},
   {"name":"axiom-release-provenance-v1.tar.gz","path":"dist/axiom-release-provenance-v1.tar.gz","type":"Archive","extra":{"Binaries":[],"Format":"tar.gz","ID":"release-provenance"}},
   {"name":"checksums.txt","path":"dist/checksums.txt","type":"Checksum","extra":{}}
 ]`
