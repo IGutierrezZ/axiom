@@ -111,7 +111,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
   - Hook de skill-registry en `.kiro/hooks/axiom-skill-registry.json` (`version: v1`, evento portable) por el mecanismo genérico de hooks por fichero, si encaja.
   - Tiene que ser inerte fuera de proyectos Axiom (`odd/tasks/huella-usuario-workspace.md`).
   - Valorar en la misma tarea la guarda de rama (`axiom branch guard`) con Pre Tool Use.
-- [ ] T6 · **Workspace y desinstalación.**
+- [x] T6 · **Workspace y desinstalación.**
   - Modo workspace: todo bajo `<proyecto>/.kiro/`, sin tocar `~/.kiro`, con pruebas como las de Cursor.
   - Copia de seguridad y verificación.
   - Desinstalación global y de workspace.
@@ -257,6 +257,27 @@ Pendiente (T8).
   - `uninstall/kiro_hooks_test.go`: lo retira y conserva un hook de la persona; si se editó, lo conserva con un aviso.
 - **Evidencia:** `gofmt` limpio, `go vet` limpio en `sdd`, `uninstall` y `cli`, y `go test` ok en `components/sdd`, `components/uninstall`, `components` (goldens) y `cli -run 'ComponentPaths|Verification|Uninstall|Backup'`.
 
+- Commit: `fb0960165`.
+
+### T6 · Workspace y desinstalación
+
+- **Modo workspace sin código nuevo.** El adaptador resuelve todas sus rutas desde la raíz que recibe, como Claude Code, así que `--scope workspace` ya escribía todo en `<proyecto>/.kiro`: steering, agentes, skills, `settings/mcp.json` y hook. `agentSupportsWorkspace` admite Kiro por defecto y no hace falta `WithWorkspace`.
+  - Los agentes del proyecto leen las skills en `.kiro/skills`, relativa al proyecto.
+  - No se crea `AGENTS.md`.
+- **Desinstalación sin código nuevo** (salvo el hook de T5). Es genérica por adaptador: retira el steering, los 14 agentes, las skills de Axiom, el hook y las entradas `engram` y `context7` de `mcp.json`. Conserva lo de la persona: su steering, sus agentes, sus skills, sus hooks y sus servidores MCP.
+- **Registro de skills:**
+  - `UserSkillDirs` y `ProjectSkillDirs` añaden `.kiro/skills`, y `perAgentSkillsPrefixes` añade `.kiro/skills/`.
+  - Como la prueba de paridad exige que `PROJECT_MARKERS` de los plugins `skill-registry.ts` de OpenCode (v1 y v2) coincida con `ProjectSkillDirs`, se añade `.kiro/skills` también ahí.
+  - Siguiendo la política de plugins gestionados, se anota el digest de la revisión que se sustituye: v1 `a9c15a8c`, v2 `68390a96`; se calcula sobre el blob y coincide con los bytes en disco.
+  - Es el único cambio que toca ficheros de otro agente, y lo impone Kiro.
+- **Dashboard.** Usa `AgentSupportsWorkspace` y el catálogo, que ya incluyen Kiro: no hay nada que tocar.
+- **Pruebas:**
+  - `cli/workspace_kiro_test.go`, instalación: todo en `<proyecto>/.kiro`, skills relativas al proyecto, sin `AGENTS.md`, y HOME byte a byte igual.
+  - `cli/workspace_kiro_test.go`, desinstalación: el proyecto queda como antes, con el steering, el hook, el agente, el `mcp.json` y el `AGENTS.md` del equipo intactos.
+  - `uninstall/kiro_test.go` (renombrado desde `kiro_hooks_test.go`), desinstalación global: retira lo de Axiom de `~/.kiro` y conserva lo de la persona.
+  - Recuentos: `ProjectSkillDirs("")` suma `.kiro/skills`, y los digests históricos de `skill-registry.ts` pasan a v1 7 y v2 3.
+- **Evidencia:** `gofmt` limpio, `go vet` limpio, y `go test` ok en `assets`, `skillregistry`, `components/sdd`, `components` (goldens), `opencode/...`, `components/uninstall` y `cli -run 'WorkspaceKiro|SkillRegistry|Doctor'`.
+
 ## Siguiente paso
 
-T6 · Workspace y desinstalación.
+T7 · Lo propio de Kiro CLI.
