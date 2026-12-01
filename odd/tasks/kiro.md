@@ -117,7 +117,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
   - Desinstalación global y de workspace.
   - Directorios de `skillregistry` y `PROJECT_MARKERS`.
   - Dashboard.
-- [ ] T7 · **Lo propio de Kiro CLI.**
+- [x] T7 · **Lo propio de Kiro CLI.**
   - `installcmd` de `kiro-cli` (macOS, Linux y Windows si hay instalador documentado).
   - Decidir si los comandos de Axiom van en `.kiro/prompts/`.
   - Interacción con `.agents/skills/` compartido, sin duplicar skills.
@@ -278,6 +278,29 @@ Pendiente (T8).
   - Recuentos: `ProjectSkillDirs("")` suma `.kiro/skills`, y los digests históricos de `skill-registry.ts` pasan a v1 7 y v2 3.
 - **Evidencia:** `gofmt` limpio, `go vet` limpio, y `go test` ok en `assets`, `skillregistry`, `components/sdd`, `components` (goldens), `opencode/...`, `components/uninstall` y `cli -run 'WorkspaceKiro|SkillRegistry|Doctor'`.
 
+- Commit: `c88207762`.
+
+### T7 · Lo propio de Kiro CLI
+
+Se cierra sin código: las tres decisiones son no añadir nada.
+
+- **Sin instalador de `kiro-cli`.**
+  - `agentInstallStep` (`cli/run.go`) solo ejecuta `InstallCommand` para Pi, y ningún otro camino de producción lo muestra. Los resolvedores de Claude, OpenCode y Copilot CLI solo los usan sus pruebas.
+  - Un `resolveKiroCLIInstall` sería código sin uso real, contra la regla de código muerto de `AGENTS.md`.
+  - El instalador documentado es `curl -fsSL https://cli.kiro.dev/install | bash`, y para Windows no hay comando documentado.
+  - `InstallCommand` sigue devolviendo `AgentNotInstallableError`, con el enlace a https://kiro.dev.
+  - `doctor` no exige el binario `kiro-cli` (`agentToolBinaries`): una instalación solo con Kiro IDE es válida.
+- **Sin `.kiro/prompts/`.**
+  - Los prompts reutilizables solo están documentados para Kiro CLI; el IDE no tiene equivalente.
+  - Los metacomandos `/sdd-new`, `/sdd-continue` y `/sdd-ff` los resuelve el orquestador por texto, y las fases están como skills en `.kiro/skills`.
+  - Kiro no declara `SlashCommands` en el manifiesto.
+- **`.agents/skills` sin duplicados.**
+  - Kiro CLI 3.7.1+ lee también `.agents/skills` y `~/.agents/skills`. Dentro de un mismo ámbito `.kiro/skills` gana (https://kiro.dev/docs/skills/), y las copias de Axiom en las dos carpetas son las mismas skills.
+  - No se puede usar solo `.agents/skills`, como Cursor en el proyecto, porque Kiro IDE no la lee.
+  - Se mantiene la copia propia en `.kiro/skills`.
+- **`AGENTS.md` del proyecto.** Kiro lo incluye siempre. Axiom solo escribe ahí el bloque `axiom:skills-index` del registro de skills, con marcadores, nunca el orquestador. No hay instrucciones duplicadas con `.kiro/steering/axiom.md`, y el índice le sirve a Kiro.
+- **Global y proyecto a la vez.** Si existen `~/.kiro/steering/axiom.md` y `<proyecto>/.kiro/steering/axiom.md`, con el mismo nombre gana el del proyecto (https://kiro.dev/docs/steering/). `axiom doctor` informa de la duplicidad con la comprobación genérica `ContextDuplicates`, que ya recorre Kiro por el registro.
+
 ## Siguiente paso
 
-T7 · Lo propio de Kiro CLI.
+T8 · Docs, specs vivas y criterio.
