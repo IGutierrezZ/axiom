@@ -2,6 +2,7 @@ package upgrade
 
 import (
 	"context"
+	"errors"
 	"os/exec"
 	"strings"
 	"testing"
@@ -10,9 +11,18 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/update"
 )
 
-func TestAxiomWindowsUpgradeFailsClosedToSourceInstall(t *testing.T) {
+// TestAxiomWindowsStableUpgradeRoutesToBinaryDownload pins that a stable
+// Windows self-upgrade goes to the authenticated binary download: with no
+// trust anchor configured it fails closed at "authenticate release", without
+// running any go/git command and without degrading to a manual fallback.
+func TestAxiomWindowsStableUpgradeRoutesToBinaryDownload(t *testing.T) {
 	originalExec := execCommand
 	t.Cleanup(func() { execCommand = originalExec })
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		t.Fatalf("stable Windows upgrade executed %s %v", name, args)
+		return nil
+	}
+
 	originalLookPathCommand := lookPathCommand
 	t.Cleanup(func() { lookPathCommand = originalLookPathCommand })
 	lookPathCommand = func(string) (string, error) { return "", exec.ErrNotFound }
@@ -21,74 +31,41 @@ func TestAxiomWindowsUpgradeFailsClosedToSourceInstall(t *testing.T) {
 	t.Cleanup(func() { lookPathFn = originalLookPath })
 	lookPathFn = func(string) (string, error) { return t.TempDir() + `\axiom.exe`, nil }
 
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		if name == "go" && len(args) == 2 && args[0] == "env" {
-			return mockCmd("echo", "")
-		}
-		t.Fatalf("source-build fallback executed %s %v", name, args)
-		return nil
+	originalKeys := releaseMinisignPublicKeys
+	t.Cleanup(func() { releaseMinisignPublicKeys = originalKeys })
+	releaseMinisignPublicKeys = ""
+
+	r := update.UpdateResult{
+		Tool:          registrySelfTool(t),
+		LatestVersion: "2.2.0",
+		Status:        update.UpdateAvailable,
+	}
+	if r.Tool.Owner != "IGutierrezZ" || r.Tool.Repo != "axiom" {
+		t.Fatalf("registry identity = %s/%s, want IGutierrezZ/axiom", r.Tool.Owner, r.Tool.Repo)
+	}
+	profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", Supported: true, GoAvailable: true}
+
+	exitRequested, err := runStrategy(context.Background(), r, profile)
+	if exitRequested {
+		t.Fatal("stable Windows upgrade requested process exit")
+	}
+	if err == nil || !strings.Contains(err.Error(), "authenticate release") {
+		t.Fatalf("runStrategy error = %v, want fail-closed \"authenticate release\"", err)
+	}
+	if _, ok := AsManualFallback(err); ok {
+		t.Fatalf("stable Windows upgrade degraded to a manual fallback: %v", err)
+	}
+	var fallback *ManualFallbackError
+	if errors.As(err, &fallback) {
+		t.Fatalf("error chain contains a ManualFallbackError: %v", err)
 	}
 
-	tests := []struct {
-		name          string
-		latestVersion string
-		wantTarget    string
-		wantInstall   string
-	}{
-		{
-			name:          "stable release",
-			latestVersion: "2.2.0",
-			wantTarget:    "v2.2.0",
-			// No declared GoModulePath: RF-UPD-02 forbids emitting a go install
-			// the toolchain cannot resolve, so the manual way degrades to
-			// clone-and-build (D-04) and must stay off any releases page.
-			wantInstall: "git clone https://github.com/Gentleman-Programming/gentle-ai && cd gentle-ai && go build -o axiom ./cmd/axiom",
-		},
+	result := executeOne(context.Background(), r, profile, false)
+	if result.Method != update.InstallBinary {
+		t.Fatalf("executeOne method = %q, want %q", result.Method, update.InstallBinary)
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			r := update.UpdateResult{
-				Tool: update.ToolInfo{
-					Name:          "axiom",
-					Owner:         "Gentleman-Programming",
-					Repo:          "gentle-ai",
-					InstallMethod: update.InstallBinary,
-				},
-				LatestVersion: tc.latestVersion,
-				Status:        update.UpdateAvailable,
-			}
-			profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", Supported: true, GoAvailable: true}
-
-			exitRequested, err := runStrategy(context.Background(), r, profile)
-			if exitRequested {
-				t.Fatal("Windows omission policy requested process exit")
-			}
-			hint, ok := AsManualFallback(err)
-			if !ok {
-				t.Fatalf("runStrategy error = %T %v, want ManualFallbackError", err, err)
-			}
-			for _, required := range []string{
-				tc.wantInstall,
-			} {
-				if !strings.Contains(hint, required) {
-					t.Errorf("manual hint is missing %q: %s", required, hint)
-				}
-			}
-			if strings.Contains(hint, "go install") {
-				t.Fatalf("manual hint must not offer an unresolvable go install: %s", hint)
-			}
-			if strings.Contains(hint, "/releases") || strings.Contains(hint, "install.ps1") {
-				t.Fatalf("manual hint recommends forbidden Windows distribution: %s", hint)
-			}
-
-			result := executeOne(context.Background(), r, profile, false)
-			if result.Status != UpgradeSkipped || result.Err != nil || result.ExitRequested || result.Method != update.InstallSourceBuild {
-				t.Fatalf("executeOne result = %#v, want non-error source-build skip", result)
-			}
-			if !strings.Contains(result.ManualHint, "Gentleman-Programming/gentle-ai") {
-				t.Fatalf("executeOne manual hint = %q, want fork/repo reference", result.ManualHint)
-			}
-		})
+	if result.Status == UpgradeSkipped || result.ManualHint != "" {
+		t.Fatalf("executeOne result = %#v, want a failure, not a manual skip", result)
 	}
 }
 

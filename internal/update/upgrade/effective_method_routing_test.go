@@ -42,16 +42,16 @@ func TestEffectiveMethodWindowsPrecedenceIsUnchanged(t *testing.T) {
 			want:          update.InstallBrew,
 		},
 		{
-			name:    "no Go on Windows routes to source build",
+			name:    "stable axiom on Windows without Go still routes to the binary",
 			tool:    update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom"},
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: false},
-			want:    update.InstallSourceBuild,
+			want:    update.InstallBinary,
 		},
 		{
-			name:    "no import path on Windows routes to source build",
+			name:    "stable axiom on Windows without import path still routes to the binary",
 			tool:    update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary},
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: true},
-			want:    update.InstallSourceBuild,
+			want:    update.InstallBinary,
 		},
 	}
 
@@ -93,17 +93,26 @@ func TestRegistryDeclaresAxiomGoImportPath(t *testing.T) {
 	}
 }
 
-// TestAxiomOnWindowsWithGoAvailableUpgradesThroughGoInstall is the approved
-// policy change: Windows publishes no signed binaries, so `go install` from the
-// pinned release tag is the only automatic upgrade path available there.
-func TestAxiomOnWindowsWithGoAvailableUpgradesThroughGoInstall(t *testing.T) {
+// TestAxiomOnWindowsStableUpgradesThroughPublishedBinary is the policy: Windows
+// publishes a zip covered by the minisign-signed checksums.txt, so a stable
+// upgrade downloads and verifies it, even when Go is available. Only a beta
+// (main@sha) still compiles locally through go install.
+func TestAxiomOnWindowsStableUpgradesThroughPublishedBinary(t *testing.T) {
 	origHomebrewPackageInstalled := homebrewPackageInstalled
 	t.Cleanup(func() { homebrewPackageInstalled = origHomebrewPackageInstalled })
 	homebrewPackageInstalled = func(string) bool { return false }
 
 	profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: true}
-	if got := effectiveMethod(registrySelfTool(t), profile); got != update.InstallGoInstall {
-		t.Fatalf("effectiveMethod on Windows with Go = %q, want %q", got, update.InstallGoInstall)
+	if got := effectiveMethod(registrySelfTool(t), profile); got != update.InstallBinary {
+		t.Fatalf("effectiveMethod on Windows with Go = %q, want %q", got, update.InstallBinary)
+	}
+	stable := update.UpdateResult{Tool: registrySelfTool(t), LatestVersion: "2.2.0", Status: update.UpdateAvailable}
+	if got := upgradeMethod(stable, profile); got != update.InstallBinary {
+		t.Fatalf("upgradeMethod stable on Windows = %q, want %q", got, update.InstallBinary)
+	}
+	beta := update.UpdateResult{Tool: registrySelfTool(t), LatestVersion: "main@abc1234", Status: update.UpdateAvailable}
+	if got := upgradeMethod(beta, profile); got != update.InstallGoInstall {
+		t.Fatalf("upgradeMethod beta on Windows with Go = %q, want %q", got, update.InstallGoInstall)
 	}
 }
 
@@ -142,10 +151,9 @@ func TestAxiomOnMacOSNeverRoutesToGoInstall(t *testing.T) {
 	}
 }
 
-// TestAxiomLegacyScriptDeclarationNeverReachesScriptUpgradeOnWindows covers
-// the second job of the Windows branch: a legacy InstallScript declaration must
-// not route to scriptUpgrade, which on Windows has no bash and would send the
-// user to a releases page that publishes no Windows assets.
+// TestAxiomLegacyScriptDeclarationNeverReachesScriptUpgradeOnWindows: a legacy
+// InstallScript declaration must not route to scriptUpgrade (no bash on
+// Windows). A stable result goes to the binary; a beta keeps the local build.
 func TestAxiomLegacyScriptDeclarationNeverReachesScriptUpgradeOnWindows(t *testing.T) {
 	origHomebrewPackageInstalled := homebrewPackageInstalled
 	t.Cleanup(func() { homebrewPackageInstalled = origHomebrewPackageInstalled })
@@ -153,33 +161,39 @@ func TestAxiomLegacyScriptDeclarationNeverReachesScriptUpgradeOnWindows(t *testi
 
 	tests := []struct {
 		name         string
+		beta         bool
 		goAvailable  bool
 		goImportPath string
 		goModulePath string
 		want         update.InstallMethod
 	}{
-		{name: "with Go available and resolvable module routes to go install", goAvailable: true, goImportPath: selfImportPath, goModulePath: "github.com/IGutierrezZ/axiom/v3", want: update.InstallGoInstall},
-		{name: "without Go available routes to source build", goAvailable: false, goImportPath: selfImportPath, want: update.InstallSourceBuild},
-		{name: "without an import path routes to source build", goAvailable: true, want: update.InstallSourceBuild},
+		{name: "beta with Go available and resolvable module routes to go install", beta: true, goAvailable: true, goImportPath: selfImportPath, goModulePath: "github.com/IGutierrezZ/axiom/v3", want: update.InstallGoInstall},
+		{name: "stable with Go available routes to the binary", goAvailable: true, goImportPath: selfImportPath, goModulePath: "github.com/IGutierrezZ/axiom/v3", want: update.InstallBinary},
+		{name: "beta without Go available routes to source build", beta: true, goAvailable: false, goImportPath: selfImportPath, want: update.InstallSourceBuild},
+		{name: "beta without an import path routes to source build", beta: true, goAvailable: true, want: update.InstallSourceBuild},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			tool := update.ToolInfo{
 				Name:          "axiom",
-				Owner:         "Gentleman-Programming",
-				Repo:          "gentle-ai",
+				Owner:         "IGutierrezZ",
+				Repo:          "axiom",
 				InstallMethod: update.InstallScript,
 				GoImportPath:  tc.goImportPath,
 				GoModulePath:  tc.goModulePath,
 			}
 			profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: tc.goAvailable}
-			got := effectiveMethod(tool, profile)
+			version := "2.2.0"
+			if tc.beta {
+				version = "main@abc1234"
+			}
+			got := upgradeMethod(update.UpdateResult{Tool: tool, LatestVersion: version, Status: update.UpdateAvailable}, profile)
 			if got == update.InstallScript {
 				t.Fatal("a legacy script declaration reached scriptUpgrade on Windows")
 			}
 			if got != tc.want {
-				t.Fatalf("effectiveMethod = %q, want %q", got, tc.want)
+				t.Fatalf("upgradeMethod = %q, want %q", got, tc.want)
 			}
 		})
 	}
@@ -232,7 +246,7 @@ func TestAxiomUpgradeWindowsPreservesResolvedAppDataDestination(t *testing.T) {
 
 	r := update.UpdateResult{
 		Tool:          registrySelfTool(t),
-		LatestVersion: "2.2.0",
+		LatestVersion: "main@abc1234",
 		Status:        update.UpdateAvailable,
 	}
 	profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", Supported: true, GoAvailable: true}
@@ -310,7 +324,7 @@ func TestAxiomUpgradeWindowsAllowsResolvedGoDestination(t *testing.T) {
 	homeDir := t.TempDir()
 	report := ExecuteWithOptions(context.Background(), []update.UpdateResult{{
 		Tool:          registrySelfTool(t),
-		LatestVersion: "2.2.0",
+		LatestVersion: "main@abc1234",
 		Status:        update.UpdateAvailable,
 	}}, system.PlatformProfile{OS: "windows", PackageManager: "winget", Supported: true, GoAvailable: true}, homeDir, false, ExecuteOptions{})
 	if len(report.Results) != 1 || report.Results[0].Status != UpgradeSucceeded || report.Results[0].ExitRequested || report.ExitRequested {
@@ -385,7 +399,7 @@ func TestAxiomUpgradeWindowsRefusesUnresolvedGoProvenance(t *testing.T) {
 			homeDir := t.TempDir()
 			report := ExecuteWithOptions(context.Background(), []update.UpdateResult{{
 				Tool:          registrySelfTool(t),
-				LatestVersion: "2.2.0",
+				LatestVersion: "main@abc1234",
 				Status:        update.UpdateAvailable,
 			}}, system.PlatformProfile{OS: "windows", PackageManager: "winget", Supported: true, GoAvailable: true}, homeDir, false, ExecuteOptions{})
 			if len(report.Results) != 1 {
@@ -417,11 +431,11 @@ func TestAxiomUpgradeWindowsRefusesUnresolvedGoProvenance(t *testing.T) {
 	}
 }
 
-// TestAxiomWindowsWithoutGoNamesRunnableSourceInstall covers the remaining
-// honest refusal: with no Go on PATH the tool cannot self-upgrade, and the
-// message must name a runnable command instead of a releases page that
-// publishes no Windows assets.
-func TestAxiomWindowsWithoutGoNamesRunnableSourceInstall(t *testing.T) {
+// TestAxiomWindowsBetaWithoutGoNamesRunnableSourceInstall covers the remaining
+// honest refusal: a beta (main) build on Windows with no Go on PATH cannot be
+// compiled, and the message must name a runnable command instead of a releases
+// page. A stable release never reaches this path (it downloads the binary).
+func TestAxiomWindowsBetaWithoutGoNamesRunnableSourceInstall(t *testing.T) {
 	origExec := execCommand
 	t.Cleanup(func() { execCommand = origExec })
 	origLookPathCommand := lookPathCommand
@@ -443,19 +457,19 @@ func TestAxiomWindowsWithoutGoNamesRunnableSourceInstall(t *testing.T) {
 	r := update.UpdateResult{
 		Tool: update.ToolInfo{
 			Name:          "axiom",
-			Owner:         "Gentleman-Programming",
-			Repo:          "gentle-ai",
+			Owner:         "IGutierrezZ",
+			Repo:          "axiom",
 			InstallMethod: update.InstallBinary,
 			GoImportPath:  "github.com/IGutierrezZ/axiom/v3/cmd/axiom",
 			GoModulePath:  "github.com/IGutierrezZ/axiom/v3",
 		},
-		LatestVersion: "2.2.0",
+		LatestVersion: "main@abc1234",
 		Status:        update.UpdateAvailable,
 	}
 	profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", Supported: true, GoAvailable: false}
 
-	if got := effectiveMethod(r.Tool, profile); got != update.InstallSourceBuild {
-		t.Fatalf("effectiveMethod without resolvable go install = %q, want %q", got, update.InstallSourceBuild)
+	if got := upgradeMethod(r, profile); got != update.InstallSourceBuild {
+		t.Fatalf("upgradeMethod without resolvable go install = %q, want %q", got, update.InstallSourceBuild)
 	}
 
 	result := executeOne(context.Background(), r, profile, false)

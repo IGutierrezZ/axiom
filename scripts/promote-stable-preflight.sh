@@ -71,7 +71,7 @@ else
     if jq -e '.draft == true and (.assets | length) == 0' <<<"$release" >/dev/null; then
       recovery_state=reset-empty-draft
     elif jq -e '.draft == false and .prerelease == false and .immutable == true' <<<"$release" >/dev/null &&
-      diff -u <(printf '%s\n' "axiom_${version}_darwin_amd64.tar.gz" "axiom_${version}_darwin_arm64.tar.gz" "axiom_${version}_linux_amd64.tar.gz" "axiom_${version}_linux_arm64.tar.gz" "axiom-release-provenance-v1.tar.gz" checksums.txt checksums.txt.minisig | LC_ALL=C sort) <(jq -r '.assets[].name' <<<"$release" | LC_ALL=C sort); then
+      diff -u <(printf '%s\n' "axiom_${version}_darwin_amd64.tar.gz" "axiom_${version}_darwin_arm64.tar.gz" "axiom_${version}_linux_amd64.tar.gz" "axiom_${version}_linux_arm64.tar.gz" "axiom_${version}_windows_amd64.zip" "axiom_${version}_windows_arm64.zip" "axiom-release-provenance-v1.tar.gz" checksums.txt checksums.txt.minisig | LC_ALL=C sort) <(jq -r '.assets[].name' <<<"$release" | LC_ALL=C sort); then
       recovery_state=verify-existing
     else
       die "stable release state is incompatible with safe recovery"

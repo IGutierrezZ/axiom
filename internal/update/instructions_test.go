@@ -14,9 +14,6 @@ func TestSelfHintDerivedFromToolInfo(t *testing.T) {
 	origHomebrewPackageInstalled := homebrewPackageInstalled
 	t.Cleanup(func() { homebrewPackageInstalled = origHomebrewPackageInstalled })
 
-	forkCloneBuild := "git clone https://github.com/IGutierrezZ/axiom && cd axiom && go build -o axiom ./cmd/axiom"
-	upstreamGoInstall := "go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest"
-
 	tests := []struct {
 		name          string
 		tool          ToolInfo
@@ -44,10 +41,10 @@ func TestSelfHintDerivedFromToolInfo(t *testing.T) {
 			want:    "curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | bash",
 		},
 		{
-			name:    "fork windows degrades to clone and build without go install",
+			name:    "fork windows downloads the published zip",
 			tool:    forkSourceTool,
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget"},
-			want:    WindowsDistributionHoldMessage + " Install/update from source with Go 1.27.4+: " + forkCloneBuild,
+			want:    "axiom upgrade (downloads pre-built binary)",
 		},
 		{
 			name:          "upstream macOS brew-owned still gets the binary hint (no Axiom formula)",
@@ -69,10 +66,10 @@ func TestSelfHintDerivedFromToolInfo(t *testing.T) {
 			want:    "curl -fsSL https://raw.githubusercontent.com/Gentleman-Programming/gentle-ai/main/scripts/install.sh | bash",
 		},
 		{
-			name:    "upstream windows keeps resolvable go install from ToolInfo",
+			name:    "upstream windows downloads the published zip",
 			tool:    upstreamSourceTool,
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget"},
-			want:    WindowsDistributionHoldMessage + " Install/update from source with Go 1.27.4+: " + upstreamGoInstall,
+			want:    "axiom upgrade (downloads pre-built binary)",
 		},
 	}
 

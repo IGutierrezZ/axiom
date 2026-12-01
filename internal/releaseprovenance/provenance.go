@@ -89,16 +89,21 @@ func Build(config []byte, input Input) ([]byte, error) {
 		return nil, errors.New("release provenance input is invalid")
 	}
 	version := input.Tag[1:]
-	platforms := [][2]string{{"darwin", "amd64"}, {"darwin", "arm64"}, {"linux", "amd64"}, {"linux", "arm64"}}
+	platforms := [][2]string{{"darwin", "amd64"}, {"darwin", "arm64"}, {"linux", "amd64"}, {"linux", "arm64"}, {"windows", "amd64"}, {"windows", "arm64"}}
 	artifacts := make([]any, 0, len(platforms))
 	for _, platform := range platforms {
+		// Windows se publica en zip (format_overrides de .goreleaser.yaml).
+		format := ".tar.gz"
+		if platform[0] == "windows" {
+			format = ".zip"
+		}
 		artifacts = append(artifacts, binaryArtifact{
 			// El nombre del archivo lo da la plantilla {{ .ProjectName }}_... de
 			// .goreleaser.yaml, y este fork se llama axiom. Con el prefijo de
 			// upstream el manifiesto firmado atestiguaba artefactos que el
 			// release no contiene, que es lo contrario de lo que existe para
 			// hacer.
-			Name: "axiom_" + version + "_" + platform[0] + "_" + platform[1] + ".tar.gz", Kind: "binary",
+			Name: "axiom_" + version + "_" + platform[0] + "_" + platform[1] + format, Kind: "binary",
 			GOOS: platform[0], GOARCH: platform[1], CGOEnabled: "0", Trimpath: true,
 		})
 	}

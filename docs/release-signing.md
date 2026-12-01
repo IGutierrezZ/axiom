@@ -80,39 +80,46 @@ axiom sync
 
 Never publish binary-only upgrade guidance. Managed reviewer and runtime assets are version-bound to the binary, and review lifecycle operations fail closed until sync repairs missing or mismatched writer provenance.
 
-### Windows distribution restoration gate
+### Windows distribution (unsigned binary)
 
-Windows source compatibility, CI, and runtime tests remain supported. Official
-Windows executable/archive assets and Scoop publication are temporarily omitted.
-Because there is no signed Windows asset to download, Windows never downloads an
-unsigned executable and never executes a remote update script. Instead:
+Since F1-10 (decision of 2026-12-01, which reverses D1) every stable release
+publishes `axiom_X.Y.Z_windows_amd64.zip` and `axiom_X.Y.Z_windows_arm64.zip`,
+each holding `axiom.exe`. The executables are **not Authenticode-signed**. Their
+integrity comes from the same place as every other target: the SHA-256 of each
+zip is listed in `checksums.txt`, and that manifest is signed with minisign and
+bound to `repo=IGutierrezZ/axiom;tag=vX.Y.Z`. Every release has one Windows
+fingerprint per architecture, the same for every user, which security teams can
+analyze and allow (for example in an EDR such as Cortex) before it is rolled out.
 
-- With Go 1.27.4+ on `PATH`, the built-in upgrader runs
-  `go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@vX.Y.Z`,
-  pinned to the exact release tag. This is verified — just against a different
-  trust anchor: the module is checked against the Go checksum database
-  (`sum.golang.org`) rather than our minisign release signature. The upgrader
-  does not disable the checksum database on this path.
-- Without Go on `PATH`, the upgrader fails closed to `go install` guidance and
-  performs no download or execution at all.
+- **Before publishing.** The manual workflow `.github/workflows/windows-artifact.yml`
+  builds the Windows zips of any ref as a snapshot, with the release trust
+  anchors, checks the release distribution policy and uploads them as a run
+  artifact, with their SHA-256 in the run summary. It has read-only permissions,
+  never signs and never creates a release. The embedded version of that build is
+  `X.Y.Z-SNAPSHOT-<sha>`, so the published binary has a different fingerprint.
+- **Upgrades.** On the stable channel `axiom upgrade` downloads the zip,
+  authenticates `checksums.txt` with the embedded minisign keys, checks the
+  digest and swaps the running `axiom.exe` (it is moved aside to a `.old` name
+  and removed on a later upgrade). An installation made with `go install`
+  migrates to the published binary, in its own directory, on its next stable
+  upgrade. The beta channel still builds `main` with `go install`.
+- **First install.** `scripts/install.ps1` downloads the zip and checks its
+  SHA-256 against `checksums.txt`. When `minisign.exe` is on `PATH` it also
+  verifies the signature with the keys pinned in the script
+  (`$RELEASE_MINISIGN_PUBLIC_KEYS`, which must follow every key rotation of
+  `MINISIGN_PUBLIC_KEYS`). Without minisign it installs on the checksum alone and
+  prints a visible warning, because PowerShell cannot verify minisign natively.
+- **Scoop** is not published.
 
-Linux and macOS are unaffected by this: they continue to download the signed
-release archive and verify it with minisign, and they never route through
-`go install`.
+`scripts/verify-release-distribution-policy.sh` requires exactly the six targets
+(linux, darwin and windows on amd64 and arm64), the Windows zip format and no
+Scoop entry, and the remote asset check accepts exactly the six archives, the
+release provenance archive and the signed checksum manifest.
 
-Restore Windows distribution only after all of these conditions are enforced:
-
-1. Provision publicly trusted RSA Authenticode signing, preferably managed OIDC
-   with Azure Artifact Signing; self-signed or mock credentials are not acceptable.
-2. Sign both amd64 and arm64 executables before archive and checksum generation.
-3. Add pre-publication and remote-release verification that
-   fails if either executable is unsigned or its signature is not publicly trusted.
-4. Restore the Windows GoReleaser targets and Scoop publisher together, with
-   regression coverage proving no unsigned artifact can be emitted.
-
-Until then, `scripts/verify-release-distribution-policy.sh` blocks any Windows or
-Scoop entry in `.goreleaser.yaml`, and the exact remote asset check accepts only
-the four macOS/Linux archives plus the signed checksum manifest.
+Publicly trusted Authenticode signing (for example Azure Artifact Signing with
+GitHub OIDC, signing both executables before archive and checksum generation)
+remains a later improvement, not a precondition. Adding it would not change the
+minisign chain above.
 
 The tag workflow fails unless all of these hold:
 
@@ -122,7 +129,7 @@ The tag workflow fails unless all of these hold:
 - the worktree and module graph remain immutable (`go mod tidy -diff`);
 - tests, vet, and format checks pass under read-only token permissions;
 - the protected signing key matches a non-test injected trust anchor;
-- the Windows/Scoop omission policy passes before any publication;
+- the release distribution policy (six targets, Windows as zip, no Scoop) passes before any publication;
 - GoReleaser signs the full `${artifact}` path with the exact trusted comment;
 - the published GitHub asset set is exact, the remote signature is valid, and every remote checksum verifies.
 

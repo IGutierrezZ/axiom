@@ -293,12 +293,14 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 	if err := requireJSONEOF(decoder); err != nil {
 		return err
 	}
-	// Four binaries (the canonical axiom build for each target) and no
+	// Six binaries (the canonical axiom build for each target: linux, darwin
+	// and windows, each on amd64 and arm64), six platform archives plus the
+	// provenance archive, and no
 	// Homebrew formula. The upstream tap was withdrawn because this fork does
 	// not own it, and the retired gentle-ai binary is no longer built nor
 	// published. Measured against a real snapshot, never inferred from the
 	// configuration.
-	expectedCounts := map[string]int{"Metadata": 1, "Binary": 4, "Archive": 5, "Checksum": 1}
+	expectedCounts := map[string]int{"Metadata": 1, "Binary": 6, "Archive": 7, "Checksum": 1}
 	byType := make(map[string][]artifact)
 	counts := make(map[string]int)
 	paths := make(map[string]struct{})
@@ -322,6 +324,10 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 		"linux/arm64":  "linux_arm64_v8.0",
 		"darwin/amd64": "darwin_amd64_v1",
 		"darwin/arm64": "darwin_arm64_v8.0",
+		// Windows ships unsigned (F1-10): the signed checksum manifest is
+		// its integrity proof, as on every other target.
+		"windows/amd64": "windows_amd64_v1",
+		"windows/arm64": "windows_arm64_v8.0",
 	}
 	// The matrix is every target of the single canonical build. The seen-set
 	// is keyed on build ID and platform so a repeated target is still reported
@@ -340,8 +346,11 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 		if !known {
 			return fmt.Errorf("resolved binary build id changed at %s: %q", platform, id)
 		}
-		expectedPath := fmt.Sprintf("dist/%s_%s/%s", id, target, binary)
-		if item.Name != binary || item.Path != expectedPath || extraString(item.Extra, "Binary") != binary {
+		// GoReleaser names the Windows file with its .exe extension and keeps
+		// the bare binary name in Extra.Binary.
+		file := platformBinaryFile(item.GOOS, binary)
+		expectedPath := fmt.Sprintf("dist/%s_%s/%s", id, target, file)
+		if item.Name != file || item.Path != expectedPath || extraString(item.Extra, "Binary") != binary {
 			return fmt.Errorf("resolved binary identity changed at %s for build %q", platform, id)
 		}
 		key := id + " " + platform
@@ -372,7 +381,8 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 		}
 		// The archive name template is {{ .ProjectName }}_..., and this fork's
 		// project_name is axiom.
-		suffix := fmt.Sprintf("_%s_%s.tar.gz", item.GOOS, item.GOARCH)
+		format := platformArchiveFormat(item.GOOS)
+		suffix := fmt.Sprintf("_%s_%s.%s", item.GOOS, item.GOARCH, format)
 		version := strings.TrimSuffix(strings.TrimPrefix(item.Name, "axiom_"), suffix)
 		if !strings.HasPrefix(item.Name, "axiom_") || !strings.HasSuffix(item.Name, suffix) || !validSnapshotVersion(version) {
 			return fmt.Errorf("resolved archive name changed at %s", platform)
@@ -389,7 +399,7 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 		// the same bytes.
 		archived := append([]string{}, extraStrings(item.Extra, "Binaries")...)
 		sort.Strings(archived)
-		if item.Path != "dist/"+item.Name || extraString(item.Extra, "Format") != "tar.gz" || extraString(item.Extra, "ID") != "default" || !reflect.DeepEqual(archived, []string{"axiom"}) {
+		if item.Path != "dist/"+item.Name || extraString(item.Extra, "Format") != format || extraString(item.Extra, "ID") != "default" || !reflect.DeepEqual(archived, []string{platformBinaryFile(item.GOOS, "axiom")}) {
 			return fmt.Errorf("resolved archive identity changed at %s", platform)
 		}
 		if _, exists := seenArchives[platform]; exists {
@@ -426,6 +436,23 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 		}
 	}
 	return nil
+}
+
+// platformBinaryFile is the file name GoReleaser gives a binary on goos.
+func platformBinaryFile(goos, binary string) string {
+	if goos == "windows" {
+		return binary + ".exe"
+	}
+	return binary
+}
+
+// platformArchiveFormat is the archive format the canonical configuration
+// declares for goos: zip on Windows (format_overrides), tar.gz elsewhere.
+func platformArchiveFormat(goos string) string {
+	if goos == "windows" {
+		return "zip"
+	}
+	return "tar.gz"
 }
 
 func validSnapshotVersion(version string) bool {
@@ -534,6 +561,7 @@ builds:
     goos:
       - linux
       - darwin
+      - windows
     goarch:
       - amd64
       - arm64
@@ -547,6 +575,10 @@ builds:
 archives:
   - formats:
       - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - LICENSE

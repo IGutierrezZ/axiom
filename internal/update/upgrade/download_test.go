@@ -235,32 +235,6 @@ func TestAtomicReplace(t *testing.T) {
 	}
 }
 
-// --- TestDownload_WindowsSkipped ---
-
-// TestDownload_WindowsSkipped is a build-constraint smoke test:
-// calling Download on Windows should return a manual fallback error.
-func TestDownload_WindowsAlwaysManualFallback(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("only runs on Windows")
-	}
-
-	r := update.UpdateResult{
-		Tool: update.ToolInfo{
-			Name:          "axiom",
-			Owner:         "Gentleman-Programming",
-			Repo:          "axiom",
-			InstallMethod: update.InstallBinary,
-		},
-		LatestVersion: "1.5.0",
-	}
-	profile := system.PlatformProfile{OS: "windows", PackageManager: "winget"}
-
-	err := Download(context.Background(), r, profile)
-	if err == nil {
-		t.Errorf("expected error for Windows binary download, got nil")
-	}
-}
-
 // --- TestFindBinaryInTar ---
 
 // TestFindBinaryInTar verifies that findBinaryInTar extracts the correct entry

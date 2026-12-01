@@ -119,7 +119,7 @@ jobs:
             const sourceSHA = process.env.SOURCE_SHA;
             const stableTag = process.env.STABLE_TAG;
             const recovery = process.env.RECOVERY_STATE;
-            const expectedAssets = [`axiom_${stableTag.slice(1)}_darwin_amd64.tar.gz`, `axiom_${stableTag.slice(1)}_darwin_arm64.tar.gz`, `axiom_${stableTag.slice(1)}_linux_amd64.tar.gz`, `axiom_${stableTag.slice(1)}_linux_arm64.tar.gz`, 'checksums.txt', 'checksums.txt.minisig'].sort().join('\n');
+            const expectedAssets = [`axiom_${stableTag.slice(1)}_darwin_amd64.tar.gz`, `axiom_${stableTag.slice(1)}_darwin_arm64.tar.gz`, `axiom_${stableTag.slice(1)}_linux_amd64.tar.gz`, `axiom_${stableTag.slice(1)}_linux_arm64.tar.gz`, `axiom_${stableTag.slice(1)}_windows_amd64.zip`, `axiom_${stableTag.slice(1)}_windows_arm64.zip`, 'checksums.txt', 'checksums.txt.minisig'].sort().join('\n');
             const optional = async (request) => {
               try { return await request(); } catch (error) {
                 if (error.status === 404) return null;

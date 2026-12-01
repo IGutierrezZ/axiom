@@ -136,11 +136,11 @@ curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/inst
 ```
 
 ```powershell
-# Windows (PowerShell): instala con go install; necesita Go 1.25.10 o posterior
+# Windows (PowerShell): descarga el zip de la release publicada
 irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1 | iex
 ```
 
-En Windows el binario oficial sigue retenido hasta que se firme con Authenticode ([`docs/release-signing.md`](docs/release-signing.md)); mientras tanto el instalador compila desde el código con Go. Si falta Go, el propio instalador indica cómo obtenerlo (`winget install --id GoLang.Go -e`).
+En Windows el binario se publica sin firma Authenticode: su integridad la da `checksums.txt`, firmado con minisign, como en Linux y macOS ([`docs/release-signing.md`](docs/release-signing.md#windows-distribution-unsigned-binary)). El instalador comprueba el checksum y, si encuentra `minisign.exe`, también la firma; si no, lo avisa. `axiom upgrade` verifica siempre la firma.
 
 ```bash
 axiom              # abre el panel web en una terminal interactiva

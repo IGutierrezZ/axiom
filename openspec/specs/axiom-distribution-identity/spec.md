@@ -138,3 +138,19 @@ El archivo de procedencia de release DEBE llamarse `axiom-release-provenance-v1.
 - **CUANDO** `promote-stable-preflight.sh` comprueba si la release estable ya existe
 - **ENTONCES** la consulta usa ese propietario y nombre de repositorio
 
+### Requirement: Distribución de Windows sin firma Authenticode bajo el manifiesto firmado (RF-DIS-11)
+
+Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom_<versión>_windows_arm64.zip`, con `axiom.exe` dentro, junto a los archivos de Linux y macOS y en el mismo `checksums.txt` firmado con minisign. El ejecutable no lleva firma Authenticode. La política de distribución DEBE exigir exactamente los seis destinos y el formato `zip` en Windows, y NO DEBE admitir Scoop. Un workflow manual de solo lectura DEBE poder generar los `zip` de Windows de cualquier revisión como artefacto, sin firmar ni publicar una release. `install.ps1` DEBE comprobar el SHA-256 del `zip`. Si encuentra `minisign.exe`, DEBE verificar además la firma con las claves fijadas en el script; si no lo encuentra, DEBE avisar de forma visible de que solo se comprobó el checksum.
+
+#### Scenario: La release incluye Windows bajo el mismo manifiesto
+- **DADO** una versión etiquetada `vX.Y.Z`
+- **CUANDO** el pipeline de release publica los activos
+- **ENTONCES** los dos `zip` de Windows aparecen en la release y en `checksums.txt`
+- **Y** la verificación remota exige exactamente seis archivos de plataforma, el de procedencia y el manifiesto firmado
+
+#### Scenario: Instalación sin minisign
+- **DADO** un equipo Windows sin `minisign.exe` en el `PATH`
+- **CUANDO** se ejecuta `install.ps1`
+- **ENTONCES** el binario se instala solo si su SHA-256 coincide con `checksums.txt`
+- **Y** el instalador avisa de que la firma no se verificó
+
