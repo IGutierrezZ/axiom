@@ -95,7 +95,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
     - detección por `~/.kiro`, por el binario `kiro-cli` o por el IDE;
     - `validate`, `config_scan`, `doctor` (binario `kiro-cli`) y `semantic`.
   - Pruebas del adaptador y recuentos de agentes.
-- [ ] T2 · **Instrucciones y orquestador.**
+- [x] T2 · **Instrucciones y orquestador.**
   - `internal/assets/kiro/sdd-orchestrator.md` con los marcadores `{{AXIOM_SDD_SECTION:…}}` actuales.
   - Personas.
   - Entrega del prompt: global en `~/.kiro/steering/axiom.md` con `inclusion: always`, reutilizando el *front matter* de steering si sigue sirviendo o con un caso mínimo nuevo. En workspace, decidir entre `AGENTS.md` (Kiro lo lee siempre) y `.kiro/steering/axiom.md`, sin duplicar instrucciones.
@@ -165,7 +165,26 @@ Pendiente (T8).
   - `gofmt` limpio y `go vet` limpio en los paquetes tocados.
   - `go test` ok en `agents/...`, `model`, `catalog`, `system`, `state`, `components/{communitytool,agentguidance,sdd,engram,mcp,persona,permissions,uninstall}`, `components` (goldens), `app`, `skillregistry` y `dashboard`.
   - En `cli`, con `-run` de detección, doctor, workspace y validación.
+- Commit: `4e3e619e2`.
+
+### T2 · Instrucciones y orquestador
+
+- **Sin plantilla propia.** Kiro usa el orquestador genérico, igual que VS Code Copilot y Copilot CLI, y entra con ellos en la cohorte del preflight de sesión:
+  - `usesFallbackSessionPreflight`;
+  - la cláusula del almacén de artefactos;
+  - la acción de `sdd-init`.
+
+  Motivos: la plantilla de Cursor arrastra secciones copiadas que ya están en `_shared`, y una plantilla nueva sumaría deriva y una novena plantilla a los recuentos (`orchestratorTemplateCount` sigue en 8). El genérico ya sirve a un agente con subagentes por fichero (VS Code).
+- **Personas.** Kiro recibe la genérica, como Cursor y VS Code. No se recuperan `persona-axiom.md` ni `persona-gentleman.md` del commit viejo.
+- **Workspace: `.kiro/steering/axiom.md` y no `AGENTS.md`.**
+  - Cada agente tiene su propio fichero en el proyecto (VS Code `.github/`, Gemini `.gemini/AXIOM.md`, Codex `.codex/config.toml`) y Axiom no escribe `AGENTS.md` en ámbito workspace.
+  - El `AGENTS.md` del equipo, si existe, lo sigue leyendo Kiro sin que Axiom lo toque.
+  - El steering sin front matter se incluye siempre.
+- **Pruebas:**
+  - Kiro se añade a las listas de la cohorte en `inject_test`, `orchestrator_composition_test`, `session_preflight_test` y `orchestrator_shared_sections_test`.
+  - Golden nuevo `TestGoldenSDD_Kiro`: `sdd-kiro-steering.golden` y `sdd-kiro-skill-sdd-init.golden`. Es idéntico al de VS Code salvo su front matter, y la prueba exige que el steering no lleve front matter.
+- **Evidencia:** `gofmt` limpio, `go vet` limpio, y `go test` ok en `components/sdd`, `components/persona`, `components/agentguidance`, `assets` y `components` (goldens; los de los demás agentes, sin cambios).
 
 ## Siguiente paso
 
-T2 · Instrucciones y orquestador.
+T3 · Subagentes y skills.

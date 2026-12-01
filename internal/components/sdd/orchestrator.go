@@ -124,10 +124,12 @@ func composeOrchestratorPrompt(agent model.AgentID, options ...OrchestratorRende
 
 // Generic is also consumed by Pi and Trae. Select by identity,
 // not asset path, so this cohort cannot change deferred runtime prompts.
+// Kiro usa la plantilla genérica, como VS Code Copilot y Copilot CLI, y entra en
+// la cohorte con ellos.
 func usesFallbackSessionPreflight(agent model.AgentID) bool {
 	switch agent {
 	case model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI,
-		model.AgentAntigravity, model.AgentQwenCode, model.AgentCodex:
+		model.AgentAntigravity, model.AgentQwenCode, model.AgentCodex, model.AgentKiro:
 		return true
 	default:
 		return false
@@ -182,9 +184,9 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 		old, new string
 	}{
 		{[]model.AgentID{model.AgentCursor}, "**Interactive** is the default behavior", "**Interactive** uses the preflight choice"},
-		// Copilot CLI usa la misma plantilla genérica que VS Code Copilot, así que
-		// lleva la misma cláusula de origen.
-		{[]model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI}, "Artifact store: default `engram` when available.", "Artifact store: use the `artifactStore` that `axiom sdd status` reports."},
+		// Copilot CLI y Kiro usan la misma plantilla genérica que VS Code Copilot,
+		// así que llevan la misma cláusula de origen.
+		{[]model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentKiro}, "Artifact store: default `engram` when available.", "Artifact store: use the `artifactStore` that `axiom sdd status` reports."},
 	} {
 		want := 0
 		if slices.Contains(replacement.agents, agent) {
@@ -199,7 +201,7 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 	legacyInitAction := "run `sdd-init` FIRST (delegate to sdd-init sub-agent)"
 	initAction := "delegate to `sdd-init`"
 	switch agent {
-	case model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentQwenCode, model.AgentCodex:
+	case model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentQwenCode, model.AgentCodex, model.AgentKiro:
 	case model.AgentAntigravity:
 		legacyInitAction = "invoke the `sdd-init` phase subagent FIRST"
 		initAction = "invoke the `sdd-init` phase subagent"
