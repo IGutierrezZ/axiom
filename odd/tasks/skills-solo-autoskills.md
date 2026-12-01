@@ -36,14 +36,15 @@ Que el botón de la pantalla Skills del dashboard (y `axiom skill scan`) haga ú
 ## Tareas
 
 - [x] T1 · Quitar la minería del núcleo, la CLI y el servicio del dashboard (`NewManager` de 3 argumentos, `Scan` sin minería, `Approve` sin origen, borrado de `miner.go` y sus pruebas, salida y ayuda de `skill scan`). Ruta: inline (borrado mecánico de código entendido).
-- [ ] T2 · Detector sobre todos los repositorios: rutas relativas contra la carpeta maestra, deduplicación por ruta absoluta y prueba con un `axiom.yaml` multirepo. Ruta: inline.
+- [x] T2 · Detector sobre todos los repositorios: rutas relativas contra la carpeta maestra, deduplicación por ruta absoluta y prueba con un `axiom.yaml` multirepo. Ruta: inline.
 - [ ] T3 · Dashboard: botón «Analizar stack», mensajes y etiquetas sin minería (`index.html`, `skills.js`). Ruta: inline.
 - [ ] T4 · Documentación (`manual-de-inicio`, `components`, README si aplica) y spec viva `autoskills` integrada con `axiom archive integrate --odd skills-solo-autoskills`. Ruta: inline.
 
 ## Progreso y evidencia
 
-- T1: `go vet` limpio en autoskill, dashboard y cmd/axiom; `go test ./internal/autoskill/...` ok; `go test ./cmd/axiom -run Skill` ok; `go test ./internal/dashboard -run Skill` ok. `offline` se conserva (ver Decisiones). Commit: pendiente de sha.
+- T1: `go vet` limpio en autoskill, dashboard y cmd/axiom; `go test ./internal/autoskill/...` ok; `go test ./cmd/axiom -run Skill` ok; `go test ./internal/dashboard -run Skill` ok. `offline` se conserva (ver Decisiones). Commit: `54b59a16f`.
+- T2: `go test ./internal/autoskill/...` ok (incluye `TestDetectorCubreTodosLosRepositoriosDelProyecto`, multirepo con repositorio compartido por dos roles).
 
 ## Siguiente paso
 
-T2.
+T3.

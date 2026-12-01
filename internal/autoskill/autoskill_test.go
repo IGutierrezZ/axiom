@@ -268,3 +268,48 @@ func TestManagerLifecycle(t *testing.T) {
 		t.Errorf("La carpeta rechazada %s aún existe en el buzón", inboxTestFolder)
 	}
 }
+
+func TestDetectorCubreTodosLosRepositoriosDelProyecto(t *testing.T) {
+	master := t.TempDir()
+	web := filepath.Join(master, "repo-web")
+	api := filepath.Join(master, "repo-api")
+	for _, dir := range []string{web, api, filepath.Join(master, "repo-specs")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.WriteFile(filepath.Join(web, "package.json"), []byte(`{"dependencies":{"react":"^18.2.0"}}`), 0o644)
+	_ = os.WriteFile(filepath.Join(api, "go.mod"), []byte("module sample.com/api\n\ngo 1.25\n"), 0o644)
+	cfg := "workspace:\n  name: ejemplo\n  topology: multirepo\n  specs_repository: repo-specs\n" +
+		"roles:\n" +
+		"  web:\n    name: web\n    repositories:\n      - path: repo-web\n" +
+		"  api:\n    name: api\n    repositories:\n      - path: repo-api\n" +
+		"  compartido:\n    name: compartido\n    repositories:\n      - path: ./repo-api\n"
+	if err := os.WriteFile(filepath.Join(master, "axiom.yaml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	detected, err := NewDetector(SKILLS_MAP).Detect(master, "")
+	if err != nil {
+		t.Fatalf("Detect() retornó error: %v", err)
+	}
+
+	paths := map[string]string{} // tecnología -> repositorio
+	for _, d := range detected {
+		if prev, dup := paths[d.Tech.ID]; dup {
+			t.Errorf("la tecnología %s se detectó más de una vez (%s y %s role %s)", d.Tech.ID, prev, d.Path, d.Role)
+		}
+		paths[d.Tech.ID] = d.Path
+	}
+	if got := paths["react"]; got != web {
+		t.Errorf("react detectado en %q, se esperaba %q", got, web)
+	}
+	if got := paths["go"]; got != api {
+		t.Errorf("go detectado en %q, se esperaba %q", got, api)
+	}
+	for _, d := range detected {
+		if d.Tech.ID == "go" && d.Role != "api" {
+			t.Errorf("el repositorio compartido debe atribuirse al primer rol por orden alfabético (api), no a %q", d.Role)
+		}
+	}
+}
