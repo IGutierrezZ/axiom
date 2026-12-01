@@ -1,0 +1,149 @@
+# ODD: Reintegrar Kiro (IDE y CLI) como un solo agente (kiro)
+
+> **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/kiro.md`. Espejo Engram: `odd/kiro/tasks`.
+> Rama: `feat/kiro` · worktree `C:\repos\axiom-wt\kiro\axiom`, desde `origin/main` `646690580`.
+
+## Objetivo
+
+Que Axiom vuelva a dar soporte a Kiro, ahora como **un solo agente `kiro`** que cubre Kiro IDE (1.0+) y Kiro CLI (V3+). Tiene que funcionar en ámbito global y en ámbito workspace, con instalación, sincronización, desinstalación, doctor y documentación.
+
+## Problema y porqué
+
+C-08-d (`odd/tasks/retirar-agentes.md`, PR #310, 2026-11-25) retiró Kiro IDE (`kiro-ide`) porque no se usaba. La empresa va a adoptar Kiro, así que tiene que volver a ser un agente disponible.
+
+## Decisiones
+
+- **Un solo agente `kiro` (usuario, 2026-12-01).** Según la documentación oficial (kiro.dev, nov. 2026), Kiro IDE y Kiro CLI leen las mismas rutas de `~/.kiro/` y de `<proyecto>/.kiro/`, y con los mismos formatos:
+  - `steering/`;
+  - `agents/*.md|*.json`;
+  - `settings/mcp.json`;
+  - `skills/<nombre>/SKILL.md`;
+  - `hooks/*.json` (`version: v1`).
+
+  Dos agentes escribirían dos veces los mismos ficheros, y desinstalar uno borraría lo del otro. Lo que solo tiene el CLI (`.kiro/prompts/`, `.agents/skills/` desde 3.7.1, hooks globales en `~/.kiro/hooks/`) es un detalle dentro de este agente.
+- **Identificador nuevo `kiro`.** Un `state.json` con el antiguo `kiro-ide` sigue ignorándose con un aviso (lector tolerante de C-08-d). No se migra.
+- **Reescribir sobre HEAD, sin `git revert` ni `git checkout` del commit `53115740f`.**
+  - Revertirlo traería maquinaria que no queremos: selector de modelos, `KiroModelAssignments`, `StrategySteeringFile`, `SkillRegistryHookPath`, `{{AXIOM_SKILLS_DIR_WIN}}` y los marcadores `GENTLE_AI_*`.
+  - Toca unos 40 ficheros compartidos que han cambiado mucho desde entonces.
+  - Kiro ha cambiado sus formatos: los agentes en `.md` con `permissions` sustituyen a `allowedTools`/`toolsSettings`, y los hooks son JSON `v1`.
+  - Patrón: **Cursor** (mismas capacidades: `FileSubAgents`, `Skills`, `SystemPrompt` y `MCP`).
+  - Lista de sitios a tocar: el alta de Copilot CLI (`a29b473b2`) y la de Trae (`b03c86873`).
+  - Del commit viejo solo se consultan datos propios de Kiro: rutas y particularidades de Windows.
+- **Solo cosas de Kiro.** No se arrastra ningún cambio ajeno. Una pieza compartida que el commit viejo creó solo para Kiro se resuelve con el mecanismo genérico actual o se crea nueva y mínima.
+- **Sin selector ni alias de modelos.** Los subagentes no fijan `model` y usan el modelo activo de Kiro. Tampoco se añade estado por agente.
+- **Versiones mínimas: Kiro IDE 1.0 y Kiro CLI V3.** Sin campos legados (`allowedTools`, `toolsSettings`, `toolAliases`, `keyboardShortcut`). Los perfiles viejos de la persona los migra `/upgrade-agent` de Kiro, no Axiom.
+- **Hooks portables.** Solo eventos comunes a IDE y CLI: Prompt Submit, Session Start, Agent Stop, Pre/Post Tool Use, File * y Compaction.
+
+## Fuentes (kiro.dev, consultadas el 2026-12-01)
+
+- Steering: https://kiro.dev/docs/steering/
+- Agentes: https://kiro.dev/docs/custom-agents/ y https://kiro.dev/docs/custom-agents/configuration-reference/
+- MCP: https://kiro.dev/docs/mcp/configuration/
+- Skills: https://kiro.dev/docs/skills/
+- Hooks: https://kiro.dev/docs/hooks/ y https://kiro.dev/docs/hooks/types/
+- Instalación: https://kiro.dev/docs/getting-started/installation/
+
+Huecos de evidencia que hay que cerrar antes de la tarea que los usa:
+- ruta del binario de Kiro IDE en cada sistema operativo y cómo se instala Kiro CLI en Windows (T1, T7);
+- mecánica de la herramienta `subagent` (T3);
+- si el IDE lee `.kiro/prompts/` (T7).
+
+## Alcance autorizado
+
+- **Registro:**
+  - `internal/model` (`AgentID`, `IsKnownAgentID`);
+  - `internal/catalog`;
+  - `internal/agents/factory.go`;
+  - `internal/agents/capabilitymanifest`;
+  - el paquete nuevo `internal/agents/kiro`;
+  - `cli/validate.go`, `cli/doctor.go`, `cli/workspace_agents.go`;
+  - `system/config_scan.go`;
+  - `semantic/detector.go`;
+  - `dashboard`.
+- **Componentes:**
+  - `sdd` (orquestador, subagentes, skills, hook de skill-registry);
+  - `persona`, `permissions`, `engram`, `mcp`;
+  - `communitytool` (CodeGraph);
+  - `uninstall`;
+  - `skillregistry` y `PROJECT_MARKERS` de los plugins `skill-registry.ts`;
+  - `installcmd` (solo `kiro-cli`).
+- **Assets:** `internal/assets/kiro/**` nuevos.
+- **Pruebas y goldens:** goldens de Kiro nuevos y pruebas que fijan el número de agentes.
+- **Documentación y especificación:** docs (`docs/kiro.md`, `docs/agents.md`, `README.md` y las que enumeran agentes) y las specs vivas que enumeran agentes o plantillas.
+
+Fuera de alcance:
+- los demás agentes y cualquier refactor de código compartido que Kiro no necesite;
+- el selector de modelos;
+- el soporte de Kiro CLI 1.x/2.x;
+- *powers* de Kiro;
+- migrar `kiro-ide` en el estado.
+
+## Modo TDD
+
+Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no ha elegido otra cosa. Comprobaciones: `go vet` y `go test` de los paquetes tocados, con `-run` cuando el paquete es grande (`cli`). Nada de baterías completas en local ni de binarios sueltos de `axiom`. La batería completa la ejecuta la CI de la PR.
+
+## Entrega
+
+`single-pr`: una PR con un commit por tarea. Previsión: unas 2.500–3.500 líneas, con pruebas y goldens.
+
+## Tareas
+
+- [ ] T1 · **Registro y adaptador `kiro`.**
+  - `AgentKiro` en `model`, catálogo, factoría y manifiesto de capacidades (como Cursor).
+  - Adaptador nuevo con:
+    - rutas de `~/.kiro` (instrucciones, agentes, skills, `settings/mcp.json`, hooks);
+    - detección por `~/.kiro`, por el binario `kiro-cli` o por el IDE;
+    - `validate`, `config_scan`, `doctor` (binario `kiro-cli`) y `semantic`.
+  - Pruebas del adaptador y recuentos de agentes.
+- [ ] T2 · **Instrucciones y orquestador.**
+  - `internal/assets/kiro/sdd-orchestrator.md` con los marcadores `{{AXIOM_SDD_SECTION:…}}` actuales.
+  - Personas.
+  - Entrega del prompt: global en `~/.kiro/steering/axiom.md` con `inclusion: always`, reutilizando el *front matter* de steering si sigue sirviendo o con un caso mínimo nuevo. En workspace, decidir entre `AGENTS.md` (Kiro lo lee siempre) y `.kiro/steering/axiom.md`, sin duplicar instrucciones.
+  - Goldens.
+- [ ] T3 · **Subagentes y skills.**
+  - `.kiro/agents/sdd-*.md` y `jd-*.md` con `permissions`: los jueces de Judgment Day, de solo lectura.
+  - `tools` con `@engram` y `@codegraph` donde corresponda.
+  - Sin `model`.
+  - Skills en `.kiro/skills/`.
+  - Goldens.
+- [ ] T4 · **MCP y permisos.** Engram, Context7 y CodeGraph en `settings/mcp.json`, con la tabla de compatibilidad de CodeGraph y los permisos del agente.
+- [ ] T5 · **Hooks.**
+  - Hook de skill-registry en `.kiro/hooks/axiom-skill-registry.json` (`version: v1`, evento portable) por el mecanismo genérico de hooks por fichero, si encaja.
+  - Tiene que ser inerte fuera de proyectos Axiom (`odd/tasks/huella-usuario-workspace.md`).
+  - Valorar en la misma tarea la guarda de rama (`axiom branch guard`) con Pre Tool Use.
+- [ ] T6 · **Workspace y desinstalación.**
+  - Modo workspace: todo bajo `<proyecto>/.kiro/`, sin tocar `~/.kiro`, con pruebas como las de Cursor.
+  - Copia de seguridad y verificación.
+  - Desinstalación global y de workspace.
+  - Directorios de `skillregistry` y `PROJECT_MARKERS`.
+  - Dashboard.
+- [ ] T7 · **Lo propio de Kiro CLI.**
+  - `installcmd` de `kiro-cli` (macOS, Linux y Windows si hay instalador documentado).
+  - Decidir si los comandos de Axiom van en `.kiro/prompts/`.
+  - Interacción con `.agents/skills/` compartido, sin duplicar skills.
+- [ ] T8 · **Docs, specs vivas y criterio.**
+  - `docs/kiro.md` nuevo y las docs que enumeran agentes.
+  - `## Spec viva` con las enumeraciones de agentes y plantillas.
+  - `axiom archive integrate --odd kiro`.
+
+Ruta de todas las tareas: inline. Cada tarea es una unidad pequeña sobre el patrón de Cursor; no hay unidades independientes de varios minutos con superficies disjuntas que justifiquen escritores en paralelo.
+
+## Criterio de terminado
+
+- `axiom install|sync --agent kiro` en los dos ámbitos deja en `~/.kiro` o en `<proyecto>/.kiro` lo que esperan Kiro IDE 1.0 y Kiro CLI V3. Lo cubren pruebas con el HOME aislado.
+- En ámbito workspace no se escribe nada en `~/.kiro`.
+- `axiom uninstall` retira lo que Axiom escribió, en los dos ámbitos.
+- Ningún cambio fuera de lo que necesita Kiro. Los goldens de los demás agentes no cambian.
+- `go vet ./...` limpio y `go test` de los paquetes tocados en verde.
+
+## Spec viva
+
+Pendiente (T8).
+
+## Progreso
+
+Sin tareas cerradas.
+
+## Siguiente paso
+
+T1 · Registro y adaptador `kiro`.
