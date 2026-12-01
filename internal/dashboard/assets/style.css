@@ -987,6 +987,7 @@ h5.md-h, h6.md-h { font-size: 13px; }
 .eco-doctor td:nth-child(2) { white-space: nowrap; }
 .eco-doctor-section { margin: 0; padding: 14px 20px 8px; font-size: 13px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .eco-details { color: var(--text-2); }
+.eco-doctor-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
 /* Ecosistema por pestañas: la franja de salud queda fija y cada panel es una pestaña (#/ecosistema/<pestaña>). */
 .eco-tabs { margin-bottom: -4px; }

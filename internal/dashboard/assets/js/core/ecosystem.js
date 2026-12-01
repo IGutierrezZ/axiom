@@ -212,7 +212,8 @@ export function restartButtonView(info) {
 
 export const OPERATION_LABEL = {
   sync: 'sync', upgrade: 'upgrade → sync', backup: 'respaldo', restore: 'restauración', install: 'install',
-  pin: 'fijar respaldo', unpin: 'soltar respaldo'
+  pin: 'fijar respaldo', unpin: 'soltar respaldo',
+  'skill-check': 'axiom skill check', 'skill-index-refresh': 'axiom skill index refresh'
 };
 
 // failureParts separa el resultado de una acción fallida en la causa (su primera línea no
