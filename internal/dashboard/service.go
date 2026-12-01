@@ -1716,7 +1716,7 @@ func (s *Service) specsRepoDir() (root, specsDir string) {
 
 // GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones
 // (ODD-5.4). No toca la red: compara con la referencia remota tal como quedó en el último fetch y
-// dice cuándo fue (last_fetch). El fetch lo hace FetchSpecsRemote, bajo demanda.
+// dice cuándo fue (last_fetch). El fetch lo hace FetchRepos, bajo demanda.
 func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, error) {
 	root, specsDir := s.specsRepoDir()
 
@@ -1777,38 +1777,6 @@ func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, 
 	}
 
 	return result, nil
-}
-
-// PullSpecsRepository ejecuta git pull --ff-only sobre el repositorio de especificaciones (ODD-5.4).
-func (s *Service) PullSpecsRepository(ctx context.Context) (*SpecsPullResultDTO, error) {
-	root := s.getRootPath()
-	specsDir := root
-	if cfg, err := workspace.LoadConfig(filepath.Join(root, "axiom.yaml")); err == nil && cfg.Workspace.SpecsRepository != "" {
-		if filepath.IsAbs(cfg.Workspace.SpecsRepository) {
-			specsDir = cfg.Workspace.SpecsRepository
-		} else {
-			specsDir = filepath.Join(root, cfg.Workspace.SpecsRepository)
-		}
-	}
-
-	cmd := exec.CommandContext(ctx, "git", "pull", "--ff-only")
-	cmd.Dir = specsDir
-	out, err := cmd.CombinedOutput()
-	outputStr := strings.TrimSpace(string(out))
-
-	if err != nil {
-		return &SpecsPullResultDTO{
-			Success: false,
-			Message: fmt.Sprintf("Error actualizando especificaciones: %v", err),
-			Output:  outputStr,
-		}, err
-	}
-
-	return &SpecsPullResultDTO{
-		Success: true,
-		Message: "Repositorio de especificaciones sincronizado exitosamente con el remoto.",
-		Output:  outputStr,
-	}, nil
 }
 
 // ErrExplainerNotFound indica que el cambio o su HTML explicativo no existen (o no es un fichero regular).

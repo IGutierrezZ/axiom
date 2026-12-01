@@ -148,8 +148,7 @@ export async function checkRemote({ force = false } = {}) {
   const btn = $('#btn-specs-check');
   if (btn) btn.disabled = true;
   try {
-    const res = await api('/api/workspace/specs/fetch', { method: 'POST', body: { force } });
-    remoteFetchError = (res && res.fetch_error) || '';
+const res = await api('/api/workspace/repos/fetch', { method: 'POST', body: { force } });    remoteFetchError = ((res && res.repos) || []).map((repo) => repo.fetch_error).find(Boolean) || '';
   } catch (err) {
     remoteFetchError = err.message || 'error';
   } finally {
@@ -185,7 +184,7 @@ let reloadWorkspaceFn = async () => {};
 export async function pullSpecs(btn) {
   const restore = setBusy(btn, 'Sincronizando…');
   try {
-    await api('/api/workspace/specs/pull', { method: 'POST' });
+const repos = await api('/api/workspace/repos/sync-status');    const specs = ((repos && repos.repos) || []).find((repo) => repo.kind === 'specs');    if (!specs) throw new Error('No se encontró el repositorio de especificaciones');    await api('/api/workspace/repos/pull', { method: 'POST', body: { id: specs.id } });
     toast('Repositorio de especificaciones sincronizado con éxito.', 'ok');
     await checkSpecsSync();
     await reloadWorkspaceFn();

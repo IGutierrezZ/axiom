@@ -35,7 +35,7 @@ Que el widget de la barra lateral del panel (`axiom ui`) se lea bien y cubra tod
 ## Tareas
 
 - [x] T1 · Maqueta del widget: texto en su propia línea y controles en una fila debajo (`.sync-box-stack`, `.sync-actions`), con `white-space: nowrap`. **Ruta:** inline.
-- [ ] T2 · Backend: lista de repositorios del proyecto, estado por repositorio, fetch paralelo acotado, pull seguro y endpoints `repos/*`; retirada de los de `specs/fetch` y `specs/pull`. **Ruta:** inline.
+- [x] T2 · Backend: lista de repositorios del proyecto, estado por repositorio, fetch paralelo acotado, pull seguro y endpoints `repos/*`; retirada de los de `specs/fetch` y `specs/pull`. **Ruta:** inline.
 - [ ] T3 · Frontend: una fila por repositorio con Pull solo si `can_pull`, «Comprobar ahora»/Auto globales; Inicio reutiliza el pull; pruebas de assets. **Ruta:** inline.
 
 ## Spec viva
@@ -44,8 +44,9 @@ Pendiente: se redacta al cerrar T3 (modifica RF-WEB-49 de `local-web-dashboard`)
 
 ## Progreso y evidencia
 
-- T1: pendiente de commit.
+- T1: commit `f43b10ef5`. `go test ./internal/dashboard -run TestRemoteCheck|HomeAssets|Assets` correcto.
+- T2: `workspace.ProjectRepositories` (doctor lo reutiliza), `internal/dashboard/repos_sync.go` (estado, fetch paralelo con sello y singleflight por git common dir, pull `--ff-only` con cerrojo y política releída), rutas `repos/*`; retiradas `specs/fetch` y `specs/pull`. Pruebas con remoto bare real: pull limpio, sucio, divergido, sin upstream, id desconocido (404), sin duplicados. `shell.js` mínimo adaptado a las rutas nuevas hasta T3.
 
 ## Siguiente paso
 
-Hacer commit de T1 y empezar T2.
+T3: frontend (una fila por repositorio, Pull solo con can_pull) y spec viva.

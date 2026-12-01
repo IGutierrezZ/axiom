@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
@@ -91,16 +90,6 @@ func checkWorkspaceTopology(loc workspace.Location) doctor.Result {
 	return doctor.Result{Status: doctor.StatusPass, Detail: detail}
 }
 
-// repoPath resuelve la ruta de un repositorio declarado: las relativas parten de la
-// carpeta maestra, como en workspace.Validate.
-func repoPath(master, declared string) string {
-	clean := filepath.Clean(strings.TrimSpace(declared))
-	if filepath.IsAbs(clean) {
-		return clean
-	}
-	return filepath.Join(master, clean)
-}
-
 func isGitCheckout(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, ".git"))
 	return err == nil
@@ -114,29 +103,22 @@ func isDoctorDir(path string) bool {
 // checkRoleRepos: un repositorio de rol que falta es un fallo; uno que existe pero no
 // es git, un aviso. No se mira la rama: sin un cambio activo no hay rama esperada.
 func checkRoleRepos(loc workspace.Location) doctor.Result {
-	type entry struct{ role, declared, path string }
-	var repos []entry
-	for role, cfg := range loc.Config.Roles {
-		for _, repo := range cfg.Repositories {
-			repos = append(repos, entry{role, repo.Path, repoPath(loc.Master, repo.Path)})
+	var repos []workspace.ProjectRepo
+	for _, repo := range workspace.ProjectRepositories(loc) {
+		if repo.Kind == workspace.RepoKindRole {
+			repos = append(repos, repo)
 		}
 	}
 	if len(repos) == 0 {
 		return doctor.Result{Status: doctor.StatusPass, Detail: "no role repositories declared"}
 	}
-	sort.Slice(repos, func(i, j int) bool {
-		if repos[i].role != repos[j].role {
-			return repos[i].role < repos[j].role
-		}
-		return repos[i].declared < repos[j].declared
-	})
 	var missing, notGit []string
 	for _, r := range repos {
-		label := fmt.Sprintf("%s (role %s)", r.declared, r.role)
+		label := fmt.Sprintf("%s (role %s)", r.Declared, r.Role)
 		switch {
-		case !isDoctorDir(r.path):
+		case !isDoctorDir(r.Dir):
 			missing = append(missing, label)
-		case !isGitCheckout(r.path):
+		case !isGitCheckout(r.Dir):
 			notGit = append(notGit, label)
 		}
 	}
@@ -162,7 +144,7 @@ func checkSpecsRepo(loc workspace.Location) doctor.Result {
 	declared := strings.TrimSpace(cfg.Workspace.SpecsRepository)
 	target := loc.Master
 	if declared != "" && declared != "." {
-		target = repoPath(loc.Master, declared)
+		target = workspace.ResolveRepoPath(loc.Master, declared)
 	}
 	if !isDoctorDir(target) {
 		return doctor.Result{Status: doctor.StatusFail, Detail: "specs repository " + target + " does not exist",

@@ -720,17 +720,6 @@ type SpecsSyncStatusDTO struct {
 	LastChecked string `json:"last_checked"`
 	// LastFetch es el instante (RFC 3339) del último fetch correcto; vacío si nunca se comprobó.
 	LastFetch string `json:"last_fetch,omitempty"`
-	// Fetched indica que esta respuesta ha ejecutado un fetch (solo en POST).
-	Fetched bool `json:"fetched,omitempty"`
-	// FetchError explica por qué no se pudo comprobar el remoto (solo en POST).
-	FetchError string `json:"fetch_error,omitempty"`
-}
-
-// SpecsPullResultDTO describe el resultado de ejecutar pull sobre el repositorio de specs.
-type SpecsPullResultDTO struct {
-	Success bool   `json:"success"`
-	Message string `json:"message"`
-	Output  string `json:"output,omitempty"`
 }
 
 // ProjectAgentDTO es un agente del catálogo visto desde el proyecto activo
@@ -1051,4 +1040,46 @@ type ResolveStaleResponse struct {
 	Action  string `json:"action"`
 	Change  string `json:"change"`
 	Message string `json:"message"`
+}
+
+// RepoSyncDTO es el estado de sincronización Git de un repositorio del proyecto (el de specs o uno
+// de rol). El identificador lo genera el servidor; el cliente nunca envía rutas.
+type RepoSyncDTO struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Kind        string `json:"kind"` // specs o role
+	Path        string `json:"path"`
+	IsGitRepo   bool   `json:"is_git_repo"`
+	Branch      string `json:"branch"`
+	Remote      string `json:"remote"`
+	HasUpstream bool   `json:"has_upstream"`
+	Ahead       int    `json:"ahead"`
+	Behind      int    `json:"behind"`
+	Dirty       bool   `json:"dirty"`
+	Diverged    bool   `json:"diverged"`
+	Detached    bool   `json:"detached"`
+	// LastFetch es el instante (RFC 3339) del último fetch correcto; vacío si nunca se comprobó.
+	LastFetch string `json:"last_fetch,omitempty"`
+	// CanPull es cierto solo con cambios entrantes que se pueden aplicar como avance rápido limpio.
+	CanPull bool `json:"can_pull"`
+	// BlockedReason explica en castellano por qué no se compara o no se puede actualizar.
+	BlockedReason string `json:"blocked_reason,omitempty"`
+	// FetchError explica por qué no se pudo comprobar el remoto (solo en POST de fetch).
+	FetchError string `json:"fetch_error,omitempty"`
+}
+
+// ReposSyncStatusDTO agrupa el estado de todos los repositorios del proyecto.
+type ReposSyncStatusDTO struct {
+	Repos       []RepoSyncDTO `json:"repos"`
+	LastChecked string        `json:"last_checked"`
+	// Fetched indica que esta respuesta ha ejecutado algún fetch (solo en POST de fetch).
+	Fetched bool `json:"fetched,omitempty"`
+}
+
+// RepoPullResultDTO describe el resultado de hacer pull de un repositorio.
+type RepoPullResultDTO struct {
+	Success bool         `json:"success"`
+	Message string       `json:"message"`
+	Output  string       `json:"output,omitempty"`
+	Repo    *RepoSyncDTO `json:"repo,omitempty"`
 }

@@ -627,7 +627,7 @@ func TestRemoteCheckWiring(t *testing.T) {
 	}
 	shell := readAsset(t, "js/shell.js")
 	for _, marker := range []string{
-		"/api/workspace/specs/fetch", "visibilitychange", "addEventListener('focus'", "document.hidden",
+		"/api/workspace/repos/fetch", "visibilitychange", "addEventListener('focus'", "document.hidden",
 		"{ force: true }", "btn-specs-check", "isAutoCheckEnabled",
 	} {
 		if !strings.Contains(shell, marker) {
