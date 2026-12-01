@@ -106,7 +106,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y el usuario no 
   - Sin `model`.
   - Skills en `.kiro/skills/`.
   - Goldens.
-- [ ] T4 · **MCP y permisos.** Engram, Context7 y CodeGraph en `settings/mcp.json`, con la tabla de compatibilidad de CodeGraph y los permisos del agente.
+- [x] T4 · **MCP y permisos.** Engram, Context7 y CodeGraph en `settings/mcp.json`, con la tabla de compatibilidad de CodeGraph y los permisos del agente.
 - [ ] T5 · **Hooks.**
   - Hook de skill-registry en `.kiro/hooks/axiom-skill-registry.json` (`version: v1`, evento portable) por el mecanismo genérico de hooks por fichero, si encaja.
   - Tiene que ser inerte fuera de proyectos Axiom (`odd/tasks/huella-usuario-workspace.md`).
@@ -210,6 +210,25 @@ Pendiente (T8).
   - La prueba del adaptador cubre `SubAgentsDir`.
 - **Evidencia:** `gofmt` limpio, `go vet` limpio, y `go test` ok en `agents/...`, `assets`, `components` (goldens), `components/sdd`, `components/uninstall`, `components/persona` y `skillregistry`.
 
+- Commit: `dbb08a186`.
+
+### T4 · MCP y permisos
+
+- **Engram y Context7.** Usan la vía genérica de `StrategyMCPConfigFile`, sin código nuevo: se fusionan en `mcpServers` de `<raíz>/.kiro/settings/mcp.json` sin tocar los servidores de la persona.
+  - Engram guarda la ruta absoluta del binario (Kiro no está en `isStandardAgent`): Kiro IDE es una aplicación gráfica que puede no ver el PATH, como VS Code.
+  - Sin `engram setup`: `SetupAgentSlug` devuelve `false` por defecto.
+- **CodeGraph nativo.** CodeGraph 1.6.7 tiene el destino `kiro`, comprobado leyendo `installer/targets/kiro.js` del paquete instalado; no se ejecutó `codegraph install`, que las instrucciones del usuario prohíben, ni con `--print-config`.
+  - Escribe `mcpServers.codegraph` en `~/.kiro/settings/mcp.json` (global) o `<cwd>/.kiro/settings/mcp.json` (local), la misma ruta que `MCPConfigPath`. Además retira un `steering/codegraph.md` heredado.
+  - Kiro pasa de `excludedCompatibility` a `nativeCompatibility(kiro, "kiro")`.
+- **Permiso de CodeGraph en los subagentes.** Con CodeGraph activo, cada agente de `.kiro/agents` recibe `"@codegraph"` al final de su lista JSON de `tools` (`kiroCodeGraphToolGrant`). `injectCodeGraphToolGrantIntoPrompt` ya admitía listas JSON: solo faltaba el caso de Kiro.
+- **Permisos.** `permissions` no escribe nada para Kiro: no tiene un `settings.json` de permisos. Cada agente lleva los suyos (T3) y Axiom no impone autoaprobación al agente por defecto. Se deja el caso explícito con su motivo.
+- **Pruebas:**
+  - `components/kiro_mcp_test.go`, en global: Engram y Context7 en el `mcp.json` compartido, conservando un servidor propio, e idempotente.
+  - En workspace: todo en `<proyecto>/.kiro/settings/mcp.json`, sin crear `~/.kiro`.
+  - `sdd/prompts_test.go`: `@codegraph` una vez por agente e idempotente; sin CodeGraph no se toca nada; una lista vacía de Kiro se respeta.
+  - La matriz de protocolo de Engram suma Kiro (10 → 11).
+- **Evidencia:** `gofmt` limpio, `go vet ./internal/components/...` limpio, y `go test` ok en `components` (goldens), `sdd`, `engram`, `mcp`, `permissions`, `communitytool` y `uninstall`.
+
 ## Siguiente paso
 
-T4 · MCP y permisos.
+T5 · Hooks.

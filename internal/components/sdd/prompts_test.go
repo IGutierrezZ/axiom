@@ -602,6 +602,41 @@ func TestInjectNativeSDDSubagentsIncludeCodeGraphGuidanceWhenEnabled(t *testing.
 	}
 }
 
+// Con CodeGraph activo, cada agente de Kiro recibe @codegraph en su lista JSON de
+// tools, una sola vez y de forma idempotente; sin CodeGraph no se toca nada.
+func TestInjectKiroSubagentsGetTheCodeGraphServerGrant(t *testing.T) {
+	home := t.TempDir()
+	adapter := mustAdapter(t, model.AgentKiro)
+	guidance := communitytool.CodeGraphGuidanceMarkdown()
+
+	if _, err := Inject(home, adapter, model.SDDModeSingle, InjectOptions{CodeGraphGuidanceMarkdown: guidance}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(adapter.SubAgentsDir(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		text, err := os.ReadFile(filepath.Join(adapter.SubAgentsDir(home), entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools := nativeToolsLineForCodeGraphTest(t, string(text))
+		if !strings.HasSuffix(tools, `, "@codegraph"]`) || strings.Count(string(text), `"@codegraph"`) != 1 {
+			t.Errorf("%s: tools = %q, quiero @codegraph una vez al final de la lista", entry.Name(), tools)
+		}
+	}
+	second, err := Inject(home, adapter, model.SDDModeSingle, InjectOptions{CodeGraphGuidanceMarkdown: guidance})
+	if err != nil || second.Changed {
+		t.Fatalf("segunda inyección = %+v, %v; quiero sin cambios", second, err)
+	}
+
+	prompt := "---\ntools: [\"read\"]\n---\nBody\n"
+	if got := injectCodeGraphToolGrantIntoPrompt(prompt, model.AgentKiro, ""); got != prompt {
+		t.Fatalf("sin CodeGraph el prompt de Kiro cambió: %q", got)
+	}
+}
+
 func TestInjectCodeGraphToolGrantPreservesEmptyToolsContract(t *testing.T) {
 	guidance := communitytool.CodeGraphGuidanceMarkdown()
 	for _, tc := range []struct {
@@ -611,6 +646,7 @@ func TestInjectCodeGraphToolGrantPreservesEmptyToolsContract(t *testing.T) {
 	}{
 		{name: "claude empty flow sequence", agentID: model.AgentClaudeCode, prompt: "---\ntools: []\n---\nBody\n"},
 		{name: "claude empty value", agentID: model.AgentClaudeCode, prompt: "---\ntools:\n---\nBody\n"},
+		{name: "kiro empty flow sequence", agentID: model.AgentKiro, prompt: "---\ntools: []\n---\nBody\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := injectCodeGraphToolGrantIntoPrompt(tc.prompt, tc.agentID, guidance); got != tc.prompt {
