@@ -81,6 +81,7 @@ type GovernanceConfig struct {
 // cuando el bloque es inválido (el motivo queda en Declarations.RepositoriesErr).
 type WorkspaceConfig struct {
 	Workspace        WorkspaceSection        `yaml:"workspace"`
+	Axiom            AxiomSection            `yaml:"axiom,omitempty"`
 	Roles            map[string]RoleConfig   `yaml:"roles"`
 	Governance       GovernanceConfig        `yaml:"governance,omitempty"`
 	TechnicalContext *TechnicalContextConfig `yaml:"-"`
