@@ -241,7 +241,8 @@ func TestResolveSkipsWorktreesWithoutTheChangeFolder(t *testing.T) {
 }
 
 // RF-CLI-07, escenario «Un worktree desaparecido se omite con aviso»: el status se devuelve sin ese
-// cambio y con un aviso que nombra la ruta ausente y la continuación.
+// cambio y con un aviso que nombra la ruta ausente y la continuación. La rama `feat/x` no existe, así
+// que la continuación es `done`, que limpia el registro; `ensure` la recrearía.
 func TestResolveOmitsAMissingWorktreeWithANote(t *testing.T) {
 	t.Parallel()
 	main := mainCheckout(t)
@@ -253,7 +254,7 @@ func TestResolveOmitsAMissingWorktreeWithANote(t *testing.T) {
 
 	wantResolvedIn(t, status, main, "y")
 	notes := notesAbout(status, missing)
-	if len(notes) != 1 || !strings.HasPrefix(notes[0], "note(registered_worktrees): ") || !strings.Contains(notes[0], "axiom branch ensure --change x") {
+	if len(notes) != 1 || !strings.HasPrefix(notes[0], "note(registered_worktrees): ") || !strings.Contains(notes[0], "axiom branch done --change x") {
 		t.Errorf("notes = %q, se esperaba un aviso `note(registered_worktrees)` que nombre %s y la continuación", status.Notes, missing)
 	}
 	if status.ApplyState == ApplyBlocked && len(status.BlockedReasons) != 0 && containsReason(status.BlockedReasons, missing) {

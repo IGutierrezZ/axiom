@@ -46,6 +46,8 @@ Que la pantalla de incrementos del panel sea usable con cientos de cambios archi
   - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow|Canary"` ok; `node --check` ok. No se probó en un navegador.
 - [x] T5 · Spec viva, documentación y cierre. Ruta: inline.
   - `axiom archive integrate --odd panel-incrementos`: `prov:WEB:1` → `RF-WEB-54` en `local-web-dashboard` y `openspec/INDEX.md`. No hay documentación en `docs/` que describa el tablero ni el aviso.
+- [x] T6 · Corrección de la CI de la PR #400: `TestResolveOmitsAMissingWorktreeWithANote` (`internal/sddstatus`) esperaba la continuación `ensure` con una rama que no existe; ahora espera `done`. RF-CLI-07 no fija el comando. Ruta: inline.
+  - `go test ./internal/sddstatus/ -count=1` ok.
 
 ## Spec viva
 
@@ -93,7 +95,7 @@ El servidor DEBE responder a `GET /api/branch/stale` con las entradas del regist
 
 ## Siguiente paso
 
-Cerrar: pre-pr-check y entrega (la PR es del usuario).
+PR #400 abierta; fusionar cuando pasen los checks obligatorios y ejecutar `done`.
 
 ## Identificadores asignados
 
