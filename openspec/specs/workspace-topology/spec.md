@@ -1206,3 +1206,30 @@ Una plantilla inválida DEBE reportarse como error de configuración (`config_in
 - **ENTONCES** la salida incluye una advertencia que nombra `roles.fullstack.branch_template` y explica que no tiene efecto en esta topología
 - **Y** el estado sigue siendo `COMPLIANT` y el código de salida es `0`
 
+### Requirement: Versión mínima de Axiom del proyecto (RF-TOP-25)
+
+`axiom.yaml` PUEDE declarar `axiom.min_version` con una versión `X.Y.Z` (con `v` inicial opcional); cualquier otro valor DEBE ser un error de configuración. Cuando el binario es más antiguo que esa versión, las órdenes que escriben DEBEN fallar antes de escribir con un mensaje que nombre la versión exigida, la del binario y `axiom upgrade`, y el panel DEBE rechazar sus escrituras y mostrar el aviso con la opción de actualizar. `version`, `help`, `upgrade`, `update`, `doctor`, las órdenes de solo lectura y las lecturas del panel DEBEN seguir funcionando. Un binario `dev` NO DEBE bloquearse. `axiom sync` NO DEBE escribir la clave.
+
+#### Scenario: Binario más antiguo que la mínima
+- **DADO** un `axiom.yaml` con `axiom.min_version: "3.12.0"`
+- **Y** un binario `v3.11.0`
+- **CUANDO** se ejecuta una orden que escribe, como `axiom sdd gate record`
+- **ENTONCES** la orden termina con error sin escribir
+- **Y** el mensaje dice «este proyecto exige Axiom ≥ 3.12.0; tienes v3.11.0; ejecuta `axiom upgrade`»
+
+#### Scenario: Órdenes exentas con un binario antiguo
+- **DADO** el mismo proyecto y el mismo binario
+- **CUANDO** se ejecuta `axiom version`, `axiom doctor` o `axiom sdd status`
+- **ENTONCES** la orden se ejecuta con normalidad
+
+#### Scenario: Valor que no es una versión
+- **DADO** un `axiom.yaml` con `axiom.min_version: "pronto"`
+- **CUANDO** se carga la configuración
+- **ENTONCES** la carga falla con un error que nombra `axiom.min_version`
+
+#### Scenario: Panel con un binario antiguo
+- **DADO** el panel abierto sobre ese proyecto con un binario más antiguo
+- **CUANDO** se consulta la versión
+- **ENTONCES** el aviso muestra la versión exigida y ofrece «Actualizar»
+- **Y** una petición que escribe se rechaza con `409` y `axiom_too_old`
+

@@ -36,7 +36,7 @@ func TestUpdateBannerOnlyShowsForAvailableUpdate(t *testing.T) {
 		// Solo se muestra con update_available o restart_required; al día, dev_build y
 		// check_failed lo ocultan.
 		"info.status === 'update_available' && info.update_available",
-		"if (!restartOnly && !updatable)",
+		"if (!belowMin && !restartOnly && !updatable)",
 		"banner.hidden = true",
 		"/api/system/version",
 		"/api/system/version?refresh=1",

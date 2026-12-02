@@ -154,7 +154,7 @@ func detectSingleDep(ctx context.Context, dep Dependency) Dependency {
 
 	// Check minimum version if specified.
 	if dep.MinVersion != "" && dep.Version != "" {
-		if !versionAtLeast(dep.Version, dep.MinVersion) {
+		if !VersionAtLeast(dep.Version, dep.MinVersion) {
 			dep.Installed = false
 		}
 	}
@@ -186,8 +186,10 @@ func parseVersion(name, output string) string {
 	return ""
 }
 
-// versionAtLeast returns true if version >= minVersion (semver comparison).
-func versionAtLeast(version, minVersion string) bool {
+// VersionAtLeast returns true if version >= minVersion, comparing the X.Y.Z numbers.
+// También la usan la versión mínima de `axiom.yaml` (`axiom.min_version`) y el
+// panel: una `v` inicial y un sufijo de prerrelease o de compilación se ignoran.
+func VersionAtLeast(version, minVersion string) bool {
 	vParts := parseVersionParts(version)
 	mParts := parseVersionParts(minVersion)
 
@@ -203,8 +205,14 @@ func versionAtLeast(version, minVersion string) bool {
 	return true // equal
 }
 
-// parseVersionParts splits "1.2.3" into [1, 2, 3], padding with zeros.
+// parseVersionParts splits "1.2.3" into [1, 2, 3], padding with zeros. A leading
+// "v" and a prerelease or build suffix are dropped, so the pseudo-version of a
+// build from main, "v3.9.1-0.20261201120000-abc", yields [3, 9, 1].
 func parseVersionParts(version string) [3]int {
+	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
+	if i := strings.IndexAny(version, "-+"); i >= 0 {
+		version = version[:i]
+	}
 	parts := strings.SplitN(version, ".", 3)
 	var result [3]int
 	for i := 0; i < 3 && i < len(parts); i++ {

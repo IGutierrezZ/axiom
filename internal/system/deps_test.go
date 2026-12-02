@@ -52,13 +52,18 @@ func TestVersionAtLeast(t *testing.T) {
 		{name: "two part version", version: "18.0", minVersion: "18.0.0", want: true},
 		{name: "two part min", version: "18.0.0", minVersion: "18.0", want: true},
 		{name: "zero values", version: "0.0.0", minVersion: "0.0.0", want: true},
+		{name: "leading v below", version: "v3.11.0", minVersion: "3.12.0", want: false},
+		{name: "leading v equal", version: "v3.12.0", minVersion: "v3.12.0", want: true},
+		{name: "leading v above", version: "v3.13.1", minVersion: "3.12.0", want: true},
+		{name: "pseudo-version below", version: "v3.11.1-0.20261201120000-abcdef123456", minVersion: "3.12.0", want: false},
+		{name: "pseudo-version same numbers", version: "v3.12.0-0.20261201120000-abcdef123456", minVersion: "3.12.0", want: true},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := versionAtLeast(tc.version, tc.minVersion)
+			got := VersionAtLeast(tc.version, tc.minVersion)
 			if got != tc.want {
-				t.Fatalf("versionAtLeast(%q, %q) = %v, want %v", tc.version, tc.minVersion, got, tc.want)
+				t.Fatalf("VersionAtLeast(%q, %q) = %v, want %v", tc.version, tc.minVersion, got, tc.want)
 			}
 		})
 	}
@@ -75,6 +80,9 @@ func TestParseVersionParts(t *testing.T) {
 		{name: "one part", version: "18", want: [3]int{18, 0, 0}},
 		{name: "empty", version: "", want: [3]int{0, 0, 0}},
 		{name: "non-numeric", version: "abc.def.ghi", want: [3]int{0, 0, 0}},
+		{name: "leading v", version: "v3.12.1", want: [3]int{3, 12, 1}},
+		{name: "prerelease", version: "v3.9.1-0.20261201120000-abcdef123456", want: [3]int{3, 9, 1}},
+		{name: "build metadata", version: "1.2.3+meta", want: [3]int{1, 2, 3}},
 	}
 
 	for _, tc := range tests {
