@@ -154,3 +154,24 @@ Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom
 - **ENTONCES** el binario se instala solo si su SHA-256 coincide con `checksums.txt`
 - **Y** el instalador avisa de que la firma no se verificó
 
+### Requirement: Instalador de Linux y macOS con firma verificada (RF-DIS-12)
+
+`install.sh` DEBE instalar el archivo de release solo después de verificar la firma minisign de `checksums.txt` con las claves públicas fijadas en el script (una, o dos durante una rotación), que DEBEN coincidir con las de `install.ps1`, y de exigir que el comentario de confianza firmado sea exactamente `repo=IGutierrezZ/axiom;tag=<etiqueta>`, con una etiqueta de versión estable exacta. El checksum del archivo DEBE tomarse de la única línea de `checksums.txt` cuyo segundo campo es exactamente el nombre del archivo, con 64 caracteres hexadecimales. Si falta `minisign`, el script DEBE detenerse antes de descargar e indicar cómo instalarlo. Ninguna opción DEBE permitir instalar sin firma ni checksum.
+
+#### Scenario: Firma de otra clave o de otra release
+- **DADO** un `checksums.txt` firmado con una clave que no está fijada en el script, o con el comentario de otra etiqueta
+- **CUANDO** se ejecuta `install.sh`
+- **ENTONCES** el script termina con error
+- **Y** no instala nada
+
+#### Scenario: Entrada que solo coincide por subcadena
+- **DADO** un `checksums.txt` cuya única entrada para el archivo es `<archivo>.extra`
+- **CUANDO** se ejecuta `install.sh`
+- **ENTONCES** el script informa de que hay cero entradas para el archivo y no instala nada
+
+#### Scenario: Equipo sin minisign
+- **DADO** un equipo sin `minisign` en el `PATH`
+- **CUANDO** se ejecuta `install.sh`
+- **ENTONCES** el script se detiene antes de descargar nada
+- **Y** muestra `brew install minisign` y `apt install minisign`
+

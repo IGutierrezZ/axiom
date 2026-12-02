@@ -4,7 +4,7 @@ Axiom es el producto de este repositorio. Esta guía cubre la instalación con u
 
 ## Requisitos
 
-- Linux y macOS: solo `curl`; el instalador descarga el archivo firmado de la última release. No hacen falta Go ni Git.
+- Linux y macOS: `curl` y `minisign` (`brew install minisign`, `sudo apt install minisign`); el instalador descarga el archivo de la última release y no instala nada si no verifica la firma de `checksums.txt` con las claves fijadas en el script y el checksum del archivo. Sin `minisign` se detiene e indica cómo instalarlo. No hacen falta Go ni Git.
 - Windows: solo PowerShell; el instalador descarga el `zip` de la última release. No hacen falta Go ni Git. Opcional: `minisign` (`winget install jedisct1.minisign`) para que el instalador verifique también la firma (ver [`release-signing.md`](release-signing.md#windows-distribution-unsigned-binary)).
 - Go 1.27.4 o posterior y Git 2.38 o posterior solo si vas a contribuir o compilar desde el checkout (sección «Contribuir / desarrollo»).
 - Node.js 18 y npm. Axiom los comprueba y muestra una advertencia con una sugerencia si faltan; no los instala. Son necesarios para CodeGraph y para las integraciones que usan paquetes npm.

@@ -18,6 +18,12 @@ GITHUB_OWNER="IGutierrezZ"
 GITHUB_REPO="axiom"
 BINARY_NAME="axiom"
 
+# Release signing keys (minisign public keys, comma-separated during a
+# rotation). They must match the MINISIGN_PUBLIC_KEYS repository variable that
+# the release embeds in the binary, and $RELEASE_MINISIGN_PUBLIC_KEYS in
+# scripts/install.ps1.
+RELEASE_MINISIGN_PUBLIC_KEYS="RWSZwJjaoob/ilJVE/euPsmItnPaiMrIfBxvae8EHOikMovt4Gw8J67C"
+
 # ============================================================================
 # Color support
 # ============================================================================
@@ -62,8 +68,11 @@ Options:
   --method METHOD   Force install method: go, binary (default: binary)
   --channel CHANNEL Axiom channel: stable (default), beta, or nightly (env: AXIOM_CHANNEL)
   --dir DIR         Custom install directory for binary method
-  --insecure        Skip checksum verification (not recommended)
   -h, --help        Show this help
+
+The binary method needs minisign (brew install minisign, apt install minisign):
+it verifies the signature of checksums.txt with the pinned release keys and the
+archive's SHA-256 before installing anything.
 
 Install methods:
   1. binary  — Pre-built binary from GitHub Releases (default)
@@ -74,7 +83,6 @@ Examples:
   ./install.sh --method binary
   ./install.sh --channel beta
   ./install.sh --method binary --dir \$HOME/.local/bin
-  ./install.sh --method binary --insecure   # skip checksum (not recommended)
 
 EOF
 }
@@ -354,6 +362,11 @@ get_latest_version() {
     if [ -z "$LATEST_VERSION" ]; then
         fatal "Could not determine latest version from GitHub API response"
     fi
+    # The signed trusted comment names this tag, so it must be an exact stable
+    # version like the ones the release pipeline signs.
+    if ! [[ "$LATEST_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+        fatal "The latest release tag is not an exact stable version: '${LATEST_VERSION}'"
+    fi
 
     # Strip leading 'v' for archive naming (goreleaser uses version without v prefix)
     VERSION_NUMBER="${LATEST_VERSION#v}"
@@ -361,15 +374,80 @@ get_latest_version() {
     success "Latest version: ${LATEST_VERSION}"
 }
 
+# ============================================================================
+# Release verification
+# ============================================================================
+
+# require_verification_tools stops before anything is downloaded when minisign
+# or a SHA-256 tool is missing: the binary method never installs an archive it
+# could not verify.
+require_verification_tools() {
+    if ! command -v minisign &>/dev/null; then
+        fatal "minisign is required to verify the release signature and was not found.\n  macOS:         brew install minisign\n  Debian/Ubuntu: sudo apt install minisign\n  Fedora:        sudo dnf install minisign\n  Arch:          sudo pacman -S minisign\nInstall it and run this installer again."
+    fi
+    if ! command -v sha256sum &>/dev/null && ! command -v shasum &>/dev/null; then
+        fatal "No sha256sum or shasum tool found. Install coreutils (sha256sum) and run this installer again."
+    fi
+}
+
+# sha256_of FILE prints the lowercase SHA-256 of FILE.
+sha256_of() {
+    if command -v sha256sum &>/dev/null; then
+        sha256sum -- "$1" | awk '{print $1}'
+    else
+        shasum -a 256 -- "$1" | awk '{print $1}'
+    fi
+}
+
+# expected_checksum MANIFEST ASSET prints the SHA-256 that checksums.txt lists
+# for ASSET. The name must equal the second field of exactly one line of two
+# fields: a prefix, a suffix or a second entry fails, so the manifest cannot be
+# ambiguous about which digest applies.
+expected_checksum() {
+    local manifest="$1" asset="$2" result count fields digest
+    result="$(awk -v f="$asset" '$2 == f { n++; nf = NF; d = $1 } END { print n + 0, nf + 0, d }' "$manifest")" \
+        || fatal "Could not read checksums.txt"
+    read -r count fields digest <<<"$result"
+    if [ "$count" != "1" ]; then
+        fatal "checksums.txt lists ${count} entries for ${asset}; expected exactly one. Nothing was installed."
+    fi
+    if [ "$fields" != "2" ] || ! [[ "$digest" =~ ^[0-9a-fA-F]{64}$ ]]; then
+        fatal "checksums.txt has a malformed entry for ${asset}. Nothing was installed."
+    fi
+    printf '%s\n' "$digest" | tr 'A-F' 'a-f'
+}
+
+# verify_checksums_signature MANIFEST SIGNATURE TAG verifies the minisign
+# signature of checksums.txt with each pinned release key and requires the
+# signed trusted comment of this release, as `axiom upgrade` does. Any failure
+# stops the install.
+verify_checksums_signature() {
+    local manifest="$1" signature="$2" tag="$3" key trusted keys
+    local expected="repo=${GITHUB_OWNER}/${GITHUB_REPO};tag=${tag}"
+    IFS=',' read -r -a keys <<<"$RELEASE_MINISIGN_PUBLIC_KEYS"
+    for key in "${keys[@]}"; do
+        if trusted="$(minisign -V -Q -m "$manifest" -x "$signature" -P "$key" 2>/dev/null)"; then
+            if [ "$trusted" != "$expected" ]; then
+                fatal "The checksums.txt signature belongs to another release: '${trusted}', expected '${expected}'. Nothing was installed."
+            fi
+            return 0
+        fi
+    done
+    fatal "The minisign signature of checksums.txt does not verify with the pinned release keys. Nothing was installed."
+}
+
 install_binary() {
     step "Installing pre-built binary"
 
+    require_verification_tools
     get_latest_version
 
     local archive_name
     archive_name="$(get_archive_name "$VERSION_NUMBER")"
-    local download_url="https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/${LATEST_VERSION}/${archive_name}"
-    local checksums_url="https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/${LATEST_VERSION}/checksums.txt"
+    local release_url="https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/${LATEST_VERSION}"
+    local download_url="${release_url}/${archive_name}"
+    local checksums_url="${release_url}/checksums.txt"
+    local signature_url="${release_url}/checksums.txt.minisig"
 
     # Create temp directory — clean up on exit
     local tmpdir
@@ -395,45 +473,26 @@ install_binary() {
 
     success "Downloaded ${archive_name} (${file_size} bytes)"
 
-    # Download and verify checksum — fail closed unless --insecure is set
-    info "Verifying checksum..."
-    if curl -fsSL -o "${tmpdir}/checksums.txt" "$checksums_url"; then
-        local expected_checksum
-        expected_checksum="$(grep "${archive_name}" "${tmpdir}/checksums.txt" 2>/dev/null | awk '{print $1}' || true)"
-
-        if [ -n "$expected_checksum" ]; then
-            local actual_checksum
-            if command -v sha256sum &>/dev/null; then
-                actual_checksum="$(sha256sum "${tmpdir}/${archive_name}" | awk '{print $1}')"
-            elif command -v shasum &>/dev/null; then
-                actual_checksum="$(shasum -a 256 "${tmpdir}/${archive_name}" | awk '{print $1}')"
-            else
-                if [ "$INSECURE" = "true" ]; then
-                    warn "No sha256sum or shasum found — checksum verification skipped (--insecure)"
-                    actual_checksum="$expected_checksum"
-                else
-                    fatal "No sha256sum or shasum tool found. Cannot verify checksum.\nInstall coreutils (sha256sum) or use --insecure to skip (not recommended)."
-                fi
-            fi
-
-            if [ "$actual_checksum" != "$expected_checksum" ]; then
-                fatal "Checksum mismatch!\n  Expected: ${expected_checksum}\n  Got:      ${actual_checksum}"
-            fi
-            success "Checksum verified"
-        else
-            if [ "$INSECURE" = "true" ]; then
-                warn "Archive '${archive_name}' not found in checksums.txt — checksum verification skipped (--insecure)"
-            else
-                fatal "Archive '${archive_name}' not found in checksums.txt. Refusing to install unverified binary.\nUse --insecure to skip (not recommended)."
-            fi
-        fi
-    else
-        if [ "$INSECURE" = "true" ]; then
-            warn "Could not download checksums.txt — checksum verification skipped (--insecure)"
-        else
-            fatal "Could not download checksums.txt from:\n  ${checksums_url}\nRefusing to install without integrity verification.\nUse --insecure to skip (not recommended)."
-        fi
+    # Authenticate checksums.txt with its minisign signature, then check the
+    # archive against it. Every step fails closed: there is no way to skip it.
+    info "Verifying the release signature..."
+    if ! curl -fsSL -o "${tmpdir}/checksums.txt" "$checksums_url"; then
+        fatal "Could not download checksums.txt from:\n  ${checksums_url}\nNothing was installed."
     fi
+    if ! curl -fsSL -o "${tmpdir}/checksums.txt.minisig" "$signature_url"; then
+        fatal "Could not download checksums.txt.minisig from:\n  ${signature_url}\nNothing was installed."
+    fi
+    verify_checksums_signature "${tmpdir}/checksums.txt" "${tmpdir}/checksums.txt.minisig" "$LATEST_VERSION"
+    success "Signature of checksums.txt verified with minisign"
+
+    info "Verifying checksum..."
+    local expected_digest actual_digest
+    expected_digest="$(expected_checksum "${tmpdir}/checksums.txt" "$archive_name")" || exit 1
+    actual_digest="$(sha256_of "${tmpdir}/${archive_name}")" || fatal "Could not compute the SHA-256 of ${archive_name}"
+    if [ "$actual_digest" != "$expected_digest" ]; then
+        fatal "Checksum mismatch!\n  Expected: ${expected_digest}\n  Got:      ${actual_digest}\nNothing was installed."
+    fi
+    success "Checksum verified"
 
     # Extract binary
     info "Extracting ${BINARY_NAME}..."
@@ -574,7 +633,6 @@ main() {
     # Parse arguments
     FORCE_METHOD=""
     INSTALL_DIR=""
-    INSECURE="false"
     CHANNEL="${AXIOM_CHANNEL:-stable}"
 
     while [ $# -gt 0 ]; do
@@ -592,7 +650,7 @@ main() {
                 INSTALL_DIR="$2"; shift 2
                 ;;
             --insecure)
-                INSECURE="true"; shift
+                fatal "--insecure was removed: the installer always verifies the minisign signature of checksums.txt and the archive's SHA-256. Install minisign and run this installer again without --insecure."
                 ;;
             -h|--help)
                 setup_colors

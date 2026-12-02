@@ -140,6 +140,8 @@ curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/inst
 irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1 | iex
 ```
 
+En Linux y macOS el instalador necesita `minisign` (`brew install minisign`, `sudo apt install minisign`): verifica la firma de `checksums.txt` con las claves fijadas en el script y el checksum del archivo, y si algo falla no instala nada.
+
 En Windows el binario se publica sin firma Authenticode: su integridad la da `checksums.txt`, firmado con minisign, como en Linux y macOS ([`docs/release-signing.md`](docs/release-signing.md#windows-distribution-unsigned-binary)). El instalador comprueba el checksum y, si encuentra `minisign.exe`, también la firma; si no, lo avisa. `axiom upgrade` verifica siempre la firma.
 
 ```bash
