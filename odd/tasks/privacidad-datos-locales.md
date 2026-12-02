@@ -62,7 +62,14 @@ Que quien adopta Axiom sepa qué datos guarda en local, dónde, quién los lee y
   - `go test ./internal/components -run 'Golden|Engram'` y `go test ./internal/components/uninstall -run Engram` correctos.
   - `protocolFull`, `protocolSlim` y `codexInstructions` reciben `capture` en lugar de crear variantes `XForY` (regla de código muerto). Las instrucciones globales de Codex (`~/.codex`) reciben la opción, aunque en ámbito global siempre vale `true`.
   - Fuera del protocolo queda una mención: el mensaje de *hooks* de Antigravity (`antigravityEngramToolsMessage`) lista `mem_save_prompt` entre las herramientas a cargar. Solo pide cargarla, no usarla, y el protocolo apagado manda; se documenta como límite en `docs/privacidad.md`.
-- [ ] T3 · Permisos del contexto de terceros: `0700`/`0600` en staging, adjuntos y copia al destino; `WriteFileAtomicMode`; pruebas de modo con salto en Windows.
+- [x] T3 · Permisos del contexto de terceros: `0700`/`0600` en staging, adjuntos y copia al destino; `WriteFileAtomicMode`; pruebas de modo con salto en Windows.
+
+  **Ruta:** inline (unas 130 líneas).
+  **Evidencia:**
+  - `go vet ./internal/changestart` limpio; `go test ./internal/changestart` correcto (paquete entero, es pequeño): `TestStartStagingIsPrivate` (staging con adjunto), `TestAdoptedContextIsPrivate` (SDD y ODD, desde un staging sembrado con `0644`), `TestContextWriteTightensExistingFile` y `TestAttachmentFilesWrittenReadable` ajustada.
+  - En Windows las aserciones de modo se saltan y solo se comprueba que los ficheros siguen siendo escribibles; los modos los comprueba la CI en Linux.
+  - `attachmentFileMode` desaparece: los adjuntos usan `contextFileMode` y su carpeta `contextDirMode`.
+  - `MkdirAll` no cambia el modo de un directorio que ya existía (`<common>/axiom/change-start/v1` de una versión anterior); el directorio de cada cambio sí es nuevo en cada fase 1 y nace con `0700`. Se documenta en `docs/privacidad.md`.
 - [ ] T4 · Limpieza del staging: barrido de temporales tras retirar el staging en `Adopt` y en `already_adopted`; pruebas con restos de una retirada anterior.
 - [ ] T5 · `docs/privacidad.md`, enlaces desde la documentación existente, spec viva e integración.
 - [ ] T6 · Investigación de la purga por antigüedad: conclusión y propuesta en este documento.

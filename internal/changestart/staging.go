@@ -19,8 +19,11 @@ const (
 	// ContextSchema es el esquema de context/work-item.json.
 	ContextSchema = "axiom.change-start-context/v1"
 
-	contextDirMode  = 0o755
-	contextFileMode = 0o644
+	// El contexto de terceros (work items y adjuntos) solo lo lee la persona dueña.
+	// En Windows los bits de Go solo deciden la marca de solo lectura: 0o600 deja
+	// el fichero escribible y no falla.
+	contextDirMode  = 0o700
+	contextFileMode = 0o600
 )
 
 // fsSeams son las costuras de prueba del sistema de ficheros: escritura, renombrado y borrado.
@@ -62,7 +65,9 @@ func (f fsSeams) withDefaults() fsSeams {
 			if err := os.MkdirAll(filepath.Dir(path), contextDirMode); err != nil {
 				return err
 			}
-			_, err := filemerge.WriteFileAtomic(path, data, perm)
+			// WriteFileAtomicMode aplica perm también al reescribir un fichero que ya
+			// existía con otro modo (un work-item.json de una versión anterior).
+			_, err := filemerge.WriteFileAtomicMode(path, data, perm)
 			return err
 		}
 	}
