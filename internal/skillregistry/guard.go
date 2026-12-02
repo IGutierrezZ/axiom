@@ -114,7 +114,7 @@ func isFilesystemRoot(cwd string) bool {
 //
 // A Windows home comes from %USERPROFILE%, which rarely shares a spelling with
 // the --cwd a hook passes: another drive-letter or directory case, an 8.3 short
-// name (`IGUTIE~1`, which is also how %TEMP% is spelled) or a `\\?\` prefix. APFS
+// name (`USUARI~1`, which is also how %TEMP% is spelled) or a `\\?\` prefix. APFS
 // is case-insensitive too, and any OS can reach home through a symlink. All of
 // those are the same directory to the filesystem and different strings to a
 // comparison, so identity is decided by pathidentity once the exact comparison

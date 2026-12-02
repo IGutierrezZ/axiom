@@ -15,7 +15,7 @@ Retirar de Axiom las skills específicas de Gentle AI y cerrar tres seguimientos
 ## Problema
 
 - **Skills de Gentle AI.** `internal/assets/skills/branch-pr` («Create Gentle AI pull requests») y `internal/assets/skills/gentle-ai-bench` son skills del upstream, y Axiom ya tiene sus propios equivalentes (`skills/branch-pr`, con nombre `axiom-branch-pr`, y `skills/axiom-bench`). Aun así aparecen en el índice de `AGENTS.md`, en el catálogo, en los presets de contribución y en el selector de la TUI. **Decisión del usuario, no negociable: deben desaparecer.**
-- **D4.** `ScopeForPath` (`internal/skillregistry/registry.go`, ~520) compara prefijos de ruta de forma léxica y distinguiendo mayúsculas. En Windows, si la letra de unidad cambia de mayúsculas (`C:` frente a `c:`) o se usa un nombre corto 8.3 (`IGUTIE~1` frente a `igutierrezz`), una skill del proyecto se clasifica como de usuario. Desde #64 eso la saca **sin avisar** de `AGENTS.md` y de Engram, y la muestra con ruta absoluta.
+- **D4.** `ScopeForPath` (`internal/skillregistry/registry.go`, ~520) compara prefijos de ruta de forma léxica y distinguiendo mayúsculas. En Windows, si la letra de unidad cambia de mayúsculas (`C:` frente a `c:`) o se usa un nombre corto 8.3 (`USUARI~1` frente a `usuariolargo`), una skill del proyecto se clasifica como de usuario. Desde #64 eso la saca **sin avisar** de `AGENTS.md` y de Engram, y la muestra con ruta absoluta.
 - **Tests de `dashboard`.** `go test ./internal/dashboard/` modifica el checkout, como se comprobó en un worktree limpio:
   - cambia `openspec/INDEX.md`;
   - crea `.atl/`, `.claude/*` (`CLAUDE.md`, agents, commands, mcp, output-styles, `settings.json` y skills), `.config/`, `.gemini/`, `.kiro/` y `.mcp.json`;

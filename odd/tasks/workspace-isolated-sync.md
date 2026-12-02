@@ -24,7 +24,7 @@ Permitir que Axiom configure y sincronice agentes de IA de forma totalmente aisl
 
 ## Restricciones
 
-- **Aislamiento Absoluto de Usuario:** Ningún paso de `axiom setup` o `axiom sync --scope=workspace` debe modificar `C:\Users\lujam\.config\opencode\opencode.jsonc` ni `C:\Users\lujam\.claude\`.
+- **Aislamiento Absoluto de Usuario:** Ningún paso de `axiom setup` o `axiom sync --scope=workspace` debe modificar `C:\Users\<usuario>\.config\opencode\opencode.jsonc` ni `C:\Users\<usuario>\.claude\`.
 - **Idioma Obligatorio:** Todo el código de soporte de usuario, documentación, planes y mensajes en español (castellano peninsular).
 - **Tolerancia y Retrocompatibilidad:** El comportamiento por defecto de `axiom sync` sin argumentos sigue siendo compatible con la invocación global previa si no se indica `--scope=workspace`.
 
@@ -64,9 +64,9 @@ Permitir que Axiom configure y sincronice agentes de IA de forma totalmente aisl
 ## Verificación Ejecutable
 
 1. **Aislamiento de la configuración global de usuario (Ludeka / Gentle-AI):**
-   - Comando: `Get-Content "C:\Users\lujam\.config\opencode\opencode.jsonc" | Select-String -Pattern "default_agent"`
+   - Comando: `Get-Content "C:\Users\<usuario>\.config\opencode\opencode.jsonc" | Select-String -Pattern "default_agent"`
    - Resultado: `"default_agent": "gentle-orchestrator"` (intacto, sin cambios).
-   - Comando: `Get-Item "C:\Users\lujam\.axiom\state.json" | Select-Object LastWriteTime`
+   - Comando: `Get-Item "C:\Users\<usuario>\.axiom\state.json" | Select-Object LastWriteTime`
    - Resultado: Inalterado tras `axiom sync --scope=workspace`.
 
 2. **Self-Hosting operativo en `c:\repos\axiom`:**

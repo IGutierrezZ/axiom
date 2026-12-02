@@ -73,7 +73,7 @@ func TestIdentityFormatActorValidates(t *testing.T) {
 }
 
 func TestActorIdentityYAMLRoundTrip(t *testing.T) {
-	const actor = "Íñigo: Gutiérrez # Zufia <inigo@example.com>"
+	const actor = "Zoë: Núñez # Peña <zoe@example.com>"
 
 	changeRoot := t.TempDir()
 	if err := AppendGate(changeRoot, GateRecord{Gate: GateSpec, Decision: DecisionApproved, Actor: actor}); err != nil {

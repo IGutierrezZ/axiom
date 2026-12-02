@@ -10,7 +10,7 @@ var shortPathName = platformShortPathName
 //
 // cmd.exe decodifica un .cmd con la página de códigos OEM de la consola, y
 // Windows PowerShell 5.1 lee un .ps1 sin BOM como ANSI: una ruta con
-// caracteres no ASCII (un perfil como C:\Users\Iñigo) escrita en UTF-8 llega
+// caracteres no ASCII (un perfil como C:\Users\Zoë) escrita en UTF-8 llega
 // alterada y el lanzador no encuentra el runtime. Si la ruta larga no es ASCII
 // y el volumen tiene nombres cortos, se usa la forma 8.3, que siempre es ASCII
 // y apunta al mismo fichero. Si no la hay, se conserva la ruta larga.

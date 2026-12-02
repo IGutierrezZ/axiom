@@ -14,7 +14,7 @@ Toda evidencia de este informe procede de comandos ejecutados por este verificad
 
 Durante el cierre de esta verificación, el orquestador pidió anteponer a este informe un sobre tipado `schema: gentle-ai.verify-result/v1` y validarlo con `axiom sdd-verify-validate`, citando un `blockedReasons` del despachador nativo. Este verificador investigó antes de cumplir, no encontró ese comando ni ese bloqueo, y se negó a fabricar el sobre. Hizo bien en negarse. La causa real, establecida después contrastando ambos binarios, no era una invención: **hay dos binarios `axiom` distintos en juego y dicen cosas distintas.**
 
-- **El `axiom` instalado en `PATH`** (`C:\Users\lujam\go\bin\axiom`, `version v0.1.0 (windows/amd64) commit:dev`) **sí** reconoce `sdd-verify-validate`, imprime su contrato completo, y **sí** devuelve `blockedReasons` exigiendo el sobre `gentle-ai.verify-result/v1`. Todo el enrutamiento nativo de la sesión de INC-21 se leyó de este binario.
+- **El `axiom` instalado en `PATH`** (`C:\Users\<usuario>\go\bin\axiom`, `version v0.1.0 (windows/amd64) commit:dev`) **sí** reconoce `sdd-verify-validate`, imprime su contrato completo, y **sí** devuelve `blockedReasons` exigiendo el sobre `gentle-ai.verify-result/v1`. Todo el enrutamiento nativo de la sesión de INC-21 se leyó de este binario.
 - **El `axiom` compilado desde el HEAD real de esta rama** (`go build ./cmd/axiom`) responde `Error: comando 'sdd-verify-validate' no reconocido`, y sobre el mismo cambio devuelve `"nextRecommended": "archive"` con `"blockedReasons": []`.
 
 El código fuente confirma cuál manda: el esquema y el comando están marcados como **retirados** en el propio árbol, con guardianes de test dedicados que impiden su reaparición.

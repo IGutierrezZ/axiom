@@ -6,8 +6,8 @@ import (
 )
 
 func TestWindowsLauncherTargetUsesASCIIShortPathForNonASCIITargets(t *testing.T) {
-	const long = `C:\Users\IñigoGutiérrez\AppData\Roaming\npm\opencode.cmd`
-	const short = `C:\Users\IIGOGU~1\AppData\Roaming\npm\opencode.cmd`
+	const long = `C:\Users\ZoëNúñez\AppData\Roaming\npm\opencode.cmd`
+	const short = `C:\Users\ZOENUN~1\AppData\Roaming\npm\opencode.cmd`
 	tests := []struct {
 		name   string
 		goos   string
@@ -20,7 +20,7 @@ func TestWindowsLauncherTargetUsesASCIIShortPathForNonASCIITargets(t *testing.T)
 		{name: "non-ASCII target takes the 8.3 form", goos: "windows", target: long, short: short, want: short, probed: true},
 		{name: "ASCII target is never probed", goos: "windows", target: `C:\Program Files\OpenCode\opencode.exe`, want: `C:\Program Files\OpenCode\opencode.exe`},
 		{name: "volume without short names keeps the long path", goos: "windows", target: long, err: errors.New("not supported"), want: long, probed: true},
-		{name: "short form that is still non-ASCII keeps the long path", goos: "windows", target: long, short: `C:\Users\Iñigo~1\opencode.cmd`, want: long, probed: true},
+		{name: "short form that is still non-ASCII keeps the long path", goos: "windows", target: long, short: `C:\Users\Zoë~1\opencode.cmd`, want: long, probed: true},
 		{name: "empty short form keeps the long path", goos: "windows", target: long, want: long, probed: true},
 		{name: "POSIX launcher keeps its target", goos: "linux", target: `/home/zoë/opencode`, want: `/home/zoë/opencode`},
 	}

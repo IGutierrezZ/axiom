@@ -63,7 +63,7 @@ func newSpellingProject(t *testing.T) (project, file string) {
 
 // TestScopeForPathWindowsShortNames is the case behind the change: the same
 // directory spelled with 8.3 short names on one side and long names on the
-// other. %TEMP% is typically `C:\Users\IGUTIE~1\...`, so this happens whenever
+// other. %TEMP% is typically `C:\Users\USUARI~1\...`, so this happens whenever
 // a hook passes --cwd in the short form while axiom.yaml spells a path long.
 func TestScopeForPathWindowsShortNames(t *testing.T) {
 	project, file := newSpellingProject(t)

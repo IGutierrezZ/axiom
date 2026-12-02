@@ -53,7 +53,7 @@ Quitar los defectos que impiden probar Axiom sobre un multirepo real. En esa top
   - Hecho el 2026-10-14 a las 02:11 con `go install ./cmd/axiom` desde `dbc5a9d4`.
   - `axiom version` sigue mostrando `v3.5.1 commit:dev` y el binario no incluye la revisión de git, así que la comprobación es de comportamiento: smoke test con `axiom review assess --cwd <carpeta con .axiom-workspace y un repo hijo>`, que termina con salida 1 sin crear `.git`.
 - [x] **T6 · PATH de usuario.**
-  - Se quita `C:\Users\igutierrezz\AppData\Local\gentle-ai\bin`.
+  - Se quita `C:\Users\<usuario>\AppData\Local\gentle-ai\bin`.
   - También dos entradas filtradas por ejecuciones del bench (`…\Temp\gentle-ai-bench-…\home\AppData\Local\engram\bin`).
   - Antes se guarda una copia del valor anterior y después se comprueba que `gentle-ai` ya no se resuelve.
   - Hecho por el orquestador el 2026-10-14: 3 entradas quitadas, quedan 24. En una shell nueva `gentle-ai` no se resuelve y `axiom` y `engram` apuntan a sus binarios. La copia del valor anterior está en el scratchpad de la sesión (`user-path-backup-2026-10-14.txt`). Los ficheros de `AppData\Local\gentle-ai` no se han borrado.

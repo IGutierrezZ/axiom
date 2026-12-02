@@ -28,7 +28,7 @@ func TestSanitize(t *testing.T) {
 		{"UTF-8 no válido", "Ana\xff\xfePérez", ""},
 		{"angulares", "Ana <admin> Pérez", "Ana admin Pérez"},
 		{"solo angulares", " <> ", ""},
-		{"acentos y almohadilla", "Íñigo: Gutiérrez # Zufia", "Íñigo: Gutiérrez # Zufia"},
+		{"acentos y almohadilla", "Zoë: Núñez # Peña", "Zoë: Núñez # Peña"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
