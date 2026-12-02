@@ -142,7 +142,8 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
 
 - 2026-12-02: worktree creado desde `origin/main` (`0d674e7df`).
 - 2026-12-02: T1 en `c4ceea1fc`, T2 en `794348c82`, T3 en `bd68af2d9`.
-- 2026-12-02: T4 con la integración de la spec viva.
+- 2026-12-02: T4 con la integración de la spec viva en `eda53a827`.
+- 2026-12-02: merge de `origin/main` (`7ec6ca810`) para resolver el conflicto de `openspec/INDEX.md`, regenerado con `axiom archive sync`.
 
 ## Siguiente paso
 
