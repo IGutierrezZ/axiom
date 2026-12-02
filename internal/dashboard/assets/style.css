@@ -153,6 +153,12 @@ dialog :focus-visible { outline-offset: 1px; }
 }
 .sync-box .grow { flex: 1; min-width: 0; }
 .sync-box .is-warn { color: var(--warn); }
+.sync-box .link-btn { white-space: nowrap; }
+/* Variante en columna: el texto ocupa su propia línea (a 248 px, junto a los controles quedaba en ~30 px)
+   y los controles van debajo, en una fila que solo se parte si no caben. */
+.sync-box-stack { flex-direction: column; align-items: stretch; gap: 6px; }
+.sync-box-stack .grow { flex: none; overflow-wrap: anywhere; }
+.sync-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .restart-block { display: flex; flex-direction: column; gap: 6px; }
 .restart-block .btn { justify-content: center; }
 .restart-version { font-size: 11px; color: var(--text-3); padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1122,3 +1128,12 @@ a.popover-item { color: inherit; text-decoration: none; }
 .session-lost-box { max-width: 460px; padding: 20px 24px; border: 1px solid var(--warn); border-radius: var(--radius-lg); background: var(--surface); }
 .session-lost-box h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .session-lost-box p { margin: 0; }
+
+/* Lista de repositorios del widget de sincronización */
+.repo-sync-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.repo-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.repo-name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.repo-state { color: var(--text-2); }
+.repo-state.is-warn, .repo-reason.is-warn { color: var(--warn); }
+.repo-row .link-btn { margin-left: auto; }
+.repo-reason { flex: 1 1 100%; font-size: 11px; color: var(--text-3); }

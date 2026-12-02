@@ -98,7 +98,7 @@ Todas las rutas existen hoy en `server.go`. Los DTO están en `types.go`.
 | KPI «Tareas completadas» | ídem | Suma de `tasks_completed` / `tasks_total` de los activos |
 | KPI «En verificación» | ídem | `phase == "verify"`; subtítulo con el número de `ready_for_archive` |
 | KPI «Salud del ecosistema» | `GET /api/ecosystem/doctor` | `healthy` y número de comprobaciones con `status != "ok"` |
-| Aviso de specs | `GET /api/workspace/specs/sync-status` | Visible si `behind > 0`; el botón llama a `POST /api/workspace/specs/pull` |
+| Aviso de specs | `GET /api/workspace/specs/sync-status` | Visible si `behind > 0`; el botón llama a `POST /api/workspace/repos/pull` con el id del repositorio de specs |
 | Necesita atención | `GET /api/increments` | Prioridad: `ready_for_global_verify` → **Verificar** (`POST /api/increments/verify`); `waiting_roles` → **Ver barrera**; `ready_for_archive` → **Archivar** (ver huecos); `pending_spec` y `ready_for_design` → orden de agente copiable. Desde `detalle-chip-roles` cada fila lleva solo la orden copiable de la fase que toca (`nextCommand`) y el enlace a la barrera; ya no hay botón **Continuar** ni `POST /api/increments/continue` |
 | Flujo SDD | `GET /api/increments` | Conteo por `phase` (explore…verify) más los archivados; las barras rojas corresponden a `is_bug` |
 | Axiom te ayuda | `/api/skills/inbox`, `/api/archive/specs`, `/api/ecosystem/doctor` | Una fila por fuente; se oculta si no hay nada relevante |

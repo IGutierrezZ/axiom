@@ -7,7 +7,7 @@ import { isArchived } from './core/increment.js';
 import { doctorSummary, sourceData, refreshOverview, POLLED_SOURCES } from './core/overview.js';
 import { hrefFor } from './core/router.js';
 import { state, on } from './core/state.js';
-import { isAutoCheckEnabled, setAutoCheckEnabled, describeRemoteCheck } from './core/remotecheck.js';
+import { isAutoCheckEnabled, setAutoCheckEnabled, describeRemoteCheck, describeRepo, oldestLastFetch } from './core/remotecheck.js';
 
 const ROUTE_LABELS = {
   inicio: 'Inicio',
@@ -121,26 +121,50 @@ function localStore() {
 
 let remoteChecking = false;
 let remoteFetchError = '';
+// Estado de todos los repositorios del proyecto (GET/POST /api/workspace/repos/*).
+let reposStatus = null;
 
 export function renderRemoteCheck() {
   const row = $('#specs-check');
   if (!row) return;
-  const status = sourceData('sync');
-  if (!status || !status.is_git_repo || !status.remote) {
+  const repos = (reposStatus && reposStatus.repos) || [];
+  if (repos.length === 0) {
     row.hidden = true;
     return;
   }
   row.hidden = false;
-  const view = describeRemoteCheck(status, remoteFetchError);
+  const view = describeRemoteCheck({ last_fetch: oldestLastFetch(repos) }, remoteFetchError);
   const text = $('#specs-check-text');
-  text.textContent = `Specs: ${view.text}`;
+  text.textContent = `Repositorios: ${view.text}`;
   text.classList.toggle('is-warn', view.tone === 'warn');
+  const list = $('#repo-sync-list');
+  if (list) list.innerHTML = repos.map(repoRowHtml).join('');
   const auto = $('#specs-auto-check');
   if (auto) auto.checked = isAutoCheckEnabled(localStore());
 }
 
-// checkRemote pide al servidor que compare con el remoto. Sin force es la comprobación
-// automática: se omite con la pestaña oculta o con la preferencia desactivada.
+function repoRowHtml(repo) {
+  const view = describeRepo(repo);
+  const tone = view.tone === 'warn' ? ' is-warn' : '';
+  const pull = view.canPull
+    ? `<button type="button" class="link-btn" data-repo-pull="${escapeHtml(repo.id)}" title="Hacer pull de ${escapeHtml(view.label)}">Pull</button>`
+    : '';
+  const reason = view.reason ? `<span class="repo-reason${tone}">${escapeHtml(view.reason)}</span>` : '';
+  return `<li class="repo-row"><span class="repo-name">${escapeHtml(view.label)}</span>` +
+    `<span class="repo-state mono${tone}">${escapeHtml(view.summary)}</span>${pull}${reason}</li>`;
+}
+
+async function loadRepos() {
+  try {
+    reposStatus = await api('/api/workspace/repos/sync-status');
+  } catch {
+    // Sin estado el widget queda como estaba; el siguiente refresco lo reintenta.
+  }
+  renderRemoteCheck();
+}
+
+// checkRemote pide al servidor que compare con el remoto de todos los repositorios. Sin force es la
+// comprobación automática: se omite con la pestaña oculta o con la preferencia desactivada.
 export async function checkRemote({ force = false } = {}) {
   if (remoteChecking) return;
   if (!force && (document.hidden || !isAutoCheckEnabled(localStore()))) return;
@@ -148,10 +172,12 @@ export async function checkRemote({ force = false } = {}) {
   const btn = $('#btn-specs-check');
   if (btn) btn.disabled = true;
   try {
-    const res = await api('/api/workspace/specs/fetch', { method: 'POST', body: { force } });
-    remoteFetchError = (res && res.fetch_error) || '';
+    const res = await api('/api/workspace/repos/fetch', { method: 'POST', body: { force } });
+    if (res && res.repos) reposStatus = res;
+    remoteFetchError = ((res && res.repos) || []).map((repo) => repo.fetch_error).find(Boolean) || '';
   } catch (err) {
     remoteFetchError = err.message || 'error';
+    await loadRepos();
   } finally {
     remoteChecking = false;
     if (btn) btn.disabled = false;
@@ -171,29 +197,52 @@ function initRemoteCheck() {
       if (auto.checked) checkRemote();
     });
   }
+  const list = $('#repo-sync-list');
+  if (list) {
+    list.addEventListener('click', (event) => {
+      const pull = event.target.closest('[data-repo-pull]');
+      if (pull && !pull.disabled) pullRepo(pull, pull.getAttribute('data-repo-pull'));
+    });
+  }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkRemote();
   });
   window.addEventListener('focus', () => checkRemote());
+  loadRepos();
   checkRemote();
 }
 
 let reloadWorkspaceFn = async () => {};
 
-// pullSpecs hace pull del repositorio de specs y refresca el estado. Lo usan el
-// botón de la barra lateral y el de Inicio.
-export async function pullSpecs(btn) {
+// pullRepo hace pull del repositorio `id` (el servidor vuelve a comprobar que es seguro), refresca
+// el estado y recarga el espacio de trabajo. Lo usan la lista de la barra lateral, su aviso y Inicio.
+export async function pullRepo(btn, id) {
   const restore = setBusy(btn, 'Sincronizando…');
   try {
-    await api('/api/workspace/specs/pull', { method: 'POST' });
-    toast('Repositorio de especificaciones sincronizado con éxito.', 'ok');
-    await checkSpecsSync();
+    const res = await api('/api/workspace/repos/pull', { method: 'POST', body: { id } });
+    toast((res && res.message) || 'Repositorio sincronizado con éxito.', 'ok');
+    await Promise.all([loadRepos(), checkSpecsSync()]);
     await reloadWorkspaceFn();
   } catch (err) {
-    toast(`Error haciendo pull: ${err.message}`, 'bad');
+    const data = err && err.data;
+    const detail = (data && data.message) || err.message;
+    const output = data && data.output ? ` ${String(data.output).trim().slice(0, 200)}` : '';
+    toast(`Error haciendo pull: ${detail}${output}`, 'bad');
+    await loadRepos();
   } finally {
     restore();
   }
+}
+
+// pullSpecs hace pull del repositorio de specs. Lo usan el aviso de la barra lateral y el de Inicio.
+export async function pullSpecs(btn) {
+  if (!reposStatus) await loadRepos();
+  const specs = ((reposStatus && reposStatus.repos) || []).find((repo) => repo.kind === 'specs');
+  if (!specs) {
+    toast('No se encontró el repositorio de especificaciones.', 'bad');
+    return;
+  }
+  return pullRepo(btn, specs.id);
 }
 
 function initSpecsPull(reloadWorkspace) {

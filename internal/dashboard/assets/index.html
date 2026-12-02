@@ -85,11 +85,14 @@
             <button type="button" id="btn-specs-pull" class="link-btn" title="Hacer pull del repositorio de specs">Pull</button>
           </div>
 
-          <!-- Cuándo se comparó con el remoto de specs; el panel lo comprueba al abrirse, no en cada sondeo -->
-          <div id="specs-check" class="sync-box" hidden>
-            <span class="grow" id="specs-check-text">Specs: nunca comprobado</span>
-            <label class="link-btn" title="Comprobar el remoto automáticamente al abrir el panel o volver a él"><input type="checkbox" id="specs-auto-check" checked> Auto</label>
-            <button type="button" id="btn-specs-check" class="link-btn" title="Traer ahora el remoto de specs y comparar">Comprobar ahora</button>
+          <!-- Estado de cada repositorio del proyecto frente a su remoto y cuándo se comparó; el panel lo comprueba al abrirse, no en cada sondeo -->
+          <div id="specs-check" class="sync-box sync-box-stack" hidden>
+            <span class="grow" id="specs-check-text">Repositorios: nunca comprobado</span>
+            <ul class="repo-sync-list" id="repo-sync-list" aria-label="Estado de los repositorios del proyecto"></ul>
+            <div class="sync-actions">
+              <label class="link-btn" title="Comprobar el remoto automáticamente al abrir el panel o volver a él"><input type="checkbox" id="specs-auto-check" checked> Auto</label>
+              <button type="button" id="btn-specs-check" class="link-btn" title="Traer ahora el remoto de todos los repositorios y comparar">Comprobar ahora</button>
+            </div>
           </div>
 
           <!-- Reinicio del dashboard con la última versión de Axiom (RF-UPD-10) -->
