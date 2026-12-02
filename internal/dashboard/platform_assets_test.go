@@ -722,7 +722,7 @@ func TestDoctorRemedyActionsUI(t *testing.T) {
 		t.Errorf("la tabla del Doctor debe pintar un botón por cada acción que ofrece el servidor")
 	}
 	run := functionBody(t, js, "async function runDoctorAction(")
-	for _, marker := range []string{"data-doctor-confirm", "confirmDialog(", "/api/ecosystem/doctor/action", "box: $('#eco-doctor-last')", "title: 'Resultado'", "refreshOverview(['doctor'])"} {
+	for _, marker := range []string{"data-doctor-confirm", "confirmDialog(", "/api/ecosystem/doctor/action", "box: $('#eco-doctor-last')", "title: 'Resultado'", "refreshOverview(['doctor'], { force: true })"} {
 		if !strings.Contains(run, marker) {
 			t.Errorf("runDoctorAction no contiene %q", marker)
 		}
@@ -733,5 +733,33 @@ func TestDoctorRemedyActionsUI(t *testing.T) {
 	label := readAsset(t, "js/core/ecosystem.js")
 	if !strings.Contains(label, "'skill-check'") || !strings.Contains(label, "'skill-index-refresh'") {
 		t.Errorf("OPERATION_LABEL debe nombrar las acciones del Doctor")
+	}
+}
+
+// F1-2: el Doctor no se sondea cada 60 s (arranca el MCP de Engram); se pide al entrar en Ecosistema
+// y se fuerza al volver a diagnosticar y tras una operación. Al volver a la pestaña se refrescan las
+// fuentes del sondeo sin esperar al siguiente ciclo.
+func TestDoctorLeavesThePollingAndTheTabRefreshes(t *testing.T) {
+	t.Parallel()
+	over := readAsset(t, "js/core/overview.js")
+	if regexp.MustCompile(`POLLED_SOURCES = \[[^\]]*'doctor'`).MatchString(over) {
+		t.Errorf("'doctor' no debe estar en POLLED_SOURCES")
+	}
+	if !strings.Contains(over, "?force=1") || !strings.Contains(over, "{ force = false } = {}") {
+		t.Errorf("refreshOverview debe aceptar { force } y pedir ?force=1")
+	}
+	shell := readAsset(t, "js/shell.js")
+	if !regexp.MustCompile(`addEventListener\('visibilitychange', \(\) => \{\s*if \(document\.hidden \|\| isSessionLost\(\)\) return;\s*refreshOverview\(POLLED_SOURCES\);`).MatchString(shell) {
+		t.Errorf("shell.js debe refrescar POLLED_SOURCES al volver a la pestaña")
+	}
+	eco := readAsset(t, "js/screens/ecosystem.js")
+	if !strings.Contains(functionBody(t, eco, "export function enterEcosystem("), "refreshOverview(['doctor'])") {
+		t.Errorf("enterEcosystem debe pedir el Doctor al entrar")
+	}
+	if !strings.Contains(functionBody(t, eco, "async function diagnose("), "refreshOverview(['doctor'], { force: true })") {
+		t.Errorf("«Volver a diagnosticar» debe forzar el Doctor")
+	}
+	if !strings.Contains(eco, "const refreshAfterChange = () => Promise.all([loadBackups(), refreshOverview(['doctor'], { force: true })]);") {
+		t.Errorf("tras una operación el Doctor debe forzarse")
 	}
 }

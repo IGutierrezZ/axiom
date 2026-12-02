@@ -1875,3 +1875,27 @@ El panel DEBE listar un repositorio por fila (specs y cada rol) con su rama, sus
 - **CUANDO** se envía el `POST` de pull
 - **ENTONCES** la respuesta es `404`
 
+### Requirement: Sondeo del Panel con Caché y Ejecución Compartida (RF-WEB-56)
+
+El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api/increments`, `GET /api/ecosystem/doctor`, `GET /api/workspace/specs/sync-status` y `GET /api/skills/inbox`) por proyecto: las peticiones simultáneas comparten el resultado. El listado de incrementos DEBE reutilizar la evaluación de cada carpeta de cambio mientras no cambien el mtime de la carpeta ni el nombre, el mtime o el tamaño de sus entradas, y la de cada worktree ODD y la de los cambios pendientes de archivar mientras no cambien las referencias de git, el `index` del worktree ni los documentos de `odd/tasks`, leídos como ficheros: sin cambios, una ronda NO DEBE lanzar procesos `git`. El Doctor NO DEBE formar parte del sondeo periódico de 60 s: la interfaz lo pide al cargar, al entrar en Ecosistema y tras una operación, y el servidor DEBE reutilizar su resultado durante 5 minutos por proyecto salvo con `force=1`, que envían «Volver a diagnosticar» y las operaciones que cambian el estado. Al volver a la pestaña o a la PWA, la interfaz DEBE refrescar las fuentes del sondeo sin esperar al siguiente ciclo.
+
+#### Scenario: La segunda ronda sin cambios no lanza git
+- **DADO** un proyecto con un worktree ODD registrado y cambios archivados
+- **CUANDO** se pide el listado de incrementos dos veces sin cambios entre medias
+- **ENTONCES** la segunda petición no lanza ningún proceso `git`
+
+#### Scenario: Peticiones simultáneas comparten una ejecución
+- **DADO** N peticiones simultáneas de la misma fuente y el mismo proyecto
+- **CUANDO** el servidor las atiende
+- **ENTONCES** el trabajo se ejecuta una sola vez y todas reciben su resultado
+
+#### Scenario: Un cambio en un fichero invalida su entrada
+- **DADO** un listado ya calculado
+- **CUANDO** cambia un fichero de un cambio activo o un documento ODD de un worktree
+- **ENTONCES** la siguiente petición vuelve a evaluar ese cambio o ese worktree
+
+#### Scenario: El Doctor se reutiliza 5 minutos
+- **DADO** un diagnóstico hecho hace menos de 5 minutos en el proyecto abierto
+- **CUANDO** se pide `GET /api/ecosystem/doctor` sin `force`
+- **ENTONCES** se devuelve el mismo informe sin volver a ejecutar las comprobaciones
+

@@ -40,7 +40,7 @@ Que el sondeo del panel (`axiom ui`) escale con el número de pestañas y de cam
 - [x] T1 · Ejecución compartida (`flight`) para `increments`, `sync`, `inbox` y `doctor`, y caché de carpetas de cambios por huella. Pruebas: N peticiones simultáneas ejecutan el trabajo una vez; cambiar un fichero de un cambio invalida su entrada. **Ruta:** inline.
 - [x] T2 · Caché del motor para worktrees ODD y pendientes de archivar con claves leídas de ficheros. Pruebas con `gitcommon.Observe`: la segunda ronda sin cambios lanza 0 procesos; un documento ODD cambiado invalida su worktree. **Ruta:** inline.
 - [x] T3 · Doctor con caché de 5 minutos por proyecto, `?force=1` y vaciado tras remedios y sync. Prueba: no se repite antes de 5 minutos salvo que se fuerce. **Ruta:** inline.
-- [ ] T4 · Cliente: doctor fuera del sondeo, refresco al volver a la pestaña, forzar al diagnosticar y tras operaciones; pruebas de assets; spec viva integrada. **Ruta:** inline.
+- [x] T4 · Cliente: doctor fuera del sondeo, refresco al volver a la pestaña, forzar al diagnosticar y tras operaciones; pruebas de assets; spec viva integrada. **Ruta:** inline.
 
 ## Criterios de aceptación
 
@@ -56,7 +56,7 @@ Que el sondeo del panel (`axiom ui`) escale con el número de pestañas y de cam
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Sondeo del Panel con Caché y Ejecución Compartida (prov:WEB:1)
+### Requirement: Sondeo del Panel con Caché y Ejecución Compartida (RF-WEB-56)
 
 El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api/increments`, `GET /api/ecosystem/doctor`, `GET /api/workspace/specs/sync-status` y `GET /api/skills/inbox`) por proyecto: las peticiones simultáneas comparten el resultado. El listado de incrementos DEBE reutilizar la evaluación de cada carpeta de cambio mientras no cambien el mtime de la carpeta ni el nombre, el mtime o el tamaño de sus entradas, y la de cada worktree ODD y la de los cambios pendientes de archivar mientras no cambien las referencias de git, el `index` del worktree ni los documentos de `odd/tasks`, leídos como ficheros: sin cambios, una ronda NO DEBE lanzar procesos `git`. El Doctor NO DEBE formar parte del sondeo periódico de 60 s: la interfaz lo pide al cargar, al entrar en Ecosistema y tras una operación, y el servidor DEBE reutilizar su resultado durante 5 minutos por proyecto salvo con `force=1`, que envían «Volver a diagnosticar» y las operaciones que cambian el estado. Al volver a la pestaña o a la PWA, la interfaz DEBE refrescar las fuentes del sondeo sin esperar al siguiente ciclo.
 
@@ -83,8 +83,23 @@ El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api
 
 ## Progreso y evidencia
 
-(se rellena al cerrar cada tarea)
+- T1 (commit `29c9923c1`): `flight[T]` y `inspectionCache` en `internal/dashboard/poll_cache.go`; `GetIncrements`, `GetSpecsSyncStatus` (sin cancelar la ejecución compartida) y `GetSkillsInbox` compartidos por raíz. Pruebas `TestFlightRunsTheWorkOnceForSimultaneousCalls`, `TestFlightReportsAnInterruptedRunToTheWaiters`, `TestInspectionCacheReusesAFolderUntilAFileChanges` y `TestIncrementsListingSeesAChangedTasksFile`: ok.
+- T2 (commit `1de722d4f`): `engine.ListingCache` (`internal/branch/engine/listing_cache.go`), `WithListingCache`, `cachedODDWorktreeState` y `PendingArchive` con caché; el panel la usa con `listingEngine()`. `TestIncrementsSecondRoundWithoutChangesLaunchesNoGit` (git falso `gitcommon.Observe`): la segunda ronda lanza 0 procesos, cambiar el documento ODD reevalúa, un commit en la integración renueva los pendientes. `TestBaseRefsStampFollowsTheRefFiles` y `TestHeadStampIncludesTheBranchTip`: ok. Pruebas `Pending|ODD|Status` del motor: ok.
+- T3 (commit `a3b4d9d7d`): `doctorCache` (`doctor_cache.go`) con generación, `GetDoctorDiagnostics(force)`, `?force=1` en la ruta, vaciado en `RunSync` y `RunDoctorAction`. `TestDoctorIsReusedForFiveMinutesUnlessForced`, `TestDoctorRunOverlappingAClearIsNotKept` y `TestDoctorRouteHonoursForce`: ok.
+- T4: `POLLED_SOURCES = ['increments', 'inbox']`, `refreshOverview(keys, { force })`, `visibilitychange` en el bloque del sondeo de `shell.js`, Doctor al entrar en Ecosistema y forzado al diagnosticar y tras operaciones. `node --check` de los tres módulos y `TestDoctorLeavesThePollingAndTheTabRefreshes` más las pruebas de assets: ok. Spec viva integrada con `axiom archive integrate --odd panel-cache-singleflight`.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr panel-cache-singleflight -Lane odd`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-56
+    capability: local-web-dashboard
+    requirement: Sondeo del Panel con Caché y Ejecución Compartida (RF-WEB-56)
+```
