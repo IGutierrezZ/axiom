@@ -35,13 +35,14 @@ Que no quede rastro vigente de la minería heurística de skills, que `skills-so
 ## Tareas
 
 - [x] T1 · Spec viva `autoskills`: título y Propósito sin minería, sección `autoskill-heuristic-miner` retirada y secciones renumeradas; `openspec/INDEX.md` regenerado. Ruta: inline.
-- [ ] T2 · `internal/skillcheck`: comentarios sin el minero; `origin: mined` → `midudev` en las pruebas de `skillcheck` y del dashboard. Ruta: inline.
+- [x] T2 · `internal/skillcheck`: comentarios sin el minero; `origin: mined` → `midudev` en las pruebas de `skillcheck` y del dashboard. Ruta: inline.
 - [ ] T3 · Borrar las dos skills minadas y regenerar el índice de skills de `AGENTS.md`. Ruta: inline.
 
 ## Progreso y evidencia
 
-- T1: título y Propósito sin minería (el Propósito nombra ahora la detección del stack de todos los repositorios), sección `autoskill-heuristic-miner` retirada y secciones 4 a 6 renumeradas a 3 a 5. `axiom archive sync --path <worktree>` regenera `openspec/INDEX.md`: solo cambian las tres líneas de `autoskills` y la hora. Requisitos y escenarios sin cambios (11 y 16). `go test ./internal/idmigration/ ./internal/livingdoc/ -count=1` ok.
+- T1: título y Propósito sin minería (el Propósito nombra ahora la detección del stack de todos los repositorios), sección `autoskill-heuristic-miner` retirada y secciones 4 a 6 renumeradas a 3 a 5. `axiom archive sync --path <worktree>` regenera `openspec/INDEX.md`: solo cambian las tres líneas de `autoskills` y la hora. Requisitos y escenarios sin cambios (11 y 16). `go test ./internal/idmigration/ ./internal/livingdoc/ -count=1` ok. Commit: `5c4e6ace7`.
+- T2: comentarios de `skillcheck.go` (paquete y perfil `Canonical`, que solo usa el test de assets embebidos) y de `frontmatter.go` sin el minero; `origin: midudev` en `TestCheckContentTabla` y `TestSkillsInboxEndpoints`. `go test ./internal/skillcheck/ ./internal/assets/ -count=1` ok; `go test ./internal/dashboard/ -run 'Skill|Inbox' -count=1` ok.
 
 ## Siguiente paso
 
-T2.
+T3.
