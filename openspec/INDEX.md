@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-01 17:44:53 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 653 | **Total Escenarios BDD:** 3266
+> **Última Sincronización:** 2026-12-02 10:58:03 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 655 | **Total Escenarios BDD:** 3271
 
 ---
 
@@ -28,7 +28,7 @@
 | `integration-plugins` | Especificación de integration-plugins | 34 | 194 | [Ver Spec](specs/integration-plugins/spec.md) |
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
-| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 51 | 261 | [Ver Spec](specs/local-web-dashboard/spec.md) |
+| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 53 | 266 | [Ver Spec](specs/local-web-dashboard/spec.md) |
 | `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 57 | [Ver Spec](specs/multi-project-hub/spec.md) |
 | `multi-role-fan-out` | Especificación Viva: Despliegue Multi-Rol y Barrera de Sincronización en SDD | 8 | 13 | [Ver Spec](specs/multi-role-fan-out/spec.md) |
 | `odd-cli-commands` | Especificación de Requerimientos: Comandos CLI para ODD (INC-19) | 4 | 0 | [Ver Spec](specs/odd-cli-commands/spec.md) |
@@ -1882,6 +1882,13 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
   - *Escenario BDD:* Un identificador que empieza por guion no es una bandera
   - *Escenario BDD:* Un archivado se localiza sin subcadena
   - *Escenario BDD:* Varias coincidencias son ambiguas
+- **[RF-WEB-52]** Acciones de Remedio del Doctor de Lista Cerrada Ejecutables desde el Diagnóstico
+  - *Escenario BDD:* Una acción de la lista se ejecuta y devuelve su salida
+  - *Escenario BDD:* Una acción desconocida se rechaza
+  - *Escenario BDD:* Otra operación en curso
+- **[RF-WEB-53]** Botones de Remedio y Caja de Resultado en el Diagnóstico
+  - *Escenario BDD:* Ejecutar skill check desde el diagnóstico
+  - *Escenario BDD:* Una acción que escribe pide confirmación
 
 ### Dominio: `multi-project-hub` — Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08)
 
