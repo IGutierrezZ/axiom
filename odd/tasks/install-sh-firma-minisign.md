@@ -55,9 +55,42 @@ Que `scripts/install.sh` solo instale un archivo de release autenticado: firma m
   - los casos «firma de otra clave» y «checksum ambiguo por subcadena» instalarían con el script anterior (sin firma y con `grep` sin anclar), así que fallarían sin el cambio.
 
   **Nota:** la prueba de claves se trasladó desde `TestWindowsInstallScriptInstallsTheVerifiedReleaseZip` a `TestInstallScriptsPinTheSameReleaseKeys`, que cubre los dos scripts, en lugar de duplicarla.
-- [ ] T2 · Documentación y spec viva: requisito de `install.sh` en `axiom-distribution-identity`, `minisign` como requisito en Linux y macOS, y `docs/release-signing.md` con las claves fijadas en los dos scripts.
+- [x] T2 · Documentación y spec viva: requisito de `install.sh` en `axiom-distribution-identity`, `minisign` como requisito en Linux y macOS, y `docs/release-signing.md` con las claves fijadas en los dos scripts.
 
   **Ruta:** inline.
+  **Evidencia:**
+  - `README.md` y `docs/quickstart.md` citan `minisign` como requisito en Linux y macOS; `docs/release-signing.md` describe la verificación de `install.sh`, corrige la frontera de mantenimiento (la clave pública de producción está fijada en los dos instaladores) y añade a la rotación el paso de actualizar ambos scripts. `docs/platforms.md` no necesitaba cambios.
+  - `go test ./internal/update/ -run '^(TestReleaseDocumentationStatesArchiveDownloadCeiling|TestUnsignedWindowsDistributionIsDocumented)$'` correcto.
+  - `axiom archive integrate --odd install-sh-firma-minisign --check` compone `axiom-distribution-identity` y asigna `prov:DIS:1 → RF-DIS-12`; la integración real se hace en este mismo commit.
+
+## Spec viva
+
+### Capacidad: axiom-distribution-identity
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Instalador de Linux y macOS con firma verificada (RF-DIS-12)
+
+`install.sh` DEBE instalar el archivo de release solo después de verificar la firma minisign de `checksums.txt` con las claves públicas fijadas en el script (una, o dos durante una rotación), que DEBEN coincidir con las de `install.ps1`, y de exigir que el comentario de confianza firmado sea exactamente `repo=IGutierrezZ/axiom;tag=<etiqueta>`, con una etiqueta de versión estable exacta. El checksum del archivo DEBE tomarse de la única línea de `checksums.txt` cuyo segundo campo es exactamente el nombre del archivo, con 64 caracteres hexadecimales. Si falta `minisign`, el script DEBE detenerse antes de descargar e indicar cómo instalarlo. Ninguna opción DEBE permitir instalar sin firma ni checksum.
+
+#### Scenario: Firma de otra clave o de otra release
+- **DADO** un `checksums.txt` firmado con una clave que no está fijada en el script, o con el comentario de otra etiqueta
+- **CUANDO** se ejecuta `install.sh`
+- **ENTONCES** el script termina con error
+- **Y** no instala nada
+
+#### Scenario: Entrada que solo coincide por subcadena
+- **DADO** un `checksums.txt` cuya única entrada para el archivo es `<archivo>.extra`
+- **CUANDO** se ejecuta `install.sh`
+- **ENTONCES** el script informa de que hay cero entradas para el archivo y no instala nada
+
+#### Scenario: Equipo sin minisign
+- **DADO** un equipo sin `minisign` en el `PATH`
+- **CUANDO** se ejecuta `install.sh`
+- **ENTONCES** el script se detiene antes de descargar nada
+- **Y** muestra `brew install minisign` y `apt install minisign`
+```
 
 ## Criterios de aceptación
 
@@ -69,7 +102,21 @@ Que `scripts/install.sh` solo instale un archivo de release autenticado: firma m
 ## Progreso
 
 - 2026-12-02: worktree creado desde `origin/main` (`9c0ebc24f`).
+- 2026-12-02: T1 en `4746f7a29`.
+- 2026-12-02: T2 con la integración de la spec viva.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr install-sh-firma-minisign -Lane odd`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:DIS:1
+    definitive: RF-DIS-12
+    capability: axiom-distribution-identity
+    requirement: Instalador de Linux y macOS con firma verificada (RF-DIS-12)
+```
