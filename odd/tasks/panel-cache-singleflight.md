@@ -39,7 +39,7 @@ Que el sondeo del panel (`axiom ui`) escale con el número de pestañas y de cam
 
 - [x] T1 · Ejecución compartida (`flight`) para `increments`, `sync`, `inbox` y `doctor`, y caché de carpetas de cambios por huella. Pruebas: N peticiones simultáneas ejecutan el trabajo una vez; cambiar un fichero de un cambio invalida su entrada. **Ruta:** inline.
 - [x] T2 · Caché del motor para worktrees ODD y pendientes de archivar con claves leídas de ficheros. Pruebas con `gitcommon.Observe`: la segunda ronda sin cambios lanza 0 procesos; un documento ODD cambiado invalida su worktree. **Ruta:** inline.
-- [ ] T3 · Doctor con caché de 5 minutos por proyecto, `?force=1` y vaciado tras remedios y sync. Prueba: no se repite antes de 5 minutos salvo que se fuerce. **Ruta:** inline.
+- [x] T3 · Doctor con caché de 5 minutos por proyecto, `?force=1` y vaciado tras remedios y sync. Prueba: no se repite antes de 5 minutos salvo que se fuerce. **Ruta:** inline.
 - [ ] T4 · Cliente: doctor fuera del sondeo, refresco al volver a la pestaña, forzar al diagnosticar y tras operaciones; pruebas de assets; spec viva integrada. **Ruta:** inline.
 
 ## Criterios de aceptación

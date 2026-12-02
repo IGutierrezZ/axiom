@@ -99,6 +99,13 @@ type Service struct {
 	inspections      inspectionCache
 	// listing es la caché del motor para los worktrees ODD y los pendientes de archivar.
 	listing engine.ListingCache
+
+	// El Doctor (doctor_cache.go): una ejecución compartida, su resultado durante doctorCacheTTL y
+	// las costuras de las pruebas, doctorRun (nil ejecuta el doctor real) y doctorNow (nil, time.Now).
+	doctorFlight flight[*DoctorReport]
+	doctorCache  doctorCache
+	doctorRun    func(root string) (*DoctorReport, error)
+	doctorNow    func() time.Time
 }
 
 // incrementsListing es el resultado de una ronda del listado de incrementos: la lista y los avisos.
@@ -1313,12 +1320,44 @@ func humanizeName(name string) string {
 // del proyecto, cada una con su categoría. La raíz sale de la ruta registrada en
 // el servicio, no del directorio actual del proceso. Healthy es false si alguna
 // comprobación falla; los avisos no cuentan.
-func (s *Service) GetDoctorDiagnostics() (*DoctorReport, error) {
+//
+// Sin force, reutiliza el diagnóstico del proyecto abierto hecho hace menos de doctorCacheTTL (F1-2):
+// el Doctor arranca el MCP de Engram y no debe hacerlo en cada sondeo. Con force se ejecuta siempre.
+// Las peticiones simultáneas comparten una sola ejecución.
+func (s *Service) GetDoctorDiagnostics(force bool) (*DoctorReport, error) {
+	root := s.getRootPath()
+	if !force {
+		if report, ok := s.doctorCache.get(root, s.doctorClock()); ok {
+			return report, nil
+		}
+	}
+	return s.doctorFlight.do(root, func() (*DoctorReport, error) {
+		gen := s.doctorCache.generation()
+		run := s.doctorRun
+		if run == nil {
+			run = diagnose
+		}
+		report, err := run(root)
+		if err == nil {
+			s.doctorCache.put(gen, root, s.doctorClock(), report)
+		}
+		return report, err
+	})
+}
+
+func (s *Service) doctorClock() time.Time {
+	if s.doctorNow != nil {
+		return s.doctorNow()
+	}
+	return time.Now()
+}
+
+// diagnose ejecuta el doctor real sobre el proyecto con raíz root.
+func diagnose(root string) (*DoctorReport, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, fmt.Errorf("resolver el directorio de usuario: %w", err)
 	}
-	root := s.getRootPath()
 	result := (doctor.Runner{Checks: cli.BuildDoctorChecks(doctor.Options{Home: home, Root: root})}).Run(context.Background())
 
 	report := &DoctorReport{
@@ -1368,6 +1407,8 @@ var runAppArgsFn = app.RunArgsFrom
 func (s *Service) RunSync(scopeOpt ...string) (*EcosystemActionResponse, error) {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
+	// La sincronización cambia lo que el Doctor comprueba: su diagnóstico guardado deja de valer.
+	defer s.doctorCache.clear()
 	return s.runSyncLocked(scopeOpt...)
 }
 
