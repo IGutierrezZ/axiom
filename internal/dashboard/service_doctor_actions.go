@@ -58,6 +58,8 @@ func (s *Service) RunDoctorAction(id string) (*EcosystemActionResponse, error) {
 	if s.update.snapshot().Running {
 		return nil, ErrDoctorActionBusy
 	}
+	// El remedio cambia lo que el Doctor comprueba: su diagnóstico guardado deja de valer.
+	defer s.doctorCache.clear()
 	root := s.getRootPath()
 	name := string(action.ID)
 

@@ -1,8 +1,9 @@
 // Datos de Inicio y de la barra lateral: una sola caché en state.overview con una
 // entrada por fuente ({status: loading | ready | error, data, error}).
 //
-// - Se refresca al cargar, con «Actualizar» y con el sondeo de 60 s; nunca al
-//   cambiar de ruta, así que navegar no dispara peticiones.
+// - Se refresca al cargar, con «Actualizar», con el sondeo de 60 s y al volver a la
+//   pestaña; nunca al cambiar de ruta, así que navegar no dispara peticiones (salvo el
+//   Doctor al entrar en Ecosistema, que el servidor sirve de su caché de 5 minutos).
 // - Las peticiones GET simultáneas se comparten en api() (ver core/api.js): las
 //   pantallas que ya consultan la misma ruta no duplican la llamada.
 // - Cada fuente falla por separado: una que falle no vacía el resto de Inicio.
@@ -25,8 +26,10 @@ const LIST_SOURCES = new Set(['increments', 'inbox']);
 
 // El sondeo de 60 s solo repite lo que alimenta las insignias. El estado de sincronización de
 // specs ('sync') no se sondea: se refresca al cargar, con Actualizar y tras cada comprobación del
-// remoto (shell.js); el catálogo de specs, al cargar y con Actualizar.
-export const POLLED_SOURCES = ['increments', 'doctor', 'inbox'];
+// remoto (shell.js); el catálogo de specs, al cargar y con Actualizar. El Doctor tampoco (F1-2):
+// arranca el MCP de Engram, así que se pide al cargar, al entrar en Ecosistema y tras una
+// operación, y el servidor reutiliza su resultado 5 minutos salvo con `force`.
+export const POLLED_SOURCES = ['increments', 'inbox'];
 
 state.overview = Object.fromEntries(Object.keys(SOURCES).map(key => [key, { status: 'loading', data: null, error: '' }]));
 
@@ -70,15 +73,15 @@ export function resetProjectData() {
   for (const key of PROJECT_SOURCES) publish(key, { status: 'loading', data: null, error: '' });
 }
 
-async function refreshSource(key, retry = true) {
+async function refreshSource(key, retry = true, force = false) {
   const epoch = projectEpoch;
   const expected = PROJECT_SOURCES.includes(key) ? activeProjectPath() : '';
   try {
-    const data = await api(SOURCES[key]);
+    const data = await api(force ? `${SOURCES[key]}?force=1` : SOURCES[key]);
     if (epoch !== projectEpoch) return; // llegó tarde: el proyecto cambió y otra petición publicará
     if (!isReportForProject(data, expected)) {
       // Pudo compartirse una petición lanzada antes del cambio: se repite una vez.
-      if (retry) return refreshSource(key, false);
+      if (retry) return refreshSource(key, false, force);
       publish(key, { status: 'error', data: state.overview[key].data, error: 'El diagnóstico recibido no corresponde al proyecto abierto.' });
       return;
     }
@@ -90,9 +93,10 @@ async function refreshSource(key, retry = true) {
   }
 }
 
-// refreshOverview vuelve a consultar las fuentes indicadas (todas por defecto).
-export function refreshOverview(keys = Object.keys(SOURCES)) {
-  return Promise.all(keys.filter(key => SOURCES[key]).map(key => refreshSource(key)));
+// refreshOverview vuelve a consultar las fuentes indicadas (todas por defecto). Con `force`
+// pide `?force=1`, que el servidor usa para saltarse el diagnóstico guardado del Doctor.
+export function refreshOverview(keys = Object.keys(SOURCES), { force = false } = {}) {
+  return Promise.all(keys.filter(key => SOURCES[key]).map(key => refreshSource(key, true, force)));
 }
 
 // Cuando la pantalla de Incrementos recarga la lista (Continuar, Nuevo incremento…),

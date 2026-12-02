@@ -97,7 +97,7 @@ func (e *Engine) ODDWorktrees(ctx context.Context, loc workspace.Location) ([]OD
 						continue
 					}
 					seen = append(seen, registered.Worktree)
-					state, warning, ok := e.oddWorktreeState(ctx, loc, planningRoot, record, registered)
+					state, warning, ok := e.cachedODDWorktreeState(ctx, loc, planningRoot, common, record, registered)
 					if warning != "" {
 						warnings = append(warnings, warning)
 					}
@@ -108,8 +108,31 @@ func (e *Engine) ODDWorktrees(ctx context.Context, loc workspace.Location) ([]OD
 			}
 		}
 	}
+	if e.listing != nil {
+		e.listing.retainODD(seen)
+	}
 	slices.SortStableFunc(result, func(a, b ODDWorktree) int { return strings.Compare(a.Change, b.Change) })
 	return result, warnings
+}
+
+// cachedODDWorktreeState es oddWorktreeState con la caché del listado (ListingCache): si la clave
+// leída de ficheros coincide con la guardada, no lanza ningún git. Solo se guardan las evaluaciones
+// correctas; un fallo se vuelve a evaluar en la ronda siguiente.
+func (e *Engine) cachedODDWorktreeState(ctx context.Context, loc workspace.Location, planningRoot, common string, record branch.Record, registered branch.RecordBranch) (ODDWorktree, string, bool) {
+	if e.listing == nil {
+		return e.oddWorktreeState(ctx, loc, planningRoot, record, registered)
+	}
+	key, cacheable := oddWorktreeKey(loc, planningRoot, common, record, registered)
+	if cacheable {
+		if state, hit := e.listing.oddState(registered.Worktree, key); hit {
+			return state, "", true
+		}
+	}
+	state, warning, ok := e.oddWorktreeState(ctx, loc, planningRoot, record, registered)
+	if cacheable && ok && warning == "" {
+		e.listing.storeODDState(registered.Worktree, key, state)
+	}
+	return state, warning, ok
 }
 
 // oddWorktreeState evalúa un worktree. ok es falso si no se pudo evaluar (sin base o git falló).

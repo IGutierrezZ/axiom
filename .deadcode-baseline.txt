@@ -62,8 +62,6 @@ internal/components/engram/inject.go	isAbsoluteEngramPath
 internal/components/engram/verify.go	CountVersionCallsForTest
 internal/components/engram/verify.go	SetVersionForTest
 internal/components/filemerge/section.go	ExtractManagedSection
-internal/components/filemerge/toml.go	UpsertCodexMCPServerBlock
-internal/components/mcp/inject.go	context7Args
 internal/components/sdd/inject.go	injectClaudeModelAssignments
 internal/components/sdd/inject.go	resolveClaudeModelAlias
 internal/components/sdd/read_assignments.go	ReadCurrentProfiles

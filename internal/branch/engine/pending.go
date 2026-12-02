@@ -44,10 +44,31 @@ func isPendingChange(name string) bool {
 // integración de forma normal y la lista no aplica); no nil con elementos; y nil, no se
 // pudo evaluar (sin referencia de integración o ante un fallo de git), con un aviso que
 // dice por qué. Los avisos son siempre una frase en castellano.
+//
+// Con la caché del listado (WithListingCache), un resultado evaluado y sin avisos se reutiliza
+// mientras no cambien las referencias de la base, leídas de ficheros: el árbol de un commit no cambia.
 func (e *Engine) PendingArchive(ctx context.Context, loc workspace.Location) ([]branch.PendingChange, []string) {
 	if topologyOf(loc) == workspace.TopologyMultirepo {
 		return []branch.PendingChange{}, nil
 	}
+	if e.listing == nil {
+		return e.pendingArchive(ctx, loc)
+	}
+	key, cacheable := pendingArchiveKey(loc)
+	if cacheable {
+		if pending, hit := e.listing.pendingChanges(loc.WorkspaceRoot, key); hit {
+			return pending, nil
+		}
+	}
+	pending, warnings := e.pendingArchive(ctx, loc)
+	if cacheable && pending != nil && len(warnings) == 0 {
+		e.listing.storePendingChanges(loc.WorkspaceRoot, key, pending)
+	}
+	return pending, warnings
+}
+
+// pendingArchive evalúa los cambios pendientes de archivar de un proyecto que no es `multirepo`.
+func (e *Engine) pendingArchive(ctx context.Context, loc workspace.Location) ([]branch.PendingChange, []string) {
 	omitted := func(format string, args ...any) ([]branch.PendingChange, []string) {
 		return nil, []string{"no se evalúan los cambios pendientes de archivar: " + fmt.Sprintf(format, args...)}
 	}

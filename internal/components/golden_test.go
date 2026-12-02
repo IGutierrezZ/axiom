@@ -65,7 +65,6 @@ func TestGoldenConfigs(t *testing.T) {
 		content []byte
 	}{
 		{name: "context7 server", path: "context7-server.json", content: mcp.DefaultContext7ServerJSON()},
-		{name: "context7 overlay", path: "context7-overlay.json", content: mcp.DefaultContext7OverlayJSON()},
 		{name: "default skills", path: "skills-default.json", content: defaultSkillsJSON},
 		{name: "sdd command markdown", path: "sdd-command-sdd-init.md", content: commandMarkdown},
 	}

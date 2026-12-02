@@ -333,5 +333,13 @@ export function initShell({ onRefresh, reloadWorkspace }) {
     refreshOverview(POLLED_SOURCES);
     renderRemoteCheck(); // actualiza el «hace N min»
   }, 60000);
+
+  // Al volver a la pestaña o a la PWA las insignias se refrescan sin esperar al siguiente ciclo: es
+  // el mismo disparador que la comprobación del remoto (F0-5). El servidor comparte las peticiones
+  // simultáneas y sirve de su caché lo que no cambió (F1-2).
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || isSessionLost()) return;
+    refreshOverview(POLLED_SOURCES);
+  });
 }
 

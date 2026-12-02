@@ -12,7 +12,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/codex"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/versions"
 )
 
 func mustAdapter(t *testing.T, id string) agents.Adapter {
@@ -37,13 +36,16 @@ func readJSONObject(t *testing.T, path string) map[string]any {
 	return root
 }
 
-func TestAzureDevOpsArgsPinVersionAndNeverCarryCredentials(t *testing.T) {
-	args := AzureDevOpsArgs("contoso")
-	want := []string{"-y", "@azure-devops/mcp@" + versions.AzureDevOpsMCP, "contoso", "-d", "core", "work", "work-items", "search"}
+// testADOEntry es un punto de entrada absoluto de una instalación gestionada.
+var testADOEntry = filepath.Join(os.TempDir(), "axiom", "mcp", "azure-devops", "2.11.0", "node_modules", "@azure-devops", "mcp", "dist", "index.js")
+
+func TestAzureDevOpsArgsLaunchTheManagedInstallAndNeverCarryCredentials(t *testing.T) {
+	args := AzureDevOpsArgs(testADOEntry, "contoso")
+	want := []string{testADOEntry, "contoso", "-d", "core", "work", "work-items", "search"}
 	if !slices.Equal(args, want) {
 		t.Fatalf("AzureDevOpsArgs() = %v; want %v", args, want)
 	}
-	for _, arg := range args {
+	for _, arg := range args[1:] {
 		if strings.Contains(arg, "authentication") || strings.Contains(strings.ToLower(arg), "pat") {
 			t.Fatalf("AzureDevOpsArgs() must keep the default interactive (Entra) sign-in; got %q", arg)
 		}
@@ -53,7 +55,7 @@ func TestAzureDevOpsArgsPinVersionAndNeverCarryCredentials(t *testing.T) {
 func TestInjectAzureDevOpsSkipsUserScope(t *testing.T) {
 	home := t.TempDir()
 	for _, id := range []string{"claude-code", "cursor", "gemini-cli", "opencode", "codex"} {
-		result, err := InjectAzureDevOps(home, home, mustAdapter(t, id), "contoso")
+		result, err := InjectAzureDevOps(home, home, mustAdapter(t, id), "contoso", testADOEntry)
 		if err != nil {
 			t.Fatalf("%s: InjectAzureDevOps(user scope) error = %v", id, err)
 		}
@@ -73,7 +75,7 @@ func TestInjectAzureDevOpsSkipsUserScope(t *testing.T) {
 func TestInjectAzureDevOpsRejectsInvalidOrganization(t *testing.T) {
 	home, workspace := t.TempDir(), t.TempDir()
 	for _, organization := range []string{"", "-a", "contoso --authentication pat", "con/toso", "contoso;rm"} {
-		if _, err := InjectAzureDevOps(home, workspace, claudeAdapter(), organization); err == nil {
+		if _, err := InjectAzureDevOps(home, workspace, claudeAdapter(), organization, testADOEntry); err == nil {
 			t.Fatalf("InjectAzureDevOps(%q) error = nil; want a rejection", organization)
 		}
 	}
@@ -131,7 +133,7 @@ func TestInjectAzureDevOpsWritesEachWorkspaceAgentAndIsIdempotent(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			home, workspace := t.TempDir(), t.TempDir()
 			adapter := tc.adapter(workspace)
-			first, err := InjectAzureDevOps(home, workspace, adapter, "contoso")
+			first, err := InjectAzureDevOps(home, workspace, adapter, "contoso", testADOEntry)
 			if err != nil {
 				t.Fatalf("InjectAzureDevOps() first error = %v", err)
 			}
@@ -140,8 +142,11 @@ func TestInjectAzureDevOpsWritesEachWorkspaceAgentAndIsIdempotent(t *testing.T) 
 				t.Fatalf("InjectAzureDevOps() first = %+v; want a change in %s", first, path)
 			}
 			tc.check(t, path)
+			if raw, err := os.ReadFile(path); err != nil || strings.Contains(string(raw), "npx") {
+				t.Fatalf("%s must not launch any server with npx (err %v):\n%s", path, err, raw)
+			}
 
-			second, err := InjectAzureDevOps(home, workspace, adapter, "contoso")
+			second, err := InjectAzureDevOps(home, workspace, adapter, "contoso", testADOEntry)
 			if err != nil {
 				t.Fatalf("InjectAzureDevOps() second error = %v", err)
 			}
@@ -155,9 +160,19 @@ func TestInjectAzureDevOpsWritesEachWorkspaceAgentAndIsIdempotent(t *testing.T) 
 func checkArgs(t *testing.T, got any) {
 	t.Helper()
 	raw, _ := json.Marshal(got)
-	want, _ := json.Marshal(AzureDevOpsArgs("contoso"))
+	want, _ := json.Marshal(AzureDevOpsArgs(testADOEntry, "contoso"))
 	if string(raw) != string(want) {
 		t.Fatalf("args = %s; want %s", raw, want)
+	}
+}
+
+func TestInjectAzureDevOpsRejectsARelativeEntryPoint(t *testing.T) {
+	home, workspace := t.TempDir(), t.TempDir()
+	if _, err := InjectAzureDevOps(home, workspace, claudeAdapter(), "contoso", "dist/index.js"); err == nil {
+		t.Fatalf("InjectAzureDevOps() accepted a relative entry point")
+	}
+	if _, err := os.Stat(filepath.Join(workspace, ".mcp.json")); !os.IsNotExist(err) {
+		t.Fatalf("a rejected entry point must not write .mcp.json; stat err = %v", err)
 	}
 }
 
@@ -173,16 +188,16 @@ func azureDevOpsServer(t *testing.T, path, root string) map[string]any {
 
 func checkStdioEntry(t *testing.T, path string) {
 	entry := azureDevOpsServer(t, path, "mcpServers")
-	if entry["type"] != "stdio" || entry["command"] != "npx" {
-		t.Fatalf("entry = %#v; want type stdio and command npx", entry)
+	if entry["type"] != "stdio" || entry["command"] != "node" {
+		t.Fatalf("entry = %#v; want type stdio and command node", entry)
 	}
 	checkArgs(t, entry["args"])
 }
 
 func checkCommandArgsEntry(t *testing.T, path string) {
 	entry := azureDevOpsServer(t, path, "mcpServers")
-	if entry["command"] != "npx" {
-		t.Fatalf("entry = %#v; want command npx", entry)
+	if entry["command"] != "node" {
+		t.Fatalf("entry = %#v; want command node", entry)
 	}
 	checkArgs(t, entry["args"])
 }
@@ -193,8 +208,8 @@ func checkOpenCodeEntry(t *testing.T, path string) {
 		t.Fatalf("entry = %#v; want a local, enabled server", entry)
 	}
 	command, _ := entry["command"].([]any)
-	if len(command) == 0 || command[0] != "npx" {
-		t.Fatalf("command = %#v; want npx first", entry["command"])
+	if len(command) == 0 || command[0] != "node" {
+		t.Fatalf("command = %#v; want node first", entry["command"])
 	}
 	checkArgs(t, command[1:])
 }
@@ -205,10 +220,14 @@ func checkCodexEntry(t *testing.T, path string) {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	for _, want := range []string{"[mcp_servers.azure-devops]", `command = "npx"`, `"@azure-devops/mcp@` + versions.AzureDevOpsMCP + `"`, `"contoso"`} {
+	escapedEntry := strings.ReplaceAll(testADOEntry, `\`, `\\`)
+	for _, want := range []string{"[mcp_servers.azure-devops]", `command = "node"`, `"` + escapedEntry + `"`, `"contoso"`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("config.toml lacks %q:\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, "npx") {
+		t.Fatalf("config.toml must not launch the server with npx:\n%s", text)
 	}
 }
 
@@ -220,8 +239,12 @@ func TestInjectAzureDevOpsCoexistsWithContext7AndSharedMCPJSONIsStable(t *testin
 
 	for _, step := range []func() (InjectionResult, error){
 		func() (InjectionResult, error) { return Inject(home, workspace, claudeCode) },
-		func() (InjectionResult, error) { return InjectAzureDevOps(home, workspace, claudeCode, "contoso") },
-		func() (InjectionResult, error) { return InjectAzureDevOps(home, workspace, copilot, "contoso") },
+		func() (InjectionResult, error) {
+			return InjectAzureDevOps(home, workspace, claudeCode, "contoso", testADOEntry)
+		},
+		func() (InjectionResult, error) {
+			return InjectAzureDevOps(home, workspace, copilot, "contoso", testADOEntry)
+		},
 	} {
 		if _, err := step(); err != nil {
 			t.Fatalf("injection error = %v", err)
@@ -236,7 +259,7 @@ func TestInjectAzureDevOpsCoexistsWithContext7AndSharedMCPJSONIsStable(t *testin
 		t.Fatalf(".mcp.json lost context7: %#v", servers)
 	}
 
-	again, err := InjectAzureDevOps(home, workspace, claudeCode, "contoso")
+	again, err := InjectAzureDevOps(home, workspace, claudeCode, "contoso", testADOEntry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,15 +274,15 @@ func TestInjectAzureDevOpsCoexistsWithContext7AndSharedMCPJSONIsStable(t *testin
 
 func TestInjectAzureDevOpsReplacesTheOrganization(t *testing.T) {
 	home, workspace := t.TempDir(), t.TempDir()
-	if _, err := InjectAzureDevOps(home, workspace, claudeAdapter(), "contoso"); err != nil {
+	if _, err := InjectAzureDevOps(home, workspace, claudeAdapter(), "contoso", testADOEntry); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := InjectAzureDevOps(home, workspace, claudeAdapter(), "fabrikam"); err != nil {
+	if _, err := InjectAzureDevOps(home, workspace, claudeAdapter(), "fabrikam", testADOEntry); err != nil {
 		t.Fatal(err)
 	}
 	entry := azureDevOpsServer(t, filepath.Join(workspace, ".mcp.json"), "mcpServers")
 	raw, _ := json.Marshal(entry["args"])
-	want, _ := json.Marshal(AzureDevOpsArgs("fabrikam"))
+	want, _ := json.Marshal(AzureDevOpsArgs(testADOEntry, "fabrikam"))
 	if string(raw) != string(want) {
 		t.Fatalf("args = %s; want %s (no stale organization)", raw, want)
 	}
