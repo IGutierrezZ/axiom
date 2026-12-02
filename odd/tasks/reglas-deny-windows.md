@@ -45,7 +45,7 @@ Sin configuración de TDD en el proyecto ni en la sesión: comprobaciones funcio
 ## Tareas
 
 - [x] T1 — Añadir las rutas de Windows de GitHub CLI y gcloud a Claude Code y OpenCode, con pruebas de la lista inyectada; la ida y vuelta de desinstalación las cubre por `Overlay`. Ruta: inline (unidad < 100 líneas).
-- [ ] T2 — Actualizar `docs/proteccion-credenciales.md` con la sintaxis verificada, la prueba empírica y los límites. Ruta: inline.
+- [x] T2 — Actualizar `docs/proteccion-credenciales.md` con la sintaxis verificada, la prueba empírica y los límites. Ruta: inline.
 
 ## Criterios de aceptación
 
@@ -59,8 +59,10 @@ Sin configuración de TDD en el proyecto ni en la sesión: comprobaciones funcio
 
 ## Progreso y evidencia
 
-- T1: `go test ./internal/components/permissions/` → ok; `go test ./internal/components/uninstall/ -run TestPermission` → ok (incluye `TestPermissionUninstallRemovesExactlyWhatInjectAdded`, la ida y vuelta Inject → desinstalación).
+- T1: `go test ./internal/components/permissions/` → ok; `go test ./internal/components/uninstall/ -run TestPermission` → ok (incluye `TestPermissionUninstallRemovesExactlyWhatInjectAdded`, la ida y vuelta Inject → desinstalación). Commit `14073883d`.
+- T2: documentación revisada; se apoya en las fuentes de «Evidencia» y en [anthropics/claude-code#47053](https://github.com/anthropics/claude-code/issues/47053), cerrado, cuyas reglas no usaban `//`.
+- No verificado: la forma `//**/AppData/Roaming/<carpeta>/**` en Windows no se ha probado empíricamente (se apoya en el ejemplo documentado `//**/.env`).
 
 ## Siguiente paso
 
-T1.
+PR, CI y fusión.
