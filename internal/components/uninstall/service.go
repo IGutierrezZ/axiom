@@ -343,6 +343,11 @@ func (s *Service) partialUninstall(agentIDs []model.AgentID, componentIDs []mode
 			result.ManualActions = append(result.ManualActions, note)
 		}
 	}
+	if s.workspace && slices.Contains(components, model.ComponentContext7) {
+		if note := sharedAzureDevOpsMCPNote(s.homeDir); note != "" {
+			result.ManualActions = append(result.ManualActions, note)
+		}
+	}
 	return result, nil
 }
 
@@ -404,6 +409,8 @@ func (s *Service) CompleteUninstall() (Result, error) {
 	if !s.workspace {
 		s.finishGlobalUninstall(&result)
 		result.ManualActions = append(result.ManualActions, "To completely remove axiom from your system, delete the executable (e.g., rm -f $(which axiom))")
+	} else if note := sharedAzureDevOpsMCPNote(s.homeDir); note != "" {
+		result.ManualActions = append(result.ManualActions, note)
 	}
 	return result, nil
 }
@@ -865,9 +872,13 @@ func (s *Service) componentOperations(adapter agents.Adapter, componentID model.
 		}
 	case model.ComponentContext7:
 		if s.workspace {
-			workspaceTargets, workspaceOps := s.managedMCPOperations(adapter, "context7")
-			targets = append(targets, workspaceTargets...)
-			ops = append(ops, workspaceOps...)
+			// El componente MCP registra también azure-devops en el proyecto cuando el
+			// plugin está activo: se retira con él.
+			for _, name := range []string{"context7", azureDevOpsServerName} {
+				workspaceTargets, workspaceOps := s.managedMCPOperations(adapter, name)
+				targets = append(targets, workspaceTargets...)
+				ops = append(ops, workspaceOps...)
+			}
 			break
 		}
 		if adapter.MCPStrategy() == model.StrategyMCPConfigFile {
