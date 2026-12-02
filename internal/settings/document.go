@@ -403,6 +403,9 @@ func (d *document) entries(topology workspace.TopologyType, iso bool) []Entry {
 		entry.Line = pathKeyLine(d.root, spec.key)
 		out = append(out, entry)
 	}
+	minVersion := build(minVersionSpec, minVersionSpec.key, pathValue(d.root, minVersionSpec.key), false)
+	minVersion.Line = pathKeyLine(d.root, minVersionSpec.key)
+	out = append(out, minVersion)
 	for _, spec := range editableSpecs {
 		if spec.multirepoOnly && !multi {
 			continue

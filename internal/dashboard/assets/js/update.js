@@ -133,15 +133,25 @@ export function renderUpdateBanner() {
   // más reciente que instalar; basta con reiniciar, no se ofrece actualizar.
   const restartOnly = !!info && info.status === 'restart_required';
   const updatable = !!info && info.status === 'update_available' && info.update_available;
-  if (!restartOnly && !updatable) {
+  // below_project_min: el proyecto exige una versión mínima (axiom.min_version) más
+  // nueva que la de este dashboard. Tiene prioridad: el servidor rechaza las
+  // escrituras (axiom_too_old) hasta que se actualice.
+  const belowMin = !!info && info.below_project_min === true;
+  if (!belowMin && !restartOnly && !updatable) {
     banner.hidden = true;
     banner.innerHTML = '';
     return;
   }
-  banner.className = 'alert alert-warn update-banner';
-  banner.setAttribute('role', 'status');
+  banner.className = `alert ${belowMin ? 'alert-bad' : 'alert-warn'} update-banner`;
+  banner.setAttribute('role', belowMin ? 'alert' : 'status');
   banner.hidden = false;
   const recheckButton = button({ label: 'Comprobar de nuevo', iconName: 'refresh', size: 'sm', attrs: 'data-action="update-recheck"' });
+  if (belowMin) {
+    banner.innerHTML = `${icon('alert', 18)}<p class="grow">Este proyecto exige Axiom ≥ <strong class="mono">${escapeHtml(info.project_min_version)}</strong> y este dashboard usa la <span class="mono">${escapeHtml(info.current)}</span>. Puedes consultarlo, pero no guardar cambios hasta que actualices Axiom.</p>`
+      + button({ label: 'Actualizar', iconName: 'download', variant: 'primary', size: 'sm', attrs: 'data-action="update-now"' })
+      + recheckButton;
+    return;
+  }
   if (restartOnly) {
     banner.innerHTML = `${icon('refresh', 18)}<p class="grow">Axiom ya está instalado en otra versión (<strong class="mono">${escapeHtml(info.installed)}</strong>) y este dashboard sigue con la <span class="mono">${escapeHtml(info.current)}</span>. Reinicia el dashboard para usarla.</p>`
       + button({ label: 'Reiniciar', iconName: 'refresh', variant: 'primary', size: 'sm', attrs: 'data-action="update-now"' })
@@ -173,7 +183,7 @@ async function recheck(btn) {
   const restore = setBusy(btn, 'Comprobando…');
   const info = await checkVersion({ refresh: true });
   restore();
-  if (info && (info.status === 'update_available' || info.status === 'restart_required')) return;
+  if (info && (info.below_project_min || info.status === 'update_available' || info.status === 'restart_required')) return;
   if (info && info.status === 'up_to_date') toast('Axiom ya está en la última versión.', 'ok');
   else if (info && info.status === 'dev_build') toast('Esta es una compilación de desarrollo: no se compara con las releases.', 'warn');
   else toast('No se pudo comprobar la versión nueva. Inténtalo más tarde.', 'bad');

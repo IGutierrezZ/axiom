@@ -93,10 +93,11 @@ func (s *Server) Router() http.Handler {
 	return s.mux
 }
 
-// handler es el servidor completo: el mux dentro de la cadena de seguridad de withHeaders. Lo usan
-// serve() y las pruebas de seguridad; Router() se conserva sin envoltorio para el resto de pruebas.
+// handler es el servidor completo: el mux dentro de la cadena de seguridad de withHeaders, que
+// valida la sesión antes de la puerta de `axiom.min_version` (withMinVersion). Lo usan serve() y
+// las pruebas de seguridad; Router() se conserva sin envoltorio para el resto de pruebas.
 func (s *Server) handler() http.Handler {
-	return s.withHeaders(s.mux)
+	return s.withHeaders(s.withMinVersion(s.mux))
 }
 
 func (s *Server) registerRoutes() {

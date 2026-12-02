@@ -27,7 +27,7 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
   - `sdd status` (y `sdd-status`), `sdd gate show`, `workspace validate`, `workspace context`, `branch status`, `project list`, `role list`, `role status`, `handoff show`, `handoff validate`, `change start` sin argumentos (solo informa de si aplica).
 - **Puerta del panel.** Un envoltorio de `Server.handler()` dentro de `withHeaders` (después de la sesión): rechaza con `409` y `code: "axiom_too_old"` toda petición a `/api/` que no sea `GET`/`HEAD`, salvo la actualización y el reinicio (`/api/system/update`, `/api/system/restart`, `/api/ecosystem/upgrade`), la sesión (`/api/session/challenge`, `/auth`) y el cambio de proyecto activo (`/api/projects/switch`, que solo escribe el hub del usuario y permite salir del proyecto). Las acciones del doctor del panel sí se bloquean, porque ejecutan remedios que escriben.
 - **Aviso del panel.** `GET /api/system/version` añade `project_min_version` y `below_project_min`, calculados en cada consulta (no se cachean con la versión publicada). El aviso superior lo muestra con prioridad y ofrece «Actualizar».
-- **Ajustes.** `axiom.min_version` entra en el catálogo como clave editable de la sección `axiom`: quien mantiene el proyecto la sube a mano o desde Ajustes. `axiom sync` no la toca.
+- **Ajustes.** `axiom.min_version` entra en el catálogo de solo lectura, sección `axiom`, con su valor y su línea. No es editable porque el catálogo exige que toda clave editable «solo afecte a cambios nuevos», y esta rige en cuanto se guarda. Quien mantiene el proyecto la sube a mano. `axiom sync` no la toca.
 
 ## Alcance autorizado
 
@@ -35,7 +35,7 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
 - `internal/workspace` (tipos, cargador y pruebas).
 - `internal/cli` (puerta nueva y pruebas) y `cmd/axiom/main.go` (llamada).
 - `internal/dashboard` (versión, envoltorio, `update.js` y pruebas).
-- `internal/settings` (catálogo, orden de bloques) y `internal/dashboard/assets/js/core/settings.js` (etiqueta de sección).
+- `internal/settings` (catálogo y documento) y `internal/dashboard/assets/js/core/settings.js` (etiqueta de sección).
 - Documentación: `axiom.example.yaml`, `docs/usage.md`, `docs/manual-de-inicio.md` si describe las claves.
 - Spec viva: `workspace-topology`.
 
@@ -69,11 +69,19 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
   - `go vet ./internal/cli ./cmd/axiom` limpio;
   - `go test ./internal/cli -run 'TestMinVersionGate'` correcto: `TestMinVersionGateBlocksWritingCommands` (siete órdenes que escriben, con `--cwd X`, `--cwd=X`, `-cwd X` y `--path X`), `TestMinVersionGateLetsExemptCommandsRun` (todas las exentas de la lista), `TestMinVersionGateUsesTheWorkingDirectory` y `TestMinVersionGateLetsCompliantBinariesRun` (igual, mayor, `dev`, sin clave, sin proyecto, clave inválida).
   - Exentas añadidas a la lista inicial tras revisar el código: `sdd archive-check` y `sdd trace` («sin escribir» según su ayuda), `sdd kickoff show`, `branch scope` y `branch guard` (la guarda solo decide; bloquearla negaría todas las escrituras del agente en el hook).
-- [ ] T3 · Panel:
+- [x] T3 · Panel:
   - `VersionInfo` con `project_min_version` y `below_project_min`;
   - envoltorio que bloquea las escrituras con `409 axiom_too_old` y deja pasar las exentas;
   - aviso en `update.js` con «Actualizar»; clave en el catálogo de Ajustes;
   - pruebas del endpoint de versión, del bloqueo, de las exentas y del aviso.
+
+  **Ruta:** inline.
+  **Evidencia:**
+  - `go vet ./internal/dashboard ./internal/settings` limpio;
+  - `go test ./internal/dashboard -run 'MinVersion|TestUpdateBanner|TestVersionEndpoint|TestSecurity'` y `-run 'Settings|MinVersion|TestUpdateBanner'` correctos: `TestVersionEndpoint_ReportsProjectMinVersion` (más antiguo, igual, más nuevo, `dev`), `TestMinVersionGuardRejectsPanelWrites` (409 con el mensaje de la CLI; `GET` y `/api/projects/switch` pasan), `TestMinVersionGuardLetsCompliantBinariesWrite`, `TestMinVersionGuardedRoutes` y `TestUpdateBannerWarnsWhenBelowProjectMinVersion`;
+  - `go test ./internal/settings` correcto, con `TestCatalogShowsMinVersionReadOnly` y el caso «solo lectura axiom.min_version» de `TestPatchRejectsUnknownReadOnlyAndNotApplicableKeys`.
+  - `TestUpdateBannerOnlyShowsForAvailableUpdate` cambia el marcador de la condición de ocultar el aviso, que ahora incluye `belowMin`.
+  - La primera versión hacía la clave editable y fallaba `TestCatalogDefaultsAndEffects` (toda clave editable «solo afecta a cambios nuevos»): de ahí la decisión de solo lectura.
 - [ ] T4 · Documentación y spec viva: `axiom.example.yaml`, `docs/usage.md`, requisito en `workspace-topology` e integración.
 
 ## Spec viva
