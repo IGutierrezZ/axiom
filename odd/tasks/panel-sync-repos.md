@@ -76,7 +76,7 @@ El estado de sincronización de los repositorios del proyecto (el de specs y los
 
 ## ADDED Requirements
 
-### Requirement: Pull Seguro de los Repositorios del Proyecto desde el Panel (prov:WEB:1)
+### Requirement: Pull Seguro de los Repositorios del Proyecto desde el Panel (RF-WEB-55)
 
 El panel DEBE listar un repositorio por fila (specs y cada rol) con su rama, sus commits por detrás y por delante («↓N ↑M» o «al día») y, en texto, el motivo cuando no se puede comparar o actualizar. Una rama sin rama remota asociada NO DEBE presentarse como «al día». El servidor DEBE calcular `can_pull = behind>0 && ahead==0 && has_upstream && !detached && !dirty` y la interfaz DEBE ofrecer Pull por fila solo cuando es cierto. `POST /api/workspace/repos/pull` (cuerpo `{"id": string}`) DEBE resolver el identificador entre los repositorios que el servidor publicó, sin aceptar nunca una ruta del cliente; DEBE volver a comprobar la política con el repositorio bloqueado, de modo que el `fetch` y el `pull` no se solapen, y DEBE ejecutar `git pull --ff-only` sin interacción y con tiempo límite. Un identificador desconocido DEBE responder `404`; un repositorio que no admite el pull, `409` con el motivo.
 
@@ -103,9 +103,9 @@ El panel DEBE listar un repositorio por fila (specs y cada rol) con su rama, sus
 
 ## Progreso y evidencia
 
-- T1: commit `f43b10ef5`. `go test ./internal/dashboard -run TestRemoteCheck|HomeAssets|Assets` correcto.
-- T2 (commit `389b22238`): `workspace.ProjectRepositories` (doctor lo reutiliza), `internal/dashboard/repos_sync.go` (estado, fetch paralelo con sello y singleflight por git common dir, pull `--ff-only` con cerrojo y política releída), rutas `repos/*`; retiradas `specs/fetch` y `specs/pull`. Pruebas con remoto bare real: pull limpio, sucio, divergido, sin upstream, id desconocido (404), sin duplicados. `shell.js` mínimo adaptado a las rutas nuevas hasta T3.
-- T3 (commit `965a67912`): lista `#repo-sync-list` (una fila por repositorio, Pull solo con `can_pull`, motivo en texto), `pullRepo`/`pullSpecs` en `shell.js` (Inicio y aviso reutilizan `pullSpecs`), `describeRepo`/`oldestLastFetch` en `remotecheck.js`. Pruebas de assets y de lógica con Node. Spec viva integrada: RF-WEB-49 modificado y RF-WEB-52 nuevo (`axiom archive integrate --odd panel-sync-repos`).
+- T1: commit `1f6dfbdfd`. `go test ./internal/dashboard -run TestRemoteCheck|HomeAssets|Assets` correcto.
+- T2 (commit `c81c45677`): `workspace.ProjectRepositories` (doctor lo reutiliza), `internal/dashboard/repos_sync.go` (estado, fetch paralelo con sello y singleflight por git common dir, pull `--ff-only` con cerrojo y política releída), rutas `repos/*`; retiradas `specs/fetch` y `specs/pull`. Pruebas con remoto bare real: pull limpio, sucio, divergido, sin upstream, id desconocido (404), sin duplicados. `shell.js` mínimo adaptado a las rutas nuevas hasta T3.
+- T3 (commit `a15c0a4f9`): lista `#repo-sync-list` (una fila por repositorio, Pull solo con `can_pull`, motivo en texto), `pullRepo`/`pullSpecs` en `shell.js` (Inicio y aviso reutilizan `pullSpecs`), `describeRepo`/`oldestLastFetch` en `remotecheck.js`. Pruebas de assets y de lógica con Node. Spec viva integrada: RF-WEB-49 modificado y RF-WEB-55 nuevo (`axiom archive integrate --odd panel-sync-repos`).
 - `scripts/pre-pr-check.sh`: verde (gofmt, guardas, deadcode). Se ajustó `.deadcode-baseline.txt` (una entrada ajena ya alcanzable).
 
 ### Correcciones de la revisión
@@ -116,4 +116,16 @@ El panel DEBE listar un repositorio por fila (specs y cada rol) con su rama, sus
 
 ## Siguiente paso
 
-Entrega: la PR es decisión de la persona.
+PR pendiente de abrir; fusionar cuando pasen los checks obligatorios y ejecutar `done`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-55
+    capability: local-web-dashboard
+    requirement: Pull Seguro de los Repositorios del Proyecto desde el Panel (RF-WEB-55)
+```
