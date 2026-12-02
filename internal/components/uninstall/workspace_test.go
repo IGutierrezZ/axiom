@@ -49,6 +49,7 @@ func TestIsManagedMCPServerRecognizesOnlyTheShapesAxiomWrites(t *testing.T) {
 		{"context7", `{"type":"remote","url":"https://mcp.context7.com/mcp","enabled":true}`, true},
 		{"context7", `{"type":"http","url":"https://mcp.context7.com/mcp"}`, true},
 		{"context7", `{"serverUrl":"https://mcp.context7.com/mcp"}`, true},
+		{"context7", `{"httpUrl":"https://mcp.context7.com/mcp","headers":{"Authorization":"Bearer k"}}`, true},
 		{"context7", `{"type":"http","url":"https://contexto.interno.example/mcp"}`, false},
 		{"context7", `{"command":"npx","args":["mi-paquete"]}`, false},
 		{"otro", `{"command":"engram","args":["mcp"]}`, false},

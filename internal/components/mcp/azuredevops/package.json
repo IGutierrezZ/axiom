@@ -1,0 +1,7 @@
+{
+  "name": "axiom-azure-devops-mcp",
+  "private": true,
+  "dependencies": {
+    "@azure-devops/mcp": "2.11.0"
+  }
+}

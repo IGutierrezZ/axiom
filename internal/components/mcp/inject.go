@@ -11,7 +11,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/versions"
 )
 
 type InjectionResult struct {
@@ -52,11 +51,6 @@ func Inject(homeDir, targetDir string, adapter agents.Adapter) (InjectionResult,
 	}
 }
 
-// context7Args returns the pinned args slice for the Context7 MCP server.
-func context7Args() []string {
-	return []string{"-y", "--package=@upstash/context7-mcp@" + versions.Context7MCP, "--", "context7-mcp"}
-}
-
 // injectTOMLFile upserts the [mcp_servers.context7] block into a TOML-based
 // agent config file (e.g. ~/.codex/config.toml) using Context7's remote MCP
 // endpoint. The file is created if it does not yet exist.
@@ -90,19 +84,20 @@ func injectSeparateFile(homeDir string, adapter agents.Adapter) (InjectionResult
 	return InjectionResult{Changed: writeResult.Changed, Files: []string{path}}, nil
 }
 
-// injectMergeIntoSettings merges MCP servers into a config file (OpenCode opencode.json, Gemini settings.json).
+// injectMergeIntoSettings merges MCP servers into a config file (OpenCode
+// opencode.json, Gemini and Qwen settings.json). Gemini and Qwen take the remote
+// server through `httpUrl`.
 func injectMergeIntoSettings(homeDir string, adapter agents.Adapter) (InjectionResult, error) {
 	settingsPath := adapter.SettingsPath(homeDir)
 	if settingsPath == "" {
 		return InjectionResult{}, nil
 	}
 
-	overlay := DefaultContext7OverlayJSON()
 	if adapter.Agent() == model.AgentOpenCode {
 		return injectOpenCodeMergeIntoSettings(settingsPath)
 	}
 
-	settingsWrite, err := mergeJSONFile(settingsPath, overlay)
+	settingsWrite, err := mergeContext7(settingsPath, "mcpServers", context7HTTPURLEntry())
 	if err != nil {
 		return InjectionResult{}, err
 	}
@@ -168,7 +163,15 @@ func mergeSettingsJSON(path string, baseJSON, overlay []byte) ([]byte, error) {
 // silently ignores the top-level mcpServers key earlier versions wrote
 // (issue #1868).
 func injectClaudeUserConfig(homeDir string, adapter agents.Adapter) (InjectionResult, error) {
-	writeResult, configPath, err := claude.MergeUserConfig(homeDir, DefaultContext7OverlayJSON())
+	raw, err := osReadFile(claude.UserConfigPath(homeDir))
+	if err != nil {
+		return InjectionResult{}, err
+	}
+	overlay, err := context7Overlay(raw, "mcpServers", context7HTTPEntry())
+	if err != nil {
+		return InjectionResult{}, err
+	}
+	writeResult, configPath, err := claude.MergeUserConfig(homeDir, overlay)
 	if err != nil {
 		return InjectionResult{}, err
 	}
@@ -195,7 +198,7 @@ func injectClaudeUserConfig(homeDir string, adapter agents.Adapter) (InjectionRe
 // discovery (issue #2213).
 func injectClaudeWorkspaceMCPJSON(workspaceDir string, adapter agents.Adapter) (InjectionResult, error) {
 	mcpPath := filepath.Join(workspaceDir, ".mcp.json")
-	mcpWrite, err := mergeJSONFile(mcpPath, DefaultContext7OverlayJSON())
+	mcpWrite, err := mergeContext7(mcpPath, "mcpServers", context7HTTPEntry())
 	if err != nil {
 		return InjectionResult{}, fmt.Errorf("merge context7 into %q: %w", mcpPath, err)
 	}
@@ -266,25 +269,27 @@ func injectMCPConfigFile(homeDir string, adapter agents.Adapter) (InjectionResul
 		return InjectionResult{}, nil
 	}
 
-	overlay := DefaultContext7OverlayJSON()
 	legacyPath := ""
 	if provider, ok := adapter.(agents.LegacyMCPConfigProvider); ok {
 		legacyPath = provider.LegacyMCPConfigPath(homeDir)
 	}
-	if adapter.Agent() == model.AgentVSCodeCopilot || adapter.Agent() == model.AgentGitHubCopilotCLI {
-		// VS Code comparte <COPILOT_HOME|~/.copilot>/mcp-config.json con Copilot CLI
-		// (Context7 remoto) y <proyecto>/.mcp.json con Claude Code (Context7 por npx).
-		overlay = CopilotCLIContext7OverlayJSON()
-		if filepath.Base(path) == ".mcp.json" {
-			overlay = VSCodeWorkspaceContext7OverlayJSON()
-		}
-	}
-	if adapter.Agent() == model.AgentAntigravity {
-		overlay = AntigravityContext7OverlayJSON()
-	}
 
-	// For mcp.json pattern, merge the server config as a named entry.
-	settingsWrite, err := mergeJSONFile(path, overlay)
+	// Cursor, Kiro, Trae y Pi: `url`. VS Code comparte
+	// <COPILOT_HOME|~/.copilot>/mcp-config.json con Copilot CLI y
+	// <proyecto>/.mcp.json con Claude Code; Antigravity usa `serverUrl`.
+	copilot := adapter.Agent() == model.AgentVSCodeCopilot || adapter.Agent() == model.AgentGitHubCopilotCLI
+	var settingsWrite filemerge.WriteResult
+	var err error
+	switch {
+	case copilot && filepath.Base(path) == ".mcp.json":
+		settingsWrite, err = mergeContext7(path, "mcpServers", context7SharedMCPJSONEntry())
+	case copilot:
+		settingsWrite, err = mergeJSONFile(path, CopilotCLIContext7OverlayJSON())
+	case adapter.Agent() == model.AgentAntigravity:
+		settingsWrite, err = mergeJSONFile(path, AntigravityContext7OverlayJSON())
+	default:
+		settingsWrite, err = mergeContext7(path, "mcpServers", context7URLEntry())
+	}
 	if err != nil {
 		return InjectionResult{}, err
 	}
