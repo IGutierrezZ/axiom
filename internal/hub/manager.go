@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 )
 
@@ -54,15 +57,19 @@ func (m *Manager) Load() (*HubConfig, error) {
 }
 
 func (m *Manager) loadUnlocked() (*HubConfig, error) {
-	if _, err := os.Stat(m.configPath); os.IsNotExist(err) {
+	var data []byte
+	err := retryTransient(func() error {
+		var err error
+		data, err = os.ReadFile(m.configPath)
+		return err
+	})
+	if errors.Is(err, fs.ErrNotExist) {
 		return &HubConfig{
 			Version:         DefaultSchemaVersion,
 			ActiveWorkspace: "",
 			Workspaces:      make([]WorkspaceRecord, 0),
 		}, nil
 	}
-
-	data, err := os.ReadFile(m.configPath)
 	if err != nil {
 		return nil, fmt.Errorf("error leyendo %s: %w", m.configPath, err)
 	}
@@ -78,21 +85,37 @@ func (m *Manager) loadUnlocked() (*HubConfig, error) {
 	if cfg.Version == "" {
 		cfg.Version = DefaultSchemaVersion
 	}
+	if err := checkSchemaVersion(m.configPath, cfg.Version); err != nil {
+		return nil, err
+	}
 
 	return &cfg, nil
 }
 
-// Save persiste la configuración de forma atómica en el sistema de archivos.
-func (m *Manager) Save(cfg *HubConfig) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	return m.saveUnlocked(cfg)
+// checkSchemaVersion falla cerrado ante un registro de una versión mayor de esquema que esta
+// versión de Axiom no conoce: reescribirlo perdería los campos que no entiende. Como toda
+// mutación carga antes de escribir, ese fichero nunca se sobrescribe.
+func checkSchemaVersion(path, version string) error {
+	supported, _, _ := strings.Cut(DefaultSchemaVersion, ".")
+	supportedMajor, _ := strconv.Atoi(supported)
+	major, _, _ := strings.Cut(version, ".")
+	n, err := strconv.Atoi(major)
+	if err != nil || n < 1 {
+		return fmt.Errorf("%s declara una versión de esquema no válida («%s»; esta versión de Axiom admite %s): no se ha modificado el fichero", path, version, DefaultSchemaVersion)
+	}
+	if n > supportedMajor {
+		return fmt.Errorf("%s lo escribió una versión más nueva de Axiom (esquema %s; esta versión admite %s): actualiza Axiom; no se ha modificado el fichero", path, version, DefaultSchemaVersion)
+	}
+	return nil
 }
 
+// saveUnlocked escribe el registro con la secuencia de registry.Save: un temporal privado en la
+// misma carpeta, Sync, reemplazo atómico sin borrar antes el fichero (MoveFileEx en Windows) y
+// Sync de la carpeta. El fichero queda con permisos 0600. Quien llama tiene el bloqueo de
+// withWriteLock.
 func (m *Manager) saveUnlocked(cfg *HubConfig) error {
 	dir := filepath.Dir(m.configPath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("error creando directorio %s: %w", dir, err)
 	}
 
@@ -101,21 +124,54 @@ func (m *Manager) saveUnlocked(cfg *HubConfig) error {
 		return fmt.Errorf("error serializando configuración del hub: %w", err)
 	}
 
-	tmpFile := fmt.Sprintf("%s.tmp.%d", m.configPath, time.Now().UnixNano())
-	if err := os.WriteFile(tmpFile, data, 0644); err != nil {
-		return fmt.Errorf("error escribiendo archivo temporal: %w", err)
+	temporary, err := os.CreateTemp(dir, "."+filepath.Base(m.configPath)+"-*.tmp")
+	if err != nil {
+		return fmt.Errorf("error creando el temporal de %s: %w", m.configPath, err)
 	}
-
-	if err := os.Rename(tmpFile, m.configPath); err != nil {
-		// Fallback para Windows en caso de colisión de rename sobre archivo existente
-		_ = os.Remove(m.configPath)
-		if err2 := os.Rename(tmpFile, m.configPath); err2 != nil {
-			_ = os.Remove(tmpFile)
-			return fmt.Errorf("error reemplazando %s: %w", m.configPath, err2)
-		}
+	temporaryPath := temporary.Name()
+	defer func() { _ = os.Remove(temporaryPath) }()
+	if err := temporary.Chmod(0o600); err != nil {
+		_ = temporary.Close()
+		return fmt.Errorf("error fijando los permisos del temporal de %s: %w", m.configPath, err)
 	}
-
+	if _, err := temporary.Write(data); err != nil {
+		_ = temporary.Close()
+		return fmt.Errorf("error escribiendo el temporal de %s: %w", m.configPath, err)
+	}
+	if err := temporary.Sync(); err != nil {
+		_ = temporary.Close()
+		return fmt.Errorf("error sincronizando el temporal de %s: %w", m.configPath, err)
+	}
+	if err := temporary.Close(); err != nil {
+		return fmt.Errorf("error cerrando el temporal de %s: %w", m.configPath, err)
+	}
+	if err := retryTransient(func() error { return fileprim.ReplaceAtomic(temporaryPath, m.configPath) }); err != nil {
+		return fmt.Errorf("error reemplazando %s: %w", m.configPath, err)
+	}
+	if err := fileprim.SyncDirectory(dir); err != nil {
+		return fmt.Errorf("error sincronizando el directorio %s: %w", dir, err)
+	}
 	return nil
+}
+
+// Una lectura del registro no toma el bloqueo. En Windows, mientras un lector tiene el fichero
+// abierto, el reemplazo puede fallar un instante (y viceversa): esas operaciones se repiten un
+// número acotado de veces antes de dar el error.
+const (
+	transientAttempts = 50
+	transientDelay    = 10 * time.Millisecond
+)
+
+// retryTransient repite op mientras falle por una causa pasajera de la plataforma.
+func retryTransient(op func() error) error {
+	var err error
+	for attempt := 0; attempt < transientAttempts; attempt++ {
+		if err = op(); err == nil || !transientFileError(err) {
+			return err
+		}
+		time.Sleep(transientDelay)
+	}
+	return err
 }
 
 // Register incorpora o actualiza un workspace en el catálogo global.

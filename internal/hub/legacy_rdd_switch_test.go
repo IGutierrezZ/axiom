@@ -42,9 +42,7 @@ func TestLegacyRDDSwitchInTheHubIsIgnoredAndDroppedOnTheNextWrite(t *testing.T) 
 			if len(cfg.Workspaces) != 1 || cfg.Workspaces[0].WorktreeMode != "worktree" || !cfg.Workspaces[0].IsConfigured {
 				t.Fatalf("la entrada perdió el resto de campos: %+v", cfg.Workspaces)
 			}
-			if err := mgr.Save(cfg); err != nil {
-				t.Fatalf("Save(): %v", err)
-			}
+			writeHubForTest(t, mgr, cfg)
 			raw, err := os.ReadFile(mgr.GetConfigPath())
 			if err != nil {
 				t.Fatal(err)
@@ -77,9 +75,7 @@ func TestLegacyRDDSwitchInAPartialHubEntryLoads(t *testing.T) {
 	if len(cfg.Workspaces) != 1 || cfg.Workspaces[0].ID != "p" {
 		t.Fatalf("entrada inesperada: %+v", cfg.Workspaces)
 	}
-	if err := mgr.Save(cfg); err != nil {
-		t.Fatal(err)
-	}
+	writeHubForTest(t, mgr, cfg)
 	out, _ := os.ReadFile(path)
 	if strings.Contains(string(out), "rdd_mode") {
 		t.Errorf("la escritura debe retirar rdd_mode:\n%s", out)
