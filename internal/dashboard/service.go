@@ -90,6 +90,19 @@ type Service struct {
 	// integrationsMu protege integrationsGW, la pasarela inyectada de integraciones (integrations_port.go).
 	integrationsMu sync.Mutex
 	integrationsGW IntegrationsGateway
+
+	// Sondeo del panel (poll_cache.go, F1-2): una sola ejecución compartida por fuente y proyecto, y
+	// la caché de la evaluación de cada carpeta de cambio. Sus valores cero están listos para usarse.
+	incrementsFlight flight[incrementsListing]
+	syncFlight       flight[*SpecsSyncStatusDTO]
+	inboxFlight      flight[[]SkillProposalDTO]
+	inspections      inspectionCache
+}
+
+// incrementsListing es el resultado de una ronda del listado de incrementos: la lista y los avisos.
+type incrementsListing struct {
+	list  []IncrementSummaryDTO
+	notes []string
 }
 
 // NewService crea una nueva instancia del servicio para el workspace dado.
@@ -252,11 +265,31 @@ func (s *Service) GetWorkspace() (*WorkspaceDTO, error) {
 // rama de integración (RF-BRA-21). Además del listado devuelve los avisos informativos que viajan en la
 // cabecera `X-Axiom-Notes`: los cambios pendientes de archivar, los worktrees desaparecidos y la falta de
 // la referencia de integración. Ninguno es un error ni bloquea el listado.
+//
+// Las peticiones simultáneas del mismo proyecto comparten una sola ejecución (F1-2): el resultado es
+// compartido y quien lo recibe no lo modifica.
 func (s *Service) GetIncrements() ([]IncrementSummaryDTO, []string, error) {
+	root := s.getRootPath()
+	listing, err := s.incrementsFlight.do(root, func() (incrementsListing, error) {
+		list, notes, err := s.listIncrements(root)
+		return incrementsListing{list: list, notes: notes}, err
+	})
+	return listing.list, listing.notes, err
+}
+
+// listIncrements calcula el listado de incrementos del proyecto con raíz rootPath. Reutiliza la
+// evaluación de las carpetas que no cambiaron desde la ronda anterior (inspectionCache).
+func (s *Service) listIncrements(rootPath string) ([]IncrementSummaryDTO, []string, error) {
 	var list []IncrementSummaryDTO
-	loc, err := workspace.Locate(s.getRootPath())
+	loc, err := workspace.Locate(rootPath)
 	if err != nil {
 		return nil, nil, err
+	}
+	seen := map[string]bool{}
+	inspect := func(path, name, kind string) IncrementSummaryDTO {
+		return s.inspections.summary(path, name, kind, seen, func() IncrementSummaryDTO {
+			return s.inspectIncrement(path, name, kind)
+		})
 	}
 	root := loc.PlanningHome
 	registered, registryNotes := registeredIncrements(loc)
@@ -273,12 +306,12 @@ func (s *Service) GetIncrements() ([]IncrementSummaryDTO, []string, error) {
 				continue
 			}
 			incPath := filepath.Join(activeDir, e.Name())
-			summary := s.inspectIncrement(incPath, e.Name(), "active")
+			summary := inspect(incPath, e.Name(), "active")
 			list = append(list, summary)
 		}
 	}
 	for name, change := range registered {
-		summary := s.inspectIncrement(change.ChangeRoot, name, "active")
+		summary := inspect(change.ChangeRoot, name, "active")
 		summary.WorktreePath = change.WorktreeRoot
 		summary.Branch = change.Branch
 		list = append(list, summary)
@@ -318,7 +351,7 @@ func (s *Service) GetIncrements() ([]IncrementSummaryDTO, []string, error) {
 				continue
 			}
 			incPath := filepath.Join(archiveDir, e.Name())
-			summary := s.inspectIncrement(incPath, e.Name(), "archived")
+			summary := inspect(incPath, e.Name(), "archived")
 			list = append(list, summary)
 		}
 	}
@@ -330,6 +363,7 @@ func (s *Service) GetIncrements() ([]IncrementSummaryDTO, []string, error) {
 		}
 		return list[i].Name > list[j].Name
 	})
+	s.inspections.retain(seen)
 
 	return list, notes, nil
 }
@@ -781,7 +815,12 @@ func readFileString(p string) (string, error) {
 }
 
 // GetSkillsInbox retorna las propuestas pendientes de revisión en el buzón transitorio.
+// Las peticiones simultáneas del mismo proyecto comparten una sola ejecución (F1-2).
 func (s *Service) GetSkillsInbox() ([]SkillProposalDTO, error) {
+	return s.inboxFlight.do(s.getRootPath(), s.skillsInbox)
+}
+
+func (s *Service) skillsInbox() ([]SkillProposalDTO, error) {
 	proposals, err := s.autoskillManager.ListInbox()
 	if err != nil {
 		return nil, err
@@ -1717,7 +1756,17 @@ func (s *Service) specsRepoDir() (root, specsDir string) {
 // GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones
 // (ODD-5.4). No toca la red: compara con la referencia remota tal como quedó en el último fetch y
 // dice cuándo fue (last_fetch). El fetch lo hace FetchRepos, bajo demanda.
+//
+// Las peticiones simultáneas del mismo proyecto comparten una sola ejecución (F1-2); la ejecución no
+// se cancela aunque se vaya la petición que la lanzó, porque otras esperan su resultado.
 func (s *Service) GetSpecsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, error) {
+	shared := context.WithoutCancel(ctx)
+	return s.syncFlight.do(s.getRootPath(), func() (*SpecsSyncStatusDTO, error) {
+		return s.specsSyncStatus(shared)
+	})
+}
+
+func (s *Service) specsSyncStatus(ctx context.Context) (*SpecsSyncStatusDTO, error) {
 	root, specsDir := s.specsRepoDir()
 
 	result := &SpecsSyncStatusDTO{
