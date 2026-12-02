@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -213,5 +214,93 @@ func TestCleanCodexWorkspaceTOMLRetiresOnlyTheAzureDevOpsTableAxiomWrote(t *test
 				t.Errorf("se perdió la configuración del usuario: %q", got)
 			}
 		})
+	}
+}
+
+// seedAzureDevOpsMCPInstall deja en la raíz de estado una instalación gestionada del
+// servidor con la forma de mcp.EnsureAzureDevOpsMCP y devuelve su carpeta raíz.
+func seedAzureDevOpsMCPInstall(t *testing.T, home string) string {
+	t.Helper()
+	dir := managedAzureDevOpsMCPDir(home)
+	entryPoint := filepath.Join(dir, "2.2.0", "node_modules", "@azure-devops", "mcp", "dist", "index.js")
+	if err := os.MkdirAll(filepath.Dir(entryPoint), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(entryPoint, []byte("// servidor\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestCompleteGlobalUninstallRemovesTheManagedAzureDevOpsMCPInstall(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		otherServer bool
+	}{
+		{name: "solo Azure DevOps"},
+		{name: "con otra carpeta en mcp", otherServer: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			stateDir := filepath.Join(t.TempDir(), "estado")
+			t.Setenv("AXIOM_STATE_DIR", stateDir)
+			fakeUserPath(t, "linux")
+			dir := seedAzureDevOpsMCPInstall(t, home)
+			other := filepath.Join(stateDir, "mcp", "otro", "conservar.txt")
+			if tc.otherServer {
+				if err := os.MkdirAll(filepath.Dir(other), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(other, []byte("x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			result, err := newGlobalService(t, home, Options{}).CompleteUninstall()
+			if err != nil {
+				t.Fatalf("CompleteUninstall() error = %v", err)
+			}
+
+			if _, err := os.Stat(dir); !os.IsNotExist(err) {
+				t.Fatalf("%s sigue en disco (stat: %v)", dir, err)
+			}
+			if !slices.Contains(result.RemovedDirectories, dir) {
+				t.Errorf("RemovedDirectories = %v, want %s", result.RemovedDirectories, dir)
+			}
+			_, mcpErr := os.Stat(filepath.Join(stateDir, "mcp"))
+			if tc.otherServer {
+				if _, err := os.Stat(other); err != nil {
+					t.Errorf("se borró lo que no es de Azure DevOps: %v", err)
+				}
+			} else if !os.IsNotExist(mcpErr) {
+				t.Errorf("la carpeta mcp vacía debía retirarse (stat: %v)", mcpErr)
+			}
+			if _, err := os.Stat(stateDir); err != nil {
+				t.Errorf("sin --purge-state la raíz de estado se conserva: %v", err)
+			}
+		})
+	}
+}
+
+// En el proyecto la instalación compartida se queda y se dice qué orden la retira.
+func TestWorkspaceUninstallKeepsTheSharedAzureDevOpsMCPInstallAndSaysSo(t *testing.T) {
+	home, workspace := t.TempDir(), t.TempDir()
+	t.Setenv("AXIOM_STATE_DIR", filepath.Join(t.TempDir(), "estado"))
+	dir := seedAzureDevOpsMCPInstall(t, home)
+	svc, err := NewScopedService(home, workspace, "dev", Options{Scope: ScopeWorkspace})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := svc.PartialUninstall([]model.AgentID{model.AgentClaudeCode}, []model.ComponentID{model.ComponentContext7})
+	if err != nil {
+		t.Fatalf("PartialUninstall: %v", err)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatalf("la desinstalación de proyecto no debe borrar %s: %v", dir, err)
+	}
+	if !slices.ContainsFunc(result.ManualActions, func(action string) bool {
+		return strings.Contains(action, dir) && strings.Contains(action, "--all --scope global")
+	}) {
+		t.Errorf("ManualActions = %v, want el aviso de la instalación compartida", result.ManualActions)
 	}
 }

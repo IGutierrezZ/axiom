@@ -73,6 +73,7 @@ Límites que conviene conocer:
 | Toda la memoria de Engram | Borra la carpeta de datos de Engram (`~/.engram` o `ENGRAM_DATA_DIR`) con el agente cerrado |
 | Staging de un work item sin adoptar | `axiom change start --discard --change <cambio>` |
 | Contexto adoptado | Borra `openspec/changes/<cambio>/context/` u `odd/context/<cambio>/` |
+| Servidor MCP de Azure DevOps (`~/.axiom/mcp/azure-devops/`) y su entrada en los agentes | `axiom uninstall --all --scope global` retira la instalación; `axiom uninstall --scope workspace --all` (o `--agents <agentes> --components context7`) retira la entrada de cada proyecto |
 | Estado, copias, secreto del panel, cachés y MCP gestionados | `axiom uninstall --all --scope global --purge-state` (y `--purge-hub` para borrar también el registro de proyectos si lista otros) |
 | Estado del proyecto | Borra `<proyecto>/.axiom/` |
 | Registro del panel | Borra `ui.log` en tu carpeta de caché |

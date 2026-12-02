@@ -171,6 +171,8 @@ func (s *Service) finishGlobalUninstall(result *Result) {
 		result.RemovedDirectories = append(result.RemovedDirectories, binDir)
 	}
 
+	s.removeManagedAzureDevOpsMCP(result)
+
 	if s.options.PurgeState {
 		s.purgeStateDir(result)
 	}
@@ -207,6 +209,42 @@ func (s *Service) compatibilitySkillsOperations() (targets []string, ops []opera
 	skillsEmpty, agentsEmpty := removeDirIfEmpty(skillDir), removeDirIfEmpty(filepath.Dir(skillDir))
 	skillsEmpty.quiet, agentsEmpty.quiet = true, true
 	return targets, append(ops, skillsEmpty, agentsEmpty), nil
+}
+
+// managedAzureDevOpsMCPDir es la carpeta donde `axiom sync` instala el servidor MCP
+// de Azure DevOps (mcp.EnsureAzureDevOpsMCP), con una subcarpeta por versión.
+func managedAzureDevOpsMCPDir(homeDir string) string {
+	return filepath.Join(system.AxiomDir(homeDir), "mcp", azureDevOpsServerName)
+}
+
+// removeManagedAzureDevOpsMCP retira la instalación gestionada del servidor MCP de
+// Azure DevOps, y <raíz de estado>/mcp si se queda vacía. La comparten todos los
+// proyectos con el plugin azure-devops, así que solo la retira la desinstalación
+// global completa. Un fallo no interrumpe la desinstalación: queda como acción manual.
+func (s *Service) removeManagedAzureDevOpsMCP(result *Result) {
+	dir := managedAzureDevOpsMCPDir(s.homeDir)
+	if !isExistingDir(dir) {
+		return
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		result.ManualActions = append(result.ManualActions, fmt.Sprintf("No se pudo retirar el servidor MCP de Azure DevOps de %s (%v): bórralo a mano.", dir, err))
+		return
+	}
+	result.RemovedDirectories = append(result.RemovedDirectories, dir)
+	if parent := filepath.Dir(dir); os.Remove(parent) == nil {
+		result.RemovedDirectories = append(result.RemovedDirectories, parent)
+	}
+}
+
+// sharedAzureDevOpsMCPNote avisa, en una desinstalación de proyecto, de que la
+// instalación compartida del servidor MCP de Azure DevOps sigue en el equipo y de
+// qué orden la retira. Sin instalación no dice nada.
+func sharedAzureDevOpsMCPNote(homeDir string) string {
+	dir := managedAzureDevOpsMCPDir(homeDir)
+	if !isExistingDir(dir) {
+		return ""
+	}
+	return fmt.Sprintf("Queda el servidor MCP de Azure DevOps en %s: lo comparten los proyectos con el plugin azure-devops. Lo retira `axiom uninstall --all --scope global`.", dir)
 }
 
 func isExistingDir(path string) bool {

@@ -343,6 +343,11 @@ func (s *Service) partialUninstall(agentIDs []model.AgentID, componentIDs []mode
 			result.ManualActions = append(result.ManualActions, note)
 		}
 	}
+	if s.workspace && slices.Contains(components, model.ComponentContext7) {
+		if note := sharedAzureDevOpsMCPNote(s.homeDir); note != "" {
+			result.ManualActions = append(result.ManualActions, note)
+		}
+	}
 	return result, nil
 }
 
@@ -404,6 +409,8 @@ func (s *Service) CompleteUninstall() (Result, error) {
 	if !s.workspace {
 		s.finishGlobalUninstall(&result)
 		result.ManualActions = append(result.ManualActions, "To completely remove axiom from your system, delete the executable (e.g., rm -f $(which axiom))")
+	} else if note := sharedAzureDevOpsMCPNote(s.homeDir); note != "" {
+		result.ManualActions = append(result.ManualActions, note)
 	}
 	return result, nil
 }
