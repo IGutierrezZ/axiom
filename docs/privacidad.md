@@ -46,7 +46,7 @@ engram:
   capture_prompts: false
 ```
 
-Y ejecuta `axiom sync` en el proyecto. A partir de ahí, el protocolo inyectado en el proyecto (`CLAUDE.md`, `AGENTS.md` y equivalentes) pide `capture_prompt: false` en todos los guardados y no menciona `mem_save_prompt`. Engram sigue guardando las decisiones, con las palabras del agente. Para volver a activarla, quita la clave o ponla a `true` y repite `axiom sync`. En Ajustes del panel la clave se ve en la sección «Memoria (Engram)», de solo lectura: se edita en `axiom.yaml`.
+Y ejecuta `axiom sync` en el proyecto. A partir de ahí, el protocolo inyectado en el proyecto (`CLAUDE.md`, `AGENTS.md` y equivalentes) pide `capture_prompt: false` en todos los guardados y no menciona `mem_save_prompt`, como tampoco el aviso de carga de herramientas del plugin de Engram que Axiom instala en Antigravity. Engram sigue guardando las decisiones, con las palabras del agente. Para volver a activarla, quita la clave o ponla a `true` y repite `axiom sync`. En Ajustes del panel la clave se ve en la sección «Memoria (Engram)», de solo lectura: se edita en `axiom.yaml`.
 
 Límites que conviene conocer:
 

@@ -2,6 +2,7 @@ package engram
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -84,5 +85,40 @@ func TestInjectWorkspaceWritesPromptCaptureOffProtocol(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), "mem_save_prompt") || strings.Contains(string(raw), "engram.capture_prompts: false") {
 		t.Fatal("al reactivar la captura el protocolo debe volver a la variante de siempre")
+	}
+}
+
+// El aviso de los hooks del plugin de Antigravity sigue la captura de prompts:
+// apagada, no pide cargar mem_save_prompt; activada, es el de siempre.
+func TestAntigravityHooksHonourPromptCapture(t *testing.T) {
+	home := t.TempDir()
+	hooksPath := filepath.Join(home, ".gemini", "antigravity-cli", "plugins", "axiom-engram", "hooks.json")
+	readHooks := func() string {
+		t.Helper()
+		raw, err := os.ReadFile(hooksPath)
+		if err != nil {
+			t.Fatalf("leer hooks.json: %v", err)
+		}
+		return string(raw)
+	}
+
+	if _, err := InjectWithOptions(home, antigravityAdapter(), InjectOptions{DisablePromptCapture: true}); err != nil {
+		t.Fatalf("InjectWithOptions(captura apagada) error = %v", err)
+	}
+	off := readHooks()
+	if strings.Contains(off, "mem_save_prompt") {
+		t.Fatalf("con la captura apagada hooks.json menciona mem_save_prompt:\n%s", off)
+	}
+	for _, want := range []string{"mem_capture_passive, mem_update", "optional mem_review"} {
+		if !strings.Contains(off, want) {
+			t.Errorf("con la captura apagada hooks.json no contiene %q:\n%s", want, off)
+		}
+	}
+
+	if _, err := InjectWithOptions(home, antigravityAdapter(), InjectOptions{}); err != nil {
+		t.Fatalf("InjectWithOptions(captura activada) error = %v", err)
+	}
+	if on := readHooks(); on != string(antigravityEngramHooksJSON(true)) || !strings.Contains(on, "mem_capture_passive, mem_save_prompt, mem_update") {
+		t.Fatalf("con la captura activada hooks.json debe ser el de siempre:\n%s", on)
 	}
 }

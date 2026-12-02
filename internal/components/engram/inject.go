@@ -220,7 +220,14 @@ const antigravityEngramPluginJSON = `{
 
 const antigravityEngramToolsMessage = "CRITICAL FIRST ACTION — Ensure these Engram MCP tools are available before responding: mem_save, mem_search, mem_context, mem_session_summary, mem_session_start, mem_session_end, mem_get_observation, mem_suggest_topic_key, mem_capture_passive, mem_save_prompt, mem_update, mem_current_project, mem_judge. When available, also load/select optional mem_review for memory lifecycle review; if mem_review is unavailable, continue with the required tools above. If Antigravity defers MCP tools, load/select these tools from the engram MCP server first. Then call mem_context when the user asks about prior work or the session needs project memory."
 
-func antigravityEngramHooksJSON() []byte {
+// antigravityEngramHooksJSON devuelve los hooks del plugin de Antigravity. Con la
+// captura de prompts apagada (`engram.capture_prompts: false`) el aviso no pide
+// cargar mem_save_prompt; con ella activada es el de siempre.
+func antigravityEngramHooksJSON(capture bool) []byte {
+	message := antigravityEngramToolsMessage
+	if !capture {
+		message = strings.Replace(message, " mem_save_prompt,", "", 1)
+	}
 	cfg := map[string]any{
 		"axiom-engram-tools": map[string]any{
 			"PreInvocation": []any{
@@ -228,7 +235,7 @@ func antigravityEngramHooksJSON() []byte {
 					"type": "command",
 					"command": "printf '%s\\n' '" + mustJSONString(map[string]any{
 						"injectSteps": []any{
-							map[string]any{"ephemeralMessage": antigravityEngramToolsMessage},
+							map[string]any{"ephemeralMessage": message},
 						},
 					}) + "'",
 				},
@@ -256,7 +263,7 @@ func ensureJSONFileIfMissing(path string) (filemerge.WriteResult, error) {
 	return filemerge.WriteFileAtomic(path, []byte("{}\n"), 0o644)
 }
 
-func installAntigravityEngramPlugin(homeDir, engramCommand string) (bool, []string, error) {
+func installAntigravityEngramPlugin(homeDir, engramCommand string, capture bool) (bool, []string, error) {
 	pluginsDir := filepath.Join(homeDir, ".gemini", "antigravity-cli", "plugins")
 	pluginDir := filepath.Join(pluginsDir, "axiom-engram")
 	files := make([]string, 0, 3)
@@ -291,7 +298,7 @@ func installAntigravityEngramPlugin(homeDir, engramCommand string) (bool, []stri
 	files = append(files, pluginMCPPath)
 
 	hooksPath := filepath.Join(pluginDir, "hooks.json")
-	hooksWrite, err := filemerge.WriteFileAtomic(hooksPath, antigravityEngramHooksJSON(), 0o644)
+	hooksWrite, err := filemerge.WriteFileAtomic(hooksPath, antigravityEngramHooksJSON(capture), 0o644)
 	if err != nil {
 		return false, nil, fmt.Errorf("write Antigravity Engram hooks: %w", err)
 	}
@@ -421,7 +428,7 @@ func injectWithOptions(configHomeDir, promptDir string, adapter agents.Adapter, 
 			changed = changed || settingsWrite.Changed
 			files = append(files, settingsTarget)
 
-			pluginChanged, pluginFiles, pluginErr := installAntigravityEngramPlugin(configHomeDir, engramCommand)
+			pluginChanged, pluginFiles, pluginErr := installAntigravityEngramPlugin(configHomeDir, engramCommand, !opts.DisablePromptCapture)
 			if pluginErr != nil {
 				return InjectionResult{}, pluginErr
 			}

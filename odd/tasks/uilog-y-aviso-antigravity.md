@@ -31,7 +31,7 @@ Cerrar los dos restos que F1-8 (privacidad de los datos locales, PR #411) dejó 
 ## Tareas
 
 - [x] **T1 — `ui.log` con `0600`.** Ruta: inline (unas decenas de líneas). Criterio: en Unix, `ui.log` nuevo y uno previo con `0644` quedan en `0600`; la carpeta nueva se crea con `0700`; `docs/privacidad.md` lo dice. Comprobación: `go test ./internal/dashboard -run 'TestOpenUILog'`.
-- [ ] **T2 — aviso de Antigravity según la captura.** Ruta: inline. Criterio: con la captura apagada, `hooks.json` no menciona `mem_save_prompt`; con ella activada, el mensaje es el de siempre. Comprobación: `go test ./internal/components/engram -run 'Antigravity|PromptCapture'`.
+- [x] **T2 — aviso de Antigravity según la captura.** Ruta: inline. Criterio: con la captura apagada, `hooks.json` no menciona `mem_save_prompt`; con ella activada, el mensaje es el de siempre. Comprobación: `go test ./internal/components/engram -run 'Antigravity|PromptCapture'`.
 
 ## Criterios de aceptación
 
@@ -43,7 +43,9 @@ La spec viva no cambia: son restos de implementación de requisitos que F1-8 ya 
 ## Progreso y evidencias
 
 - T1: `go test ./internal/dashboard -run TestOpenUILog` → ok en Windows (`TestOpenUILogRestrictsPermissions` se salta allí; la ejecuta la CI en Linux).
+- T1 cerrada en `5f6277a3e`.
+- T2: `go test ./internal/components/engram -run 'Antigravity|PromptCapture'` → ok; `go vet` y `gofmt` limpios.
 
 ## Siguiente paso
 
-T1.
+Abrir la PR.
