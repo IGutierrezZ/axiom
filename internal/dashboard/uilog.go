@@ -7,26 +7,33 @@ import (
 )
 
 // UILogPath devuelve la ruta de ui.log en el directorio de caché del usuario,
-// creando el directorio. Si no se puede, devuelve os.DevNull. Lo comparten
-// `axiom ui --detach` y el relanzamiento tras actualizar desde el dashboard.
+// creando el directorio con 0700 (solo lo usa ui.log; uno que ya existía conserva
+// su modo). Si no se puede, devuelve os.DevNull. Lo comparten `axiom ui --detach`
+// y el relanzamiento tras actualizar desde el dashboard.
 func UILogPath() string {
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return os.DevNull
 	}
 	dir := filepath.Join(cache, "axiom")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return os.DevNull
 	}
 	return filepath.Join(dir, "ui.log")
 }
 
 // OpenUILog abre ui.log en modo añadir (o os.DevNull si no se puede) y devuelve el
-// fichero y la ruta realmente usada.
+// fichero y la ruta realmente usada. El registro puede contener rutas y salidas de
+// los proyectos: se crea con 0600 y, si una versión anterior lo dejó con permisos
+// más abiertos, se restringe al abrirlo. Un fallo al restringirlo no impide
+// registrar.
 func OpenUILog() (*os.File, string, error) {
 	path := UILogPath()
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err == nil {
+		if path != os.DevNull {
+			_ = f.Chmod(0o600)
+		}
 		return f, path, nil
 	}
 	f, err = os.OpenFile(os.DevNull, os.O_WRONLY, 0)
