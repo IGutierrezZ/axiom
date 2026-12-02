@@ -3,6 +3,7 @@ package uninstall
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -250,5 +251,52 @@ func TestPermissionUninstallClaudeRemovesLegacyHomeDenyRules(t *testing.T) {
 	got := readJSONFileForTest(t, settingsPath)
 	if gotDeny := stringsAt(t, got, "permissions", "deny"); !slices.Equal(gotDeny, []string{"Bash(curl *)", "Read(custom/**)"}) {
 		t.Fatalf("permissions.deny = %v, want solo las entradas del usuario", gotDeny)
+	}
+}
+
+// Ida y vuelta: lo que Inject añade a la configuración del usuario, la
+// desinstalación lo retira entero y sin tocar nada más, incluidas las reglas
+// ampliadas de F1-3.
+func TestPermissionUninstallRemovesExactlyWhatInjectAdded(t *testing.T) {
+	cases := []struct {
+		agent model.AgentID
+		seed  string
+	}{
+		{model.AgentClaudeCode, `{"permissions":{"defaultMode":"acceptEdits","deny":["Bash(curl *)","Read(./secreto.txt)"]},"theme":"dark"}`},
+		{model.AgentOpenCode, `{"permission":{"bash":{"*":"allow","npm publish":"deny"},"read":{"**/mis-notas/**":"deny"}},"theme":"dark"}`},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.agent), func(t *testing.T) {
+			homeDir := t.TempDir()
+			svc, err := NewService(homeDir, t.TempDir(), "dev")
+			if err != nil {
+				t.Fatalf("NewService() error = %v", err)
+			}
+			adapter, ok := svc.registry.Get(tc.agent)
+			if !ok {
+				t.Fatalf("adapter %q not found", tc.agent)
+			}
+			settingsPath := adapter.SettingsPath(homeDir)
+			if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(settingsPath, []byte(tc.seed), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			want := readJSONFileForTest(t, settingsPath)
+
+			if _, err := permissions.Inject(homeDir, adapter); err != nil {
+				t.Fatalf("Inject() error = %v", err)
+			}
+			if injected := readJSONFileForTest(t, settingsPath); reflect.DeepEqual(injected, want) {
+				t.Fatalf("Inject() no añadió nada a %s", settingsPath)
+			}
+
+			applyPermissionOperations(t, homeDir, tc.agent)
+
+			if got := readJSONFileForTest(t, settingsPath); !reflect.DeepEqual(got, want) {
+				t.Fatalf("tras desinstalar = %#v, want la configuración original del usuario %#v", got, want)
+			}
+		})
 	}
 }
