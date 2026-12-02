@@ -128,5 +128,11 @@ const sixTargetArtifacts = `[
   {"name":"axiom_0.0.0-SNAPSHOT_windows_amd64.zip","path":"dist/axiom_0.0.0-SNAPSHOT_windows_amd64.zip","goos":"windows","goarch":"amd64","target":"windows_amd64_v1","type":"Archive","extra":{"Binaries":["axiom.exe"],"Format":"zip","ID":"default"}},
   {"name":"axiom_0.0.0-SNAPSHOT_windows_arm64.zip","path":"dist/axiom_0.0.0-SNAPSHOT_windows_arm64.zip","goos":"windows","goarch":"arm64","target":"windows_arm64_v8.0","type":"Archive","extra":{"Binaries":["axiom.exe"],"Format":"zip","ID":"default"}},
   {"name":"axiom-release-provenance-v1.tar.gz","path":"dist/axiom-release-provenance-v1.tar.gz","type":"Archive","extra":{"Binaries":[],"Format":"tar.gz","ID":"release-provenance"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_linux_amd64.tar.gz.sbom.json","path":"dist/axiom_0.0.0-SNAPSHOT_linux_amd64.tar.gz.sbom.json","type":"SBOM","extra":{"ID":"archives"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_linux_arm64.tar.gz.sbom.json","path":"dist/axiom_0.0.0-SNAPSHOT_linux_arm64.tar.gz.sbom.json","type":"SBOM","extra":{"ID":"archives"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_darwin_amd64.tar.gz.sbom.json","path":"dist/axiom_0.0.0-SNAPSHOT_darwin_amd64.tar.gz.sbom.json","type":"SBOM","extra":{"ID":"archives"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_darwin_arm64.tar.gz.sbom.json","path":"dist/axiom_0.0.0-SNAPSHOT_darwin_arm64.tar.gz.sbom.json","type":"SBOM","extra":{"ID":"archives"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_windows_amd64.zip.sbom.json","path":"dist/axiom_0.0.0-SNAPSHOT_windows_amd64.zip.sbom.json","type":"SBOM","extra":{"ID":"archives"}},
+  {"name":"axiom_0.0.0-SNAPSHOT_windows_arm64.zip.sbom.json","path":"dist/axiom_0.0.0-SNAPSHOT_windows_arm64.zip.sbom.json","type":"SBOM","extra":{"ID":"archives"}},
   {"name":"checksums.txt","path":"dist/checksums.txt","type":"Checksum","extra":{}}
 ]`

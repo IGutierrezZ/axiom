@@ -55,6 +55,27 @@ archives:
           mode: 0644
           mtime: "1970-01-01T00:00:00Z"
 
+# Un SBOM SPDX por archivo de plataforma (`<archivo>.sbom.json`), generado con el
+# syft que fija scripts/install-syft.sh. El archivo de procedencia no lleva SBOM:
+# solo contiene un manifiesto. Los SBOM entran en checksums.txt, así que la firma
+# minisign y la atestación de procedencia también los cubren. Sin `--enrich`:
+# el SBOM no depende de consultas de red.
+sboms:
+  - id: archives
+    artifacts: archive
+    ids:
+      - default
+    cmd: syft
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+    args:
+      - "$artifact"
+      - "--output"
+      - "spdx-json=$document"
+    env:
+      - SYFT_FILE_METADATA_CATALOGER_ENABLED=true
+      - SYFT_CHECK_FOR_APP_UPDATE=false
+
 checksum:
   name_template: "checksums.txt"
   algorithm: sha256

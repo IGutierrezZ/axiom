@@ -46,9 +46,22 @@ func TestReleaseWorkflowUsesFailClosedLeastPrivilegeGates(t *testing.T) {
 		"MINISIGN_PUBLIC_KEYS_CANONICAL: ${{ steps.trust-anchors.outputs.canonical }}",
 		"MINISIGN_SECRET_KEY_FILE:",
 		"version: v2.15.2",
+		"./scripts/install-syft.sh",
+		"actions/attest-build-provenance@",
+		"subject-checksums: ./dist/checksums.txt",
+		"id-token: write",
+		"attestations: write",
+		"attestations: read",
 	} {
 		if !strings.Contains(workflow, required) {
 			t.Errorf("release workflow is missing %q", required)
+		}
+	}
+	// The OIDC and attestation write permissions belong to the publishing job
+	// only, never to the workflow default or the read-only jobs.
+	for _, permission := range []string{"id-token: write", "attestations: write"} {
+		if count := strings.Count(workflow, permission); count != 1 {
+			t.Errorf("%q occurs %d times, want exactly once in the release job", permission, count)
 		}
 	}
 	if count := strings.Count(workflow, "MINISIGN_SECRET_KEY_BASE64"); count != 1 {
@@ -190,8 +203,15 @@ printf '%s\n' "$*" >>"$GH_CALL_LOG"
 tag=${RELEASE_VERIFICATION_TAG:-$GITHUB_REF_NAME}
 if [[ "$1" == api && "$2" == "repos/$GITHUB_REPOSITORY/releases/tags/$tag" ]]; then
   cat <<JSON
-{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[{"name":"axiom_1.2.3_darwin_amd64.tar.gz"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz"},{"name":"axiom_1.2.3_linux_amd64.tar.gz"},{"name":"axiom_1.2.3_linux_arm64.tar.gz"},{"name":"axiom_1.2.3_windows_amd64.zip"},{"name":"axiom_1.2.3_windows_arm64.zip"},{"name":"axiom-release-provenance-v1.tar.gz"},{"name":"checksums.txt"},{"name":"checksums.txt.minisig"}]}
+{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[{"name":"axiom_1.2.3_darwin_amd64.tar.gz"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz"},{"name":"axiom_1.2.3_linux_amd64.tar.gz"},{"name":"axiom_1.2.3_linux_arm64.tar.gz"},{"name":"axiom_1.2.3_windows_amd64.zip"},{"name":"axiom_1.2.3_windows_arm64.zip"},{"name":"axiom_1.2.3_darwin_amd64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_linux_amd64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_linux_arm64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_windows_amd64.zip.sbom.json"},{"name":"axiom_1.2.3_windows_arm64.zip.sbom.json"},{"name":"axiom-release-provenance-v1.tar.gz"},{"name":"checksums.txt"},{"name":"checksums.txt.minisig"}]}
 JSON
+  exit 0
+fi
+if [[ "$1" == attestation && "$2" == verify ]]; then
+  subject=$(basename "$3")
+  [[ "$subject" != "${UNATTESTED_SUBJECT:-}" ]] || exit 1
+  [[ "$*" == *"--repo $GITHUB_REPOSITORY"* && "$*" == *"--deny-self-hosted-runners"* ]] || exit 1
+  [[ "$*" == *"--signer-workflow ${GITHUB_WORKFLOW_REF%%@*}"* && "$*" == *"--source-ref ${GITHUB_WORKFLOW_REF#*@}"* ]] || exit 1
   exit 0
 fi
 if [[ "$1" == release && "$2" == download && "$3" == "$tag" ]]; then
@@ -211,8 +231,11 @@ if [[ "$1" == release && "$2" == download && "$3" == "$tag" ]]; then
   for platform in windows_amd64 windows_arm64; do
     printf 'archive %s\n' "$platform" >"$directory/axiom_1.2.3_${platform}.zip"
   done
+  for archive in "$directory"/axiom_1.2.3_*; do
+    printf '{"spdxVersion":"SPDX-2.3"}\n' >"$archive.sbom.json"
+  done
   printf 'release provenance\n' >"$directory/axiom-release-provenance-v1.tar.gz"
-  (cd "$directory" && sha256sum axiom_1.2.3_*.tar.gz axiom_1.2.3_*.zip axiom-release-provenance-v1.tar.gz >checksums.txt)
+  (cd "$directory" && sha256sum axiom_1.2.3_*.tar.gz axiom_1.2.3_*.zip axiom_1.2.3_*.sbom.json axiom-release-provenance-v1.tar.gz >checksums.txt)
   printf 'test signature\n' >"$directory/checksums.txt.minisig"
   exit 0
 fi
@@ -232,17 +255,24 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 `)
 
 	root := filepath.Clean(filepath.Join("..", ".."))
+	const (
+		releaseWorkflowRef   = "IGutierrezZ/axiom/.github/workflows/release.yml@refs/tags/v1.2.3"
+		promotionWorkflowRef = "IGutierrezZ/axiom/.github/workflows/promote-stable-rc.yml@refs/heads/main"
+	)
 	for _, tc := range []struct {
 		name            string
 		githubRef       string
+		workflowRef     string
 		verificationTag string
 		setExplicitTag  bool
+		unattested      string
 		wantSuccess     bool
 		wantOutput      string
 	}{
 		{
 			name:            "promotion tag overrides workflow dispatch main ref",
 			githubRef:       "main",
+			workflowRef:     promotionWorkflowRef,
 			verificationTag: "v1.2.3",
 			setExplicitTag:  true,
 			wantSuccess:     true,
@@ -250,14 +280,35 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 		{
 			name:        "native tag ref remains supported",
 			githubRef:   "v1.2.3",
+			workflowRef: releaseWorkflowRef,
 			wantSuccess: true,
 		},
 		{
 			name:            "empty explicit promotion tag fails closed",
 			githubRef:       "v1.2.3",
+			workflowRef:     releaseWorkflowRef,
 			verificationTag: "",
 			setExplicitTag:  true,
 			wantOutput:      "RELEASE_VERIFICATION_TAG is empty",
+		},
+		{
+			name:        "release workflow from another tag fails closed",
+			githubRef:   "v1.2.3",
+			workflowRef: "IGutierrezZ/axiom/.github/workflows/release.yml@refs/tags/v1.2.4",
+			wantOutput:  "release workflow ref does not match the verified tag",
+		},
+		{
+			name:        "unexpected signer workflow fails closed",
+			githubRef:   "v1.2.3",
+			workflowRef: "IGutierrezZ/axiom/.github/workflows/ci.yml@refs/tags/v1.2.3",
+			wantOutput:  "unexpected signer workflow",
+		},
+		{
+			name:        "unattested SBOM fails closed",
+			githubRef:   "v1.2.3",
+			workflowRef: releaseWorkflowRef,
+			unattested:  "axiom_1.2.3_windows_arm64.zip.sbom.json",
+			wantOutput:  "build provenance attestation does not verify for axiom_1.2.3_windows_arm64.zip.sbom.json",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -270,7 +321,7 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 			for _, value := range os.Environ() {
 				name, _, _ := strings.Cut(value, "=")
 				switch name {
-				case "PATH", "GH_CALL_LOG", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_REF_NAME", "MINISIGN_PUBLIC_KEYS", "EXPECTED_SIGNING_KEY", "RELEASE_VERIFICATION_TAG":
+				case "PATH", "GH_CALL_LOG", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_REF_NAME", "GITHUB_WORKFLOW_REF", "MINISIGN_PUBLIC_KEYS", "EXPECTED_SIGNING_KEY", "RELEASE_VERIFICATION_TAG", "UNATTESTED_SUBJECT":
 					continue
 				}
 				environment = append(environment, value)
@@ -281,8 +332,10 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 				"GH_TOKEN=read-only-test-token",
 				"GITHUB_REPOSITORY=IGutierrezZ/axiom",
 				"GITHUB_REF_NAME="+tc.githubRef,
+				"GITHUB_WORKFLOW_REF="+tc.workflowRef,
 				"MINISIGN_PUBLIC_KEYS="+firstKey+","+signingKey,
 				"EXPECTED_SIGNING_KEY="+signingKey,
+				"UNATTESTED_SUBJECT="+tc.unattested,
 			)
 			if tc.setExplicitTag {
 				command.Env = append(command.Env, "RELEASE_VERIFICATION_TAG="+tc.verificationTag)
@@ -305,8 +358,18 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 				t.Fatal(err)
 			}
 			lines := strings.Split(strings.TrimSpace(string(calls)), "\n")
-			if len(lines) != 2 || !strings.HasPrefix(lines[0], "api repos/") || !strings.HasPrefix(lines[1], "release download v1.2.3 ") {
+			// The API read, the download, then one attestation check for each
+			// of the 7 archives and 6 SBOMs in the signed manifest.
+			if len(lines) != 15 || !strings.HasPrefix(lines[0], "api repos/") || !strings.HasPrefix(lines[1], "release download v1.2.3 ") {
 				t.Fatalf("release verifier used commands outside the approved read-only surface: %q", lines)
+			}
+			for _, line := range lines[2:] {
+				if !strings.HasPrefix(line, "attestation verify ") {
+					t.Fatalf("release verifier used commands outside the approved read-only surface: %q", line)
+				}
+			}
+			if output := string(output); !strings.Contains(output, "authenticated 7 archives and 6 SBOMs for v1.2.3") {
+				t.Fatalf("release verification output = %q, want the archive and SBOM census", output)
 			}
 		})
 	}
@@ -469,6 +532,22 @@ func TestReleaseSecurityScriptsAreSyntacticallyValidAndFailClosed(t *testing.T) 
 				`axiom_${version}_linux_amd64.tar.gz`,
 				`axiom-release-provenance-v1.tar.gz`,
 				`checksums.txt.minisig`,
+				`${archive}.sbom.json`,
+				`gh attestation verify`,
+				`--signer-workflow "$signer_workflow"`,
+				`--source-ref "$signer_ref"`,
+				`--deny-self-hosted-runners`,
+				`[[ "$signer_ref" == "refs/tags/$tag" ]]`,
+			},
+		},
+		{
+			path: "install-syft.sh",
+			required: []string{
+				`readonly SYFT_VERSION=`,
+				`readonly SYFT_LINUX_AMD64_SHA256=`,
+				`sha256sum --check --strict`,
+				`--proto '=https'`,
+				`>>"$GITHUB_PATH"`,
 			},
 		},
 		{

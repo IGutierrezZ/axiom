@@ -78,6 +78,7 @@ func TestCodeownersCoverCriticalPaths(t *testing.T) {
 		".github/workflows/ci.yml",
 		"scripts/install.sh",
 		"scripts/install.ps1",
+		"scripts/install-syft.sh",
 		"scripts/verify-release-assets.sh",
 		".goreleaser.yaml",
 		"internal/components/permissions/inject.go",

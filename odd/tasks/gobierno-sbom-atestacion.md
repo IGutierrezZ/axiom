@@ -58,7 +58,17 @@ Aplicar la parte del repositorio de la acción F1-9 de la fase 1 de la auditorí
   - `git grep HOMEBREW_TAP_TOKEN` fuera del archivo histórico solo encuentra la instrucción de no crearlo (`docs/release-signing.md`) y las dos pruebas que lo prohíben;
   - nueva `TestRepositoryReleaseWorkflowMatchesTheCanonicalPlan`: compara `release.yml` con el YAML canónico en proceso (hasta ahora solo lo hacía la CI con `go run`). Pasa, y con el `release.yml` anterior falla;
   - `go test ./internal/update/ ./internal/releasepolicy/ -run 'TestReleaseWorkflowUsesFailClosed|TestStablePromotion|TestRepository|TestValidateArtifacts' -count=1` pasa.
-- [ ] T4 · SBOM y atestación: `sboms:` en `.goreleaser.yaml`, `scripts/install-syft.sh`, los tres flujos, `releasepolicy` (YAML canónico y recuento de artefactos con los SBOM ligados a cada archivo), `verify-release-assets.sh` con `gh attestation verify`, sus pruebas y `docs/release-signing.md`.
+- [x] T4 · SBOM y atestación: `sboms:` en `.goreleaser.yaml`, `scripts/install-syft.sh`, los tres flujos, `releasepolicy` (YAML canónico y recuento de artefactos con los SBOM ligados a cada archivo), `verify-release-assets.sh` con `gh attestation verify`, sus pruebas y `docs/release-signing.md`.
+
+  **Ruta:** inline (el diseño estaba cerrado y la lectura preparaba la escritura).
+  **Evidencia:**
+  - `go test ./internal/update/ ./internal/releasepolicy/ -run '<familia de release, CODEOWNERS y verificador>' -count=1 -v`: pasan las pruebas en proceso, incluida la nueva `TestValidateArtifactsRequiresOneSBOMPerPlatformArchive` (8 desviaciones rechazadas: SBOM ausente, repetido, del archivo de procedencia, sin archivo, de otro formato, fuera de `dist/`, de otra configuración y ligado a una plataforma);
+  - `TestRepositoryGoReleaserConfigMatchesTheCanonicalPlan` y `TestRepositoryReleaseWorkflowMatchesTheCanonicalPlan` pasan con los ficheros del repositorio;
+  - `verify-release-assets.sh` con el `gh` y el `minisign` simulados de su prueba, en Git Bash (con envoltorios locales para el CRLF de `jq` y el `*` de `sha256sum` de Cygwin): `release.yml` y `promote-stable-rc.yml` terminan con «authenticated 7 archives and 6 SBOMs» tras 13 `attestation verify`; otra etiqueta, otro flujo y un SBOM sin atestación fallan con su mensaje;
+  - `go vet` de los dos paquetes limpio; `bash -n` de los scripts limpio.
+
+  **Solo en la CI:** `TestReleaseAssetVerifierPreservesReadOnlyRotationVerification` (Linux) y la familia `TestReleaseDistributionPolicy*` (`go run`), con cuatro mutaciones nuevas: SBOM de otra herramienta, SBOM ausente, atestación retirada y OIDC a nivel de flujo.
+  **Límite conocido:** `promote-stable-rc.yml` instala syft desde el código promovido, así que una RC anterior a este cambio ya no se puede promover (tampoco tendría SBOM que la verificación exige). La recuperación `verify-existing` de una release publicada por `release.yml` tampoco pasaría la atestación, que exige el flujo que verifica.
 - [ ] T5 · Spec viva (`axiom-distribution-identity`) e integración con `axiom archive integrate --odd`.
 
 ## Criterios de aceptación
