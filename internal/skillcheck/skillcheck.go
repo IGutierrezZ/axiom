@@ -1,6 +1,6 @@
 // Package skillcheck es la única fuente de reglas para validar skills
 // (`SKILL.md`). La usan el test de assets embebidos, las puertas de entrada
-// (`axiom skill approve` y el minero) y las comprobaciones bajo
+// (`axiom skill approve`) y las comprobaciones bajo
 // demanda (`axiom doctor`, `axiom skill check`).
 //
 // El paquete no depende de la CLI ni escribe nada: informa de hallazgos con
@@ -27,7 +27,7 @@ const (
 type Profile string
 
 const (
-	// Canonical: assets embebidos, skills minadas; las reglas canónicas son errores.
+	// Canonical: assets embebidos; las reglas canónicas son errores.
 	Canonical Profile = "canonical"
 	// Portable: skills de terceros y carpetas de usuario/proyecto; las reglas
 	// canónicas son avisos.

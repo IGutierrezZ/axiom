@@ -1,7 +1,7 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-02 12:34:15 UTC
+> **Última Sincronización:** 2026-12-02 12:36:32 UTC
 > **Total Dominios:** 50 | **Total Requerimientos:** 657 | **Total Escenarios BDD:** 3281
 
 ---
@@ -11,7 +11,7 @@
 | Dominio | Título de la Especificación | Reqs | Escenarios | Enlace |
 | :--- | :--- | :---: | :---: | :--- |
 | `antigravity-support` | Antigravity support | 4 | 4 | [Ver Spec](specs/antigravity-support/spec.md) |
-| `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) y Minería Heurística con Gobernanza Human-in-the-Loop | 11 | 16 | [Ver Spec](specs/autoskills/spec.md) |
+| `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) con Gobernanza Human-in-the-Loop | 11 | 16 | [Ver Spec](specs/autoskills/spec.md) |
 | `axiom-binary-ci-coverage` | Especificación Viva: Cobertura de Integración Continua sobre el Binario Canónico | 2 | 2 | [Ver Spec](specs/axiom-binary-ci-coverage/spec.md) |
 | `axiom-distribution-identity` | Especificación Viva: Identidad de Distribución de Axiom | 11 | 15 | [Ver Spec](specs/axiom-distribution-identity/spec.md) |
 | `axiom-sdd-cli-integration` | Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13) | 14 | 83 | [Ver Spec](specs/axiom-sdd-cli-integration/spec.md) |
@@ -80,9 +80,9 @@ Defines the required behavior for supporting Google Antigravity through the publ
 - **[RF-AGV-04]** Antigravity shares the Gemini global prompt surface
   - *Escenario BDD:* Antigravity and Gemini CLI are selected together
 
-### Dominio: `autoskills` — Especificación de Requerimientos: Autoskills (midudev/autoskills) y Minería Heurística con Gobernanza Human-in-the-Loop
+### Dominio: `autoskills` — Especificación de Requerimientos: Autoskills (midudev/autoskills) con Gobernanza Human-in-the-Loop
 
-Definir de forma rigurosa, ejecutable y verificable los requerimientos funcionales, no funcionales y escenarios BDD para la integración del catálogo oficial de `midudev/autoskills`, el cliente nativo en Go con verificación criptográfica SHA-256, el motor de minería heurística de repositorio, el buzón transitorio de gobernanza *Human-in-the-Loop* (`.axiom/skills/inbox/`), los subcomandos de la CLI `axiom skill` y la extensión del Dashboard Web local en el runtime de Axiom.
+Definir de forma rigurosa, ejecutable y verificable los requerimientos funcionales, no funcionales y escenarios BDD para la integración del catálogo oficial de `midudev/autoskills`, el cliente nativo en Go con verificación criptográfica SHA-256, la detección del stack de todos los repositorios del proyecto, el buzón transitorio de gobernanza *Human-in-the-Loop* (`.axiom/skills/inbox/`), los subcomandos de la CLI `axiom skill` y la extensión del Dashboard Web local en el runtime de Axiom.
 
 **Archivo:** [`specs/autoskills/spec.md`](specs/autoskills/spec.md)
 

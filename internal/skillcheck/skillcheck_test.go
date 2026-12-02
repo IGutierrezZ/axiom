@@ -20,7 +20,7 @@ func rules(fs []Finding, sev Severity) map[string]bool {
 }
 
 func TestCheckContentTabla(t *testing.T) {
-	canonicalOK := "---\nname: demo\ndescription: \"Hace algo. Trigger: cuando pidan demo.\"\nmetadata:\n  origin: mined\n  trigger: \"x\"\n---\nbody\n"
+	canonicalOK := "---\nname: demo\ndescription: \"Hace algo. Trigger: cuando pidan demo.\"\nmetadata:\n  origin: midudev\n  trigger: \"x\"\n---\nbody\n"
 	tests := []struct {
 		name    string
 		content string
