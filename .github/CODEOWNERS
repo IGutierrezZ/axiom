@@ -1,0 +1,35 @@
+# Propietarios de las rutas críticas de Axiom.
+#
+# GitHub pide la revisión de estos propietarios en las PR que tocan sus rutas.
+# La revisión NO es obligatoria: el ruleset de `main` no exige «Require review
+# from Code Owners» mientras haya un solo mantenedor, porque bloquearía sus
+# propias PR. Cuando haya un segundo mantenedor, se añade aquí y se activa la
+# regla en el ruleset.
+#
+# Todas las rutas van ancladas a la raíz (empiezan por `/`). Si una regla
+# posterior coincide con la misma ruta, gana la última. La prueba
+# TestCodeownersCoverCriticalPaths (internal/update) comprueba que cada ruta
+# crítica existe y tiene propietario.
+
+# Actualizador y verificación de releases descargadas.
+/internal/update/                    @IGutierrezZ
+
+# Política de distribución que valida cada release antes de publicarla.
+/internal/releasepolicy/             @IGutierrezZ
+/internal/releasepolicycmd/          @IGutierrezZ
+/internal/releaseprovenancecmd/      @IGutierrezZ
+
+# Flujos de CI y de publicación.
+/.github/workflows/                  @IGutierrezZ
+/.github/CODEOWNERS                  @IGutierrezZ
+
+# Instaladores, herramientas de release y su configuración.
+/scripts/install*                    @IGutierrezZ
+/scripts/*release*                   @IGutierrezZ
+/.goreleaser.yaml                    @IGutierrezZ
+
+# Permisos que Axiom escribe en los agentes.
+/internal/components/permissions/    @IGutierrezZ
+
+# Política de seguridad.
+/SECURITY.md                         @IGutierrezZ

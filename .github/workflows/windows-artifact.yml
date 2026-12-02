@@ -68,6 +68,15 @@ jobs:
           version: v2.15.2
           install-only: true
 
+      # El snapshot también genera los SBOM, y la política de distribución los
+      # exige. Una revisión anterior a los SBOM no tiene este script.
+      - name: Install Syft
+        run: |
+          set -euo pipefail
+          if [[ -x scripts/install-syft.sh ]]; then
+            ./scripts/install-syft.sh
+          fi
+
       # Esto no es una release: el hook de procedencia no tiene etiqueta que
       # atestiguar, así que se le retira la identidad de GitHub Actions y escribe
       # el manifiesto local, que declara que no hay procedencia de release.

@@ -43,7 +43,29 @@ archives=(
   # before a single byte is checked (#4016).
   "axiom-release-provenance-v1.tar.gz"
 )
-expected_assets=("${archives[@]}" checksums.txt checksums.txt.minisig)
+# Un SBOM SPDX por archivo de plataforma; el de procedencia no lleva. Van en el
+# manifiesto firmado y en la atestación, como los archivos.
+sboms=()
+for archive in "${archives[@]}"; do
+  [[ "$archive" == axiom-release-provenance-v1.tar.gz ]] && continue
+  sboms+=("${archive}.sbom.json")
+done
+subjects=("${archives[@]}" "${sboms[@]}")
+expected_assets=("${subjects[@]}" checksums.txt checksums.txt.minisig)
+
+# Las atestaciones de procedencia las firma el job de publicación del mismo flujo
+# y la misma ejecución que lanza esta verificación (release.yml desde la etiqueta,
+# o promote-stable-rc.yml), así que se exige exactamente esa identidad.
+: "${GITHUB_WORKFLOW_REF:?GITHUB_WORKFLOW_REF is required}"
+signer_workflow=${GITHUB_WORKFLOW_REF%%@*}
+signer_ref=${GITHUB_WORKFLOW_REF#*@}
+[[ -n "$signer_ref" && "$signer_ref" != "$GITHUB_WORKFLOW_REF" ]] || die "GITHUB_WORKFLOW_REF has no ref"
+case "$signer_workflow" in
+  "$GITHUB_REPOSITORY/.github/workflows/release.yml")
+    [[ "$signer_ref" == "refs/tags/$tag" ]] || die "release workflow ref does not match the verified tag" ;;
+  "$GITHUB_REPOSITORY/.github/workflows/promote-stable-rc.yml") ;;
+  *) die "unexpected signer workflow $signer_workflow" ;;
+esac
 
 work=$(mktemp -d)
 cleanup() {
@@ -84,10 +106,21 @@ done
 [[ "$trusted" == "repo=$GITHUB_REPOSITORY;tag=$tag" ]] || die "remote trusted comment identity mismatch"
 
 mapfile -t manifest_assets < <(awk 'NF == 2 { print $2 }' "$download_dir/checksums.txt" | LC_ALL=C sort)
-mapfile -t sorted_archives < <(printf '%s\n' "${archives[@]}" | LC_ALL=C sort)
-if ! diff -u <(printf '%s\n' "${sorted_archives[@]}") <(printf '%s\n' "${manifest_assets[@]}"); then
-  die "signed manifest has duplicate, missing, or unexpected archive entries"
+mapfile -t sorted_subjects < <(printf '%s\n' "${subjects[@]}" | LC_ALL=C sort)
+if ! diff -u <(printf '%s\n' "${sorted_subjects[@]}") <(printf '%s\n' "${manifest_assets[@]}"); then
+  die "signed manifest has duplicate, missing, or unexpected archive or SBOM entries"
 fi
 (cd "$download_dir" && sha256sum --check --strict checksums.txt)
 
-printf 'remote release verification: authenticated %d archives for %s\n' "${#archives[@]}" "$tag"
+# Build provenance (SLSA) for every signed subject, from the exact signer
+# workflow and ref, on a GitHub-hosted runner.
+for subject in "${subjects[@]}"; do
+  gh attestation verify "$download_dir/$subject" \
+    --repo "$GITHUB_REPOSITORY" \
+    --signer-workflow "$signer_workflow" \
+    --source-ref "$signer_ref" \
+    --deny-self-hosted-runners >/dev/null ||
+    die "build provenance attestation does not verify for $subject"
+done
+
+printf 'remote release verification: authenticated %d archives and %d SBOMs for %s\n' "${#archives[@]}" "${#sboms[@]}" "$tag"

@@ -22,6 +22,33 @@ The public key is not secret, but its provenance is security-critical. A key fet
 
 The installers do this for you. `scripts/install.sh` requires `minisign` (it stops and prints how to install it when it is missing), verifies `checksums.txt.minisig` with the keys pinned in the script (`RELEASE_MINISIGN_PUBLIC_KEYS`), requires the trusted comment `repo=IGutierrezZ/axiom;tag=<release tag>` and then checks the archive against the one line of `checksums.txt` whose second field is exactly its name. Any failure installs nothing, and no option skips it (`--insecure` was removed). `scripts/install.ps1` pins the same keys (`$RELEASE_MINISIGN_PUBLIC_KEYS`) and verifies the signature when `minisign.exe` is available; see [Windows distribution](#windows-distribution-unsigned-binary).
 
+### SBOM and build provenance attestation
+
+Each stable release also publishes, for every platform archive, an SPDX JSON SBOM named `<archive>.sbom.json` (for example `axiom_X.Y.Z_linux_amd64.tar.gz.sbom.json`). GoReleaser generates it with syft, pinned by version and SHA-256 in `scripts/install-syft.sh`. The SBOMs are listed in `checksums.txt`, so the minisign signature above covers them too. The release provenance archive has no SBOM: it only carries a manifest.
+
+Every file in `checksums.txt` (the six archives, the provenance archive and the six SBOMs) also gets a [GitHub build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (SLSA v1), signed through Sigstore with the OIDC identity of the publishing workflow. Verify it with the GitHub CLI, which needs no key of its own:
+
+```bash
+gh attestation verify axiom_X.Y.Z_linux_amd64.tar.gz \
+  --repo IGutierrezZ/axiom \
+  --signer-workflow IGutierrezZ/axiom/.github/workflows/release.yml \
+  --source-ref refs/tags/vX.Y.Z \
+  --deny-self-hosted-runners
+
+gh attestation verify axiom_X.Y.Z_linux_amd64.tar.gz.sbom.json \
+  --repo IGutierrezZ/axiom \
+  --signer-workflow IGutierrezZ/axiom/.github/workflows/release.yml \
+  --source-ref refs/tags/vX.Y.Z
+```
+
+A release published by the stable promotion workflow is signed by `IGutierrezZ/axiom/.github/workflows/promote-stable-rc.yml` instead, with the ref that dispatched it. The attestation proves which workflow, commit and runner built the file; the minisign signature remains the trust anchor the updater and the installers check. The post-publication `verify` job runs the same `gh attestation verify` on every archive and SBOM, bound to its own workflow and ref, and fails the release when any of them does not verify.
+
+The first release after this change is the real end-to-end check; it was not exercised by publishing a test release. On that release, confirm that:
+
+1. the `preflight` job passes "Verify release distribution policy" with the six SBOMs in `dist/artifacts.json`;
+2. the `release` job summary lists the attestation of the 13 subjects in `checksums.txt`;
+3. the `verify` job ends with `remote release verification: authenticated 7 archives and 6 SBOMs for vX.Y.Z`.
+
 ## Provision the first signed release
 
 > Maintainer-only boundary: this repository intentionally contains no production private key. The production public key appears only in the two installers, pinned as described above.
@@ -41,7 +68,7 @@ The installers do this for you. `scripts/install.sh` requires `minisign` (it sto
    | `MINISIGN_PUBLIC_KEYS` | Repository Actions variable | One canonical Minisign base64 public-key payload; during rotation, exactly two distinct payloads separated by one comma, with no whitespace or trailing separator |
    | `MINISIGN_SECRET_KEY_BASE64` | Protected `release` environment secret | Base64 of the complete `axiom-release.key` file |
 
-5. Keep the existing `HOMEBREW_TAP_TOKEN` environment secret. Do not add the Minisign private key to repository variables, files, logs, artifacts, caches, or command-line arguments.
+5. Do not create a `HOMEBREW_TAP_TOKEN` secret: no Homebrew tap is published, and the release workflows no longer read it. If an old environment still holds one, delete it. Do not add the Minisign private key to repository variables, files, logs, artifacts, caches, or command-line arguments.
 6. Run no release until `scripts/release-signing-preflight.sh` proves that the private key derives one configured public key, rejects the isolated test key, and signs/verifies an exact repository/tag canary.
 
 The workflow validates the complete repository-variable value, exports a separate canonical value, and permits GoReleaser to inject only that validated output through this exact linker variable:
@@ -115,8 +142,8 @@ analyze and allow (for example in an EDR such as Cortex) before it is rolled out
 
 `scripts/verify-release-distribution-policy.sh` requires exactly the six targets
 (linux, darwin and windows on amd64 and arm64), the Windows zip format and no
-Scoop entry, and the remote asset check accepts exactly the six archives, the
-release provenance archive and the signed checksum manifest.
+Scoop entry, and the remote asset check accepts exactly the six archives, their
+six SBOMs, the release provenance archive and the signed checksum manifest.
 
 Publicly trusted Authenticode signing (for example Azure Artifact Signing with
 GitHub OIDC, signing both executables before archive and checksum generation)
@@ -131,8 +158,10 @@ The tag workflow fails unless all of these hold:
 - the worktree and module graph remain immutable (`go mod tidy -diff`);
 - tests, vet, and format checks pass under read-only token permissions;
 - the protected signing key matches a non-test injected trust anchor;
-- the release distribution policy (six targets, Windows as zip, no Scoop) passes before any publication;
+- the release distribution policy (six targets, Windows as zip, one SBOM per platform archive, no Scoop) passes before any publication;
 - GoReleaser signs the full `${artifact}` path with the exact trusted comment;
+- `actions/attest-build-provenance` attests every file listed in `checksums.txt`, from the publishing job only (`id-token: write` and `attestations: write` exist nowhere else);
+- every archive and SBOM has a build provenance attestation from the same workflow and ref (`gh attestation verify`, in the read-only `verify` job);
 - the published GitHub asset set is exact, the remote signature is valid, and every remote checksum verifies.
 
 ### Before tagging: a green CI run on the exact SHA

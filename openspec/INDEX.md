@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-02 13:08:36 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 660 | **Total Escenarios BDD:** 3292
+> **Última Sincronización:** 2026-12-02 13:17:06 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 661 | **Total Escenarios BDD:** 3295
 
 ---
 
@@ -13,7 +13,7 @@
 | `antigravity-support` | Antigravity support | 4 | 4 | [Ver Spec](specs/antigravity-support/spec.md) |
 | `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) con Gobernanza Human-in-the-Loop | 11 | 16 | [Ver Spec](specs/autoskills/spec.md) |
 | `axiom-binary-ci-coverage` | Especificación Viva: Cobertura de Integración Continua sobre el Binario Canónico | 2 | 2 | [Ver Spec](specs/axiom-binary-ci-coverage/spec.md) |
-| `axiom-distribution-identity` | Especificación Viva: Identidad de Distribución de Axiom | 12 | 18 | [Ver Spec](specs/axiom-distribution-identity/spec.md) |
+| `axiom-distribution-identity` | Especificación Viva: Identidad de Distribución de Axiom | 13 | 21 | [Ver Spec](specs/axiom-distribution-identity/spec.md) |
 | `axiom-sdd-cli-integration` | Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13) | 14 | 83 | [Ver Spec](specs/axiom-sdd-cli-integration/spec.md) |
 | `axiom-skills-index-governance` | Especificación Viva: Gobernanza del Índice Unificado de Skills | 7 | 14 | [Ver Spec](specs/axiom-skills-index-governance/spec.md) |
 | `axiom-tui-branding` | Especificación de Requerimientos: Arranque de axiom, Comandos de Ecosistema en CLI axiom y Pasarela de gentle-ai (INC-14) | 3 | 7 | [Ver Spec](specs/axiom-tui-branding/spec.md) |
@@ -161,6 +161,10 @@ Contrato de nombre publicado por clase de superficie: instalador y tap, compuert
   - *Escenario BDD:* Firma de otra clave o de otra release
   - *Escenario BDD:* Entrada que solo coincide por subcadena
   - *Escenario BDD:* Equipo sin minisign
+- **[RF-DIS-13]** SBOM y atestación de procedencia de cada release
+  - *Escenario BDD:* La release publica un SBOM por archivo
+  - *Escenario BDD:* Un fichero sin atestación detiene la verificación
+  - *Escenario BDD:* La atestación es de otro flujo o de otra etiqueta
 
 ### Dominio: `axiom-sdd-cli-integration` — Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13)
 

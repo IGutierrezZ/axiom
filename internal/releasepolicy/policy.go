@@ -295,12 +295,12 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 	}
 	// Six binaries (the canonical axiom build for each target: linux, darwin
 	// and windows, each on amd64 and arm64), six platform archives plus the
-	// provenance archive, and no
+	// provenance archive, one SBOM per platform archive, and no
 	// Homebrew formula. The upstream tap was withdrawn because this fork does
 	// not own it, and the retired gentle-ai binary is no longer built nor
 	// published. Measured against a real snapshot, never inferred from the
 	// configuration.
-	expectedCounts := map[string]int{"Metadata": 1, "Binary": 6, "Archive": 7, "Checksum": 1}
+	expectedCounts := map[string]int{"Metadata": 1, "Binary": 6, "Archive": 7, "SBOM": 6, "Checksum": 1}
 	byType := make(map[string][]artifact)
 	counts := make(map[string]int)
 	paths := make(map[string]struct{})
@@ -364,6 +364,7 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 	}
 
 	seenArchives := make(map[string]struct{})
+	platformArchives := make(map[string]struct{})
 	snapshotVersion := ""
 	provenanceArchive := false
 	for _, item := range byType["Archive"] {
@@ -406,12 +407,35 @@ func validateArtifacts(root string, payload []byte, markerTime time.Time) error 
 			return fmt.Errorf("resolved archive target is repeated: %s", platform)
 		}
 		seenArchives[platform] = struct{}{}
+		platformArchives[item.Name] = struct{}{}
 	}
 	if len(seenArchives) != len(expectedTargets) {
 		return errors.New("resolved archive matrix is incomplete")
 	}
 	if !provenanceArchive {
 		return errors.New("resolved release provenance archive is missing")
+	}
+
+	// Each platform archive has exactly one SPDX SBOM named after it, from the
+	// single `archives` SBOM config. GoReleaser records an SBOM without a
+	// platform, so the archive it describes is read from its name. The
+	// provenance archive has none: it only carries a manifest.
+	seenSBOMs := make(map[string]struct{})
+	for _, item := range byType["SBOM"] {
+		archive, ok := strings.CutSuffix(item.Name, ".sbom.json")
+		if _, platformArchive := platformArchives[archive]; !ok || !platformArchive {
+			return fmt.Errorf("resolved SBOM does not describe a platform archive: %q", item.Name)
+		}
+		if item.Path != "dist/"+item.Name || item.GOOS != "" || item.GOARCH != "" || item.Target != "" || extraString(item.Extra, "ID") != "archives" {
+			return fmt.Errorf("resolved SBOM identity changed: %q", item.Name)
+		}
+		if _, exists := seenSBOMs[archive]; exists {
+			return fmt.Errorf("resolved SBOM is repeated: %q", item.Name)
+		}
+		seenSBOMs[archive] = struct{}{}
+	}
+	if len(seenSBOMs) != len(platformArchives) {
+		return errors.New("resolved SBOM set is incomplete")
 	}
 
 	if item := byType["Checksum"][0]; item.Name != "checksums.txt" || item.Path != "dist/checksums.txt" {
@@ -594,6 +618,19 @@ archives:
         info:
           mode: 0644
           mtime: "1970-01-01T00:00:00Z"
+sboms:
+  - id: archives
+    artifacts: archive
+    ids:
+      - default
+    cmd: syft
+    args:
+      - "$artifact"
+      - "--output"
+      - "spdx-json=$document"
+    env:
+      - SYFT_FILE_METADATA_CATALOGER_ENABLED=true
+      - SYFT_CHECK_FOR_APP_UPDATE=false
 checksum:
   name_template: "checksums.txt"
   algorithm: sha256
@@ -668,6 +705,8 @@ jobs:
           printf '%s\n' "$run_id" >"$marker"
           printf 'RELEASE_POLICY_SNAPSHOT_MARKER=%s\n' "$marker" >>"$GITHUB_ENV"
           printf 'RELEASE_POLICY_SNAPSHOT_RUN_ID=%s\n' "$run_id" >>"$GITHUB_ENV"
+      - name: Install Syft
+        run: ./scripts/install-syft.sh
       - name: Resolve release distribution plan without publishing
         uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94
         with:
@@ -694,6 +733,8 @@ jobs:
     environment: release
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout exact tag
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -740,6 +781,8 @@ jobs:
           MINISIGN_PUBLIC_KEYS: ${{ vars.MINISIGN_PUBLIC_KEYS }}
           MINISIGN_PUBLIC_KEYS_CANONICAL: ${{ steps.trust-anchors.outputs.canonical }}
         run: ./scripts/release-signing-preflight.sh
+      - name: Install Syft
+        run: ./scripts/install-syft.sh
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94
         with:
@@ -747,9 +790,12 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           MINISIGN_SECRET_KEY_FILE: ${{ env.MINISIGN_SECRET_KEY_FILE }}
           MINISIGN_PUBLIC_KEYS_CANONICAL: ${{ steps.trust-anchors.outputs.canonical }}
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-checksums: ./dist/checksums.txt
       - name: Remove signing material
         if: always()
         run: |
@@ -767,6 +813,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      attestations: read
     steps:
       - name: Checkout exact tag
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd

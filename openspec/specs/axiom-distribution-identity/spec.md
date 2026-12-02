@@ -141,12 +141,13 @@ El archivo de procedencia de release DEBE llamarse `axiom-release-provenance-v1.
 ### Requirement: Distribución de Windows sin firma Authenticode bajo el manifiesto firmado (RF-DIS-11)
 
 Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom_<versión>_windows_arm64.zip`, con `axiom.exe` dentro, junto a los archivos de Linux y macOS y en el mismo `checksums.txt` firmado con minisign. El ejecutable no lleva firma Authenticode. La política de distribución DEBE exigir exactamente los seis destinos y el formato `zip` en Windows, y NO DEBE admitir Scoop. Un workflow manual de solo lectura DEBE poder generar los `zip` de Windows de cualquier revisión como artefacto, sin firmar ni publicar una release. `install.ps1` DEBE comprobar el SHA-256 del `zip`. Si encuentra `minisign.exe`, DEBE verificar además la firma con las claves fijadas en el script; si no lo encuentra, DEBE avisar de forma visible de que solo se comprobó el checksum.
+(Previously: la verificación remota exigía exactamente los seis archivos de plataforma, el de procedencia y el manifiesto firmado; ahora exige también sus seis SBOM.)
 
 #### Scenario: La release incluye Windows bajo el mismo manifiesto
 - **DADO** una versión etiquetada `vX.Y.Z`
 - **CUANDO** el pipeline de release publica los activos
 - **ENTONCES** los dos `zip` de Windows aparecen en la release y en `checksums.txt`
-- **Y** la verificación remota exige exactamente seis archivos de plataforma, el de procedencia y el manifiesto firmado
+- **Y** la verificación remota exige exactamente seis archivos de plataforma, sus seis SBOM, el de procedencia y el manifiesto firmado
 
 #### Scenario: Instalación sin minisign
 - **DADO** un equipo Windows sin `minisign.exe` en el `PATH`
@@ -174,4 +175,24 @@ Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom
 - **CUANDO** se ejecuta `install.sh`
 - **ENTONCES** el script se detiene antes de descargar nada
 - **Y** muestra `brew install minisign` y `apt install minisign`
+
+### Requirement: SBOM y atestación de procedencia de cada release (RF-DIS-13)
+
+Cada release estable DEBE publicar un SBOM SPDX JSON por archivo de plataforma, llamado `<archivo>.sbom.json` y generado por GoReleaser con el syft que fija `scripts/install-syft.sh` (versión y SHA-256 del tarball). El archivo de procedencia NO DEBE llevar SBOM. Los SBOM DEBEN figurar en `checksums.txt`, bajo la firma minisign. El job que publica DEBE atestiguar con `actions/attest-build-provenance` cada fichero de `checksums.txt`, y es el único job con `id-token: write` y `attestations: write`. La verificación posterior DEBE exigir con `gh attestation verify` que cada archivo y cada SBOM tenga una atestación del mismo flujo y la misma referencia que la ejecuta, generada en un runner de GitHub. La política de distribución DEBE rechazar un SBOM de más, de menos, repetido, que no corresponda a un archivo de plataforma o generado por otra configuración.
+
+#### Scenario: La release publica un SBOM por archivo
+- **DADO** una versión etiquetada `vX.Y.Z`
+- **CUANDO** el pipeline de release publica los activos
+- **ENTONCES** cada uno de los seis archivos de plataforma tiene su `<archivo>.sbom.json` en la release y en `checksums.txt`
+- **Y** el archivo de procedencia no tiene SBOM
+
+#### Scenario: Un fichero sin atestación detiene la verificación
+- **DADO** una release publicada en la que un SBOM no tiene atestación del flujo que la publicó
+- **CUANDO** el job `verify` ejecuta `scripts/verify-release-assets.sh`
+- **ENTONCES** la verificación falla y nombra ese fichero
+
+#### Scenario: La atestación es de otro flujo o de otra etiqueta
+- **DADO** un verificador que se ejecuta desde `release.yml` con una referencia distinta de `refs/tags/vX.Y.Z`, o desde un flujo que no publica releases
+- **CUANDO** se ejecuta `scripts/verify-release-assets.sh`
+- **ENTONCES** falla antes de verificar ninguna atestación
 

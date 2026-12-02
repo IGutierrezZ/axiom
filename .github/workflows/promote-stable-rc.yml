@@ -74,6 +74,11 @@ jobs:
         with:
           version: v2.15.2
           install-only: true
+      # The snapshot also generates the SBOMs. The promoted source brings its own
+      # syft pin, as it brings its own GoReleaser config.
+      - name: Install Syft
+        working-directory: source
+        run: ./scripts/install-syft.sh
       # The provenance hook binds its manifest to GITHUB_REF_NAME and GITHUB_SHA.
       # Under workflow_dispatch those name this run on main, not the promoted
       # source, so the hook refuses ("release provenance input is invalid") or,
@@ -102,6 +107,9 @@ jobs:
     environment: release
     permissions:
       contents: write
+      # Only for the build provenance attestation of the published files.
+      id-token: write
+      attestations: write
     steps:
       - name: Create and verify stable tag
         id: tag
@@ -119,7 +127,11 @@ jobs:
             const sourceSHA = process.env.SOURCE_SHA;
             const stableTag = process.env.STABLE_TAG;
             const recovery = process.env.RECOVERY_STATE;
-            const expectedAssets = [`axiom_${stableTag.slice(1)}_darwin_amd64.tar.gz`, `axiom_${stableTag.slice(1)}_darwin_arm64.tar.gz`, `axiom_${stableTag.slice(1)}_linux_amd64.tar.gz`, `axiom_${stableTag.slice(1)}_linux_arm64.tar.gz`, `axiom_${stableTag.slice(1)}_windows_amd64.zip`, `axiom_${stableTag.slice(1)}_windows_arm64.zip`, 'checksums.txt', 'checksums.txt.minisig'].sort().join('\n');
+            // Same census as scripts/verify-release-assets.sh: the platform
+            // archives, one SBOM each, the provenance archive and the signed
+            // manifest.
+            const platformArchives = ['darwin_amd64.tar.gz', 'darwin_arm64.tar.gz', 'linux_amd64.tar.gz', 'linux_arm64.tar.gz', 'windows_amd64.zip', 'windows_arm64.zip'].map((suffix) => `axiom_${stableTag.slice(1)}_${suffix}`);
+            const expectedAssets = [...platformArchives, ...platformArchives.map((name) => `${name}.sbom.json`), 'axiom-release-provenance-v1.tar.gz', 'checksums.txt', 'checksums.txt.minisig'].sort().join('\n');
             const optional = async (request) => {
               try { return await request(); } catch (error) {
                 if (error.status === 404) return null;
@@ -211,6 +223,10 @@ jobs:
         with:
           version: v2.15.2
           install-only: true
+      - name: Install Syft
+        if: steps.tag.outputs.publish == 'true'
+        working-directory: source
+        run: ./scripts/install-syft.sh
       # Same identity shadowing as the preflight plan: the provenance manifest
       # must name the stable tag and the promoted source commit.
       - name: Run GoReleaser
@@ -221,13 +237,18 @@ jobs:
           GORELEASER_CURRENT_TAG: ${{ inputs.stable_tag }}
           SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
           STABLE_TAG: ${{ inputs.stable_tag }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           MINISIGN_SECRET_KEY_FILE: ${{ env.MINISIGN_SECRET_KEY_FILE }}
           MINISIGN_PUBLIC_KEYS_CANONICAL: ${{ steps.trust-anchors.outputs.canonical }}
         run: |
           set -euo pipefail
           export GITHUB_REF="refs/tags/$STABLE_TAG" GITHUB_REF_NAME="$STABLE_TAG" GITHUB_REF_TYPE=tag GITHUB_SHA="$SOURCE_SHA"
           goreleaser release --clean
+      # SLSA build provenance for every file in the signed manifest.
+      - name: Attest build provenance
+        if: steps.tag.outputs.publish == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: ./source/dist/checksums.txt
       - name: Remove signing material
         if: always()
         run: |
@@ -245,6 +266,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      # Reading the build provenance attestations back with gh.
+      attestations: read
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
