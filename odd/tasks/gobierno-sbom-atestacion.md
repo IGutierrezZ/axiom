@@ -47,7 +47,10 @@ Aplicar la parte del repositorio de la acción F1-9 de la fase 1 de la auditorí
   **Ruta:** inline (documentación).
   **Evidencia:** relectura estructural; los enlaces internos (`AGENTS.md`, `docs/testing/windows-tests.md`, `docs/release-signing.md`, `scripts/axiom-worktree.sh`) existen; primera mención de las marcas con ™ según `TRADEMARKS.md`.
   **Pendiente del usuario:** el aviso privado de vulnerabilidades está desactivado en el repositorio (`gh api repos/IGutierrezZ/axiom/private-vulnerability-reporting` → `{"enabled":false}`). Sin activarlo en *Settings → Code security → Private vulnerability reporting*, el enlace de `SECURITY.md` no admite avisos de terceros. Es un ajuste de la cuenta y no se toca desde aquí.
-- [ ] T2 · `.github/CODEOWNERS` para `internal/update/`, `internal/releasepolicy/`, `.github/workflows/`, `scripts/install*`, `.goreleaser.yaml` e `internal/components/permissions/`, con una prueba que comprueba que cada ruta crítica existe y tiene propietario.
+- [x] T2 · `.github/CODEOWNERS` para `internal/update/`, `internal/releasepolicy/`, `.github/workflows/`, `scripts/install*`, `.goreleaser.yaml` e `internal/components/permissions/`, con una prueba que comprueba que cada ruta crítica existe y tiene propietario.
+
+  **Ruta:** inline. Se añaden también `releasepolicycmd`, `releaseprovenancecmd`, `scripts/*release*`, el propio `CODEOWNERS` y `SECURITY.md`.
+  **Evidencia:** `go test ./internal/update/ -run TestCodeowners -count=1 -v` pasa (`TestCodeownersCoverCriticalPaths` y `TestCodeownersMatcher`). Con la regla de `/internal/releasepolicy/` comentada, la prueba falla con «critical path internal/releasepolicy/policy.go has no code owner».
 - [ ] T3 · Retirar `HOMEBREW_TAP_TOKEN` de `release.yml`, `promote-stable-rc.yml`, el YAML canónico de `releasepolicy`, su prueba y `docs/release-signing.md`.
 - [ ] T4 · SBOM y atestación: `sboms:` en `.goreleaser.yaml`, `scripts/install-syft.sh`, los tres flujos, `releasepolicy` (YAML canónico y recuento de artefactos con los SBOM ligados a cada archivo), `verify-release-assets.sh` con `gh attestation verify`, sus pruebas y `docs/release-signing.md`.
 - [ ] T5 · Spec viva (`axiom-distribution-identity`) e integración con `axiom archive integrate --odd`.
