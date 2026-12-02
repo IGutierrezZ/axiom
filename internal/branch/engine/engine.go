@@ -98,6 +98,8 @@ type Engine struct {
 	goos string
 	// now es el reloj del autofetch (sello e intervalo); nil equivale a time.Now.
 	now func() time.Time
+	// listing es la caché del listado del panel (listing_cache.go); nil evalúa siempre.
+	listing *ListingCache
 }
 
 // Default monta el motor con las operaciones reales de git, el registro local y las reglas

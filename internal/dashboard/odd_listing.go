@@ -103,12 +103,12 @@ func readODDDoc(path string) (oddDoc, bool) {
 // oddIncrements devuelve las features ODD: las activas de los worktrees registrados y, como
 // archivadas, las del checkout principal que no estén activas en un worktree (el worktree prevalece,
 // como en SDD). También devuelve los avisos: el de cada worktree ya integrado y los del motor.
-func oddIncrements(loc workspace.Location) ([]IncrementSummaryDTO, []string) {
+func oddIncrements(branches *engine.Engine, loc workspace.Location) ([]IncrementSummaryDTO, []string) {
 	var list []IncrementSummaryDTO
 	var notes []string
 	active := map[string]bool{}
 
-	worktrees, warnings := engine.Default().ODDWorktrees(context.Background(), loc)
+	worktrees, warnings := branches.ODDWorktrees(context.Background(), loc)
 	notes = append(notes, warnings...)
 	for _, worktree := range worktrees {
 		if worktree.Integrated {
