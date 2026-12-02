@@ -103,7 +103,7 @@ Que `scripts/install.sh` solo instale un archivo de release autenticado: firma m
 
 - 2026-12-02: worktree creado desde `origin/main` (`9c0ebc24f`).
 - 2026-12-02: T1 en `4746f7a29`.
-- 2026-12-02: T2 con la integración de la spec viva.
+- 2026-12-02: T2 con la integración de la spec viva en `2727805cc`.
 
 ## Siguiente paso
 
