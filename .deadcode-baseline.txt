@@ -69,7 +69,6 @@ internal/dashboard/server.go	Server.Port
 internal/dashboard/server.go	Server.Router
 internal/handoff/mirror.go	ToEngramPayload
 internal/hub/init.go	buildAxiomYaml
-internal/hub/manager.go	Manager.Save
 internal/installcmd/resolver.go	validateGoForModuleInstall
 internal/installcmd/testhelper.go	OverrideGetenv
 internal/installcmd/testhelper.go	OverrideGoVersion
