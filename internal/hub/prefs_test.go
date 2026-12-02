@@ -39,9 +39,7 @@ func storePrefs(t *testing.T, manager *Manager, mode, root string) {
 		t.Fatal(err)
 	}
 	cfg.Workspaces[0].WorktreeMode, cfg.Workspaces[0].WorktreeRoot = mode, root
-	if err := manager.Save(cfg); err != nil {
-		t.Fatal(err)
-	}
+	writeHubForTest(t, manager, cfg)
 }
 
 func wantDefaultPrefs(t *testing.T, got WorktreePrefs, project string) {

@@ -1,8 +1,8 @@
-# Especificación de Requerimientos: Autoskills (midudev/autoskills) y Minería Heurística con Gobernanza Human-in-the-Loop
+# Especificación de Requerimientos: Autoskills (midudev/autoskills) con Gobernanza Human-in-the-Loop
 
 ## Propósito
 
-Definir de forma rigurosa, ejecutable y verificable los requerimientos funcionales, no funcionales y escenarios BDD para la integración del catálogo oficial de `midudev/autoskills`, el cliente nativo en Go con verificación criptográfica SHA-256, el motor de minería heurística de repositorio, el buzón transitorio de gobernanza *Human-in-the-Loop* (`.axiom/skills/inbox/`), los subcomandos de la CLI `axiom skill` y la extensión del Dashboard Web local en el runtime de Axiom.
+Definir de forma rigurosa, ejecutable y verificable los requerimientos funcionales, no funcionales y escenarios BDD para la integración del catálogo oficial de `midudev/autoskills`, el cliente nativo en Go con verificación criptográfica SHA-256, la detección del stack de todos los repositorios del proyecto, el buzón transitorio de gobernanza *Human-in-the-Loop* (`.axiom/skills/inbox/`), los subcomandos de la CLI `axiom skill` y la extensión del Dashboard Web local en el runtime de Axiom.
 
 ---
 
@@ -91,11 +91,7 @@ El detector DEBE evaluar las reglas de `SKILLS_MAP` considerando:
 
 ---
 
-## 3. Capacidad: `autoskill-heuristic-miner`
-
-El analizador heurístico examina el código fuente local de los repositorios vinculados para extraer patrones arquitectónicos y convenciones internas propias del proyecto Axiom.
-
-## 4. Capacidad: `autoskill-governance-inbox`
+## 3. Capacidad: `autoskill-governance-inbox`
 
 El buzón transitorio implementa la compuerta de gobernanza *Human-in-the-Loop*. Ninguna skill se instala directamente en producción sin revisión y aprobación humana explícita.
 
@@ -144,7 +140,7 @@ Al invocar el rechazo de una skill (`axiom skill reject <nombre>` o vía API RES
 
 ---
 
-## 5. Capacidad: `axiom-cli-skill`
+## 4. Capacidad: `axiom-cli-skill`
 
 El binario de línea de comandos `axiom` incorpora el grupo de comandos `axiom skill` para gestionar el ciclo de vida de las skills desde la terminal.
 
@@ -166,7 +162,7 @@ El comando `axiom skill` DEBE soportar los siguientes subcomandos:
 - **CUANDO** se ejecuta `axiom skill list --inbox`
 - **ENTONCES** la CLI imprime una tabla formateada con: Nombre de la Skill, Origen (`midudev`), Estado SHA-256 (`VERIFICADO`) y Rol asociado
 
-## 6. Capacidad: `axiom-dashboard-skill-inbox`
+## 5. Capacidad: `axiom-dashboard-skill-inbox`
 
 El servidor local y el frontend web de Axiom extienden sus funcionalidades para ofrecer gestión interactiva del buzón de skills en un solo clic.
 

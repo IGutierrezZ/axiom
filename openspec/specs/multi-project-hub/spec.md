@@ -23,6 +23,8 @@ El sistema DEBE persistir la lista de proyectos conocidos en un archivo JSON ubi
   - `registered_at`: Timestamp RFC3339 de registro.
   - `last_accessed`: Timestamp RFC3339 del último acceso.
 
+Cada mutación del registro (alta, baja, purga, proyecto activo, preferencias de worktree y autofetch) DEBE leer, modificar y escribir el fichero bajo un bloqueo de fichero entre procesos (`workspaces.json.lock`), con un reintento acotado si otro proceso lo tiene, de modo que la CLI y el panel no pierdan cambios al coincidir. El alta con preferencias de worktree DEBE escribirse en una sola escritura. La escritura DEBE ser atómica: un temporal privado en la misma carpeta, sincronizado y que reemplaza el fichero sin borrarlo antes, con permisos `0600`. Si el fichero declara una versión mayor de esquema superior a la soportada, el sistema DEBE fallar cerrado con un mensaje que pide actualizar Axiom y NO DEBE sobrescribirlo.
+
 #### Scenario: Creación del archivo de registro en el primer uso
 - **DADO** que no existe el directorio ni el archivo `~/.axiom/workspaces.json`
 - **CUANDO** se invoca cualquier operación del gestor de Hub
@@ -41,7 +43,21 @@ El sistema DEBE persistir la lista de proyectos conocidos en un archivo JSON ubi
 - **ENTONCES** elimina la entrada de `workspaces.json`
 - **Y** no elimina ni modifica ningún archivo físico del disco del proyecto
 
----
+#### Scenario: Mutaciones concurrentes de dos procesos no se pierden
+- **DADO** dos gestores del hub sobre el mismo `workspaces.json`, como la CLI y el panel
+- **CUANDO** registran proyectos y cambian sus preferencias a la vez
+- **ENTONCES** el registro final contiene todas las altas y todos los cambios
+
+#### Scenario: Un registro de una versión mayor más nueva no se sobrescribe
+- **DADO** un `workspaces.json` con `"version": "2.0"`
+- **CUANDO** se carga o se intenta cualquier mutación
+- **ENTONCES** falla con un mensaje que pide actualizar Axiom
+- **Y** el fichero queda byte a byte igual
+
+#### Scenario: El registro es privado
+- **DADO** un sistema POSIX
+- **CUANDO** se escribe `workspaces.json`
+- **ENTONCES** el fichero queda con permisos `0600`
 
 ### Requirement: Conmutación y Resolución de Proyecto Activo (RF-HUB-02)
 

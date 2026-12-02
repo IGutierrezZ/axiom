@@ -314,15 +314,7 @@ func useRealHub(t *testing.T) *hub.Manager {
 // setHubPrefs registra el proyecto en el hub y le guarda las preferencias.
 func setHubPrefs(t *testing.T, manager *hub.Manager, project, mode string) {
 	t.Helper()
-	if _, err := manager.Register(project, "ejemplo", ""); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := manager.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Workspaces[0].WorktreeMode = mode
-	if err := manager.Save(cfg); err != nil {
+	if _, err := manager.RegisterWithWorktreePrefs(project, "ejemplo", "", hub.WorktreePrefs{Mode: mode}); err != nil {
 		t.Fatal(err)
 	}
 }

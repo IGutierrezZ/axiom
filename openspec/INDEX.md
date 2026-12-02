@@ -2,7 +2,7 @@
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
 > **Última Sincronización:** 2026-12-02 12:42:03 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 658 | **Total Escenarios BDD:** 3282
+> **Total Dominios:** 50 | **Total Requerimientos:** 658 | **Total Escenarios BDD:** 3285
 
 ---
 
@@ -11,7 +11,7 @@
 | Dominio | Título de la Especificación | Reqs | Escenarios | Enlace |
 | :--- | :--- | :---: | :---: | :--- |
 | `antigravity-support` | Antigravity support | 4 | 4 | [Ver Spec](specs/antigravity-support/spec.md) |
-| `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) y Minería Heurística con Gobernanza Human-in-the-Loop | 11 | 16 | [Ver Spec](specs/autoskills/spec.md) |
+| `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) con Gobernanza Human-in-the-Loop | 11 | 16 | [Ver Spec](specs/autoskills/spec.md) |
 | `axiom-binary-ci-coverage` | Especificación Viva: Cobertura de Integración Continua sobre el Binario Canónico | 2 | 2 | [Ver Spec](specs/axiom-binary-ci-coverage/spec.md) |
 | `axiom-distribution-identity` | Especificación Viva: Identidad de Distribución de Axiom | 11 | 15 | [Ver Spec](specs/axiom-distribution-identity/spec.md) |
 | `axiom-sdd-cli-integration` | Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13) | 14 | 83 | [Ver Spec](specs/axiom-sdd-cli-integration/spec.md) |
@@ -29,7 +29,7 @@
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
 | `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 56 | 277 | [Ver Spec](specs/local-web-dashboard/spec.md) |
-| `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 57 | [Ver Spec](specs/multi-project-hub/spec.md) |
+| `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 60 | [Ver Spec](specs/multi-project-hub/spec.md) |
 | `multi-role-fan-out` | Especificación Viva: Despliegue Multi-Rol y Barrera de Sincronización en SDD | 8 | 13 | [Ver Spec](specs/multi-role-fan-out/spec.md) |
 | `odd-cli-commands` | Especificación de Requerimientos: Comandos CLI para ODD (INC-19) | 4 | 0 | [Ver Spec](specs/odd-cli-commands/spec.md) |
 | `odd-living-document` | Especificación de Requerimientos: Documento Vivo ODD y Espejo de Recuperación en Engram (INC-19) | 4 | 0 | [Ver Spec](specs/odd-living-document/spec.md) |
@@ -80,9 +80,9 @@ Defines the required behavior for supporting Google Antigravity through the publ
 - **[RF-AGV-04]** Antigravity shares the Gemini global prompt surface
   - *Escenario BDD:* Antigravity and Gemini CLI are selected together
 
-### Dominio: `autoskills` — Especificación de Requerimientos: Autoskills (midudev/autoskills) y Minería Heurística con Gobernanza Human-in-the-Loop
+### Dominio: `autoskills` — Especificación de Requerimientos: Autoskills (midudev/autoskills) con Gobernanza Human-in-the-Loop
 
-Definir de forma rigurosa, ejecutable y verificable los requerimientos funcionales, no funcionales y escenarios BDD para la integración del catálogo oficial de `midudev/autoskills`, el cliente nativo en Go con verificación criptográfica SHA-256, el motor de minería heurística de repositorio, el buzón transitorio de gobernanza *Human-in-the-Loop* (`.axiom/skills/inbox/`), los subcomandos de la CLI `axiom skill` y la extensión del Dashboard Web local en el runtime de Axiom.
+Definir de forma rigurosa, ejecutable y verificable los requerimientos funcionales, no funcionales y escenarios BDD para la integración del catálogo oficial de `midudev/autoskills`, el cliente nativo en Go con verificación criptográfica SHA-256, la detección del stack de todos los repositorios del proyecto, el buzón transitorio de gobernanza *Human-in-the-Loop* (`.axiom/skills/inbox/`), los subcomandos de la CLI `axiom skill` y la extensión del Dashboard Web local en el runtime de Axiom.
 
 **Archivo:** [`specs/autoskills/spec.md`](specs/autoskills/spec.md)
 
@@ -1914,6 +1914,9 @@ Definir formal y deterministamente los requerimientos funcionales, no funcionale
   - *Escenario BDD:* Creación del archivo de registro en el primer uso
   - *Escenario BDD:* Registro idempotente de un proyecto existente
   - *Escenario BDD:* Desregistro de un proyecto
+  - *Escenario BDD:* Mutaciones concurrentes de dos procesos no se pierden
+  - *Escenario BDD:* Un registro de una versión mayor más nueva no se sobrescribe
+  - *Escenario BDD:* El registro es privado
 - **[RF-HUB-02]** Conmutación y Resolución de Proyecto Activo
   - *Escenario BDD:* Conmutación de proyecto activo
   - *Escenario BDD:* Fallback cuando la ruta configurada fue eliminada
