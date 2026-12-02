@@ -57,6 +57,8 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas cada una
 - 2026-12-02: T1 hecha. `isManagedMCPServer` reconoce `azure-devops` (node gestionado y npx); `managedMCPOperations` la retira de los JSON, de los ficheros por servidor (`removeManagedMCPServerFile`) y de Codex (`removeCodexAzureDevOpsTable`); la desinstalación de `context7` en workspace la incluye. Prueba: `go test ./internal/components/uninstall -run 'AzureDevOps|IsManagedMCPServer|WorkspaceMCPRemoval|CleanCodexWorkspaceTOML|WorkspaceVSCode'` → ok, ida y vuelta en los 12 agentes con MCP. Commit `beb9e2489`.
 - 2026-12-02: T2 hecha. `finishGlobalUninstall` llama a `removeManagedAzureDevOpsMCP` (borra `<AxiomDir>/mcp/azure-devops/` y `mcp/` si queda vacía, sin `--purge-state`); la desinstalación de proyecto con `context7` o `--all` añade a las acciones manuales `sharedAzureDevOpsMCPNote` si la instalación existe. Documentado en `docs/manual-de-inicio.md` y `docs/privacidad.md`. Prueba: `go test ./internal/components/uninstall -run 'AzureDevOps|IsManagedMCPServer|WorkspaceMCPRemoval|CleanCodexWorkspaceTOML|WorkspaceVSCode|CompleteUninstall|PurgeState|GlobalUninstall'` → ok; `go vet` del paquete limpio.
 
+- 2026-12-02: T3. Commit `ff8ecfa4b` (T2). `axiom archive integrate --odd desinstalar-mcp-azure-devops` → sin impacto en la spec, nada que integrar. `scripts/pre-pr-check.sh` en verde (gofmt, guardas, deadcode). PR #412 abierta contra `main`.
+
 ## Siguiente paso
 
-T3.
+Checks obligatorios de la PR #412, merge con merge commit y `done`.
