@@ -14,12 +14,11 @@
 //
 // Context7 no tiene pin: todos los agentes usan su servidor remoto
 // (https://mcp.context7.com/mcp), no un paquete local lanzado con npx.
+//
+// El servidor MCP de Azure DevOps tampoco se fija aquí: lo fijan, con todo su
+// árbol, el package.json y el package-lock.json incrustados en
+// internal/components/mcp/azuredevops/, que Renovate sube con su gestor npm.
 package versions
 
 // renovate: datasource=npm depName=opencode-ai
 const OpenCode = "1.18.10"
-
-// AzureDevOpsMCP fija el servidor MCP oficial de Azure DevOps que Axiom inyecta
-// en los agentes de un proyecto con el plugin azure-devops activo (C-07-g).
-// renovate: datasource=npm depName=@azure-devops/mcp
-const AzureDevOpsMCP = "2.11.0"

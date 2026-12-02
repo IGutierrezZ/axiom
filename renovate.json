@@ -17,6 +17,14 @@
       "matchDatasources": ["npm"],
       "groupName": "pinned npm packages",
       "labels": ["dependencies", "security"]
+    },
+    {
+      "description": "Servidor MCP de Azure DevOps: package.json y package-lock.json incrustados en el binario. La PR sube los dos; antes de fusionarla, las pruebas de internal/components/mcp comprueban que ningún paquete obligatorio declara scripts de instalación.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["internal/components/mcp/azuredevops/package.json"],
+      "rangeStrategy": "pin",
+      "groupName": "azure-devops mcp lockfile",
+      "labels": ["dependencies", "security"]
     }
   ]
 }

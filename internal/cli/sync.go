@@ -1259,7 +1259,6 @@ func (s componentSyncStep) Run() error {
 		return nil
 
 	case model.ComponentContext7:
-		adoOrganization := azureDevOpsMCPOrganization(s.scope, s.workspaceDir)
 		for _, adapter := range adapters {
 			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)
 			res, err := mcp.Inject(s.homeDir, targetDir, adapter)
@@ -1267,10 +1266,19 @@ func (s componentSyncStep) Run() error {
 				return fmt.Errorf("sync context7 for %q: %w", adapter.Agent(), err)
 			}
 			s.countChanged(boolToInt(res.Changed), res.Files...)
-			if adoOrganization == "" {
-				continue
-			}
-			adoRes, err := mcp.InjectAzureDevOps(s.homeDir, targetDir, adapter, adoOrganization)
+		}
+		adoOrganization := azureDevOpsMCPOrganization(s.scope, s.workspaceDir)
+		if adoOrganization == "" {
+			return nil
+		}
+		install, err := installAzureDevOpsMCP(s.homeDir)
+		if err != nil {
+			return err
+		}
+		s.countChanged(boolToInt(install.Changed))
+		for _, adapter := range adapters {
+			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)
+			adoRes, err := mcp.InjectAzureDevOps(s.homeDir, targetDir, adapter, adoOrganization, install.EntryPoint)
 			if err != nil {
 				return fmt.Errorf("sync azure-devops mcp for %q: %w", adapter.Agent(), err)
 			}

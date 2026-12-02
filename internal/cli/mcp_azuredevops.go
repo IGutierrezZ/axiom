@@ -1,11 +1,28 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/components/mcp"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
+
+// ensureAzureDevOpsMCP instala (o reutiliza) el servidor MCP de Azure DevOps con el
+// lockfile incrustado. Es una costura para las pruebas.
+var ensureAzureDevOpsMCP = mcp.EnsureAzureDevOpsMCP
+
+// installAzureDevOpsMCP deja instalado el servidor antes de registrarlo en los
+// agentes. Falla cerrada: sin una instalación verificada no se escribe ninguna
+// entrada que apunte a ella.
+func installAzureDevOpsMCP(homeDir string) (mcp.AzureDevOpsMCPInstall, error) {
+	install, err := ensureAzureDevOpsMCP(homeDir)
+	if err != nil {
+		return mcp.AzureDevOpsMCPInstall{}, fmt.Errorf("instalar el servidor MCP de Azure DevOps: %w", err)
+	}
+	return install, nil
+}
 
 // azureDevOpsMCPOrganization devuelve la organización del plugin azure-devops
 // cuando está activo en el axiom.yaml de workspaceDir, para que el componente
