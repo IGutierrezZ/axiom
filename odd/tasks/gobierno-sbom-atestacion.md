@@ -51,7 +51,13 @@ Aplicar la parte del repositorio de la acción F1-9 de la fase 1 de la auditorí
 
   **Ruta:** inline. Se añaden también `releasepolicycmd`, `releaseprovenancecmd`, `scripts/*release*`, el propio `CODEOWNERS` y `SECURITY.md`.
   **Evidencia:** `go test ./internal/update/ -run TestCodeowners -count=1 -v` pasa (`TestCodeownersCoverCriticalPaths` y `TestCodeownersMatcher`). Con la regla de `/internal/releasepolicy/` comentada, la prueba falla con «critical path internal/releasepolicy/policy.go has no code owner».
-- [ ] T3 · Retirar `HOMEBREW_TAP_TOKEN` de `release.yml`, `promote-stable-rc.yml`, el YAML canónico de `releasepolicy`, su prueba y `docs/release-signing.md`.
+- [x] T3 · Retirar `HOMEBREW_TAP_TOKEN` de `release.yml`, `promote-stable-rc.yml`, el YAML canónico de `releasepolicy`, su prueba y `docs/release-signing.md`.
+
+  **Ruta:** inline.
+  **Evidencia:**
+  - `git grep HOMEBREW_TAP_TOKEN` fuera del archivo histórico solo encuentra la instrucción de no crearlo (`docs/release-signing.md`) y las dos pruebas que lo prohíben;
+  - nueva `TestRepositoryReleaseWorkflowMatchesTheCanonicalPlan`: compara `release.yml` con el YAML canónico en proceso (hasta ahora solo lo hacía la CI con `go run`). Pasa, y con el `release.yml` anterior falla;
+  - `go test ./internal/update/ ./internal/releasepolicy/ -run 'TestReleaseWorkflowUsesFailClosed|TestStablePromotion|TestRepository|TestValidateArtifacts' -count=1` pasa.
 - [ ] T4 · SBOM y atestación: `sboms:` en `.goreleaser.yaml`, `scripts/install-syft.sh`, los tres flujos, `releasepolicy` (YAML canónico y recuento de artefactos con los SBOM ligados a cada archivo), `verify-release-assets.sh` con `gh attestation verify`, sus pruebas y `docs/release-signing.md`.
 - [ ] T5 · Spec viva (`axiom-distribution-identity`) e integración con `axiom archive integrate --odd`.
 

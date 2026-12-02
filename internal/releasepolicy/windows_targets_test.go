@@ -22,6 +22,16 @@ func TestRepositoryGoReleaserConfigMatchesTheCanonicalPlan(t *testing.T) {
 	}
 }
 
+func TestRepositoryReleaseWorkflowMatchesTheCanonicalPlan(t *testing.T) {
+	workflow, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateYAMLSemantics("release workflow", workflow, expectedReleaseWorkflowYAML); err != nil {
+		t.Fatalf("repository release.yml differs from the canonical plan: %v", err)
+	}
+}
+
 func TestValidateArtifactsAcceptsTheSixTargetPlan(t *testing.T) {
 	root, marker := sixTargetSnapshot(t, sixTargetArtifacts)
 	if err := validateArtifacts(root, []byte(sixTargetArtifacts), marker); err != nil {

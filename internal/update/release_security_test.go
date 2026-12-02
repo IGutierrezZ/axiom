@@ -60,6 +60,9 @@ func TestReleaseWorkflowUsesFailClosedLeastPrivilegeGates(t *testing.T) {
 	if strings.Contains(workflow, "version: \"~> v2\"") {
 		t.Error("release workflow uses a floating GoReleaser version")
 	}
+	if strings.Contains(workflow, "HOMEBREW_TAP_TOKEN") {
+		t.Error("release workflow still passes HOMEBREW_TAP_TOKEN, a secret no Homebrew tap needs")
+	}
 	if strings.Contains(workflow, "MINISIGN_PUBLIC_KEYS_CANONICAL=%s") {
 		t.Error("canonical trust anchors are persisted through GITHUB_ENV instead of a scoped step output")
 	}
@@ -116,6 +119,9 @@ func TestStablePromotionWorkflowUsesBoundSourceAndProtectedPublication(t *testin
 	}
 	if strings.Contains(workflow, "GITHUB_REF_NAME: ${{ inputs.stable_tag }}") {
 		t.Error("stable promotion workflow must not override reserved GITHUB_REF_NAME")
+	}
+	if strings.Contains(workflow, "HOMEBREW_TAP_TOKEN") {
+		t.Error("stable promotion workflow still passes HOMEBREW_TAP_TOKEN, a secret no Homebrew tap needs")
 	}
 	action := regexp.MustCompile(`^\s*(-\s*)?uses:\s*[^@\s]+@([0-9a-f]{40})(?:\s|$)`)
 	scanner := bufio.NewScanner(strings.NewReader(workflow))
@@ -312,7 +318,6 @@ func TestStablePromotionVerifyExistingRecoveryIsVerificationOnly(t *testing.T) {
 		"if (recovery === 'verify-existing' && (!release || release.data.draft || release.data.prerelease || !release.data.immutable",
 		"core.setOutput('publish', recovery === 'verify-existing' ? 'false' : 'true');",
 		"if: steps.tag.outputs.publish == 'true'",
-		"HOMEBREW_TAP_TOKEN",
 	} {
 		if !strings.Contains(workflow, required) {
 			t.Errorf("stable promotion recovery contract is missing %q", required)

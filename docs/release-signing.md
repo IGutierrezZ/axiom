@@ -41,7 +41,7 @@ The installers do this for you. `scripts/install.sh` requires `minisign` (it sto
    | `MINISIGN_PUBLIC_KEYS` | Repository Actions variable | One canonical Minisign base64 public-key payload; during rotation, exactly two distinct payloads separated by one comma, with no whitespace or trailing separator |
    | `MINISIGN_SECRET_KEY_BASE64` | Protected `release` environment secret | Base64 of the complete `axiom-release.key` file |
 
-5. Keep the existing `HOMEBREW_TAP_TOKEN` environment secret. Do not add the Minisign private key to repository variables, files, logs, artifacts, caches, or command-line arguments.
+5. Do not create a `HOMEBREW_TAP_TOKEN` secret: no Homebrew tap is published, and the release workflows no longer read it. If an old environment still holds one, delete it. Do not add the Minisign private key to repository variables, files, logs, artifacts, caches, or command-line arguments.
 6. Run no release until `scripts/release-signing-preflight.sh` proves that the private key derives one configured public key, rejects the isolated test key, and signs/verifies an exact repository/tag canary.
 
 The workflow validates the complete repository-variable value, exports a separate canonical value, and permits GoReleaser to inject only that validated output through this exact linker variable:
