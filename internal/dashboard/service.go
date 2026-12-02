@@ -97,6 +97,8 @@ type Service struct {
 	syncFlight       flight[*SpecsSyncStatusDTO]
 	inboxFlight      flight[[]SkillProposalDTO]
 	inspections      inspectionCache
+	// listing es la caché del motor para los worktrees ODD y los pendientes de archivar.
+	listing engine.ListingCache
 }
 
 // incrementsListing es el resultado de una ronda del listado de incrementos: la lista y los avisos.
@@ -319,7 +321,8 @@ func (s *Service) listIncrements(rootPath string) ([]IncrementSummaryDTO, []stri
 
 	// Cambios pendientes de archivar: informativos, sin error ni bloqueo.
 	var notes []string
-	pending, pendingNotes := engine.Default().PendingArchive(context.Background(), loc)
+	branches := s.listingEngine()
+	pending, pendingNotes := branches.PendingArchive(context.Background(), loc)
 	if len(pending) > 0 {
 		pendingSet := make(map[string]bool, len(pending))
 		for _, change := range pending {
@@ -335,7 +338,7 @@ func (s *Service) listIncrements(rootPath string) ([]IncrementSummaryDTO, []stri
 
 	// Features ODD: las activas de los worktrees (detectadas por contenido) y, como archivadas, las
 	// del checkout principal. El aviso de «worktree ya integrado» viaja con los demás.
-	oddList, oddNotes := oddIncrements(loc)
+	oddList, oddNotes := oddIncrements(branches, loc)
 	list = append(list, oddList...)
 	for _, note := range oddNotes {
 		if !slices.Contains(notes, note) {

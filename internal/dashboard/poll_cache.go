@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"sync"
+
+	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
 )
 
 // El panel sondea sus fuentes desde cada pestaña visible (F1-2, A-01). Este fichero reúne lo que
@@ -140,4 +142,10 @@ func cloneSummary(summary IncrementSummaryDTO) IncrementSummaryDTO {
 		summary.PendingRoles = append([]string(nil), summary.PendingRoles...)
 	}
 	return summary
+}
+
+// listingEngine es el motor de ramas con la caché del listado del panel: reutiliza el estado de los
+// worktrees ODD y los pendientes de archivar mientras no cambien sus claves (engine.ListingCache).
+func (s *Service) listingEngine() *engine.Engine {
+	return engine.Default().WithListingCache(&s.listing)
 }

@@ -244,7 +244,7 @@ const (
 // classifyMissingChange explica por qué el cambio no está activo: es una feature ODD, está
 // archivado o no existe.
 func (s *Service) classifyMissingChange(loc workspace.Location, change string) missingKind {
-	odd, _ := oddIncrements(loc)
+	odd, _ := oddIncrements(s.listingEngine(), loc)
 	for _, feature := range odd {
 		if feature.Name == change {
 			return missingODD
