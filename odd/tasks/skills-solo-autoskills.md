@@ -39,6 +39,7 @@ Que el botón de la pantalla Skills del dashboard (y `axiom skill scan`) haga ú
 - [x] T2 · Detector sobre todos los repositorios: rutas relativas contra la carpeta maestra, deduplicación por ruta absoluta y prueba con un `axiom.yaml` multirepo. Ruta: inline.
 - [x] T3 · Dashboard: botón «Analizar stack», mensajes y etiquetas sin minería (`index.html`, `skills.js`). Ruta: inline.
 - [x] T4 · Documentación (`manual-de-inicio`, `components`, README si aplica) y spec viva `autoskills` integrada con `axiom archive integrate --odd skills-solo-autoskills`. Ruta: inline.
+- [x] T5 · Corrección de la CI de la PR #398: `TestIDMapMatchesLivingSpecs` exige que cada ID del mapa inmutable `openspec/id-map.yaml` exista en la spec viva, y RF-ASK-06 y 07 se retiraron. La prueba admite ahora requisitos retirados declarados con motivo (`withdrawnRequirements`), sin tocar el mapa ni su huella. Ruta: inline.
 
 ## Progreso y evidencia
 
@@ -47,9 +48,11 @@ Que el botón de la pantalla Skills del dashboard (y `axiom skill scan`) haga ú
 - T3: botón «Analizar stack» con su `title`, mensajes sin minería y `ORIGIN_LABEL` solo con `midudev` (un origen antiguo `mined` en un buzón existente se muestra con su valor crudo); `go test ./internal/dashboard -run 'Skill|Scan|Asset|Static'` ok. Un `go test ./internal/dashboard` completo falló mientras se editaban ficheros del worktree en paralelo (mensaje de una guarda sobre escrituras en el checkout); se deja a la CI. Commit: `e441e41f0`.
 - T4: `manual-de-inicio` (sección 7) y la visión empresarial (2.6) sin minería; `README` y `components.md` no la describían. `axiom archive integrate --odd skills-solo-autoskills`: capacidad `autoskills` composed (RF-ASK-06 y 07 eliminados; RF-ASK-04, 08, 11, 12 y 13 modificados; 655 → 653 requisitos). Quedan en la spec el título, el Propósito y el encabezado vacío de la capacidad `autoskill-heuristic-miner`, que el delta no puede reescribir (no se edita `openspec/specs` a mano).
 
+- T5: `go test ./internal/idmigration/ -count=1` ok. Commit: `450e4bf51`.
+
 ## Siguiente paso
 
-Ninguno: pendiente la PR (decisión de la persona).
+PR #398 abierta; fusionar cuando pasen los checks obligatorios y ejecutar `done`.
 
 ## Spec viva
 
