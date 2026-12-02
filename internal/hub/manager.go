@@ -16,7 +16,9 @@ import (
 // DefaultSchemaVersion define la versión actual del archivo de registro global.
 const DefaultSchemaVersion = "1.0"
 
-// Manager administra la persistencia y operaciones del catálogo global de proyectos.
+// Manager administra la persistencia y operaciones del catálogo global de proyectos. Las
+// lecturas no bloquean el fichero: cada escritura lo reemplaza de forma atómica. Las mutaciones
+// leen, modifican y escriben bajo el bloqueo de withWriteLock, que también ordena procesos.
 type Manager struct {
 	configPath string
 	mu         sync.RWMutex
@@ -118,6 +120,22 @@ func (m *Manager) saveUnlocked(cfg *HubConfig) error {
 
 // Register incorpora o actualiza un workspace en el catálogo global.
 func (m *Manager) Register(path, name, topology string) (*WorkspaceRecord, error) {
+	return m.register(path, name, topology, WorktreePrefs{})
+}
+
+// RegisterWithWorktreePrefs registra el proyecto como Register y aplica las preferencias de
+// worktree que no están vacías (RF-HUB-08). Valida primero: un valor inválido no registra ni
+// toca el hub. Es una fusión, no una sustitución: re-registrar con solo el modo conserva la
+// raíz ya guardada y viceversa. El alta y las preferencias se escriben juntas, en una sola
+// escritura dentro del mismo bloqueo.
+func (m *Manager) RegisterWithWorktreePrefs(path, name, topology string, p WorktreePrefs) (*WorkspaceRecord, error) {
+	if err := ValidateWorktreePrefs(p); err != nil {
+		return nil, err
+	}
+	return m.register(path, name, topology, p)
+}
+
+func (m *Manager) register(path, name, topology string, p WorktreePrefs) (*WorkspaceRecord, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("ruta de workspace inválida: %w", err)
@@ -127,14 +145,34 @@ func (m *Manager) Register(path, name, topology string) (*WorkspaceRecord, error
 		return nil, linkedWorktreeRefusal(absPath)
 	}
 
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	cfg, err := m.loadUnlocked()
+	var registered WorkspaceRecord
+	err = m.withWriteLock(func() error {
+		cfg, err := m.loadUnlocked()
+		if err != nil {
+			return err
+		}
+		i := upsertWorkspace(cfg, absPath, name, topology)
+		if p.Mode != "" {
+			cfg.Workspaces[i].WorktreeMode = p.Mode
+		}
+		if p.Root != "" {
+			cfg.Workspaces[i].WorktreeRoot = p.Root
+		}
+		if err := m.saveUnlocked(cfg); err != nil {
+			return err
+		}
+		registered = cfg.Workspaces[i]
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
+	return &registered, nil
+}
 
+// upsertWorkspace incorpora absPath al catálogo o, si ya está por su ruta normalizada, actualiza
+// su nombre, topología y último acceso. Devuelve el índice de la entrada.
+func upsertWorkspace(cfg *HubConfig, absPath, name, topology string) int {
 	if name == "" {
 		name = filepath.Base(absPath)
 	}
@@ -157,11 +195,7 @@ func (m *Manager) Register(path, name, topology string) (*WorkspaceRecord, error
 			if cfg.ActiveWorkspace == "" {
 				cfg.ActiveWorkspace = cfg.Workspaces[i].ID
 			}
-
-			if err := m.saveUnlocked(cfg); err != nil {
-				return nil, err
-			}
-			return &cfg.Workspaces[i], nil
+			return i
 		}
 	}
 
@@ -187,7 +221,7 @@ func (m *Manager) Register(path, name, topology string) (*WorkspaceRecord, error
 		uniqueID = fmt.Sprintf("%s-%d", baseID, counter)
 	}
 
-	rec := WorkspaceRecord{
+	cfg.Workspaces = append(cfg.Workspaces, WorkspaceRecord{
 		ID:           uniqueID,
 		Name:         name,
 		Path:         cleanPath,
@@ -195,137 +229,97 @@ func (m *Manager) Register(path, name, topology string) (*WorkspaceRecord, error
 		RegisteredAt: now,
 		LastAccessed: now,
 		IsConfigured: isCfg,
-	}
-
-	cfg.Workspaces = append(cfg.Workspaces, rec)
+	})
 	if cfg.ActiveWorkspace == "" {
-		cfg.ActiveWorkspace = rec.ID
+		cfg.ActiveWorkspace = uniqueID
 	}
-
-	if err := m.saveUnlocked(cfg); err != nil {
-		return nil, err
-	}
-
-	return &rec, nil
-}
-
-// RegisterWithWorktreePrefs registra el proyecto como Register y aplica las preferencias de
-// worktree que no están vacías (RF-HUB-08). Valida primero: un valor inválido no registra ni
-// toca el hub. Es una fusión, no una sustitución: re-registrar con solo el modo conserva la
-// raíz ya guardada y viceversa. Sin preferencias no escribe nada más que el registro.
-func (m *Manager) RegisterWithWorktreePrefs(path, name, topology string, p WorktreePrefs) (*WorkspaceRecord, error) {
-	if err := ValidateWorktreePrefs(p); err != nil {
-		return nil, err
-	}
-	rec, err := m.Register(path, name, topology)
-	if err != nil {
-		return nil, err
-	}
-	if p == (WorktreePrefs{}) {
-		return rec, nil
-	}
-
-	merged := WorktreePrefs{Mode: rec.WorktreeMode, Root: rec.WorktreeRoot}
-	if p.Mode != "" {
-		merged.Mode = p.Mode
-	}
-	if p.Root != "" {
-		merged.Root = p.Root
-	}
-	updated, err := m.SetWorktreePrefs(rec.ID, merged)
-	if err != nil {
-		return nil, fmt.Errorf("el proyecto quedó registrado pero no se pudieron guardar sus preferencias de worktree: %w", err)
-	}
-	return updated, nil
+	return len(cfg.Workspaces) - 1
 }
 
 // Unregister elimina un proyecto del catálogo sin alterar sus archivos físicos.
 func (m *Manager) Unregister(idOrPath string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	cfg, err := m.loadUnlocked()
-	if err != nil {
-		return err
-	}
-
-	targetIndex := -1
-	cleanTarget := filepath.Clean(idOrPath)
-
-	for i, w := range cfg.Workspaces {
-		if w.ID == idOrPath || strings.EqualFold(filepath.Clean(w.Path), cleanTarget) {
-			targetIndex = i
-			break
+	return m.withWriteLock(func() error {
+		cfg, err := m.loadUnlocked()
+		if err != nil {
+			return err
 		}
-	}
 
-	if targetIndex == -1 {
-		return fmt.Errorf("no se encontró ningún workspace coincidente con '%s'", idOrPath)
-	}
+		targetIndex := -1
+		cleanTarget := filepath.Clean(idOrPath)
 
-	removedID := cfg.Workspaces[targetIndex].ID
-	cfg.Workspaces = append(cfg.Workspaces[:targetIndex], cfg.Workspaces[targetIndex+1:]...)
-
-	if cfg.ActiveWorkspace == removedID {
-		if len(cfg.Workspaces) > 0 {
-			cfg.ActiveWorkspace = cfg.Workspaces[0].ID
-		} else {
-			cfg.ActiveWorkspace = ""
+		for i, w := range cfg.Workspaces {
+			if w.ID == idOrPath || strings.EqualFold(filepath.Clean(w.Path), cleanTarget) {
+				targetIndex = i
+				break
+			}
 		}
-	}
 
-	return m.saveUnlocked(cfg)
+		if targetIndex == -1 {
+			return fmt.Errorf("no se encontró ningún workspace coincidente con '%s'", idOrPath)
+		}
+
+		removedID := cfg.Workspaces[targetIndex].ID
+		cfg.Workspaces = append(cfg.Workspaces[:targetIndex], cfg.Workspaces[targetIndex+1:]...)
+
+		if cfg.ActiveWorkspace == removedID {
+			if len(cfg.Workspaces) > 0 {
+				cfg.ActiveWorkspace = cfg.Workspaces[0].ID
+			} else {
+				cfg.ActiveWorkspace = ""
+			}
+		}
+
+		return m.saveUnlocked(cfg)
+	})
 }
 
 // Prune elimina del catálogo global aquellos workspaces cuya ruta física ya no existe
 // o corresponde a un worktree de git. Retorna los IDs de los workspaces purgados.
 func (m *Manager) Prune() ([]string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	var pruned []string
+	err := m.withWriteLock(func() error {
+		cfg, err := m.loadUnlocked()
+		if err != nil {
+			return err
+		}
 
-	cfg, err := m.loadUnlocked()
+		valid := make([]WorkspaceRecord, 0, len(cfg.Workspaces))
+		for _, w := range cfg.Workspaces {
+			cleanPath := filepath.Clean(w.Path)
+			if !dirExists(cleanPath) || IsGitWorktree(cleanPath) {
+				pruned = append(pruned, w.ID)
+				continue
+			}
+			valid = append(valid, w)
+		}
+
+		if len(pruned) == 0 {
+			return nil
+		}
+
+		cfg.Workspaces = valid
+
+		// Si el workspace activo fue purgado, reasignar al primero disponible o limpiar
+		activeRemoved := true
+		for _, w := range cfg.Workspaces {
+			if w.ID == cfg.ActiveWorkspace {
+				activeRemoved = false
+				break
+			}
+		}
+		if activeRemoved {
+			if len(cfg.Workspaces) > 0 {
+				cfg.ActiveWorkspace = cfg.Workspaces[0].ID
+			} else {
+				cfg.ActiveWorkspace = ""
+			}
+		}
+
+		return m.saveUnlocked(cfg)
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	var pruned []string
-	valid := make([]WorkspaceRecord, 0, len(cfg.Workspaces))
-
-	for _, w := range cfg.Workspaces {
-		cleanPath := filepath.Clean(w.Path)
-		if !dirExists(cleanPath) || IsGitWorktree(cleanPath) {
-			pruned = append(pruned, w.ID)
-			continue
-		}
-		valid = append(valid, w)
-	}
-
-	if len(pruned) == 0 {
-		return nil, nil
-	}
-
-	cfg.Workspaces = valid
-
-	// Si el workspace activo fue purgado, reasignar al primero disponible o limpiar
-	activeRemoved := true
-	for _, w := range cfg.Workspaces {
-		if w.ID == cfg.ActiveWorkspace {
-			activeRemoved = false
-			break
-		}
-	}
-	if activeRemoved {
-		if len(cfg.Workspaces) > 0 {
-			cfg.ActiveWorkspace = cfg.Workspaces[0].ID
-		} else {
-			cfg.ActiveWorkspace = ""
-		}
-	}
-
-	if err := m.saveUnlocked(cfg); err != nil {
-		return nil, err
-	}
-
 	return pruned, nil
 }
 
@@ -350,29 +344,34 @@ func (m *Manager) List() ([]WorkspaceRecord, error) {
 
 // SetActive establece cuál es el workspace activo del desarrollador.
 func (m *Manager) SetActive(idOrPath string) (*WorkspaceRecord, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	var active *WorkspaceRecord
+	err := m.withWriteLock(func() error {
+		cfg, err := m.loadUnlocked()
+		if err != nil {
+			return err
+		}
 
-	cfg, err := m.loadUnlocked()
+		cleanTarget := filepath.Clean(idOrPath)
+		for i, w := range cfg.Workspaces {
+			if w.ID == idOrPath || strings.EqualFold(filepath.Clean(w.Path), cleanTarget) {
+				cfg.ActiveWorkspace = w.ID
+				cfg.Workspaces[i].LastAccessed = time.Now()
+				cfg.Workspaces[i].IsConfigured = fileExists(filepath.Join(w.Path, "axiom.yaml"))
+
+				if err := m.saveUnlocked(cfg); err != nil {
+					return err
+				}
+				active = &cfg.Workspaces[i]
+				return nil
+			}
+		}
+
+		return fmt.Errorf("workspace '%s' no encontrado en el catálogo", idOrPath)
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	cleanTarget := filepath.Clean(idOrPath)
-	for i, w := range cfg.Workspaces {
-		if w.ID == idOrPath || strings.EqualFold(filepath.Clean(w.Path), cleanTarget) {
-			cfg.ActiveWorkspace = w.ID
-			cfg.Workspaces[i].LastAccessed = time.Now()
-			cfg.Workspaces[i].IsConfigured = fileExists(filepath.Join(w.Path, "axiom.yaml"))
-
-			if err := m.saveUnlocked(cfg); err != nil {
-				return nil, err
-			}
-			return &cfg.Workspaces[i], nil
-		}
-	}
-
-	return nil, fmt.Errorf("workspace '%s' no encontrado en el catálogo", idOrPath)
+	return active, nil
 }
 
 // GetActive resuelve el workspace activo actual con fallback inteligente.
