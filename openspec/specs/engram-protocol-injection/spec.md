@@ -116,3 +116,23 @@ The Engram MCP integration protocol and guidelines MUST document and provide for
 - **GIVEN** a multi-project environment with Engram MCP
 - **WHEN** the agent detects an ambiguous-project indication
 - **THEN** the protocol instructs the agent to specify the project identifier unambiguously with `--project=<name>` before retrying
+### Requirement: Captura de prompts configurable por proyecto (RF-ENG-07)
+
+`axiom.yaml` PUEDE declarar `engram.capture_prompts` con `true` o `false`; sin declarar DEBE valer `true` y cualquier otro valor DEBE ser un error de configuración. Con `false`, `axiom sync` e `install` en el ámbito de proyecto DEBEN inyectar en todas las superficies del protocolo de Engram (sección completa, sección reducida e instrucciones de Codex) la variante que pide `capture_prompt: false` en todos los guardados y NO DEBE mencionar `mem_save_prompt` ni un valor por defecto `true`. Con `true` o sin la clave, el protocolo inyectado DEBE ser byte a byte el anterior a la clave. En el ámbito global, o con un `axiom.yaml` que no carga, la captura DEBE quedar activada. Ajustes del panel DEBE mostrar la clave de solo lectura.
+
+#### Scenario: Proyecto que apaga la captura
+- **DADO** un `axiom.yaml` con `engram.capture_prompts: false`
+- **CUANDO** se ejecuta `axiom sync` en el proyecto con Claude Code
+- **ENTONCES** el `CLAUDE.md` del proyecto pide `capture_prompt: false` en todos los guardados
+- **Y** no contiene `mem_save_prompt`
+
+#### Scenario: Proyecto sin la clave
+- **DADO** un `axiom.yaml` sin bloque `engram:`
+- **CUANDO** se ejecuta `axiom sync`
+- **ENTONCES** el protocolo inyectado es el de siempre
+
+#### Scenario: Valor no booleano
+- **DADO** un `axiom.yaml` con `engram.capture_prompts: quizá`
+- **CUANDO** se carga la configuración
+- **ENTONCES** la carga falla con un error que nombra `engram.capture_prompts`
+

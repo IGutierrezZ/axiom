@@ -86,7 +86,28 @@ Que quien adopta Axiom sepa qué datos guarda en local, dónde, quién los lee y
   - Enlaces: `README.md` (tabla de documentación), `docs/telemetry.md`, `docs/engram.md` («Memory Stays Local»), `docs/usage.md` (`--purge-state` y claves de solo lectura de Ajustes) y `docs/manual-de-inicio.md` (sección nueva de la clave, con su entrada en el índice).
   - `axiom archive integrate --odd privacidad-datos-locales --check` compone `engram-protocol-injection` y `change-start-from-work-item` y asigna `prov:ENG:1 → RF-ENG-07` y `prov:ARR:1 → RF-ARR-20`.
   - Pendiente fuera de alcance: `ui.log` se crea con `0644` (hallazgo L-05 de la auditoría).
-- [ ] T6 · Investigación de la purga por antigüedad: conclusión y propuesta en este documento.
+- [x] T6 · Investigación de la purga por antigüedad: conclusión y propuesta en este documento (sección «Purga por antigüedad»). Sin código.
+
+## Purga por antigüedad (investigación, sin implementar)
+
+**Qué expone Engram 3.7.2** (`engram help`, la versión fijada en `toolpins.Engram`):
+
+- Borrado por identificador: `delete <obs_id> [--hard]` (lógico por defecto), `delete prompt <id>` (permanente), `delete session <id>` (solo vacías).
+- Borrado por proyecto: `delete project <nombre> [--hard]`, que borra en cascada observaciones y prompts.
+- `projects prune` solo retira proyectos sin observaciones: no mira la antigüedad.
+- Filtros por fecha solo de lectura o exportación: `conflicts list|scan --since`, `obsidian-export --since`, `context --older-history`. Ninguno borra.
+- El ciclo de vida de las memorias (`mem_review`, `review_after` a seis meses) marca `needs_review`, no borra.
+- La API HTTP de `engram serve` admite `DELETE /observations/{id}` y `DELETE /prompts/{id}`, uno a uno.
+
+**Conclusión.** Engram no tiene purga por antigüedad, ni de memorias ni de prompts. Axiom no guarda nada de Engram por su cuenta, así que cualquier purga tendría que listar fechas e identificadores con Engram y borrarlos uno a uno. El formato de `engram export` (JSON con fechas) no se ha comprobado: exige volcar la base real y no se hizo.
+
+**Propuesta, por orden de preferencia.**
+
+1. **Pedirla a Engram (recomendada).** Una orden propia, por ejemplo `engram prune --older-than 180d [--prompts-only] [--project P] [--dry-run]`, que borre en la misma transacción que conoce el esquema. Es el único sitio que garantiza que no queda nada huérfano (relaciones, sesiones, sincronización en la nube). Axiom solo la documentaría en `docs/privacidad.md` y, si se quiere, la llamaría desde el panel.
+2. **Envoltorio en Axiom, solo si la organización lo exige antes.** `axiom engram purge --older-than <duración> [--prompts-only] [--dry-run]`, con `--dry-run` por defecto y confirmación: exporta con `engram export --project`, filtra por fecha y llama a `engram delete prompt <id>` o `engram delete <id> --hard`. Riesgos: depende de un formato de exportación que Engram no promete estable (habría que fijarlo a la versión de `toolpins`), lanza un proceso por borrado y compite con el servidor MCP abierto por el agente. Tamaño M, más pruebas con una base sintética.
+3. **Sin código.** Mantener lo de hoy: `docs/privacidad.md` explica cómo borrar por identificador, por proyecto o la carpeta entera. Suficiente si el plazo de conservación se aplica a mano o por proyecto.
+
+Nada de esto es compromiso de F1-8: queda para que el usuario decida si se pide a Engram o se abre una feature propia.
 
 ## Spec viva
 
@@ -95,7 +116,7 @@ Que quien adopta Axiom sepa qué datos guarda en local, dónde, quién los lee y
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Captura de prompts configurable por proyecto (prov:ENG:1)
+### Requirement: Captura de prompts configurable por proyecto (RF-ENG-07)
 
 `axiom.yaml` PUEDE declarar `engram.capture_prompts` con `true` o `false`; sin declarar DEBE valer `true` y cualquier otro valor DEBE ser un error de configuración. Con `false`, `axiom sync` e `install` en el ámbito de proyecto DEBEN inyectar en todas las superficies del protocolo de Engram (sección completa, sección reducida e instrucciones de Codex) la variante que pide `capture_prompt: false` en todos los guardados y NO DEBE mencionar `mem_save_prompt` ni un valor por defecto `true`. Con `true` o sin la clave, el protocolo inyectado DEBE ser byte a byte el anterior a la clave. En el ámbito global, o con un `axiom.yaml` que no carga, la captura DEBE quedar activada. Ajustes del panel DEBE mostrar la clave de solo lectura.
 
@@ -121,7 +142,7 @@ Que quien adopta Axiom sepa qué datos guarda en local, dónde, quién los lee y
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Contexto de terceros privado y sin restos (prov:ARR:1)
+### Requirement: Contexto de terceros privado y sin restos (RF-ARR-20)
 
 El staging, los adjuntos y el contexto adoptado de un work item DEBEN escribirse con ficheros `0600` y directorios `0700`, también al reescribir un fichero que ya existía con otro modo; en Windows la escritura NO DEBE fallar por estos modos. Cuando el borrado de un staging retirado falla, `--adopt` DEBE barrer al terminar los temporales del cambio en `<common>/axiom/change-start/v1/.tmp/<cambio>/`, también cuando la adopción ya estaba completa (`already_adopted`), siempre bajo el cerrojo del cambio, sin red y sin cambiar el contexto adoptado. Ninguna operación DEBE borrar un staging sin adoptar salvo `--discard`, ni los temporales de otro cambio.
 
@@ -148,7 +169,25 @@ El staging, los adjuntos y el contexto adoptado de un work item DEBEN escribirse
 ## Progreso
 
 - 2026-12-02: worktree creado desde `origin/main` (`07d952bea`). Premisas comprobadas (sección «Problema»).
+- 2026-12-02: T1 en `f497edd2d`, T2 en `bdad5f640`, T3 en `2db0fbc80`, T4 en `c2f09c23a`, T5 en `7e5eded11`.
+- 2026-12-02: T6 (investigación) con la integración de la spec viva (`RF-ENG-07`, `RF-ARR-20`) en el commit que cierra la feature.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr privacidad-datos-locales -Lane odd`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ENG:1
+    definitive: RF-ENG-07
+    capability: engram-protocol-injection
+    requirement: Captura de prompts configurable por proyecto (RF-ENG-07)
+  - provisional: prov:ARR:1
+    definitive: RF-ARR-20
+    capability: change-start-from-work-item
+    requirement: Contexto de terceros privado y sin restos (RF-ARR-20)
+```
