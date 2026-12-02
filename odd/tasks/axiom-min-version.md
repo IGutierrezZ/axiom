@@ -24,7 +24,12 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
   - `version`, `--version`, `-v`, `help`, `--help`, `-h`, y cualquier orden con `--help` o `-h`;
   - `upgrade`, `update`, `doctor`;
   - `ui` (el panel aplica su propia puerta a las escrituras);
-  - `sdd status` (y `sdd-status`), `sdd gate show`, `workspace validate`, `workspace context`, `branch status`, `project list`, `role list`, `role status`, `handoff show`, `handoff validate`, `change start` sin argumentos (solo informa de si aplica).
+  - `sdd status` (y `sdd-status`), `sdd gate show`, `sdd kickoff show`, `sdd archive-check`, `sdd trace`;
+  - `workspace validate`, `workspace context`;
+  - `branch status`, `branch scope`, `branch guard` (la guarda solo decide si una escritura del agente va en la rama correcta; bloquearla negaría todas sus escrituras en el hook);
+  - `project list`, `role list`, `role status`, `handoff show`, `handoff validate`;
+  - `change start` sin `--from`, `--adopt` ni `--discard` (solo informa de si aplica).
+  - Todo lo demás (`sync`, `install`, `init`, `branch ensure`, `sdd gate record`, `archive`, `autofetch`, `integrations`, `codegraph`…) se bloquea.
 - **Puerta del panel.** Un envoltorio de `Server.handler()` dentro de `withHeaders` (después de la sesión): rechaza con `409` y `code: "axiom_too_old"` toda petición a `/api/` que no sea `GET`/`HEAD`, salvo la actualización y el reinicio (`/api/system/update`, `/api/system/restart`, `/api/ecosystem/upgrade`), la sesión (`/api/session/challenge`, `/auth`) y el cambio de proyecto activo (`/api/projects/switch`, que solo escribe el hub del usuario y permite salir del proyecto). Las acciones del doctor del panel sí se bloquean, porque ejecutan remedios que escriben.
 - **Aviso del panel.** `GET /api/system/version` añade `project_min_version` y `below_project_min`, calculados en cada consulta (no se cachean con la versión publicada). El aviso superior lo muestra con prioridad y ofrece «Actualizar».
 - **Ajustes.** `axiom.min_version` entra en el catálogo de solo lectura, sección `axiom`, con su valor y su línea. No es editable porque el catálogo exige que toda clave editable «solo afecte a cambios nuevos», y esta rige en cuanto se guarda. Quien mantiene el proyecto la sube a mano. `axiom sync` no la toca.
@@ -82,7 +87,13 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
   - `go test ./internal/settings` correcto, con `TestCatalogShowsMinVersionReadOnly` y el caso «solo lectura axiom.min_version» de `TestPatchRejectsUnknownReadOnlyAndNotApplicableKeys`.
   - `TestUpdateBannerOnlyShowsForAvailableUpdate` cambia el marcador de la condición de ocultar el aviso, que ahora incluye `belowMin`.
   - La primera versión hacía la clave editable y fallaba `TestCatalogDefaultsAndEffects` (toda clave editable «solo afecta a cambios nuevos»): de ahí la decisión de solo lectura.
-- [ ] T4 · Documentación y spec viva: `axiom.example.yaml`, `docs/usage.md`, requisito en `workspace-topology` e integración.
+- [x] T4 · Documentación y spec viva: `axiom.example.yaml`, `docs/usage.md`, requisito en `workspace-topology` e integración.
+
+  **Ruta:** inline.
+  **Evidencia:**
+  - `axiom.example.yaml` documenta el bloque `axiom:` comentado; `docs/manual-de-inicio.md` gana la sección «Versión Mínima de Axiom» (con la lista de exentas y su entrada en el índice); `docs/usage.md` la cita en `update / upgrade` y en las claves de solo lectura de Ajustes.
+  - `axiom archive integrate --odd axiom-min-version --check` compone `workspace-topology` y asigna `prov:TOP:1 → RF-TOP-25`; la integración real va en este mismo commit.
+  - `go test ./internal/workspace -run 'TestExampleConfig'` correcto.
 
 ## Spec viva
 
@@ -91,7 +102,7 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Versión mínima de Axiom del proyecto (prov:TOP:1)
+### Requirement: Versión mínima de Axiom del proyecto (RF-TOP-25)
 
 `axiom.yaml` PUEDE declarar `axiom.min_version` con una versión `X.Y.Z` (con `v` inicial opcional); cualquier otro valor DEBE ser un error de configuración. Cuando el binario es más antiguo que esa versión, las órdenes que escriben DEBEN fallar antes de escribir con un mensaje que nombre la versión exigida, la del binario y `axiom upgrade`, y el panel DEBE rechazar sus escrituras y mostrar el aviso con la opción de actualizar. `version`, `help`, `upgrade`, `update`, `doctor`, las órdenes de solo lectura y las lecturas del panel DEBEN seguir funcionando. Un binario `dev` NO DEBE bloquearse. `axiom sync` NO DEBE escribir la clave.
 
@@ -130,7 +141,21 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
 ## Progreso
 
 - 2026-12-02: worktree creado desde `origin/main` (`0d674e7df`).
+- 2026-12-02: T1 en `c4ceea1fc`, T2 en `794348c82`, T3 en `bd68af2d9`.
+- 2026-12-02: T4 con la integración de la spec viva.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr axiom-min-version -Lane odd`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:TOP:1
+    definitive: RF-TOP-25
+    capability: workspace-topology
+    requirement: Versión mínima de Axiom del proyecto (RF-TOP-25)
+```

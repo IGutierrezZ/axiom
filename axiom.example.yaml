@@ -32,6 +32,20 @@ workspace:
   root: "."
 
 # ------------------------------------------------------------------------------
+# Versión Mínima de Axiom (opcional)
+# ------------------------------------------------------------------------------
+# Versión mínima de Axiom que exige el proyecto: X.Y.Z, con "v" inicial opcional.
+# Cualquier otro valor es un error de configuración. Con un Axiom más antiguo, las
+# órdenes que escriben fallan antes de escribir («este proyecto exige Axiom ≥ X;
+# tienes Y; ejecuta `axiom upgrade`») y el panel rechaza sus cambios y ofrece
+# actualizar. Siguen funcionando version, help, upgrade, update, doctor, las órdenes
+# de solo lectura y las lecturas del panel. Un binario "dev" no se bloquea.
+# `axiom sync` nunca la escribe: la sube a mano quien mantiene el proyecto. Los Axiom
+# anteriores a esta clave la ignoran.
+# axiom:
+#   min_version: "3.12.0"
+
+# ------------------------------------------------------------------------------
 # Política de Ramas (opcional)
 # ------------------------------------------------------------------------------
 # Política versionada del proyecto. Sin este bloque, o sin una de sus claves, rigen

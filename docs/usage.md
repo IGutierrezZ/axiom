@@ -200,6 +200,8 @@ axiom update
 axiom upgrade
 ```
 
+`update`, `upgrade`, `version`, `doctor` y `help` funcionan aunque el proyecto exija una versión mínima de Axiom más nueva que la instalada (`axiom.min_version` en `axiom.yaml`). En ese caso, las órdenes que escriben fallan con «este proyecto exige Axiom ≥ X; tienes Y; ejecuta `axiom upgrade`». La lista completa de órdenes exentas está en el [manual de inicio](manual-de-inicio.md#versión-mínima-de-axiom-axiommin_version).
+
 Después de una actualización o de sustituir manualmente el binario, ejecuta `axiom sync` para actualizar todos los recursos gestionados al contenido de la nueva versión.
 
 Si GitHub limita las comprobaciones de actualización, define `GITHUB_TOKEN` o `GH_TOKEN` antes de ejecutar `axiom update` o `axiom upgrade`.
@@ -447,7 +449,7 @@ La pantalla **Ajustes** (`#/ajustes`, también desde el selector de proyecto) ed
 - Los vocabularios cerrados (`promotion`, `lane`, `explainer_html`, `gate_policy`) salen de las constantes del esquema: una opción nueva aparece sin tocar la pantalla. En un proyecto ISO (`sdd.iso: true`), `workflow.lane` no ofrece `odd`.
 - `sdd.iso` hace que todo el trabajo pase por SDD y que `verify` sea obligatorio antes de archivar. `sdd.id_pattern` solo lo usan los requisitos nuevos: los existentes no se renombran.
 
-**Claves de solo lectura**, con el enlace «Abrir en el editor» (VS Code, en la línea de la clave si está declarada) y el botón «Copiar ruta»: `workspace.topology`, `workspace.specs_repository`, `workspace.root`, `workspace.skill_roots`, `technical_context` y las claves de `governance`. `artifact_store` y los controles de RDD no se ofrecen. El bloque `integrations` no aparece en esta pantalla: se edita en [Integraciones](#integraciones-desde-el-dashboard), donde las claves `integrations[<plugin>].<clave>` se derivan del manifiesto de cada plugin (los secretos nunca son claves editables).
+**Claves de solo lectura**, con el enlace «Abrir en el editor» (VS Code, en la línea de la clave si está declarada) y el botón «Copiar ruta»: `workspace.topology`, `workspace.specs_repository`, `workspace.root`, `workspace.skill_roots`, `axiom.min_version`, `technical_context` y las claves de `governance`. `artifact_store` y los controles de RDD no se ofrecen. El bloque `integrations` no aparece en esta pantalla: se edita en [Integraciones](#integraciones-desde-el-dashboard), donde las claves `integrations[<plugin>].<clave>` se derivan del manifiesto de cada plugin (los secretos nunca son claves editables).
 
 **Cómo se guarda.** La pantalla envía un lote con solo lo que cambió y la revisión (SHA-256) que leyó. Un valor vacío retira la clave (el motor vuelve a su valor por defecto) y un bloque que queda vacío se borra. El escritor conserva comentarios, orden de claves, líneas en blanco, finales de línea CRLF y BOM, valida el documento resultante entero (`ParseConfig`, `Validate`, `ValidateDeclarationPaths` y `ValidateRepositoryPolicies`) y reemplaza el fichero de forma atómica. De las comprobaciones contra el disco solo bloquean los errores que introduce el cambio: los que el proyecto ya tenía vuelven como avisos. Un `axiom.yaml` con anclas, alias, claves `<<`, más de un documento o claves repetidas no se edita desde la pantalla: se informa el motivo y se edita a mano.
 

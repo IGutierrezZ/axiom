@@ -19,6 +19,7 @@
    - [Ramas y Worktrees (`axiom branch`)](#ramas-y-worktrees-axiom-branch)
    - [Sincronización Continua de Especificaciones](#sincronización-continua-de-especificaciones)
 6. [El Archivo de Configuración Maestro (`axiom.yaml`)](#6-el-archivo-de-configuración-maestro-axiomyaml)
+   - [Versión Mínima de Axiom (`axiom.min_version`)](#versión-mínima-de-axiom-axiommin_version)
    - [Política de Ramas (`git:`)](#política-de-ramas-git)
    - [Ajustes por Repositorio (`repositories:`)](#ajustes-por-repositorio-repositories)
    - [Carril de Trabajo (`workflow:`)](#carril-de-trabajo-workflow)
@@ -328,6 +329,30 @@ axiom workspace validate
 ```
 
 El comando también informa de cualquier entrada inválida de `workspace.skill_roots`; el escaneo de skills las ignora en silencio.
+
+### Versión Mínima de Axiom (`axiom.min_version`)
+
+En un equipo con versiones de Axiom mezcladas, quien tiene una antigua escribe `kickoff.yaml`, `gates.yaml` o documentos con reglas viejas. Para evitarlo, `axiom.yaml` puede exigir una versión mínima:
+
+```yaml
+axiom:
+  min_version: "3.12.0"   # X.Y.Z, con "v" inicial opcional
+```
+
+- **Es una mínima, no una versión exacta.** Cualquier Axiom igual o más nuevo trabaja con normalidad.
+- **Un valor que no sea `X.Y.Z` es un error de configuración.** `axiom workspace validate` lo rechaza nombrando `axiom.min_version`.
+- **Con un Axiom más antiguo, las órdenes que escriben fallan antes de escribir**, con el mensaje «este proyecto exige Axiom ≥ 3.12.0; tienes v3.11.0; ejecuta `axiom upgrade`». Lo que no está en la lista de exentas se trata como escritura.
+- **Siguen funcionando** `version`, `help` (y cualquier orden con `--help`), `upgrade`, `update`, `doctor`, `ui` y las órdenes de solo lectura:
+  - `sdd status`, `sdd gate show`, `sdd kickoff show`, `sdd archive-check` y `sdd trace`;
+  - `workspace validate` y `workspace context`;
+  - `branch status`, `branch scope` y `branch guard`;
+  - `project list`, `role list`, `role status`, `handoff show` y `handoff validate`;
+  - `change start` sin `--from`, `--adopt` ni `--discard`.
+- **El proyecto que se comprueba** es el de `--cwd` o `--path` si la orden los recibe y, si no, el del directorio actual.
+- **El panel** muestra el aviso con la versión exigida y el botón «Actualizar». Mientras tanto se puede consultar todo, pero los cambios se rechazan con `409` y el código `axiom_too_old`. Actualizar, reiniciar y cambiar de proyecto siguen disponibles.
+- **Un binario `dev`** (compilado sin versión) no se bloquea, con el mismo criterio que la autoactualización.
+- **`axiom sync` nunca escribe la clave.** La sube a mano quien mantiene el proyecto; en «Ajustes del proyecto» se ve, pero no se edita.
+- **Límite.** Los Axiom anteriores a esta clave la ignoran: la protección rige desde la versión que la introduce.
 
 ### Política de Ramas (`git:`)
 
