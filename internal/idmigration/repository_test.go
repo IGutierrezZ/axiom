@@ -35,6 +35,15 @@ const idMapSHA256 = "197be163ae5ef98e35f8c9de87cb36c660fcc9798cbba73d9ac0b2eeb98
 // documento vivo cite un requisito retirado; añadir una entrada exige un motivo explícito.
 var withdrawnCubre = map[string]string{}
 
+// withdrawnRequirements lista los IDs del mapa cuyo requisito se retiró de la spec viva después
+// de la migración: ID -> motivo. El mapa es inmutable y conserva la entrada, porque `axiom trace`
+// sigue traduciendo con ella las citas heredadas de la historia archivada; la spec viva ya no
+// tiene el requisito. Añadir una entrada exige un motivo explícito.
+var withdrawnRequirements = map[string]string{
+	"RF-ASK-06": "retirado por skills-solo-autoskills: se elimina la minería heurística de skills",
+	"RF-ASK-07": "retirado por skills-solo-autoskills: se elimina la minería heurística de skills",
+}
+
 // fenceMarker devuelve el delimitador de una línea de valla de código, o "".
 func fenceMarker(line string) string {
 	t := strings.TrimLeft(line, " ")
@@ -126,8 +135,17 @@ func TestIDMapMatchesLivingSpecs(t *testing.T) {
 			t.Errorf("%s -> %s: la capacidad %q no tiene spec viva", strings.Join(e.Old, ","), e.New, e.Capability)
 			continue
 		}
-		if !set[e.New] {
+		_, withdrawn := withdrawnRequirements[e.New]
+		switch {
+		case withdrawn && set[e.New]:
+			t.Errorf("%s está declarado como retirado pero sigue en la spec viva de %q", e.New, e.Capability)
+		case !withdrawn && !set[e.New]:
 			t.Errorf("%s -> %s: la spec viva de %q no tiene un requisito con ese ID", strings.Join(e.Old, ","), e.New, e.Capability)
+		}
+	}
+	for id := range withdrawnRequirements {
+		if !inMap[id] {
+			t.Errorf("%s está declarado como retirado pero no es una entrada del mapa", id)
 		}
 	}
 	// Los IDs que asigna el archivado de este cambio nunca entran en el mapa.
