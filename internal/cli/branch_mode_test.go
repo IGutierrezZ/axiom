@@ -20,16 +20,8 @@ func askModeHub(t *testing.T, project string) (*hub.Manager, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	record, err := manager.Register(project, "ejemplo", "")
+	record, err := manager.RegisterWithWorktreePrefs(project, "ejemplo", "", hub.WorktreePrefs{Mode: hub.WorktreeModeAsk})
 	if err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := manager.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	hubWorkspace(t, cfg, record.ID).WorktreeMode = "ask"
-	if err := manager.Save(cfg); err != nil {
 		t.Fatal(err)
 	}
 	return manager, record.ID

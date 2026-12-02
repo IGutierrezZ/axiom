@@ -1027,7 +1027,7 @@ func TestManagerWorktreeIsolationAndPrune(t *testing.T) {
 		Name: "Stranded Worktree",
 		Path: filepath.Join(tempDir, "axiom-wt", "stranded"),
 	})
-	_ = mgr.Save(cfg)
+	writeHubForTest(t, mgr, cfg)
 
 	pruned, err := mgr.Prune()
 	if err != nil {

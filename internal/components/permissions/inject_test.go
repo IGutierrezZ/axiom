@@ -491,9 +491,10 @@ func TestInjectClaudeCodeUnionsUserDenyList(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// "Read(.env)" is also an Axiom entry: it must not be duplicated, and the
-	// user's entries keep their order ahead of everything Axiom adds.
-	seed := `{"permissions":{"deny":["Bash(curl *)","Read(.env)","WebFetch"],"allow":["Bash(ls)"]}}`
+	// "Read(.env)" and "Read(~/.aws/**)" are also Axiom entries: they must not be
+	// duplicated, and the user's entries keep their order ahead of everything
+	// Axiom adds.
+	seed := `{"permissions":{"deny":["Bash(curl *)","Read(.env)","WebFetch","Read(~/.aws/**)"],"allow":["Bash(ls)"]}}`
 	if err := os.WriteFile(settingsPath, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -503,7 +504,7 @@ func TestInjectClaudeCodeUnionsUserDenyList(t *testing.T) {
 	}
 
 	deny := claudeDenyFromFile(t, settingsPath)
-	wantHead := []string{"Bash(curl *)", "Read(.env)", "WebFetch"}
+	wantHead := []string{"Bash(curl *)", "Read(.env)", "WebFetch", "Read(~/.aws/**)"}
 	if len(deny) < len(wantHead) || strings.Join(deny[:len(wantHead)], "|") != strings.Join(wantHead, "|") {
 		t.Fatalf("deny list must start with the user's entries in order %v, got %v", wantHead, deny)
 	}
@@ -514,7 +515,7 @@ func TestInjectClaudeCodeUnionsUserDenyList(t *testing.T) {
 			t.Errorf("deny entry %q duplicated in %v", entry, deny)
 		}
 	}
-	for _, axiomEntry := range []string{"Bash(rm -rf /)", "Read(~/.ssh/**)", "Edit(**/secrets/*)"} {
+	for _, axiomEntry := range []string{"Bash(rm -rf /)", "Read(~/.ssh/**)", "Edit(**/secrets/*)", "Read(**/.env)", "Edit(~/.aws/**)", "Read(~/.git-credentials)"} {
 		if seen[axiomEntry] != 1 {
 			t.Errorf("Axiom deny entry %q missing from %v", axiomEntry, deny)
 		}
@@ -743,6 +744,15 @@ func TestInjectClaudeCodeSensitivePathsDenied(t *testing.T) {
 		"Read(**/secrets/*)",
 		"Edit(**/secrets/*)",
 	}
+	// Ampliación F1-3: credenciales de nube, contenedores, paquetes y GPG, y los
+	// .env de cualquier carpeta. Cada ruta se deniega para Read y para Edit.
+	for _, path := range []string{
+		"**/.env", "**/.env.*", "**/credentials.json",
+		"~/.aws/**", "~/.azure/**", "~/.kube/**", "~/.config/gh/**", "~/.config/gcloud/**", "~/.gnupg/**",
+		"~/.docker/config.json", "~/.npmrc", "~/.netrc", "~/.git-credentials",
+	} {
+		sensitivePatterns = append(sensitivePatterns, "Read("+path+")", "Edit("+path+")")
+	}
 
 	home := t.TempDir()
 	if _, err := Inject(home, claudeAdapter()); err != nil {
@@ -797,6 +807,19 @@ func TestInjectOpenCodeSensitivePathsDenied(t *testing.T) {
 		"**/.config/gh/hosts.yml",
 		"**/*.pem",
 		"**/*.key",
+		"**/.env",
+		"**/.env.*",
+		"**/credentials.json",
+		"**/.aws/**",
+		"**/.azure/**",
+		"**/.kube/**",
+		"**/.config/gh/**",
+		"**/.config/gcloud/**",
+		"**/.gnupg/**",
+		"**/.docker/config.json",
+		"**/.npmrc",
+		"**/.netrc",
+		"**/.git-credentials",
 	}
 
 	tests := []struct {
