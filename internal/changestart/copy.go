@@ -12,8 +12,8 @@ import (
 	"sort"
 )
 
-// copyTree copia el árbol src en dst, que no debe existir (D-15): ficheros con 0o644 y directorios con
-// 0o755, sin seguir enlaces. Un enlace, o cualquier entrada que no sea fichero ni directorio regular,
+// copyTree copia el árbol src en dst, que no debe existir (D-15): ficheros con 0o600 y directorios con
+// 0o700, sin seguir enlaces. Un enlace, o cualquier entrada que no sea fichero ni directorio regular,
 // es un error: lo creó otro proceso y nunca lo escribe la fase 1. Cada fichero se escribe con la costura
 // de escritura atómica de Env.FS.
 func copyTree(seams fsSeams, src, dst string) error {

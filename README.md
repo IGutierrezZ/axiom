@@ -172,6 +172,7 @@ Después, usa el agente con normalidad. Axiom crea respaldos antes de modificar 
 | **[Engram](docs/engram.md)** · **[Components](docs/components.md)** | Memory commands, components and skills |
 | **[Codebase Guide](docs/CODEBASE-GUIDE.md)** | How the codebase is organised and how to extend it |
 | **[Telemetry](docs/telemetry.md)** | Axiom sends no telemetry; what was removed and what to clean up by hand |
+| **[Privacidad](docs/privacidad.md)** | Qué datos guarda Axiom en local, qué sale del equipo, cómo apagar la captura de prompts y cómo borrar cada dato |
 
 <div align="right"><a href="#top">Back to top</a></div>
 

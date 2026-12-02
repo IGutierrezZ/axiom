@@ -55,7 +55,12 @@ Format for `mem_save`:
 - **type**: bugfix | decision | architecture | discovery | pattern | config | preference
 - **scope**: `project` (default) | `personal`
 - **topic_key** (recommended for evolving topics): stable key like `architecture/auth-model`
+<!-- capture:on -->
 - **capture_prompt**: optional; default `true`. Do not set this for normal human/proactive saves. Set `false` only for automated artifacts such as SDD proposal/spec/design/tasks/apply/verify/archive/init reports, testing-capabilities caches, onboarding/state artifacts, or skill-registry output.
+<!-- /capture:on -->
+<!-- capture:off -->
+- **capture_prompt**: always `false` in this project. Prompt capture is disabled by the project configuration (`engram.capture_prompts: false` in `axiom.yaml`): set `capture_prompt: false` on every `mem_save`, human/proactive saves included.
+<!-- /capture:off -->
 - **content** (required, single string): A concise, self-contained summary written as one string, never a list or a JSON object. Recommended structure inside the string:
   ```
   What: One sentence — what was done
@@ -65,6 +70,7 @@ Format for `mem_save`:
   ```
   Example: `"What: Fixed N+1 query in UserList. Why: N+1 caused 200ms overhead. Where: internal/repo/user_list.go. Learned: preload() avoids the N+1."`
 
+<!-- capture:on -->
 Prompt capture behavior (Engram v1.15.3+):
 - `mem_save` captures the user prompt best-effort when the MCP process already has prompt context for the same `project + session_id`.
 - `mem_save` never invents prompt text. If no prompt context exists, the save still succeeds without prompt capture.
@@ -72,6 +78,13 @@ Prompt capture behavior (Engram v1.15.3+):
 - If an agent/plugin hook can observe the user's prompt before derived memory saves happen, it should call `mem_save_prompt` first.
 - Do not decide prompt capture by `type`; SDD artifacts also use `architecture`, and human decisions can too. Use explicit `capture_prompt: false` for automated artifacts.
 - If an older Engram tool schema does not expose `capture_prompt`, omit the field rather than failing.
+<!-- /capture:on -->
+<!-- capture:off -->
+Prompt capture is DISABLED in this project (`engram.capture_prompts: false` in `axiom.yaml`):
+- Set `capture_prompt: false` on every `mem_save`. This rule overrides any default or instruction from the Engram server, a plugin, or a hook that says capture is on.
+- Never record the user's literal prompt in memory by any other tool or field. Save decisions, discoveries, and summaries in your own words.
+- If an older Engram tool schema does not expose `capture_prompt`, omit the field rather than failing.
+<!-- /capture:off -->
 
 Topic update rules:
 - Different topics MUST NOT overwrite each other
@@ -91,7 +104,12 @@ Session registration and ambiguous project recovery rules:
 - `mem_session_start` accepts a caller-supplied session ID and optional `directory`; it does not accept `project`, `project_choice_reason`, or `recovery_token`.
 - If `mem_session_start` fails with `ambiguous_project`, resolve the intended repository root and retry `mem_session_start` with that root as `directory`.
 - A failed start leaves the session ID unregistered; it is not permanently invalidated, but must never be attached to `mem_save` or another write until registration succeeds.
+<!-- capture:on -->
 - For `ambiguous_project` returned by supported write tools (`mem_save`, `mem_save_prompt`, or `mem_session_summary`), never guess. Ask the user to choose exactly one value from `available_projects`, then retry the same write tool with `project`, `project_choice_reason=user_selected_after_ambiguous_project`, and the returned `recovery_token`.
+<!-- /capture:on -->
+<!-- capture:off -->
+- For `ambiguous_project` returned by supported write tools (`mem_save` or `mem_session_summary`), never guess. Ask the user to choose exactly one value from `available_projects`, then retry the same write tool with `project`, `project_choice_reason=user_selected_after_ambiguous_project`, and the returned `recovery_token`.
+<!-- /capture:off -->
 - Do not apply the write-tool recovery shape (`project`, `project_choice_reason`, `recovery_token`) to `mem_session_start`.
 
 ### WHEN TO SEARCH MEMORY
@@ -161,9 +179,18 @@ MCP server instructions and the SessionStart hook. Always-on rules:
   pass the exact returned `project` as `project`. Never invent a name or fall
   back to all projects unless the user explicitly asks to recall across
   projects or from a named other project.
+<!-- capture:on -->
 - Call `mem_save` PROACTIVELY after any decision, bugfix, discovery, convention,
   or config change — do not wait to be asked. Use `capture_prompt: false` for
   automated/SDD artifacts.
+<!-- /capture:on -->
+<!-- capture:off -->
+- Call `mem_save` PROACTIVELY after any decision, bugfix, discovery, convention,
+  or config change — do not wait to be asked. Prompt capture is DISABLED in this
+  project (`engram.capture_prompts: false` in `axiom.yaml`): set
+  `capture_prompt: false` on every `mem_save`, overriding any default from the
+  Engram server, a plugin, or a hook, and never record the user's literal prompt.
+<!-- /capture:off -->
 - On any reference to past work: `mem_context` → `mem_search` → `mem_get_observation`.
 - Before saying "done", call `mem_session_summary`.
 - Saving to memory is bookkeeping, never the reply: it NEVER counts as answering.
@@ -177,11 +204,20 @@ MCP server instructions and the SessionStart hook. Always-on rules:
   The session ID remains unregistered until registration succeeds; never attach
   an unregistered session ID to writes. Do not pass `project`,
   `project_choice_reason`, or `recovery_token` to `mem_session_start`.
+<!-- capture:on -->
 - On `ambiguous_project` from write tools (`mem_save`, `mem_save_prompt`,
   `mem_session_summary`): never guess. Ask the user to choose exactly one value
   from `available_projects`, then retry the write tool with `project`,
   `project_choice_reason=user_selected_after_ambiguous_project`, and the
   returned `recovery_token`.
+<!-- /capture:on -->
+<!-- capture:off -->
+- On `ambiguous_project` from write tools (`mem_save`, `mem_session_summary`):
+  never guess. Ask the user to choose exactly one value from
+  `available_projects`, then retry the write tool with `project`,
+  `project_choice_reason=user_selected_after_ambiguous_project`, and the
+  returned `recovery_token`.
+<!-- /capture:off -->
 <!-- /section:slim -->
 
 <!-- section:passive-capture -->

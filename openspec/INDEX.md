@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-02 13:17:06 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 661 | **Total Escenarios BDD:** 3295
+> **Última Sincronización:** 2026-12-02 13:47:07 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 663 | **Total Escenarios BDD:** 3300
 
 ---
 
@@ -22,9 +22,9 @@
 | `azure-devops-adapter` | Especificación de azure-devops-adapter | 27 | 140 | [Ver Spec](specs/azure-devops-adapter/spec.md) |
 | `change-actor-identity` | Especificación Viva: Identidad Git como Actor de los Artefactos Versionados (RF-ACT-01 a RF-ACT-09) | 9 | 33 | [Ver Spec](specs/change-actor-identity/spec.md) |
 | `change-branch-lifecycle` | Especificación de Requerimientos: Ciclo de Vida de las Ramas y Worktrees de un Cambio por Topología (INC-25) | 47 | 444 | [Ver Spec](specs/change-branch-lifecycle/spec.md) |
-| `change-start-from-work-item` | Especificación Viva: Arranque de un Cambio desde un Work Item (RF-ARR-01 a RF-ARR-19) | 19 | 112 | [Ver Spec](specs/change-start-from-work-item/spec.md) |
+| `change-start-from-work-item` | Especificación Viva: Arranque de un Cambio desde un Work Item (RF-ARR-01 a RF-ARR-19) | 20 | 114 | [Ver Spec](specs/change-start-from-work-item/spec.md) |
 | `dashboard-sdd-orchestration` | Especificación de Requerimientos: Orquestación Interactiva SDD y Creación de Cambios en Dashboard Web y CLI (INC-15) | 4 | 8 | [Ver Spec](specs/dashboard-sdd-orchestration/spec.md) |
-| `engram-protocol-injection` | Engram protocol injection Specification | 6 | 13 | [Ver Spec](specs/engram-protocol-injection/spec.md) |
+| `engram-protocol-injection` | Engram protocol injection Specification | 7 | 16 | [Ver Spec](specs/engram-protocol-injection/spec.md) |
 | `integration-plugins` | Especificación de integration-plugins | 34 | 194 | [Ver Spec](specs/integration-plugins/spec.md) |
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
@@ -1236,6 +1236,9 @@ Definir cómo crea, consulta, cierra y protege Axiom las ramas (y, opcionalmente
 - **[RF-ARR-19]** Hermeticidad de las Pruebas del Arranque
   - *Escenario BDD:* Toda petición va al servidor local
   - *Escenario BDD:* Sin binarios sueltos
+- **[RF-ARR-20]** Contexto de terceros privado y sin restos
+  - *Escenario BDD:* Permisos del staging y del contexto adoptado
+  - *Escenario BDD:* Resto de un staging retirado
 
 ### Dominio: `dashboard-sdd-orchestration` — Especificación de Requerimientos: Orquestación Interactiva SDD y Creación de Cambios en Dashboard Web y CLI (INC-15)
 
@@ -1281,6 +1284,10 @@ Define observable behavior for how gentle-ai renders and injects the Engram save
   - *Escenario BDD:* Golden fixtures reflect new output
 - **[RF-ENG-06]** Engram Protocol Handles Ambiguous Project
   - *Escenario BDD:* Project ambiguity in the Engram session handshake
+- **[RF-ENG-07]** Captura de prompts configurable por proyecto
+  - *Escenario BDD:* Proyecto que apaga la captura
+  - *Escenario BDD:* Proyecto sin la clave
+  - *Escenario BDD:* Valor no booleano
 
 ### Dominio: `integration-plugins` — Especificación de integration-plugins
 

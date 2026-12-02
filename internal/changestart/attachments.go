@@ -19,7 +19,6 @@ const (
 	maxCandidates      = 100      // recursos distintos que se intentan; los siguientes se agrupan
 	maxNameLen         = 48       // longitud máxima de un nombre de fichero
 	maxLabelRunes      = 200      // tope del nombre del tracker que entra en la lista de adjuntos
-	attachmentFileMode = 0o644
 )
 
 // Motivos de omisión: textos fijos de Axiom, nunca texto del tracker (D-19, D-26, D-27).
@@ -348,18 +347,18 @@ func (p *attachmentPipeline) uniqueName(name string) string {
 	return cand
 }
 
-// writeAttachmentFiles escribe los adjuntos aceptados bajo dir con permisos 0o644. Los nombres ya
+// writeAttachmentFiles escribe los adjuntos aceptados bajo dir con permisos 0o600 (dir con 0o700). Los nombres ya
 // están saneados: ninguno sale de dir.
 func writeAttachmentFiles(fs fsSeams, dir string, files []stagedFile) error {
 	if len(files) == 0 {
 		return nil
 	}
 	fs = fs.withDefaults()
-	if err := fs.MkdirAll(dir, 0o755); err != nil {
+	if err := fs.MkdirAll(dir, contextDirMode); err != nil {
 		return err
 	}
 	for _, f := range files {
-		if err := fs.WriteFile(filepath.Join(dir, f.Name), f.Data, attachmentFileMode); err != nil {
+		if err := fs.WriteFile(filepath.Join(dir, f.Name), f.Data, contextFileMode); err != nil {
 			return err
 		}
 	}

@@ -1241,6 +1241,7 @@ func (s componentSyncStep) Run() error {
 			CodexCarrilModelAssignments: s.selection.CodexCarrilModelAssignments,
 			CodexModelAssignments:       s.selection.CodexModelAssignments,
 			Version:                     engramVersion,
+			DisablePromptCapture:        engramPromptCaptureDisabled(s.scope, s.workspaceDir),
 		}
 		for _, adapter := range adapters {
 			var res engram.InjectionResult

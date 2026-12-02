@@ -188,8 +188,8 @@ func TestAttachmentFilesWrittenReadable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS != "windows" && info.Mode().Perm() != attachmentFileMode {
-		t.Fatalf("permisos = %v, quiero %v", info.Mode().Perm(), os.FileMode(attachmentFileMode))
+	if runtime.GOOS != "windows" && info.Mode().Perm() != contextFileMode {
+		t.Fatalf("permisos = %v, quiero %v", info.Mode().Perm(), os.FileMode(contextFileMode))
 	}
 	if info.Mode().Perm()&0o111 != 0 && runtime.GOOS != "windows" {
 		t.Fatal("un adjunto nunca es ejecutable")

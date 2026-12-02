@@ -46,7 +46,7 @@ The MCP equivalent is `mem_merge_projects`, which the AI agent can call directly
 
 ## Memory Stays Local
 
-Engram memory is personal: each person's memories live in their own local store and are not shared through git. What the team shares is the documentation of each change in OpenSpec (or the ODD feature document), which Axiom keeps in the repository. The only versioned Engram file is `.engram/config.json`, which identifies the project; `.engram/chunks/` and `.engram/manifest.json` are ignored, so do not commit memory exports.
+Engram memory is personal: each person's memories live in their own local store and are not shared through git. Where that store lives, how to stop capturing prompts in a project (`engram.capture_prompts: false`) and how to delete memories or prompts: [privacidad.md](privacidad.md). What the team shares is the documentation of each change in OpenSpec (or the ODD feature document), which Axiom keeps in the repository. The only versioned Engram file is `.engram/config.json`, which identifies the project; `.engram/chunks/` and `.engram/manifest.json` are ignored, so do not commit memory exports.
 
 ---
 

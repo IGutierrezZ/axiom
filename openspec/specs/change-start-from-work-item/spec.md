@@ -686,3 +686,18 @@ Ninguna prueba del verbo, del puerto de work items ni del adaptador MUST llamar 
 - **DADO** las pruebas del verbo
 - **CUANDO** se inspecciona su ejecución
 - **ENTONCES** se ejecutan con `go test` en proceso y no invocan `go build` ni un `axiom.exe` aparte
+### Requirement: Contexto de terceros privado y sin restos (RF-ARR-20)
+
+El staging, los adjuntos y el contexto adoptado de un work item DEBEN escribirse con ficheros `0600` y directorios `0700`, también al reescribir un fichero que ya existía con otro modo; en Windows la escritura NO DEBE fallar por estos modos. Cuando el borrado de un staging retirado falla, `--adopt` DEBE barrer al terminar los temporales del cambio en `<common>/axiom/change-start/v1/.tmp/<cambio>/`, también cuando la adopción ya estaba completa (`already_adopted`), siempre bajo el cerrojo del cambio, sin red y sin cambiar el contexto adoptado. Ninguna operación DEBE borrar un staging sin adoptar salvo `--discard`, ni los temporales de otro cambio.
+
+#### Scenario: Permisos del staging y del contexto adoptado
+- **DADO** un work item con un adjunto
+- **CUANDO** se ejecutan `axiom change start --from` y `--adopt` en Linux o macOS
+- **ENTONCES** todos los ficheros del staging y del destino tienen `0600` y sus directorios `0700`
+
+#### Scenario: Resto de un staging retirado
+- **DADO** una adopción en la que falla el borrado del staging ya retirado
+- **CUANDO** termina `axiom change start --adopt`
+- **ENTONCES** no queda nada en `<common>/axiom/change-start/v1/.tmp/<cambio>/`
+- **Y** los temporales de otros cambios siguen intactos
+

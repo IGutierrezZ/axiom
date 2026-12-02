@@ -43,16 +43,16 @@ func extractProtocolSection(content, name string) string {
 // protocolFull returns the full Engram protocol section, byte-identical to
 // the pre-consolidation claude/engram-protocol.md content. Used for every
 // adapter that is NOT on the Decision 1 verified-slim list.
-func protocolFull() string {
-	return extractProtocolSection(protocolAssetContent(), "full")
+func protocolFull(capture bool) string {
+	return renderPromptCapture(extractProtocolSection(protocolAssetContent(), "full"), capture)
 }
 
 // protocolSlim returns the slim Engram protocol section (design.md
 // Decision 2). Only injected for adapters with a design-verified redundant
 // channel — currently Claude Code, gated additionally on the engram binary
 // version floor (see protocolFor).
-func protocolSlim() string {
-	return extractProtocolSection(protocolAssetContent(), "slim")
+func protocolSlim(capture bool) string {
+	return renderPromptCapture(extractProtocolSection(protocolAssetContent(), "slim"), capture)
 }
 
 // protocolPassiveCapture returns the Codex-only PASSIVE CAPTURE section.
@@ -64,8 +64,8 @@ func protocolPassiveCapture() string {
 // full protocol text concatenated with the passive-capture section, in that
 // order (design.md Decision 3 — concatenation, not replacement, so PASSIVE
 // CAPTURE content is preserved by construction).
-func codexInstructions() string {
-	return protocolFull() + "\n" + protocolPassiveCapture()
+func codexInstructions(capture bool) string {
+	return protocolFull(capture) + "\n" + protocolPassiveCapture()
 }
 
 // codexCompact renders the Codex experimental_compact_prompt_file content.
@@ -120,8 +120,45 @@ func engramVersionMeetsFloor(version string) bool {
 // binary version string (see InjectOptions.Version), threaded from
 // VerifyVersion() by the caller (internal/cli/run.go) before injection runs.
 func protocolFor(agent model.AgentID, opts InjectOptions) string {
+	capture := !opts.DisablePromptCapture
 	if IsVerifiedSlimAdapter(agent, opts.Version) {
-		return protocolSlim()
+		return protocolSlim(capture)
 	}
-	return protocolFull()
+	return protocolFull(capture)
+}
+
+// Marcadores de los bloques del protocolo que dependen de la captura de prompts
+// (`engram.capture_prompts` de axiom.yaml). Cada marcador ocupa una línea entera.
+const (
+	captureOnOpen   = "<!-- capture:on -->"
+	captureOnClose  = "<!-- /capture:on -->"
+	captureOffOpen  = "<!-- capture:off -->"
+	captureOffClose = "<!-- /capture:off -->"
+)
+
+// renderPromptCapture conserva la variante de los bloques de captura que pide
+// capture y retira la otra, junto con todas las líneas de marcador. Con capture a
+// true el resultado es el texto de antes de existir los bloques, byte a byte.
+func renderPromptCapture(content string, capture bool) string {
+	lines := strings.SplitAfter(content, "\n")
+	var out strings.Builder
+	out.Grow(len(content))
+	keep := true
+	for _, line := range lines {
+		switch strings.TrimRight(line, "\r\n") {
+		case captureOnOpen:
+			keep = capture
+			continue
+		case captureOffOpen:
+			keep = !capture
+			continue
+		case captureOnClose, captureOffClose:
+			keep = true
+			continue
+		}
+		if keep {
+			out.WriteString(line)
+		}
+	}
+	return out.String()
 }

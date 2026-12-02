@@ -12,6 +12,7 @@ import { escapeHtml } from './api.js';
 const SECTION_LABELS = {
   workspace: 'Proyecto',
   axiom: 'Versión de Axiom',
+  engram: 'Memoria (Engram)',
   git: 'Política de ramas',
   repositories: 'Ajustes por repositorio',
   workflow: 'Carril de trabajo',

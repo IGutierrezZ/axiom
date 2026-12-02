@@ -2122,8 +2122,8 @@ func TestProtocolForSelectsSlimOrFullPerDecision1Matrix(t *testing.T) {
 		t.Fatalf("expected 11 non-Pi adapters in the Decision 1 matrix, got %d", len(tests))
 	}
 
-	slim := protocolSlim()
-	full := protocolFull()
+	slim := protocolSlim(true)
+	full := protocolFull(true)
 
 	for _, tt := range tests {
 		t.Run(string(tt.agent), func(t *testing.T) {
@@ -2186,8 +2186,8 @@ func TestProtocolForVersionGateBoundary(t *testing.T) {
 		{"above floor", aboveFloorVersion, true},
 	}
 
-	slim := protocolSlim()
-	full := protocolFull()
+	slim := protocolSlim(true)
+	full := protocolFull(true)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

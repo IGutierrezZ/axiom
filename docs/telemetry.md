@@ -2,6 +2,8 @@
 
 Axiom sends no telemetry. It does not collect usage data and does not contact
 any telemetry server, including the upstream Gentle AI one.
+What Axiom does store locally, what leaves the machine and how to delete it is
+in [privacidad.md](privacidad.md).
 
 ## What was removed
 
