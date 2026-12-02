@@ -128,7 +128,7 @@ func parseFrontmatter(content string) (frontmatter, []Finding) {
 }
 
 // unquote quita las comillas simples o dobles que rodean un escalar y resuelve
-// sus escapes (las skills minadas usan strconv.Quote).
+// sus escapes (los de strconv.Quote incluidos).
 func unquote(s string) string {
 	if !isQuoted(s) {
 		return s
