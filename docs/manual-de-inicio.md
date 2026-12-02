@@ -20,6 +20,7 @@
    - [Sincronización Continua de Especificaciones](#sincronización-continua-de-especificaciones)
 6. [El Archivo de Configuración Maestro (`axiom.yaml`)](#6-el-archivo-de-configuración-maestro-axiomyaml)
    - [Versión Mínima de Axiom (`axiom.min_version`)](#versión-mínima-de-axiom-axiommin_version)
+   - [Captura de Prompts en Engram (`engram.capture_prompts`)](#captura-de-prompts-en-engram-engramcapture_prompts)
    - [Política de Ramas (`git:`)](#política-de-ramas-git)
    - [Ajustes por Repositorio (`repositories:`)](#ajustes-por-repositorio-repositories)
    - [Carril de Trabajo (`workflow:`)](#carril-de-trabajo-workflow)
@@ -353,6 +354,20 @@ axiom:
 - **Un binario `dev`** (compilado sin versión) no se bloquea, con el mismo criterio que la autoactualización.
 - **`axiom sync` nunca escribe la clave.** La sube a mano quien mantiene el proyecto; en «Ajustes del proyecto» se ve, pero no se edita.
 - **Límite.** Los Axiom anteriores a esta clave la ignoran: la protección rige desde la versión que la introduce.
+
+### Captura de Prompts en Engram (`engram.capture_prompts`)
+
+Por defecto, los agentes guardan en Engram el prompt literal de la persona junto a cada memoria. Un proyecto puede apagarlo:
+
+```yaml
+engram:
+  capture_prompts: false
+```
+
+- **Cuándo rige.** En el siguiente `axiom sync` del proyecto: el protocolo de Engram que se inyecta en sus instrucciones pide `capture_prompt: false` en todos los guardados y no menciona `mem_save_prompt`. Quitar la clave o ponerla a `true` y repetir `axiom sync` lo restablece.
+- **Valores.** `true` (por defecto) o `false`; cualquier otro valor es un error de configuración.
+- **Límite.** Es una instrucción al agente, no un bloqueo técnico, y no borra lo ya capturado. Solo rige en el ámbito de proyecto. Qué datos guarda Axiom y cómo borrarlos: [privacidad.md](privacidad.md).
+- En «Ajustes del proyecto» se ve, pero no se edita.
 
 ### Política de Ramas (`git:`)
 

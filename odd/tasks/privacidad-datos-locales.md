@@ -78,8 +78,64 @@ Que quien adopta Axiom sepa qué datos guarda en local, dónde, quién los lee y
   - `TestAdoptSweepsRetiredStagingLeftovers` simula que falla el borrado del staging recién aparcado en `<v1>/.tmp/<cambio>/<aleatorio>` y comprueba que la adopción lo barre al terminar sin tocar los temporales de otro cambio. Sin el barrido nuevo falla (comprobado retirando las líneas y repitiendo la prueba).
   - `TestAlreadyAdoptedSweepsRetiredStagingLeftovers`: con la adopción completa, repetir `--adopt` barre el resto, sin peticiones de red y sin cambiar el contexto adoptado.
   - No se borra ningún staging sin adoptar: su retirada sigue siendo `--discard`, decisión de la persona. Solo se barre `<v1>/.tmp/<cambio>/`, bajo el cerrojo del cambio.
-- [ ] T5 · `docs/privacidad.md`, enlaces desde la documentación existente, spec viva e integración.
+- [x] T5 · `docs/privacidad.md`, enlaces desde la documentación existente y spec viva (la integración va en el commit que cierra la feature, con T6).
+
+  **Ruta:** inline para escribir; el inventario lo hizo un explorador de solo lectura (disparador de mapeo: `~/.axiom`, panel, cachés, red y Engram superaban el presupuesto de evidencia). Contrastado a mano: `ui.log` (`internal/dashboard/uilog.go`, `0644`, sin rotación), `--purge-state` (`docs/usage.md`), copias (`internal/backup/retention.go`, 5 sin fijar), `axiom restore` y la caché del doctor del panel (`internal/dashboard/doctor_cache.go`, 5 minutos; el explorador decía que no existía y era falso). El llavero no se pudo leer (`internal/integrations/secrets/` está en la lista de denegación): el documento no da su nombre de servicio.
+  **Evidencia:**
+  - `docs/privacidad.md`: inventario, captura de prompts y sus límites, qué sale del equipo, cómo borrar cada dato y retención.
+  - Enlaces: `README.md` (tabla de documentación), `docs/telemetry.md`, `docs/engram.md` («Memory Stays Local»), `docs/usage.md` (`--purge-state` y claves de solo lectura de Ajustes) y `docs/manual-de-inicio.md` (sección nueva de la clave, con su entrada en el índice).
+  - `axiom archive integrate --odd privacidad-datos-locales --check` compone `engram-protocol-injection` y `change-start-from-work-item` y asigna `prov:ENG:1 → RF-ENG-07` y `prov:ARR:1 → RF-ARR-20`.
+  - Pendiente fuera de alcance: `ui.log` se crea con `0644` (hallazgo L-05 de la auditoría).
 - [ ] T6 · Investigación de la purga por antigüedad: conclusión y propuesta en este documento.
+
+## Spec viva
+
+### Capacidad: engram-protocol-injection
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Captura de prompts configurable por proyecto (prov:ENG:1)
+
+`axiom.yaml` PUEDE declarar `engram.capture_prompts` con `true` o `false`; sin declarar DEBE valer `true` y cualquier otro valor DEBE ser un error de configuración. Con `false`, `axiom sync` e `install` en el ámbito de proyecto DEBEN inyectar en todas las superficies del protocolo de Engram (sección completa, sección reducida e instrucciones de Codex) la variante que pide `capture_prompt: false` en todos los guardados y NO DEBE mencionar `mem_save_prompt` ni un valor por defecto `true`. Con `true` o sin la clave, el protocolo inyectado DEBE ser byte a byte el anterior a la clave. En el ámbito global, o con un `axiom.yaml` que no carga, la captura DEBE quedar activada. Ajustes del panel DEBE mostrar la clave de solo lectura.
+
+#### Scenario: Proyecto que apaga la captura
+- **DADO** un `axiom.yaml` con `engram.capture_prompts: false`
+- **CUANDO** se ejecuta `axiom sync` en el proyecto con Claude Code
+- **ENTONCES** el `CLAUDE.md` del proyecto pide `capture_prompt: false` en todos los guardados
+- **Y** no contiene `mem_save_prompt`
+
+#### Scenario: Proyecto sin la clave
+- **DADO** un `axiom.yaml` sin bloque `engram:`
+- **CUANDO** se ejecuta `axiom sync`
+- **ENTONCES** el protocolo inyectado es el de siempre
+
+#### Scenario: Valor no booleano
+- **DADO** un `axiom.yaml` con `engram.capture_prompts: quizá`
+- **CUANDO** se carga la configuración
+- **ENTONCES** la carga falla con un error que nombra `engram.capture_prompts`
+```
+
+### Capacidad: change-start-from-work-item
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Contexto de terceros privado y sin restos (prov:ARR:1)
+
+El staging, los adjuntos y el contexto adoptado de un work item DEBEN escribirse con ficheros `0600` y directorios `0700`, también al reescribir un fichero que ya existía con otro modo; en Windows la escritura NO DEBE fallar por estos modos. Cuando el borrado de un staging retirado falla, `--adopt` DEBE barrer al terminar los temporales del cambio en `<common>/axiom/change-start/v1/.tmp/<cambio>/`, también cuando la adopción ya estaba completa (`already_adopted`), siempre bajo el cerrojo del cambio, sin red y sin cambiar el contexto adoptado. Ninguna operación DEBE borrar un staging sin adoptar salvo `--discard`, ni los temporales de otro cambio.
+
+#### Scenario: Permisos del staging y del contexto adoptado
+- **DADO** un work item con un adjunto
+- **CUANDO** se ejecutan `axiom change start --from` y `--adopt` en Linux o macOS
+- **ENTONCES** todos los ficheros del staging y del destino tienen `0600` y sus directorios `0700`
+
+#### Scenario: Resto de un staging retirado
+- **DADO** una adopción en la que falla el borrado del staging ya retirado
+- **CUANDO** termina `axiom change start --adopt`
+- **ENTONCES** no queda nada en `<common>/axiom/change-start/v1/.tmp/<cambio>/`
+- **Y** los temporales de otros cambios siguen intactos
+```
 
 ## Criterios de aceptación
 
