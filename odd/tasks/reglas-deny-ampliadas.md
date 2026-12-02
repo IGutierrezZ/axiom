@@ -30,6 +30,7 @@ Fuera de alcance: el *sandbox* de Bash de Claude Code (aplazado con F1-7).
 
 ## Decisiones
 
+- **Ningún agente nuevo recibe reglas.** Según la investigación (fuentes en `docs/proteccion-credenciales.md`): VS Code Copilot y Copilot CLI no tienen denegación de lectura persistente; Gemini CLI (regex sobre JSON, nivel de proyecto no funcional), Antigravity (solo rutas absolutas, sin `~` ni `**`, que exigiría un overlay dependiente del HOME y romper la desinstalación por overlay estático) y Cursor (sin `~` constatado; `Grep`/`Glob` sin cubrir según un informe) son parciales; Codex admite perfiles pero con riesgo de arranque (#1794); Qwen Code sería fiable, pero no está disponible en Axiom.
 - **Ampliación aditiva.** Las reglas actuales (`~/.aws/credentials`, `~/.config/gh/hosts.yml`, `.env`, `.env.*`) se conservan junto a las nuevas más amplias. Retirarlas obligaría a reescribir las entradas ya instaladas y a ampliar `LegacyOverlay`; la redundancia es inocua y la desinstalación sigue siendo exacta.
 
 ## Modo TDD
@@ -38,13 +39,13 @@ Sin configuración de TDD en el proyecto ni en la sesión: comprobaciones funcio
 
 ## Tareas
 
-- [ ] T1 — Ampliar las listas de Claude Code y OpenCode, con pruebas de la lista inyectada, de la unión con reglas del usuario y de la desinstalación exacta. Ruta: inline (unidad < 100 líneas).
-- [ ] T2 — Incorporar los agentes que admitan reglas de denegación de lectura de forma fiable, según la investigación. Ruta: inline salvo que el volumen lo impida.
-- [ ] T3 — Documentar en `docs/` la tabla de protección por agente, con fuentes y límites. Ruta: inline.
+- [x] T1 — Ampliar las listas de Claude Code y OpenCode, con pruebas de la lista inyectada, de la unión con reglas del usuario y de la desinstalación exacta. Ruta: inline (unidad < 100 líneas). Commit `63e4f0982`.
+- [x] T2 — Incorporar los agentes que admitan reglas de denegación de lectura de forma fiable, según la investigación. Resultado: ninguno (ver Decisiones); sin cambios de código, la decisión queda en T3.
+- [x] T3 — Documentar en `docs/` la tabla de protección por agente, con fuentes y límites. Ruta: inline. `docs/proteccion-credenciales.md` y enlace desde `docs/components.md`.
 
 ## Investigación por agente
 
-Ruta: un investigador delegado (lectura y web), por superar el presupuesto de evidencia inline. Resultado: pendiente.
+Ruta: un investigador delegado (lectura y web), por superar el presupuesto de evidencia inline. Resultado resumido, con fuentes, en `docs/proteccion-credenciales.md`.
 
 ## Criterios de aceptación
 
@@ -59,8 +60,9 @@ Ruta: un investigador delegado (lectura y web), por superar el presupuesto de ev
 
 ## Progreso y evidencia
 
-(pendiente)
+- T1: `go test ./internal/components/permissions/` → ok; `go test ./internal/components/uninstall/ -run TestPermission` → ok (incluye la ida y vuelta Inject → desinstalación para Claude Code y OpenCode).
+- No verificado: que Claude Code en Windows expanda `~` en las reglas `Read` (la documentación no lo detalla; queda anotado como límite en la documentación).
 
 ## Siguiente paso
 
-T1.
+PR, CI y fusión.
