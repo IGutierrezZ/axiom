@@ -50,6 +50,9 @@ type Service struct {
 	// agentsMu serializa las instalaciones de agentes desde el dashboard: cada una
 	// lee y reescribe el estado del proyecto y regenera su configuración.
 	agentsMu sync.Mutex
+	// opMu serializa las operaciones de ecosistema que escriben o tardan (sync y las
+	// acciones de remedio del Doctor): dos nunca se solapan.
+	opMu sync.Mutex
 	// settingsMu serializa los PUT de /api/settings: cada uno lee axiom.yaml, lo valida y lo
 	// reemplaza, y la revisión solo detecta ediciones ajenas al proceso.
 	settingsMu       sync.Mutex
@@ -1291,6 +1294,8 @@ func (s *Service) GetDoctorDiagnostics() (*DoctorReport, error) {
 		}
 		if c.Remedy != nil {
 			check.Recommendation = c.Remedy.Description
+			check.RemedyID = string(c.Remedy.ID)
+			check.Actions = doctorActionsView(c.Remedy.ID)
 		}
 		report.Checks = append(report.Checks, check)
 	}
@@ -1319,6 +1324,13 @@ var runAppArgsFn = app.RunArgsFrom
 // proyecto abierto. Solo admite el ámbito 'workspace': el global se pide en la
 // terminal con --scope global explícito.
 func (s *Service) RunSync(scopeOpt ...string) (*EcosystemActionResponse, error) {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	return s.runSyncLocked(scopeOpt...)
+}
+
+// runSyncLocked es el cuerpo de RunSync; quien lo llama ya tiene opMu.
+func (s *Service) runSyncLocked(scopeOpt ...string) (*EcosystemActionResponse, error) {
 	scope := "workspace"
 	if len(scopeOpt) > 0 {
 		if requested := strings.TrimSpace(scopeOpt[0]); requested != "" && requested != scope {

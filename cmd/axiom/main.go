@@ -1475,7 +1475,7 @@ func runSkillGroup(args []string, stdout, stderr io.Writer) int {
 	case "index":
 		return app.RunSkillIndex(args[1:], stdout, stderr)
 	case "check":
-		return runSkillCheck(args[1:], stdout, stderr)
+		return cli.RunSkillCheck(args[1:], stdout, stderr)
 	case "approve":
 		return runSkillApprove(args[1:], stdout, stderr)
 	case "reject":

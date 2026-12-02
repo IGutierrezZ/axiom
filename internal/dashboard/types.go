@@ -516,6 +516,11 @@ type DoctorCheck struct {
 	Details  string `json:"details"`
 	// Recommendation es el remedio que propone el doctor, si lo hay.
 	Recommendation string `json:"recommendation,omitempty"`
+	// RemedyID es el remedio que propone el doctor (vacío si no hay).
+	RemedyID string `json:"remedy_id,omitempty"`
+	// Actions son las acciones ejecutables del remedio, de una lista cerrada del
+	// servidor; sin ellas el remedio es manual y la interfaz no muestra botón.
+	Actions []DoctorAction `json:"actions,omitempty"`
 }
 
 // DoctorReport agrupa los diagnósticos del doctor para un proyecto concreto.
@@ -1000,4 +1005,20 @@ type workItemErrorBody struct {
 	Status       string           `json:"status,omitempty"`
 	StatusLabel  string           `json:"statusLabel,omitempty"`
 	Decision     *branch.Decision `json:"decision,omitempty"`
+}
+
+// DoctorAction es una acción de remedio que la interfaz puede ejecutar con
+// POST /api/ecosystem/doctor/action.
+type DoctorAction struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// Mode es automatic o confirmation.
+	Mode string `json:"mode"`
+	// NeedsConfirmation es true cuando la acción escribe y debe confirmarla una persona.
+	NeedsConfirmation bool `json:"needs_confirmation"`
+}
+
+// DoctorActionRequest es el cuerpo de POST /api/ecosystem/doctor/action.
+type DoctorActionRequest struct {
+	Action string `json:"action"`
 }

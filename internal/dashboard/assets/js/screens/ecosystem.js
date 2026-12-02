@@ -74,6 +74,15 @@ function banner(entry) {
   return `<div class="eco-banner is-${sum.tone}" role="status"><span class="eco-banner-icon" aria-hidden="true">${icon(BANNER_ICON[sum.tone], 20)}</span><div class="eco-banner-text"><span class="eco-banner-title">${escapeHtml(sum.title)}</span><span class="eco-banner-sub">${escapeHtml(parts.join(' · '))}</span>${stale}</div>${bannerButton()}</div>`;
 }
 
+// doctorRecommendation pinta el remedio del check y, si el servidor ofrece acciones para él, un
+// botón por acción (lista cerrada del servidor; sin acciones el remedio es manual y no hay botón).
+function doctorRecommendation(c) {
+  if (!c.recommendation) return '<span class="dim">—</span>';
+  const actions = Array.isArray(c.actions) ? c.actions : [];
+  const buttons = actions.map(a => `<button type="button" class="btn btn-sm" data-eco-lock data-doctor-action="${escapeHtml(a.id)}" data-doctor-label="${escapeHtml(a.label)}" data-doctor-confirm="${a.needs_confirmation ? '1' : '0'}">${escapeHtml(a.label)}</button>`).join(' ');
+  return `${escapeHtml(c.recommendation)}${buttons ? `<div class="eco-doctor-actions">${buttons}</div>` : ''}`;
+}
+
 function doctorRows(checks) {
   return checks.map(c => {
     const view = statusView(c.status);
@@ -81,7 +90,7 @@ function doctorRows(checks) {
       <th scope="row" class="mono eco-name">${escapeHtml(c.name)}</th>
       <td>${statusPill(view.tone, view.text)}</td>
       <td class="eco-details">${escapeHtml(c.details)}</td>
-      <td>${c.recommendation ? escapeHtml(c.recommendation) : '<span class="dim">—</span>'}</td>
+      <td>${doctorRecommendation(c)}</td>
     </tr>`;
   }).join('');
 }
@@ -367,11 +376,11 @@ export async function loadEcosystem() {
 // renderLast pinta el resultado de una operación en su caja (<details> con resumen y salida):
 // la de Estado para sincronizar y actualizar, la de Respaldos para crear, restaurar, fijar y
 // soltar.
-function renderLast(box, { kind, at, running = false, outcome = null, text = '' }) {
+function renderLast(box, { kind, at, running = false, outcome = null, text = '', title = 'Última operación' }) {
   box.hidden = false;
   const pill = running ? statusPill('neutral', 'en curso') : statusPill(outcome.tone, outcome.text);
   const tone = running ? '' : outcome.tone === 'ok' ? 'ok' : outcome.tone === 'bad' ? 'error' : '';
-  box.querySelector('[data-role="summary"]').innerHTML = `<span class="eco-last-title">Última operación</span><code>${escapeHtml(OPERATION_LABEL[kind])}</code>${pill}<span class="eco-last-time">${escapeHtml(formatDateTime(at))}</span>`;
+  box.querySelector('[data-role="summary"]').innerHTML = `<span class="eco-last-title">${escapeHtml(title)}</span><code>${escapeHtml(OPERATION_LABEL[kind])}</code>${pill}<span class="eco-last-time">${escapeHtml(formatDateTime(at))}</span>`;
   const out = box.querySelector('[data-role="out"]');
   out.textContent = text;
   if (tone) out.setAttribute('data-state', tone);
@@ -388,12 +397,12 @@ function announce(text) {
 // deja el resultado donde se lanzó y refresca lo que pudo cambiar. box es la caja de
 // resultado (por defecto «Última operación» de Estado; null si el resultado va en otro
 // sitio) y onDone recibe el resultado para pintarlo fuera de una caja (la fila de un agente).
-async function runOperation({ kind, button, busyLabel, progress, run, present, presentError, refresh, box = $('#eco-last'), onDone = null }) {
+async function runOperation({ kind, button, busyLabel, progress, run, present, presentError, refresh, box = $('#eco-last'), title, onDone = null }) {
   if (busy) return;
   setLocked(true);
   const restore = setBusy(button, busyLabel);
   const at = new Date().toISOString();
-  if (box) renderLast(box, { kind, at, running: true, text: progress });
+  if (box) renderLast(box, { kind, at, running: true, text: progress, title });
   announce(`${busyLabel} ${progress}`);
   let outcome;
   let text;
@@ -407,7 +416,7 @@ async function runOperation({ kind, button, busyLabel, progress, run, present, p
   }
   restore();
   setLocked(false);
-  if (box) renderLast(box, { kind, at, outcome, text });
+  if (box) renderLast(box, { kind, at, outcome, text, title });
   if (onDone) onDone(outcome, text);
   announce(`Operación ${OPERATION_LABEL[kind]} terminada: ${outcome.text}.`);
   await refresh();
@@ -423,6 +432,32 @@ function runSync(button) {
     present: data => (data.output || []).join('\n') || data.message || 'Sincronización terminada.',
     presentError: err => [((err.data && err.data.output) || []).join('\n'), err.message].filter(Boolean).join('\n'),
     refresh: refreshAfterChange
+  });
+}
+
+// DOCTOR_ACTION_CONFIRM dice qué cambia cada acción de remedio que pide confirmación.
+const DOCTOR_ACTION_CONFIRM = {
+  'skill-index-refresh': 'Regenerará el índice derivado de skills (axiom skill index refresh). No modifica el contenido de ninguna skill.',
+  sync: 'Sincronizará las configuraciones y reglas de los agentes del proyecto abierto (axiom sync --scope workspace): reescribe ficheros gestionados por Axiom en el repositorio.'
+};
+
+// runDoctorAction lanza una acción de remedio del Doctor; el servidor solo acepta su lista cerrada.
+// El resultado va a la caja «Resultado» bajo la tabla y, al terminar, se vuelve a diagnosticar
+// para refrescar la tabla.
+async function runDoctorAction(button) {
+  const id = button.getAttribute('data-doctor-action');
+  const label = button.getAttribute('data-doctor-label') || id;
+  if (button.getAttribute('data-doctor-confirm') === '1') {
+    const ok = await confirmDialog({ title: label, message: DOCTOR_ACTION_CONFIRM[id] || `Se ejecutará: ${label}.`, confirmLabel: label });
+    if (!ok) return;
+  }
+  await runOperation({
+    kind: id, button, busyLabel: 'Ejecutando…', progress: `Ejecutando ${OPERATION_LABEL[id] || id}…`,
+    run: () => api('/api/ecosystem/doctor/action', { body: { action: id } }),
+    present: data => (data.output || []).join('\n') || data.message || 'Acción terminada.',
+    presentError: err => [((err.data && err.data.output) || []).join('\n'), err.message].filter(Boolean).join('\n'),
+    box: $('#eco-doctor-last'), title: 'Resultado',
+    refresh: () => refreshOverview(['doctor'])
   });
 }
 
@@ -541,6 +576,10 @@ export function initEcosystem() {
     if (restore) restoreBackup(restore);
     const pin = event.target.closest('[data-pin]');
     if (pin) toggleBackupPin(pin);
+  });
+  $('#eco-doctor-body').addEventListener('click', event => {
+    const button = event.target.closest('[data-doctor-action]');
+    if (button && !busy) runDoctorAction(button);
   });
   $('#eco-health').addEventListener('click', event => {
     if (event.target.closest('#btn-eco-diagnose')) diagnose();

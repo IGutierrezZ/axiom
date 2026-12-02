@@ -32,7 +32,8 @@ const (
 	StatusFail Status = "fail"
 )
 
-// RemedyID identifies a remedy that a future executor may implement.
+// RemedyID identifies a remedy. Remedies with an allowlisted Action (see
+// ActionsFor) can be run from the dashboard; the rest stay manual.
 type RemedyID string
 
 const (

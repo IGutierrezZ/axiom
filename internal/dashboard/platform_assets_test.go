@@ -157,7 +157,7 @@ func TestEcosystemTabsAndResultsInPlace(t *testing.T) {
 		"agentes":     {`id="btn-eco-agents-detect"`, `id="eco-agents-body"`},
 		"modelos":     {`id="eco-models-body"`},
 		"respaldos":   {`id="btn-eco-create-backup"`, `<details id="eco-backups-last"`, `id="eco-backups-body"`},
-		"diagnostico": {`id="eco-doctor-body"`},
+		"diagnostico": {`id="eco-doctor-body"`, `<details id="eco-doctor-last"`},
 	}
 	hrefs := map[string]string{"estado": "#/ecosistema", "agentes": "#/ecosistema/agentes", "modelos": "#/ecosistema/modelos", "respaldos": "#/ecosistema/respaldos", "diagnostico": "#/ecosistema/diagnostico"}
 	for tab, markers := range contents {
@@ -693,5 +693,32 @@ console.log(JSON.stringify(out));
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("remotecheck:\n%s\nse esperaba:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Los remedios del Doctor con acción se ejecutan desde un botón: las que escriben piden
+// confirmación, el resultado va a su caja «Resultado» bajo la tabla y se vuelve a diagnosticar.
+func TestDoctorRemedyActionsUI(t *testing.T) {
+	t.Parallel()
+	js := readAsset(t, "js/screens/ecosystem.js")
+	html := readAsset(t, "index.html")
+	if !strings.Contains(html, `<details id="eco-doctor-last"`) {
+		t.Errorf("falta la caja de resultado del Doctor")
+	}
+	if !strings.Contains(js, "data-doctor-action=") || !strings.Contains(js, "c.actions") {
+		t.Errorf("la tabla del Doctor debe pintar un botón por cada acción que ofrece el servidor")
+	}
+	run := functionBody(t, js, "async function runDoctorAction(")
+	for _, marker := range []string{"data-doctor-confirm", "confirmDialog(", "/api/ecosystem/doctor/action", "box: $('#eco-doctor-last')", "title: 'Resultado'", "refreshOverview(['doctor'])"} {
+		if !strings.Contains(run, marker) {
+			t.Errorf("runDoctorAction no contiene %q", marker)
+		}
+	}
+	if !strings.Contains(js, "'#eco-doctor-body').addEventListener('click'") {
+		t.Errorf("los botones del Doctor deben engancharse por delegación en #eco-doctor-body")
+	}
+	label := readAsset(t, "js/core/ecosystem.js")
+	if !strings.Contains(label, "'skill-check'") || !strings.Contains(label, "'skill-index-refresh'") {
+		t.Errorf("OPERATION_LABEL debe nombrar las acciones del Doctor")
 	}
 }

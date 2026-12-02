@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -8,23 +8,22 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/skillcheck"
 )
 
-// skillCheckReport es el contrato estable de `axiom skill check --json`.
-type skillCheckReport struct {
+// SkillCheckReport es el contrato estable de `axiom skill check --json`.
+type SkillCheckReport struct {
 	Skills      []skillcheck.Report  `json:"skills"`
 	SetFindings []skillcheck.Finding `json:"set_findings"`
 	Errors      int                  `json:"errors"`
 	Warnings    int                  `json:"warnings"`
 }
 
-// runSkillCheck implementa `axiom skill check [--json] [--path <dir>]`: pasa
+// RunSkillCheck implementa `axiom skill check [--json] [--path <dir>]`: pasa
 // skillcheck por las skills de proyecto y usuario que el registro escanea e
 // informa de lo que el registro tolera en silencio. Sale con 1 si hay algún
 // error; los avisos y los hallazgos informativos no cambian el código.
-func runSkillCheck(args []string, stdout, stderr io.Writer) int {
+func RunSkillCheck(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("skill check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	pathFlag := fs.String("path", ".", "Ruta a la raíz del proyecto")
@@ -52,8 +51,8 @@ func runSkillCheck(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	set := skillcheck.ScanSet(root, home, skillcheck.SetOptions{FolderRuntimes: cli.SkillFolderRuntimes(home, root)})
-	report := skillCheckReport{
+	set := skillcheck.ScanSet(root, home, skillcheck.SetOptions{FolderRuntimes: SkillFolderRuntimes(home, root)})
+	report := SkillCheckReport{
 		Skills:      set.Skills,
 		SetFindings: set.SetFindings,
 		Errors:      set.Count(skillcheck.SeverityError),
@@ -87,7 +86,7 @@ func runSkillCheck(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func writeSkillCheckText(w io.Writer, root string, r skillCheckReport) {
+func writeSkillCheckText(w io.Writer, root string, r SkillCheckReport) {
 	fmt.Fprintf(w, "axiom skill check — %s\n\n", root)
 	for _, s := range r.Skills {
 		fmt.Fprintf(w, "%s\n  nombre: %s · perfil: %s\n", s.Path, s.Name, s.Profile)
