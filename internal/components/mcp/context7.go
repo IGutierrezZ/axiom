@@ -1,14 +1,20 @@
 package mcp
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/versions"
+	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
 )
 
-var defaultContext7ServerJSON = []byte(fmt.Sprintf("{\n  \"command\": \"npx\",\n  \"args\": [\n    \"-y\",\n    \"--package=@upstash/context7-mcp@%s\",\n    \"--\",\n    \"context7-mcp\"\n  ]\n}\n", versions.Context7MCP))
+// Context7 se registra siempre como su servidor remoto (context7RemoteURL): ningún
+// agente lo lanza con `npx`, que resolvería las dependencias transitivas sin
+// lockfile y ejecutaría sus scripts de instalación en cada sesión. El servidor
+// remoto no exige clave de API; con ella, Context7 da más cuota y acceso a
+// repositorios privados (cabecera `Authorization: Bearer <clave>`).
 
-var defaultContext7OverlayJSON = []byte(fmt.Sprintf("{\n  \"mcpServers\": {\n    \"context7\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"--package=@upstash/context7-mcp@%s\",\n        \"--\",\n        \"context7-mcp\"\n      ]\n    }\n  }\n}\n", versions.Context7MCP))
+var defaultContext7ServerJSON = []byte("{\n  \"type\": \"http\",\n  \"url\": \"" + context7RemoteURL + "\"\n}\n")
 
 // openCodeContext7OverlayJSON is the opencode.json overlay using the new MCP format.
 // Context7 is a remote MCP server — no npx needed.
@@ -22,37 +28,17 @@ var openCodeContext7OverlayJSON = []byte("{\n  \"mcp\": {\n    \"context7\": {\n
 // deep merge into this managed MCP server entry.
 var antigravityContext7OverlayJSON = []byte("{\n  \"mcpServers\": {\n    \"context7\": {\n      \"__replace__\": {\n        \"serverUrl\": \"https://mcp.context7.com/mcp\"\n      }\n    }\n  }\n}\n")
 
+// DefaultContext7ServerJSON es el fichero suelto de un servidor (estrategia de un
+// fichero por servidor): el servidor remoto por http.
 func DefaultContext7ServerJSON() []byte {
 	content := make([]byte, len(defaultContext7ServerJSON))
 	copy(content, defaultContext7ServerJSON)
 	return content
 }
 
-func DefaultContext7OverlayJSON() []byte {
-	content := make([]byte, len(defaultContext7OverlayJSON))
-	copy(content, defaultContext7OverlayJSON)
-	return content
-}
-
 func OpenCodeContext7OverlayJSON() []byte {
 	content := make([]byte, len(openCodeContext7OverlayJSON))
 	copy(content, openCodeContext7OverlayJSON)
-	return content
-}
-
-// vsCodeWorkspaceContext7OverlayJSON es la entrada de Context7 en <proyecto>/.mcp.json
-// para VS Code Copilot. Ese fichero lo comparte con Claude Code, así que la orden es
-// la misma que escribe Claude (npx con la versión fijada): si fueran distintas, la
-// fusión profunda mezclaría las dos formas y cada `sync` reescribiría la del otro.
-// Añade lo que el arnés de Copilot espera y Claude Code acepta: `type: "stdio"` y
-// `tools: ["*"]`, que expone todas las herramientas del servidor.
-var vsCodeWorkspaceContext7OverlayJSON = []byte(fmt.Sprintf("{\n  \"mcpServers\": {\n    \"context7\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"--package=@upstash/context7-mcp@%s\",\n        \"--\",\n        \"context7-mcp\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}\n", versions.Context7MCP))
-
-// VSCodeWorkspaceContext7OverlayJSON devuelve la entrada de Context7 de
-// <proyecto>/.mcp.json para VS Code Copilot.
-func VSCodeWorkspaceContext7OverlayJSON() []byte {
-	content := make([]byte, len(vsCodeWorkspaceContext7OverlayJSON))
-	copy(content, vsCodeWorkspaceContext7OverlayJSON)
 	return content
 }
 
@@ -75,4 +61,151 @@ func CopilotCLIContext7OverlayJSON() []byte {
 	content := make([]byte, len(copilotCLIContext7OverlayJSON))
 	copy(content, copilotCLIContext7OverlayJSON)
 	return content
+}
+
+// context7HTTPEntry es la forma de Claude Code (~/.claude.json y
+// <proyecto>/.mcp.json): `type: "http"` y `url`.
+func context7HTTPEntry() map[string]any {
+	return map[string]any{"type": "http", "url": context7RemoteURL}
+}
+
+// context7SharedMCPJSONEntry es la forma que escribe VS Code Copilot en
+// <proyecto>/.mcp.json, que comparte con Claude Code: la de Claude más
+// `tools: ["*"]`, que el arnés de Copilot espera. Como la migración conserva las
+// claves que no son de transporte, `tools` sobrevive cuando escribe Claude y cada
+// `sync` deja la misma entrada.
+func context7SharedMCPJSONEntry() map[string]any {
+	entry := context7HTTPEntry()
+	entry["tools"] = []any{"*"}
+	return entry
+}
+
+// context7HTTPURLEntry es la forma de Gemini CLI y Qwen Code: `httpUrl` es su
+// transporte HTTP *streamable* (`url` sería SSE).
+func context7HTTPURLEntry() map[string]any {
+	return map[string]any{"httpUrl": context7RemoteURL}
+}
+
+// context7URLEntry es la forma de Cursor, Kiro, Trae y Pi (pi-mcp-adapter): `url`.
+func context7URLEntry() map[string]any {
+	return map[string]any{"url": context7RemoteURL}
+}
+
+// context7TransportKeys son las claves que dicen cómo se lanza o se alcanza el
+// servidor. La migración las descarta de la entrada anterior: las pone la forma
+// remota del agente.
+var context7TransportKeys = map[string]bool{
+	"command": true, "args": true, "env": true, "cwd": true, "transport": true,
+	"type": true, "url": true, "httpUrl": true, "serverUrl": true,
+}
+
+// context7RemoteEntry construye la entrada remota de Context7 a partir de base (la
+// forma del agente) y de la entrada que ya hubiera en el fichero. Conserva las
+// claves del usuario que no son de transporte ni de base (`headers`, `disabled`,
+// `autoApprove`, `trust`, `timeout`…) y lleva la clave de API de una entrada local
+// (`env.CONTEXT7_API_KEY` o `--api-key`) a la cabecera `Authorization`, salvo que
+// ya hubiera una cabecera de autenticación.
+func context7RemoteEntry(base map[string]any, existing any) map[string]any {
+	entry := make(map[string]any, len(base))
+	for key, value := range base {
+		entry[key] = value
+	}
+	previous, ok := existing.(map[string]any)
+	if !ok {
+		return entry
+	}
+	for key, value := range previous {
+		if context7TransportKeys[key] {
+			continue
+		}
+		if _, managed := base[key]; managed {
+			continue
+		}
+		entry[key] = value
+	}
+	apiKey := context7APIKey(previous)
+	if apiKey == "" {
+		return entry
+	}
+	headers := map[string]any{}
+	switch current := entry["headers"].(type) {
+	case nil:
+	case map[string]any:
+		for name, value := range current {
+			headers[name] = value
+		}
+	default:
+		// Unas cabeceras que no son un objeto son del usuario: no se tocan.
+		return entry
+	}
+	for name := range headers {
+		switch strings.ToLower(name) {
+		case "authorization", "context7-api-key", "context7_api_key":
+			return entry
+		}
+	}
+	headers["Authorization"] = "Bearer " + apiKey
+	entry["headers"] = headers
+	return entry
+}
+
+// context7APIKey devuelve la clave de API de una entrada local de Context7:
+// `env.CONTEXT7_API_KEY`, o el argumento `--api-key <clave>` o `--api-key=<clave>`.
+func context7APIKey(entry map[string]any) string {
+	if env, ok := entry["env"].(map[string]any); ok {
+		if key, ok := env["CONTEXT7_API_KEY"].(string); ok && strings.TrimSpace(key) != "" {
+			return strings.TrimSpace(key)
+		}
+	}
+	args, _ := entry["args"].([]any)
+	for i, raw := range args {
+		arg, _ := raw.(string)
+		if value, found := strings.CutPrefix(arg, "--api-key="); found && strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
+		if arg == "--api-key" && i+1 < len(args) {
+			if value, ok := args[i+1].(string); ok && strings.TrimSpace(value) != "" {
+				return strings.TrimSpace(value)
+			}
+		}
+	}
+	return ""
+}
+
+// context7Overlay devuelve el overlay que sustituye entera (`__replace__`) la
+// entrada `<root>.context7` de raw por su forma remota, para que `command` y
+// `args` de una entrada `npx` anterior no sobrevivan a la fusión profunda. Un
+// documento que no se puede leer no aporta nada que conservar: la fusión es quien
+// informa del error.
+func context7Overlay(raw []byte, root string, base map[string]any) ([]byte, error) {
+	var existing any
+	if document, err := filemerge.UnmarshalJSONObject(raw); err == nil {
+		if servers, ok := document[root].(map[string]any); ok {
+			existing = servers["context7"]
+		}
+	}
+	overlay, err := json.Marshal(map[string]any{
+		root: map[string]any{"context7": map[string]any{"__replace__": context7RemoteEntry(base, existing)}},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("marshal context7 overlay: %w", err)
+	}
+	return overlay, nil
+}
+
+// mergeContext7 escribe en path la entrada remota de Context7 bajo root.
+func mergeContext7(path, root string, base map[string]any) (filemerge.WriteResult, error) {
+	raw, err := osReadFile(path)
+	if err != nil {
+		return filemerge.WriteResult{}, err
+	}
+	overlay, err := context7Overlay(raw, root, base)
+	if err != nil {
+		return filemerge.WriteResult{}, err
+	}
+	merged, err := filemerge.MergeJSONObjectsForPath(path, raw, overlay)
+	if err != nil {
+		return filemerge.WriteResult{}, err
+	}
+	return filemerge.WriteFileAtomic(path, merged, 0o644)
 }

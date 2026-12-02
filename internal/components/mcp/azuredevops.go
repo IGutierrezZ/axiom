@@ -9,7 +9,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/agents"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/versions"
 )
 
 // AzureDevOpsServerID es el nombre de la entrada MCP del servidor oficial de
@@ -32,27 +31,33 @@ func ValidAzureDevOpsOrganization(organization string) bool {
 	return azureDevOpsOrganization.MatchString(organization)
 }
 
-// AzureDevOpsArgs devuelve los argumentos de `npx` del servidor MCP local de
-// Azure DevOps con la versión fijada. No lleva `--authentication`: el valor por
-// defecto del servidor es `interactive`, el inicio de sesión de Microsoft
-// (Entra), así que la configuración nunca contiene un PAT ni otro secreto.
-func AzureDevOpsArgs(organization string) []string {
-	args := []string{"-y", "@azure-devops/mcp@" + versions.AzureDevOpsMCP, organization, "-d"}
+// azureDevOpsCommand es la orden con que el agente lanza el servidor: `node` con
+// el punto de entrada de la instalación gestionada (EnsureAzureDevOpsMCP), nunca
+// `npx`.
+const azureDevOpsCommand = "node"
+
+// AzureDevOpsArgs devuelve los argumentos de `node` del servidor MCP local de
+// Azure DevOps: el punto de entrada de la instalación gestionada, la organización
+// y las herramientas de lectura. No lleva `--authentication`: el valor por defecto
+// del servidor es `interactive`, el inicio de sesión de Microsoft (Entra), así que
+// la configuración nunca contiene un PAT ni otro secreto.
+func AzureDevOpsArgs(entryPoint, organization string) []string {
+	args := []string{entryPoint, organization, "-d"}
 	return append(args, azureDevOpsDomains...)
 }
 
 // azureDevOpsEntry es la forma común `command` + `args` (Gemini, Cursor, Qwen,
 // Pi, Trae, Antigravity y los ficheros por servidor).
-func azureDevOpsEntry(organization string) map[string]any {
-	return map[string]any{"command": "npx", "args": AzureDevOpsArgs(organization)}
+func azureDevOpsEntry(entryPoint, organization string) map[string]any {
+	return map[string]any{"command": azureDevOpsCommand, "args": AzureDevOpsArgs(entryPoint, organization)}
 }
 
 // azureDevOpsStdioEntry añade `type` y `tools`, que espera el arnés de Copilot
 // (Copilot CLI y VS Code) y acepta Claude Code. <proyecto>/.mcp.json lo
 // comparten Claude Code y VS Code Copilot: los dos escriben esta misma forma para
 // que un `sync` no reescriba la del otro.
-func azureDevOpsStdioEntry(organization string) map[string]any {
-	entry := azureDevOpsEntry(organization)
+func azureDevOpsStdioEntry(entryPoint, organization string) map[string]any {
+	entry := azureDevOpsEntry(entryPoint, organization)
 	entry["type"] = "stdio"
 	entry["tools"] = []string{"*"}
 	return entry
@@ -60,10 +65,10 @@ func azureDevOpsStdioEntry(organization string) map[string]any {
 
 // azureDevOpsOpenCodeEntry es la forma `local` de OpenCode: la orden va entera
 // en `command`.
-func azureDevOpsOpenCodeEntry(organization string) map[string]any {
+func azureDevOpsOpenCodeEntry(entryPoint, organization string) map[string]any {
 	return map[string]any{
 		"type":    "local",
-		"command": append([]string{"npx"}, AzureDevOpsArgs(organization)...),
+		"command": append([]string{azureDevOpsCommand}, AzureDevOpsArgs(entryPoint, organization)...),
 		"enabled": true,
 	}
 }
@@ -85,22 +90,26 @@ func azureDevOpsOverlay(root string, entry map[string]any) ([]byte, error) {
 // adaptador. Solo escribe en el ámbito de proyecto (targetDir distinto de
 // homeDir): la organización es del proyecto que activa el plugin azure-devops y
 // no debe filtrarse a la configuración de usuario de todos los proyectos. En
-// ámbito de usuario no hace nada.
-func InjectAzureDevOps(homeDir, targetDir string, adapter agents.Adapter, organization string) (InjectionResult, error) {
+// ámbito de usuario no hace nada. entryPoint es el punto de entrada de la
+// instalación verificada que devuelve EnsureAzureDevOpsMCP.
+func InjectAzureDevOps(homeDir, targetDir string, adapter agents.Adapter, organization, entryPoint string) (InjectionResult, error) {
 	if !adapter.SupportsMCP() || filepath.Clean(targetDir) == filepath.Clean(homeDir) {
 		return InjectionResult{}, nil
 	}
 	if !ValidAzureDevOpsOrganization(organization) {
 		return InjectionResult{}, fmt.Errorf("integrations.azure-devops.organization %q no es un nombre de organización válido de dev.azure.com", organization)
 	}
+	if !filepath.IsAbs(entryPoint) {
+		return InjectionResult{}, fmt.Errorf("el punto de entrada del servidor MCP de Azure DevOps debe ser una ruta absoluta; es %q", entryPoint)
+	}
 
 	switch adapter.MCPStrategy() {
 	case model.StrategySeparateMCPFiles:
 		if adapter.Agent() == model.AgentClaudeCode {
-			return mergeAzureDevOps(filepath.Join(targetDir, ".mcp.json"), "mcpServers", azureDevOpsStdioEntry(organization))
+			return mergeAzureDevOps(filepath.Join(targetDir, ".mcp.json"), "mcpServers", azureDevOpsStdioEntry(entryPoint, organization))
 		}
 		path := adapter.MCPConfigPath(targetDir, AzureDevOpsServerID)
-		content, err := json.MarshalIndent(azureDevOpsEntry(organization), "", "  ")
+		content, err := json.MarshalIndent(azureDevOpsEntry(entryPoint, organization), "", "  ")
 		if err != nil {
 			return InjectionResult{}, fmt.Errorf("marshal azure-devops server: %w", err)
 		}
@@ -115,17 +124,17 @@ func InjectAzureDevOps(homeDir, targetDir string, adapter agents.Adapter, organi
 			return InjectionResult{}, nil
 		}
 		if adapter.Agent() == model.AgentOpenCode {
-			return mergeAzureDevOps(settingsPath, "mcp", azureDevOpsOpenCodeEntry(organization))
+			return mergeAzureDevOps(settingsPath, "mcp", azureDevOpsOpenCodeEntry(entryPoint, organization))
 		}
-		return mergeAzureDevOps(settingsPath, "mcpServers", azureDevOpsEntry(organization))
+		return mergeAzureDevOps(settingsPath, "mcpServers", azureDevOpsEntry(entryPoint, organization))
 	case model.StrategyMCPConfigFile:
 		path := adapter.MCPConfigPath(targetDir, AzureDevOpsServerID)
 		if path == "" {
 			return InjectionResult{}, nil
 		}
-		entry := azureDevOpsEntry(organization)
+		entry := azureDevOpsEntry(entryPoint, organization)
 		if adapter.Agent() == model.AgentVSCodeCopilot || adapter.Agent() == model.AgentGitHubCopilotCLI {
-			entry = azureDevOpsStdioEntry(organization)
+			entry = azureDevOpsStdioEntry(entryPoint, organization)
 		}
 		return mergeAzureDevOps(path, "mcpServers", entry)
 	case model.StrategyTOMLFile:
@@ -134,7 +143,7 @@ func InjectAzureDevOps(homeDir, targetDir string, adapter agents.Adapter, organi
 		if err != nil {
 			return InjectionResult{}, fmt.Errorf("read TOML config %q: %w", configPath, err)
 		}
-		updated := filemerge.UpsertCodexMCPServerBlock(string(existing), AzureDevOpsServerID, "npx", AzureDevOpsArgs(organization))
+		updated := filemerge.UpsertCodexMCPServerBlock(string(existing), AzureDevOpsServerID, azureDevOpsCommand, AzureDevOpsArgs(entryPoint, organization))
 		writeResult, err := filemerge.WriteFileAtomic(configPath, []byte(updated), 0o644)
 		if err != nil {
 			return InjectionResult{}, fmt.Errorf("write TOML config %q: %w", configPath, err)

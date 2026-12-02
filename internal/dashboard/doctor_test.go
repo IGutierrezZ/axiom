@@ -28,7 +28,7 @@ func TestGetDoctorDiagnosticsReadsTheOpenProjectNotTheCwd(t *testing.T) {
 	}
 	t.Chdir(elsewhere)
 
-	report, err := NewService(root).GetDoctorDiagnostics()
+	report, err := NewService(root).GetDoctorDiagnostics(true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestGetDoctorDiagnosticsHealthyFollowsFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report, err := NewService(root).GetDoctorDiagnostics()
+	report, err := NewService(root).GetDoctorDiagnostics(true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -951,7 +951,8 @@ func (s *Server) handleEcosystemDoctor(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	report, err := s.service.GetDoctorDiagnostics()
+	// force=1 («Volver a diagnosticar» y tras una operación) se salta el diagnóstico guardado (F1-2).
+	report, err := s.service.GetDoctorDiagnostics(r.URL.Query().Get("force") == "1")
 	if err != nil {
 		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return

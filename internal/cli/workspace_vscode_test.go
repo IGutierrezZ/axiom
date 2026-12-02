@@ -141,14 +141,14 @@ func TestRunInstallWorkspaceVSCodeUsesProjectLayout(t *testing.T) {
 
 	project := readJSONObject(t, filepath.Join(workspace, ".mcp.json"))
 	projectServers, _ := project["mcpServers"].(map[string]any)
-	for _, name := range []string{"engram", "context7"} {
+	for name, transport := range map[string]string{"engram": "stdio", "context7": "http"} {
 		entry, _ := projectServers[name].(map[string]any)
 		if entry == nil {
 			t.Errorf(".mcp.json debe declarar el servidor %q: %v", name, projectServers)
 			continue
 		}
-		if entry["type"] != "stdio" || fmt.Sprint(entry["tools"]) != "[*]" {
-			t.Errorf(".mcp.json debe declarar %q con type stdio y tools [*]: %v", name, entry)
+		if entry["type"] != transport || fmt.Sprint(entry["tools"]) != "[*]" {
+			t.Errorf(".mcp.json debe declarar %q con type %s y tools [*]: %v", name, transport, entry)
 		}
 	}
 	legacy := readJSONObject(t, filepath.Join(workspace, ".vscode", "mcp.json"))
@@ -292,8 +292,8 @@ func TestWorkspaceClaudeAndVSCodeShareProjectMCPJSON(t *testing.T) {
 
 	servers, _ := readJSONObject(t, projectPath)["mcpServers"].(map[string]any)
 	context7, _ := servers["context7"].(map[string]any)
-	if context7["command"] != "npx" || context7["url"] != nil || context7["type"] != "stdio" {
-		t.Errorf("Context7 debe tener una sola forma (npx por stdio) para los dos clientes: %v", context7)
+	if context7["command"] != nil || context7["url"] != "https://mcp.context7.com/mcp" || context7["type"] != "http" {
+		t.Errorf("Context7 debe tener una sola forma (servidor remoto por http) para los dos clientes: %v", context7)
 	}
 	engram, _ := servers["engram"].(map[string]any)
 	if command, _ := engram["command"].(string); command == "" || engram["type"] != "stdio" || fmt.Sprint(engram["args"]) != "[mcp --tools=agent]" {

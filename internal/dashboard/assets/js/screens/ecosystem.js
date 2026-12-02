@@ -136,8 +136,10 @@ function renderDiagnosisPill(entry) {
 // ---- Pestañas ------------------------------------------------------------------------------
 
 // enterEcosystem muestra la pestaña de la ruta (#/ecosistema/<pestaña>; sin pestaña, Estado).
-// Solo cambia lo visible: los datos ya están cargados.
+// Solo cambia lo visible: los datos ya están cargados, salvo el Doctor, que no se sondea (F1-2) y se
+// pide al entrar; el servidor lo sirve de su diagnóstico de los últimos 5 minutos.
 export function enterEcosystem(route) {
+  refreshOverview(['doctor']);
   const tab = (route && route.tab) || 'estado';
   $all('#eco-tabs .tab-link').forEach(link => {
     if (link.getAttribute('data-eco-tab') === tab) link.setAttribute('aria-current', 'page');
@@ -153,7 +155,7 @@ async function diagnose() {
   diagnosing = true;
   renderDoctor(true);
   try {
-    await refreshOverview(['doctor']);
+    await refreshOverview(['doctor'], { force: true });
   } finally {
     diagnosing = false;
     renderDoctor(true);
@@ -423,7 +425,8 @@ async function runOperation({ kind, button, busyLabel, progress, run, present, p
   return outcome;
 }
 
-const refreshAfterChange = () => Promise.all([loadBackups(), refreshOverview(['doctor'])]);
+// Tras una operación el estado cambió: el Doctor se vuelve a ejecutar, sin su diagnóstico guardado.
+const refreshAfterChange = () => Promise.all([loadBackups(), refreshOverview(['doctor'], { force: true })]);
 
 function runSync(button) {
   return runOperation({
@@ -457,7 +460,7 @@ async function runDoctorAction(button) {
     present: data => (data.output || []).join('\n') || data.message || 'Acción terminada.',
     presentError: err => [((err.data && err.data.output) || []).join('\n'), err.message].filter(Boolean).join('\n'),
     box: $('#eco-doctor-last'), title: 'Resultado',
-    refresh: () => refreshOverview(['doctor'])
+    refresh: () => refreshOverview(['doctor'], { force: true })
   });
 }
 
