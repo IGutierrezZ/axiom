@@ -11,6 +11,7 @@ import { escapeHtml } from './api.js';
 // figure aquí se pinta con su nombre y al final.
 const SECTION_LABELS = {
   workspace: 'Proyecto',
+  axiom: 'Versión de Axiom',
   git: 'Política de ramas',
   repositories: 'Ajustes por repositorio',
   workflow: 'Carril de trabajo',

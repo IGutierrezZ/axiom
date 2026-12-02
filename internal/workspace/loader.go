@@ -186,6 +186,10 @@ func validateBaseConfig(cfg *WorkspaceConfig) error {
 		return err
 	}
 
+	if err := validateMinVersion(cfg.Axiom.MinVersion); err != nil {
+		return err
+	}
+
 	if len(cfg.Roles) == 0 {
 		return fmt.Errorf("debe definirse al menos un rol de desarrollo en la sección 'roles'")
 	}

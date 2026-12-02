@@ -55,6 +55,11 @@ type VersionInfo struct {
 	// Instance identifica el proceso servidor que responde. Cambia en cada reinicio,
 	// también cuando la versión es la misma.
 	Instance string `json:"instance"`
+	// ProjectMinVersion es `axiom.min_version` del proyecto abierto ("" si no la
+	// declara) y BelowProjectMin dice que este proceso es más antiguo: el panel rechaza
+	// sus escrituras (axiom_too_old) hasta que se actualice.
+	ProjectMinVersion string `json:"project_min_version,omitempty"`
+	BelowProjectMin   bool   `json:"below_project_min"`
 }
 
 // newServerInstance devuelve un identificador del proceso servidor, distinto en cada
@@ -270,7 +275,7 @@ func versionInfoFromResult(current string, r update.UpdateResult) VersionInfo {
 func (s *Service) CheckVersion(ctx context.Context, refresh bool) VersionInfo {
 	info := s.versions.Get(ctx, refresh)
 	info.Instance = s.instance
-	return info
+	return s.withProjectMinVersion(info)
 }
 
 // CheckMainVersion compara el Axiom instalado con la cabeza de main, sin caché.

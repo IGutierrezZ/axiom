@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-02 12:42:03 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 659 | **Total Escenarios BDD:** 3288
+> **Última Sincronización:** 2026-12-02 13:08:36 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 660 | **Total Escenarios BDD:** 3292
 
 ---
 
@@ -59,7 +59,7 @@
 | `tui-ui-parity` | Especificación Viva: Gestión del Ecosistema desde la Web UI (antes, paridad entre TUI y Web UI) | 5 | 11 | [Ver Spec](specs/tui-ui-parity/spec.md) |
 | `upstream-absorption-protocol` | Especificación Viva: Protocolo de Absorción por Tandas desde Upstream | 6 | 9 | [Ver Spec](specs/upstream-absorption-protocol/spec.md) |
 | `visual-decoupling` | Especificación de Requerimientos: Desacoplamiento Visual y Limpieza de Marca (Axiom) | 1 | 3 | [Ver Spec](specs/visual-decoupling/spec.md) |
-| `workspace-topology` | Especificación Viva: Topología de Workspace y CLI de Axiom | 24 | 177 | [Ver Spec](specs/workspace-topology/spec.md) |
+| `workspace-topology` | Especificación Viva: Topología de Workspace y CLI de Axiom | 25 | 181 | [Ver Spec](specs/workspace-topology/spec.md) |
 
 ---
 
@@ -4357,4 +4357,9 @@ Definir de forma canónica el comportamiento del punto de entrada CLI `axiom` y 
   - *Escenario BDD:* Nombre renderizado inválido
   - *Escenario BDD:* Varios errores de plantilla se acumulan
   - *Escenario BDD:* `roles.<id>.branch_template` en monorepo solo avisa
+- **[RF-TOP-25]** Versión mínima de Axiom del proyecto
+  - *Escenario BDD:* Binario más antiguo que la mínima
+  - *Escenario BDD:* Órdenes exentas con un binario antiguo
+  - *Escenario BDD:* Valor que no es una versión
+  - *Escenario BDD:* Panel con un binario antiguo
 

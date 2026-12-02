@@ -27,7 +27,7 @@ const (
 // Entry es una clave concreta del catálogo para un documento.
 type Entry struct {
 	Key            string    // "git.promotion", "repositories[repo-a].promotion", "roles[web].gate_policy"
-	Section        string    // workspace, git, repositories, workflow, delivery, sdd, acceptance_tests, roles, technical_context, governance
+	Section        string    // workspace, axiom, git, repositories, workflow, delivery, sdd, acceptance_tests, roles, technical_context, governance
 	Label          string    //
 	Description    string    //
 	Effect         string    // efecto descrito de editar la clave
@@ -139,7 +139,13 @@ var readOnlySpecs = []keySpec{
 	{key: "workspace.root", section: "workspace", label: "Raíz del proyecto", description: "Ruta base del proyecto.", typ: TypeString},
 	{key: "workspace.skill_roots", section: "workspace", label: "Carpetas de skills", description: "Carpetas versionadas con skills canónicas.", typ: TypeStringList},
 	{key: "technical_context", section: "technical_context", label: "Contexto técnico", description: "Documentación técnica mantenida del proyecto.", typ: TypeYAML},
+	minVersionSpec,
 }
+
+// minVersionSpec es `axiom.min_version`. Rige en cuanto se guarda (no «solo en cambios
+// nuevos»), así que no se edita desde Ajustes: la sube a mano quien mantiene el
+// proyecto.
+var minVersionSpec = keySpec{key: "axiom.min_version", section: "axiom", label: "Versión mínima de Axiom", description: "Versión mínima de Axiom (X.Y.Z) que exige el proyecto. Con un Axiom más antiguo, las órdenes que escriben y los cambios desde el panel se rechazan hasta actualizar. `axiom sync` nunca la cambia.", typ: TypeString}
 
 const readOnlyReason = "Esta clave no se edita desde Ajustes: edítala a mano en axiom.yaml."
 
