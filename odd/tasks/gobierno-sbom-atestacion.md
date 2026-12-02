@@ -69,7 +69,57 @@ Aplicar la parte del repositorio de la acción F1-9 de la fase 1 de la auditorí
 
   **Solo en la CI:** `TestReleaseAssetVerifierPreservesReadOnlyRotationVerification` (Linux) y la familia `TestReleaseDistributionPolicy*` (`go run`), con cuatro mutaciones nuevas: SBOM de otra herramienta, SBOM ausente, atestación retirada y OIDC a nivel de flujo.
   **Límite conocido:** `promote-stable-rc.yml` instala syft desde el código promovido, así que una RC anterior a este cambio ya no se puede promover (tampoco tendría SBOM que la verificación exige). La recuperación `verify-existing` de una release publicada por `release.yml` tampoco pasaría la atestación, que exige el flujo que verifica.
-- [ ] T5 · Spec viva (`axiom-distribution-identity`) e integración con `axiom archive integrate --odd`.
+- [x] T5 · Spec viva (`axiom-distribution-identity`) e integración con `axiom archive integrate --odd`.
+
+  **Ruta:** inline.
+  **Evidencia:** `axiom archive integrate --odd gobierno-sbom-atestacion --check` compone la capacidad sin rechazos; la integración real asigna `RF-DIS-13` y modifica `RF-DIS-11` (el escenario de la verificación remota incluye los SBOM). `go test ./internal/idmigration/ -run "TestCubreLines|TestRepositoryLegacyIDResidues"` pasa.
+
+## Spec viva
+
+### Capacidad: axiom-distribution-identity
+
+```openspec
+## ADDED Requirements
+
+### Requirement: SBOM y atestación de procedencia de cada release (RF-DIS-13)
+
+Cada release estable DEBE publicar un SBOM SPDX JSON por archivo de plataforma, llamado `<archivo>.sbom.json` y generado por GoReleaser con el syft que fija `scripts/install-syft.sh` (versión y SHA-256 del tarball). El archivo de procedencia NO DEBE llevar SBOM. Los SBOM DEBEN figurar en `checksums.txt`, bajo la firma minisign. El job que publica DEBE atestiguar con `actions/attest-build-provenance` cada fichero de `checksums.txt`, y es el único job con `id-token: write` y `attestations: write`. La verificación posterior DEBE exigir con `gh attestation verify` que cada archivo y cada SBOM tenga una atestación del mismo flujo y la misma referencia que la ejecuta, generada en un runner de GitHub. La política de distribución DEBE rechazar un SBOM de más, de menos, repetido, que no corresponda a un archivo de plataforma o generado por otra configuración.
+
+#### Scenario: La release publica un SBOM por archivo
+- **DADO** una versión etiquetada `vX.Y.Z`
+- **CUANDO** el pipeline de release publica los activos
+- **ENTONCES** cada uno de los seis archivos de plataforma tiene su `<archivo>.sbom.json` en la release y en `checksums.txt`
+- **Y** el archivo de procedencia no tiene SBOM
+
+#### Scenario: Un fichero sin atestación detiene la verificación
+- **DADO** una release publicada en la que un SBOM no tiene atestación del flujo que la publicó
+- **CUANDO** el job `verify` ejecuta `scripts/verify-release-assets.sh`
+- **ENTONCES** la verificación falla y nombra ese fichero
+
+#### Scenario: La atestación es de otro flujo o de otra etiqueta
+- **DADO** un verificador que se ejecuta desde `release.yml` con una referencia distinta de `refs/tags/vX.Y.Z`, o desde un flujo que no publica releases
+- **CUANDO** se ejecuta `scripts/verify-release-assets.sh`
+- **ENTONCES** falla antes de verificar ninguna atestación
+
+## MODIFIED Requirements
+
+### Requirement: Distribución de Windows sin firma Authenticode bajo el manifiesto firmado (RF-DIS-11)
+
+Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom_<versión>_windows_arm64.zip`, con `axiom.exe` dentro, junto a los archivos de Linux y macOS y en el mismo `checksums.txt` firmado con minisign. El ejecutable no lleva firma Authenticode. La política de distribución DEBE exigir exactamente los seis destinos y el formato `zip` en Windows, y NO DEBE admitir Scoop. Un workflow manual de solo lectura DEBE poder generar los `zip` de Windows de cualquier revisión como artefacto, sin firmar ni publicar una release. `install.ps1` DEBE comprobar el SHA-256 del `zip`. Si encuentra `minisign.exe`, DEBE verificar además la firma con las claves fijadas en el script; si no lo encuentra, DEBE avisar de forma visible de que solo se comprobó el checksum.
+(Previously: la verificación remota exigía exactamente los seis archivos de plataforma, el de procedencia y el manifiesto firmado; ahora exige también sus seis SBOM.)
+
+#### Scenario: La release incluye Windows bajo el mismo manifiesto
+- **DADO** una versión etiquetada `vX.Y.Z`
+- **CUANDO** el pipeline de release publica los activos
+- **ENTONCES** los dos `zip` de Windows aparecen en la release y en `checksums.txt`
+- **Y** la verificación remota exige exactamente seis archivos de plataforma, sus seis SBOM, el de procedencia y el manifiesto firmado
+
+#### Scenario: Instalación sin minisign
+- **DADO** un equipo Windows sin `minisign.exe` en el `PATH`
+- **CUANDO** se ejecuta `install.ps1`
+- **ENTONCES** el binario se instala solo si su SHA-256 coincide con `checksums.txt`
+- **Y** el instalador avisa de que la firma no se verificó
+```
 
 ## Criterios de aceptación
 
@@ -86,12 +136,25 @@ La primera release estable tras la fusión es la prueba real; la decide el usuar
 1. El job `preflight` pasa «Verify release distribution policy» con los 6 SBOM en `dist/artifacts.json`.
 2. El job `release` muestra en el resumen la atestación de los 13 sujetos de `checksums.txt`.
 3. El job `verify` termina con `remote release verification: authenticated 7 archives and 6 SBOMs` tras verificar las atestaciones.
-4. En local: `gh attestation verify axiom_X.Y.Z_linux_amd64.tar.gz --repo IGutierrezZ/axiom --signer-workflow IGutierrezZ/axiom/.github/workflows/release.yml`.
+4. En local: `gh attestation verify axiom_X.Y.Z_linux_amd64.tar.gz --repo IGutierrezZ/axiom --signer-workflow IGutierrezZ/axiom/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z` (detalle en `docs/release-signing.md`).
 
 ## Progreso
 
 - 2026-12-02: worktree creado desde `origin/main` (`0d674e7df`).
+- 2026-12-02: T1 en `453314482`, T2 en `745827bee`, T3 en `eabfee89f`, T4 en `45a259243`; T5 con la integración de la spec viva en el commit que cierra la feature.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr gobierno-sbom-atestacion -Lane odd`, CI, fusión con merge commit y `done`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:DIS:1
+    definitive: RF-DIS-13
+    capability: axiom-distribution-identity
+    requirement: SBOM y atestación de procedencia de cada release (RF-DIS-13)
+```
