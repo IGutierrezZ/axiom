@@ -27,6 +27,14 @@ const (
 	// codexCompactPromptValue es el valor que Axiom escribe en
 	// experimental_compact_prompt_file de la configuración de proyecto de Codex.
 	codexCompactPromptValue = "engram-compact-prompt.md"
+	// azureDevOpsServerName es la entrada MCP del servidor de Azure DevOps que Axiom
+	// registra en el proyecto con el plugin azure-devops (mcp.AzureDevOpsServerID).
+	azureDevOpsServerName = "azure-devops"
+	// azureDevOpsPackage es el paquete npm del servidor.
+	azureDevOpsPackage = "@azure-devops/mcp"
+	// azureDevOpsManagedEntrySuffix es el final del punto de entrada de la instalación
+	// gestionada: <AxiomDir>/mcp/azure-devops/<versión>/node_modules/@azure-devops/mcp/dist/index.js.
+	azureDevOpsManagedEntrySuffix = "/node_modules/" + azureDevOpsPackage + "/dist/index.js"
 )
 
 // sddMarkdownSectionIDs son las secciones del prompt que retira el componente SDD:
@@ -178,8 +186,60 @@ func isManagedMCPServer(name string, value any) bool {
 			}
 			return hasPackage && hasBinary
 		}
+	case azureDevOpsServerName:
+		// command + args, o la lista completa de OpenCode en command.
+		if command, ok := entry["command"].(string); ok {
+			args, ok := stringList(entry["args"])
+			return ok && isManagedAzureDevOpsCommand(command, args)
+		}
+		if command, ok := stringList(entry["command"]); ok && len(command) > 0 {
+			return isManagedAzureDevOpsCommand(command[0], command[1:])
+		}
 	}
 	return false
+}
+
+// isManagedAzureDevOpsCommand dice si command y args son la orden con que Axiom lanza
+// el servidor MCP de Azure DevOps: `node <punto de entrada gestionado> <organización>
+// -d …` o, en las instalaciones anteriores, `npx -y @azure-devops/mcp@<versión>
+// <organización> -d …`.
+func isManagedAzureDevOpsCommand(command string, args []string) bool {
+	switch command {
+	case "node":
+		if len(args) < 3 || args[2] != "-d" {
+			return false
+		}
+		entryPoint := strings.ReplaceAll(args[0], `\`, "/")
+		managedDir := "/mcp/" + azureDevOpsServerName + "/"
+		cut := strings.LastIndex(entryPoint, managedDir)
+		if cut < 0 || !strings.HasSuffix(entryPoint, azureDevOpsManagedEntrySuffix) {
+			return false
+		}
+		// Entre la carpeta gestionada y node_modules solo va la versión.
+		version := strings.TrimSuffix(entryPoint[cut+len(managedDir):], azureDevOpsManagedEntrySuffix)
+		return version != "" && !strings.Contains(version, "/")
+	case "npx":
+		return len(args) >= 4 && args[0] == "-y" && strings.HasPrefix(args[1], azureDevOpsPackage+"@") && args[3] == "-d"
+	}
+	return false
+}
+
+// stringList convierte un valor JSON en una lista de cadenas; falla si no es una
+// lista o si algún elemento no es una cadena.
+func stringList(value any) ([]string, bool) {
+	items, ok := value.([]any)
+	if !ok {
+		return nil, false
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		text, ok := item.(string)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, text)
+	}
+	return out, true
 }
 
 func isEngramBinary(command string) bool {
@@ -220,6 +280,33 @@ func (s *Service) rewriteManagedMCPServer(path string, parent jsonPath, name str
 	})
 }
 
+// removeManagedMCPServerFile borra el fichero de un solo servidor MCP solo si su
+// contenido es la entrada que escribe Axiom para name; si no, lo conserva y avisa.
+func (s *Service) removeManagedMCPServerFile(path, name string) operation {
+	return operation{
+		typeID: opRemoveFile,
+		path:   path,
+		apply: func(path string) (bool, bool, error) {
+			content, err := os.ReadFile(path)
+			if err != nil {
+				if os.IsNotExist(err) {
+					return false, false, nil
+				}
+				return false, false, err
+			}
+			var entry any
+			if err := json.Unmarshal(content, &entry); err != nil || !isManagedMCPServer(name, entry) {
+				s.notices = append(s.notices, fmt.Sprintf("Conservado %s: no coincide con el servidor MCP %q que declara Axiom (lo definiste tú).", path, name))
+				return false, false, nil
+			}
+			if err := removeFileIfExists(path); err != nil {
+				return false, false, err
+			}
+			return true, true, nil
+		},
+	}
+}
+
 // managedMCPOperations devuelve las operaciones que retiran el servidor MCP name
 // (context7 o engram) de la configuración de un agente, sobre la raíz del ámbito
 // (el proyecto en workspace; la carpeta de usuario en global).
@@ -231,7 +318,11 @@ func (s *Service) managedMCPOperations(adapter agents.Adapter, name string) (tar
 	case model.StrategySeparateMCPFiles:
 		if adapter.Agent() != model.AgentClaudeCode {
 			path := adapter.MCPConfigPath(root, name)
-			return []string{path}, []operation{removeFile(path), quietDirIfEmpty(filepath.Dir(path))}
+			remove := removeFile(path)
+			if name == azureDevOpsServerName {
+				remove = s.removeManagedMCPServerFile(path, name)
+			}
+			return []string{path}, []operation{remove, quietDirIfEmpty(filepath.Dir(path))}
 		}
 		// Claude Code lee los servidores de proyecto de <raíz>/.mcp.json. El bloque
 		// de .claude/settings.json y el fichero independiente de .claude/mcp son
@@ -244,13 +335,18 @@ func (s *Service) managedMCPOperations(adapter agents.Adapter, name string) (tar
 			targets = append(targets, mcpJSON)
 			ops = append(ops, s.rewriteManagedMCPServer(mcpJSON, jsonPath{"mcpServers"}, name))
 		}
-		targets = append(targets, settings, legacy)
+		targets = append(targets, settings)
 		ops = append(ops, s.rewriteManagedMCPServer(settings, jsonPath{"mcpServers"}, name))
-		if name == "context7" {
+		// azure-devops nunca tuvo fichero independiente en .claude/mcp.
+		switch name {
+		case "context7":
 			ops = append(ops, removeManagedContext7File(legacy))
-		} else {
+		case "engram":
 			ops = append(ops, removeManagedEngramFile(legacy))
+		default:
+			return targets, ops
 		}
+		targets = append(targets, legacy)
 		ops = append(ops, quietDirIfEmpty(filepath.Dir(legacy)))
 		return targets, ops
 	case model.StrategyMergeIntoSettings:
@@ -437,6 +533,8 @@ func cleanCodexWorkspaceTOML(content, name string) (string, bool) {
 	switch name {
 	case "context7":
 		updated = removeCodexContext7Table(updated)
+	case azureDevOpsServerName:
+		updated = removeCodexAzureDevOpsTable(updated)
 	case "engram":
 		if body, found := tomlTableBody(updated, "mcp_servers.engram"); found && strings.Contains(body, "--tools=agent") {
 			updated = filemerge.RemoveTOMLTable(updated, "mcp_servers.engram")
@@ -482,6 +580,27 @@ func removeCodexContext7Table(content string) string {
 		return filemerge.RemoveTOMLTable(content, "mcp_servers.context7")
 	}
 	return content
+}
+
+// removeCodexAzureDevOpsTable retira la tabla [mcp_servers.azure-devops] de un
+// config.toml de Codex solo si es la que escribe Axiom
+// (filemerge.UpsertCodexMCPServerBlock con la orden de isManagedAzureDevOpsCommand).
+func removeCodexAzureDevOpsTable(content string) string {
+	table := "mcp_servers." + azureDevOpsServerName
+	rawCommand, hasCommand := tomlTableKeyValue(content, table, "command")
+	rawArgs, hasArgs := tomlTableKeyValue(content, table, "args")
+	if !hasCommand || !hasArgs {
+		return content
+	}
+	var command string
+	var args []string
+	if json.Unmarshal([]byte(rawCommand), &command) != nil || json.Unmarshal([]byte(rawArgs), &args) != nil {
+		return content
+	}
+	if !isManagedAzureDevOpsCommand(command, args) {
+		return content
+	}
+	return filemerge.RemoveTOMLTable(content, table)
 }
 
 // removeCodexDeveloperInstructionsBlock quita de developer_instructions el bloque

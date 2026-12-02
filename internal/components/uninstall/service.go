@@ -865,9 +865,13 @@ func (s *Service) componentOperations(adapter agents.Adapter, componentID model.
 		}
 	case model.ComponentContext7:
 		if s.workspace {
-			workspaceTargets, workspaceOps := s.managedMCPOperations(adapter, "context7")
-			targets = append(targets, workspaceTargets...)
-			ops = append(ops, workspaceOps...)
+			// El componente MCP registra también azure-devops en el proyecto cuando el
+			// plugin está activo: se retira con él.
+			for _, name := range []string{"context7", azureDevOpsServerName} {
+				workspaceTargets, workspaceOps := s.managedMCPOperations(adapter, name)
+				targets = append(targets, workspaceTargets...)
+				ops = append(ops, workspaceOps...)
+			}
 			break
 		}
 		if adapter.MCPStrategy() == model.StrategyMCPConfigFile {
