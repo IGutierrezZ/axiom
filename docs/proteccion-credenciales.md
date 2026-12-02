@@ -35,8 +35,8 @@ La desinstalación retira exactamente las reglas que Axiom añadió, incluidas l
 | `.env` del proyecto | `.env`, `.env.*`, `**/.env`, `**/.env.*` | `*.env`, `*.env.*`, `**/.env`, `**/.env.*` |
 | Ficheros de secretos | `**/*.pem`, `**/*.key`, `**/secrets/*`, `**/credentials.json` | `**/*.pem`, `**/*.key`, `**/secrets/**`, `**/credentials.json` |
 | SSH y llaveros | `~/.ssh/**`, `~/.credentials/**`, `~/Library/Keychains/**` | `**/.ssh/**`, `**/.credentials/**`, `**/Library/Keychains/**` |
-| Nube y Kubernetes | `~/.aws/**`, `~/.azure/**`, `~/.kube/**`, `~/.config/gcloud/**` | `**/.aws/**`, `**/.azure/**`, `**/.kube/**`, `**/.config/gcloud/**` |
-| GitHub CLI | `~/.config/gh/**` | `**/.config/gh/**` |
+| Nube y Kubernetes | `~/.aws/**`, `~/.azure/**`, `~/.kube/**`, `~/.config/gcloud/**`, `//**/AppData/Roaming/gcloud/**` | `**/.aws/**`, `**/.azure/**`, `**/.kube/**`, `**/.config/gcloud/**`, `**/AppData/Roaming/gcloud/**` |
+| GitHub CLI | `~/.config/gh/**`, `//**/AppData/Roaming/GitHub CLI/**` | `**/.config/gh/**`, `**/AppData/Roaming/GitHub CLI/**` |
 | GPG | `~/.gnupg/**` | `**/.gnupg/**` |
 | Docker, npm, netrc, git | `~/.docker/config.json`, `~/.npmrc`, `~/.netrc`, `~/.git-credentials` | `**/.docker/config.json`, `**/.npmrc`, `**/.netrc`, `**/.git-credentials` |
 
@@ -44,9 +44,18 @@ Las reglas más estrechas de instalaciones anteriores (`~/.aws/credentials`, `~/
 
 ### Sintaxis y particularidades
 
-- **Claude Code.** Las reglas siguen la sintaxis gitignore. `~/` es relativo al HOME; un nombre suelto, como `.env`, casa a cualquier profundidad bajo el directorio de trabajo; `//` marca una ruta absoluta. En Windows, Claude Code normaliza las rutas a forma POSIX (`C:\Users\x` pasa a `/c/Users/x`). La documentación no detalla cómo expande `~` en Windows, y hay un informe abierto de reglas absolutas que no bloquearon la lectura en Windows ([anthropics/claude-code#47053](https://github.com/anthropics/claude-code/issues/47053)). Fuente: [Claude Code, permisos](https://code.claude.com/docs/en/permissions).
-- **OpenCode.** En sus patrones, `*` casa también con `/`, así que `**/.aws/**` cubre cualquier ruta que contenga `/.aws/`, dentro o fuera del proyecto; las barras invertidas de Windows se normalizan a `/`. Por eso `**/.npmrc` también deniega el `.npmrc` del proyecto, que puede llevar tokens de registro. Fuente: [OpenCode, permisos](https://opencode.ai/docs/permissions/).
-- **Rutas propias de Windows.** GitHub CLI y gcloud guardan sus credenciales en Windows bajo `%APPDATA%` (`GitHub CLI`, `gcloud`), no en `~/.config`. Las reglas actuales no cubren esas carpetas.
+- **Claude Code.** Las reglas siguen la sintaxis gitignore. `~/` es relativo al HOME; un nombre suelto, como `.env`, casa a cualquier profundidad bajo el directorio de trabajo; `//` marca una ruta absoluta y `/` una ruta relativa al origen de la configuración (en `~/.claude/settings.json`, a `~/.claude`). En Windows, Claude Code normaliza las rutas a forma POSIX antes de comparar (`C:\Users\x` pasa a `/c/Users/x`), y la documentación da `//c/**/.env` para la unidad C y `//**/.env` para todas. Fuente: [Claude Code, permisos](https://code.claude.com/docs/en/permissions).
+- **OpenCode.** En sus patrones, `*` casa también con `/`, así que `**/.aws/**` cubre cualquier ruta que contenga `/.aws/`, dentro o fuera del proyecto. El patrón casa con la ruta completa: relativa dentro de la ubicación activa y absoluta canónica fuera de ella. En Windows las barras invertidas se normalizan a `/` y la comparación no distingue mayúsculas. Por eso `**/.npmrc` también deniega el `.npmrc` del proyecto, que puede llevar tokens de registro. Fuente: [OpenCode, permisos](https://opencode.ai/docs/permissions/).
+
+### Windows
+
+- **`~` en Claude Code.** La documentación no dice cómo se expande `~` en Windows. Una prueba en Claude Code de escritorio sobre Windows 11 (diciembre de 2026) sí la aplicó: con `Read(~/.ssh/**)`, leer un fichero bajo `C:\Users\<usuario>\.ssh\` se denegó, también escrito en minúsculas. Por eso se conservan las reglas `~/...`, aunque ese comportamiento puede cambiar sin aviso porque no está documentado.
+- **`%APPDATA%` y otras variables.** Ninguno de los dos agentes documenta que expanda `%APPDATA%` (OpenCode solo expande `~` o `$HOME` al inicio). Una regla con `%APPDATA%` se compararía de forma literal y no protegería nada, así que Axiom no las escribe.
+- **Rutas absolutas.** En Claude Code solo `//` marca una ruta absoluta. `C:/Users/...`, `C:\Users\...` y `/c/Users/...` no lo son, y por eso no denegaron la lectura en [anthropics/claude-code#47053](https://github.com/anthropics/claude-code/issues/47053), un informe ya cerrado.
+- **GitHub CLI y gcloud.** En Windows guardan su configuración bajo `%APPDATA%`, no en `~/.config`. GitHub CLI usa `%AppData%\GitHub CLI` ([gh help environment](https://cli.github.com/manual/gh_help_environment)). Ahí deja `hosts.yml`, con el token en texto plano cuando no hay almacén de credenciales del sistema ([gh auth login](https://cli.github.com/manual/gh_auth_login)). gcloud usa `%APPDATA%\gcloud` ([configuraciones de gcloud](https://docs.cloud.google.com/sdk/docs/configurations)). Axiom deniega las dos carpetas enteras:
+  - En Claude Code, `//**/AppData/Roaming/<carpeta>/**` es la forma absoluta documentada. No depende de que se expanda `~` ni `%APPDATA%`, ni de la unidad o el nombre de usuario. Esta forma no se ha probado en Windows: se apoya en el ejemplo `//**/.env` de la documentación.
+  - En OpenCode, la regla equivalente es `**/AppData/Roaming/<carpeta>/**`.
+- **Fuera de alcance.** No quedan cubiertos los directorios movidos con `GH_CONFIG_DIR`, `XDG_CONFIG_HOME` o `CLOUDSDK_CONFIG`, ni un `%APPDATA%` redirigido fuera de `AppData\Roaming`, como ocurre con los perfiles móviles en red.
 
 ## Agentes sin reglas: por qué
 

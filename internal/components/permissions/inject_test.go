@@ -750,6 +750,8 @@ func TestInjectClaudeCodeSensitivePathsDenied(t *testing.T) {
 		"**/.env", "**/.env.*", "**/credentials.json",
 		"~/.aws/**", "~/.azure/**", "~/.kube/**", "~/.config/gh/**", "~/.config/gcloud/**", "~/.gnupg/**",
 		"~/.docker/config.json", "~/.npmrc", "~/.netrc", "~/.git-credentials",
+		// Windows: GitHub CLI y gcloud guardan sus credenciales bajo %APPDATA%.
+		"//**/AppData/Roaming/GitHub CLI/**", "//**/AppData/Roaming/gcloud/**",
 	} {
 		sensitivePatterns = append(sensitivePatterns, "Read("+path+")", "Edit("+path+")")
 	}
@@ -820,6 +822,8 @@ func TestInjectOpenCodeSensitivePathsDenied(t *testing.T) {
 		"**/.npmrc",
 		"**/.netrc",
 		"**/.git-credentials",
+		"**/AppData/Roaming/GitHub CLI/**",
+		"**/AppData/Roaming/gcloud/**",
 	}
 
 	tests := []struct {
