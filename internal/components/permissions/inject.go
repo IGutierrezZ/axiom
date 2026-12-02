@@ -64,7 +64,33 @@ var claudeCodeOverlayJSON = []byte(`{
       "Read(**/*.key)",
       "Edit(**/*.key)",
       "Read(**/secrets/*)",
-      "Edit(**/secrets/*)"
+      "Edit(**/secrets/*)",
+      "Read(**/.env)",
+      "Edit(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.env.*)",
+      "Read(**/credentials.json)",
+      "Edit(**/credentials.json)",
+      "Read(~/.aws/**)",
+      "Edit(~/.aws/**)",
+      "Read(~/.azure/**)",
+      "Edit(~/.azure/**)",
+      "Read(~/.kube/**)",
+      "Edit(~/.kube/**)",
+      "Read(~/.config/gh/**)",
+      "Edit(~/.config/gh/**)",
+      "Read(~/.config/gcloud/**)",
+      "Edit(~/.config/gcloud/**)",
+      "Read(~/.gnupg/**)",
+      "Edit(~/.gnupg/**)",
+      "Read(~/.docker/config.json)",
+      "Edit(~/.docker/config.json)",
+      "Read(~/.npmrc)",
+      "Edit(~/.npmrc)",
+      "Read(~/.netrc)",
+      "Edit(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Edit(~/.git-credentials)"
     ]
   }
 }
@@ -104,7 +130,17 @@ var openCodeOverlayJSON = []byte(`{
       "**/.aws/credentials": "deny",
       "**/.config/gh/hosts.yml": "deny",
       "**/*.pem": "deny",
-      "**/*.key": "deny"
+      "**/*.key": "deny",
+      "**/.aws/**": "deny",
+      "**/.azure/**": "deny",
+      "**/.kube/**": "deny",
+      "**/.config/gh/**": "deny",
+      "**/.config/gcloud/**": "deny",
+      "**/.gnupg/**": "deny",
+      "**/.docker/config.json": "deny",
+      "**/.npmrc": "deny",
+      "**/.netrc": "deny",
+      "**/.git-credentials": "deny"
     }
   }
 }
