@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-02 12:36:32 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 657 | **Total Escenarios BDD:** 3281
+> **Última Sincronización:** 2026-12-02 12:41:21 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 658 | **Total Escenarios BDD:** 3284
 
 ---
 
@@ -13,7 +13,7 @@
 | `antigravity-support` | Antigravity support | 4 | 4 | [Ver Spec](specs/antigravity-support/spec.md) |
 | `autoskills` | Especificación de Requerimientos: Autoskills (midudev/autoskills) con Gobernanza Human-in-the-Loop | 11 | 16 | [Ver Spec](specs/autoskills/spec.md) |
 | `axiom-binary-ci-coverage` | Especificación Viva: Cobertura de Integración Continua sobre el Binario Canónico | 2 | 2 | [Ver Spec](specs/axiom-binary-ci-coverage/spec.md) |
-| `axiom-distribution-identity` | Especificación Viva: Identidad de Distribución de Axiom | 11 | 15 | [Ver Spec](specs/axiom-distribution-identity/spec.md) |
+| `axiom-distribution-identity` | Especificación Viva: Identidad de Distribución de Axiom | 12 | 18 | [Ver Spec](specs/axiom-distribution-identity/spec.md) |
 | `axiom-sdd-cli-integration` | Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13) | 14 | 83 | [Ver Spec](specs/axiom-sdd-cli-integration/spec.md) |
 | `axiom-skills-index-governance` | Especificación Viva: Gobernanza del Índice Unificado de Skills | 7 | 14 | [Ver Spec](specs/axiom-skills-index-governance/spec.md) |
 | `axiom-tui-branding` | Especificación de Requerimientos: Arranque de axiom, Comandos de Ecosistema en CLI axiom y Pasarela de gentle-ai (INC-14) | 3 | 7 | [Ver Spec](specs/axiom-tui-branding/spec.md) |
@@ -157,6 +157,10 @@ Contrato de nombre publicado por clase de superficie: instalador y tap, compuert
 - **[RF-DIS-11]** Distribución de Windows sin firma Authenticode bajo el manifiesto firmado
   - *Escenario BDD:* La release incluye Windows bajo el mismo manifiesto
   - *Escenario BDD:* Instalación sin minisign
+- **[RF-DIS-12]** Instalador de Linux y macOS con firma verificada
+  - *Escenario BDD:* Firma de otra clave o de otra release
+  - *Escenario BDD:* Entrada que solo coincide por subcadena
+  - *Escenario BDD:* Equipo sin minisign
 
 ### Dominio: `axiom-sdd-cli-integration` — Especificación de Requerimientos: Integración de Comandos SDD en la CLI axiom (INC-13)
 

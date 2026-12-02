@@ -115,9 +115,27 @@ Write-Output ("RESULT:leftovers={0}" -f @(Get-ChildItem -LiteralPath (Join-Path 
 	}
 }
 
-// The binary install, its warning without minisign and the pinned release key
-// are part of the documented contract (F1-10); the updater never runs a remote
-// script.
+// Both installers pin the release keys that the binary receives at build time
+// from MINISIGN_PUBLIC_KEYS, which is not in the repository: one key, or two
+// during a rotation, in the canonical grammar of the updater, and the same
+// value in install.ps1 (F1-10) and install.sh (F1-5).
+func TestInstallScriptsPinTheSameReleaseKeys(t *testing.T) {
+	canonical := regexp.MustCompile(`^RW[A-Za-z0-9+/]{54}(,RW[A-Za-z0-9+/]{54})?$`)
+	ps1 := regexp.MustCompile(`(?m)^\$RELEASE_MINISIGN_PUBLIC_KEYS = "([^"]*)"`).FindStringSubmatch(readRepositoryFile(t, "scripts", "install.ps1"))
+	if ps1 == nil || !canonical.MatchString(ps1[1]) {
+		t.Fatalf("install.ps1 must pin one or two canonical minisign public keys, got %v", ps1)
+	}
+	sh := regexp.MustCompile(`(?m)^RELEASE_MINISIGN_PUBLIC_KEYS="([^"]*)"`).FindStringSubmatch(readInstallSh(t))
+	if sh == nil || !canonical.MatchString(sh[1]) {
+		t.Fatalf("install.sh must pin one or two canonical minisign public keys, got %v", sh)
+	}
+	if sh[1] != ps1[1] {
+		t.Errorf("install.sh pins %q but install.ps1 pins %q", sh[1], ps1[1])
+	}
+}
+
+// The binary install and its warning without minisign are part of the
+// documented contract (F1-10); the updater never runs a remote script.
 func TestWindowsInstallScriptInstallsTheVerifiedReleaseZip(t *testing.T) {
 	installer := readRepositoryFile(t, "scripts", "install.ps1")
 	for _, required := range []string{
@@ -139,11 +157,6 @@ func TestWindowsInstallScriptInstallsTheVerifiedReleaseZip(t *testing.T) {
 			t.Errorf("install.ps1 must not contain %q", forbidden)
 		}
 	}
-	keys := regexp.MustCompile(`(?m)^\$RELEASE_MINISIGN_PUBLIC_KEYS = "([^"]*)"`).FindStringSubmatch(installer)
-	if keys == nil || !regexp.MustCompile(`^RW[A-Za-z0-9+/]{54}(,RW[A-Za-z0-9+/]{54})?$`).MatchString(keys[1]) {
-		t.Fatalf("install.ps1 must pin one or two canonical minisign public keys, got %v", keys)
-	}
-
 	strategy := readRepositoryFile(t, "internal", "update", "upgrade", "strategy.go")
 	instructions := readRepositoryFile(t, "internal", "update", "instructions.go")
 	for name, content := range map[string]string{"strategy.go": strategy, "instructions.go": instructions} {

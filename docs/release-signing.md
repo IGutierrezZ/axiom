@@ -20,9 +20,11 @@ Axiom releases only when the protected `release` environment provides a real Min
 
 The public key is not secret, but its provenance is security-critical. A key fetched only from the release page cannot authenticate that same page.
 
+The installers do this for you. `scripts/install.sh` requires `minisign` (it stops and prints how to install it when it is missing), verifies `checksums.txt.minisig` with the keys pinned in the script (`RELEASE_MINISIGN_PUBLIC_KEYS`), requires the trusted comment `repo=IGutierrezZ/axiom;tag=<release tag>` and then checks the archive against the one line of `checksums.txt` whose second field is exactly its name. Any failure installs nothing, and no option skips it (`--insecure` was removed). `scripts/install.ps1` pins the same keys (`$RELEASE_MINISIGN_PUBLIC_KEYS`) and verifies the signature when `minisign.exe` is available; see [Windows distribution](#windows-distribution-unsigned-binary).
+
 ## Provision the first signed release
 
-> Maintainer-only boundary: this repository intentionally contains no production private key and no production public-key value.
+> Maintainer-only boundary: this repository intentionally contains no production private key. The production public key appears only in the two installers, pinned as described above.
 
 1. Generate the production pair on a controlled maintainer system. The CI key must be unencrypted because the runner is non-interactive; GitHub's protected environment secret provides encryption at rest and access control.
 
@@ -61,9 +63,9 @@ Binaries released before authenticated manifests cannot retroactively authentica
 The runtime accepts at most two distinct keys to provide a bounded overlap:
 
 1. Generate and publish the new public key and fingerprint out of band.
-2. Publish a bridge release signed by the **old** private key with `MINISIGN_PUBLIC_KEYS=old,new`. Clients authenticate the bridge with the old key and receive both trust anchors.
+2. Publish a bridge release signed by the **old** private key with `MINISIGN_PUBLIC_KEYS=old,new`. Clients authenticate the bridge with the old key and receive both trust anchors. In the same change, pin `old,new` in `scripts/install.sh` and `scripts/install.ps1`; a test requires both scripts to pin the same value.
 3. Change the protected signing secret to the new private key. Publish subsequent releases with the same `old,new` overlap; signing preflight requires the new derived public key to be in that set.
-4. After the supported upgrade window has passed, publish a release embedding only `new` and remove access to the old private key.
+4. After the supported upgrade window has passed, publish a release embedding only `new`, pin only `new` in both installers, and remove access to the old private key.
 5. Revoke and securely destroy the old private key according to the maintainer incident process. Never reuse the isolated key under `internal/update/upgrade/testdata/`.
 
 If a key may be compromised, stop releases. Do not silently replace a trust anchor or bypass the matching preflight; use an independently authenticated incident channel and require manual bootstrap when the old key can no longer sign a safe bridge.
