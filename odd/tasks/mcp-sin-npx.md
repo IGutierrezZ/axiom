@@ -49,16 +49,16 @@ Que ninguna configuración MCP que escribe Axiom lance un servidor con `npx`. Es
 
 ## Tareas
 
-- [ ] **T1. Context7 remoto en todos los agentes, con migración.** Ruta: inline.
+- [x] **T1. Context7 remoto en todos los agentes, con migración.** Ruta: inline. Commit `b9e02af99`.
   - Entradas remotas por agente (Claude, VS Code `.mcp.json`, Gemini, Qwen, Cursor, Kiro, Trae, Pi y fichero suelto).
   - Migración de la entrada `npx` conservando las claves del usuario y la clave de API.
   - La desinstalación reconoce `httpUrl` y la entrada remota del fichero suelto.
   - Pruebas: ninguna salida contiene `npx`; migración con cabeceras, `env` y claves ajenas.
-- [ ] **T2. Instalación gestionada de Azure DevOps.** Ruta: inline.
+- [x] **T2. Instalación gestionada de Azure DevOps.** Ruta: inline. Commit `875e8c29f`.
   - `package.json` y `package-lock.json` incrustados; versión derivada del lockfile.
   - `EnsureAzureDevOpsMCP`: reutiliza una instalación cuyo lockfile coincide; si no, instala en un directorio temporal con `npm ci --ignore-scripts --omit=optional`, comprueba lockfile, versión y punto de entrada, y promociona. Cualquier diferencia falla cerrada.
   - Pruebas con un ejecutor falso.
-- [ ] **T3. Azure DevOps lanzado con `node`.** Ruta: inline.
+- [x] **T3. Azure DevOps lanzado con `node`.** Ruta: inline. Commit `a2f637253`.
   - `InjectAzureDevOps` recibe el punto de entrada y escribe `node <ruta> <organización> -d …` en todas las formas.
   - `axiom sync` e `axiom install` instalan antes de inyectar; si falla, no escriben la entrada.
   - Renovate y `versions.go`; documentación.
@@ -73,7 +73,12 @@ Que ninguna configuración MCP que escribe Axiom lance un servidor con `npx`. Es
 ## Progreso
 
 - 2026-12-02: exploración y comprobaciones previas hechas; documento creado.
+- 2026-12-02: T1, T2 y T3 hechos. Evidencia (`go test` localizado):
+  - `internal/components/mcp`: `TestInjectContext7NeverWritesNpx` (12 agentes × 2 ámbitos), `TestInjectContext7MigratesNpxEntriesKeepingUserConfig`, `TestInjectContext7SharedMCPJSONIsStableAcrossClaudeAndVSCode`, `TestEmbeddedAzureDevOpsLockfilePinsTheTreeWithoutInstallScripts`, `TestEnsureAzureDevOpsMCPFailsClosed` (npm falla, lockfile reescrito, versión transitiva distinta, sin punto de entrada), `TestEnsureAzureDevOpsMCPReinstallsATamperedInstall` y las de inyección por agente sin `npx`: `ok`.
+  - `internal/cli` (`-run 'AzureDevOps|TestWorkspaceClaudeAndVSCode|TestRunInstallWorkspaceVSCode|…'`), `internal/components` (golden), `internal/components/uninstall`, `internal/versions`: `ok`.
+  - Instalación real en el scratchpad: `npm ci --ignore-scripts --omit=optional` deja 194 paquetes, el lockfile intacto, todas las versiones coinciden y `node <entrada> --help` arranca.
+- Fuera de alcance (seguimiento posible): la desinstalación no retira `~/.axiom/mcp/azure-devops/` ni la entrada `azure-devops` (ya pasaba antes con la entrada `npx`); las versiones antiguas del directorio no se podan para no romper proyectos aún sin sincronizar.
 
 ## Siguiente paso
 
-T1.
+T4: `scripts/pre-pr-check.sh`, PR, CI, fusión y `done`.
