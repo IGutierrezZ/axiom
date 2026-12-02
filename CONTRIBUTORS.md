@@ -1,16 +1,24 @@
 # Contributors
 
-Thanks to everyone who has contributed to gentle-ai. This project exists because of the community.
+Axiom evolved from a fork of Gentle AI™. This file credits the Axiom maintainer and everyone who contributed to the history the two projects share. Attribution and copyright notices are in [`NOTICE`](NOTICE).
 
-## Maintainer
+## Axiom maintainer
+
+| | GitHub | Role |
+|---|---|---|
+| <img src="https://github.com/IGutierrezZ.png" alt="" width="40"> | [@IGutierrezZ](https://github.com/IGutierrezZ) | Maintainer of the Axiom fork: product, CLI, release pipeline and governance |
+
+## Original project (Gentle AI)
+
+### Maintainer
 
 | | Name | GitHub |
 |---|---|---|
 | <img src="https://github.com/Alan-TheGentleman.png" alt="" width="40"> | **Alan Buscaglia** | [@Alan-TheGentleman](https://github.com/Alan-TheGentleman) |
 
-## Contributors
+### Contributors
 
-Ordered by number of merged pull requests descending, then alphabetically by GitHub login.
+Contributions to gentle-ai before the fork, ordered by number of merged pull requests descending, then alphabetically by GitHub login.
 
 | | Name | GitHub | Contributions |
 |---|---|---|---|
@@ -88,4 +96,4 @@ Ordered by number of merged pull requests descending, then alphabetically by Git
 
 ## Contributing
 
-Want to contribute? Check out the [open issues](https://github.com/IGutierrezZ/axiom/issues) and read the contribution guidelines in the repo.
+Want to contribute? Check out the [open issues](https://github.com/IGutierrezZ/axiom/issues) and read [`CONTRIBUTING.md`](CONTRIBUTING.md). Report security issues privately as described in [`SECURITY.md`](SECURITY.md), never in a public issue.
