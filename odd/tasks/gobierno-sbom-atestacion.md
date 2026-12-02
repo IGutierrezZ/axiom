@@ -142,6 +142,7 @@ La primera release estable tras la fusión es la prueba real; la decide el usuar
 
 - 2026-12-02: worktree creado desde `origin/main` (`0d674e7df`).
 - 2026-12-02: T1 en `453314482`, T2 en `745827bee`, T3 en `eabfee89f`, T4 en `45a259243`; T5 con la integración de la spec viva en el commit que cierra la feature.
+- 2026-12-02: PR #409; fusión de `origin/main` en `dc7876e45` (sin reescribir historia). La CI detectó que la guarda de firma prohíbe `{{ .ArtifactName }}` en `.goreleaser.yaml`: corregido en `311f6840b` con el nombre por defecto de los SBOM.
 
 ## Siguiente paso
 
