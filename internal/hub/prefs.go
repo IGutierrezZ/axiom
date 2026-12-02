@@ -93,24 +93,29 @@ func (m *Manager) SetWorktreePrefs(idOrPath string, p WorktreePrefs) (*Workspace
 		return nil, err
 	}
 
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	cfg, err := m.loadUnlocked()
+	var updated *WorkspaceRecord
+	err := m.withWriteLock(func() error {
+		cfg, err := m.loadUnlocked()
+		if err != nil {
+			return err
+		}
+		for i := range cfg.Workspaces {
+			if cfg.Workspaces[i].ID != idOrPath && !sameProject(cfg.Workspaces[i].Path, idOrPath) {
+				continue
+			}
+			cfg.Workspaces[i].WorktreeMode, cfg.Workspaces[i].WorktreeRoot = p.Mode, p.Root
+			if err := m.saveUnlocked(cfg); err != nil {
+				return err
+			}
+			updated = &cfg.Workspaces[i]
+			return nil
+		}
+		return fmt.Errorf("el proyecto «%s» no está registrado en %s", idOrPath, m.configPath)
+	})
 	if err != nil {
 		return nil, err
 	}
-	for i := range cfg.Workspaces {
-		if cfg.Workspaces[i].ID != idOrPath && !sameProject(cfg.Workspaces[i].Path, idOrPath) {
-			continue
-		}
-		cfg.Workspaces[i].WorktreeMode, cfg.Workspaces[i].WorktreeRoot = p.Mode, p.Root
-		if err := m.saveUnlocked(cfg); err != nil {
-			return nil, err
-		}
-		return &cfg.Workspaces[i], nil
-	}
-	return nil, fmt.Errorf("el proyecto «%s» no está registrado en %s", idOrPath, m.configPath)
+	return updated, nil
 }
 
 // ErrProjectNotRegistered es el error de SetAutofetch cuando el proyecto no tiene entrada en el
@@ -140,27 +145,36 @@ func (m *Manager) LookupAutofetch(projectPath string) (enabled, registered bool,
 // no registrado devuelve un error que cumple errors.Is(err, ErrProjectNotRegistered) y un hub
 // ilegible, el error de lectura; ninguno escribe.
 func (m *Manager) SetAutofetch(idOrPath string, enabled bool) (*WorkspaceRecord, bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	cfg, err := m.loadUnlocked()
+	var (
+		record  *WorkspaceRecord
+		changed bool
+	)
+	err := m.withWriteLock(func() error {
+		cfg, err := m.loadUnlocked()
+		if err != nil {
+			return err
+		}
+		for i := range cfg.Workspaces {
+			if cfg.Workspaces[i].ID != idOrPath && !sameProject(cfg.Workspaces[i].Path, idOrPath) {
+				continue
+			}
+			record = &cfg.Workspaces[i]
+			if record.Autofetch == enabled {
+				return nil
+			}
+			record.Autofetch = enabled
+			if err := m.saveUnlocked(cfg); err != nil {
+				return err
+			}
+			changed = true
+			return nil
+		}
+		return fmt.Errorf("«%s» en %s: %w", idOrPath, m.configPath, ErrProjectNotRegistered)
+	})
 	if err != nil {
 		return nil, false, err
 	}
-	for i := range cfg.Workspaces {
-		if cfg.Workspaces[i].ID != idOrPath && !sameProject(cfg.Workspaces[i].Path, idOrPath) {
-			continue
-		}
-		if cfg.Workspaces[i].Autofetch == enabled {
-			return &cfg.Workspaces[i], false, nil
-		}
-		cfg.Workspaces[i].Autofetch = enabled
-		if err := m.saveUnlocked(cfg); err != nil {
-			return nil, false, err
-		}
-		return &cfg.Workspaces[i], true, nil
-	}
-	return nil, false, fmt.Errorf("«%s» en %s: %w", idOrPath, m.configPath, ErrProjectNotRegistered)
+	return record, changed, nil
 }
 
 // sameProject dice si dos rutas son la misma carpeta de proyecto: la misma carpeta existente

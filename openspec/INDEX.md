@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-02 12:20:21 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 657 | **Total Escenarios BDD:** 3278
+> **Última Sincronización:** 2026-12-02 12:36:32 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 657 | **Total Escenarios BDD:** 3281
 
 ---
 
@@ -29,7 +29,7 @@
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
 | `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 55 | 273 | [Ver Spec](specs/local-web-dashboard/spec.md) |
-| `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 57 | [Ver Spec](specs/multi-project-hub/spec.md) |
+| `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 60 | [Ver Spec](specs/multi-project-hub/spec.md) |
 | `multi-role-fan-out` | Especificación Viva: Despliegue Multi-Rol y Barrera de Sincronización en SDD | 8 | 13 | [Ver Spec](specs/multi-role-fan-out/spec.md) |
 | `odd-cli-commands` | Especificación de Requerimientos: Comandos CLI para ODD (INC-19) | 4 | 0 | [Ver Spec](specs/odd-cli-commands/spec.md) |
 | `odd-living-document` | Especificación de Requerimientos: Documento Vivo ODD y Espejo de Recuperación en Engram (INC-19) | 4 | 0 | [Ver Spec](specs/odd-living-document/spec.md) |
@@ -1909,6 +1909,9 @@ Definir formal y deterministamente los requerimientos funcionales, no funcionale
   - *Escenario BDD:* Creación del archivo de registro en el primer uso
   - *Escenario BDD:* Registro idempotente de un proyecto existente
   - *Escenario BDD:* Desregistro de un proyecto
+  - *Escenario BDD:* Mutaciones concurrentes de dos procesos no se pierden
+  - *Escenario BDD:* Un registro de una versión mayor más nueva no se sobrescribe
+  - *Escenario BDD:* El registro es privado
 - **[RF-HUB-02]** Conmutación y Resolución de Proyecto Activo
   - *Escenario BDD:* Conmutación de proyecto activo
   - *Escenario BDD:* Fallback cuando la ruta configurada fue eliminada
