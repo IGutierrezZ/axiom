@@ -45,7 +45,8 @@ La spec viva no cambia: son restos de implementación de requisitos que F1-8 ya 
 - T1: `go test ./internal/dashboard -run TestOpenUILog` → ok en Windows (`TestOpenUILogRestrictsPermissions` se salta allí; la ejecuta la CI en Linux).
 - T1 cerrada en `5f6277a3e`.
 - T2: `go test ./internal/components/engram -run 'Antigravity|PromptCapture'` → ok; `go vet` y `gofmt` limpios.
+- T2 cerrada en `11b562916`. `scripts/pre-pr-check.sh` en verde. PR: https://github.com/IGutierrezZ/axiom/pull/414.
 
 ## Siguiente paso
 
-Abrir la PR.
+Checks obligatorios, merge con merge commit y `done`.
