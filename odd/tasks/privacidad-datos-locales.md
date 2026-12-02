@@ -52,7 +52,16 @@ Que quien adopta Axiom sepa qué datos guarda en local, dónde, quién los lee y
   - `go test ./internal/workspace -run 'PromptCapture|TestExampleConfig|MinVersion'` correcto: `TestPromptCaptureIsLoaded` (sin bloque, bloque vacío, `true`, `false`), `TestPromptCaptureWithoutConfig`, `TestPromptCaptureRejectsNonBool` y `TestExampleConfigDocumentsCapturePrompts`;
   - `go test ./internal/settings` correcto, con `TestCatalogShowsCapturePromptsReadOnly` y el caso «solo lectura engram.capture_prompts» del parche; `go test ./internal/dashboard -run Settings` correcto.
   - yaml.v3 no nombra la clave en un error de tipo: `EngramSection.UnmarshalYAML` lo envuelve con «el campo 'engram.capture_prompts' debe ser true o false».
-- [ ] T2 · Propagación al protocolo: bloques `capture:on|off` en `protocol.md`; render por variante; `InjectOptions.DisablePromptCapture`; `sync` e `install` la toman de `axiom.yaml`; pruebas de que con `false` no queda `mem_save_prompt` ni `capture_prompt` por defecto `true`, de que con `true` la salida no cambia y de que `sync` en un proyecto con `false` la propaga.
+- [x] T2 · Propagación al protocolo: bloques `capture:on|off` en `protocol.md`; render por variante; `InjectOptions.DisablePromptCapture`; `sync` e `install` la toman de `axiom.yaml`; pruebas de que con `false` no queda `mem_save_prompt` ni `capture_prompt` por defecto `true`, de que con `true` la salida no cambia y de que `sync` en un proyecto con `false` la propaga.
+
+  **Ruta:** inline (unas 250 líneas).
+  **Evidencia:**
+  - `go vet ./internal/components/engram ./internal/cli` limpio;
+  - `go test ./internal/components/engram` correcto: las pruebas de igualdad byte a byte con el activo anterior (`protocol_test.go`, `delivery_guarantee_test.go`) siguen en verde con `capture=true`; nuevas `TestProtocolWithPromptCaptureOff` (completa, reducida e instrucciones de Codex), `TestProtocolWithPromptCaptureOnHasNoMarkers`, `TestProtocolForHonoursDisablePromptCapture` y `TestInjectWorkspaceWritesPromptCaptureOffProtocol` (apagar y volver a encender en el siguiente sync);
+  - `go test ./internal/cli -run 'EngramPromptCapture|TestRunSyncEngram|TestRunInstallEngram'` correcto: `TestEngramPromptCaptureDisabled` (false, true, sin clave, sin axiom.yaml, ámbito global) y `TestRunSyncEngramPropagatesPromptCaptureOff`;
+  - `go test ./internal/components -run 'Golden|Engram'` y `go test ./internal/components/uninstall -run Engram` correctos.
+  - `protocolFull`, `protocolSlim` y `codexInstructions` reciben `capture` en lugar de crear variantes `XForY` (regla de código muerto). Las instrucciones globales de Codex (`~/.codex`) reciben la opción, aunque en ámbito global siempre vale `true`.
+  - Fuera del protocolo queda una mención: el mensaje de *hooks* de Antigravity (`antigravityEngramToolsMessage`) lista `mem_save_prompt` entre las herramientas a cargar. Solo pide cargarla, no usarla, y el protocolo apagado manda; se documenta como límite en `docs/privacidad.md`.
 - [ ] T3 · Permisos del contexto de terceros: `0700`/`0600` en staging, adjuntos y copia al destino; `WriteFileAtomicMode`; pruebas de modo con salto en Windows.
 - [ ] T4 · Limpieza del staging: barrido de temporales tras retirar el staging en `Adopt` y en `already_adopted`; pruebas con restos de una retirada anterior.
 - [ ] T5 · `docs/privacidad.md`, enlaces desde la documentación existente, spec viva e integración.

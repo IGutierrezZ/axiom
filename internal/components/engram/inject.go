@@ -186,6 +186,12 @@ type InjectOptions struct {
 	// raw string (rather than a bool) is required to support the inclusive
 	// at-floor v1.4.0 boundary comparison.
 	Version string
+
+	// DisablePromptCapture renders every protocol surface with the prompt-capture
+	// variant for `engram.capture_prompts: false` (axiom.yaml): `capture_prompt:
+	// false` on every save and no `mem_save_prompt`. The zero value keeps capture
+	// on, exactly as before the setting existed.
+	DisablePromptCapture bool
 }
 
 func Inject(homeDir string, adapter agents.Adapter) (InjectionResult, error) {
@@ -446,7 +452,7 @@ func injectWithOptions(configHomeDir, promptDir string, adapter agents.Adapter, 
 		}
 
 		// Determine instruction file paths before mutating the config.
-		instructionsPath, compactPath, instructionsChanged, instructionFiles, instrErr := writeCodexInstructionFiles(configHomeDir)
+		instructionsPath, compactPath, instructionsChanged, instructionFiles, instrErr := writeCodexInstructionFiles(configHomeDir, !opts.DisablePromptCapture)
 		if instrErr != nil {
 			return InjectionResult{}, instrErr
 		}
@@ -752,12 +758,12 @@ func ensureAntigravitySettings(homeDir string, adapter agents.Adapter) (settings
 
 // writeCodexInstructionFiles writes the Engram memory protocol and compact prompt
 // files to ~/.codex/ and returns their paths and write results.
-func writeCodexInstructionFiles(homeDir string) (instructionsPath, compactPath string, changed bool, files []string, err error) {
+func writeCodexInstructionFiles(homeDir string, capture bool) (instructionsPath, compactPath string, changed bool, files []string, err error) {
 	codexDir := filepath.Join(homeDir, ".codex")
 	instructionsPath = filepath.Join(codexDir, "engram-instructions.md")
 	compactPath = filepath.Join(codexDir, "engram-compact-prompt.md")
 
-	instrContent := codexInstructions()
+	instrContent := codexInstructions(capture)
 	instrWrite, err := filemerge.WriteFileAtomic(instructionsPath, []byte(instrContent), 0o644)
 	if err != nil {
 		return "", "", false, nil, fmt.Errorf("write codex engram-instructions.md: %w", err)

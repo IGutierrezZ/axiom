@@ -1757,6 +1757,7 @@ func (s componentApplyStep) Run() error {
 				CodexCarrilModelAssignments: s.selection.CodexCarrilModelAssignments,
 				CodexModelAssignments:       s.selection.CodexModelAssignments,
 				Version:                     engramVersion,
+				DisablePromptCapture:        engramPromptCaptureDisabled(s.scope, s.workspaceDir),
 			}
 			var err error
 			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)

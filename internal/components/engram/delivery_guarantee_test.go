@@ -62,9 +62,9 @@ func TestDeliveryGuaranteeSemantics_RenderedSurfaces(t *testing.T) {
 		content         string
 		failureContract []deliveryGuaranteeInvariant
 	}{
-		"full":               {content: protocolFull(), failureContract: fullFailureContract},
-		"slim":               {content: protocolSlim(), failureContract: slimFailureContract},
-		"codex-instructions": {content: codexInstructions(), failureContract: fullFailureContract},
+		"full":               {content: protocolFull(true), failureContract: fullFailureContract},
+		"slim":               {content: protocolSlim(true), failureContract: slimFailureContract},
+		"codex-instructions": {content: codexInstructions(true), failureContract: fullFailureContract},
 	}
 
 	for surfaceName, surface := range surfaces {
@@ -87,9 +87,9 @@ func TestDeliveryGuaranteeSemantics_RejectsOppositeFailureContract(t *testing.T)
 		opposite        string
 		failureContract []deliveryGuaranteeInvariant
 	}{
-		{name: "full", content: protocolFull(), positive: fullPositive, opposite: fullOpposite, failureContract: fullFailureContract},
-		{name: "slim", content: protocolSlim(), positive: slimPositive, opposite: slimOpposite, failureContract: slimFailureContract},
-		{name: "codex-instructions", content: codexInstructions(), positive: fullPositive, opposite: fullOpposite, failureContract: fullFailureContract},
+		{name: "full", content: protocolFull(true), positive: fullPositive, opposite: fullOpposite, failureContract: fullFailureContract},
+		{name: "slim", content: protocolSlim(true), positive: slimPositive, opposite: slimOpposite, failureContract: slimFailureContract},
+		{name: "codex-instructions", content: codexInstructions(true), positive: fullPositive, opposite: fullOpposite, failureContract: fullFailureContract},
 	}
 
 	for _, tt := range tests {

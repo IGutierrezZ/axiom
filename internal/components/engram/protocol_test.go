@@ -22,42 +22,42 @@ func readTestdata(t *testing.T, name string) string {
 
 func TestProtocolFullByteEqualsPreConsolidationClaudeAsset(t *testing.T) {
 	want := readTestdata(t, "protocol-full.md")
-	got := protocolFull()
+	got := protocolFull(true)
 	if got != want {
-		t.Fatalf("protocolFull() not byte-identical to pre-consolidation claude/engram-protocol.md\nwant (%d bytes):\n%s\ngot (%d bytes):\n%s", len(want), want, len(got), got)
+		t.Fatalf("protocolFull(true) not byte-identical to pre-consolidation claude/engram-protocol.md\nwant (%d bytes):\n%s\ngot (%d bytes):\n%s", len(want), want, len(got), got)
 	}
 }
 
 func TestProtocolSlimMatchesDecision2Block(t *testing.T) {
 	want := readTestdata(t, "protocol-slim.md")
-	got := protocolSlim()
+	got := protocolSlim(true)
 	if got != want {
-		t.Fatalf("protocolSlim() mismatch\nwant:\n%s\ngot:\n%s", want, got)
+		t.Fatalf("protocolSlim(true) mismatch\nwant:\n%s\ngot:\n%s", want, got)
 	}
 	// Scenario: "Verified adapter gets the slim section" — slim variant MUST
 	// contain a pointer to the full protocol location.
 	if !strings.Contains(got, "MCP server instructions and the SessionStart hook") {
-		t.Fatal("protocolSlim() missing pointer to the full protocol location")
+		t.Fatal("protocolSlim(true) missing pointer to the full protocol location")
 	}
 }
 
 func TestCodexInstructionsIsFullPlusPassiveCaptureInOrder(t *testing.T) {
-	fullContent := protocolFull()
+	fullContent := protocolFull(true)
 	passiveCapture := readTestdata(t, "protocol-passive-capture.md")
 
-	got := codexInstructions()
+	got := codexInstructions(true)
 	want := fullContent + "\n" + passiveCapture
 
 	if got != want {
-		t.Fatalf("codexInstructions() != protocolFull() + passive-capture\nwant (%d bytes):\n%s\ngot (%d bytes):\n%s", len(want), want, len(got), got)
+		t.Fatalf("codexInstructions(true) != protocolFull(true) + passive-capture\nwant (%d bytes):\n%s\ngot (%d bytes):\n%s", len(want), want, len(got), got)
 	}
 
 	// PASSIVE CAPTURE content MUST survive consolidation, unchanged.
 	if !strings.Contains(got, "### PASSIVE CAPTURE — automatic learning extraction") {
-		t.Fatal("codexInstructions() missing PASSIVE CAPTURE heading")
+		t.Fatal("codexInstructions(true) missing PASSIVE CAPTURE heading")
 	}
 	if !strings.Contains(got, "mem_capture_passive(content)") {
-		t.Fatal("codexInstructions() missing PASSIVE CAPTURE mem_capture_passive reference")
+		t.Fatal("codexInstructions(true) missing PASSIVE CAPTURE mem_capture_passive reference")
 	}
 
 	// Explicit content-growth assertion (not a loose Contains check): the
@@ -66,10 +66,10 @@ func TestCodexInstructionsIsFullPlusPassiveCaptureInOrder(t *testing.T) {
 	// bullets, no self-check line) it replaces.
 	oldCodexInstructions := readTestdata(t, "protocol-old-codex-instructions.md")
 	if len(got) <= len(oldCodexInstructions) {
-		t.Fatalf("codexInstructions() must grow vs. pre-consolidation asset: got %d bytes, old asset was %d bytes", len(got), len(oldCodexInstructions))
+		t.Fatalf("codexInstructions(true) must grow vs. pre-consolidation asset: got %d bytes, old asset was %d bytes", len(got), len(oldCodexInstructions))
 	}
 	if !strings.Contains(got, `Self-check after EVERY task`) {
-		t.Fatal("codexInstructions() missing the self-check line that today's Codex asset lacks (expected content growth)")
+		t.Fatal("codexInstructions(true) missing the self-check line that today's Codex asset lacks (expected content growth)")
 	}
 }
 
@@ -86,8 +86,8 @@ func TestRenderedProtocolUsesOnlyRuntimeSessionIdentity(t *testing.T) {
 		name     string
 		rendered string
 	}{
-		{name: "full", rendered: protocolFull()},
-		{name: "codex instructions", rendered: codexInstructions()},
+		{name: "full", rendered: protocolFull(true)},
+		{name: "codex instructions", rendered: codexInstructions(true)},
 		{name: "compact", rendered: codexCompact()},
 	}
 
@@ -150,8 +150,8 @@ func TestExtractProtocolSectionBoundsAllFourMarkerPairs(t *testing.T) {
 // parameters (project, project_choice_reason, recovery_token).
 func TestProtocolAmbiguousProjectRecoveryDistinction(t *testing.T) {
 	surfaces := map[string]string{
-		"full": protocolFull(),
-		"slim": protocolSlim(),
+		"full": protocolFull(true),
+		"slim": protocolSlim(true),
 	}
 
 	requiredPhrases := []struct {
