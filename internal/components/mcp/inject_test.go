@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +20,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/versions"
 )
 
 func cursorAdapter(t *testing.T) agents.Adapter {
@@ -485,11 +483,8 @@ func TestInjectClaudeWritesUserConfigAndIsIdempotent(t *testing.T) {
 		t.Fatalf("existing codegraph registration must be preserved; got %#v", servers["codegraph"])
 	}
 	context7, _ := servers["context7"].(map[string]any)
-	if context7["command"] != "npx" {
-		t.Fatalf("mcpServers.context7.command = %#v; want npx", context7["command"])
-	}
-	if args := fmt.Sprintf("%v", context7["args"]); !strings.Contains(args, versions.Context7MCP) {
-		t.Fatalf("context7.args = %s; want pinned version %s", args, versions.Context7MCP)
+	if context7["type"] != "http" || context7["url"] != context7RemoteURL || context7["command"] != nil {
+		t.Fatalf("mcpServers.context7 = %#v; want the remote server over http", context7)
 	}
 	if _, err := os.Stat(filepath.Join(home, ".claude", "mcp", "context7.json")); !os.IsNotExist(err) {
 		t.Fatalf("Claude Context7 must not be written to ~/.claude/mcp/context7.json; stat err = %v", err)
@@ -570,11 +565,8 @@ func TestInjectClaudeWorkspaceWritesMCPJSONAndIsIdempotent(t *testing.T) {
 	}
 
 	context7 := readMCPServersContext7Entry(t, mcpPath)
-	if context7["command"] != "npx" {
-		t.Fatalf(".mcp.json mcpServers.context7.command = %#v; want npx", context7["command"])
-	}
-	if args := fmt.Sprintf("%v", context7["args"]); !strings.Contains(args, versions.Context7MCP) {
-		t.Fatalf(".mcp.json context7.args = %s; want pinned version %s", args, versions.Context7MCP)
+	if context7["type"] != "http" || context7["url"] != context7RemoteURL || context7["command"] != nil {
+		t.Fatalf(".mcp.json mcpServers.context7 = %#v; want the remote server over http", context7)
 	}
 
 	second, err := Inject(home, workspace, claudeAdapter())
@@ -873,7 +865,7 @@ func TestInjectClaudeWorkspacePreservesUnrelatedServersAndConfig(t *testing.T) {
 	if codegraph, _ := servers["codegraph"].(map[string]any); codegraph["command"] != "codegraph" {
 		t.Fatalf("unrelated codegraph server must be preserved; got %#v", servers["codegraph"])
 	}
-	if context7, _ := servers["context7"].(map[string]any); context7["command"] != "npx" {
+	if context7, _ := servers["context7"].(map[string]any); context7["url"] != context7RemoteURL {
 		t.Fatalf("context7 must be merged; got %#v", servers["context7"])
 	}
 	if parsed["enableAllProjectMcpServers"] != true {
@@ -1240,7 +1232,7 @@ func TestMergeJSONFilePreservesExistingModeOnRewrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := mergeJSONFile(path, DefaultContext7OverlayJSON()); err != nil {
+	if _, err := mergeJSONFile(path, AntigravityContext7OverlayJSON()); err != nil {
 		t.Fatalf("mergeJSONFile() error = %v", err)
 	}
 

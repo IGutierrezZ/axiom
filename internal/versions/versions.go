@@ -11,13 +11,13 @@
 // ships. OpenCode keeps its pin below: it is a real, separate owner (a CI
 // workflow install and the organic-runtime E2E), unrelated to the refusal
 // text axiom prints when OpenCode isn't detected.
+//
+// Context7 no tiene pin: todos los agentes usan su servidor remoto
+// (https://mcp.context7.com/mcp), no un paquete local lanzado con npx.
 package versions
 
 // renovate: datasource=npm depName=opencode-ai
 const OpenCode = "1.18.10"
-
-// renovate: datasource=npm depName=@upstash/context7-mcp
-const Context7MCP = "2.2.5"
 
 // AzureDevOpsMCP fija el servidor MCP oficial de Azure DevOps que Axiom inyecta
 // en los agentes de un proyecto con el plugin azure-devops activo (C-07-g).

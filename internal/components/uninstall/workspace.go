@@ -163,7 +163,7 @@ func isManagedMCPServer(name string, value any) bool {
 			return isEngramBinary(first) && command[1] == "mcp"
 		}
 	case "context7":
-		for _, key := range []string{"url", "serverUrl"} {
+		for _, key := range []string{"url", "httpUrl", "serverUrl"} {
 			if url, ok := entry[key].(string); ok && strings.TrimRight(url, "/") == context7RemoteURL {
 				return true
 			}

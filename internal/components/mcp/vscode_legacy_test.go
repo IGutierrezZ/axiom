@@ -88,7 +88,7 @@ func TestRetireLegacyVSCodeServerRemovesEmptiedFileAndSkipsUnreadable(t *testing
 }
 
 // En el proyecto, Context7 de VS Code va a .mcp.json con la forma de Claude Code
-// (npx por stdio) más type y tools, y se retira del .vscode/mcp.json anterior.
+// (servidor remoto por http) más tools, y se retira del .vscode/mcp.json anterior.
 func TestInjectVSCodeWorkspaceWritesContext7ToProjectMCPJSON(t *testing.T) {
 	root := t.TempDir()
 	adapter := vscode.NewAdapter().WithWorkspace(root)
@@ -111,7 +111,10 @@ func TestInjectVSCodeWorkspaceWritesContext7ToProjectMCPJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("falta .mcp.json: %v", err)
 	}
-	for _, want := range []string{`"mcpServers"`, `"type": "stdio"`, `"command": "npx"`, `"context7-mcp"`, `"tools"`} {
+	if strings.Contains(string(raw), "npx") {
+		t.Errorf(".mcp.json no debe lanzar Context7 con npx:\n%s", raw)
+	}
+	for _, want := range []string{`"mcpServers"`, `"type": "http"`, `"url": "https://mcp.context7.com/mcp"`, `"tools"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf(".mcp.json no contiene %s:\n%s", want, raw)
 		}
