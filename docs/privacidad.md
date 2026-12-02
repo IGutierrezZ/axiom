@@ -21,7 +21,7 @@ En las rutas, `~/.axiom` es la raíz de estado de Axiom: `AXIOM_STATE_DIR` si es
 | Servidores MCP gestionados | `~/.axiom/mcp/` (por ejemplo, Azure DevOps) | `axiom sync` | El agente | No |
 | Cachés | `~/.axiom/cache/`; `<proyecto>/.axiom/cache/autoskills` | `sync` y autoskills | La CLI | No |
 | Estado del proyecto | `<proyecto>/.axiom/` (excluido de git en `.git/info/exclude`) | La CLI | La CLI | No |
-| Registro del panel | `<caché de usuario>/axiom/ui.log`: `%LOCALAPPDATA%\axiom\ui.log` en Windows, `~/Library/Caches/axiom/ui.log` en macOS, `~/.cache/axiom/ui.log` en Linux | `axiom ui --detach` y el relanzamiento tras actualizar | Tú | No: crece sin rotar |
+| Registro del panel | `<caché de usuario>/axiom/ui.log`: `%LOCALAPPDATA%\axiom\ui.log` en Windows, `~/Library/Caches/axiom/ui.log` en macOS, `~/.cache/axiom/ui.log` en Linux (`0600`; un `ui.log` anterior se restringe al abrirse) | `axiom ui --detach` y el relanzamiento tras actualizar | Tú | No: crece sin rotar |
 
 Además, el panel guarda en memoria, mientras está abierto, la última versión publicada (6 horas) y el resultado del doctor (5 minutos). Al cerrarlo se pierde. El sello de la última comprobación de actualizaciones de la CLI va dentro de `state.json`.
 
@@ -46,7 +46,7 @@ engram:
   capture_prompts: false
 ```
 
-Y ejecuta `axiom sync` en el proyecto. A partir de ahí, el protocolo inyectado en el proyecto (`CLAUDE.md`, `AGENTS.md` y equivalentes) pide `capture_prompt: false` en todos los guardados y no menciona `mem_save_prompt`. Engram sigue guardando las decisiones, con las palabras del agente. Para volver a activarla, quita la clave o ponla a `true` y repite `axiom sync`. En Ajustes del panel la clave se ve en la sección «Memoria (Engram)», de solo lectura: se edita en `axiom.yaml`.
+Y ejecuta `axiom sync` en el proyecto. A partir de ahí, el protocolo inyectado en el proyecto (`CLAUDE.md`, `AGENTS.md` y equivalentes) pide `capture_prompt: false` en todos los guardados y no menciona `mem_save_prompt`, como tampoco el aviso de carga de herramientas del plugin de Engram que Axiom instala en Antigravity. Engram sigue guardando las decisiones, con las palabras del agente. Para volver a activarla, quita la clave o ponla a `true` y repite `axiom sync`. En Ajustes del panel la clave se ve en la sección «Memoria (Engram)», de solo lectura: se edita en `axiom.yaml`.
 
 Límites que conviene conocer:
 
