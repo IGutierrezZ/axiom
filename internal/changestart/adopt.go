@@ -145,6 +145,10 @@ func Adopt(ctx context.Context, env Env, tr Tracker, change string, lane Lane) (
 	case destReadable:
 		doc = destDoc
 		if doc.Backlink == storedBacklinkDone {
+			// Una adopción completa no hace red ni toca el árbol, pero sí barre los
+			// restos retirados del staging de este cambio (en el common dir de git) que
+			// un borrado fallido dejó para «la siguiente operación del cambio».
+			warnings = append(warnings, env.sweepTemps(change)...)
 			return env.alreadyAdopted(doc, change, lane, dest, warnings), nil
 		}
 	default:
@@ -219,6 +223,10 @@ func Adopt(ctx context.Context, env Env, tr Tracker, change string, lane Lane) (
 		if _, err := env.retireReporting(staging.Dir, change); err != nil {
 			warnings = append(warnings, "staging_not_retired: no se pudo retirar el staging del cambio "+change+" ("+filepath.ToSlash(staging.Dir)+"); la adopción está completa y `"+adoptCommand(change, lane)+"` lo retira al repetirlo")
 		}
+		// La retirada renombra el staging a <v1>/.tmp/<cambio>/ antes de borrarlo; si
+		// el borrado falló, el siguiente barrido lo recoge. Con el cerrojo del cambio
+		// tomado, nada de ese directorio sigue en uso.
+		warnings = append(warnings, env.sweepTemps(change)...)
 	}
 
 	// Pasos 7 y 8: enlace de vuelta y su resultado. Con el enlace ya hecho no hay petición.

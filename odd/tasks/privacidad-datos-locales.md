@@ -70,7 +70,14 @@ Que quien adopta Axiom sepa qué datos guarda en local, dónde, quién los lee y
   - En Windows las aserciones de modo se saltan y solo se comprueba que los ficheros siguen siendo escribibles; los modos los comprueba la CI en Linux.
   - `attachmentFileMode` desaparece: los adjuntos usan `contextFileMode` y su carpeta `contextDirMode`.
   - `MkdirAll` no cambia el modo de un directorio que ya existía (`<common>/axiom/change-start/v1` de una versión anterior); el directorio de cada cambio sí es nuevo en cada fase 1 y nace con `0700`. Se documenta en `docs/privacidad.md`.
-- [ ] T4 · Limpieza del staging: barrido de temporales tras retirar el staging en `Adopt` y en `already_adopted`; pruebas con restos de una retirada anterior.
+- [x] T4 · Limpieza del staging: barrido de temporales tras retirar el staging en `Adopt` y en `already_adopted`; pruebas con restos de una retirada anterior.
+
+  **Ruta:** inline (unas 90 líneas).
+  **Evidencia:**
+  - `go vet ./internal/changestart` limpio; `go test ./internal/changestart` y `go test ./internal/cli -run 'ChangeStart|Gateway'` correctos.
+  - `TestAdoptSweepsRetiredStagingLeftovers` simula que falla el borrado del staging recién aparcado en `<v1>/.tmp/<cambio>/<aleatorio>` y comprueba que la adopción lo barre al terminar sin tocar los temporales de otro cambio. Sin el barrido nuevo falla (comprobado retirando las líneas y repitiendo la prueba).
+  - `TestAlreadyAdoptedSweepsRetiredStagingLeftovers`: con la adopción completa, repetir `--adopt` barre el resto, sin peticiones de red y sin cambiar el contexto adoptado.
+  - No se borra ningún staging sin adoptar: su retirada sigue siendo `--discard`, decisión de la persona. Solo se barre `<v1>/.tmp/<cambio>/`, bajo el cerrojo del cambio.
 - [ ] T5 · `docs/privacidad.md`, enlaces desde la documentación existente, spec viva e integración.
 - [ ] T6 · Investigación de la purga por antigüedad: conclusión y propuesta en este documento.
 
