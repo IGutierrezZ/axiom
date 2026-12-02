@@ -140,12 +140,17 @@ var readOnlySpecs = []keySpec{
 	{key: "workspace.skill_roots", section: "workspace", label: "Carpetas de skills", description: "Carpetas versionadas con skills canónicas.", typ: TypeStringList},
 	{key: "technical_context", section: "technical_context", label: "Contexto técnico", description: "Documentación técnica mantenida del proyecto.", typ: TypeYAML},
 	minVersionSpec,
+	capturePromptsSpec,
 }
 
 // minVersionSpec es `axiom.min_version`. Rige en cuanto se guarda (no «solo en cambios
 // nuevos»), así que no se edita desde Ajustes: la sube a mano quien mantiene el
 // proyecto.
 var minVersionSpec = keySpec{key: "axiom.min_version", section: "axiom", label: "Versión mínima de Axiom", description: "Versión mínima de Axiom (X.Y.Z) que exige el proyecto. Con un Axiom más antiguo, las órdenes que escriben y los cambios desde el panel se rechazan hasta actualizar. `axiom sync` nunca la cambia.", typ: TypeString}
+
+// capturePromptsSpec es `engram.capture_prompts`. Rige en el siguiente `axiom sync`
+// (no «solo en cambios nuevos»), así que tampoco se edita desde Ajustes.
+var capturePromptsSpec = keySpec{key: "engram.capture_prompts", section: "engram", label: "Captura de prompts en Engram", description: "Si los agentes guardan en Engram el prompt literal de la persona junto a cada memoria. Con false, el protocolo que inyecta `axiom sync` en el proyecto pide no capturarlos. Se aplica en el siguiente `axiom sync`.", typ: TypeBool, def: staticDefault("true")}
 
 const readOnlyReason = "Esta clave no se edita desde Ajustes: edítala a mano en axiom.yaml."
 

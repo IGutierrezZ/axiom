@@ -82,6 +82,7 @@ type GovernanceConfig struct {
 type WorkspaceConfig struct {
 	Workspace        WorkspaceSection        `yaml:"workspace"`
 	Axiom            AxiomSection            `yaml:"axiom,omitempty"`
+	Engram           EngramSection           `yaml:"engram,omitempty"`
 	Roles            map[string]RoleConfig   `yaml:"roles"`
 	Governance       GovernanceConfig        `yaml:"governance,omitempty"`
 	TechnicalContext *TechnicalContextConfig `yaml:"-"`

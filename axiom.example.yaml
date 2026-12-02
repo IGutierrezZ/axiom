@@ -46,6 +46,19 @@ workspace:
 #   min_version: "3.12.0"
 
 # ------------------------------------------------------------------------------
+# Memoria de Engram (opcional)
+# ------------------------------------------------------------------------------
+# capture_prompts decide si los agentes guardan en Engram el prompt literal de la
+# persona junto a cada memoria. Por defecto es true. Con false, el protocolo de Engram
+# que inyecta `axiom sync` en este proyecto pide `capture_prompt: false` en todos los
+# guardados y no menciona `mem_save_prompt`; Engram sigue guardando las decisiones.
+# Se aplica en el siguiente `axiom sync` del proyecto. Es una instrucción al agente,
+# no un bloqueo técnico: véase docs/privacidad.md. Un valor que no sea true o false es
+# un error de configuración.
+# engram:
+#   capture_prompts: false
+
+# ------------------------------------------------------------------------------
 # Política de Ramas (opcional)
 # ------------------------------------------------------------------------------
 # Política versionada del proyecto. Sin este bloque, o sin una de sus claves, rigen

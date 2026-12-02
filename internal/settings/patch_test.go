@@ -172,6 +172,7 @@ func TestPatchRejectsUnknownReadOnlyAndNotApplicableKeys(t *testing.T) {
 		{"solo lectura governance", monoDoc, Patch{"governance.language": "en"}, CodeKeyNotEditable},
 		{"solo lectura technical_context", monoDoc, Patch{"technical_context": "x"}, CodeKeyNotEditable},
 		{"solo lectura axiom.min_version", monoDoc, Patch{"axiom.min_version": "3.12.0"}, CodeKeyNotEditable},
+		{"solo lectura engram.capture_prompts", monoDoc, Patch{"engram.capture_prompts": false}, CodeKeyNotEditable},
 		{"multirepo en monorepo", monoDoc, Patch{"acceptance_tests.enabled": true}, CodeKeyNotApplicable},
 		{"rol en monorepo", monoDoc, Patch{"roles[fullstack].gate_policy": "optional"}, CodeKeyNotApplicable},
 		{"rol inexistente", multiDoc, Patch{"roles[ghost].gate_policy": "optional"}, CodeKeyNotApplicable},
