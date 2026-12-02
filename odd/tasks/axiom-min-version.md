@@ -59,10 +59,16 @@ Que un proyecto pueda exigir una versión mínima de Axiom con `axiom.min_versio
   - `go test ./internal/system -run 'TestVersionAtLeast|TestParseVersionParts|TestDetectSingleDep'` correcto;
   - `go test ./internal/workspace -run 'MinVersion|TestDeclarations|TestExampleConfig'` correcto: `TestMinVersionIsLoaded`, `TestMinVersionRejectsNonSemver` y `TestCheckMinVersion` (mayor, igual, menor, pseudo-versión y `dev`).
   - La comprobación compartida vive en `WorkspaceConfig.CheckMinVersion` (`internal/workspace/minversion.go`), que usan la puerta de la CLI y el panel.
-- [ ] T2 · Puerta de la CLI:
+- [x] T2 · Puerta de la CLI:
   - `cli.CheckMinVersion(args, version, getwd)` con la lista de exentas y la resolución de `--cwd`/`--path`;
   - llamada en `main()` antes del `switch`;
   - pruebas: binario mayor, igual y menor que la mínima; `dev`; exentas; orden que escribe bloqueada con el mensaje.
+
+  **Ruta:** inline.
+  **Evidencia:**
+  - `go vet ./internal/cli ./cmd/axiom` limpio;
+  - `go test ./internal/cli -run 'TestMinVersionGate'` correcto: `TestMinVersionGateBlocksWritingCommands` (siete órdenes que escriben, con `--cwd X`, `--cwd=X`, `-cwd X` y `--path X`), `TestMinVersionGateLetsExemptCommandsRun` (todas las exentas de la lista), `TestMinVersionGateUsesTheWorkingDirectory` y `TestMinVersionGateLetsCompliantBinariesRun` (igual, mayor, `dev`, sin clave, sin proyecto, clave inválida).
+  - Exentas añadidas a la lista inicial tras revisar el código: `sdd archive-check` y `sdd trace` («sin escribir» según su ayuda), `sdd kickoff show`, `branch scope` y `branch guard` (la guarda solo decide; bloquearla negaría todas las escrituras del agente en el hook).
 - [ ] T3 · Panel:
   - `VersionInfo` con `project_min_version` y `below_project_min`;
   - envoltorio que bloquea las escrituras con `409 axiom_too_old` y deja pasar las exentas;

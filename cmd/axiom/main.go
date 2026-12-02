@@ -238,6 +238,14 @@ func main() {
 
 	arg1 := os.Args[1]
 
+	// Puerta de `axiom.min_version`: todas las órdenes pasan por aquí, así que una
+	// orden que escribe no llega a despacharse con un binario más antiguo que el que
+	// exige el proyecto. Las exentas (lectura, diagnóstico, actualización) siguen.
+	if err := cli.CheckMinVersion(os.Args[1:], Version, os.Getwd); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
 	switch arg1 {
 	case "--version", "-v", "version":
 		printVersion()
