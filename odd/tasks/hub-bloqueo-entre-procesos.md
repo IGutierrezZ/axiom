@@ -116,3 +116,9 @@ Cada mutación del registro (alta, baja, purga, proyecto activo, preferencias de
 ## Siguiente paso
 
 PR y entrega.
+
+## Commits
+
+- T1: `731c472de` fix(hub): bloqueo de fichero entre procesos en cada mutación de workspaces.json
+- T2: `c8a664a6c` fix(hub): escritura atómica 0600 de workspaces.json y rechazo de versiones mayores futuras
+- T3: `af1f0b7a0` docs(odd): integrar la spec viva de hub-bloqueo-entre-procesos (RF-HUB-01)
