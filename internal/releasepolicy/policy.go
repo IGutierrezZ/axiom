@@ -624,8 +624,6 @@ sboms:
     ids:
       - default
     cmd: syft
-    documents:
-      - "{{ .ArtifactName }}.sbom.json"
     args:
       - "$artifact"
       - "--output"

@@ -66,8 +66,8 @@ sboms:
     ids:
       - default
     cmd: syft
-    documents:
-      - "{{ .ArtifactName }}.sbom.json"
+    # Sin `documents`: el nombre por defecto de un SBOM de archivo es
+    # `<archivo>.sbom.json`, y releasepolicy exige exactamente ese nombre.
     args:
       - "$artifact"
       - "--output"
