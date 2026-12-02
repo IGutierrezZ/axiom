@@ -36,7 +36,7 @@ type RegisteredChange struct {
 
 // RegisteredChanges lista los cambios SDD que viven en worktrees registrados del planning home de loc
 // (RF-CLI-07, design D-16). Lee el registro local del git common dir del repositorio del planning home y
-// solo ficheros: nunca lanza procesos de git. Por cada rama de cambio o de archivado con worktree devuelve
+// solo ficheros: el único proceso de git que lanza es la comprobación de si existe la rama de un worktree desaparecido. Por cada rama de cambio o de archivado con worktree devuelve
 // una entrada; una rama de rol, una rama sin worktree (también en `in_place`) o un repositorio que no es el
 // del planning home no cuentan. El resultado sale por nombre y, dentro de cada cambio, con la rama de
 // archivado primero: es el orden de precedencia (worktree de archivado, después el del cambio).
@@ -80,7 +80,7 @@ func (e *Engine) RegisteredChanges(ctx context.Context, loc workspace.Location) 
 					continue
 				}
 				if info, err := os.Stat(registered.Worktree); err != nil || !info.IsDir() {
-					warnings = append(warnings, missingWorktreeWarning(record.Change, registered, loc.WorkspaceRoot))
+					warnings = append(warnings, e.staleWorktree(ctx, record.Change, branch.LaneSDD, repo, registered, loc.WorkspaceRoot).Warning())
 					continue
 				}
 				home := filepath.Join(registered.Worktree, filepath.FromSlash(relative))
@@ -131,18 +131,6 @@ func kindPrecedence(kind branch.BranchKind) int {
 		return 0
 	}
 	return 1
-}
-
-// missingWorktreeWarning es el aviso de una entrada del registro cuyo worktree ya no existe: nombra la
-// ruta ausente y la orden que lo restaura.
-func missingWorktreeWarning(change string, registered branch.RecordBranch, workspaceRoot string) string {
-	restore := fmt.Sprintf("axiom branch ensure --change %s --cwd %s", pathquote.ShellWord(change), pathquote.Quote(workspaceRoot))
-	if registered.Kind == branch.KindArchive {
-		restore += " --archive"
-	}
-	return fmt.Sprintf(
-		"el worktree %s de la rama %s del cambio %s figura en el registro local pero ya no existe o no es accesible; se omite (restáuralo con `%s`)",
-		registered.Worktree, registered.Name, change, restore)
 }
 
 func isDirectory(dir string) bool {

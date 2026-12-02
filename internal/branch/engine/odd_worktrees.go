@@ -89,7 +89,7 @@ func (e *Engine) ODDWorktrees(ctx context.Context, loc workspace.Location) ([]OD
 					}
 					if info, err := os.Stat(registered.Worktree); err != nil || !info.IsDir() {
 						if lane == branch.LaneODD {
-							warnings = append(warnings, missingWorktreeWarning(record.Change, registered, loc.WorkspaceRoot))
+							warnings = append(warnings, e.staleWorktree(ctx, record.Change, lane, repo, registered, loc.WorkspaceRoot).Warning())
 						}
 						continue
 					}

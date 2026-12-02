@@ -1828,3 +1828,26 @@ La tabla del Doctor MUST mostrar, en la columna Recomendación, un botón por ca
 - **CUANDO** se pulsa «Regenerar índice de skills»
 - **ENTONCES** se pide confirmación con lo que cambia antes de ejecutar
 
+### Requirement: Worktrees Desaparecidos con su Acción (RF-WEB-54)
+
+El servidor DEBE responder a `GET /api/branch/stale` con las entradas del registro local de ramas, de los carriles `sdd` y `odd`, cuyo worktree ya no existe, cada una con su cambio, carril, clase (`change` o `archive`), rama, ruta del worktree, si la rama sigue existiendo (`branch_exists`, en local o como rama de seguimiento de `origin`), la acción que la resuelve (`action`) y el aviso de texto que la nombra. La acción es `ensure` si la rama existe y `done` si no: restaurar el worktree de una rama ya inexistente recrearía una rama de un cambio terminado. La consulta es de solo lectura y NO DEBE lanzar procesos de git. El servidor DEBE responder a `POST /api/branch/stale/resolve` con `{change, lane, kind}`: recalcula la lista, localiza la entrada y ejecuta en proceso `done` (rama ausente) o `ensure` en modo `worktree` (rama presente); NUNCA acepta rutas ni órdenes del cliente. Una entrada que ya no es obsoleta DEBE responder `404`, un rechazo de `done` o `ensure` un `409` tipado con su código y su continuación, y un nombre, carril o clase no válidos un `400`.
+
+#### Scenario: Una rama inexistente se limpia del registro
+
+- **DADO** una entrada del registro local de `x` cuyo worktree y cuya rama ya no existen
+- **CUANDO** se solicita `GET /api/branch/stale`
+- **ENTONCES** la entrada de `x` lleva `branch_exists` falso y la acción `done`
+- **Y** `POST /api/branch/stale/resolve` con `{"change":"x","lane":"sdd"}` responde `200`, borra la entrada del registro y no crea ninguna rama
+
+#### Scenario: Una rama existente se restaura
+
+- **DADO** una entrada del registro local de `x` cuyo worktree no existe pero cuya rama sí
+- **CUANDO** se solicita `POST /api/branch/stale/resolve` con `{"change":"x","lane":"sdd"}`
+- **ENTONCES** la respuesta es `200` con la acción `ensure` y el worktree de la rama vuelve a existir
+
+#### Scenario: Una entrada ya resuelta responde 404
+
+- **DADO** un cambio que ya no figura como worktree desaparecido
+- **CUANDO** se solicita `POST /api/branch/stale/resolve` para él
+- **ENTONCES** la respuesta es `404`
+

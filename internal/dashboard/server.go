@@ -128,6 +128,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/workspace/specs/sync-status", s.handleSpecsSyncStatus)
 	s.mux.HandleFunc("/api/workspace/specs/fetch", s.handleSpecsFetch)
 	s.mux.HandleFunc("/api/workspace/specs/pull", s.handleSpecsPull)
+	s.mux.HandleFunc("/api/branch/stale", s.handleStaleWorktrees)
+	s.mux.HandleFunc("/api/branch/stale/resolve", s.handleStaleWorktreeResolve)
 	s.mux.HandleFunc("/api/increments", s.handleIncrements)
 	s.mux.HandleFunc("/api/increments/verify", s.handleIncrementVerify)
 	s.mux.HandleFunc("/api/increments/marks", s.handleIncrementMark)
@@ -1280,4 +1282,48 @@ func nameErrorStatus(err error, fallback int) int {
 		return http.StatusBadRequest
 	}
 	return fallback
+}
+
+// handleStaleWorktrees (GET /api/branch/stale) lista las entradas del registro local cuyo worktree ya no
+// existe, con la acción que las resuelve. Solo lee ficheros.
+func (s *Server) handleStaleWorktrees(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	list, err := s.service.GetStaleWorktrees()
+	if err != nil {
+		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	s.respondJSON(w, http.StatusOK, list)
+}
+
+// handleStaleWorktreeResolve (POST /api/branch/stale/resolve) resuelve una entrada obsoleta del registro
+// con `done` o `ensure`, según la rama exista. El cliente solo nombra el cambio, el carril y la clase: el
+// servidor localiza la entrada y decide la acción.
+func (s *Server) handleStaleWorktreeResolve(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	var req ResolveStaleRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido: " + err.Error()})
+		return
+	}
+	res, err := s.service.ResolveStaleWorktree(r.Context(), req)
+	if err != nil {
+		var refusal *branch.RefusalError
+		switch {
+		case errors.As(err, &refusal):
+			s.respondJSON(w, http.StatusConflict, conflictBody(refusal))
+		case errors.Is(err, errStaleNotFound):
+			s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		default:
+			s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		}
+		return
+	}
+	s.respondJSON(w, http.StatusOK, res)
 }
