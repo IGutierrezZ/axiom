@@ -90,7 +90,11 @@ var claudeCodeOverlayJSON = []byte(`{
       "Read(~/.netrc)",
       "Edit(~/.netrc)",
       "Read(~/.git-credentials)",
-      "Edit(~/.git-credentials)"
+      "Edit(~/.git-credentials)",
+      "Read(//**/AppData/Roaming/GitHub CLI/**)",
+      "Edit(//**/AppData/Roaming/GitHub CLI/**)",
+      "Read(//**/AppData/Roaming/gcloud/**)",
+      "Edit(//**/AppData/Roaming/gcloud/**)"
     ]
   }
 }
@@ -140,7 +144,9 @@ var openCodeOverlayJSON = []byte(`{
       "**/.docker/config.json": "deny",
       "**/.npmrc": "deny",
       "**/.netrc": "deny",
-      "**/.git-credentials": "deny"
+      "**/.git-credentials": "deny",
+      "**/AppData/Roaming/GitHub CLI/**": "deny",
+      "**/AppData/Roaming/gcloud/**": "deny"
     }
   }
 }
