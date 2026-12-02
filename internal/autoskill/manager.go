@@ -28,7 +28,6 @@ type Manager struct {
 	skillsDir     string
 	client        *Client
 	detector      *Detector
-	miner         *Miner
 	// RegenerateIndex refreshes the unified skills index after a successful
 	// promotion. A nil regenerator is reported through
 	// ApproveOutcome.RegenerateError and never reverts the promotion
@@ -48,7 +47,7 @@ type ApproveOutcome struct {
 }
 
 // NewManager inicializa el gestor de gobernanza de skills.
-func NewManager(workspaceRoot string, client *Client, detector *Detector, miner *Miner) *Manager {
+func NewManager(workspaceRoot string, client *Client, detector *Detector) *Manager {
 	if workspaceRoot == "" {
 		workspaceRoot = "."
 	}
@@ -60,9 +59,6 @@ func NewManager(workspaceRoot string, client *Client, detector *Detector, miner 
 	if detector == nil {
 		detector = NewDetector(SKILLS_MAP)
 	}
-	if miner == nil {
-		miner = NewMiner()
-	}
 
 	return &Manager{
 		workspaceRoot: workspaceRoot,
@@ -70,11 +66,10 @@ func NewManager(workspaceRoot string, client *Client, detector *Detector, miner 
 		skillsDir:     filepath.Join(workspaceRoot, "skills"),
 		client:        client,
 		detector:      detector,
-		miner:         miner,
 	}
 }
 
-// Scan ejecuta la detección de tecnologías y minería heurística, depositando candidatos en el buzón.
+// Scan detecta el stack de los repositorios del proyecto y deposita en el buzón las skills del registro de autoskills que le corresponden.
 func (m *Manager) Scan(ctx context.Context, targetRole string, offline bool) (*ScanReport, error) {
 	report := &ScanReport{
 		DetectedTechnologies: make([]string, 0),
@@ -175,55 +170,7 @@ func (m *Manager) Scan(ctx context.Context, targetRole string, offline bool) (*S
 		}
 	}
 
-	// 5. Minería Heurística de Repositorio Local
-	minedList, mErr := m.miner.MinePatterns(m.workspaceRoot)
-	if mErr == nil {
-		for _, mined := range minedList {
-			if m.isSkillInstalled(mined.Name) || m.isSkillInInbox(mined.Name) {
-				continue
-			}
-
-			// Puerta de entrada: una skill minada con errores de frontmatter
-			// no llega al buzón; se informa en el reporte del escaneo.
-			findings := skillcheck.CheckContent(mined.SkillMD, mined.Name, skillcheck.Options{Profile: skillcheck.Canonical})
-			if errs := filterErrors(findings); len(errs) > 0 {
-				report.SkillsInvalid = append(report.SkillsInvalid, InvalidSkill{Name: mined.Name, Errors: errs})
-				continue
-			}
-
-			skillInboxPath := filepath.Join(m.inboxDir, mined.Name)
-			if err := os.MkdirAll(skillInboxPath, 0755); err != nil {
-				continue
-			}
-
-			_ = os.WriteFile(filepath.Join(skillInboxPath, "SKILL.md"), []byte(mined.SkillMD), 0644)
-
-			meta := ProposalMetadata{
-				Name:          mined.Name,
-				Origin:        OriginMined,
-				Source:        "local-repository-miner",
-				Files:         []string{"SKILL.md"},
-				SHA256:        map[string]string{"SKILL.md": "mined-local"},
-				Verified:      true,
-				Role:          "core",
-				DetectedBy:    mined.PatternID,
-				Justification: mined.Justification,
-				CreatedAt:     time.Now().UTC(),
-			}
-
-			metaBytes, _ := json.MarshalIndent(meta, "", "  ")
-			_ = os.WriteFile(filepath.Join(skillInboxPath, "metadata.json"), metaBytes, 0644)
-
-			proposal := SkillProposal{
-				Metadata: meta,
-				SkillMD:  mined.SkillMD,
-			}
-			report.SkillsProposed = append(report.SkillsProposed, proposal)
-			report.MinedSkillsCount++
-		}
-	}
-
-	// 6. Contar total actual en inbox
+	// 5. Contar total actual en inbox
 	allInbox, _ := m.ListInbox()
 	report.TotalInInbox = len(allInbox)
 
@@ -304,13 +251,10 @@ func (m *Manager) Approve(skillName string) (ApproveOutcome, error) {
 	}
 
 	// Puerta de entrada: se valida la carpeta del buzón antes de copiar nada.
-	// Las skills minadas siguen el perfil canónico; las de terceros (midudev,
-	// verificadas por SHA y no reescribibles) o de origen desconocido, el
-	// portable. Solo bloquean los errores; los avisos no.
+	// Las propuestas vienen del registro de terceros (verificadas por SHA y no
+	// reescribibles), así que siguen el perfil portable. Solo bloquean los
+	// errores; los avisos no.
 	profile := skillcheck.Portable
-	if m.inboxOrigin(sourceDir) == OriginMined {
-		profile = skillcheck.Canonical
-	}
 	report := skillcheck.CheckDir(sourceDir, skillcheck.Options{Profile: profile})
 	if errs := report.Errors(); len(errs) > 0 {
 		return ApproveOutcome{}, &SkillValidationError{Skill: skillName, Profile: profile, Findings: errs}
@@ -367,29 +311,6 @@ func (e *SkillValidationError) Error() string {
 		fmt.Fprintf(&b, "\n  - %s: %s", f.Rule, f.Message)
 	}
 	return b.String()
-}
-
-// inboxOrigin lee el origen de metadata.json; vacío si falta o no se entiende.
-func (m *Manager) inboxOrigin(skillDir string) OriginType {
-	data, err := os.ReadFile(filepath.Join(skillDir, "metadata.json"))
-	if err != nil {
-		return ""
-	}
-	var meta ProposalMetadata
-	if json.Unmarshal(data, &meta) != nil {
-		return ""
-	}
-	return meta.Origin
-}
-
-func filterErrors(fs []skillcheck.Finding) []skillcheck.Finding {
-	var out []skillcheck.Finding
-	for _, f := range fs {
-		if f.Severity == skillcheck.SeverityError {
-			out = append(out, f)
-		}
-	}
-	return out
 }
 
 // regenerateIndex runs the injected regenerator after a completed promotion.

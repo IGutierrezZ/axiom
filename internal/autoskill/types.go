@@ -1,17 +1,12 @@
 package autoskill
 
-import (
-	"time"
-
-	"github.com/IGutierrezZ/axiom/v3/internal/skillcheck"
-)
+import "time"
 
 // OriginType indica la fuente de origen de una skill propuesta.
 type OriginType string
 
 const (
 	OriginMidudev OriginType = "midudev"
-	OriginMined   OriginType = "mined"
 )
 
 // DetectConfig define las reglas declarativas para identificar una tecnología.
@@ -153,17 +148,6 @@ type SkillProposal struct {
 	SkillMD  string           `json:"skill_md"`
 }
 
-// MiningProposal representa un patrón heurístico descubierto por el minero local.
-type MiningProposal struct {
-	Name          string `json:"name"`
-	PatternID     string `json:"pattern_id"`
-	Title         string `json:"title"`
-	Description   string `json:"description"`
-	Trigger       string `json:"trigger"`
-	SkillMD       string `json:"skill_md"`
-	Justification string `json:"justification"`
-}
-
 // DetectedTech describe una tecnología identificada en el proyecto vinculada a un rol.
 type DetectedTech struct {
 	Tech Technology `json:"tech"`
@@ -175,16 +159,6 @@ type DetectedTech struct {
 type ScanReport struct {
 	DetectedTechnologies []string        `json:"detected_technologies"`
 	SkillsProposed       []SkillProposal `json:"skills_proposed"`
-	MinedSkillsCount     int             `json:"mined_skills_count"`
 	RegistrySkillsCount  int             `json:"registry_skills_count"`
 	TotalInInbox         int             `json:"total_in_inbox"`
-	// SkillsInvalid son las skills minadas descartadas por errores de skillcheck;
-	// no se depositaron en el buzón.
-	SkillsInvalid []InvalidSkill `json:"skills_invalid,omitempty"`
-}
-
-// InvalidSkill describe una skill descartada antes de llegar al buzón.
-type InvalidSkill struct {
-	Name   string               `json:"name"`
-	Errors []skillcheck.Finding `json:"errors"`
 }

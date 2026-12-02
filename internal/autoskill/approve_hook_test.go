@@ -33,7 +33,7 @@ func TestApproveRegeneratesIndexAfterPromotion(t *testing.T) {
 
 	var calls int
 	var gotCwd string
-	manager := NewManager(workspace, nil, nil, nil)
+	manager := NewManager(workspace, nil, nil)
 	manager.RegenerateIndex = func(cwd, home string) error {
 		calls++
 		gotCwd = cwd
@@ -67,7 +67,7 @@ func TestApproveKeepsPromotionWhenRegenerationFails(t *testing.T) {
 	workspace := t.TempDir()
 	writeInboxSkill(t, workspace, "go-testing")
 
-	manager := NewManager(workspace, nil, nil, nil)
+	manager := NewManager(workspace, nil, nil)
 	manager.RegenerateIndex = func(cwd, home string) error {
 		return errors.New("index write failed")
 	}
@@ -96,7 +96,7 @@ func TestApprovePromotionFailureSkipsRegenerator(t *testing.T) {
 	workspace := t.TempDir()
 
 	var calls int
-	manager := NewManager(workspace, nil, nil, nil)
+	manager := NewManager(workspace, nil, nil)
 	manager.RegenerateIndex = func(cwd, home string) error {
 		calls++
 		return nil
@@ -120,7 +120,7 @@ func TestApproveWithoutRegeneratorReportsTheFailure(t *testing.T) {
 	workspace := t.TempDir()
 	writeInboxSkill(t, workspace, "go-testing")
 
-	manager := NewManager(workspace, nil, nil, nil)
+	manager := NewManager(workspace, nil, nil)
 	outcome, err := manager.Approve("go-testing")
 	if err != nil {
 		t.Fatalf("Approve() error = %v, want nil", err)
@@ -141,7 +141,7 @@ func TestRejectNeverRegenerates(t *testing.T) {
 	before := filepath.Join(workspace, "skills")
 
 	var calls int
-	manager := NewManager(workspace, nil, nil, nil)
+	manager := NewManager(workspace, nil, nil)
 	manager.RegenerateIndex = func(cwd, home string) error {
 		calls++
 		return nil

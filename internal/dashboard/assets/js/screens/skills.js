@@ -9,7 +9,7 @@ import { icon } from '../core/icons.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { refreshOverview } from '../core/overview.js';
 
-const ORIGIN_LABEL = { midudev: 'midudev (auditado)', mined: 'Minería local' };
+const ORIGIN_LABEL = { midudev: 'midudev (auditado)' };
 
 const ctx = { proposals: [], selected: null, raw: false, active: [], filter: '' };
 
@@ -130,7 +130,7 @@ function renderInbox() {
   const count = $('#inbox-count');
   count.textContent = plural(ctx.proposals.length, 'pendiente', 'pendientes');
   if (ctx.proposals.length === 0) {
-    container.innerHTML = `<div class="kn-pad">${stateEmpty('Buzón vacío', 'No hay propuestas pendientes. Escanea el stack para descubrir nuevas skills.', 'inbox')}</div>`;
+    container.innerHTML = `<div class="kn-pad">${stateEmpty('Buzón vacío', 'No hay propuestas pendientes. Analiza el stack para que Axiom proponga skills del catálogo de autoskills.', 'inbox')}</div>`;
     return;
   }
   if (!currentProposal()) ctx.selected = ctx.proposals[0].name;
@@ -171,14 +171,14 @@ async function reloadAll() {
 async function scanSkills() {
   const btn = $('#btn-scan-skills');
   const restore = setBusy(btn, 'Escaneando…');
-  feedback('info', 'Analizando el stack tecnológico, las dependencias y los patrones del repositorio. Puede tardar unos segundos.');
+  feedback('info', 'Analizando el stack de todos los repositorios del proyecto. Puede tardar unos segundos.');
   try {
     const report = await api('/api/skills/scan', { body: { offline: false } });
     const techs = Array.isArray(report.detected_technologies) && report.detected_technologies.length
       ? report.detected_technologies.join(', ')
       : 'ninguna';
     const added = Array.isArray(report.skills_proposed) ? report.skills_proposed.length : 0;
-    feedback('ok', `<strong>Escaneo completado.</strong> Tecnologías detectadas: ${escapeHtml(techs)}. Propuestas nuevas: ${formatNumber(added)} (minadas en local: ${formatNumber(report.mined_skills_count || 0)}, del registro: ${formatNumber(report.registry_skills_count || 0)}). Pendientes en el buzón: ${formatNumber(report.total_in_inbox || 0)}.`);
+    feedback('ok', `<strong>Escaneo completado.</strong> Tecnologías detectadas: ${escapeHtml(techs)}. Propuestas nuevas del catálogo de autoskills: ${formatNumber(added)}. Pendientes en el buzón: ${formatNumber(report.total_in_inbox || 0)}.`);
     await reloadAll();
   } catch (err) {
     console.error(err);

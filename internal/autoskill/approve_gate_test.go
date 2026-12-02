@@ -26,7 +26,7 @@ func writeInboxRaw(t *testing.T, workspace, name, skillMD, metaJSON string) stri
 }
 
 func newGateManager(workspace string) *Manager {
-	m := NewManager(workspace, nil, nil, nil)
+	m := NewManager(workspace, nil, nil)
 	m.RegenerateIndex = func(cwd, home string) error { return nil }
 	return m
 }
@@ -62,20 +62,5 @@ func TestApproveAceptaMidudevSinTriggerSoloConAviso(t *testing.T) {
 	outcome, err := newGateManager(ws).Approve("tercero")
 	if err != nil || !outcome.Promoted {
 		t.Fatalf("Approve() = %+v, %v; los avisos no bloquean en perfil portable", outcome, err)
-	}
-}
-
-func TestApproveMinadaExigeCanonico(t *testing.T) {
-	ws := t.TempDir()
-	skill := "---\nname: minada\ndescription: Sin comillas ni trigger\n---\n\nBody.\n"
-	writeInboxRaw(t, ws, "minada", skill, `{"name":"minada","origin":"mined"}`)
-
-	_, err := newGateManager(ws).Approve("minada")
-	var verr *SkillValidationError
-	if !errors.As(err, &verr) {
-		t.Fatalf("error = %v, want *SkillValidationError (perfil canónico)", err)
-	}
-	if !strings.Contains(err.Error(), "description-quoted") || !strings.Contains(err.Error(), "description-trigger") {
-		t.Errorf("el mensaje debe listar cada regla fallida: %v", err)
 	}
 }

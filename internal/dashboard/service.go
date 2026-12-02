@@ -809,12 +809,12 @@ func (s *Service) GetSkillsInbox() ([]SkillProposalDTO, error) {
 // regenerator wired in (RF-SKI-04): Manager.Approve refreshes the unified
 // skills index so a promoted skill is available immediately.
 func newAutoskillManager(rootPath string) *autoskill.Manager {
-	manager := autoskill.NewManager(rootPath, nil, nil, nil)
+	manager := autoskill.NewManager(rootPath, nil, nil)
 	manager.RegenerateIndex = app.RegenerateSkillsIndex
 	return manager
 }
 
-// ScanSkills ejecuta el escaneo de tecnologías y minería heurística depositando candidatos en el buzón.
+// ScanSkills detecta el stack de todos los repositorios del proyecto y deposita en el buzón las skills del catálogo de autoskills que le corresponden.
 func (s *Service) ScanSkills(ctx context.Context, role string, offline bool) (*autoskill.ScanReport, error) {
 	return s.autoskillManager.Scan(ctx, role, offline)
 }

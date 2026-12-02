@@ -93,10 +93,9 @@ roles:
 
 Para evitar que los agentes dependan únicamente de búsquedas léxicas (`grep`) o de documentación perfecta, Axiom integra conectores semánticos locales (CodeGraph y el motor AST nativo de Go) para consultar jerarquías de tipos, llamadas y dependencias entre paquetes y repositorios en las fases de `Explore` y `Design`.
 
-### 2.6. Autoskills en Dos Capas (Con Aprobación Humana)
+### 2.6. Autoskills (Con Aprobación Humana)
 
-- **Capa 1 (Catálogo Estándar):** Al detectar las tecnologías de un rol, propone skills estándar curadas.
-- **Capa 2 (Minería Heurística de Repositorio):** Un analizador examina el código del rol en busca de patrones repetidos y propone borradores de `SKILL.md`.
+- **Catálogo estándar:** Al detectar las tecnologías de todos los repositorios del proyecto, propone skills estándar curadas del registro de autoskills. Axiom no genera borradores de skills a partir de patrones del código.
 - **Revisión Humana:** Ninguna skill se vuelve obligatoria sin la validación previa de un humano en la Web UI o vía CLI.
 
 ### 2.7. Archive como Motor de Documentación Viva

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
@@ -22,31 +23,42 @@ func NewDetector(customMap []Technology) *Detector {
 	return &Detector{skillsMap: customMap}
 }
 
-// Detect escanea el workspace y retorna las tecnologías detectadas asociadas a sus respectivos roles.
+// Detect escanea todos los repositorios del proyecto y retorna las tecnologías detectadas asociadas a sus roles.
+// Las rutas relativas de axiom.yaml parten de la carpeta maestra, como en axiom doctor, y cada repositorio se
+// analiza una sola vez aunque lo declaren varios roles (se atribuye al primero por orden alfabético).
 func (d *Detector) Detect(workspaceRoot string, targetRole string) ([]DetectedTech, error) {
 	var results []DetectedTech
 	seen := make(map[string]bool)
 
-	// 1. Intentar cargar axiom.yaml para conocer los roles y sus repositorios
-	configPath := filepath.Join(workspaceRoot, "axiom.yaml")
-	cfg, err := workspace.LoadConfig(configPath)
+	// 1. Cargar axiom.yaml para conocer los roles y sus repositorios
+	cfg, err := workspace.LoadConfig(filepath.Join(workspaceRoot, "axiom.yaml"))
 
-	targets := make(map[string][]string) // role -> []absPaths
+	type target struct {
+		role string
+		path string
+	}
+	var targets []target
 	if err == nil && cfg != nil && len(cfg.Roles) > 0 {
-		for roleID, roleDef := range cfg.Roles {
+		master := workspaceRoot
+		if loc, locErr := workspace.LocateAt(workspaceRoot); locErr == nil && loc.Master != "" {
+			master = loc.Master
+		}
+		roleIDs := make([]string, 0, len(cfg.Roles))
+		for roleID := range cfg.Roles {
+			roleIDs = append(roleIDs, roleID)
+		}
+		sort.Strings(roleIDs)
+		for _, roleID := range roleIDs {
 			if targetRole != "" && roleID != targetRole {
 				continue
 			}
+			roleDef := cfg.Roles[roleID]
 			for _, repo := range roleDef.Repositories {
-				p := repo.Path
-				if !filepath.IsAbs(p) {
-					p = filepath.Join(workspaceRoot, p)
-				}
-				targets[roleID] = append(targets[roleID], p)
+				targets = append(targets, target{roleID, repoPath(master, repo.Path)})
 			}
-			// Si no tiene repositorios explícitos, usar workspaceRoot
+			// Si no tiene repositorios explícitos, usar la carpeta maestra
 			if len(roleDef.Repositories) == 0 {
-				targets[roleID] = append(targets[roleID], workspaceRoot)
+				targets = append(targets, target{roleID, filepath.Clean(master)})
 			}
 		}
 	} else {
@@ -55,32 +67,38 @@ func (d *Detector) Detect(workspaceRoot string, targetRole string) ([]DetectedTe
 		if targetRole != "" {
 			roleName = targetRole
 		}
-		targets[roleName] = []string{workspaceRoot}
+		targets = []target{{roleName, filepath.Clean(workspaceRoot)}}
 	}
 
-	// 2. Evaluar cada ruta de repositorio
-	for role, paths := range targets {
-		for _, p := range paths {
-			if _, statErr := os.Stat(p); statErr != nil {
-				continue
-			}
-
-			detectedList := d.scanDirectory(p)
-			for _, tech := range detectedList {
-				key := role + ":" + tech.ID
-				if !seen[key] {
-					seen[key] = true
-					results = append(results, DetectedTech{
-						Tech: tech,
-						Role: role,
-						Path: p,
-					})
-				}
+	// 2. Evaluar cada repositorio una sola vez
+	scanned := make(map[string]bool)
+	for _, t := range targets {
+		if scanned[t.path] {
+			continue
+		}
+		scanned[t.path] = true
+		if _, statErr := os.Stat(t.path); statErr != nil {
+			continue
+		}
+		for _, tech := range d.scanDirectory(t.path) {
+			key := t.role + ":" + tech.ID
+			if !seen[key] {
+				seen[key] = true
+				results = append(results, DetectedTech{Tech: tech, Role: t.role, Path: t.path})
 			}
 		}
 	}
 
 	return results, nil
+}
+
+// repoPath resuelve la ruta de un repositorio declarado: las relativas parten de la carpeta maestra.
+func repoPath(master, declared string) string {
+	clean := filepath.Clean(strings.TrimSpace(declared))
+	if filepath.IsAbs(clean) {
+		return clean
+	}
+	return filepath.Join(master, clean)
 }
 
 func (d *Detector) scanDirectory(dir string) []Technology {

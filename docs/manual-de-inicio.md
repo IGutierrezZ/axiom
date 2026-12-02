@@ -547,23 +547,23 @@ acceptance_tests:
 
 ## 7. Gobernanza de Skills y Autoskills
 
-Axiom integra un ecosistema de habilidades (*skills*) basado en el registro oficial auditado de `midudev/autoskills` (verificado criptográficamente con SHA-256) sumado a un motor de minería heurística de código local.
+Axiom integra un ecosistema de habilidades (*skills*) basado en el registro oficial auditado de `midudev/autoskills` (verificado criptográficamente con SHA-256). El análisis detecta el stack de todos los repositorios del proyecto (los de todos los roles en multirepo; el único repositorio en monorepo-embedded) y propone las skills del catálogo que le corresponden. Axiom no genera skills a partir de patrones del código.
 
 ### Flujo Human-in-the-Loop
 
 Axiom nunca instala una habilidad de IA a ciegas en tu proyecto. Sigue un flujo riguroso:
 
 ```
-[ Escaneo / Minería ] ➔ [ Buzón Transitorio ] ➔ [ Aprobación Humana ] ➔ [ Promoción e Indexación ]
+[ Escaneo del stack ] ➔ [ Buzón Transitorio ] ➔ [ Aprobación Humana ] ➔ [ Promoción e Indexación ]
 ```
 
 ### Uso por CLI
 
-1. **Escanear tecnologías y minar patrones:**
+1. **Analizar el stack y proponer skills del catálogo:**
    ```bash
    axiom skill scan
    ```
-   *(Las skills candidatas se depositan en el buzón transitorio `.axiom/inbox/skills/`).*
+   *(Las skills candidatas se depositan en el buzón transitorio `.axiom/skills/inbox/`; `--offline` lee el registro solo de la caché local. En el dashboard, el botón «Analizar stack» de la pantalla Skills hace lo mismo).*
 
 2. **Listar propuestas en el buzón:**
    ```bash
