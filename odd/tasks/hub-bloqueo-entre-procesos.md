@@ -40,7 +40,64 @@ Que `~/.axiom/workspaces.json` no pierda cambios cuando la CLI y el panel lo esc
 
 - [x] T1 · Bloqueo de fichero entre procesos en todas las mutaciones y `RegisterWithWorktreePrefs` en un único bloqueo; prueba con dos `Manager` y escrituras concurrentes. **Ruta:** inline (unidad pequeña y entendida).
 - [x] T2 · Escritura atómica `0600` sin borrado previo, rechazo de una versión mayor futura sin sobrescribir y retirada de `Manager.Save`; pruebas de versión futura y de permisos en POSIX. **Ruta:** inline.
-- [ ] T3 · Spec viva `multi-project-hub` (RF-HUB-01) e integración con `axiom archive integrate --odd`. **Ruta:** inline.
+- [x] T3 · Spec viva `multi-project-hub` (RF-HUB-01) e integración con `axiom archive integrate --odd`. **Ruta:** inline.
+
+## Spec viva
+
+### Capacidad: multi-project-hub
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Registro Global Centralizado de Workspaces (RF-HUB-01)
+
+El sistema DEBE persistir la lista de proyectos conocidos en un archivo JSON ubicado en el perfil de usuario: `$HOME/.axiom/workspaces.json` (o `%USERPROFILE%\.axiom\workspaces.json` en Windows). El archivo DEBE almacenar:
+- Versión del esquema (`"1.0"`).
+- ID o ruta del proyecto activo por defecto (`active_workspace`).
+- Lista de proyectos registrados (`workspaces`), donde cada entrada contiene:
+  - `id`: Identificador alfanumérico único derivado del nombre o slug del directorio.
+  - `name`: Nombre descriptivo del proyecto.
+  - `path`: Ruta absoluta canónica en el sistema de archivos local.
+  - `topology`: Tipo de topología (`monorepo-embedded`, `multirepo`, o `unconfigured`).
+  - `registered_at`: Timestamp RFC3339 de registro.
+  - `last_accessed`: Timestamp RFC3339 del último acceso.
+
+Cada mutación del registro (alta, baja, purga, proyecto activo, preferencias de worktree y autofetch) DEBE leer, modificar y escribir el fichero bajo un bloqueo de fichero entre procesos (`workspaces.json.lock`), con un reintento acotado si otro proceso lo tiene, de modo que la CLI y el panel no pierdan cambios al coincidir. El alta con preferencias de worktree DEBE escribirse en una sola escritura. La escritura DEBE ser atómica: un temporal privado en la misma carpeta, sincronizado y que reemplaza el fichero sin borrarlo antes, con permisos `0600`. Si el fichero declara una versión mayor de esquema superior a la soportada, el sistema DEBE fallar cerrado con un mensaje que pide actualizar Axiom y NO DEBE sobrescribirlo.
+
+#### Scenario: Creación del archivo de registro en el primer uso
+- **DADO** que no existe el directorio ni el archivo `~/.axiom/workspaces.json`
+- **CUANDO** se invoca cualquier operación del gestor de Hub
+- **ENTONCES** crea automáticamente el directorio `.axiom` y el archivo `workspaces.json` inicial con un array vacío de proyectos
+- **Y** no produce ningún fallo de ejecución
+
+#### Scenario: Registro idempotente de un proyecto existente
+- **DADO** un proyecto ubicado en `C:\repos\axiom`
+- **CUANDO** se llama a `Register(path, name, topology)`
+- **ENTONCES** si el proyecto ya estaba registrado por su ruta normalizada, actualiza su nombre, topología y `last_accessed` sin duplicar la entrada
+- **Y** persiste el cambio de forma atómica
+
+#### Scenario: Desregistro de un proyecto
+- **DADO** un proyecto registrado con ID `ludeka`
+- **CUANDO** se ejecuta `Unregister("ludeka")`
+- **ENTONCES** elimina la entrada de `workspaces.json`
+- **Y** no elimina ni modifica ningún archivo físico del disco del proyecto
+
+#### Scenario: Mutaciones concurrentes de dos procesos no se pierden
+- **DADO** dos gestores del hub sobre el mismo `workspaces.json`, como la CLI y el panel
+- **CUANDO** registran proyectos y cambian sus preferencias a la vez
+- **ENTONCES** el registro final contiene todas las altas y todos los cambios
+
+#### Scenario: Un registro de una versión mayor más nueva no se sobrescribe
+- **DADO** un `workspaces.json` con `"version": "2.0"`
+- **CUANDO** se carga o se intenta cualquier mutación
+- **ENTONCES** falla con un mensaje que pide actualizar Axiom
+- **Y** el fichero queda byte a byte igual
+
+#### Scenario: El registro es privado
+- **DADO** un sistema POSIX
+- **CUANDO** se escribe `workspaces.json`
+- **ENTONCES** el fichero queda con permisos `0600`
+```
 
 ## Criterios de aceptación
 
@@ -54,6 +111,8 @@ Que `~/.axiom/workspaces.json` no pierda cambios cuando la CLI y el panel lo esc
 
 - T2: `go test ./internal/hub/` (paquete tocado) en verde, con `TestFutureMajorSchemaVersionFailsClosedWithoutOverwriting`, `TestNewerMinorSchemaVersionStillLoads`, `TestSaveWritesAPrivateFileAndNoTemporaries` (comprueba `0600` fuera de Windows; en local solo se ejecuta en Windows, la CI lo ejecuta en Linux) y la prueba concurrente con lectores. `go test ./internal/branch/engine/ -run 'Hub|Mode'` y `go test ./internal/cli/ -run 'BranchMode|AskMode|Ask'` en verde. `go vet` de `hub`, `cli`, `engine`, `dashboard` y `cmd/axiom`, y `GOOS=linux go vet` de `hub`, `cli` y `engine`, sin avisos.
 
+- T3: `axiom archive integrate --odd hub-bloqueo-entre-procesos` compuso `multi-project-hub` (RF-HUB-01, tres escenarios nuevos) y actualizó `openspec/INDEX.md`.
+
 ## Siguiente paso
 
-T3.
+PR y entrega.
