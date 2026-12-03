@@ -24,7 +24,7 @@ Al activar CodeQL con la configuración por defecto aparecieron 183 alertas sin 
 ## Tareas
 
 - [x] T1 — Escapar el mensaje del hook de Antigravity con `pathquote.ShellWord` y probar que un apóstrofo no rompe la orden. Ruta: inline (unidad < 100 líneas).
-- [ ] T2 — Workflows: `cache: false` en `setup-go` de `promote-stable-rc.yml` y `windows-artifact.yml`, `permissions` mínimo en `pr-check.yml`, con aserciones en `internal/update`. Ruta: inline.
+- [x] T2 — Workflows: `cache: false` en `setup-go` de `promote-stable-rc.yml` y `windows-artifact.yml`, `permissions` mínimo en `pr-check.yml`, con aserciones en `internal/update`. Ruta: inline.
 - [ ] T3 — Panel: corregir los manejadores que el triaje marque como reales, si hay alguno. Ruta: inline; el mapa lo hizo un explorador de solo lectura (presupuesto de evidencia superado: 169 alertas en 60 ficheros).
 - [ ] T4 — Tabla de triaje por grupo en la descripción de la PR.
 
