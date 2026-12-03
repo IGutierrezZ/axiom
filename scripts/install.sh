@@ -22,7 +22,7 @@ BINARY_NAME="axiom"
 # rotation). They must match the MINISIGN_PUBLIC_KEYS repository variable that
 # the release embeds in the binary, and $RELEASE_MINISIGN_PUBLIC_KEYS in
 # scripts/install.ps1.
-RELEASE_MINISIGN_PUBLIC_KEYS="RWSZwJjaoob/ilJVE/euPsmItnPaiMrIfBxvae8EHOikMovt4Gw8J67C"
+RELEASE_MINISIGN_PUBLIC_KEYS="RWRN6hEVI0IMOScISOw3RQOo0FdFhdoh+rSZVQ2rghaz9f6jM/DkEgmQ"
 
 # ============================================================================
 # Color support
