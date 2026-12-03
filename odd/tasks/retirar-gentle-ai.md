@@ -44,7 +44,7 @@ Fuera de alcance:
 ## Restricciones
 
 - Cortex XDR borra ejecutables Go sueltos: nada de `go build -o`, `go run` ni `go install`, y tampoco `go test ./...` local. Se usa `go test` por paquete sin `AXIOM_TEST_BUILD_BINARIES`. Los paquetes con arneses de binario (`internal/app`, `internal/dashboard`, `internal/opencode`, `internal/update`) se verifican en CI cuando local no basta.
-- Un commit por tarea, conventional commits sin atribución de IA. Identidad: `git -c user.name="Iñigo Gutiérrez Zufia" -c user.email="igutierrezz@hiberus.com"`.
+- Un commit por tarea, conventional commits sin atribución de IA. Identidad: la del autor, fijada con `git -c user.name=<nombre> -c user.email=<correo>`.
 - Push, PR y merge los decide el usuario.
 
 ## TDD

@@ -391,7 +391,7 @@ func TestKickoffSealRejectsActorFlags(t *testing.T) {
 
 func TestGateAndSealShareIdentity(t *testing.T) {
 	root, changeRoot := actorWorkspace(t)
-	stubActorIdentity(t, gitidentity.New("Íñigo Gutiérrez", "inigo@example.com"))
+	stubActorIdentity(t, gitidentity.New("Zoë Núñez", "zoe@example.com"))
 	captureActorIdentityWarnings(t)
 
 	if err := sealActorChange(t, root, sealContinuousArgs...); err != nil {
@@ -400,7 +400,7 @@ func TestGateAndSealShareIdentity(t *testing.T) {
 	if _, err := recordActorGate(t, root); err != nil {
 		t.Fatal(err)
 	}
-	if sealer, actor := sealedBy(t, changeRoot), ledgerActor(t, changeRoot); sealer != actor || sealer != "Íñigo Gutiérrez <inigo@example.com>" {
+	if sealer, actor := sealedBy(t, changeRoot), ledgerActor(t, changeRoot); sealer != actor || sealer != "Zoë Núñez <zoe@example.com>" {
 		t.Errorf("sealed_by %q y actor %q deben ser idénticos", sealer, actor)
 	}
 }

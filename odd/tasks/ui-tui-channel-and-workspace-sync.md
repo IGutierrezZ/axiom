@@ -61,14 +61,14 @@
 - [x] **T5 · Pruebas Unitarias y Verificación**
   - Añadidas pruebas en `service_sequence_test.go`: `TestRunUpgradeSequence_PropagatesChannel` y `TestEcosystemEndpointsAcceptOptionalPayloads`.
   - Verificada la suite de `internal/dashboard` (`ok 2.274s`), `cmd/axiom` (`ok 1.214s`), `internal/tui` (`ok 0.183s`) e `internal/app` (`ok 132.880s`).
-  - Verificado in situ con `scripts/post-archive-sync.ps1 -SkipPull`: binario compilado e instalado en `PATH`, `axiom sync --scope=workspace` ejecutado y `C:\Users\lujam\.config\opencode\opencode.jsonc` intacto.
+  - Verificado in situ con `scripts/post-archive-sync.ps1 -SkipPull`: binario compilado e instalado en `PATH`, `axiom sync --scope=workspace` ejecutado y `C:\Users\<usuario>\.config\opencode\opencode.jsonc` intacto.
 
 ---
 
 ## 6. Verificación Ejecutable
 
 1. **Aislamiento de la configuración global de usuario (Ludeka / Gentle-AI):**
-   - Comando: `Get-Content "C:\Users\lujam\.config\opencode\opencode.jsonc" | Select-String -Pattern "default_agent"`
+   - Comando: `Get-Content "C:\Users\<usuario>\.config\opencode\opencode.jsonc" | Select-String -Pattern "default_agent"`
    - Resultado: `"default_agent": "gentle-orchestrator"` (intacto, sin cambios).
 
 2. **Pruebas Automatizadas:**

@@ -25,7 +25,7 @@ func requireDriveLetterPath(t *testing.T, path string) {
 // %USERPROFILE% and a hook's --cwd name one directory with different strings. A
 // lexical comparison missed all of these, hasProjectMarker(home) was true
 // because ~/.claude/skills exists, and Regenerate then created ~/.atl.
-// %TEMP% is typically `C:\Users\IGUTIE~1\...`, so the short form is the one a
+// %TEMP% is typically `C:\Users\USUARI~1\...`, so the short form is the one a
 // real session produces.
 func TestHomeDirectoryIsRefusedByIdentityWindowsSpellings(t *testing.T) {
 	home := newFakeHome(t)

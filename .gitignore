@@ -56,3 +56,7 @@ openspec/changes/*/context/
 openspec/changes/*/.context-tmp/
 openspec/changes/archive/*/context/
 odd/context/
+
+# Ficheros locales de cada máquina: configuración MCP con rutas absolutas y estado de pnpm
+mcp_config.json
+node_modules/

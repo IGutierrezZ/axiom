@@ -187,7 +187,7 @@ La identidad DEBE formatearse como `Nombre <email>`. Antes de formatear, cada pa
 - **Y** el resultado completo tiene como máximo 256 caracteres
 
 #### Scenario: Caracteres especiales y no ASCII hacen round-trip por YAML
-- **DADO** `user.name = "Íñigo: Gutiérrez # Zufia"` y `user.email = "inigo@example.com"`
+- **DADO** `user.name = "Zoë: Núñez # Peña"` y `user.email = "zoe@example.com"`
 - **CUANDO** se registra una compuerta y se vuelve a leer `gates.yaml`, y se sella y se vuelve a leer `kickoff.yaml`
 - **ENTONCES** el `actor` y el `sealed_by` leídos son idénticos a la identidad formateada, sin pérdida ni truncado
 

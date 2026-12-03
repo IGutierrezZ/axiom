@@ -160,7 +160,7 @@ func TestCharacterization_EditAuthorityMissingBlocksApplyAndArchive(t *testing.T
 	// Production resolves the named edit path through filepath.EvalSymlinks
 	// (edit_authority.go), so the reason carries its canonical spelling. That
 	// differs from t.TempDir() wherever the temp directory is reached through a
-	// symlink or a Windows 8.3 short name (C:/Users/IGUTIE~1/...), hence the
+	// symlink or a Windows 8.3 short name (C:/Users/USUARI~1/...), hence the
 	// expectation canonicalizes outside the same way. root is echoed verbatim.
 	canonicalOutside, err := filepath.EvalSymlinks(outside)
 	if err != nil {

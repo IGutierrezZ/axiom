@@ -111,7 +111,7 @@ Que Axiom **deje de enviar datos al upstream Gentle AI y de dirigir acciones con
    - `internal/opencode` `TestRunCatalogCommandCancelsOverflowingChild`, por tiempos;
    - `internal/components/filemerge` `TestWriteFileAtomicFollowsDirectoryJunction`;
    - `internal/pathidentity` `TestSameDirectoryAcceptsTwoSpellingsOfOneDirectory` y tres `TestContainsAccepts*`, porque la cuenta no tiene el privilegio para crear symlinks (comprobado en la base el 2026-10-04).
-9. **Identidad git del usuario:** `~/.gitconfig` tiene `user.name = igutierrezz@hiberus.com` y `user.email = Inigo.GUTIERREZZUFIA@berger-levrault.com`. Ya se le ha avisado y no se cambia.
+9. **Identidad git del usuario:** `~/.gitconfig` tiene un correo en `user.name` y otro correo corporativo distinto en `user.email`. Ya se le ha avisado y no se cambia.
 
 ---
 
@@ -167,8 +167,8 @@ Que Axiom **deje de enviar datos al upstream Gentle AI y de dirigir acciones con
 ### [x] T3 · PATH: quitar las entradas muertas y añadir una salvaguarda preventiva: **PR #79**, fusionado como `a7350417`
 
 - **Entradas muertas en el PATH de usuario** (`HKCU\Environment` `Path`):
-  - `C:\Users\igutierrezz\AppData\Local\Temp\codegraph-install-test-kvp10\current\bin`
-  - `C:\Users\igutierrezz\AppData\Local\Temp\codegraph-install-test-kvp25\current\bin`
+  - `C:\Users\<usuario>\AppData\Local\Temp\codegraph-install-test-kvp10\current\bin`
+  - `C:\Users\<usuario>\AppData\Local\Temp\codegraph-install-test-kvp25\current\bin`
 
   Ningún código de Axiom crea `codegraph-install-test-*`. Probablemente vienen del instalador externo de CodeGraph (`%LOCALAPPDATA%\codegraph`), ejecutado con una raíz temporal. Los directorios ya no existen.
 - **Escritor de PATH de Axiom:**
@@ -182,7 +182,7 @@ Que Axiom **deje de enviar datos al upstream Gentle AI y de dirigir acciones con
   2. Quitar exactamente esas dos entradas con PowerShell, `[Environment]::SetEnvironmentVariable('Path', <valor sin ellas>, 'User')`, manteniendo el orden del resto.
   3. Releer y comparar.
 
-  No se toca nada más del PATH. Ojo: la entrada `C:\Users\igutierrezz\AppData\Local\gentle-ai\bin` **se queda**, porque decidirlo corresponde a T7 y al usuario.
+  No se toca nada más del PATH. Ojo: la entrada `C:\Users\<usuario>\AppData\Local\gentle-ai\bin` **se queda**, porque decidirlo corresponde a T7 y al usuario.
 - **Tamaño:** S.
 - **Hecho (2026-10-04, sesión de relevo):**
   - **Limpieza local hecha**, confirmada de nuevo por el usuario en esta sesión: el valor era `REG_SZ` sin variables `%…%`. Copia literal en `~/.axiom/path-user-backup-2026-10-04.txt`; quitadas solo las dos entradas (26 → 24), sigue siendo `REG_SZ`, la relectura coincide y el orden se conserva. Se observa `.dotnet\tools` duplicado (posiciones 13 y 21); no se toca.
@@ -196,7 +196,7 @@ Que Axiom **deje de enviar datos al upstream Gentle AI y de dirigir acciones con
 
 - **Causa:**
   - `internal/skillregistry/guard.go:36-53` compara `cwd == filepath.Dir(cwd)` (raíz del sistema de ficheros) y `cwd == home` tras `cleanPathArg` (`registry.go:174`), que solo normaliza separadores. El home sale de `%USERPROFILE%`.
-  - En Windows, `c:\Users\…` frente a `C:\…`, `C:\Users\IGUTIE~1` (así aparece `%TEMP%`) o un prefijo `\\?\` hacen que la comparación falle.
+  - En Windows, `c:\Users\…` frente a `C:\…`, `C:\Users\USUARI~1` (así aparece `%TEMP%`) o un prefijo `\\?\` hacen que la comparación falle.
   - Además, `hasProjectMarker(home)` es verdadero por `~/.claude/skills`, así que `Regenerate` crea `~/.atl` (`registry.go:236`), escribe el registro, lo refleja en Engram y toca `~/AGENTS.md` si existe.
   - Los llamadores son `internal/app/skill_index.go:232` e `internal/cli/sync.go:1805`.
 - **Arreglo:**

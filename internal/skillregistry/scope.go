@@ -19,7 +19,7 @@ import (
 // The lexical check is exact and case-sensitive, and it is the whole rule on
 // every OS but Windows. On Windows two spellings of one directory are common:
 // a drive letter or directory in another case (`c:` against `C:`) and 8.3 short
-// names (`IGUTIE~1` against `igutierrezz`, which is also how %TEMP% is spelled).
+// names (`USUARI~1` against `usuariolargo`, which is also how %TEMP% is spelled).
 // There the lexical miss falls through to windowsProjectRelativePath. Nothing
 // here returns an error: a miss that cannot be resolved is simply "not inside",
 // which is what the lexical check alone would have said.

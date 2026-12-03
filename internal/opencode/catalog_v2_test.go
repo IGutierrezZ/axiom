@@ -296,14 +296,14 @@ func TestFileCatalogCommandReportsMissingBinary(t *testing.T) {
 }
 
 func TestCatalogCommandV2EncodesNonASCIIDirectoryLikeUpstream(t *testing.T) {
-	dir := `C:\Users\IñigoGutiérrez Zufia\proyecto`
+	dir := `C:\Users\ZoëNúñez Peña\proyecto`
 	got := catalogCommand(RuntimeV2, dir)
 	want := "/api/model?location%5Bdirectory%5D=" + url.QueryEscape(dir)
 	if len(got.Args) != 3 || got.Args[2] != want {
 		t.Fatalf("args = %q, want the url.QueryEscape encoding %q", got.Args, want)
 	}
 	// Codificación literal: ñ y é en UTF-8 porcentual, espacio como + y \ como %5C.
-	if literal := "/api/model?location%5Bdirectory%5D=C%3A%5CUsers%5CI%C3%B1igoGuti%C3%A9rrez+Zufia%5Cproyecto"; got.Args[2] != literal {
+	if literal := "/api/model?location%5Bdirectory%5D=C%3A%5CUsers%5CZo%C3%ABN%C3%BA%C3%B1ez+Pe%C3%B1a%5Cproyecto"; got.Args[2] != literal {
 		t.Fatalf("arg = %q, want %q", got.Args[2], literal)
 	}
 	if got.Dir != dir {
