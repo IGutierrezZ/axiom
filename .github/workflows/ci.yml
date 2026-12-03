@@ -25,6 +25,12 @@ on:
         type: boolean
         default: false
 
+# El token de cada job solo lee el contenido del repositorio, también en la
+# ejecución nocturna y en la manual, que no vienen de un fork. Un job que
+# necesite más lo declara en su propio bloque `permissions` (como `changes`).
+permissions:
+  contents: read
+
 # Una ejecución nueva deja obsoleta a la anterior del mismo disparador sobre la
 # misma referencia, así que se cancela en lugar de encolarse detrás. El nombre
 # del evento forma parte de la clave para que un PR no cancele la ejecución
