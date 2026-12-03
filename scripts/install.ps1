@@ -62,7 +62,7 @@ $AUTOSTART_TASK_NAME = "Axiom"
 # Release signing keys (minisign public keys, comma-separated during a
 # rotation). They must match the MINISIGN_PUBLIC_KEYS repository variable that
 # the release embeds in every binary; docs/release-signing.md explains rotation.
-$RELEASE_MINISIGN_PUBLIC_KEYS = "RWSZwJjaoob/ilJVE/euPsmItnPaiMrIfBxvae8EHOikMovt4Gw8J67C"
+$RELEASE_MINISIGN_PUBLIC_KEYS = "RWRN6hEVI0IMOScISOw3RQOo0FdFhdoh+rSZVQ2rghaz9f6jM/DkEgmQ"
 $DEFAULT_INSTALL_DIR = Join-Path $env:LOCALAPPDATA "Programs\Axiom\bin"
 
 function Write-Info    { param([string]$Message) Write-Host "[info]    $Message" -ForegroundColor Blue }
