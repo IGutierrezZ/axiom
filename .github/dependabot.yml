@@ -1,0 +1,32 @@
+# Actualizaciones de versión de Dependabot para lo que renovate.json no cubre:
+# los módulos de Go (go.mod) y las acciones de los workflows, que van fijadas a
+# un SHA con su versión en un comentario. Cada ecosistema abre como mucho una PR
+# agrupada por semana. Las alertas y las PR de seguridad se activan aparte, en
+# Settings → Advanced Security.
+#
+# pr-check.yml bloquea las PR cuyo autor no es el propietario, así que una PR de
+# Dependabot solo se puede fusionar después de revisarla y ponerle la etiqueta
+# `safe:external`.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      go-modules:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      github-actions:
+        patterns: ["*"]

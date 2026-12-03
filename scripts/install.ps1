@@ -8,10 +8,11 @@
     latest release, checks its SHA-256 against checksums.txt and installs
     axiom.exe in a per-user folder that it adds to the user PATH. No Go is
     needed. The binary is not Authenticode-signed: its integrity comes from
-    checksums.txt, which each release signs with minisign. When minisign.exe is
-    on PATH the script verifies that signature with the release keys pinned
-    below; without it, it installs on the checksum alone and says so. Later
-    upgrades (axiom upgrade) always verify the signature from the binary.
+    checksums.txt, which each release signs with minisign. The script requires
+    minisign.exe on PATH (winget install jedisct1.minisign) and verifies that
+    signature with the release keys pinned below; without it, it stops before
+    downloading anything. Later upgrades (axiom upgrade) verify the signature
+    from the binary.
 
     The beta channel (also "nightly") builds main with go install and needs Go
     1.27.4 or newer. It also runs piped (irm <raw script URL> | iex), the
@@ -196,16 +197,22 @@ function Get-ExpectedChecksum {
     return $found[0].ToLowerInvariant()
 }
 
-# Verifies the minisign signature of checksums.txt when minisign.exe is
-# available. Returns $true when verified and $false when minisign is missing;
-# any failed verification stops the install.
+# The signature of checksums.txt is what authenticates the release: the
+# checksum alone comes from the same place as the zip. Like install.sh, the
+# install stops before downloading anything when minisign is missing.
+function Assert-Minisign {
+    if (-not (Get-Command "minisign" -ErrorAction SilentlyContinue)) {
+        Stop-WithError "minisign is required to verify the release signature and was not found. Install it (winget install jedisct1.minisign), open a new terminal so PATH is refreshed, and run this installer again. Nothing was installed."
+    }
+}
+
+# Verifies the minisign signature of checksums.txt. Returns $true when it
+# verifies; a missing minisign or any failed verification stops the install.
 function Test-ChecksumsSignature {
     param([string]$ChecksumsPath, [string]$SignaturePath, [string]$Tag)
 
-    $minisign = Get-Command "minisign" -ErrorAction SilentlyContinue
-    if (-not $minisign) {
-        return $false
-    }
+    Assert-Minisign
+    $minisign = Get-Command "minisign"
     $expectedComment = "repo=$GITHUB_OWNER/$GITHUB_REPO;tag=$Tag"
     foreach ($key in $RELEASE_MINISIGN_PUBLIC_KEYS.Split(',')) {
         # Windows PowerShell 5.1 turns a native command's stderr into a
@@ -256,6 +263,7 @@ function Install-ViaBinary {
     param([string]$Arch, [string]$InstallDir)
 
     Write-Step "Installing the published Windows binary"
+    Assert-Minisign
     # Windows PowerShell 5.1 may default to TLS 1.0; GitHub requires 1.2.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = "SilentlyContinue"
@@ -282,13 +290,6 @@ function Install-ViaBinary {
 
         if (Test-ChecksumsSignature -ChecksumsPath $checksumsPath -SignaturePath $signaturePath -Tag $tag) {
             Write-Success "Signature of checksums.txt verified with minisign"
-        } else {
-            Write-Host ""
-            Write-Warn "minisign.exe was not found: the signature of checksums.txt was NOT verified."
-            Write-Warn "The binary is checked only against the SHA-256 in checksums.txt, downloaded over HTTPS from GitHub."
-            Write-Warn "To verify the signature, install minisign (winget install jedisct1.minisign) and run this installer again."
-            Write-Warn "Later upgrades (axiom upgrade) always verify the signature."
-            Write-Host ""
         }
 
         $expected = Get-ExpectedChecksum -ChecksumsPath $checksumsPath -AssetName $assetName

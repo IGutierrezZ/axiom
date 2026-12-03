@@ -13,8 +13,7 @@ import (
 )
 
 // The binary install of install.ps1 (F1-10) checks the zip against
-// checksums.txt and, when minisign.exe is available, the signature of that
-// manifest. These tests run the real functions in powershell.exe with a fake
+// checksums.txt and the signature of that manifest, which needs minisign.exe. These tests run the real functions in powershell.exe with a fake
 // minisign written as a .cmd script, so nothing is compiled.
 func TestInstallPs1BinaryVerificationFunctions(t *testing.T) {
 	if runtime.GOOS != "windows" {
@@ -97,10 +96,12 @@ Write-Output ("RESULT:leftovers={0}" -f @(Get-ChildItem -LiteralPath (Join-Path 
 	}
 
 	expectations := map[string]func(string) bool{
-		"exact":        func(v string) bool { return v == digest },
-		"missing":      func(v string) bool { return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "0 entries") },
-		"duplicate":    func(v string) bool { return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "2 entries") },
-		"nominisign":   func(v string) bool { return v == "False" },
+		"exact":     func(v string) bool { return v == digest },
+		"missing":   func(v string) bool { return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "0 entries") },
+		"duplicate": func(v string) bool { return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "2 entries") },
+		"nominisign": func(v string) bool {
+			return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "minisign is required")
+		},
 		"verified":     func(v string) bool { return v == "True" },
 		"othertag":     func(v string) bool { return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "another release") },
 		"badsignature": func(v string) bool { return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "does not verify") },
@@ -134,8 +135,8 @@ func TestInstallScriptsPinTheSameReleaseKeys(t *testing.T) {
 	}
 }
 
-// The binary install and its warning without minisign are part of the
-// documented contract (F1-10); the updater never runs a remote script.
+// The binary install, which stops before downloading when minisign is missing,
+// is part of the documented contract (F1-10); the updater never runs a remote script.
 func TestWindowsInstallScriptInstallsTheVerifiedReleaseZip(t *testing.T) {
 	installer := readRepositoryFile(t, "scripts", "install.ps1")
 	for _, required := range []string{
@@ -143,7 +144,9 @@ func TestWindowsInstallScriptInstallsTheVerifiedReleaseZip(t *testing.T) {
 		`"{0}_{1}_windows_{2}.zip"`,
 		"checksums.txt.minisig",
 		"Get-FileHash -LiteralPath $zipPath -Algorithm SHA256",
-		"minisign.exe was not found: the signature of checksums.txt was NOT verified.",
+		"function Assert-Minisign",
+		"minisign is required to verify the release signature",
+		"winget install jedisct1.minisign",
 		`"repo=$GITHUB_OWNER/$GITHUB_REPO;tag=$Tag"`,
 		`Join-Path $env:LOCALAPPDATA "Programs\Axiom\bin"`,
 		"Confirm-UserPath -Dir $InstallDir",

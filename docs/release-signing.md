@@ -133,11 +133,11 @@ analyze and allow (for example in an EDR such as Cortex) before it is rolled out
   migrates to the published binary, in its own directory, on its next stable
   upgrade. The beta channel still builds `main` with `go install`.
 - **First install.** `scripts/install.ps1` downloads the zip and checks its
-  SHA-256 against `checksums.txt`. When `minisign.exe` is on `PATH` it also
-  verifies the signature with the keys pinned in the script
+  SHA-256 against `checksums.txt`, and verifies the signature of that manifest
+  with `minisign.exe` and the keys pinned in the script
   (`$RELEASE_MINISIGN_PUBLIC_KEYS`, which must follow every key rotation of
-  `MINISIGN_PUBLIC_KEYS`). Without minisign it installs on the checksum alone and
-  prints a visible warning, because PowerShell cannot verify minisign natively.
+  `MINISIGN_PUBLIC_KEYS`). PowerShell cannot verify minisign natively, so, like
+  `install.sh`, it stops before downloading anything when minisign is missing.
 - **Scoop** is not published.
 
 `scripts/verify-release-distribution-policy.sh` requires exactly the six targets
