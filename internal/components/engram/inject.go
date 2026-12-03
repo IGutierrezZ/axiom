@@ -17,6 +17,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/components/mcp"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
 )
 
 type InjectionResult struct {
@@ -233,17 +234,24 @@ func antigravityEngramHooksJSON(capture bool) []byte {
 			"PreInvocation": []any{
 				map[string]any{
 					"type": "command",
-					"command": "printf '%s\\n' '" + mustJSONString(map[string]any{
+					"command": antigravityPrintCommand(mustJSONString(map[string]any{
 						"injectSteps": []any{
 							map[string]any{"ephemeralMessage": message},
 						},
-					}) + "'",
+					})),
 				},
 			},
 		},
 	}
 	b, _ := json.MarshalIndent(cfg, "", "  ")
 	return append(b, '\n')
+}
+
+// antigravityPrintCommand es la orden de shell que imprime el payload tal cual. El payload va
+// escapado como palabra POSIX: un apóstrofo en el mensaje no puede cerrar las comillas ni
+// inyectar otra orden, aunque hoy el mensaje sea una constante sin apóstrofos.
+func antigravityPrintCommand(payload string) string {
+	return "printf '%s\\n' " + pathquote.ShellWord(payload)
 }
 
 func mustJSONString(v any) string {
