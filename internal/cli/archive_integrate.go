@@ -32,7 +32,7 @@ import (
 // El orden de rechazos es configuración (incluidos `baseline:` residual e ISO), rama, documento, secciones, impacto,
 // identificadores, composición y contexto técnico; la primera escritura ocurre tras la
 // última comprobación. Con `--check` (RF-OLS-10) recorre exactamente la misma secuencia
-// salvo la guarda de rama y la escritura: no escribe nada, ni el índice.
+// salvo la guarda de rama y la escritura: no escribe nada.
 func RunArchiveIntegrate(args []string, stdout io.Writer) error {
 	if hasGovernanceHelpFlag(args) {
 		return renderArchiveIntegrateHelp(stdout)
@@ -123,7 +123,7 @@ func renderArchiveIntegrateHelp(stdout io.Writer) error {
 		"  Un documento con `Tipo: bug` declara su impacto: una `## Spec viva` con delta, o una sección `## Impacto en la spec` con la línea exacta `Sin impacto en la spec` y una línea `Motivo: <una línea>`.",
 		"  Con `technical_context` en axiom.yaml, rechaza que la rama modifique rutas de referencia (modo reference) o no se pueda determinar su base, e informa de las rutas mantenidas que tocó.",
 		"  Un ADDED puede llevar un identificador provisional `(" + reqid.ProvisionalText("<serie>", "<ordinal>") + ")` en lugar del número: la orden asigna el siguiente número libre de la serie y reescribe el propio documento ODD (la valla `openspec` de `## Spec viva` y sus líneas `Cubre:`) en el mismo conjunto atómico, y deja el mapa en la sección `## Identificadores asignados` y en el informe.",
-		"  Escribe solo openspec/specs/, si ya existe openspec/INDEX.md y el documento ODD cuando asigna provisionales (sin provisionales no lo modifica); no crea artefactos SDD. Sale con código distinto de cero ante cualquier rechazo, sin escribir nada.",
+		"  Escribe solo openspec/specs/ y el documento ODD cuando asigna provisionales (sin provisionales no lo modifica); no crea artefactos SDD. Sale con código distinto de cero ante cualquier rechazo, sin escribir nada.",
 		"  Solo en la rama de la feature (guarda de rama del carril ODD). En multirepo opera sobre el repositorio de specs.",
 		"  --odd <feature>  Nombre de la feature: el documento es odd/tasks/<feature>.md (obligatorio).",
 		"  --path <ruta>    Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual). --cwd es un alias.",

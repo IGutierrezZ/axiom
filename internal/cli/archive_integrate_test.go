@@ -335,22 +335,37 @@ func TestArchiveIntegrateRefusesWithoutWriting(t *testing.T) {
 	}
 }
 
-func TestArchiveIntegrateRegeneratesTheIndexOnlyWhenItExists(t *testing.T) {
-	f := newODDFixture(t, true)
-	workspacetest.WriteFile(t, filepath.Join(f.ws.Home, "INDEX.md"), "# Índice viejo\n")
-	f.writeDoc(t, oddDoc("", oddSpecSection([2]string{"facturacion", oddAddedDelta})))
+// La integración no genera ningún índice: sin INDEX.md no lo crea y uno existente
+// conserva sus bytes y no figura entre los escritos.
+func TestArchiveIntegrateNeverCreatesOrTouchesTheIndex(t *testing.T) {
+	t.Run("sin índice no se crea", func(t *testing.T) {
+		f := newODDFixture(t, true)
+		f.writeDoc(t, oddDoc("", oddSpecSection([2]string{"facturacion", oddAddedDelta})))
+		if _, err := f.run(t, "--json"); err != nil {
+			t.Fatalf("RunArchiveIntegrate: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(f.ws.Home, "INDEX.md")); !os.IsNotExist(err) {
+			t.Errorf("no debe crearse openspec/INDEX.md (err=%v)", err)
+		}
+	})
+	t.Run("un índice existente queda intacto", func(t *testing.T) {
+		f := newODDFixture(t, true)
+		workspacetest.WriteFile(t, filepath.Join(f.ws.Home, "INDEX.md"), "# Índice viejo\n")
+		f.writeDoc(t, oddDoc("", oddSpecSection([2]string{"facturacion", oddAddedDelta})))
 
-	out, err := f.run(t, "--json")
-	if err != nil {
-		t.Fatalf("RunArchiveIntegrate: %v", err)
-	}
-	if index := readODDFile(t, filepath.Join(f.ws.Home, "INDEX.md")); strings.Contains(index, "Índice viejo") || !strings.Contains(index, "facturacion") {
-		t.Errorf("el índice debe regenerarse:\n%s", index)
-	}
-	report := decodeODDReport(t, out)
-	if last := report.Written[len(report.Written)-1]; last != "openspec/INDEX.md" {
-		t.Errorf("written = %v", report.Written)
-	}
+		out, err := f.run(t, "--json")
+		if err != nil {
+			t.Fatalf("RunArchiveIntegrate: %v", err)
+		}
+		if index := readODDFile(t, filepath.Join(f.ws.Home, "INDEX.md")); index != "# Índice viejo\n" {
+			t.Errorf("INDEX.md debe conservar sus bytes: %q", index)
+		}
+		for _, written := range decodeODDReport(t, out).Written {
+			if strings.HasSuffix(written, "INDEX.md") {
+				t.Errorf("written = %v: INDEX.md no se escribe", written)
+			}
+		}
+	})
 }
 
 func TestArchiveIntegrateGuardRefusesOutsideTheFeatureBranch(t *testing.T) {

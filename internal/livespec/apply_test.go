@@ -204,7 +204,9 @@ func TestApplyAllOrNothingWithAnInjectedTemporaryWriteFailure(t *testing.T) {
 	}
 }
 
-func TestApplyRegeneratesTheIndexOnlyWhenItAlreadyExists(t *testing.T) {
+// TestApplyNeverCreatesOrTouchesTheIndex: la integración no genera ningún índice; un
+// openspec/INDEX.md que ya exista conserva sus bytes y no figura como escrito.
+func TestApplyNeverCreatesOrTouchesTheIndex(t *testing.T) {
 	t.Run("sin índice no se crea", func(t *testing.T) {
 		loc := applyProject(t, map[string]string{"specs/facturacion/spec.md": facturacionSpec})
 		_, written, err := planAndApply(t, loc, twoCapabilityDoc(t))
@@ -218,7 +220,7 @@ func TestApplyRegeneratesTheIndexOnlyWhenItAlreadyExists(t *testing.T) {
 			t.Errorf("written = %v", written)
 		}
 	})
-	t.Run("con índice se regenera", func(t *testing.T) {
+	t.Run("un índice existente queda intacto", func(t *testing.T) {
 		loc := applyProject(t, map[string]string{
 			"specs/facturacion/spec.md": facturacionSpec,
 			"INDEX.md":                  "# Índice viejo\n",
@@ -227,49 +229,13 @@ func TestApplyRegeneratesTheIndexOnlyWhenItAlreadyExists(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		index := readFile(t, filepath.Join(loc.PlanningHome, "INDEX.md"))
-		if strings.Contains(index, "Índice viejo") || !strings.Contains(index, "pagos") {
-			t.Errorf("el índice debe regenerarse con la capacidad nueva:\n%s", index)
+		if got := readFile(t, filepath.Join(loc.PlanningHome, "INDEX.md")); got != "# Índice viejo\n" {
+			t.Errorf("INDEX.md debe conservar sus bytes: %q", got)
 		}
-		if last := written[len(written)-1]; last != filepath.Join(loc.PlanningHome, "INDEX.md") {
-			t.Errorf("written = %v: el índice figura como escrito", written)
-		}
-	})
-	t.Run("una integración sin cambios no toca el índice", func(t *testing.T) {
-		loc := applyProject(t, map[string]string{"specs/facturacion/spec.md": facturacionSpec})
-		doc := twoCapabilityDoc(t)
-		if _, _, err := planAndApply(t, loc, doc); err != nil {
-			t.Fatal(err)
-		}
-		writeTree(t, loc.PlanningHome, map[string]string{"INDEX.md": "# Índice\n"})
-		_, written, err := planAndApply(t, loc, doc)
-		if err != nil || len(written) != 0 {
-			t.Fatalf("written=%v err=%v", written, err)
-		}
-		if got := readFile(t, filepath.Join(loc.PlanningHome, "INDEX.md")); got != "# Índice\n" {
-			t.Errorf("el índice no debe regenerarse si no se escribió ninguna especificación: %q", got)
+		if len(written) != 2 {
+			t.Errorf("written = %v: solo las dos especificaciones", written)
 		}
 	})
-}
-
-func TestApplyRestoresTheSpecsAndTheIndexWhenTheIndexRegenerationFails(t *testing.T) {
-	loc := applyProject(t, map[string]string{
-		"specs/facturacion/spec.md": facturacionSpec,
-		"INDEX.md":                  "# Índice viejo\n",
-	})
-	before := snapshotTree(t, loc.PlanningHome)
-
-	restore := syncIndex
-	syncIndex = func(workspace.Location) error { return errors.New("índice ilegible simulado") }
-	t.Cleanup(func() { syncIndex = restore })
-
-	_, _, err := planAndApply(t, loc, twoCapabilityDoc(t))
-	if err == nil || !strings.Contains(err.Error(), "índice ilegible simulado") {
-		t.Fatalf("error = %v", err)
-	}
-	if !sameTree(before, snapshotTree(t, loc.PlanningHome)) {
-		t.Error("un fallo del índice debe deshacer también las especificaciones")
-	}
 }
 
 func TestApplyWithNothingToIntegrateDoesNotTouchTheDisk(t *testing.T) {
@@ -418,24 +384,5 @@ func TestOrphanTemporaryOfAKilledProcessIsReplacedAndConsumedByTheNextRealRun(t 
 func TestWriteSetTemporaryNameIsDeterministicPerDestination(t *testing.T) {
 	if got := tempNameOf(filepath.Join("x", "tasks.md")); got != filepath.Join("x", ".tasks.md.axiom-tmp") {
 		t.Errorf("tempNameOf = %q", got)
-	}
-}
-
-func TestWriteSetExtraStepFailureRestoresEverything(t *testing.T) {
-	root, files, before := writeSetFixture(t)
-	boom := errors.New("fallo del paso extra")
-	undone := false
-	extra := func() ([]string, func() []string, error) {
-		return nil, func() []string { undone = true; return nil }, boom
-	}
-	if _, err := writeSet(files, writeOptions{Retry: "axiom prueba", Extra: extra}); !errors.Is(err, boom) {
-		t.Fatalf("error = %v", err)
-	}
-	if !undone {
-		t.Error("el paso extra no pudo deshacerse")
-	}
-	noTemporaries(t, root)
-	if after := snapshotTree(t, root); !sameTree(before, after) {
-		t.Fatalf("el árbol cambió:\nantes %v\ndespués %v", before, after)
 	}
 }

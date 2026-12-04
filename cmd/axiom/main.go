@@ -129,7 +129,6 @@ COMANDOS DE GOBERNANZA Y WORKSPACE:
   skill check          Valida las skills de proyecto y usuario e informa de colisiones y registro desactualizado (--json, --path)
   skill reject         Descarta y purga una propuesta del buzón transitorio
 ` + skillCollisionNote + `
-  archive sync         Sincroniza y regenera el catálogo maestro openspec/INDEX.md desde openspec/specs/
   archive list         Lista las especificaciones vivas consolidadas y sus versiones
   archive show         Muestra el contenido Markdown de una especificación viva por dominio
   archive coldstart    Sintetiza una especificación viva inicial a partir de un cambio archivado
@@ -1570,7 +1569,6 @@ func archiveHelpText() string {
 	return `Uso: axiom archive <subcomando> [argumentos]
 
 Subcomandos disponibles:
-  sync       Sincroniza y regenera el catálogo maestro openspec/INDEX.md desde openspec/specs/
   list       Lista las especificaciones vivas consolidadas y sus versiones
   show       Muestra el contenido Markdown de una especificación viva por dominio
   coldstart  Sintetiza una especificación viva inicial a partir de un cambio archivado
@@ -1587,11 +1585,12 @@ func runTrace(args []string, stdout, stderr io.Writer) int {
 }
 
 // runArchive despacha el grupo `axiom archive`. Los subcomandos históricos
-// (sync, list, show, coldstart) conservan su propia salida con os.Exit; `context`
-// devuelve su código de salida como el resto de adaptadores finos.
+// (list, show, coldstart) conservan su propia salida con os.Exit; `context`
+// devuelve su código de salida como el resto de adaptadores finos. `sync` está
+// retirado: solo regeneraba openspec/INDEX.md.
 func runArchive(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "Error: subcomando de 'archive' requerido. Opciones: sync, list, show, coldstart, integrate, adopt, context. Ejecuta 'axiom archive --help'.")
+		fmt.Fprintln(stdout, "Error: subcomando de 'archive' requerido. Opciones: list, show, coldstart, integrate, adopt, context. Ejecuta 'axiom archive --help'.")
 		return 1
 	}
 	subCmd := args[0]
@@ -1600,7 +1599,8 @@ func runArchive(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, archiveHelpText())
 		return 0
 	case "sync":
-		runArchiveSync(args[1:])
+		fmt.Fprintln(stderr, archiveSyncRetiredMessage)
+		return 1
 	case "list":
 		runArchiveList(args[1:])
 	case "show":
@@ -1614,36 +1614,15 @@ func runArchive(args []string, stdout, stderr io.Writer) int {
 	case "context":
 		return runSimpleCommand(cli.RunArchiveContext, args[1:], stdout, stderr)
 	default:
-		fmt.Fprintf(stdout, "Error: subcomando '%s' no reconocido para archive. Usa 'axiom archive [sync|list|show|coldstart|integrate|adopt|context]'.\n", subCmd)
+		fmt.Fprintf(stdout, "Error: subcomando '%s' no reconocido para archive. Usa 'axiom archive [list|show|coldstart|integrate|adopt|context]'.\n", subCmd)
 		return 1
 	}
 	return 0
 }
 
-func runArchiveSync(args []string) {
-	fs := flag.NewFlagSet("archive sync", flag.ExitOnError)
-	pathFlag := fs.String("path", ".", "Ruta a la carpeta raíz del workspace")
-	_ = fs.Parse(args)
-
-	baseDir, err := filepath.Abs(*pathFlag)
-	if err != nil {
-		fmt.Printf("Error resolviendo ruta: %v\n", err)
-		os.Exit(1)
-	}
-
-	svc := livingdoc.NewService(baseDir, nil, nil)
-	report, err := svc.Sync(context.Background())
-	if err != nil {
-		fmt.Printf("[ERROR] Fallo al sincronizar especificaciones vivas: %v\n", err)
-		os.Exit(1)
-	}
-
-	fmt.Printf("[OK] Sincronización de Especificaciones Vivas completada con éxito.\n")
-	fmt.Printf("  - Total de especificaciones consolidadas: %d\n", report.SpecsCount)
-	fmt.Printf("  - Total de requisitos activos: %d\n", report.RequirementsCount)
-	fmt.Printf("  - Total de escenarios BDD: %d\n", report.ScenariosCount)
-	fmt.Printf("  - Catálogo maestro regenerado: %s\n\n", report.IndexPath)
-}
+// archiveSyncRetiredMessage explica la retirada de `axiom archive sync`: Axiom ya no
+// genera openspec/INDEX.md y un fichero existente se conserva sin tocarlo.
+const archiveSyncRetiredMessage = "axiom archive sync está retirado: Axiom ya no genera openspec/INDEX.md (un INDEX.md existente se conserva y ya no se modifica; puedes borrarlo). Consulta el catálogo de la spec viva con `axiom archive list`."
 
 func runArchiveList(args []string) {
 	fs := flag.NewFlagSet("archive list", flag.ExitOnError)
@@ -1671,7 +1650,7 @@ func runArchiveList(args []string) {
 
 	if len(catalog.Specs) == 0 {
 		fmt.Println("\nNo se encontraron especificaciones vivas en openspec/specs/.")
-		fmt.Println("Ejecuta 'axiom archive sync' o 'axiom archive coldstart' para generarlas.")
+		fmt.Println("Ejecuta 'axiom archive coldstart' para generarlas.")
 		return
 	}
 
@@ -1749,7 +1728,6 @@ func runArchiveColdStart(args []string) {
 	fmt.Printf("  - Requisitos sintetizados: %d\n", len(entry.Requirements))
 	fmt.Printf("  - Escenarios BDD: %d\n", entry.TotalScenarios)
 	fmt.Printf("  - Especificación viva consolidada: %s\n", entry.FilePath)
-	fmt.Println("  - Catálogo maestro INDEX.md actualizado automáticamente.")
 	fmt.Println()
 }
 
@@ -1840,7 +1818,7 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "  - Directorio:          %s\n", res.Record.Path)
 	fmt.Fprintf(stdout, "  - Topología:           %s\n", res.Record.Topology)
 	fmt.Fprintf(stdout, "  - Archivo Config:      %s\n", res.ConfigPath)
-	// Con un axiom.yaml ilegible no se crean openspec/specs/ ni openspec/INDEX.md.
+	// Con un axiom.yaml ilegible no se crea openspec/specs/.
 	specsSkipped := res.SpecsSkipped
 	if res.AlreadyExisted {
 		fmt.Fprintln(stdout, "  - Estado:              Ya contenía axiom.yaml (registrado y marcado como activo)")
@@ -1848,7 +1826,7 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 		if specsSkipped {
 			fmt.Fprintln(stdout, "  - Estructura creada:   openspec/changes/, .mcp.json")
 		} else {
-			fmt.Fprintln(stdout, "  - Estructura creada:   openspec/specs/, openspec/changes/, openspec/INDEX.md, .mcp.json")
+			fmt.Fprintln(stdout, "  - Estructura creada:   openspec/specs/, openspec/changes/, .mcp.json")
 		}
 		fmt.Fprintln(stdout, "  - Perfil activo:       knowledge (multirepo, documentación viva, sin arneses de testeo)")
 	} else if specsSkipped {

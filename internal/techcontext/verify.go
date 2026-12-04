@@ -398,7 +398,7 @@ func (v *verifier) checkAnchors() {
 // scopeSets son los conjuntos que deciden el alcance: se construyen una vez.
 type scopeSets struct {
 	context  []string // documentos nombrados en las entradas del plan
-	defaults []string // specs de los dominios del cambio e INDEX.md
+	defaults []string // specs de los dominios del cambio
 }
 
 func (v *verifier) scopeSets() scopeSets {
@@ -417,7 +417,6 @@ func (v *verifier) scopeSets() scopeSets {
 			}
 		}
 	}
-	sets.defaults = append(sets.defaults, filepath.Join(v.t.Location.PlanningHome, "INDEX.md"))
 	return sets
 }
 
@@ -464,7 +463,7 @@ func (v *verifier) outOfScope(c *changedFile, file, verify string) string {
 			return fmt.Sprintf("%s está bajo una ruta mantenida y el delta de contexto declara «Sin impacto» (%s): la edición contradice la decisión registrada (RF-ARC-06). Continuación: %s, o cambia la decisión en %s y vuelve a preparar con `%s`", file, v.trace.Context.Reason, resolution, DeltaFileName, v.prepare)
 		}
 	}
-	return fmt.Sprintf("%s no pertenece al conjunto permitido de la integración (los documentos nombrados en el delta de contexto, la carpeta del cambio y las specs de los dominios del cambio e INDEX.md). Continuación: %s", file, resolution)
+	return fmt.Sprintf("%s no pertenece al conjunto permitido de la integración (los documentos nombrados en el delta de contexto, la carpeta del cambio y las specs de los dominios del cambio). Continuación: %s", file, resolution)
 }
 
 // markVerified devuelve la traza con las entradas integradas, con `created` en las

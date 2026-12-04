@@ -37,10 +37,9 @@ func TestCLIInitKnowledgeProfile(t *testing.T) {
 		t.Errorf("se esperaba creación de .mcp.json")
 	}
 
-	// Verificar openspec/INDEX.md
-	indexPath := filepath.Join(tempDir, "openspec", "INDEX.md")
-	if _, err := os.Stat(indexPath); os.IsNotExist(err) {
-		t.Errorf("se esperaba creación de openspec/INDEX.md")
+	// Axiom no genera ningún índice de la spec viva.
+	if _, err := os.Stat(filepath.Join(tempDir, "openspec", "INDEX.md")); !os.IsNotExist(err) {
+		t.Errorf("no debe crearse openspec/INDEX.md (err=%v)", err)
 	}
 }
 

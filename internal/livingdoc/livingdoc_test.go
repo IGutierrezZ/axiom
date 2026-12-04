@@ -88,10 +88,9 @@ El sistema DEBE permitir refrescar tokens.
 	}
 }
 
-func TestScanSpecsAndSyncIndex(t *testing.T) {
+func TestScanSpecs(t *testing.T) {
 	tempWorkspace := t.TempDir()
 	specsDir := filepath.Join(tempWorkspace, "openspec", "specs")
-	indexFile := filepath.Join(tempWorkspace, "openspec", "INDEX.md")
 
 	// Crear spec 1: dominio workspace-topology
 	spec1Dir := filepath.Join(specsDir, "workspace-topology")
@@ -126,29 +125,6 @@ func TestScanSpecsAndSyncIndex(t *testing.T) {
 	if catalog.TotalRequirements != 2 || catalog.TotalScenarios != 2 {
 		t.Errorf("métricas incorrectas: reqs=%d, scenarios=%d", catalog.TotalRequirements, catalog.TotalScenarios)
 	}
-
-	report, err := indexer.SyncIndexForProject("", specsDir, indexFile)
-	if err != nil {
-		t.Fatalf("error sincronizando índice: %v", err)
-	}
-
-	if report.SpecsCount != 2 {
-		t.Errorf("SpecsCount esperado 2, obtenido %d", report.SpecsCount)
-	}
-
-	// Verificar contenido de INDEX.md generado
-	indexContentBytes, err := os.ReadFile(indexFile)
-	if err != nil {
-		t.Fatalf("no se pudo leer INDEX.md: %v", err)
-	}
-
-	indexStr := string(indexContentBytes)
-	if !strings.Contains(indexStr, "Catálogo Maestro de Especificaciones Vivas") {
-		t.Errorf("INDEX.md no contiene el encabezado maestro")
-	}
-	if !strings.Contains(indexStr, "`workspace-topology`") || !strings.Contains(indexStr, "`autoskills`") {
-		t.Errorf("INDEX.md no lista los dominios esperados")
-	}
 }
 
 func TestColdStartSynthesis(t *testing.T) {
@@ -181,10 +157,9 @@ func TestColdStartSynthesis(t *testing.T) {
 		t.Fatalf("la spec viva no fue creada en '%s'", expectedSpecPath)
 	}
 
-	// Comprobar que se generó openspec/INDEX.md automáticamente
-	expectedIndexPath := filepath.Join(tempWorkspace, "openspec", "INDEX.md")
-	if _, err := os.Stat(expectedIndexPath); os.IsNotExist(err) {
-		t.Fatalf("INDEX.md no fue generado automáticamente tras ColdStart")
+	// La adopción orgánica no genera ningún índice.
+	if _, err := os.Stat(filepath.Join(tempWorkspace, "openspec", "INDEX.md")); !os.IsNotExist(err) {
+		t.Errorf("ColdStart no debe crear openspec/INDEX.md (err=%v)", err)
 	}
 
 	// Comprobar GetCatalog y GetSpecDetail
@@ -217,5 +192,27 @@ func TestColdStartIgnoresTheArchivedIntegrationsOutbox(t *testing.T) {
 	entry, err := svc.ColdStart("inc-outbox", "outbox")
 	if err != nil || entry.Domain != "outbox" {
 		t.Fatalf("con spec.md y cola archivada ColdStart sigue funcionando: %v %+v", err, entry)
+	}
+}
+
+// TestGetCatalogCarriesTheScanWarnings cubre RF-LDO-03: los avisos del escaneo
+// llegan al catálogo, que es lo que muestran `axiom archive list` y el panel.
+func TestGetCatalogCarriesTheScanWarnings(t *testing.T) {
+	tempWorkspace := t.TempDir()
+	specDir := filepath.Join(tempWorkspace, "openspec", "specs", "facturacion")
+	if err := os.MkdirAll(specDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	spec := "# Facturación\n### Requirement: Emitir factura (REQ-1.1)\nSin escenarios.\n"
+	if err := os.WriteFile(filepath.Join(specDir, "spec.md"), []byte(spec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	catalog, err := NewService(tempWorkspace, nil, nil).GetCatalog(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Warnings) != 1 || !strings.Contains(catalog.Warnings[0], "REQ-1.1") || !strings.Contains(catalog.Warnings[0], "no tiene escenarios") {
+		t.Errorf("Warnings = %v, se esperaba el aviso del requisito sin escenarios", catalog.Warnings)
 	}
 }

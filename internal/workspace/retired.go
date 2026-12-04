@@ -67,7 +67,7 @@ func (d Declarations) bindConfigPath(path string) Declarations {
 }
 
 // GuardSpecsWrite devuelve nil si op puede crear o actualizar
-// <planning home>/specs o <planning home>/INDEX.md, y un *BaselineRetiredError si
+// <planning home>/specs, y un *BaselineRetiredError si
 // el axiom.yaml resuelto declara aún un bloque `baseline:` (RF-TOP-12 d): la
 // escritura se detiene sin tocar `openspec/specs/`.
 func (l Location) GuardSpecsWrite(op string) error {

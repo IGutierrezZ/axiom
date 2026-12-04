@@ -328,9 +328,9 @@ func TestSDDISOConventionCoversProvisionalIdentifiers(t *testing.T) {
 }
 
 // C-03-b (RF-RID-15, RF-ARC-15): sdd-archive integra el cambio con una sola invocación del verbo,
-// después de `archive-check` y antes de `archive sync` y del movimiento, manda `--check` tras
-// cada rebase y ya no conserva el bucle `archive-compose` por dominio ni la copia `cp` de una
-// capacidad nueva.
+// después de `archive-check` y antes del movimiento, manda `--check` tras cada rebase y ya no
+// conserva el bucle `archive-compose` por dominio, la copia `cp` de una capacidad nueva ni la
+// regeneración del catálogo con `archive sync`, retirado.
 func TestSDDArchiveIntegratesWithOneNativeInvocation(t *testing.T) {
 	skill := MustRead("skills/sdd-archive/SKILL.md")
 
@@ -357,18 +357,19 @@ func TestSDDArchiveIntegratesWithOneNativeInvocation(t *testing.T) {
 		"#### If Main Spec Does NOT Exist",
 		"mkdir -p \"$target_dir\"",
 		".compose-tmp",
+		"axiom archive sync",
+		"openspec/INDEX.md` with the native producer",
 	} {
 		if strings.Contains(skill, gone) {
 			t.Errorf("sdd-archive/SKILL.md still carries the former per-domain flow: %q", gone)
 		}
 	}
 
-	// Orden: archive-check, integración, catálogo maestro, instantánea y movimiento.
+	// Orden: archive-check, integración, instantánea y movimiento.
 	last := -1
 	for _, fragment := range []string{
 		"**Archive check (mandatory, before composing or moving).**",
 		invocation,
-		"axiom archive sync --path \"<workspaceRoot>\"",
 		"### Step 3: Move to Archive",
 	} {
 		at := strings.Index(skill, fragment)

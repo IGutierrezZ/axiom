@@ -14,7 +14,7 @@ import (
 func TestArchiveListReadsThePlanningHomeCatalog(t *testing.T) {
 	ws := workspacetest.Canonical(t)
 	workspacetest.WriteFile(t, filepath.Join(ws.Home, "specs", "facturacion", "spec.md"),
-		"# Facturación\n\n### Requirement: Regla de facturación (REQ-1)\nTexto.\n")
+		"# Facturación\n\n### Requirement: Regla de facturación (REQ-1)\nTexto.\n\n#### Scenario: Factura anual\n- DADO un cliente\n")
 
 	for name, start := range map[string]string{
 		"carpeta maestra":       ws.Master,

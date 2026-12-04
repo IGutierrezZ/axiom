@@ -48,27 +48,40 @@ func requireContains(t *testing.T, output string, wants ...string) {
 	}
 }
 
-// RF-TOP-12: `archive sync` y `archive coldstart` se rechazan con código distinto
-// de cero desde cualquier punto de partida del canónico, con el error tipado de la
-// retirada y la migración, sin crear openspec/specs ni INDEX.md.
-func TestArchiveSyncAndColdstartAreRejectedWithAResidualBaseline(t *testing.T) {
+// RF-TOP-12: `archive coldstart` se rechaza con código distinto de cero desde
+// cualquier punto de partida del canónico, con el error tipado de la retirada y la
+// migración, sin crear openspec/specs ni INDEX.md.
+func TestArchiveColdstartIsRejectedWithAResidualBaseline(t *testing.T) {
 	ws := baselineWorkspace(t, cliResidualBaseline)
 	wants := []string{"baseline_retired", "axiom archive adopt scan"}
 	for name, start := range canonicalStarts(ws) {
 		t.Run(name, func(t *testing.T) {
-			output, code := runAxiom(t, "archive", "sync", "--path", start)
-			if code == 0 {
-				t.Fatalf("archive sync debe salir con código distinto de cero:\n%s", output)
-			}
-			requireContains(t, output, wants...)
-
-			output, code = runAxiom(t, "archive", "coldstart", "--change", planningHomeChange, "--path", start)
+			output, code := runAxiom(t, "archive", "coldstart", "--change", planningHomeChange, "--path", start)
 			if code == 0 {
 				t.Fatalf("archive coldstart debe salir con código distinto de cero:\n%s", output)
 			}
 			requireContains(t, output, wants...)
 			requireNoLivingSpecs(t, ws)
 		})
+	}
+}
+
+// `axiom archive sync` está retirado: solo regeneraba openspec/INDEX.md. Sale con
+// código distinto de cero, explica la retirada, remite a `archive list` y no toca un
+// INDEX.md existente.
+func TestArchiveSyncIsRetiredAndLeavesAnExistingIndexIntact(t *testing.T) {
+	root := t.TempDir()
+	index := filepath.Join(root, "openspec", "INDEX.md")
+	workspacetest.WriteFile(t, index, "# Índice viejo\n")
+
+	output, code := runAxiom(t, "archive", "sync", "--path", root)
+	if code == 0 {
+		t.Fatalf("archive sync debe salir con código distinto de cero:\n%s", output)
+	}
+	requireContains(t, output, "axiom archive sync está retirado", "openspec/INDEX.md", "axiom archive list")
+	data, err := os.ReadFile(index)
+	if err != nil || string(data) != "# Índice viejo\n" {
+		t.Errorf("INDEX.md debe conservar sus bytes: %q, %v", data, err)
 	}
 }
 

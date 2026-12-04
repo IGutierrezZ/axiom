@@ -32,8 +32,8 @@ func catalogDomains(catalog *LivingCatalog) []string {
 	return domains
 }
 
-// TestServiceReadsThePlanningHomeRegardlessOfSpecsRepository cubre REQ-1.1 y
-// RF-LDO-02: la raíz de las especificaciones y el índice salen del planning home.
+// TestServiceReadsThePlanningHomeRegardlessOfSpecsRepository cubre REQ-1.1: la
+// raíz de las especificaciones sale del planning home.
 func TestServiceReadsThePlanningHomeRegardlessOfSpecsRepository(t *testing.T) {
 	for _, specsRepository := range []string{"", ".", "openspec", "specs"} {
 		t.Run("embebido con specs_repository="+specsRepository, func(t *testing.T) {
@@ -44,15 +44,8 @@ func TestServiceReadsThePlanningHomeRegardlessOfSpecsRepository(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			indexPath, err := svc.GetIndexPath()
-			if err != nil {
-				t.Fatal(err)
-			}
 			if want := filepath.Join(ws.Home, "specs"); specsRoot != want {
 				t.Errorf("GetSpecsRoot() = %q, se esperaba %q", specsRoot, want)
-			}
-			if want := filepath.Join(ws.Home, "INDEX.md"); indexPath != want {
-				t.Errorf("GetIndexPath() = %q, se esperaba %q", indexPath, want)
 			}
 		})
 	}
@@ -73,16 +66,6 @@ func TestServiceReadsThePlanningHomeRegardlessOfSpecsRepository(t *testing.T) {
 			t.Errorf("el canónico no emite avisos: %v", catalog.Warnings)
 		}
 
-		report, err := svc.Sync(context.Background())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want := filepath.Join(ws.Home, "INDEX.md"); report.IndexPath != want {
-			t.Errorf("IndexPath = %q, se esperaba %q", report.IndexPath, want)
-		}
-		if _, err := os.Stat(filepath.Join(ws.Home, "INDEX.md")); err != nil {
-			t.Errorf("INDEX.md debe escribirse en el planning home: %v", err)
-		}
 		if _, err := os.Stat(filepath.Join(ws.Master, "openspec")); !os.IsNotExist(err) {
 			t.Errorf("no debe crearse openspec/ en la carpeta maestra (err=%v)", err)
 		}
@@ -132,19 +115,6 @@ func TestServiceWarnsAboutADivergentLegacyLocation(t *testing.T) {
 		}
 	}
 
-	report, err := svc.Sync(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if report.SpecsCount != 1 || len(report.Warnings) != 1 || !strings.Contains(report.Warnings[0], legacySpecs) {
-		t.Errorf("Sync debe indexar solo el planning home y repetir el aviso Q14: %+v", report)
-	}
-	if _, err := os.Stat(filepath.Join(ws.Home, "INDEX.md")); err != nil {
-		t.Errorf("INDEX.md debe escribirse en el planning home: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(ws.Master, "specs", "INDEX.md")); !os.IsNotExist(err) {
-		t.Errorf("no debe escribirse un INDEX.md en la ubicación antigua (err=%v)", err)
-	}
 }
 
 // TestServiceResolvesThePlanningHomeOnEveryCall comprueba que el servicio no
@@ -191,10 +161,8 @@ func TestServicePropagatesLocateFailures(t *testing.T) {
 	calls := map[string]func() error{
 		"GetCatalog":    func() error { _, err := svc.GetCatalog(ctx); return err },
 		"GetSpecDetail": func() error { _, _, err := svc.GetSpecDetail("x"); return err },
-		"Sync":          func() error { _, err := svc.Sync(ctx); return err },
 		"ColdStart":     func() error { _, err := svc.ColdStart("inc-99-ejemplo", ""); return err },
 		"GetSpecsRoot":  func() error { _, err := svc.GetSpecsRoot(); return err },
-		"GetIndexPath":  func() error { _, err := svc.GetIndexPath(); return err },
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {
@@ -226,8 +194,8 @@ func TestColdStartUsesTheResolvedWorkspaceRoot(t *testing.T) {
 	if want := filepath.ToSlash(filepath.Join(ws.Home, "specs", "ejemplo", "spec.md")); filepath.ToSlash(entry.FilePath) != want {
 		t.Errorf("FilePath = %q, se esperaba %q", entry.FilePath, want)
 	}
-	if _, err := os.Stat(filepath.Join(ws.Home, "INDEX.md")); err != nil {
-		t.Errorf("ColdStart debe sincronizar el INDEX.md del planning home: %v", err)
+	if _, err := os.Stat(filepath.Join(ws.Home, "INDEX.md")); !os.IsNotExist(err) {
+		t.Errorf("ColdStart no debe crear INDEX.md (err=%v)", err)
 	}
 	if _, err := os.Stat(filepath.Join(ws.Master, "openspec")); !os.IsNotExist(err) {
 		t.Errorf("no debe crearse openspec/ en la carpeta maestra (err=%v)", err)

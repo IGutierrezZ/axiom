@@ -4,10 +4,9 @@
 // servidor no los expone.
 
 import { api, escapeHtml } from '../core/api.js';
-import { $, setBusy, stateEmpty, stateError, stateLoading, toast } from '../core/components.js';
+import { $, stateEmpty, stateError, stateLoading } from '../core/components.js';
 import { formatDateTime, formatDay, formatNumber, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
-import { refreshOverview } from '../core/overview.js';
 import { hrefFor } from '../core/router.js';
 import { renderSpec } from '../core/spec.js';
 
@@ -19,8 +18,7 @@ const ctx = {
   detail: { domain: null, status: 'idle', data: null, error: '' },
   raw: false,
   token: 0,                // descarta respuestas de detalle obsoletas
-  focusViewer: false,      // mover el foco al visor tras elegir un dominio
-  sync: null               // {kind, html}: resultado de la última sincronización
+  focusViewer: false       // mover el foco al visor tras elegir un dominio
 };
 
 // ---- Resumen, avisos y lista ------------------------------------------------------------
@@ -37,8 +35,8 @@ function renderSummary() {
     plural(c.total_requirements || 0, 'requisito', 'requisitos'),
     plural(c.total_scenarios || 0, 'escenario', 'escenarios')
   ];
-  const sync = formatDateTime(c.last_sync);
-  if (sync) parts.push(`sincronizado el ${sync}`);
+  const read = formatDateTime(c.last_sync);
+  if (read) parts.push(`leído el ${read}`);
   el.textContent = parts.join(' · ');
 }
 
@@ -48,10 +46,6 @@ function renderNotice() {
   const c = ctx.catalog;
   if (c && Array.isArray(c.warnings) && c.warnings.length) {
     out.push(`<div class="alert alert-warn">${icon('alert', 18)}<div class="grow"><strong>Avisos del catálogo</strong><ul class="kn-notice-list">${c.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div></div>`);
-  }
-  if (ctx.sync) {
-    const name = { ok: 'check', warn: 'alert', bad: 'alert' }[ctx.sync.kind] || 'info';
-    out.push(`<div class="alert alert-${ctx.sync.kind}"${ctx.sync.kind === 'bad' ? ' role="alert"' : ''}>${icon(name, 18)}<div class="grow">${ctx.sync.html}</div></div>`);
   }
   el.innerHTML = out.join('');
 }
@@ -249,28 +243,5 @@ export function initLivingDocs() {
     renderViewer();
     const again = $(`#livingdoc-viewer [data-format="${format.getAttribute('data-format')}"]`);
     if (again) again.focus();
-  });
-
-  const sync = $('#btn-sync-livingdoc');
-  sync.addEventListener('click', async () => {
-    const restore = setBusy(sync, 'Sincronizando…');
-    try {
-      const report = await api('/api/archive/sync', { method: 'POST' });
-      const summary = report
-        ? `Catálogo sincronizado: ${plural(report.specs_count || 0, 'dominio', 'dominios')}, ${plural(report.requirements_count || 0, 'requisito', 'requisitos')} y ${plural(report.scenarios_count || 0, 'escenario', 'escenarios')}.`
-        : 'Catálogo sincronizado.';
-      const warnings = report && Array.isArray(report.warnings) ? report.warnings : [];
-      ctx.sync = warnings.length
-        ? { kind: 'warn', html: `<strong>${escapeHtml(summary)}</strong><ul class="kn-notice-list">${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` }
-        : null;
-      toast(summary, warnings.length ? 'warn' : 'ok');
-      await Promise.all([loadLivingDocs(), refreshOverview(['specs'])]);
-    } catch (err) {
-      ctx.sync = { kind: 'bad', html: `<strong>Fallo al sincronizar.</strong> ${escapeHtml(err.message)}` };
-      toast(`Fallo al sincronizar: ${err.message}`, 'bad');
-      renderNotice();
-    } finally {
-      restore();
-    }
   });
 }

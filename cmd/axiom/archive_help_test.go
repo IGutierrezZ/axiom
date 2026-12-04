@@ -15,7 +15,7 @@ func TestArchiveHelpListsTheContextVerb(t *testing.T) {
 			t.Fatalf("archive %s salió con %d: %s", flag, code, stderr.String())
 		}
 		help := stdout.String()
-		for _, want := range []string{"Uso: axiom archive <subcomando>", "\n  sync ", "\n  list ", "\n  show ", "\n  coldstart ", "\n  context "} {
+		for _, want := range []string{"Uso: axiom archive <subcomando>", "\n  list ", "\n  show ", "\n  coldstart ", "\n  context "} {
 			if !strings.Contains(help, want) {
 				t.Errorf("archive %s: la ayuda no contiene %q:\n%s", flag, want, help)
 			}
@@ -46,7 +46,7 @@ func TestArchiveUnknownSubcommandNamesTheValidOnes(t *testing.T) {
 	if code := runArchive([]string{"inexistente"}, &stdout, &stderr); code != 1 {
 		t.Fatalf("código = %d", code)
 	}
-	if !strings.Contains(stdout.String(), "sync|list|show|coldstart|integrate|adopt|context") {
+	if !strings.Contains(stdout.String(), "list|show|coldstart|integrate|adopt|context") {
 		t.Errorf("la negativa nombra los subcomandos: %q", stdout.String())
 	}
 }

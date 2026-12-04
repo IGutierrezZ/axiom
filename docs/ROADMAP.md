@@ -11,7 +11,7 @@
 Axiom no mantiene un roadmap estático manual sujeto a desincronizaciones. El sistema cuenta con fuentes de verdad vivas y automatizadas:
 
 1. **Especificaciones Vivas Consolidadas:**  
-   Catálogo maestro completo y versionado en [`openspec/INDEX.md`](../openspec/INDEX.md) y especificaciones por dominio en [`openspec/specs/`](../openspec/specs/).
+   Especificaciones por dominio en [`openspec/specs/`](../openspec/specs/); el catálogo se consulta con `axiom archive list` o en el panel.
 2. **Historial de Incrementos Archivados:**  
    Ciclos SDD completos (propuestas, especificaciones, diseños, tareas, reportes de verificación y archivo) en [`openspec/changes/archive/`](../openspec/changes/archive/).
 3. **Flujo Ágil Cotidiano (ODD):**  

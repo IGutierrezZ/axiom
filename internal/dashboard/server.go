@@ -23,7 +23,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/explainer"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
 	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
 // init registra los tipos MIME de los recursos estáticos del dashboard.
@@ -156,7 +155,6 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/skills/reject", s.handleSkillsReject)
 	s.mux.HandleFunc("/api/archive/specs", s.handleArchiveSpecs)
 	s.mux.HandleFunc("/api/archive/specs/", s.handleArchiveSpecDetail)
-	s.mux.HandleFunc("/api/archive/sync", s.handleArchiveSync)
 	s.mux.HandleFunc("/api/ecosystem/doctor", s.handleEcosystemDoctor)
 	s.mux.HandleFunc("/api/ecosystem/doctor/action", s.handleEcosystemDoctorAction)
 	s.mux.HandleFunc("/api/ecosystem/sync", s.handleEcosystemSync)
@@ -947,29 +945,6 @@ func (s *Server) handleArchiveSpecDetail(w http.ResponseWriter, r *http.Request)
 		"entry":   entry,
 		"content": content,
 	})
-}
-
-func (s *Server) handleArchiveSync(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	report, err := s.service.SyncLivingDocs(r.Context())
-	if err != nil {
-		// Con un `baseline:` residual el servicio rechaza sin escribir: 409 con el
-		// mensaje, que nombra el bloque retirado y la migración (RF-TOP-12).
-		var retired *workspace.BaselineRetiredError
-		if errors.As(err, &retired) {
-			s.respondJSON(w, http.StatusConflict, map[string]string{
-				"error": err.Error(),
-				"code":  retired.Code(),
-			})
-			return
-		}
-		s.respondError(w, http.StatusInternalServerError, "living_docs_sync_failed", err)
-		return
-	}
-	s.respondJSON(w, http.StatusOK, report)
 }
 
 func (s *Server) handleEcosystemDoctor(w http.ResponseWriter, r *http.Request) {

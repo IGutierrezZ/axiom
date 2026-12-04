@@ -415,9 +415,8 @@ func TestSkillsInboxEndpoints(t *testing.T) {
 	}
 }
 
-// TestArchiveEndpoints runs against a throwaway project: POST /api/archive/sync
-// regenerates openspec/INDEX.md, which on the repository checkout rewrites the
-// tracked catalog.
+// TestArchiveEndpoints runs against a throwaway project: the catalog is read from
+// openspec/specs/ and no endpoint writes an index.
 func TestArchiveEndpoints(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -446,22 +445,15 @@ func TestArchiveEndpoints(t *testing.T) {
 		t.Errorf("se esperaba el dominio 'sample-domain' en el catálogo, obtenido: %+v", catalog.Specs)
 	}
 
-	// 2. POST /api/archive/sync
+	// 2. The sync endpoint is retired and no index is written.
 	reqSync := httptest.NewRequest(http.MethodPost, "/api/archive/sync", nil)
 	rrSync := httptest.NewRecorder()
 	router.ServeHTTP(rrSync, reqSync)
-
-	if rrSync.Code != http.StatusOK {
-		t.Fatalf("POST /api/archive/sync retornó %d: %s", rrSync.Code, rrSync.Body.String())
+	if rrSync.Code == http.StatusOK {
+		t.Errorf("POST /api/archive/sync is retired and must not answer 200: %s", rrSync.Body.String())
 	}
-
-	// The regenerated index lands in the project, not in the checkout.
-	index, err := os.ReadFile(filepath.Join(root, "openspec", "INDEX.md"))
-	if err != nil {
-		t.Fatalf("el sync no escribió openspec/INDEX.md en el proyecto: %v", err)
-	}
-	if !strings.Contains(string(index), "sample-domain") {
-		t.Errorf("INDEX.md no lista el dominio 'sample-domain': %s", index)
+	if _, err := os.Stat(filepath.Join(root, "openspec", "INDEX.md")); !os.IsNotExist(err) {
+		t.Errorf("no endpoint may write openspec/INDEX.md (err=%v)", err)
 	}
 
 	// 3. GET /api/archive/specs/non-existent-domain (debe retornar 404)

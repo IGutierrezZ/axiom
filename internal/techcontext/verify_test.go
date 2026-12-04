@@ -270,14 +270,19 @@ func TestVerifyScope(t *testing.T) {
 		}
 		mustViolate(t, f.verify(t), ViolationScope, "se ha borrado", "archive nunca borra documentos")
 	})
-	t.Run("la spec canónica del dominio del cambio y el índice están permitidos", func(t *testing.T) {
+	t.Run("la spec canónica del dominio del cambio está permitida", func(t *testing.T) {
 		f := preparedFixture(t)
 		f.applyEdits(t)
 		writeTestFile(t, filepath.Join(f.specs, "openspec", "specs", "pagos", "spec.md"), "# Especificación: pagos\n")
-		writeTestFile(t, filepath.Join(f.specs, "openspec", "INDEX.md"), "# Índice\n")
 		if report := f.verify(t); !report.Passed {
 			t.Fatalf("violaciones: %+v", report.Violations)
 		}
+	})
+	t.Run("openspec/INDEX.md no pertenece al conjunto permitido", func(t *testing.T) {
+		f := preparedFixture(t)
+		f.applyEdits(t)
+		writeTestFile(t, filepath.Join(f.specs, "openspec", "INDEX.md"), "# Índice\n")
+		mustViolate(t, f.verify(t), ViolationScope, "openspec/INDEX.md")
 	})
 	t.Run("la spec de un dominio que el cambio no toca no está permitida", func(t *testing.T) {
 		f := preparedFixture(t)
