@@ -283,7 +283,7 @@ Each check reports **pass**, **warn**, or **fail** with an optional remedy hint.
 
 Las comprobaciones de proyecto se hacen sobre la raíz del proyecto: en la CLI, la que contiene la carpeta actual; en el dashboard, el proyecto abierto. Ninguna usa la red.
 
-En el dashboard (`axiom ui`), el doctor se ejecuta al abrirlo y cada vez que cambias de proyecto. El informe del proyecto anterior desaparece en cuanto cambias. La pestaña **Ecosistema → Diagnóstico** muestra dos secciones, **Global** y **Proyecto**, y el estado general es correcto solo si ninguna comprobación falla. La franja de salud, sobre las pestañas, resume ese estado en todas ellas, y la pestaña Diagnóstico lleva la cuenta de avisos y errores.
+En el dashboard (`axiom ui`), el doctor se ejecuta al abrirlo y cada vez que cambias de proyecto. El informe del proyecto anterior desaparece en cuanto cambias. La pestaña **Ecosistema → Diagnóstico** muestra dos secciones, **Global** y **Proyecto**, y el estado general es correcto solo si ninguna comprobación falla. La franja de salud, sobre las pestañas, resume ese estado en todas ellas, y la pestaña Diagnóstico lleva la cuenta de avisos y errores. Su botón **Descargar paquete de diagnóstico** descarga el mismo paquete que `axiom doctor --bundle`, con el diagnóstico que muestra la pestaña y el proyecto abierto; el panel lo genera en memoria, sin escribir nada en disco (`GET /api/ecosystem/doctor/bundle`, con la sesión del panel).
 
 ### Contexto duplicado entre usuario y workspace
 
