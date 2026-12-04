@@ -26,12 +26,13 @@ func parseWorkflow(t *testing.T, name string) workflowSteps {
 	return wf
 }
 
-// Los workflows manuales que compilan una revisión distinta de main corren con los
-// privilegios de main: si setup-go guardase su caché, el código compilado podría
-// envenenar la que leen después los workflows de main, release incluida
-// (alerta actions/cache-poisoning/poisonable-step).
-func TestWorkflowsBuildingOtherRevisionsDoNotWriteCaches(t *testing.T) {
-	for _, name := range []string{"promote-stable-rc.yml", "windows-artifact.yml"} {
+// Los workflows manuales que compilan una revisión distinta de main corren con el
+// ámbito de caché de main, y el código que ejecutan puede escribir en esa caché con
+// el token del runner aunque ningún paso la use (alerta
+// actions/cache-poisoning/poisonable-step). Por eso ningún workflow que firma o
+// publica una release restaura caché, y los manuales tampoco la guardan.
+func TestReleaseAndManualBuildWorkflowsDoNotUseCaches(t *testing.T) {
+	for _, name := range []string{"release.yml", "promote-stable-rc.yml", "windows-artifact.yml"} {
 		wf := parseWorkflow(t, name)
 		found := 0
 		for jobName, job := range wf.Jobs {
