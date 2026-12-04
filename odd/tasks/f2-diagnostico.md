@@ -117,10 +117,10 @@ Añade a `tui-ui-parity` el contrato de `axiom doctor` en la CLI (JSON, opciones
 ## Progreso y evidencias
 
 - 2026-12-04: worktree creado; exploración y revalidación hechas; documento creado.
-- T1 en `50c955709` (`feat(cli)!`): `go test ./internal/diagnostics`, `./internal/app -run TestSkipsSelfUpdate`, `./internal/cli -run 'Doctor|Footprint'` y `./internal/dashboard -run 'Doctor|Ecosystem'` en verde. Desviación: `doctor --json` y `--bundle` se saltan la autoactualización (`skipsSelfUpdate`, antes `isExplicitUpdateFlow`), que puede preguntar por la salida estándar y romper el JSON.
-- T2 en `e99914d40`: `go test ./internal/diagnostics` y `./internal/cli -run TestRunDoctor` en verde (paquete completo, HOME y secretos ausentes, `--bundle` sin ruta rechazado).
-- T3 en `73a8f8197`: `go test ./internal/dashboard -run 'TestEcosystemDoctor|TestEveryDashboardRouteIsClassified|TestNoErrorTextInServerErrorResponses|TestNoReadOnlyDashboardRoute|TestSessionRequiredOnAPI'` y las de assets en verde. La ruta queda en la lista de exentas del canario de secretos: es un zip comprimido que no lee el llavero; su anonimización la cubre `TestEcosystemDoctorBundleIsAnonymous`. El botón no se ha comprobado a ojo en un navegador.
-- T4: spec viva integrada con `axiom archive integrate --odd f2-diagnostico`; `.size-baseline.txt` bajado (`doctor.go` 834, `server.go` 1310, `service.go` 1908, `types.go` 1026).
+- T1 en `6b80cf81e` (`feat(cli)!`): `go test ./internal/diagnostics`, `./internal/app -run TestSkipsSelfUpdate`, `./internal/cli -run 'Doctor|Footprint'` y `./internal/dashboard -run 'Doctor|Ecosystem'` en verde. Desviación: `doctor --json` y `--bundle` se saltan la autoactualización (`skipsSelfUpdate`, antes `isExplicitUpdateFlow`), que puede preguntar por la salida estándar y romper el JSON.
+- T2 en `863510b22`: `go test ./internal/diagnostics` y `./internal/cli -run TestRunDoctor` en verde (paquete completo, HOME y secretos ausentes, `--bundle` sin ruta rechazado).
+- T3 en `5f24745e4`: `go test ./internal/dashboard -run 'TestEcosystemDoctor|TestEveryDashboardRouteIsClassified|TestNoErrorTextInServerErrorResponses|TestNoReadOnlyDashboardRoute|TestSessionRequiredOnAPI'` y las de assets en verde. La ruta queda en la lista de exentas del canario de secretos: es un zip comprimido que no lee el llavero; su anonimización la cubre `TestEcosystemDoctorBundleIsAnonymous`. El botón no se ha comprobado a ojo en un navegador.
+- T4 en `74334e301`: spec viva integrada con `axiom archive integrate --odd f2-diagnostico` (RF-UIP-06 y RF-UIP-07); `.size-baseline.txt` bajado (`doctor.go` 834, `server.go` 1310, `service.go` 1908, `types.go` 1026).
 
 ## Siguiente paso
 
