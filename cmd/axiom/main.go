@@ -133,6 +133,7 @@ COMANDOS DE GOBERNANZA Y WORKSPACE:
   archive show         Muestra el contenido Markdown de una especificación viva por dominio
   archive coldstart    Sintetiza una especificación viva inicial a partir de un cambio archivado
   archive integrate    Integra en openspec/specs/ la sección "## Spec viva" del documento ODD de una feature (--odd <feature>), todo o nada e idempotente
+  archive check-ids    Falla si un identificador de requisito se repite en openspec/specs/ (solo lectura; --path, --json)
   archive context      Valida (check), prepara (prepare), verifica (verify) y consulta la traza (show) de la integración del contexto técnico de un cambio
   archive adopt        Inventaría (scan) los orígenes de requisitos previos y verifica (check) el cambio SDD que los migra a OpenSpec
   sdd status           Consulta el estado de fases y artefactos de un cambio SDD (--json, --instructions)
@@ -1573,6 +1574,7 @@ Subcomandos disponibles:
   show       Muestra el contenido Markdown de una especificación viva por dominio
   coldstart  Sintetiza una especificación viva inicial a partir de un cambio archivado
   integrate  Integra en la spec viva (openspec/specs/) la delta de la sección "## Spec viva" de una feature ODD (--odd <feature>)
+  check-ids  Falla si un identificador de requisito se repite en la spec viva (solo lectura; --path, --json)
   context    Valida (check), prepara (prepare), verifica (verify) y consulta la traza (show) de la integración del contexto técnico de un cambio
   adopt      Inventaría (scan) los orígenes de requisitos previos y verifica (check) el cambio SDD que los migra a OpenSpec (--change <cambio>)
 `
@@ -1590,7 +1592,7 @@ func runTrace(args []string, stdout, stderr io.Writer) int {
 // retirado: solo regeneraba openspec/INDEX.md.
 func runArchive(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "Error: subcomando de 'archive' requerido. Opciones: list, show, coldstart, integrate, adopt, context. Ejecuta 'axiom archive --help'.")
+		fmt.Fprintln(stdout, "Error: subcomando de 'archive' requerido. Opciones: list, show, coldstart, integrate, check-ids, adopt, context. Ejecuta 'axiom archive --help'.")
 		return 1
 	}
 	subCmd := args[0]
@@ -1609,12 +1611,14 @@ func runArchive(args []string, stdout, stderr io.Writer) int {
 		runArchiveColdStart(args[1:])
 	case "integrate":
 		return runSimpleCommand(cli.RunArchiveIntegrate, args[1:], stdout, stderr)
+	case "check-ids":
+		return runSimpleCommand(cli.RunArchiveCheckIDs, args[1:], stdout, stderr)
 	case "adopt":
 		return runSimpleCommand(cli.RunArchiveAdopt, args[1:], stdout, stderr)
 	case "context":
 		return runSimpleCommand(cli.RunArchiveContext, args[1:], stdout, stderr)
 	default:
-		fmt.Fprintf(stdout, "Error: subcomando '%s' no reconocido para archive. Usa 'axiom archive [list|show|coldstart|integrate|adopt|context]'.\n", subCmd)
+		fmt.Fprintf(stdout, "Error: subcomando '%s' no reconocido para archive. Usa 'axiom archive [list|show|coldstart|integrate|check-ids|adopt|context]'.\n", subCmd)
 		return 1
 	}
 	return 0
@@ -1622,7 +1626,7 @@ func runArchive(args []string, stdout, stderr io.Writer) int {
 
 // archiveSyncRetiredMessage explica la retirada de `axiom archive sync`: Axiom ya no
 // genera openspec/INDEX.md y un fichero existente se conserva sin tocarlo.
-const archiveSyncRetiredMessage = "axiom archive sync está retirado: Axiom ya no genera openspec/INDEX.md (un INDEX.md existente se conserva y ya no se modifica; puedes borrarlo). Consulta el catálogo de la spec viva con `axiom archive list`."
+const archiveSyncRetiredMessage = "axiom archive sync está retirado: Axiom ya no genera openspec/INDEX.md (un INDEX.md existente se conserva y ya no se modifica; puedes borrarlo). Consulta el catálogo de la spec viva con `axiom archive list` y comprueba sus identificadores con `axiom archive check-ids`."
 
 func runArchiveList(args []string) {
 	fs := flag.NewFlagSet("archive list", flag.ExitOnError)

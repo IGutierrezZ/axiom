@@ -78,7 +78,7 @@ func TestArchiveSyncIsRetiredAndLeavesAnExistingIndexIntact(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("archive sync debe salir con código distinto de cero:\n%s", output)
 	}
-	requireContains(t, output, "axiom archive sync está retirado", "openspec/INDEX.md", "axiom archive list")
+	requireContains(t, output, "axiom archive sync está retirado", "openspec/INDEX.md", "axiom archive list", "axiom archive check-ids")
 	data, err := os.ReadFile(index)
 	if err != nil || string(data) != "# Índice viejo\n" {
 		t.Errorf("INDEX.md debe conservar sus bytes: %q, %v", data, err)

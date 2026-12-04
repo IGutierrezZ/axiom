@@ -18,7 +18,7 @@ Esta skill gobierna la investigación basada en evidencias y protege la integrid
 ## Hard Rules
 
 1. **Estrategia Spec-First Obligatoria:**
-   - La primera acción de lectura DEBE ser siempre inspeccionar `openspec/INDEX.md` y las especificaciones vivas del dominio en `openspec/specs/<dominio>/spec.md`.
+   - La primera acción de lectura DEBE ser siempre consultar el catálogo de la spec viva (`axiom archive list`) y las especificaciones vivas del dominio en `openspec/specs/<dominio>/spec.md`.
    - Si la respuesta se encuentra documentada y actualizada en la Spec Viva, responde directamente citando el requerimiento formal (`### Requirement: ...`), sin consumir herramientas de código innecesariamente.
 
 2. **Uso de Herramientas Reales (Sin Búsquedas Naive):**
@@ -46,7 +46,7 @@ Esta skill gobierna la investigación basada en evidencias y protege la integrid
         - **ENTONCES** <resultado verificable en código>
         ```
      2. Presenta la propuesta al usuario o al aplicativo para su confirmación antes de escribir en disco, o aplícala solo si el invocador solicitó explícitamente `--enrich` o modo actualización.
-     3. Tras cualquier edición confirmada en una spec viva, ejecuta `axiom archive sync` para regenerar `openspec/INDEX.md`.
+     3. Tras cualquier edición confirmada en una spec viva, ejecuta `axiom archive check-ids` para comprobar que ningún identificador de requisito queda duplicado.
 
 ---
 
@@ -64,7 +64,7 @@ flowchart TD
     I --> J{¿Regla nueva no documentada?}
     J -->|No| K[Entregar Respuesta Final]
     J -->|Si| L[4. Proponer o Aplicar Bloque Canónico en spec.md]
-    L --> M[Sincronizar openspec/INDEX.md]
+    L --> M[Comprobar IDs con axiom archive check-ids]
     M --> K
 ```
 

@@ -45,8 +45,8 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [x] T1 · F2-2: retirar la generación de `openspec/INDEX.md` y todo lo que queda huérfano; pruebas de que integrar no crea ni toca `INDEX.md` y de que uno existente queda intacto.
-- [ ] T2 · F2-3: `axiom archive check-ids`, su job de CI y su guarda; pruebas con dos specs que comparten ID y con specs sanas.
+- [x] T1 · F2-2: retirar la generación de `openspec/INDEX.md` y todo lo que queda huérfano; pruebas de que integrar no crea ni toca `INDEX.md` y de que uno existente queda intacto. Commit `c5c046dea`.
+- [x] T2 · F2-3: `axiom archive check-ids`, su job de CI y su guarda; pruebas con dos specs que comparten ID y con specs sanas.
 - [ ] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-spec-viva`, en el commit que cierra la feature.
 
 Ruta: T1, T2 y T3 en línea (cambios acotados y ya mapeados; sin motivo para delegar un escritor).
@@ -60,4 +60,5 @@ Ruta: T1, T2 y T3 en línea (cambios acotados y ya mapeados; sin motivo para del
 ## Progreso
 
 - T1 hecha: `go vet ./...` limpio; `go test` en verde de `internal/livingdoc`, `internal/livespec` (`-run TestApply|TestWriteSet|TestIntegrat`), `internal/dashboard` (`-run TestArchive|TestEveryDashboardRoute|Knowledge|Specs|TestEmbeddedModulesParse`), `internal/hub` (`-run Knowledge|Baseline|Init`), `cmd/axiom` (`-run TestArchive|Knowledge|Help|Init`), `internal/docpaths`, `internal/techcontext` (`-run Verify|Scope`), `internal/idmigration` (`-run TestMigrate|TestRepositoryLegacyIDResidues`), `internal/cli` (`-run TestArchiveIntegrate`), `internal/sddpublish` (`-run TestPublishCommitsArchiveDeletions`), `internal/assets` y `internal/workspace` (`-run Guard|Retired`). La mención de `skills/knowledge-query/SKILL.md` pasa a T2 porque remite a la orden nueva.
-- T2 en curso.
+- T2 hecha: `livespec.SpecDuplicates` reutiliza `checkDuplicates` sin integración en curso; `axiom archive check-ids` en `internal/cli/archive_check_ids.go`, despachada desde `cmd/axiom`; job `Spec IDs` en `ci.yml` (corre también con `artifacts_only`); guarda `./internal/cli TestRepositorySpecIDsAreUnique` en `scripts/pre-pr-guards.txt`; documentada en `docs/manual-de-inicio.md` (sección 8) y en las ayudas. `go test` en verde de `internal/cli` (`-run TestArchiveCheckIDs|TestRepositorySpecIDsAreUnique|TestEveryProductionRefusalNamesResolutionOrDeclaresByDesign`), `cmd/axiom` (`-run TestArchive`), `internal/assets` e `internal/update` (por `ci.yml`). Este repositorio no tiene identificadores duplicados hoy.
+- T3 en curso.

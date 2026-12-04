@@ -663,6 +663,16 @@ Axiom adopta y potencia el estándar **OpenSpec**:
   ```
 * **Visor Web:** En `axiom ui`, la pestaña **Especificaciones** ofrece un árbol de navegación, buscador y visor con renderizado Markdown en tiempo real.
 
+### Identificadores de requisito únicos (`check-ids`)
+
+Cada integración comprueba los identificadores que escribe, pero dos ramas que integran a la vez pueden asignar el mismo número y git las fusiona sin conflicto. Para que ese duplicado falle en la PR, ejecuta en la CI de cada PR (también en las que solo tocan `openspec/`):
+
+```bash
+axiom archive check-ids [--path <ruta>] [--json]
+```
+
+Solo lee: recorre `openspec/specs/*/spec.md` con el patrón de identificadores del proyecto y sale con código distinto de cero si un identificador se repite, nombrando cada identificador y sus ficheros. Con `--json` emite el informe `axiom.spec-ids/v1` (`ok` y `duplicates`). Para corregirlo, renumera la repetición con el siguiente número libre de su serie, o restaura la spec desde la base y vuelve a integrar.
+
 ### Podado Progresivo y Superación de Especificaciones (`--supersede`)
 
 A medida que el sistema evoluciona, nuevas capacidades reemplazan contratos previos. Para evitar que el catálogo `openspec/specs/` acumule especificaciones obsoletas o contradictorias:
