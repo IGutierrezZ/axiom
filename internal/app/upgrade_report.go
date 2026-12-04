@@ -122,13 +122,25 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 	profile := cli.ResolveInstallProfile(detection)
 
 	// Check for available updates (filtered to requested tools if specified).
+	// With --to, only Axiom is checked, against the requested release.
 	sp := upgrade.NewSpinner(stdout, "Checking for updates")
-	checkResults := updateCheckFiltered(ctx, Version, profile, toolFilter)
+	var checkResults []update.UpdateResult
+	if args.to != "" {
+		checkResults = updateCheckWithOptions(ctx, Version, profile, []string{update.SelfToolName}, update.CheckOptions{
+			Channel:    update.ChannelStable,
+			SelfTarget: args.to,
+		})
+	} else {
+		checkResults = updateCheckFiltered(ctx, Version, profile, toolFilter)
+	}
 	checkErr := updateCheckError(checkResults)
 	sp.Finish(checkErr == nil)
 	if checkErr != nil {
 		_, _ = fmt.Fprint(stdout, update.RenderCLI(checkResults))
 		return UpgradeRunReport{Status: UpgradeStatusFailed}, checkErr
+	}
+	if args.to != "" {
+		warnProjectsAboveTarget(stdout, args.to)
 	}
 
 	// Execute upgrades (no-op if nothing is UpdateAvailable). Use the options
@@ -164,6 +176,9 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 			// ecosystem health against the post-upgrade state. Informational only;
 			// does not run any checks or change exit status.
 			printPostUpgradeDoctorAdvisory(stdout)
+			if args.to != "" {
+				_, _ = fmt.Fprintf(stdout, "Axiom queda en v%s. Mientras no quieras la última versión, define %s=1 para que no te proponga actualizar al arrancar.\n", args.to, envNoSelfUpdate)
+			}
 			return structured, nil
 		}
 	}

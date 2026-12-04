@@ -310,7 +310,7 @@ func TestCheckSingleToolOpenCodePluginRegisteredNotMaterialized(t *testing.T) {
 		NpmPackage:    "opencode-sdd-engram-manage",
 	}
 
-	result := checkSingleTool(context.Background(), tool, "dev", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), tool, "dev", system.PlatformProfile{}, CheckOptions{})
 	if result.Status != RegisteredNotMaterialized {
 		t.Fatalf("status = %q, want %q", result.Status, RegisteredNotMaterialized)
 	}
@@ -348,7 +348,7 @@ func TestCheckSingleToolAxiomBetaComparesMainHead(t *testing.T) {
 	httpClient = server.Client()
 	httpClient.Transport = &testTransport{server: server}
 
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
 
 	if result.Status != UpdateAvailable {
 		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
@@ -384,7 +384,7 @@ func TestCheckSingleToolAxiomPseudoVersionComparesMainHeadWithoutChannel(t *test
 	httpClient = server.Client()
 	httpClient.Transport = &testTransport{server: server}
 
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614211459-6eff4a1ba110", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614211459-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
 
 	if result.Status != UpdateAvailable {
 		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
@@ -529,7 +529,7 @@ func TestCheckSingleToolAxiomStableVersionWithoutChannelComparesLatestRelease(t 
 
 	simulateStrayForeignRequest(t, server)
 
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3", system.PlatformProfile{}, CheckOptions{})
 
 	if mainHeadRequested.Load() {
 		t.Fatal("stable channel must not request main HEAD")
@@ -586,7 +586,7 @@ func TestCheckSingleToolAxiomPseudoVersionStableChannelComparesReleases(t *testi
 			httpClient = server.Client()
 			httpClient.Transport = &testTransport{server: server}
 
-			result := checkSingleTool(context.Background(), upstreamSourceTool, tt.local, system.PlatformProfile{}, ChannelStable)
+			result := checkSingleTool(context.Background(), upstreamSourceTool, tt.local, system.PlatformProfile{}, CheckOptions{Channel: ChannelStable})
 
 			if mainHeadRequested.Load() {
 				t.Fatal("stable channel must not request main HEAD")
@@ -641,7 +641,7 @@ func TestCheckSingleToolAxiomBetaAcceptsLocalCommitPrefix(t *testing.T) {
 	httpClient = server.Client()
 	httpClient.Transport = &testTransport{server: server}
 
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
 
 	if result.Status != UpToDate {
 		t.Fatalf("status = %q, want %q", result.Status, UpToDate)
@@ -684,7 +684,7 @@ func TestCheckSingleToolSelfToolIgnoresHomebrewOwnership(t *testing.T) {
 	httpClient.Transport = &testTransport{server: server}
 
 	profile := system.PlatformProfile{OS: "darwin", PackageManager: "brew"}
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3", profile, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3", profile, CheckOptions{})
 
 	if probed.Load() {
 		t.Fatal("homebrewOwnershipDetector must not be called for the self tool")
@@ -724,7 +724,7 @@ func TestCheckSingleToolAxiomBetaHintNamesAdvertisedTarget(t *testing.T) {
 	httpClient.Transport = &testTransport{server: server}
 
 	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", profile, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", profile, CheckOptions{})
 
 	if result.Status != UpdateAvailable {
 		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
@@ -771,7 +771,7 @@ func TestCheckSingleToolAxiomBetaNewerLocalPseudoVersionIsNotOffered(t *testing.
 
 	// Local pseudo-version timestamp 2026-08-01 15:26:09 UTC is newer than the
 	// remote commit date 2026-07-25.
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260801152609-6eff4a1ba110", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260801152609-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
 
 	if result.Status != UpToDate {
 		t.Fatalf("status = %q, want %q: local build is newer than remote main HEAD", result.Status, UpToDate)
@@ -804,7 +804,7 @@ func TestCheckSingleToolAxiomBetaOlderLocalPseudoVersionStillOffered(t *testing.
 	httpClient.Transport = &testTransport{server: server}
 
 	// Local pseudo-version timestamp 2026-06-14 predates the remote commit.
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
 
 	if result.Status != UpdateAvailable {
 		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
@@ -844,7 +844,7 @@ func TestCheckSingleToolAxiomDirtyPseudoVersionStillComparesMainHead(t *testing.
 	httpClient = server.Client()
 	httpClient.Transport = &testTransport{server: server}
 
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "v1.40.3-0.20260614151827-6eff4a1ba110+dirty", system.PlatformProfile{}, "")
+	result := checkSingleTool(context.Background(), upstreamSourceTool, "v1.40.3-0.20260614151827-6eff4a1ba110+dirty", system.PlatformProfile{}, CheckOptions{})
 
 	if result.Status != UpdateAvailable {
 		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
@@ -1155,7 +1155,7 @@ func TestCheckSingleTool_EngramComparesWithPinnedVersion(t *testing.T) {
 				}
 				return mockCmd("false")
 			}
-			result := checkSingleTool(context.Background(), Tools[1], "dev", system.PlatformProfile{OS: "linux", PackageManager: "apt", Supported: true}, "")
+			result := checkSingleTool(context.Background(), Tools[1], "dev", system.PlatformProfile{OS: "linux", PackageManager: "apt", Supported: true}, CheckOptions{})
 			assertResult(t, result, "engram", tt.want, tt.installed, pinned)
 			if want := "https://github.com/Gentleman-Programming/engram/releases/tag/v" + pinned; result.ReleaseURL != want {
 				t.Fatalf("ReleaseURL = %q, want %q", result.ReleaseURL, want)
@@ -2254,7 +2254,7 @@ func TestCheckSingleTool_CodeGraphComparesWithPinnedVersion(t *testing.T) {
 				return mockCmd("false")
 			}
 			// Con Homebrew como gestor, CodeGraph tampoco consulta su propiedad.
-			result := checkSingleTool(context.Background(), codegraph, "dev", system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}, "")
+			result := checkSingleTool(context.Background(), codegraph, "dev", system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}, CheckOptions{})
 			assertResult(t, result, "codegraph", tt.want, tt.installed, pinned)
 		})
 	}

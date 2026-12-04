@@ -152,7 +152,7 @@ COMANDOS DE GESTIÓN DE AGENTES:
   setup                Configura y aprovisiona agentes para el workspace actual (--scope workspace)
   install              Instala agentes y configura el ecosistema en la máquina
   sync                 Sincroniza y re-aplica configuraciones, skills y reglas en los agentes
-  upgrade              Actualiza herramientas y componentes gestionados del ecosistema
+  upgrade              Actualiza herramientas y componentes gestionados del ecosistema (--to vX.Y.Z instala esa versión de Axiom, también anterior)
   doctor               Ejecuta diagnósticos de salud del ecosistema y herramientas instaladas
   backup               Lista y gestiona los respaldos de configuración
   restore              Restaura un respaldo previo de configuración

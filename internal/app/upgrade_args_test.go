@@ -123,7 +123,7 @@ func TestParseUpgradeArgs(t *testing.T) {
 // equalUpgradeArgs compares two upgradeArgs field-by-field, treating nil and
 // empty toolFilter slices as equivalent so the table stays readable.
 func equalUpgradeArgs(a, b upgradeArgs) bool {
-	if a.dryRun != b.dryRun || a.noBackup != b.noBackup {
+	if a.dryRun != b.dryRun || a.noBackup != b.noBackup || a.to != b.to {
 		return false
 	}
 	if len(a.toolFilter) == 0 && len(b.toolFilter) == 0 {
@@ -138,4 +138,61 @@ func equalUpgradeArgs(a, b upgradeArgs) bool {
 		}
 	}
 	return true
+}
+
+// --to vX.Y.Z lleva Axiom a esa release, también hacia atrás. Solo admite la
+// etiqueta estable exacta y solo cambia Axiom.
+func TestParseUpgradeArgsTo(t *testing.T) {
+	valid := []struct {
+		name string
+		args []string
+		want upgradeArgs
+	}{
+		{name: "valor separado", args: []string{"--to", "v3.10.0"}, want: upgradeArgs{to: "3.10.0"}},
+		{name: "valor con igual", args: []string{"--to=v3.10.0"}, want: upgradeArgs{to: "3.10.0"}},
+		{name: "con --dry-run", args: []string{"--dry-run", "--to", "v0.9.12"}, want: upgradeArgs{dryRun: true, to: "0.9.12"}},
+		{name: "con -n y --no-backup detrás", args: []string{"--to", "v3.10.0", "-n", "--no-backup"}, want: upgradeArgs{dryRun: true, noBackup: true, to: "3.10.0"}},
+	}
+	for _, tt := range valid {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseUpgradeArgs(tt.args)
+			if err != nil {
+				t.Fatalf("parseUpgradeArgs(%v) error = %v", tt.args, err)
+			}
+			if !equalUpgradeArgs(got, tt.want) {
+				t.Fatalf("parseUpgradeArgs(%v) = %+v, want %+v", tt.args, got, tt.want)
+			}
+		})
+	}
+
+	invalid := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "sin valor", args: []string{"--to"}, want: "--to necesita una versión vX.Y.Z"},
+		{name: "valor vacío con igual", args: []string{"--to="}, want: `"" no es una etiqueta estable exacta`},
+		{name: "sin la v", args: []string{"--to", "3.10.0"}, want: `"3.10.0" no es una etiqueta estable exacta`},
+		{name: "dos cifras", args: []string{"--to", "v3.10"}, want: `"v3.10" no es una etiqueta estable exacta`},
+		{name: "prerrelease", args: []string{"--to=v3.10.0-rc.1"}, want: `"v3.10.0-rc.1" no es una etiqueta estable exacta`},
+		{name: "cero a la izquierda", args: []string{"--to", "v3.01.0"}, want: `"v3.01.0" no es una etiqueta estable exacta`},
+		{name: "con --dry-run y valor inválido", args: []string{"--dry-run", "--to", "latest"}, want: `"latest" no es una etiqueta estable exacta`},
+		{name: "otra opción como valor", args: []string{"--to", "--dry-run"}, want: `"--dry-run" no es una etiqueta estable exacta`},
+		{name: "con nombres de herramientas", args: []string{"--to", "v3.10.0", "engram"}, want: "no admite nombres de herramientas (engram)"},
+		{name: "con filtro tras el delimitador", args: []string{"--to", "v3.10.0", "--", "axiom"}, want: "no admite nombres de herramientas (axiom)"},
+	}
+	for _, tt := range invalid {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := parseUpgradeArgs(tt.args)
+			if err == nil {
+				t.Fatalf("parseUpgradeArgs(%v) error = nil, want %q", tt.args, tt.want)
+			}
+			if !errors.Is(err, errInvalidUpgradeTarget) {
+				t.Fatalf("parseUpgradeArgs(%v) error = %v, want errors.Is errInvalidUpgradeTarget", tt.args, err)
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("parseUpgradeArgs(%v) error = %v, want it to contain %q", tt.args, err, tt.want)
+			}
+		})
+	}
 }
