@@ -601,6 +601,7 @@ Supuesto: REQ-24.49 no figura en la tabla de reubicaciones de la propuesta (§4.
 ### Requirement: Un `technical_context:` Inválido Falla Cerrado (RF-CTX-20)
 
 Cuando el planning home es determinable, si `axiom.yaml` no puede leerse como YAML o contiene un bloque `technical_context:` que no supera la validación (RF-CTX-02), el sistema NO DEBE degradar a «sin contexto técnico». El status NO DEBE proyectar localizadores parciales del bloque afectado, DEBE señalar la causa y `axiom workspace validate` como continuación y DEBE marcar el archivado como bloqueado (`dependencies.archive` en `blocked`); las dependencias de las fases de planificación NO DEBEN pasar a `blocked` por esta causa. Un `axiom.yaml` legible que no declara `technical_context:` NO DEBE alterar el comportamiento por errores de validación ajenos a ese bloque. (Es la parte de contexto de REQ-24.18 de `spec-baseline-declaration`.)
+(Previously: el escenario de los errores ajenos al bloque ejecutaba `axiom archive sync`, que se retira; ahora ejecuta `axiom archive list`)
 
 #### Scenario: Un `technical_context:` inválido bloquea el archivado
 - **DADO** un `axiom.yaml` con `technical_context.maintained.paths: []`
@@ -616,10 +617,8 @@ Cuando el planning home es determinable, si `axiom.yaml` no puede leerse como YA
 
 #### Scenario: Errores ajenos al bloque no alteran el comportamiento
 - **DADO** un `axiom.yaml` legible sin `technical_context:` y sin la sección `roles`
-- **CUANDO** se ejecuta `axiom archive sync`
+- **CUANDO** se ejecuta `axiom archive list`
 - **ENTONCES** el comando se comporta como antes de este cambio
-
----
 
 ### Requirement: Frontera de Configuración entre `axiom.yaml` y `openspec/config.yaml` (RF-CTX-21)
 

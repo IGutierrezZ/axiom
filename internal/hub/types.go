@@ -104,10 +104,10 @@ type InitResult struct {
 	AlreadyExisted     bool
 	AdoptedSkillsCount int
 	// Notes reúne los avisos de la inicialización: la omisión de openspec/specs/
-	// e INDEX.md con un axiom.yaml ilegible, la conservación de un axiom.yaml
+	// con un axiom.yaml ilegible, la conservación de un axiom.yaml
 	// con --force y las violaciones de la validación de las declaraciones.
 	Notes []string
-	// SpecsSkipped indica que no se crearon openspec/specs/ ni openspec/INDEX.md
+	// SpecsSkipped indica que no se creó openspec/specs/
 	// porque el axiom.yaml existente no se pudo leer.
 	SpecsSkipped bool
 	// Adoption es el informe de orígenes de migración y candidatos a technical_context del

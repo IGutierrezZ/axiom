@@ -1,7 +1,6 @@
 package idmigration_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,7 +13,6 @@ import (
 	"testing/fstest"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/legacyid"
-	"github.com/IGutierrezZ/axiom/v3/internal/livingdoc"
 )
 
 // runEnv es el entorno de una ejecución de la herramienta: la raíz, la lista de ficheros
@@ -149,14 +147,6 @@ func runRewrite(write bool, env runEnv) error {
 			return fmt.Errorf("no se pudo escribir %s: %w", p, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(env.Root, "openspec", "specs")); err == nil {
-		changed, err := syncIndex(env.Root)
-		if err != nil {
-			return fmt.Errorf("no se pudo regenerar INDEX.md: %w", err)
-		}
-		env.Logf("INDEX.md regenerado: %v", changed)
-	}
-
 	// Segunda pasada en memoria sobre lo escrito: debe ser un no-op (idempotencia).
 	again := migrate(migrateIn{Root: env.Root, Files: files, Entries: entries, Ctxs: ctxs, Res: res, DeclarePattern: true})
 	if len(again.Failures) > 0 || len(again.Files) > 0 {
@@ -242,7 +232,7 @@ func dedupe(in []string) []string {
 	return out
 }
 
-// ---- axiom.yaml e INDEX.md ----
+// ---- axiom.yaml ----
 
 // ensureSDDBlock inserta tras `workflow:` el bloque `sdd:` con el patrón de Axiom (D10). Si ya
 // declara ese mismo patrón no toca nada; con otro valor, falla.
@@ -309,26 +299,6 @@ func ensureSDDBlock(content string) (string, error) {
 		return content + nl + nl + block, nil
 	}
 	return content[:off] + nl + block + content[off:], nil
-}
-
-var syncDateRe = regexp.MustCompile(`(?m)^> \*\*Última Sincronización:\*\*.*$`)
-
-// syncIndex regenera openspec/INDEX.md con livingdoc.Sync y devuelve si cambió algo más que la
-// línea de fecha; si solo cambió la fecha, restaura el contenido anterior.
-func syncIndex(root string) (bool, error) {
-	target := filepath.Join(root, "openspec", "INDEX.md")
-	old, _ := os.ReadFile(target)
-	if _, err := livingdoc.NewService(root, nil, nil).Sync(context.Background()); err != nil {
-		return false, err
-	}
-	now, err := os.ReadFile(target)
-	if err != nil {
-		return false, err
-	}
-	if len(old) > 0 && syncDateRe.ReplaceAllString(string(old), "") == syncDateRe.ReplaceAllString(string(now), "") {
-		return false, os.WriteFile(target, old, 0o644)
-	}
-	return true, nil
 }
 
 // ---- auxiliares de prueba ----
@@ -525,11 +495,8 @@ func TestMigrateMiniatureMapPlanWriteEndToEnd(t *testing.T) {
 		!strings.Contains(after["axiom.yaml"], "(REQ-25.24)") || !strings.Contains(after["axiom.yaml"], "(REQ-27.1)") {
 		t.Errorf("axiom.yaml:\n%s", after["axiom.yaml"])
 	}
-	if idx := after["openspec/INDEX.md"]; !strings.Contains(idx, "RF-ASK-01") {
-		t.Errorf("INDEX.md regenerado debe usar los IDs nuevos:\n%s", idx)
-	}
 
-	// Una segunda ejecución de write no cambia nada y no escribe INDEX solo por la fecha.
+	// Una segunda ejecución de write no cambia nada.
 	if err := runMode("write", env); err != nil {
 		t.Fatalf("segundo write: %v", err)
 	}

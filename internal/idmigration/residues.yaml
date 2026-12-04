@@ -255,6 +255,10 @@ entries:
     scope: go-string
     category: default-pattern-fixture
     reason: "Fixtures de las pruebas que ejercitan el patrón por defecto REQ-<n>.<m>."
+  - paths: ["cmd/axiom/archive_check_ids_test.go"]
+    scope: go-string
+    category: default-pattern-fixture
+    reason: "Fixtures de la prueba de `axiom archive check-ids`, que ejercita el patrón por defecto REQ-<n>.<m>."
   - paths: ["internal/dashboard/*_test.go"]
     scope: go-string
     category: default-pattern-fixture
@@ -442,6 +446,11 @@ entries:
     tokens: [REQ-29.1, REQ-29.2, REQ-30.1, REQ-30.4, REQ-30.5, REQ-30.6, REQ-30.9, REQ-30.99, REQ-31.1, REQ-31.2]
     category: legacy-citation
     reason: "Bloque openspec de una capacidad retirada o histórica, conservado entero: cita IDs heredados como tales."
+  - paths: ["odd/tasks/f2-spec-viva.md"]
+    scope: md-code
+    tokens: [REQ-1.1, REQ-1.2, REQ-24.18, REQ-30.1, REQ-31.1, REQ-31.2, REQ-47.1]
+    category: legacy-citation
+    reason: "La delta de la spec viva copia requisitos enteros cuyos ejemplos citan el patrón por defecto e IDs heredados como tales."
   - paths: ["odd/tasks/trace-titulo-sin-id.md"]
     scope: md-code
     tokens: [REQ-1.1, REQ-24.3]

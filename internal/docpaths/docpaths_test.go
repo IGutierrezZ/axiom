@@ -48,9 +48,9 @@ func TestDocPathsClassifiesByRootNotExtension(t *testing.T) {
 		{"openspec/changes/archive/2026-11-09-x-y/proposal.md", "", false},
 		{"openspec/changes/archive/x/proposal.md", "", false},
 		{"openspec/changes/archive/2026-11-09-x", "", false},
-		// Specs, índice y contexto mantenido.
+		// Specs y contexto mantenido; un INDEX.md ya no es documentación de Axiom.
 		{"openspec/specs/a/spec.md", "openspec/specs", true},
-		{"openspec/INDEX.md", "openspec/INDEX.md", true},
+		{"openspec/INDEX.md", "", false},
 		{"openspec/INDEX.md.bak", "", false},
 		{"docs/contexto", "docs/contexto", true},
 		{"docs/contexto/a.md", "docs/contexto", true},
@@ -89,7 +89,7 @@ func TestDocPathsEmptyPlanningHome(t *testing.T) {
 	for rel, want := range map[string]bool{
 		"changes/x/design.md":               true,
 		"specs/a/spec.md":                   true,
-		"INDEX.md":                          true,
+		"INDEX.md":                          false,
 		"changes/archive/2026-01-02-x/p.md": true,
 		"main.go":                           false,
 		"changes/y/design.md":               false,
@@ -98,7 +98,7 @@ func TestDocPathsEmptyPlanningHome(t *testing.T) {
 			t.Errorf("Contains(%q) = %v, se esperaba %v", rel, got, want)
 		}
 	}
-	want := []string{"changes/x", "changes/archive", "specs", "INDEX.md"}
+	want := []string{"changes/x", "changes/archive", "specs"}
 	if got := set.Candidates(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Candidates = %v, se esperaba %v", got, want)
 	}
@@ -205,7 +205,7 @@ func TestLocalStateIncludesContext(t *testing.T) {
 
 func TestDocPathsCandidatesAreStableAndUnique(t *testing.T) {
 	set := mustNew(t, "openspec", "x", []string{"docs/ctx", "docs/a.md", "docs/a.md"}, []string{"docs/ref"})
-	want := []string{"openspec/changes/x", "openspec/changes/archive", "openspec/specs", "openspec/INDEX.md", "docs/ctx", "docs/a.md"}
+	want := []string{"openspec/changes/x", "openspec/changes/archive", "openspec/specs", "docs/ctx", "docs/a.md"}
 	if got := set.Candidates(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Candidates = %v, se esperaba %v", got, want)
 	}
@@ -256,7 +256,7 @@ func TestFromWorkspaceRebasesDeclaredPathsOntoTheGitRoot(t *testing.T) {
 			reference:  []string{"docs/contexto/ref"},
 			wantDocs:   []string{"changes/x/design.md", "docs/contexto/a.md"},
 			wantCode:   []string{"docs/contexto/ref/b.md", "docs/otro.md"},
-			candidates: []string{"changes/x", "changes/archive", "specs", "INDEX.md", "docs/contexto"},
+			candidates: []string{"changes/x", "changes/archive", "specs", "docs/contexto"},
 		},
 		{
 			name:       "openspec en la raíz git",
@@ -264,7 +264,7 @@ func TestFromWorkspaceRebasesDeclaredPathsOntoTheGitRoot(t *testing.T) {
 			maintained: []string{"docs/contexto"},
 			wantDocs:   []string{"openspec/changes/x/spec.md", "docs/contexto/a.md"},
 			wantCode:   []string{"requirements.txt"},
-			candidates: []string{"openspec/changes/x", "openspec/changes/archive", "openspec/specs", "openspec/INDEX.md", "docs/contexto"},
+			candidates: []string{"openspec/changes/x", "openspec/changes/archive", "openspec/specs", "docs/contexto"},
 		},
 		{
 			name:       "workspace en un subdirectorio",
@@ -273,7 +273,7 @@ func TestFromWorkspaceRebasesDeclaredPathsOntoTheGitRoot(t *testing.T) {
 			reference:  []string{"docs/contexto/ref"},
 			wantDocs:   []string{"sub/openspec/changes/x/spec.md", "sub/docs/contexto/a.md"},
 			wantCode:   []string{"docs/contexto/a.md", "sub/docs/contexto/ref/b.md"},
-			candidates: []string{"sub/openspec/changes/x", "sub/openspec/changes/archive", "sub/openspec/specs", "sub/openspec/INDEX.md", "sub/docs/contexto"},
+			candidates: []string{"sub/openspec/changes/x", "sub/openspec/changes/archive", "sub/openspec/specs", "sub/docs/contexto"},
 		},
 		{
 			name:       "rutas declaradas fuera de la raíz se descartan",
@@ -281,7 +281,7 @@ func TestFromWorkspaceRebasesDeclaredPathsOntoTheGitRoot(t *testing.T) {
 			maintained: []string{"../fuera", "/abs", `C:\abs`, ".", "docs/ok"},
 			wantDocs:   []string{"sub/docs/ok/a.md"},
 			wantCode:   []string{"fuera/a.md", "sub/docs/a.md"},
-			candidates: []string{"sub/openspec/changes/x", "sub/openspec/changes/archive", "sub/openspec/specs", "sub/openspec/INDEX.md", "sub/docs/ok"},
+			candidates: []string{"sub/openspec/changes/x", "sub/openspec/changes/archive", "sub/openspec/specs", "sub/docs/ok"},
 		},
 	}
 	for _, tc := range cases {

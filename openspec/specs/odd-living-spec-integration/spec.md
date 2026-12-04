@@ -83,10 +83,8 @@ El documento ODD PUEDE contener una sección `## Spec viva` con la delta OpenSpe
 
 ### Requirement: `axiom archive integrate --odd <feature>` Compone la Delta sobre la Spec Viva (RF-OLS-02)
 
-`axiom archive integrate --odd <feature>` DEBE leer `odd/tasks/<feature>.md` de la rama actual, validar sus secciones (RF-OLS-01, RF-OLS-05), comprobar las colisiones de identificadores (RF-OLS-04) y la comprobación estructural del contexto (RF-OLS-06), planificar la asignación de los identificadores provisionales de todas las capacidades del documento en un plan único (RF-RID-11, RF-RID-10) y componer cada delta sobre `openspec/specs/<capacidad>/spec.md` con la misma composición nativa que usa el archivado SDD (RF-ARC-11 de `sdd-archive-lifecycle`), ya con los identificadores definitivos. Todas las composiciones y la reescritura del documento ODD DEBEN validarse y componerse en memoria antes de escribir ninguna: o se aplican todas o ninguna (RF-RID-12). Cuando el documento contiene identificadores provisionales, la orden DEBE reescribirlos al definitivo en el propio documento ODD (la valla `openspec` de `## Spec viva` y sus líneas `Cubre:`) dentro del mismo conjunto atómico de escrituras que la spec viva, y DEBE dejar el mapa de provisional a definitivo en el documento y en el informe (RF-RID-14). La orden DEBE dejar el índice `openspec/INDEX.md` coherente con las especificaciones integradas cuando el proyecto lo mantiene. La orden NO DEBE tener compuertas: ni paradas, ni preguntas, ni aprobación humana (RF-RUT-18 de `organic-agent-trigger-rules`); NO DEBE crear artefactos SDD (`openspec/changes/<cambio>/`, `kickoff.yaml`, `gates.yaml`), NO DEBE escribir fuera de `openspec/specs/`, `openspec/INDEX.md` y el documento ODD, y NO DEBE modificar el documento ODD cuando este no contiene provisionales que asignar (conserva sus bytes). Un documento inexistente, una sección inválida, una composición no aplicable o un rechazo de las comprobaciones DEBE finalizar con código distinto de cero y con un motivo tipado que nombre la sección o el requisito y la continuación, sin escribir nada, tampoco en el documento ODD. La opción de solo lectura `--check` se rige por RF-OLS-10.
-(Previously: la orden no modificaba nunca el documento ODD y escribía solo en `openspec/specs/` e `openspec/INDEX.md`; ahora asigna los provisionales y reescribe el documento ODD dentro del mismo conjunto atómico, y la garantía de «no modifica el documento» se limita a un documento sin provisionales y a `--check`.)
-
-Supuesto: la actualización de `openspec/INDEX.md` sigue el criterio de `living-documentation` (RF-LDO-02): el diseño fija si la regeneración es siempre o solo cuando el índice ya existe.
+`axiom archive integrate --odd <feature>` DEBE leer `odd/tasks/<feature>.md` de la rama actual, validar sus secciones (RF-OLS-01, RF-OLS-05), comprobar las colisiones de identificadores (RF-OLS-04) y la comprobación estructural del contexto (RF-OLS-06), planificar la asignación de los identificadores provisionales de todas las capacidades del documento en un plan único (RF-RID-11, RF-RID-10) y componer cada delta sobre `openspec/specs/<capacidad>/spec.md` con la misma composición nativa que usa el archivado SDD (RF-ARC-11 de `sdd-archive-lifecycle`), ya con los identificadores definitivos. Todas las composiciones y la reescritura del documento ODD DEBEN validarse y componerse en memoria antes de escribir ninguna: o se aplican todas o ninguna (RF-RID-12). Cuando el documento contiene identificadores provisionales, la orden DEBE reescribirlos al definitivo en el propio documento ODD (la valla `openspec` de `## Spec viva` y sus líneas `Cubre:`) dentro del mismo conjunto atómico de escrituras que la spec viva, y DEBE dejar el mapa de provisional a definitivo en el documento y en el informe (RF-RID-14). La orden NO DEBE tener compuertas: ni paradas, ni preguntas, ni aprobación humana (RF-RUT-18 de `organic-agent-trigger-rules`); NO DEBE crear artefactos SDD (`openspec/changes/<cambio>/`, `kickoff.yaml`, `gates.yaml`), NO DEBE escribir fuera de `openspec/specs/` y el documento ODD, NO DEBE crear ni modificar `openspec/INDEX.md`, y NO DEBE modificar el documento ODD cuando este no contiene provisionales que asignar (conserva sus bytes). Un documento inexistente, una sección inválida, una composición no aplicable o un rechazo de las comprobaciones DEBE finalizar con código distinto de cero y con un motivo tipado que nombre la sección o el requisito y la continuación, sin escribir nada, tampoco en el documento ODD. La opción de solo lectura `--check` se rige por RF-OLS-10.
+(Previously: la orden dejaba además `openspec/INDEX.md` coherente con las especificaciones integradas cuando el proyecto lo mantenía y podía escribir en él; Axiom deja de generar ese índice y uno existente conserva sus bytes)
 
 #### Scenario: La delta se integra en la spec viva
 - **DADO** un documento ODD con `## Spec viva` que añade un requisito `(REQ-31.1)` a la capacidad `facturacion`, sin colisión
@@ -125,14 +123,18 @@ Supuesto: la actualización de `openspec/INDEX.md` sigue el criterio de `living-
 #### Scenario: El documento ODD forma parte del conjunto atómico
 - **DADO** un documento ODD con provisionales y un fallo inyectado al escribir el último destino
 - **CUANDO** se ejecuta la integración
-- **ENTONCES** la spec viva, `openspec/INDEX.md` y el documento ODD conservan sus bytes originales
+- **ENTONCES** la spec viva y el documento ODD conservan sus bytes originales
 
 #### Scenario: Se escribe solo en los destinos permitidos
 - **DADO** una integración válida con provisionales
 - **CUANDO** termina
-- **ENTONCES** los únicos ficheros modificados están en `openspec/specs/`, `openspec/INDEX.md` y el propio documento ODD
+- **ENTONCES** los únicos ficheros modificados están en `openspec/specs/` y el propio documento ODD
 
----
+#### Scenario: Integrar no crea ni toca `openspec/INDEX.md`
+- **DADO** una integración válida, primero en un proyecto sin `openspec/INDEX.md` y después en uno con un `openspec/INDEX.md` existente
+- **CUANDO** termina
+- **ENTONCES** en el primero no existe `openspec/INDEX.md`
+- **Y** en el segundo `openspec/INDEX.md` conserva sus bytes
 
 ### Requirement: Idempotencia de la Integración ODD (RF-OLS-03)
 
@@ -475,15 +477,16 @@ El marcador `Sin impacto en la spec` y la etiqueta `Motivo:` DEBEN tener una ún
 - **Y** ninguno de los dos conserva un literal propio de la etiqueta
 ### Requirement: `axiom archive integrate --odd <feature> --check` Proyecta los Requisitos y el Mapa Previsto sin Escribir (RF-OLS-10)
 
-`axiom archive integrate --odd <feature>` DEBE aceptar una opción de solo lectura `--check` que valide el documento ODD y planifique la integración exactamente como lo haría la integración real (secciones, colisiones, identificadores inexistentes, provisionales mal usados, duplicados entre capacidades, comprobación del contexto), pero NO DEBE escribir ningún fichero: ni la spec viva, ni `openspec/INDEX.md`, ni el documento ODD, ni temporales. La salida JSON del informe (`axiom.odd-integration/v1`) DEBE proyectar, con la opción `--check`, un campo `requirements` con las listas `modifies` (los identificadores existentes que la delta toca: MODIFIED, REMOVED y el nombre antiguo de RENAMED) y `creates` (los requisitos que la delta crea: ADDED), y el mapa previsto de provisional a definitivo con la capacidad de cada entrada (RF-RID-14). El campo `requirements` es aditivo: no cambia ningún campo anterior del informe. Con la opción `--check` el código de salida es `0` si la integración real sería aceptada y distinto de cero, con el mismo motivo tipado, si sería rechazada. Es el equivalente mínimo de `axiom sdd status` para ODD: no existe un status ODD completo.
+`axiom archive integrate --odd <feature>` DEBE aceptar una opción de solo lectura `--check` que valide el documento ODD y planifique la integración exactamente como lo haría la integración real (secciones, colisiones, identificadores inexistentes, provisionales mal usados, duplicados entre capacidades, comprobación del contexto), pero NO DEBE escribir ningún fichero: ni la spec viva, ni el documento ODD, ni temporales. La salida JSON del informe (`axiom.odd-integration/v1`) DEBE proyectar, con la opción `--check`, un campo `requirements` con las listas `modifies` (los identificadores existentes que la delta toca: MODIFIED, REMOVED y el nombre antiguo de RENAMED) y `creates` (los requisitos que la delta crea: ADDED), y el mapa previsto de provisional a definitivo con la capacidad de cada entrada (RF-RID-14). El campo `requirements` es aditivo: no cambia ningún campo anterior del informe. Con la opción `--check` el código de salida es `0` si la integración real sería aceptada y distinto de cero, con el mismo motivo tipado, si sería rechazada. Es el equivalente mínimo de `axiom sdd status` para ODD: no existe un status ODD completo.
 
-«Exactamente como la integración real» significa la misma secuencia de comprobaciones: configuración (`baseline:` residual, negativa ISO de RF-OLS-07, patrón accesible de RF-RID-08), documento y secciones (RF-OLS-01, RF-OLS-05), plan único (RF-RID-11), clasificación de lo ya integrado (RF-OLS-03), colisiones (RF-OLS-04), composición en memoria, duplicados entre capacidades (RF-RID-13) y comprobación estructural del contexto técnico de la rama (RF-OLS-06). Solo se omiten las dos cosas que existen para escribir: la guarda de rama del escritor y la regeneración de `openspec/INDEX.md`, que es un derivado de la spec viva y no puede rechazar una integración. Cada entrada del mapa previsto lleva su estado: `assigned` (número nuevo), `kept` (número que el mapa guardado ya asignó y se conserva) o `reassigned` (número ocupado por otro cambio que se sustituiría, con el definitivo anterior). Sobre un documento ya integrado, `--check` termina con `0`, informa de que no hay nada que integrar, proyecta `requirements` con los identificadores que el documento ya lleva y el mapa guardado con todas sus entradas en estado `kept`.
+«Exactamente como la integración real» significa la misma secuencia de comprobaciones: configuración (`baseline:` residual, negativa ISO de RF-OLS-07, patrón accesible de RF-RID-08), documento y secciones (RF-OLS-01, RF-OLS-05), plan único (RF-RID-11), clasificación de lo ya integrado (RF-OLS-03), colisiones (RF-OLS-04), composición en memoria, duplicados entre capacidades (RF-RID-13) y comprobación estructural del contexto técnico de la rama (RF-OLS-06). Solo se omite lo que existe para escribir: la guarda de rama del escritor. Cada entrada del mapa previsto lleva su estado: `assigned` (número nuevo), `kept` (número que el mapa guardado ya asignó y se conserva) o `reassigned` (número ocupado por otro cambio que se sustituiría, con el definitivo anterior). Sobre un documento ya integrado, `--check` termina con `0`, informa de que no hay nada que integrar, proyecta `requirements` con los identificadores que el documento ya lleva y el mapa guardado con todas sus entradas en estado `kept`.
+(Previously: `--check` omitía también la regeneración de `openspec/INDEX.md` que hacía la integración real; Axiom deja de generar ese índice)
 
 #### Scenario: `--check` no escribe nada
 
 - **DADO** un documento ODD con un ADDED provisional y un MODIFIED de un requisito existente
 - **CUANDO** se ejecuta `axiom archive integrate --odd <feature> --check`
-- **ENTONCES** ningún fichero del árbol cambia (spec viva, `openspec/INDEX.md`, documento ODD)
+- **ENTONCES** ningún fichero del árbol cambia (spec viva, documento ODD)
 - **Y** el código de salida es `0`
 
 #### Scenario: `--check` proyecta `requirements` y el mapa previsto
@@ -528,10 +531,10 @@ El marcador `Sin impacto en la spec` y la etiqueta `Motivo:` DEBEN tener una ún
 - **ENTONCES** el mapa previsto contiene esa entrada en estado `reassigned`, con el definitivo anterior y el nuevo
 - **Y** ningún fichero cambia
 
-#### Scenario: `--check` aplica la comprobación del contexto y no regenera el índice
+#### Scenario: `--check` aplica la comprobación del contexto
 
-- **DADO** un proyecto con `technical_context` cuya rama modifica una ruta de referencia, y un `openspec/INDEX.md` existente
+- **DADO** un proyecto con `technical_context` cuya rama modifica una ruta de referencia
 - **CUANDO** se ejecuta la integración con `--check`
 - **ENTONCES** finaliza con el mismo motivo tipado de la comprobación del contexto que la integración real
-- **Y** `openspec/INDEX.md` conserva sus bytes
+- **Y** ningún fichero cambia
 

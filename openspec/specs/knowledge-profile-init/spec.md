@@ -48,15 +48,15 @@ Bajo el perfil `knowledge`, el archivo `axiom.yaml` DEBE generarse con:
 El inicializador DEBE crear la estructura canónica de documentación viva dentro del repositorio de especificaciones:
 - `openspec/specs/` para las especificaciones vivas organizadas por dominio.
 - `openspec/changes/` para las solicitudes de cambio y propuestas.
-- `openspec/INDEX.md` inicializado como catálogo maestro vacío o con el encabezado de proyecto.
 
-#### Scenario: Creación de directorios y catálogo OpenSpec
+El inicializador NO DEBE crear `openspec/INDEX.md`.
+(Previously: el inicializador creaba también `openspec/INDEX.md` como catálogo maestro con el encabezado del proyecto; Axiom deja de generar ese índice)
+
+#### Scenario: Creación de directorios OpenSpec
 - **DADO** la ejecución de `axiom init --profile=knowledge`
 - **CUANDO** finaliza la creación de archivos
 - **ENTONCES** existen en disco los directorios `openspec/specs/` y `openspec/changes/`
-- **Y** existe el archivo `openspec/INDEX.md` con la metadata inicial del catálogo maestro
-
----
+- **Y** no existe el archivo `openspec/INDEX.md`
 
 ### Requirement: Configuración Automática de Servidores MCP en .mcp.json (RF-KNW-04)
 

@@ -10,6 +10,7 @@
 ./internal/branch/engine TestWriterInventoryEveryWriterIsGuardedOrExempt
 ./internal/integrations TestImportsDirection
 ./internal/idmigration TestRepositoryLegacyIDResidues
+./internal/cli TestRepositorySpecIDsAreUnique
 ./internal/dashboard TestEveryDashboardRouteIsClassifiedForTheSecretsCanary
 ./internal/dashboard TestHomeStylesUseTokensAndKeepStatesVisible
 ./internal/dashboard TestIncrementStylesDefineTheirComponentsWithTokens

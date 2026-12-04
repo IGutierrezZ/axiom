@@ -148,7 +148,6 @@ Todas las rutas existen hoy en `server.go`. Los DTO están en `types.go`.
 |--------|--------|
 | Lista de dominios y métricas | `GET /api/archive/specs` |
 | Visor del dominio | `GET /api/archive/specs/<domain>`. Renderizar los requisitos y los escenarios con DADO/CUANDO/ENTONCES |
-| Sincronizar catálogo | `POST /api/archive/sync` |
 | Historial y cambios en curso | **Hueco** |
 
 ### Código y grafo (`Codigo.dc.html`)

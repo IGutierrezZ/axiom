@@ -195,16 +195,9 @@ axiom sdd archive-integrate --cwd "<workspaceRoot>" --change "{change-name}" --s
 
 Si además existen requisitos de especificaciones monolíticas previas que quedan superados fuera de la sección `REMOVED`, especifícalos con `--superseded-requirements "Nombre Req 1 (REQ-x.y), <capacidad>/Nombre Req 2 (REQ-x.z)"`. Cada nombre casa por su nombre completo, incluido el identificador entre paréntesis, y admite el prefijo `<capacidad>/`; sin prefijo debe casar en una sola capacidad (`superseded_requirement_ambiguous` pide el prefijo y `superseded_requirement_unknown` rechaza un nombre inexistente).
 
-#### Refresh the Master Catalog
+#### No Catalog to Refresh
 
-After every delta spec is in place (integrated above) and before Step 3, regenerate `openspec/INDEX.md` with the native producer (RF-ARC-02 (4)). Run it once for the whole change:
-
-```bash
-axiom archive sync --path "<workspaceRoot>"
-```
-
-- A nonzero exit is a blocking failure: STOP and report `blocked` with the exact message. Do not write `openspec/INDEX.md` by hand and do not move the change.
-- Archive updates no roadmap: `axiom.yaml` and `openspec/config.yaml` cannot declare any, so there is nothing else to refresh.
+Archive writes no catalog file: Axiom does not generate `openspec/INDEX.md`. An existing one keeps its bytes; do not edit it as part of the archive. Archive updates no roadmap either: `axiom.yaml` and `openspec/config.yaml` cannot declare any, so there is nothing to refresh before Step 3.
 
 ### Step 2b: Tracker Follow-up Section (`continuous` with an active tracker, BEFORE the move)
 

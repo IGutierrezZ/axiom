@@ -14,7 +14,7 @@ import (
 func TestArchiveListReadsThePlanningHomeCatalog(t *testing.T) {
 	ws := workspacetest.Canonical(t)
 	workspacetest.WriteFile(t, filepath.Join(ws.Home, "specs", "facturacion", "spec.md"),
-		"# Facturación\n\n### Requirement: Regla de facturación (REQ-1)\nTexto.\n")
+		"# Facturación\n\n### Requirement: Regla de facturación (REQ-1)\nTexto.\n\n#### Scenario: Factura anual\n- DADO un cliente\n")
 
 	for name, start := range map[string]string{
 		"carpeta maestra":       ws.Master,
@@ -36,7 +36,7 @@ func TestArchiveListReadsThePlanningHomeCatalog(t *testing.T) {
 	assertNoOpenSpecOutsideSpecsRepository(t, ws)
 }
 
-// RF-PLH-10 y RF-LDO-06: con la ubicación antigua divergente, `archive list` sigue
+// RF-PLH-10 y RF-LDO-07: con la ubicación antigua divergente, `archive list` sigue
 // leyendo solo el planning home e imprime el aviso (Q14), aunque el catálogo esté
 // vacío.
 func TestArchiveListPrintsTheLegacyLocationWarning(t *testing.T) {

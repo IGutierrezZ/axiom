@@ -82,7 +82,6 @@ internal/integrations/secrets/default.go	Memory.Set
 internal/integrations/secrets/default.go	NewMemory
 internal/integrations/secrets/default.go	SetDefaultForTest
 internal/isoevidence/model.go	AllCodes
-internal/livingdoc/service.go	Service.GetIndexPath
 internal/livingdoc/service.go	Service.GetSpecsRoot
 internal/multirole/detector.go	RoleExists
 internal/sddstatus/openspec_archive_compose.go	ComposeOpenSpecCanonicalSpec

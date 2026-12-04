@@ -25,7 +25,6 @@ type Set struct {
 	archiveDir  string         // <p>/changes/archive
 	archiveName *regexp.Regexp // <fecha>-<x>, nombre completo de la carpeta archivada
 	specsDir    string         // <p>/specs
-	indexFile   string         // <p>/INDEX.md
 	maintained  []string
 	reference   []string
 }
@@ -49,7 +48,6 @@ func New(planningRel, change string, maintained, reference []string) (Set, error
 		archiveDir:  join(home, "changes", "archive"),
 		archiveName: regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-` + regexp.QuoteMeta(change) + `$`),
 		specsDir:    join(home, "specs"),
-		indexFile:   join(home, "INDEX.md"),
 	}
 	for _, group := range []struct {
 		name string
@@ -115,7 +113,7 @@ func underAny(rel string, dirs []string) bool {
 }
 
 // Root devuelve la raíz de pathspec que cubre rel (la carpeta del cambio, la carpeta
-// archivada, `<p>/specs`, `<p>/INDEX.md` o la ruta
+// archivada, `<p>/specs` o la ruta
 // mantenida declarada) y false si rel no es documentación. Una ruta bajo
 // `technical_context.reference` nunca lo es, aunque coincida con otra regla.
 func (s Set) Root(rel string) (string, bool) {
@@ -132,8 +130,6 @@ func (s Set) Root(rel string) (string, bool) {
 		}
 	case under(rel, s.specsDir):
 		return s.specsDir, true
-	case rel == s.indexFile:
-		return s.indexFile, true
 	}
 	for _, root := range s.maintained {
 		if rel == root || under(rel, root) {
@@ -159,7 +155,7 @@ func (s Set) Candidates() []string {
 	if s.changeDir == "" {
 		return nil
 	}
-	roots := []string{s.changeDir, s.archiveDir, s.specsDir, s.indexFile}
+	roots := []string{s.changeDir, s.archiveDir, s.specsDir}
 	roots = append(roots, s.maintained...)
 	seen := make(map[string]bool, len(roots))
 	var unique []string

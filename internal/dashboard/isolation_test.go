@@ -13,7 +13,7 @@ import (
 )
 
 // Helpers that let a test run a side-effecting dashboard flow (sync, upgrade,
-// archive sync, git status) against a throwaway project instead of the
+// git status) against a throwaway project instead of the
 // repository checkout. See TestMain for the package-wide guarantees.
 
 // writeFixtureFile writes content to rel (slash-separated) under root, creating

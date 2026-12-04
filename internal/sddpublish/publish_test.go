@@ -239,8 +239,9 @@ func TestPublishOnlyContextMakesNoCommit(t *testing.T) {
 	}
 }
 
-// RF-ARC-08: el archivado publica la carpeta archivada, los borrados de `changes/<x>/`, las specs y el
-// índice, con el mensaje de archivado y solo con `--archive` en la rama de archivado.
+// RF-ARC-08: el archivado publica la carpeta archivada, los borrados de `changes/<x>/` y las specs,
+// con el mensaje de archivado y solo con `--archive` en la rama de archivado. Un INDEX.md
+// modificado no es documentación de Axiom: no entra en el commit.
 func TestPublishCommitsArchiveDeletions(t *testing.T) {
 	t.Parallel()
 	repo, bare := newMonorepo(t)
@@ -281,7 +282,6 @@ func TestPublishCommitsArchiveDeletions(t *testing.T) {
 		t.Errorf("context = %q, se esperaba archive", result.Context)
 	}
 	want := []string{
-		"openspec/INDEX.md",
 		"openspec/changes/archive/2026-11-09-x/design.md",
 		"openspec/changes/archive/2026-11-09-x/proposal.md",
 		"openspec/changes/x/design.md",

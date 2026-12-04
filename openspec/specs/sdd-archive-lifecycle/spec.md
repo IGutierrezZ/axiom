@@ -40,16 +40,17 @@ La fase `archive` NO DEBE ejecutarse como un paso inmediato tras la finalizació
 
 ### Requirement: Contenido del Archivado (RF-ARC-02)
 
-Al ejecutarse `archive` con su precondición satisfecha (RF-ARC-01), el sistema DEBE: (1) integrar los deltas del incremento en la spec viva `openspec/specs/`, sin crear nunca una segunda spec viva, asignando antes el número definitivo de los identificadores provisionales de todas las capacidades en un plan único, componiendo también las capacidades nuevas, reescribiendo el provisional en la spec viva, las líneas `Cubre:` de las tareas, las deltas del cambio y la matriz de los informes de verify, y escribiendo la traza del mapa de provisional a definitivo (RF-ARC-15); (2) con `technical_context.maintained` declarado, integrar el delta de contexto del cambio en las rutas mantenidas con el mismo mecanismo de edición dirigida con verificación nativa, registrando la traza por entrada (RF-ARC-04), sin modificar nunca las rutas del modo `reference` (RF-CTX-05); (3) transferir el incremento a `openspec/changes/archive/`; y (4) actualizar el inventario maestro (`openspec/INDEX.md`) y los roadmaps declarados que referencien el incremento. Las integraciones (1) y (2), incluida la asignación y la reescritura, DEBEN completarse y verificarse antes de la transferencia (3), porque un incremento archivado es inmutable (RF-ARC-03).
-(Previously: la integración (1) solo componía los deltas por dominio; no asignaba identificadores provisionales, no reescribía las tareas ni las deltas, no dejaba traza y las capacidades nuevas se copiaban sin pasar por la composición nativa)
+Al ejecutarse `archive` con su precondición satisfecha (RF-ARC-01), el sistema DEBE: (1) integrar los deltas del incremento en la spec viva `openspec/specs/`, sin crear nunca una segunda spec viva, asignando antes el número definitivo de los identificadores provisionales de todas las capacidades en un plan único, componiendo también las capacidades nuevas, reescribiendo el provisional en la spec viva, las líneas `Cubre:` de las tareas, las deltas del cambio y la matriz de los informes de verify, y escribiendo la traza del mapa de provisional a definitivo (RF-ARC-15); (2) con `technical_context.maintained` declarado, integrar el delta de contexto del cambio en las rutas mantenidas con el mismo mecanismo de edición dirigida con verificación nativa, registrando la traza por entrada (RF-ARC-04), sin modificar nunca las rutas del modo `reference` (RF-CTX-05); (3) transferir el incremento a `openspec/changes/archive/`; y (4) actualizar los roadmaps declarados que referencien el incremento. El archivado NO DEBE crear ni modificar `openspec/INDEX.md`. Las integraciones (1) y (2), incluida la asignación y la reescritura, DEBEN completarse y verificarse antes de la transferencia (3), porque un incremento archivado es inmutable (RF-ARC-03).
+(Previously: el punto (4) actualizaba también el inventario maestro `openspec/INDEX.md`; Axiom deja de generar ese índice y uno existente conserva sus bytes)
 
-#### Scenario: Archivado exitoso actualiza incremento, especificación viva e inventario
+#### Scenario: Archivado exitoso actualiza incremento, especificación viva y roadmaps
 
 - **DADO** un cambio cuya precondición de archivado ya está satisfecha
 - **CUANDO** se ejecuta `archive`
 - **ENTONCES** el incremento se transfiere a `openspec/changes/archive/`
 - **Y** la especificación viva en `openspec/specs/` incorpora los requerimientos `ADDED`/`MODIFIED`/`REMOVED` del cambio
-- **Y** `openspec/INDEX.md` y los roadmaps afectados reflejan el incremento como archivado
+- **Y** los roadmaps afectados reflejan el incremento como archivado
+- **Y** `openspec/INDEX.md` no se crea ni se modifica
 
 #### Scenario: Archivado con contexto mantenido integra el delta de contexto
 
@@ -78,8 +79,6 @@ Al ejecutarse `archive` con su precondición satisfecha (RF-ARC-01), el sistema 
 - **CUANDO** se ejecuta `archive`
 - **ENTONCES** el incremento permanece en `openspec/changes/<cambio>/`
 - **Y** ninguna spec viva ni ningún fichero del cambio cambia
-
----
 
 ### Requirement: Sellado Inmutable Post-Archive y Gestión Exclusiva vía Bug o Nuevo Incremento (RF-ARC-03)
 
@@ -281,8 +280,8 @@ En los repositorios con rama de cambio (`monorepo-embedded`), `archive` DEBE eje
 
 ### Requirement: Publicación de la Documentación Tras el Archivado (RF-ARC-08)
 
-Una vez completado `archive`, la documentación que toca el archivado DEBE poder publicarse con `axiom sdd publish --change <x> --archive` (capacidad `sdd-docs-publication`) sobre la rama donde se archivó (el indicador `--archive` selecciona la rama de archivado como rama esperada de `publish`): en `monorepo-embedded`, la rama de archivado `<prefijo>/<cambio>-archive` que prepara `axiom branch ensure --change <x> --archive` (RF-BRA-13 de `change-branch-lifecycle`); en el repositorio de specs de un `multirepo`, su rama de integración, donde se archiva in situ. La publicación DEBE incluir únicamente rutas de la lista cerrada de documentación (RF-PUB-01): la carpeta archivada del cambio bajo `openspec/changes/archive/`, el borrado del directorio `openspec/changes/<x>/`, las especificaciones vivas de `openspec/specs/` que integró el archivado, `openspec/INDEX.md` y las rutas de contexto técnico mantenido a las que el archivado integró su delta (RF-ARC-04). NO DEBE incluir código ni rutas de `technical_context.reference`. En un cambio `continuous` con `docs_publication: auto` el orquestador DEBE ejecutar la publicación al cerrar el archivado, sin preguntar (RF-PUB-08); en un cambio sin ese campo DEBE ofrecer `axiom sdd publish --change <x> --archive` como siguiente paso, y en un cambio `checkpointed` DEBE ofrecerlo igualmente, sin parada adicional. `archive` NO DEBE ejecutar `git commit` ni `git push` por sí mismo: la publicación es una orden aparte. Una negativa de `publish` (rama equivocada, almacén sin ficheros, remoto inexistente) es informativa y NO revierte el archivado. La PR documental contra la integración y su merge siguen siendo decisión de la persona (RF-ARC-07).
-(Previously: la lista incluía también las rutas de baseline a las que el archivado integraba su delta; la baseline ajena se retira)
+Una vez completado `archive`, la documentación que toca el archivado DEBE poder publicarse con `axiom sdd publish --change <x> --archive` (capacidad `sdd-docs-publication`) sobre la rama donde se archivó (el indicador `--archive` selecciona la rama de archivado como rama esperada de `publish`): en `monorepo-embedded`, la rama de archivado `<prefijo>/<cambio>-archive` que prepara `axiom branch ensure --change <x> --archive` (RF-BRA-13 de `change-branch-lifecycle`); en el repositorio de specs de un `multirepo`, su rama de integración, donde se archiva in situ. La publicación DEBE incluir únicamente rutas de la lista cerrada de documentación (RF-PUB-01): la carpeta archivada del cambio bajo `openspec/changes/archive/`, el borrado del directorio `openspec/changes/<x>/`, las especificaciones vivas de `openspec/specs/` que integró el archivado y las rutas de contexto técnico mantenido a las que el archivado integró su delta (RF-ARC-04). NO DEBE incluir código ni rutas de `technical_context.reference`. En un cambio `continuous` con `docs_publication: auto` el orquestador DEBE ejecutar la publicación al cerrar el archivado, sin preguntar (RF-PUB-08); en un cambio sin ese campo DEBE ofrecer `axiom sdd publish --change <x> --archive` como siguiente paso, y en un cambio `checkpointed` DEBE ofrecerlo igualmente, sin parada adicional. `archive` NO DEBE ejecutar `git commit` ni `git push` por sí mismo: la publicación es una orden aparte. Una negativa de `publish` (rama equivocada, almacén sin ficheros, remoto inexistente) es informativa y NO revierte el archivado. La PR documental contra la integración y su merge siguen siendo decisión de la persona (RF-ARC-07).
+(Previously: la lista incluía también `openspec/INDEX.md`; Axiom deja de generar ese índice)
 
 #### Scenario: Monorepo publica la rama de archivado
 
@@ -343,6 +342,7 @@ Una vez completado `archive`, la documentación que toca el archivado DEBE poder
 - **CUANDO** `publish` se niega con `code_commits_unpublished`
 - **ENTONCES** el cambio sigue archivado en `openspec/changes/archive/`
 - **Y** el orquestador presenta la negativa como informativa con la orden de push
+
 ### Requirement: Al Menos un Escenario por Requisito en el Archivado de un Proyecto ISO (RF-ARC-09)
 
 En un cambio ISO (sellado con `iso`, RF-ISO-01 de `sdd-iso-evidence` y RF-KOF-12 de `sdd-lane-kickoff`), la composición del archivado (`archive` y `axiom sdd archive-compose` cuando resuelve el dominio en la baseline del proyecto (`openspec/specs/`) y puede determinar el cambio, por `--change` o porque la delta está en la carpeta de un cambio; supuesto visible) DEBE rechazar, sin escribir ningún documento y con un motivo tipado que nombre el dominio, la sección y el requisito, todo requisito ADDED o MODIFIED de la delta que no contenga al menos un escenario (un encabezado `#### Scenario:`). NO se aplica a los requisitos REMOVED ni RENAMED. `axiom sdd status` DEBE adelantar el rechazo con el mismo motivo tipado en cuanto la delta existe (RF-CLI-11 de `axiom-sdd-cli-integration`). Fuera de un cambio ISO la composición NO cambia. Un cambio sellado sin `iso`, o sin instantánea, es un cambio no ISO y la regla NO se aplica. Cuando `axiom sdd archive-compose` se invoca con `--canonical` y `--delta` sin contexto de proyecto ni de cambio, no hay instantánea que consultar y la regla NO se aplica.

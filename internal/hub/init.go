@@ -147,7 +147,7 @@ func loadViolations(err error) []string {
 // Antes de escribir ni registrar nada, también antes de crear el directorio
 // destino, evalúa los marcadores del propio destino (inspectOwnMarkers). Con una
 // `baseline:` residual rechaza el alta (RF-TOP-12), y con un axiom.yaml que no se
-// puede leer no crea openspec/specs/ ni openspec/INDEX.md, conserva el resto del
+// puede leer no crea openspec/specs/, conserva el resto del
 // andamiaje de su perfil e informa en InitResult.Notes. Las violaciones de las declaraciones se informan
 // pero no cambian el resultado: REQ-24.23 sitúa a init entre las operaciones que
 // completan su resultado.
@@ -203,11 +203,11 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		notes = append(notes, fmt.Sprintf("Se conserva %s sin sobrescribirlo aunque se pidió --force: declara `technical_context:`, `git:`, `workflow:`, `sdd:`, `delivery:` o `repositories:`, o no se puede leer, y regenerarlo perdería esa declaración. Edítalo a mano o retira esos bloques antes de volver a ejecutar `axiom init --force`.", pathquote.Quote(configPath)))
 	}
 
-	// Con un axiom.yaml que no se puede leer no se crean openspec/specs/ ni
-	// openspec/INDEX.md: no hay forma de saber qué declara el proyecto.
+	// Con un axiom.yaml que no se puede leer no se crea openspec/specs/: no hay
+	// forma de saber qué declara el proyecto.
 	writeSpecs := markers.declarations.ParseErr == nil
 	if !writeSpecs {
-		notes = append(notes, fmt.Sprintf("No se puede leer %s (%v): no se crean openspec/specs/ ni openspec/INDEX.md. Ejecuta `axiom workspace validate --path %s` y corrige el fichero.",
+		notes = append(notes, fmt.Sprintf("No se puede leer %s (%v): no se crea openspec/specs/. Ejecuta `axiom workspace validate --path %s` y corrige el fichero.",
 			pathquote.Quote(configPath), markers.declarations.ParseErr, pathquote.Quote(absPath)))
 	}
 
@@ -280,17 +280,8 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		}
 	}
 
-	// 2.1 En perfil knowledge, asegurar openspec/INDEX.md e inyectar .mcp.json
+	// 2.1 En perfil knowledge, inyectar .mcp.json
 	if opts.Profile == "knowledge" || opts.Profile == "spec-only" {
-		indexPath := filepath.Join(absPath, "openspec", "INDEX.md")
-		if writeSpecs && !fileExists(indexPath) {
-			initialIndex := fmt.Sprintf("# Catálogo Maestro de Especificaciones Vivas — %s\n\n> **Proyecto:** %s (Spec-Driven Knowledge Base)\n> **Perfil:** Knowledge\n\n---\n\n## Resumen de Especificaciones Vivas\n\n| Dominio | Título de la Especificación | Reqs | Escenarios | Enlace |\n| :--- | :--- | :---: | :---: | :--- |\n", opts.Name, opts.Name)
-			if err := os.WriteFile(indexPath, []byte(initialIndex), 0644); err != nil {
-				return nil, fmt.Errorf("fallo al escribir %s: %w", indexPath, err)
-			}
-			createdFiles = append(createdFiles, indexPath)
-		}
-
 		if err := InjectKnowledgeMCPServers(absPath); err != nil {
 			return nil, fmt.Errorf("inyectar servidores MCP en .mcp.json: %w", err)
 		}

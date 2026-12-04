@@ -121,7 +121,7 @@ func TestSpecsViewerOmitsHistoryAndAffectedSpecs(t *testing.T) {
 		}
 	}
 	live := readAsset(t, "js/screens/livingdoc.js")
-	for _, marker := range []string{"api('/api/archive/sync', { method: 'POST' })", "renderSpec(content)", "Fallo al sincronizar", "last_sync", "total_requirements"} {
+	for _, marker := range []string{"renderSpec(content)", "last_sync", "total_requirements"} {
 		if !strings.Contains(live, marker) {
 			t.Errorf("livingdoc.js no contiene %q", marker)
 		}

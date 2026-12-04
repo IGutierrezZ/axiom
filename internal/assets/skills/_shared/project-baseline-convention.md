@@ -21,7 +21,7 @@ A project may declare in its `axiom.yaml` a technical context: documentation tha
 
 - Never create, modify, or delete files under `technicalContext.reference` paths.
 - Files under `technicalContext.maintained` paths change only through the archive integration (`axiom archive context`), never by editing them directly from a phase.
-- A phase never writes `openspec/specs/` or `openspec/INDEX.md`: only `sdd-archive` promotes the delta specs of the change.
+- A phase never writes `openspec/specs/`: only `sdd-archive` promotes the delta specs of the change.
 
 ## 4. Checking the context delta from the spec and apply phases
 

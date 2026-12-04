@@ -61,14 +61,9 @@ func TestInitKnowledgeProfile(t *testing.T) {
 		t.Errorf("se esperaba directorio openspec/changes")
 	}
 
-	// 4. Verificar openspec/INDEX.md
-	indexPath := filepath.Join(tempDir, "openspec", "INDEX.md")
-	indexBytes, err := os.ReadFile(indexPath)
-	if err != nil {
-		t.Fatalf("error leyendo openspec/INDEX.md: %v", err)
-	}
-	if !strings.Contains(string(indexBytes), "Catálogo Maestro de Especificaciones Vivas") {
-		t.Errorf("contenido inesperado en INDEX.md: %s", string(indexBytes))
+	// 4. Axiom no genera ningún índice de la spec viva.
+	if _, err := os.Stat(filepath.Join(tempDir, "openspec", "INDEX.md")); !os.IsNotExist(err) {
+		t.Errorf("no debe crearse openspec/INDEX.md (err=%v)", err)
 	}
 
 	// 5. Verificar .mcp.json

@@ -1,16 +1,12 @@
 package livespec
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/IGutierrezZ/axiom/v3/internal/livingdoc"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
 // Costuras de las pruebas: inyectan un fallo en cada punto de escritura del camino de
@@ -20,7 +16,6 @@ var (
 	renameFile    = os.Rename
 	restoreFile   = os.WriteFile
 	removeFile    = os.Remove
-	syncIndex     = syncIndexOf
 )
 
 // tempNameOf es el temporal determinista de un destino: `.<base>.axiom-tmp` junto a él. Un
@@ -46,19 +41,16 @@ type fileWrite struct {
 	Name    string
 }
 
-// writeOptions configura writeSet. Retry es la orden que el motivo propone repetir y
-// Extra un paso posterior a los renombrados (la regeneración del índice) que devuelve lo
-// que escribe y cómo deshacerlo, y que si falla se deshace junto con el resto.
+// writeOptions configura writeSet. Retry es la orden que el motivo propone repetir.
 type writeOptions struct {
 	Retry string
-	Extra func() (written []string, undo func() (failed []string), err error)
 }
 
 // writeSet escribe todos los ficheros o ninguno (RF-RID-12): primero un temporal por fichero
 // junto a su destino y, solo si todos se escriben, los renombra; ante cualquier fallo
 // restaura lo ya renombrado y quita lo creado. Si la restauración falla conserva el
 // rollbackError, que nombra cada ruta no restaurada. Sin ficheros no toca el disco.
-// Devuelve las rutas absolutas escritas, con las del paso extra al final.
+// Devuelve las rutas absolutas escritas.
 func writeSet(files []fileWrite, opts writeOptions) ([]string, error) {
 	if len(files) == 0 {
 		return nil, nil
@@ -108,29 +100,16 @@ func writeSet(files []fileWrite, opts writeOptions) ([]string, error) {
 		done++
 	}
 
-	written := make([]string, 0, len(files)+1)
+	written := make([]string, 0, len(files))
 	for _, f := range files {
 		written = append(written, f.Path)
-	}
-	if opts.Extra != nil {
-		extra, undoExtra, err := opts.Extra()
-		if err != nil {
-			failures := restore(undo)
-			rollbackDirs(undo)
-			if undoExtra != nil {
-				failures = append(failures, undoExtra()...)
-			}
-			return nil, rollbackError(err, failures, opts.Retry)
-		}
-		written = append(written, extra...)
 	}
 	return written, nil
 }
 
 // Apply escribe todas las especificaciones del plan o ninguna (RF-OLS-02) con writeSet. Con
-// una integración sin cambios no toca el disco. Si el proyecto ya tiene openspec/INDEX.md
-// lo regenera con livingdoc.Service.Sync y, si eso falla, también lo deshace. Devuelve las
-// rutas absolutas escritas, con el índice al final si cambió.
+// una integración sin cambios no toca el disco. No genera ni toca ningún índice: un
+// openspec/INDEX.md que ya exista conserva sus bytes. Devuelve las rutas absolutas escritas.
 func (i Integration) Apply() ([]string, error) {
 	var files []fileWrite
 	for _, c := range i.Capabilities {
@@ -142,32 +121,7 @@ func (i Integration) Apply() ([]string, error) {
 		// El documento ODD reescrito va en el mismo conjunto atómico, el último (RF-OLS-02).
 		files = append(files, fileWrite{Path: i.docPath, Content: []byte(i.docText), Name: "documento ODD " + i.Feature})
 	}
-	return writeSet(files, writeOptions{
-		Retry: "axiom archive integrate --odd " + i.Feature,
-		Extra: func() ([]string, func() []string, error) {
-			indexPath := filepath.Join(i.loc.PlanningHome, "INDEX.md")
-			previousIndex, err := os.ReadFile(indexPath)
-			if err != nil {
-				return nil, nil, nil
-			}
-			restoreIndex := func() []string {
-				if werr := restoreFile(indexPath, previousIndex, 0o644); werr != nil {
-					return []string{indexPath}
-				}
-				return nil
-			}
-			if err := syncIndex(i.loc); err != nil {
-				return nil, restoreIndex, fmt.Errorf("no se puede regenerar %s: %w", indexPath, err)
-			}
-			return []string{indexPath}, restoreIndex, nil
-		},
-	})
-}
-
-// syncIndexOf regenera openspec/INDEX.md con el servicio de documentación viva.
-func syncIndexOf(loc workspace.Location) error {
-	_, err := livingdoc.NewService(loc.WorkspaceRoot, nil, nil).Sync(context.Background())
-	return err
+	return writeSet(files, writeOptions{Retry: "axiom archive integrate --odd " + i.Feature})
 }
 
 // makeDirs crea dir y devuelve las carpetas que no existían, de la más interior a la

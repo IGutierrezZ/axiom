@@ -47,7 +47,7 @@ A rejection that names `axiom archive context verify` or `axiom archive context 
 
 2. **Compose the living specs.** Run the default Step 2 blocks of `SKILL.md` to compose `openspec/specs/{domain}/spec.md` with the native engine.
 
-3. **Refresh the master catalog.** Run `axiom archive sync --path "<workspaceRoot>"` (the master catalog refresh of `SKILL.md`).
+3. **No catalog refresh.** Axiom generates no `openspec/INDEX.md`; an existing one keeps its bytes and is not part of the integration.
 
 4. **Context edits.** Follow "Context edits" below for every item of `contextItems`.
 
@@ -71,7 +71,7 @@ A rejection that names `axiom archive context verify` or `axiom archive context 
 
 ## Flow 2: no integration plan
 
-Run the default Step 2 blocks, then `axiom archive sync --path "<workspaceRoot>"`, then Step 3 and the report of `SKILL.md`. No `axiom archive context` command runs.
+Run the default Step 2 blocks, then Step 3 and the report of `SKILL.md`. No `axiom archive context` command runs.
 
 ## Context edits
 

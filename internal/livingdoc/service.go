@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
@@ -74,31 +73,13 @@ func specsRootOf(loc workspace.Location) string {
 	return filepath.Join(loc.PlanningHome, "specs")
 }
 
-func indexPathOf(loc workspace.Location) string {
-	return filepath.Join(loc.PlanningHome, "INDEX.md")
-}
-
-// projectNameOf devuelve workspace.name de la configuración resuelta o, sin él, el
-// nombre del directorio de la carpeta maestra (m11).
-func projectNameOf(loc workspace.Location) string {
-	if loc.Config != nil {
-		if name := strings.TrimSpace(loc.Config.Workspace.Name); name != "" {
-			return name
-		}
-	}
-	return filepath.Base(loc.Master)
-}
-
-// Operaciones que escriben <planning home>/specs o <planning home>/INDEX.md, tal
-// como las nombra el rechazo de la guarda (RF-TOP-12).
-const (
-	opSync      = "la sincronización del catálogo de especificaciones vivas (`axiom archive sync`)"
-	opColdStart = "la adopción orgánica (`axiom archive coldstart`)"
-)
+// opColdStart nombra la operación que escribe <planning home>/specs, tal como la
+// nombra el rechazo de la guarda (RF-TOP-12).
+const opColdStart = "la adopción orgánica (`axiom archive coldstart`)"
 
 // GetCatalog devuelve el catálogo completo de especificaciones vivas consolidadas.
-// Lee solo <planning home>/specs; si existe la ubicación antigua divergente
-// (Q14), la nombra en Warnings.
+// Lee solo <planning home>/specs. Warnings reúne los avisos del escaneo (RF-LDO-03)
+// y, si existe la ubicación antigua divergente (Q14), la nombra.
 //
 // Un `baseline:` residual (RF-TOP-12) no oculta el catálogo: se lee `<planning
 // home>/specs` como siempre, porque leer no escribe, y se avisa de la causa y de
@@ -109,11 +90,11 @@ func (s *Service) GetCatalog(ctx context.Context) (*LivingCatalog, error) {
 		return nil, err
 	}
 	indexer, patternWarning := s.indexerFor(loc)
-	catalog, _, err := indexer.ScanSpecs(specsRootOf(loc))
+	catalog, scanWarnings, err := indexer.ScanSpecs(specsRootOf(loc))
 	if err != nil {
 		return catalog, err
 	}
-	catalog.ProjectName = projectNameOf(loc)
+	catalog.Warnings = append(catalog.Warnings, scanWarnings...)
 	if patternWarning != "" {
 		catalog.Warnings = append(catalog.Warnings, patternWarning)
 	}
@@ -150,33 +131,8 @@ func (s *Service) GetSpecDetail(domain string) (*LivingSpecEntry, string, error)
 	return entry, string(contentBytes), nil
 }
 
-// Sync ejecuta el re-escaneo y regenera el archivo INDEX.md del planning home.
-// Con un `baseline:` residual se rechaza sin escribir nada con un
-// *workspace.BaselineRetiredError (RF-TOP-12).
-func (s *Service) Sync(ctx context.Context) (*SyncReport, error) {
-	loc, err := s.resolve()
-	if err != nil {
-		return nil, err
-	}
-	if err := loc.GuardSpecsWrite(opSync); err != nil {
-		return nil, err
-	}
-	indexer, patternWarning := s.indexerFor(loc)
-	report, err := indexer.SyncIndexForProject(projectNameOf(loc), specsRootOf(loc), indexPathOf(loc))
-	if err != nil {
-		return nil, err
-	}
-	if patternWarning != "" {
-		report.Warnings = append(report.Warnings, patternWarning)
-	}
-	if warning, ok := loc.LegacySpecsDivergence(); ok {
-		report.Warnings = append(report.Warnings, warning)
-	}
-	return report, nil
-}
-
-// ColdStart ejecuta la adopción orgánica para un cambio y sincroniza el catálogo.
-// Con un `baseline:` residual se rechaza antes de escribir nada con un
+// ColdStart ejecuta la adopción orgánica para un cambio. Con un `baseline:`
+// residual se rechaza antes de escribir nada con un
 // *workspace.BaselineRetiredError (RF-TOP-12).
 func (s *Service) ColdStart(changeName, domain string) (*LivingSpecEntry, error) {
 	loc, err := s.resolve()
@@ -186,15 +142,7 @@ func (s *Service) ColdStart(changeName, domain string) (*LivingSpecEntry, error)
 	if err := loc.GuardSpecsWrite(opColdStart); err != nil {
 		return nil, err
 	}
-	entry, err := s.synthesizer.ColdStart(loc.WorkspaceRoot, changeName, domain)
-	if err != nil {
-		return nil, err
-	}
-
-	// Sincronizar catálogo maestro
-	_, _ = s.Sync(context.Background())
-
-	return entry, nil
+	return s.synthesizer.ColdStart(loc.WorkspaceRoot, changeName, domain)
 }
 
 // GetSpecsRoot retorna el directorio donde residen las especificaciones vivas.
@@ -204,13 +152,4 @@ func (s *Service) GetSpecsRoot() (string, error) {
 		return "", err
 	}
 	return specsRootOf(loc), nil
-}
-
-// GetIndexPath retorna la ruta al archivo INDEX.md.
-func (s *Service) GetIndexPath() (string, error) {
-	loc, err := s.resolve()
-	if err != nil {
-		return "", err
-	}
-	return indexPathOf(loc), nil
 }

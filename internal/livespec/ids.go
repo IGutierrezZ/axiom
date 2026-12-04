@@ -784,6 +784,15 @@ type Duplicate struct {
 	Blocking     bool     `json:"blocking"`
 }
 
+// SpecDuplicates devuelve los identificadores que aparecen más de una vez en las
+// especificaciones del registro, ordenados por identificador. Es checkDuplicates sin
+// integración en curso: ninguno bloquea por sí mismo y quien llama decide. Lo usa
+// `axiom archive check-ids` para detectar el duplicado que dejan dos ramas que integran a la vez.
+func SpecDuplicates(reg *Registry) []Duplicate {
+	duplicates, _ := checkDuplicates(reg, nil, nil)
+	return duplicates
+}
+
 // checkDuplicates cuenta las apariciones de cada identificador en la spec viva resultante:
 // las capacidades que la integración reescribe (resulting, capacidad → texto) y el resto
 // del registro. Más de una aparición de un identificador que escribe la integración

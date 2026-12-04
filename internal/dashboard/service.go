@@ -900,11 +900,6 @@ func (s *Service) GetLivingSpecDetail(domain string) (*livingdoc.LivingSpecEntry
 	return s.livingdocService.GetSpecDetail(domain)
 }
 
-// SyncLivingDocs sincroniza y regenera el índice de especificaciones vivas.
-func (s *Service) SyncLivingDocs(ctx context.Context) (*livingdoc.SyncReport, error) {
-	return s.livingdocService.Sync(ctx)
-}
-
 // SwitchWorkspace conmuta en tiempo de ejecución el proyecto gestionado por el servicio.
 func (s *Service) SwitchWorkspace(targetPath string) (*WorkspaceDTO, error) {
 	absPath, err := filepath.Abs(targetPath)

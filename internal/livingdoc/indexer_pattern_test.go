@@ -124,10 +124,6 @@ func TestServiceIndexesWithTheWorkspacePattern(t *testing.T) {
 	if len(catalog.Warnings) != 0 {
 		t.Errorf("sin errores de patrón no hay avisos: %v", catalog.Warnings)
 	}
-	report, err := svc.Sync(context.Background())
-	if err != nil || len(report.Warnings) != 0 {
-		t.Fatalf("Sync = %+v, %v", report, err)
-	}
 }
 
 // RF-RID-06 y RF-RID-08: con el patrón inaccesible livingdoc, que es informativo, indexa con el
@@ -146,14 +142,6 @@ func TestServiceWithAnInaccessiblePatternIndexesWithTheDefaultAndWarns(t *testin
 	}
 	if joined := strings.Join(catalog.Warnings, "\n"); !strings.Contains(joined, "sdd.id_pattern") || !strings.Contains(joined, `"<m><m>"`) {
 		t.Errorf("el aviso debe nombrar el error del patrón: %v", catalog.Warnings)
-	}
-
-	report, err := svc.Sync(context.Background())
-	if err != nil {
-		t.Fatalf("Sync no debe fallar: %v", err)
-	}
-	if joined := strings.Join(report.Warnings, "\n"); !strings.Contains(joined, "sdd.id_pattern") {
-		t.Errorf("SyncReport.Warnings debe nombrar el error del patrón: %v", report.Warnings)
 	}
 }
 
