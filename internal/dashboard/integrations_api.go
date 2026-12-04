@@ -104,14 +104,19 @@ func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 }
 
 // respondIntegrationsSettingsError traduce un error de lectura de ajustes al contrato de errores de
-// integraciones: `config_missing` es 404 y cualquier otro fallo 500 con su texto.
+// integraciones: `config_missing` es 404 y cualquier otro fallo 500 con el mensaje de error interno
+// (el texto completo va a ui.log).
 func (s *Server) respondIntegrationsSettingsError(w http.ResponseWriter, err error) {
-	status, code, message := http.StatusInternalServerError, "settings_unreadable", err.Error()
 	var typed *settings.Error
-	if errors.As(err, &typed) {
-		status, code, message = settingsStatus(typed.Code), string(typed.Code), typed.Message
+	if !errors.As(err, &typed) {
+		s.respondIntegrationsFailure(w, http.StatusInternalServerError, "settings_unreadable", s.internalErrorMessage("", "settings_unreadable", err))
+		return
 	}
-	s.respondIntegrationsFailure(w, status, code, message)
+	status, message := settingsStatus(typed.Code), typed.Message
+	if status >= http.StatusInternalServerError {
+		message = s.internalErrorMessage(typed.Message, string(typed.Code), err)
+	}
+	s.respondIntegrationsFailure(w, status, string(typed.Code), message)
 }
 
 type secretRequest struct {

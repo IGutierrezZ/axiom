@@ -52,7 +52,7 @@ func Write(req WriteRequest) (*WriteResult, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, newError(CodeConfigMissing, "el proyecto no tiene un axiom.yaml en "+req.ConfigPath)
 		}
-		return nil, newError(CodeWriteFailed, fmt.Sprintf("no se pudo leer axiom.yaml: %v; no se ha escrito nada", err))
+		return nil, writeFailed("no se pudo leer axiom.yaml; no se ha escrito nada", err)
 	}
 	rev0 := revisionOf(original)
 	if rev0 != req.ExpectedRevision {
@@ -106,7 +106,7 @@ func Write(req WriteRequest) (*WriteResult, error) {
 	beforeReplace(req.ConfigPath)
 	current, err := os.ReadFile(req.ConfigPath)
 	if err != nil {
-		return nil, newError(CodeWriteFailed, fmt.Sprintf("no se pudo releer axiom.yaml antes de reemplazarlo: %v; no se ha escrito nada", err))
+		return nil, writeFailed("no se pudo releer axiom.yaml antes de reemplazarlo; no se ha escrito nada", err)
 	}
 	if revisionOf(current) != rev0 {
 		return nil, newError(CodeRevisionMismatch, "axiom.yaml cambió mientras se validaba el cambio: recarga los ajustes y vuelve a intentarlo; no se ha escrito nada")
@@ -117,7 +117,7 @@ func Write(req WriteRequest) (*WriteResult, error) {
 		if result.Changed {
 			state = "el reemplazo llegó a producirse: revisa el contenido de axiom.yaml"
 		}
-		return nil, newError(CodeWriteFailed, fmt.Sprintf("no se pudo escribir axiom.yaml: %v; %s", err, state))
+		return nil, writeFailed("no se pudo escribir axiom.yaml; "+state, err)
 	}
 	return &WriteResult{Changed: true, Revision: revisionOf(updated), Warnings: warnings}, nil
 }

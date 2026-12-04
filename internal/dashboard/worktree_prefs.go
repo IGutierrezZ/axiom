@@ -160,7 +160,7 @@ func (s *Server) handleActiveWorktreePrefs(w http.ResponseWriter, r *http.Reques
 	case errors.As(err, &notRegistered):
 		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 	case err != nil:
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "worktree_prefs_failed", err)
 	default:
 		s.respondJSON(w, http.StatusOK, dto)
 	}

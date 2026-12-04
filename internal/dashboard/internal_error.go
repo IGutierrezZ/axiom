@@ -1,0 +1,101 @@
+package dashboard
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// Un error interno del panel (cualquier respuesta 5xx que nace de un error de Go) no viaja en la
+// respuesta: su texto suele llevar rutas del disco. Se registra completo en ui.log con una
+// referencia corta y la respuesta lleva un código estable y el mensaje con esa referencia. La
+// guarda TestNoErrorTextInServerErrorResponses impide devolver `.Error()` con un estado 5xx.
+
+// internalErrorMessageFormat es el mensaje de un error interno; %s es la referencia.
+const internalErrorMessageFormat = "Error interno (ref. %s); detalle en ui.log"
+
+// respondError responde un error de servicio con el estado indicado. Con un estado 5xx registra err
+// en ui.log y responde `{"code", "error"}` con el mensaje saneado; por debajo de 500 (un estado que
+// depende del error, como el de nameErrorStatus) conserva el `{"error": <texto>}` de siempre.
+func (s *Server) respondError(w http.ResponseWriter, status int, code string, err error) {
+	if status < http.StatusInternalServerError {
+		s.respondJSON(w, status, map[string]string{"error": err.Error()})
+		return
+	}
+	s.respondJSON(w, status, map[string]string{"code": code, "error": s.internalErrorMessage("", code, err)})
+}
+
+// respondActionFailure responde el 500 de una acción del ecosistema (sincronizar, restaurar un
+// respaldo): el informe conserva su mensaje fijo, y el error y la salida de la orden van a ui.log.
+func (s *Server) respondActionFailure(w http.ResponseWriter, code string, resp *EcosystemActionResponse, err error) {
+	if resp == nil {
+		s.respondError(w, http.StatusInternalServerError, code, err)
+		return
+	}
+	cause := err
+	if resp.Error != "" {
+		cause = fmt.Errorf("%s: %w", resp.Error, err)
+	}
+	if len(resp.Output) > 0 {
+		cause = fmt.Errorf("%w\nsalida:\n%s", cause, strings.Join(resp.Output, "\n"))
+	}
+	resp.Error = s.internalErrorMessage("", code, cause)
+	resp.Output = nil
+	s.respondJSON(w, http.StatusInternalServerError, resp)
+}
+
+// internalErrorMessage registra err en ui.log bajo una referencia nueva y devuelve el mensaje para
+// la respuesta. lead es una frase fija y sin rutas que da contexto («no se pudo registrar la
+// decisión»); vacía, el mensaje es solo el de error interno.
+func (s *Server) internalErrorMessage(lead, code string, err error) string {
+	ref := newErrorRef()
+	s.logInternalError(ref, code, err)
+	message := fmt.Sprintf(internalErrorMessageFormat, ref)
+	if lead = strings.TrimRight(strings.TrimSpace(lead), "."); lead != "" {
+		return lead + ". " + message
+	}
+	return message
+}
+
+// newErrorRef devuelve una referencia de 8 caracteres hexadecimales.
+func newErrorRef() string {
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// logInternalError escribe una entrada por error: fecha, referencia, código y el error completo.
+// Las líneas siguientes de un error de varias líneas van sangradas para que la entrada se lea
+// entera. Un fallo al escribir no cambia la respuesta.
+func (s *Server) logInternalError(ref, code string, err error) {
+	text := "(sin detalle)"
+	if err != nil {
+		text = strings.ReplaceAll(strings.TrimRight(err.Error(), "\n"), "\n", "\n\t")
+	}
+	line := fmt.Sprintf("%s [panel] error interno ref=%s code=%s: %s\n",
+		s.clock().UTC().Format(time.RFC3339), ref, code, text)
+	s.errLogMu.Lock()
+	defer s.errLogMu.Unlock()
+	dest := s.errLog
+	if dest == nil {
+		dest = uiLogWriter{}
+	}
+	_, _ = io.WriteString(dest, line)
+}
+
+// uiLogWriter añade cada escritura a ui.log, abriéndolo y cerrándolo cada vez: con `axiom ui` en
+// primer plano la salida de error es la terminal, no ui.log.
+type uiLogWriter struct{}
+
+func (uiLogWriter) Write(p []byte) (int, error) {
+	f, _, err := OpenUILog()
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	return f.Write(p)
+}
