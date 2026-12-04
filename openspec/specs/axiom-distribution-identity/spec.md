@@ -25,15 +25,14 @@ El sistema DEBE clasificar cada superficie de nombre publicado en exactamente un
 
 ### Requirement: Publicación y compuertas de release bajo identidad propia (RF-DIS-02)
 
-Las compuertas de release (`scripts/verify-release-assets.sh`, `scripts/release-preflight.sh`, `scripts/promote-stable-preflight.sh`) y la configuración de GoReleaser DEBEN apuntar a la identidad de distribución de Axiom (`IGutierrezZ/axiom`). Los artefactos de release publicados llevan el prefijo `axiom_{{ .Version }}_*`.
+Las compuertas de release (`scripts/verify-release-assets.sh`, `scripts/release-preflight.sh`) y la configuración de GoReleaser DEBEN apuntar a la identidad de distribución de Axiom (`IGutierrezZ/axiom`). Los artefactos de release publicados llevan el prefijo `axiom_{{ .Version }}_*`.
+(Previously: la lista de compuertas incluía `scripts/promote-stable-preflight.sh`, retirado con el workflow de promoción de RC.)
 
 #### Scenario: Los activos publicados usan la identidad de Axiom
 - **DADO** una versión taggeada del proyecto
 - **CUANDO** el pipeline de release construye y publica los activos
 - **ENTONCES** los binarios y paquetes se publican bajo el repositorio de Axiom con el nombre `axiom_*`
 - **Y** el manifiesto de procedencia y los checksums firmados atestiguan el repositorio `IGutierrezZ/axiom`
-
----
 
 ### Requirement: Ruta de módulo Go migrada a /v3 (RF-DIS-03)
 
@@ -102,7 +101,8 @@ El sistema DEBE mantener una prueba automatizada que analice los ficheros de pro
 - **ENTONCES** la guarda `TestUserStateRootsResolveThroughOwningPackage` pasa sin señalar ningún literal
 ### Requirement: La Release No Publica el Bundle `review-provider-contract` (RF-DIS-09)
 
-La configuración de GoReleaser, los workflows `release.yml` y `promote-stable-rc.yml`, los scripts `scripts/verify-release-assets.sh` y `scripts/promote-stable-preflight.sh` y la política de `internal/releasepolicy` NO DEBEN producir, esperar, verificar ni promover el artefacto `gentle-ai-review-provider-contract-<semver>.tar.gz`, ni generar el directorio `.goreleaser-provider-contract`, ni exigir la variable `PROVIDER_CONTRACT_SEMVER`. Los directorios `contracts/review-integration` y `contracts/review-provider-contract` NO DEBEN existir; `contracts/sdd-integration` permanece byte a byte idéntico. Una release sin ese artefacto DEBE superar las compuertas de verificación de assets.
+La configuración de GoReleaser, el workflow `release.yml`, el script `scripts/verify-release-assets.sh` y la política de `internal/releasepolicy` NO DEBEN producir, esperar ni verificar el artefacto `gentle-ai-review-provider-contract-<semver>.tar.gz`, ni generar el directorio `.goreleaser-provider-contract`, ni exigir la variable `PROVIDER_CONTRACT_SEMVER`. Los directorios `contracts/review-integration` y `contracts/review-provider-contract` NO DEBEN existir; `contracts/sdd-integration` permanece byte a byte idéntico. Una release sin ese artefacto DEBE superar las compuertas de verificación de assets.
+(Previously: la prohibición alcanzaba también a `promote-stable-rc.yml` y `scripts/promote-stable-preflight.sh`, retirados, y al verbo «promover».)
 
 #### Scenario: Los assets esperados no incluyen el bundle
 
@@ -123,9 +123,11 @@ La configuración de GoReleaser, los workflows `release.yml` y `promote-stable-r
 - **CUANDO** se listan los subdirectorios de `contracts/`
 - **ENTONCES** solo existe `sdd-integration`
 - **Y** sus ficheros son idénticos a los de antes de la retirada
+
 ### Requirement: Procedencia, firma y CI de release con identidad axiom (RF-DIS-10)
 
-El archivo de procedencia de release DEBE llamarse `axiom-release-provenance-v1.tar.gz` y sus esquemas DEBEN ser `axiom.release-provenance/v1` y `axiom.release-provenance/local-build`. Las claves de firma del runner DEBEN llamarse `axiom-release.key` y `axiom-release.pub`, el ejecutable de CI en Windows `axiom.exe` y las imágenes de los e2e `axiom-e2e-*`. `.goreleaser.yaml`, `internal/releasepolicy`, `internal/releaseprovenance` y los scripts de verificación y promoción NO DEBEN esperar ni producir ningún nombre `gentle-ai`. `scripts/promote-stable-preflight.sh` DEBE consultar la existencia de la release estable en el repositorio propio (`$GITHUB_REPOSITORY`).
+El archivo de procedencia de release DEBE llamarse `axiom-release-provenance-v1.tar.gz` y sus esquemas DEBEN ser `axiom.release-provenance/v1` y `axiom.release-provenance/local-build`. Las claves de firma del runner DEBEN llamarse `axiom-release.key` y `axiom-release.pub`, el ejecutable de CI en Windows `axiom.exe` y las imágenes de los e2e `axiom-e2e-*`. `.goreleaser.yaml`, `internal/releasepolicy`, `internal/releaseprovenance` y los scripts de verificación NO DEBEN esperar ni producir ningún nombre `gentle-ai`. Las releases estables DEBEN publicarse solo desde `release.yml`, al subir una tag `vX.Y.Z` sobre `main`; la verificación de assets NO DEBE aceptar la firma de ningún otro workflow.
+(Previously: incluía los scripts de promoción y exigía que `scripts/promote-stable-preflight.sh` consultara la release estable en el repositorio propio; el workflow de promoción de RC se retiró sin haberse usado.)
 
 #### Scenario: La procedencia y la firma usan la identidad axiom
 - **DADO** una release simulada con los artefactos `axiom_*`
@@ -133,15 +135,15 @@ El archivo de procedencia de release DEBE llamarse `axiom-release-provenance-v1.
 - **ENTONCES** esperan `axiom-release-provenance-v1.tar.gz` con el esquema `axiom.release-provenance/v1`
 - **Y** ningún fichero de política ni script de release contiene un nombre de artefacto `gentle-ai`
 
-#### Scenario: La promoción consulta el repositorio propio
-- **DADO** `GITHUB_REPOSITORY=IGutierrezZ/axiom`
-- **CUANDO** `promote-stable-preflight.sh` comprueba si la release estable ya existe
-- **ENTONCES** la consulta usa ese propietario y nombre de repositorio
+#### Scenario: Solo release.yml firma releases estables
+- **DADO** una release cuya atestación nombra un workflow distinto de `IGutierrezZ/axiom/.github/workflows/release.yml`
+- **CUANDO** `verify-release-assets.sh` comprueba la identidad del firmante
+- **ENTONCES** la verificación falla
 
 ### Requirement: Distribución de Windows sin firma Authenticode bajo el manifiesto firmado (RF-DIS-11)
 
-Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom_<versión>_windows_arm64.zip`, con `axiom.exe` dentro, junto a los archivos de Linux y macOS y en el mismo `checksums.txt` firmado con minisign. El ejecutable no lleva firma Authenticode. La política de distribución DEBE exigir exactamente los seis destinos y el formato `zip` en Windows, y NO DEBE admitir Scoop. Un workflow manual de solo lectura DEBE poder generar los `zip` de Windows de cualquier revisión como artefacto, sin firmar ni publicar una release. `install.ps1` DEBE comprobar el SHA-256 del `zip`. Si encuentra `minisign.exe`, DEBE verificar además la firma con las claves fijadas en el script; si no lo encuentra, DEBE avisar de forma visible de que solo se comprobó el checksum.
-(Previously: la verificación remota exigía exactamente los seis archivos de plataforma, el de procedencia y el manifiesto firmado; ahora exige también sus seis SBOM.)
+Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom_<versión>_windows_arm64.zip`, con `axiom.exe` dentro, junto a los archivos de Linux y macOS y en el mismo `checksums.txt` firmado con minisign. El ejecutable no lleva firma Authenticode. La política de distribución DEBE exigir exactamente los seis destinos y el formato `zip` en Windows, y NO DEBE admitir Scoop. Un workflow manual de solo lectura DEBE poder generar los `zip` de Windows de cualquier revisión como artefacto, sin firmar ni publicar una release. `install.ps1` DEBE exigir `minisign.exe` antes de descargar nada, verificar la firma de `checksums.txt` con las claves fijadas en el script y comprobar el SHA-256 del `zip`.
+(Previously: si no encontraba `minisign.exe`, `install.ps1` instalaba tras comprobar solo el checksum, con un aviso; desde la #416 se detiene.)
 
 #### Scenario: La release incluye Windows bajo el mismo manifiesto
 - **DADO** una versión etiquetada `vX.Y.Z`
@@ -152,8 +154,8 @@ Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom
 #### Scenario: Instalación sin minisign
 - **DADO** un equipo Windows sin `minisign.exe` en el `PATH`
 - **CUANDO** se ejecuta `install.ps1`
-- **ENTONCES** el binario se instala solo si su SHA-256 coincide con `checksums.txt`
-- **Y** el instalador avisa de que la firma no se verificó
+- **ENTONCES** el instalador se detiene antes de descargar nada
+- **Y** explica cómo instalar minisign y que no se ha instalado nada
 
 ### Requirement: Instalador de Linux y macOS con firma verificada (RF-DIS-12)
 
