@@ -2,7 +2,7 @@
 
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/f2-panel-errores.md`, en la rama `inc/f2-panel-errores` (worktree `C:\repos\axiom-wt\f2-panel-errores\axiom`, creado desde `origin/main` `b99d5ae26` el 2026-12-04).
 > Espejo de recuperación en Engram: topic `odd/f2-panel-errores/tasks`, proyecto `axiom`.
-> **Estado:** en curso.
+> **Estado:** PR #428 abierta (https://github.com/IGutierrezZ/axiom/pull/428); T1–T4 hechas. T4 en `5abc27005`.
 
 ## Objetivo
 
