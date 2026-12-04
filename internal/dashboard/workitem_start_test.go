@@ -543,6 +543,13 @@ func TestWorkItemStartGatewayErrorsAreRedacted(t *testing.T) {
 
 	wantStatus(t, r, http.StatusBadGateway, "integration_failed")
 	assertNoSentinel(t, "alta", r)
+	var body workItemErrorBody
+	if err := json.Unmarshal(r.Body.Bytes(), &body); err != nil {
+		t.Fatalf("JSON inválido: %v", err)
+	}
+	if entry := uiLogEntry(t, internalRef(t, body.Error)); !strings.Contains(entry, "el tracker devolvió") || strings.Contains(entry, apiSentinel) {
+		t.Errorf("ui.log debe recibir la causa redactada: %s", entry)
+	}
 	e.untouched(t)
 }
 

@@ -388,7 +388,15 @@ func TestGateRecordProjectsCoreRefusals(t *testing.T) {
 	}
 
 	e.gw.recordErr = errors.New("disco lleno")
-	e.wantRefusal(e.post("/api/increments/gate", approveSpecBody()), http.StatusInternalServerError, codeGateRecordFailed)
+	r = e.post("/api/increments/gate", approveSpecBody())
+	e.wantRefusal(r, http.StatusInternalServerError, codeGateRecordFailed)
+	message, _ := r.Body["error"].(string)
+	if !strings.HasPrefix(message, "no se pudo registrar la decisión. ") || strings.Contains(message, "disco lleno") {
+		t.Errorf("error = %q", message)
+	}
+	if entry := uiLogEntry(t, internalRef(t, message)); !strings.Contains(entry, "disco lleno") {
+		t.Errorf("ui.log no conserva la causa: %s", entry)
+	}
 }
 
 // Notas 2, 3 y 5: el digest viaja como ExpectedDigest, la evidencia se mapea campo a campo, el actor

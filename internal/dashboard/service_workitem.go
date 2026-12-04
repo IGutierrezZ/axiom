@@ -39,10 +39,21 @@ const (
 type workItemFailure struct {
 	Status int
 	Body   workItemErrorBody
+	// cause es el error ya redactado de un fallo interno: solo va a ui.log (internal_error.go) y
+	// Body.Error queda como frase fija de contexto.
+	cause error
 }
 
 func workItemFail(status int, code, message string) *workItemFailure {
 	return &workItemFailure{Status: status, Body: workItemErrorBody{Code: code, Error: message}}
+}
+
+// workItemInternal es un fallo interno del alta: lead es una frase fija sin rutas y cause, el error
+// con los secretos ya redactados.
+func workItemInternal(status int, code, lead string, cause error) *workItemFailure {
+	f := workItemFail(status, code, lead)
+	f.cause = cause
+	return f
 }
 
 func invalidWorkItemRequest(message string) *workItemFailure {
@@ -110,7 +121,7 @@ func (s *Service) StartFromWorkItem(ctx context.Context, req WorkItemStartReques
 	}
 	cwd, err := filepath.Abs(s.getRootPath())
 	if err != nil {
-		return nil, workItemFail(http.StatusInternalServerError, "project_unresolved", "no se pudo resolver la ruta del proyecto: "+err.Error())
+		return nil, workItemInternal(http.StatusInternalServerError, "project_unresolved", "no se pudo resolver la ruta del proyecto", err)
 	}
 	app := gw.WorkItemApplicability(cwd)
 	if !app.Applicable {
@@ -198,7 +209,7 @@ func (s *Service) DiscardWorkItemStart(ctx context.Context, req WorkItemDiscardR
 	}
 	cwd, err := filepath.Abs(s.getRootPath())
 	if err != nil {
-		return nil, workItemFail(http.StatusInternalServerError, "project_unresolved", "no se pudo resolver la ruta del proyecto: "+err.Error())
+		return nil, workItemInternal(http.StatusInternalServerError, "project_unresolved", "no se pudo resolver la ruta del proyecto", err)
 	}
 	app := gw.WorkItemApplicability(cwd)
 	if !app.Applicable {
@@ -317,12 +328,12 @@ func (s *Service) workItemGatewayFailure(ctx context.Context, m manifest.Manifes
 	case errors.As(err, &exists):
 		return actions(workItemFail(http.StatusConflict, "change_exists", exists.Error()))
 	case stage == stageEnsure:
-		return actions(workItemFail(http.StatusInternalServerError, "ensure_failed", redact(err.Error())))
+		return actions(workItemInternal(http.StatusInternalServerError, "ensure_failed", "no se pudo preparar la rama del cambio", redactCause(err, redact)))
 	case stage == stageFolder:
-		return actions(workItemFail(http.StatusInternalServerError, "folder_write_failed", redact(err.Error())))
+		return actions(workItemInternal(http.StatusInternalServerError, "folder_write_failed", "no se pudo escribir la carpeta del cambio", redactCause(err, redact)))
 	}
-	// Incluye cualquier error de la pasarela que no es un rechazo: su texto ya sale saneado del plugin.
-	return actions(workItemFail(http.StatusBadGateway, "integration_failed", redact(err.Error())))
+	// Incluye cualquier error de la pasarela que no es un rechazo: como todo 5xx, su texto va a ui.log.
+	return actions(workItemInternal(http.StatusBadGateway, "integration_failed", "el servicio externo devolvió un error", redactCause(err, redact)))
 }
 
 // workItemRefusalStatus elige el estado HTTP de un rechazo de las fases del alta: los que dependen

@@ -57,7 +57,11 @@ func (s *Server) localJSONPreflight(w http.ResponseWriter, r *http.Request, into
 }
 
 func (s *Server) respondMarksRefusal(w http.ResponseWriter, refusal *MarksRefusal) {
-	s.respondJSON(w, refusal.HTTPStatus, refusal.body())
+	body := refusal.body()
+	if refusal.cause != nil {
+		body["error"] = s.internalErrorMessage(refusal.Message, refusal.Code, refusal.cause)
+	}
+	s.respondJSON(w, refusal.HTTPStatus, body)
 }
 
 // handleIncrementMark es `POST /api/increments/marks`: añade una marca de ejecución.

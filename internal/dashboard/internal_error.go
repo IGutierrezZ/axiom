@@ -61,6 +61,17 @@ func (s *Server) internalErrorMessage(lead, code string, err error) string {
 	return message
 }
 
+// redactedError es la causa de un error interno con los secretos ya sustituidos: ui.log nunca
+// recibe un secreto.
+type redactedError string
+
+func (e redactedError) Error() string { return string(e) }
+
+// redactCause devuelve err con su texto pasado por redact.
+func redactCause(err error, redact func(string) string) error {
+	return redactedError(redact(err.Error()))
+}
+
 // newErrorRef devuelve una referencia de 8 caracteres hexadecimales.
 func newErrorRef() string {
 	var b [4]byte

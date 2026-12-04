@@ -39,7 +39,11 @@ func (s *Server) respondIntegrations(w http.ResponseWriter, status int, data any
 }
 
 func (s *Server) respondIntegrationsError(w http.ResponseWriter, err *integrationsError) {
-	s.respondIntegrations(w, err.Status, integrationsErrorBody{Code: err.Code, Error: err.Message, EnvVar: err.EnvVar, Candidates: err.Candidates})
+	message := err.Message
+	if err.cause != nil {
+		message = s.internalErrorMessage(err.Message, err.Code, err.cause)
+	}
+	s.respondIntegrations(w, err.Status, integrationsErrorBody{Code: err.Code, Error: message, EnvVar: err.EnvVar, Candidates: err.Candidates})
 }
 
 func (s *Server) respondIntegrationsFailure(w http.ResponseWriter, status int, code, message string) {
@@ -264,7 +268,11 @@ const defaultWorkItemBudget = 120 * time.Second
 
 // respondWorkItemFailure escribe el fallo tipado del alta, siempre `no-store`.
 func (s *Server) respondWorkItemFailure(w http.ResponseWriter, f *workItemFailure) {
-	s.respondIntegrations(w, f.Status, f.Body)
+	body := f.Body
+	if f.cause != nil {
+		body.Error = s.internalErrorMessage(body.Error, body.Code, f.cause)
+	}
+	s.respondIntegrations(w, f.Status, body)
 }
 
 // handleWorkItemStart sirve `POST /api/integrations/start`: el alta de un cambio desde un work item

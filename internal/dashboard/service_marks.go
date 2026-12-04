@@ -62,6 +62,16 @@ type MarksRefusal struct {
 	Message      string
 	Continuation string
 	Details      map[string]any
+	// cause es el error de un fallo interno: solo va a ui.log (internal_error.go) y Message queda
+	// como frase fija de contexto.
+	cause error
+}
+
+// marksInternal es un fallo interno (500): lead es una frase fija sin rutas y cause, el error.
+func marksInternal(code, lead string, cause error, continuation string) *MarksRefusal {
+	r := marksRefuse(http.StatusInternalServerError, code, lead, continuation)
+	r.cause = cause
+	return r
 }
 
 // body es el cuerpo JSON de la respuesta de rechazo.
@@ -416,8 +426,8 @@ func (s *Service) RecordMark(ctx context.Context, req MarkRequest) (*MarkRecorde
 		return nil, marksFileRefusal(codeMarksFileInvalid, err.Error(), mc.changeRoot)
 	}
 	if err := writeFileAtomic(mc.changeRoot, dest, updated); err != nil {
-		return nil, marksRefuse(http.StatusInternalServerError, "marks_write_failed",
-			"no se pudo escribir "+dest+": "+err.Error(),
+		return nil, marksInternal("marks_write_failed",
+			"no se pudo escribir el fichero de marcas", fmt.Errorf("escribir %s: %w", dest, err),
 			"comprueba los permisos de la carpeta del cambio y repite la marca")
 	}
 	return &MarkRecorded{Entry: marksEntryDTO(entry), Marks: s.marksDTO(mc)}, nil
