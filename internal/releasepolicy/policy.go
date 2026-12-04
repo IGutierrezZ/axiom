@@ -695,6 +695,7 @@ jobs:
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c
         with:
           go-version-file: go.mod
+          cache: false
       - name: Mark release distribution snapshot start
         run: |
           set -euo pipefail
@@ -746,6 +747,7 @@ jobs:
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c
         with:
           go-version-file: go.mod
+          cache: false
       - name: Recheck immutable release provenance
         env:
           MINISIGN_PUBLIC_KEYS: ${{ vars.MINISIGN_PUBLIC_KEYS }}
