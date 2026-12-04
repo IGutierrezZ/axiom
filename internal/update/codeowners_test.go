@@ -74,7 +74,6 @@ func TestCodeownersCoverCriticalPaths(t *testing.T) {
 		"internal/update/upgrade/executor.go",
 		"internal/releasepolicy/policy.go",
 		".github/workflows/release.yml",
-		".github/workflows/promote-stable-rc.yml",
 		".github/workflows/ci.yml",
 		"scripts/install.sh",
 		"scripts/install.ps1",

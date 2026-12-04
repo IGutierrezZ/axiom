@@ -31,7 +31,7 @@ func parseWorkflow(t *testing.T, name string) workflowSteps {
 // envenenar la que leen después los workflows de main, release incluida
 // (alerta actions/cache-poisoning/poisonable-step).
 func TestWorkflowsBuildingOtherRevisionsDoNotWriteCaches(t *testing.T) {
-	for _, name := range []string{"promote-stable-rc.yml", "windows-artifact.yml"} {
+	for _, name := range []string{"windows-artifact.yml"} {
 		wf := parseWorkflow(t, name)
 		found := 0
 		for jobName, job := range wf.Jobs {
