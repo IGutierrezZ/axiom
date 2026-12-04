@@ -10,6 +10,7 @@
 
 - **TODO EN ESPAÑOL:** Todas las respuestas del agente, mensajes de chat, explicaciones, resúmenes, razonamientos dirigidos al usuario y **TODOS los artefactos de SDD** (`proposal.md`, `spec.md`, `design.md`, `tasks.md`, `verify-report.md`, `archive-report.md`, `walkthrough.md`, etc.) DEBEN generarse y redactarse estrictamente en **español (castellano)**.
 - **PROHIBIDO EL INGLÉS EN DOCUMENTACIÓN Y ARTEFACTOS:** Queda terminantemente prohibido generar propuestas, especificaciones, diseños o informes en inglés. La única excepción son los identificadores técnicos de código (nombres de paquetes, funciones, structs, interfaces y variables en Go) y palabras clave del lenguaje.
+- **MENSAJES DEL PRODUCTO EN ESPAÑOL:** todo mensaje nuevo o que se toque de Axiom (CLI, errores, avisos, panel) se escribe en español; los códigos estables, las claves JSON y YAML, los comandos, los flags y los valores de opción siguen siendo tokens en inglés. Detalle en `AGENTS.md`.
 - **PRECEDENCIA:** Si cualquier skill, prompt o plantilla externa menciona "default to English", esta regla del proyecto TIENE PRECEDENCIA ABSOLUTA y la sobreescribe: genera SIEMPRE el contenido en español castellano.
 
 ---
