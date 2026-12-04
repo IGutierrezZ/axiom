@@ -65,33 +65,12 @@ func TestReadProjectPhaseModelsWithoutStateIsEmptyAndRejectsAMissingRoot(t *test
 	}
 }
 
-func TestPhaseModelOverridesReplaceOnlyTheAdaptersTheyName(t *testing.T) {
-	selection := model.Selection{
-		ClaudePhaseAssignments:  map[string]model.ClaudePhaseAssignment{"sdd-apply": {Model: model.ClaudeModelOpus}},
-		ClaudeModelAssignments:  map[string]model.ClaudeModelAlias{"sdd-apply": model.ClaudeModelOpus},
-		CopilotPhaseAssignments: map[string]model.CopilotPhaseAssignment{"sdd-apply": {Model: "x"}},
-	}
-	(*PhaseModelOverrides)(nil).apply(&selection)
-	if len(selection.ClaudePhaseAssignments) != 1 {
-		t.Fatal("un receptor nil no cambia nada")
-	}
-
-	// Un mapa vacío no nil quita todas las asignaciones de ese adaptador.
-	(&PhaseModelOverrides{Claude: map[string]model.ClaudePhaseAssignment{}}).apply(&selection)
-	if len(selection.ClaudePhaseAssignments) != 0 || selection.ClaudeModelAssignments != nil {
-		t.Errorf("Claude debe quedar sin asignaciones: %+v", selection)
-	}
-	if len(selection.CopilotPhaseAssignments) != 1 {
-		t.Error("Copilot no se nombra y debe conservarse")
-	}
-}
-
 func TestSaveProjectPhaseModelsWithNoRegenerableAdapterOnlyWritesTheState(t *testing.T) {
 	project, home := phaseModelsFixture(t, &state.InstallState{
 		InstalledAgents:        []string{"github-copilot-cli"},
 		ClaudeModelAssignments: map[string]string{"sdd-apply": "opus"},
 	})
-	result, err := SaveProjectPhaseModels(project, nil, PhaseModelOverrides{
+	result, err := SaveProjectPhaseModels(project, nil, state.PhaseModelOverrides{
 		Copilot: map[string]model.CopilotPhaseAssignment{"sdd-spec": {Model: "GPT-5.2 (copilot)", Effort: "high"}},
 		Claude:  map[string]model.ClaudePhaseAssignment{},
 	})

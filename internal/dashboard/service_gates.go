@@ -7,9 +7,9 @@ import (
 	"sync"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
@@ -95,19 +95,19 @@ type GateNoticeDTO struct {
 // GateRecordDTO es el documento `axiom.sdd-gate-record/v1` de un registro, más `verified` (la
 // evidencia `pr_merged` comprobada frente a declarada).
 type GateRecordDTO struct {
-	Schema             string                 `json:"schema"`
-	Change             string                 `json:"change"`
-	Gate               string                 `json:"gate"`
-	Decision           string                 `json:"decision"`
-	Verified           bool                   `json:"verified"`
-	HandedOff          bool                   `json:"handedOff,omitempty"`
-	HandedOffTo        string                 `json:"handedOffTo,omitempty"`
-	CommitReview       string                 `json:"commitReview,omitempty"`
-	LastRoleClosed     *bool                  `json:"lastRoleClosed,omitempty"`
-	PendingNonBlocking []GatePendingRole      `json:"pendingNonBlockingRoles,omitempty"`
-	Publish            *cli.GatePublishTarget `json:"publish,omitempty"`
-	PublishUnavailable string                 `json:"publishUnavailable,omitempty"`
-	Delivery           *branch.HandOffPlan    `json:"delivery,omitempty"`
+	Schema             string                     `json:"schema"`
+	Change             string                     `json:"change"`
+	Gate               string                     `json:"gate"`
+	Decision           string                     `json:"decision"`
+	Verified           bool                       `json:"verified"`
+	HandedOff          bool                       `json:"handedOff,omitempty"`
+	HandedOffTo        string                     `json:"handedOffTo,omitempty"`
+	CommitReview       string                     `json:"commitReview,omitempty"`
+	LastRoleClosed     *bool                      `json:"lastRoleClosed,omitempty"`
+	PendingNonBlocking []GatePendingRole          `json:"pendingNonBlockingRoles,omitempty"`
+	Publish            *sddgate.GatePublishTarget `json:"publish,omitempty"`
+	PublishUnavailable string                     `json:"publishUnavailable,omitempty"`
+	Delivery           *branch.HandOffPlan        `json:"delivery,omitempty"`
 }
 
 // GatePendingRole es un rol no bloqueante cuya puerta sigue abierta al cerrar el último bloqueante.
@@ -230,7 +230,7 @@ func gateConfirmMissing() *MarksRefusal {
 }
 
 func gateArgsInvalid(message string) *MarksRefusal {
-	return marksRefuse(http.StatusUnprocessableEntity, cli.GateCodeArgsInvalid, message,
+	return marksRefuse(http.StatusUnprocessableEntity, sddgate.GateCodeArgsInvalid, message,
 		"corrige los datos de la decisión y repite la acción desde el detalle del incremento")
 }
 
@@ -287,7 +287,7 @@ func (s *Service) gatesLockFor(changePath string) *sync.Mutex {
 // parada consultada y el cerrojo ya tomado (se libera con unlock).
 type gateSession struct {
 	gw     GatesGateway
-	stop   cli.GateStop
+	stop   sddgate.GateStop
 	unlock func()
 }
 
@@ -351,7 +351,7 @@ func gateNoneResponse(change, reason string) *GateStopResponse {
 }
 
 // gateStopResponse proyecta lo que devuelve la pasarela sin recalcular nada.
-func gateStopResponse(change string, stop cli.GateStop) *GateStopResponse {
+func gateStopResponse(change string, stop sddgate.GateStop) *GateStopResponse {
 	out := &GateStopResponse{
 		Change: change, ExecutionStyle: stop.ExecutionStyle, NextRecommended: stop.NextRecommended,
 		BlockedReasons: append([]string{}, stop.BlockedReasons...), Publication: gatePublicationDTO(stop.Publication),
@@ -379,7 +379,7 @@ func gateStopResponse(change string, stop cli.GateStop) *GateStopResponse {
 	return out
 }
 
-func gateStopDTO(stop cli.GateStop) *GateStopDTO {
+func gateStopDTO(stop sddgate.GateStop) *GateStopDTO {
 	q := stop.Question
 	dto := &GateStopDTO{
 		Gate: q.Gate, Digest: stop.Digest, Headline: q.Headline, Reason: q.Reason, Value: q.Value,
@@ -456,8 +456,8 @@ func (s *Service) RecordGate(ctx context.Context, req GateRecordRequest) (*GateR
 // gateRecordInput traduce el cuerpo a la orden del núcleo y valida su forma con las mismas reglas que
 // la CLI, antes de leer nada. La evidencia `{kind, commit, baseRef, text}` se mapea a los campos
 // `EvidenceKind`, `Commit`, `BaseRef` y `Evidence`; un `commitReview` ausente queda vacío (notify).
-func gateRecordInput(req GateRecordRequest) (cli.GateRecordInput, *MarksRefusal) {
-	in := cli.GateRecordInput{
+func gateRecordInput(req GateRecordRequest) (sddgate.GateRecordInput, *MarksRefusal) {
+	in := sddgate.GateRecordInput{
 		Change: req.Change, Gate: kickoff.GateKey(req.Gate), Decision: kickoff.GateDecision(req.Decision),
 		Reason: req.Reason, HandOff: req.HandOff, CommitReview: kickoff.CommitReviewMode(req.CommitReview),
 		ExpectedDigest: req.Digest,
@@ -488,13 +488,13 @@ func validCommitReviewMode(mode kickoff.CommitReviewMode) bool {
 // gateRecordRefusal proyecta la negativa del núcleo con la tabla de D11: las tipadas con su código,
 // las del motor de ramas con el suyo y su continuación, y el resto como `gate_record_failed`.
 func gateRecordRefusal(err error, change, root string) *MarksRefusal {
-	var coded *cli.GateRecordError
+	var coded *sddgate.GateRecordError
 	if errors.As(err, &coded) {
 		status := http.StatusConflict
 		switch coded.Code {
-		case cli.GateCodeArgsInvalid:
+		case sddgate.GateCodeArgsInvalid:
 			status = http.StatusUnprocessableEntity
-		case cli.GateCodeChangeNotFound:
+		case sddgate.GateCodeChangeNotFound:
 			status = http.StatusNotFound
 		}
 		return marksRefuse(status, coded.Code, coded.Error(), gateCodedContinuation(coded.Code, change, root))
@@ -510,11 +510,11 @@ func gateRecordRefusal(err error, change, root string) *MarksRefusal {
 
 func gateCodedContinuation(code, change, root string) string {
 	switch code {
-	case cli.GateCodeDigestChanged:
+	case sddgate.GateCodeDigestChanged:
 		return "reabre el detalle del incremento para ver el artefacto vigente o consulta `axiom sdd status --change " + change + " --cwd " + root + "`"
-	case cli.GateCodeAlreadyResolved:
+	case sddgate.GateCodeAlreadyResolved:
 		return "recarga el detalle del incremento: la puerta ya tiene una aprobación"
-	case cli.GateCodeArgsInvalid:
+	case sddgate.GateCodeArgsInvalid:
 		return "corrige los datos de la decisión y repite la acción desde el detalle del incremento"
 	}
 	return "consulta `axiom sdd status --change " + change + " --cwd " + root + "` y repite la decisión"
@@ -532,7 +532,7 @@ func branchRefusal(r branch.Refusal) *MarksRefusal {
 	return refusal
 }
 
-func gateRecordDTO(o cli.GateRecordOutcome) GateRecordDTO {
+func gateRecordDTO(o sddgate.GateRecordOutcome) GateRecordDTO {
 	dto := GateRecordDTO{
 		Schema: gateRecordSchema, Change: o.Change, Gate: string(o.Record.Gate), Decision: string(o.Record.Decision),
 		Verified: o.Record.Verified, HandedOff: o.Delivery != nil, HandedOffTo: o.HandedOffTo,
@@ -545,7 +545,7 @@ func gateRecordDTO(o cli.GateRecordOutcome) GateRecordDTO {
 	return dto
 }
 
-func gateNotices(notices []cli.GateNotice) []GateNoticeDTO {
+func gateNotices(notices []sddgate.GateNotice) []GateNoticeDTO {
 	out := make([]GateNoticeDTO, 0, len(notices))
 	for _, notice := range notices {
 		out = append(out, GateNoticeDTO{Source: notice.Source, Text: notice.Text})
@@ -610,7 +610,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 		return nil, refusal
 	}
 
-	result, err := session.gw.Publish(ctx, cli.ChangePublishRequest{CWD: stop.WorkspaceRoot, Change: req.Change, Branch: publication.Branch})
+	result, err := session.gw.Publish(ctx, sddgate.ChangePublishRequest{CWD: stop.WorkspaceRoot, Change: req.Change, Branch: publication.Branch})
 	if err != nil {
 		var refused *branch.RefusalError
 		if errors.As(err, &refused) {

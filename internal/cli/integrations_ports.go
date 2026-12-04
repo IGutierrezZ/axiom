@@ -62,24 +62,6 @@ Banderas:
 Sale con 0 si el descubrimiento terminó; con 1 si falló; con 2 por un error de uso.
 `
 
-// Errores tipados de los verbos que despachan por puertos (RF-ADO-12 y RF-ADO-13). Se comprueban con
-// errors.Is. La persona lee el mensaje de integrationVerbError, que dice qué corregir; el texto del
-// centinela solo aparece si alguien lo imprime suelto, y aun así nombra la salida o declara por qué
-// no hay comando que la resuelva.
-var (
-	// ErrIntegrationPluginUnknown: --plugin no está en el catálogo cerrado.
-	ErrIntegrationPluginUnknown = errors.New("plugin de integración desconocido: usa un id del catálogo") // refusal:by-design operator-knowledge: solo la persona sabe qué plugin del catálogo quería; el mensaje envuelto lista los ids válidos
-	// ErrIntegrationNotConfigured: axiom.yaml no declara integrations.<plugin>.
-	ErrIntegrationNotConfigured = errors.New("plugin de integración no configurado en axiom.yaml") // refusal:by-design world-action: la salida es añadir el bloque integrations.<plugin> a axiom.yaml, no un comando
-	// ErrIntegrationDisabled: integrations.<plugin>.enabled es false.
-	ErrIntegrationDisabled = errors.New("plugin de integración desactivado en axiom.yaml") // refusal:by-design world-action: la salida es poner enabled: true en axiom.yaml, no un comando
-	// ErrIntegrationConfigInvalid: el bloque integrations: no es válido (por ejemplo, falta una clave
-	// obligatoria de un plugin activo).
-	ErrIntegrationConfigInvalid = errors.New("configuración de integraciones inválida: revísala con `axiom workspace validate`")
-	// ErrIntegrationNotRegistered: el plugin está en el catálogo pero no está compilado en esta versión.
-	ErrIntegrationNotRegistered = errors.New("plugin de integración no registrado en esta versión de axiom") // refusal:by-design world-action: la salida es instalar una versión de axiom que compile el plugin, no un comando de este binario
-)
-
 // integrationVerbError es un error tipado de un verbo de integraciones: kind es el centinela y
 // message el texto que ve la persona.
 type integrationVerbError struct {
@@ -106,7 +88,7 @@ type portTarget struct {
 func resolvePortTarget(cwd, pluginID string) (portTarget, error) {
 	m, err := resolveSecretTarget(pluginID, "", false)
 	if err != nil {
-		return portTarget{}, verbError(ErrIntegrationPluginUnknown, "%v", err)
+		return portTarget{}, verbError(integrations.ErrIntegrationPluginUnknown, "%v", err)
 	}
 
 	loc, err := workspace.Locate(cwd)
@@ -114,7 +96,7 @@ func resolvePortTarget(cwd, pluginID string) (portTarget, error) {
 		return portTarget{}, err
 	}
 	if loc.Declarations.IntegrationsErr != nil {
-		return portTarget{}, verbError(ErrIntegrationConfigInvalid,
+		return portTarget{}, verbError(integrations.ErrIntegrationConfigInvalid,
 			"el bloque `integrations:` de axiom.yaml no es válido: %v; corrígelo con `axiom workspace validate`", loc.Declarations.IntegrationsErr)
 	}
 
@@ -129,10 +111,10 @@ func resolvePortTarget(cwd, pluginID string) (portTarget, error) {
 	}
 	switch {
 	case declared == nil:
-		return portTarget{}, verbError(ErrIntegrationNotConfigured,
+		return portTarget{}, verbError(integrations.ErrIntegrationNotConfigured,
 			"el plugin %s no está configurado en `integrations:` de axiom.yaml: añade el bloque `integrations.%s` (plantilla en axiom.example.yaml)", pluginID, pluginID)
 	case !declared.Enabled:
-		return portTarget{}, verbError(ErrIntegrationDisabled,
+		return portTarget{}, verbError(integrations.ErrIntegrationDisabled,
 			"el plugin %s está desactivado (`enabled: false` en `integrations.%s` de axiom.yaml)", pluginID, pluginID)
 	}
 
@@ -142,7 +124,7 @@ func resolvePortTarget(cwd, pluginID string) (portTarget, error) {
 	}
 	plugin, ok := registry.Get(pluginID)
 	if !ok {
-		return portTarget{}, verbError(ErrIntegrationNotRegistered, "el plugin %s está en el catálogo pero no está compilado en esta versión de axiom", pluginID)
+		return portTarget{}, verbError(integrations.ErrIntegrationNotRegistered, "el plugin %s está en el catálogo pero no está compilado en esta versión de axiom", pluginID)
 	}
 	return portTarget{manifest: m, plugin: plugin, config: *declared}, nil
 }

@@ -8,7 +8,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v3/internal/agents"
 	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/state"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
@@ -72,7 +71,7 @@ func (s *Service) ListProjectAgents() ProjectAgentsDTO {
 			Supported: catalog.IsSelectableAgent(agent.ID),
 			Detected:  detected[agent.ID],
 			Installed: installed[string(agent.ID)],
-			Workspace: cli.AgentSupportsWorkspace(agent.ID),
+			Workspace: catalog.AgentSupportsWorkspace(agent.ID),
 			Reason:    projectAgentReason(agent.ID),
 		})
 	}
@@ -85,7 +84,7 @@ func projectAgentReason(id model.AgentID) string {
 	if !catalog.IsSelectableAgent(id) {
 		return "no está disponible de momento en Axiom"
 	}
-	return cli.WorkspaceUnsupportedReason(id)
+	return catalog.WorkspaceUnsupportedReason(id)
 }
 
 // agentName devuelve el nombre del agente en el catálogo, o su identificador.

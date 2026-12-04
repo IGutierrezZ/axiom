@@ -3,7 +3,7 @@ package dashboard
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
+	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
 )
 
 // MarksPublisher es la frontera con git de las marcas de pruebas (C-06-d, prov:WEB:3): el
@@ -14,7 +14,7 @@ type MarksPublisher interface {
 	// falta alguna parte, las claves de git que faltan.
 	MarksIdentity(ctx context.Context, dir string) (actor string, missing []string)
 	// PublishMarks confirma y sube solo `pruebas-estado.yaml` del cambio.
-	PublishMarks(ctx context.Context, req cli.MarksPublishRequest) cli.MarksPublishResult
+	PublishMarks(ctx context.Context, req marks.MarksPublishRequest) marks.MarksPublishResult
 }
 
 // SetMarksPublisher inyecta el publicador de marcas. Sin él, las marcas responden

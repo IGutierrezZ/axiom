@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/identitystore"
 )
 
 // IntegrationsGateway es la pasarela que el dashboard usa para probar la conexión, descubrir el
@@ -17,30 +17,14 @@ type IntegrationsGateway struct{}
 // NewIntegrationsGateway devuelve la pasarela. No guarda estado.
 func NewIntegrationsGateway() *IntegrationsGateway { return &IntegrationsGateway{} }
 
-// IntegrationConnectOutcome es el resultado de una conexión correcta.
-type IntegrationConnectOutcome struct {
-	Identity   integrations.TrackerIdentity
-	ResolvedAt string
-	// Replaced es la identidad previa de la organización cuando la conexión la sustituye.
-	Replaced *identitystore.Entry
-}
-
-// WorkItemApplicability dice si el alta desde un work item aplica y, si no, por qué.
-type WorkItemApplicability struct {
-	Applicable bool
-	Plugin     string // id del plugin que aporta el puerto de work items
-	RefAlias   string
-	Reason     string // por qué no aplica, en castellano
-}
-
 // Connect resuelve la identidad por el puerto del plugin y la guarda. Un
 // *integrations.IdentitySelectionError pide elegir usuario entre los miembros del equipo.
-func (*IntegrationsGateway) Connect(ctx context.Context, cwd, pluginID, user string) (IntegrationConnectOutcome, error) {
+func (*IntegrationsGateway) Connect(ctx context.Context, cwd, pluginID, user string) (integrations.IntegrationConnectOutcome, error) {
 	result, err := connectIntegration(ctx, cwd, pluginID, strings.TrimSpace(user))
 	if err != nil {
-		return IntegrationConnectOutcome{}, err
+		return integrations.IntegrationConnectOutcome{}, err
 	}
-	return IntegrationConnectOutcome{Identity: result.Identity, ResolvedAt: result.ResolvedAt, Replaced: result.Replaced}, nil
+	return integrations.IntegrationConnectOutcome{Identity: result.Identity, ResolvedAt: result.ResolvedAt, Replaced: result.Replaced}, nil
 }
 
 // Discover devuelve el proceso del tracker. No escribe ningún fichero.
@@ -48,11 +32,11 @@ func (*IntegrationsGateway) Discover(ctx context.Context, cwd, pluginID string) 
 	return discoverIntegration(ctx, cwd, pluginID)
 }
 
-// WorkItemApplicability calcula la aplicabilidad con la misma regla que `axiom change start`.
-func (*IntegrationsGateway) WorkItemApplicability(cwd string) WorkItemApplicability {
+// changestart.WorkItemApplicability calcula la aplicabilidad con la misma regla que `axiom change start`.
+func (*IntegrationsGateway) WorkItemApplicability(cwd string) changestart.WorkItemApplicability {
 	_, app := resolveWorkItemTracker(cwd)
 	if app.tracker != nil {
-		return WorkItemApplicability{Applicable: true, Plugin: app.tracker.PluginID(), RefAlias: app.tracker.RefAlias()}
+		return changestart.WorkItemApplicability{Applicable: true, Plugin: app.tracker.PluginID(), RefAlias: app.tracker.RefAlias()}
 	}
-	return WorkItemApplicability{Reason: workItemReason(app)}
+	return changestart.WorkItemApplicability{Reason: workItemReason(app)}
 }

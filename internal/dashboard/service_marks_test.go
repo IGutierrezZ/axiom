@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
 )
 
@@ -41,10 +40,10 @@ type fakeMarksPublisher struct {
 	mu            sync.Mutex
 	actor         string
 	missing       []string
-	result        cli.MarksPublishResult
+	result        marks.MarksPublishResult
 	identityCalls int
 	publishCalls  int
-	lastRequest   cli.MarksPublishRequest
+	lastRequest   marks.MarksPublishRequest
 	enter         chan struct{} // si no es nil, se cierra al entrar en PublishMarks
 	release       chan struct{} // si no es nil, PublishMarks espera a que se cierre
 }
@@ -56,7 +55,7 @@ func (f *fakeMarksPublisher) MarksIdentity(_ context.Context, _ string) (string,
 	return f.actor, f.missing
 }
 
-func (f *fakeMarksPublisher) PublishMarks(_ context.Context, req cli.MarksPublishRequest) cli.MarksPublishResult {
+func (f *fakeMarksPublisher) PublishMarks(_ context.Context, req marks.MarksPublishRequest) marks.MarksPublishResult {
 	f.mu.Lock()
 	f.publishCalls++
 	f.lastRequest = req
@@ -99,7 +98,7 @@ func newMarksEnv(t *testing.T) *marksEnv {
 	workspacetest.WriteFile(t, filepath.Join(root, "pruebas.md"), atHeader+marksRow("P-01", "dev; pre")+marksRow("P-02", "dev"))
 	svc := NewServiceWithHub(ws.Master, nil)
 	fake := &fakeMarksPublisher{actor: "Ana Pérez <ana@example.org>",
-		result: cli.MarksPublishResult{Status: "published", Remote: "origin", Branch: "main", Commit: "abc1234", PushedSHA: "abc1234"}}
+		result: marks.MarksPublishResult{Status: "published", Remote: "origin", Branch: "main", Commit: "abc1234", PushedSHA: "abc1234"}}
 	svc.SetMarksPublisher(fake)
 	srv := httptest.NewServer(NewServer(svc).Router())
 	t.Cleanup(srv.Close)

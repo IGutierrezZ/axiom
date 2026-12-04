@@ -50,8 +50,8 @@ func (s *Service) ListAdapters() []AdapterDTO {
 		out = append(out, AdapterDTO{
 			ID:        string(agent.ID),
 			Name:      agent.Name,
-			Workspace: cli.AgentSupportsWorkspace(agent.ID),
-			Reason:    cli.WorkspaceUnsupportedReason(agent.ID),
+			Workspace: catalog.AgentSupportsWorkspace(agent.ID),
+			Reason:    catalog.WorkspaceUnsupportedReason(agent.ID),
 		})
 	}
 	return out
@@ -74,8 +74,8 @@ func adapterViolations(ids []string) []string {
 			violations = append(violations, fmt.Sprintf("el adaptador %q no existe", id))
 		case !catalog.IsSelectableAgent(agent):
 			violations = append(violations, fmt.Sprintf("el adaptador %q no está disponible de momento", id))
-		case !cli.AgentSupportsWorkspace(agent):
-			violations = append(violations, fmt.Sprintf("el adaptador %q no se puede instalar en el proyecto: %s", id, cli.WorkspaceUnsupportedReason(agent)))
+		case !catalog.AgentSupportsWorkspace(agent):
+			violations = append(violations, fmt.Sprintf("el adaptador %q no se puede instalar en el proyecto: %s", id, catalog.WorkspaceUnsupportedReason(agent)))
 		}
 	}
 	return violations

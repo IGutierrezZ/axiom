@@ -20,6 +20,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
 )
@@ -30,21 +31,21 @@ import (
 // llega a git ni hace push.
 type fakeGatesGateway struct {
 	mu                                  sync.Mutex
-	stop                                cli.GateStop
+	stop                                sddgate.GateStop
 	stopErr                             error
-	outcome                             cli.GateRecordOutcome
+	outcome                             sddgate.GateRecordOutcome
 	recordErr                           error
-	published                           cli.ChangePublishResult
+	published                           sddgate.ChangePublishResult
 	publishErr                          error
 	stopCalls, recordCalls, publishCall int
-	lastRecord                          cli.GateRecordInput
-	lastPublish                         cli.ChangePublishRequest
+	lastRecord                          sddgate.GateRecordInput
+	lastPublish                         sddgate.ChangePublishRequest
 	stopCWD                             string
 	enter                               chan struct{} // si no es nil, se cierra al entrar en Record o Publish
 	release                             chan struct{} // si no es nil, Record y Publish esperan a que se cierre
 }
 
-func (f *fakeGatesGateway) Stop(_ context.Context, cwd, _ string) (cli.GateStop, error) {
+func (f *fakeGatesGateway) Stop(_ context.Context, cwd, _ string) (sddgate.GateStop, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.stopCalls++
@@ -64,7 +65,7 @@ func (f *fakeGatesGateway) hold() {
 	}
 }
 
-func (f *fakeGatesGateway) Record(_ context.Context, in cli.GateRecordInput) (cli.GateRecordOutcome, error) {
+func (f *fakeGatesGateway) Record(_ context.Context, in sddgate.GateRecordInput) (sddgate.GateRecordOutcome, error) {
 	f.mu.Lock()
 	f.recordCalls++
 	f.lastRecord = in
@@ -74,7 +75,7 @@ func (f *fakeGatesGateway) Record(_ context.Context, in cli.GateRecordInput) (cl
 	return outcome, err
 }
 
-func (f *fakeGatesGateway) Publish(_ context.Context, req cli.ChangePublishRequest) (cli.ChangePublishResult, error) {
+func (f *fakeGatesGateway) Publish(_ context.Context, req sddgate.ChangePublishRequest) (sddgate.ChangePublishResult, error) {
 	f.mu.Lock()
 	f.publishCall++
 	f.lastPublish = req
@@ -100,8 +101,8 @@ func gateChoices(answers ...string) []consentenvelope.Choice {
 }
 
 // gateStopFor es una parada `checkpointed` de la puerta dada con tres salidas.
-func gateStopFor(root, gate string) cli.GateStop {
-	return cli.GateStop{
+func gateStopFor(root, gate string) sddgate.GateStop {
+	return sddgate.GateStop{
 		Change: "c", WorkspaceRoot: root, RecordRoot: root, ExecutionStyle: "checkpointed", ArtifactStore: "hybrid",
 		NextRecommended: "await-gate", Digest: "sha256:visto",
 		Question: &sddstatus.SDDGovernanceGateResult{
@@ -250,7 +251,7 @@ func TestGateRecordRequiresDigest(t *testing.T) {
 	body := approveSpecBody()
 	delete(body, "digest")
 	r := e.post("/api/increments/gate", body)
-	e.wantRefusal(r, http.StatusUnprocessableEntity, cli.GateCodeArgsInvalid)
+	e.wantRefusal(r, http.StatusUnprocessableEntity, sddgate.GateCodeArgsInvalid)
 	e.wantNoCalls()
 }
 
@@ -358,20 +359,20 @@ func TestGateRecordProjectsCoreRefusals(t *testing.T) {
 		code   string
 		status int
 	}{
-		{cli.GateCodeArgsInvalid, http.StatusUnprocessableEntity},
-		{cli.GateCodeChangeNotFound, http.StatusNotFound},
-		{cli.GateCodeChangeArchived, http.StatusConflict},
-		{cli.GateCodeNoStops, http.StatusConflict},
-		{cli.GateCodeKickoffMissing, http.StatusConflict},
-		{cli.GateCodeRoleNotInRoster, http.StatusConflict},
-		{cli.GateCodeHandOffNA, http.StatusConflict},
-		{cli.GateCodeArtifactMissing, http.StatusConflict},
-		{cli.GateCodeAlreadyResolved, http.StatusConflict},
-		{cli.GateCodeDigestChanged, http.StatusConflict},
-		{cli.GateCodeEvidenceRefused, http.StatusConflict},
+		{sddgate.GateCodeArgsInvalid, http.StatusUnprocessableEntity},
+		{sddgate.GateCodeChangeNotFound, http.StatusNotFound},
+		{sddgate.GateCodeChangeArchived, http.StatusConflict},
+		{sddgate.GateCodeNoStops, http.StatusConflict},
+		{sddgate.GateCodeKickoffMissing, http.StatusConflict},
+		{sddgate.GateCodeRoleNotInRoster, http.StatusConflict},
+		{sddgate.GateCodeHandOffNA, http.StatusConflict},
+		{sddgate.GateCodeArtifactMissing, http.StatusConflict},
+		{sddgate.GateCodeAlreadyResolved, http.StatusConflict},
+		{sddgate.GateCodeDigestChanged, http.StatusConflict},
+		{sddgate.GateCodeEvidenceRefused, http.StatusConflict},
 	}
 	for _, c := range cases {
-		e.gw.recordErr = &cli.GateRecordError{Code: c.code, Err: errors.New("mensaje de la CLI para " + c.code)}
+		e.gw.recordErr = &sddgate.GateRecordError{Code: c.code, Err: errors.New("mensaje de la CLI para " + c.code)}
 		r := e.post("/api/increments/gate", approveSpecBody())
 		e.wantRefusal(r, c.status, c.code)
 		if got, _ := r.Body["error"].(string); got != "mensaje de la CLI para "+c.code {
@@ -403,8 +404,8 @@ func TestGateRecordProjectsCoreRefusals(t *testing.T) {
 // nunca viaja y un `commitReview` ausente llega vacío (equivale a notify).
 func TestGateRecordMapsTheRequestToTheCore(t *testing.T) {
 	e := newGatesEnv(t)
-	e.gw.outcome = cli.GateRecordOutcome{Change: "c", Record: kickoff.GateRecord{Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved},
-		Notices: []cli.GateNotice{{Source: "branch_guard", Text: "aviso"}}}
+	e.gw.outcome = sddgate.GateRecordOutcome{Change: "c", Record: kickoff.GateRecord{Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved},
+		Notices: []sddgate.GateNotice{{Source: "branch_guard", Text: "aviso"}}}
 	r := e.post("/api/increments/gate", approveSpecBody())
 	if r.Code != http.StatusCreated {
 		t.Fatalf("registro = %d %s", r.Code, r.Raw)
@@ -440,7 +441,7 @@ func TestGateRecordMapsTheRequestToTheCore(t *testing.T) {
 	_, before, _ := e.gw.counts()
 	integration["evidence"] = map[string]any{"kind": "pr_merged"}
 	r = e.post("/api/increments/gate", integration)
-	e.wantRefusal(r, http.StatusUnprocessableEntity, cli.GateCodeArgsInvalid)
+	e.wantRefusal(r, http.StatusUnprocessableEntity, sddgate.GateCodeArgsInvalid)
 	if got, _ := r.Body["error"].(string); !strings.Contains(got, "pr_merged requiere --commit") {
 		t.Errorf("el mensaje debe ser el de la CLI: %q", got)
 	}
@@ -462,7 +463,7 @@ func TestGateRecordCommitReviewMode(t *testing.T) {
 	}
 	_, before, _ := e.gw.counts()
 	body["commitReview"] = "siempre"
-	e.wantRefusal(e.post("/api/increments/gate", body), http.StatusUnprocessableEntity, cli.GateCodeArgsInvalid)
+	e.wantRefusal(e.post("/api/increments/gate", body), http.StatusUnprocessableEntity, sddgate.GateCodeArgsInvalid)
 	if _, after, _ := e.gw.counts(); after != before {
 		t.Fatal("un modo desconocido no llega al núcleo")
 	}
@@ -533,8 +534,8 @@ func TestGatePublishSucceedsWhateverTheLastDecision(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := newGatesEnv(t)
 			e.gw.stop.Question, e.gw.stop.Publication, e.gw.stop.LastDecision = nil, pendingPublication(), last
-			e.gw.published = cli.ChangePublishResult{Status: "published", Remote: "origin", Branch: "inc/c", Commit: "abc1234", PushedSHA: "abc1234",
-				Resume: []string{"git fetch origin", "axiom branch ensure --change c --json"}, Notices: []cli.GateNotice{{Source: "branch_guard", Text: "aviso"}}}
+			e.gw.published = sddgate.ChangePublishResult{Status: "published", Remote: "origin", Branch: "inc/c", Commit: "abc1234", PushedSHA: "abc1234",
+				Resume: []string{"git fetch origin", "axiom branch ensure --change c --json"}, Notices: []sddgate.GateNotice{{Source: "branch_guard", Text: "aviso"}}}
 			r := e.post("/api/increments/gate/publish", gatePublishBody())
 			if r.Code != http.StatusOK || r.Body["status"] != "published" || r.Body["commit"] != "abc1234" || r.Body["pushed"] != "abc1234" {
 				t.Fatalf("publicación = %d %s", r.Code, r.Raw)
@@ -554,7 +555,7 @@ func TestGatePublishSucceedsWhateverTheLastDecision(t *testing.T) {
 func TestGatePublishProjectsPublishRefusals(t *testing.T) {
 	e := newGatesEnv(t)
 	e.gw.stop.Publication = pendingPublication()
-	e.gw.published = cli.ChangePublishResult{Status: "refused", Refusal: &cli.ChangePublishRefusal{
+	e.gw.published = sddgate.ChangePublishResult{Status: "refused", Refusal: &sddgate.ChangePublishRefusal{
 		Code: "non_fast_forward", Label: "remoto adelantado", Message: "el remoto rechaza el push", Continuation: "trae lo publicado y repite",
 		Details: map[string]any{"remote": "origin"}}}
 	r := e.post("/api/increments/gate/publish", gatePublishBody())
@@ -563,7 +564,7 @@ func TestGatePublishProjectsPublishRefusals(t *testing.T) {
 		t.Fatalf("negativa = %s", r.Raw)
 	}
 
-	e.gw.published = cli.ChangePublishResult{}
+	e.gw.published = sddgate.ChangePublishResult{}
 	e.gw.publishErr = &branch.RefusalError{Refusal: branch.Refusal{Code: branch.CodeWrongBranch, Message: "rama", Continuation: "cámbiala"}}
 	e.wantRefusal(e.post("/api/increments/gate/publish", gatePublishBody()), http.StatusConflict, string(branch.CodeWrongBranch))
 	e.gw.publishErr = errors.New("sin red")
@@ -623,14 +624,14 @@ func TestGateStopAbsenceReasons(t *testing.T) {
 
 	cases := []struct {
 		name, change, reason string
-		stop                 cli.GateStop
+		stop                 sddgate.GateStop
 	}{
-		{"continuo", "c", "continuous", cli.GateStop{ExecutionStyle: "continuous"}},
-		{"sin sellar", "c", "not_sealed", cli.GateStop{}},
-		{"bloqueado", "c", "blocked", cli.GateStop{ExecutionStyle: "checkpointed", NextRecommended: "blocked", BlockedReasons: []string{"falta algo"}}},
-		{"sin puerta", "c", "no_gate", cli.GateStop{ExecutionStyle: "checkpointed", NextRecommended: "apply"}},
-		{"ODD", "feat", "odd", cli.GateStop{}},
-		{"archivado", "viejo", "archived", cli.GateStop{}},
+		{"continuo", "c", "continuous", sddgate.GateStop{ExecutionStyle: "continuous"}},
+		{"sin sellar", "c", "not_sealed", sddgate.GateStop{}},
+		{"bloqueado", "c", "blocked", sddgate.GateStop{ExecutionStyle: "checkpointed", NextRecommended: "blocked", BlockedReasons: []string{"falta algo"}}},
+		{"sin puerta", "c", "no_gate", sddgate.GateStop{ExecutionStyle: "checkpointed", NextRecommended: "apply"}},
+		{"ODD", "feat", "odd", sddgate.GateStop{}},
+		{"archivado", "viejo", "archived", sddgate.GateStop{}},
 	}
 	for _, c := range cases {
 		e.gw.stop = c.stop

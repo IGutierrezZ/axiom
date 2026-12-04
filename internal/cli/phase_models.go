@@ -11,40 +11,11 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/state"
 )
 
-// PhaseModelOverrides sustituye las asignaciones de modelo por fase de uno o más
-// adaptadores durante una sincronización. Un mapa nil deja el adaptador como está
-// (se restauran las asignaciones del estado); un mapa no nil, aunque esté vacío, es
-// el resultado completo: vaciarlo quita todas las asignaciones del adaptador.
-type PhaseModelOverrides struct {
-	Claude   map[string]model.ClaudePhaseAssignment
-	OpenCode map[string]model.ModelAssignment
-	Copilot  map[string]model.CopilotPhaseAssignment
-}
-
-// apply escribe las sustituciones en la selección. Con un receptor nil no hace nada.
-func (o *PhaseModelOverrides) apply(selection *model.Selection) {
-	if o == nil {
-		return
-	}
-	if o.Claude != nil {
-		selection.ClaudePhaseAssignments = o.Claude
-		// El mapa antiguo de solo modelo, si lo hubiera, ya no aplica: la elección del
-		// usuario por fase lo sustituye entero.
-		selection.ClaudeModelAssignments = nil
-	}
-	if o.OpenCode != nil {
-		selection.ModelAssignments = o.OpenCode
-	}
-	if o.Copilot != nil {
-		selection.CopilotPhaseAssignments = o.Copilot
-	}
-}
-
 // SyncInWorkspace sincroniza los adaptadores agents en el proyecto de projectDir con
 // el mismo núcleo que `axiom sync --scope workspace`, sin deducir la raíz de la
 // carpeta actual del proceso ni cambiarla (sin os.Chdir). overrides sustituye las
 // asignaciones de modelo por fase que nombra.
-func SyncInWorkspace(projectDir string, agents []model.AgentID, overrides PhaseModelOverrides) (SyncResult, error) {
+func SyncInWorkspace(projectDir string, agents []model.AgentID, overrides state.PhaseModelOverrides) (SyncResult, error) {
 	root, err := resolveProjectRoot(projectDir)
 	if err != nil {
 		return SyncResult{}, err
@@ -79,36 +50,25 @@ func resolveProjectRoot(projectDir string) (string, error) {
 	return filepath.Clean(root), nil
 }
 
-// ProjectPhaseModels son las asignaciones de modelo por fase guardadas en el estado
-// del proyecto (.axiom/state.json), ya convertidas a los tipos del modelo.
-type ProjectPhaseModels struct {
-	Agents []string
-	// SDDMode es el modo SDD de OpenCode guardado («single» o «multi»); vacío si no consta.
-	SDDMode  string
-	Claude   map[string]model.ClaudePhaseAssignment
-	OpenCode map[string]model.ModelAssignment
-	Copilot  map[string]model.CopilotPhaseAssignment
-}
-
 // ReadProjectPhaseModels lee el estado del proyecto de projectDir. Un proyecto sin
 // estado devuelve valores vacíos y ningún error. Sin os.Chdir.
-func ReadProjectPhaseModels(projectDir string) (ProjectPhaseModels, error) {
+func ReadProjectPhaseModels(projectDir string) (state.ProjectPhaseModels, error) {
 	store, err := projectStateStore(projectDir)
 	if err != nil {
-		return ProjectPhaseModels{}, err
+		return state.ProjectPhaseModels{}, err
 	}
 	current, err := store.Read()
 	if errors.Is(err, os.ErrNotExist) {
-		return ProjectPhaseModels{}, nil
+		return state.ProjectPhaseModels{}, nil
 	}
 	if err != nil {
-		return ProjectPhaseModels{}, fmt.Errorf("leer el estado del proyecto %s: %w", store.Path(), err)
+		return state.ProjectPhaseModels{}, fmt.Errorf("leer el estado del proyecto %s: %w", store.Path(), err)
 	}
 	return phaseModelsFromState(current), nil
 }
 
-func phaseModelsFromState(current state.InstallState) ProjectPhaseModels {
-	out := ProjectPhaseModels{
+func phaseModelsFromState(current state.InstallState) state.ProjectPhaseModels {
+	out := state.ProjectPhaseModels{
 		Agents:   append([]string(nil), current.InstalledAgents...),
 		SDDMode:  string(current.SDDMode),
 		Copilot:  current.CopilotAssignments(),
@@ -149,7 +109,7 @@ func projectStateStore(projectDir string) (state.Store, error) {
 // proyecto los ficheros de agents. Si la regeneración falla, devuelve el estado al
 // valor anterior y el error, de modo que el estado y los ficheros no se desvían.
 // Es la escritura que hace el dashboard: no cambia el directorio actual del proceso.
-func SaveProjectPhaseModels(projectDir string, agents []model.AgentID, overrides PhaseModelOverrides) (SyncResult, error) {
+func SaveProjectPhaseModels(projectDir string, agents []model.AgentID, overrides state.PhaseModelOverrides) (SyncResult, error) {
 	store, err := projectStateStore(projectDir)
 	if err != nil {
 		return SyncResult{}, err
@@ -184,7 +144,7 @@ func SaveProjectPhaseModels(projectDir string, agents []model.AgentID, overrides
 
 // applyOverridesToState devuelve el estado con las asignaciones sustituidas. Un mapa
 // vacío quita la clave del JSON (omitempty).
-func applyOverridesToState(current state.InstallState, overrides PhaseModelOverrides) state.InstallState {
+func applyOverridesToState(current state.InstallState, overrides state.PhaseModelOverrides) state.InstallState {
 	if overrides.Claude != nil {
 		current.ClaudePhaseAssignments = claudePhaseAssignmentsToState(overrides.Claude)
 		current.ClaudeModelAssignments = nil

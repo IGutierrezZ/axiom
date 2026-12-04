@@ -13,7 +13,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests"
 	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
@@ -529,7 +528,7 @@ func (s *Service) PublishMarks(ctx context.Context, req PublishMarksRequest) (*M
 			Message: refusal.Message, Continuation: refusal.Continuation}
 	}
 
-	result := s.marksPublisher().PublishMarks(ctx, cli.MarksPublishRequest{CWD: mc.loc.WorkspaceRoot, Change: req.Change, Branch: req.Branch})
+	result := s.marksPublisher().PublishMarks(ctx, marks.MarksPublishRequest{CWD: mc.loc.WorkspaceRoot, Change: req.Change, Branch: req.Branch})
 	if result.Refusal != nil {
 		return nil, &MarksRefusal{HTTPStatus: http.StatusConflict, Status: marksStatusRefused, Code: result.Refusal.Code,
 			Label: result.Refusal.Label, Message: result.Refusal.Message, Continuation: result.Refusal.Continuation,

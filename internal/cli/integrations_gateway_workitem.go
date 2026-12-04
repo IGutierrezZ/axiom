@@ -11,55 +11,22 @@ import (
 
 // Métodos de work item de la pasarela (D-04, D-08): las fases 1 y 2 y el descarte de
 // `axiom change start`, expuestos al dashboard sin duplicar su lógica. Los rechazos salen como
-// *WorkItemRefusal con el mismo texto y continuación que la CLI (changeStartRefusalText); nunca llevan
+// *changestart.WorkItemRefusal con el mismo texto y continuación que la CLI (changeStartRefusalText); nunca llevan
 // texto del work item (dato de terceros), solo los campos de confianza de la lista blanca.
 
 // workItemsNotApplicableCode es el código del rechazo que solo existe en la pasarela: la aplicabilidad
 // se perdió entre la comprobación del dashboard y la llamada (el plugin o el PAT desaparecieron).
 const workItemsNotApplicableCode = "work_items_not_applicable"
 
-// WorkItemStartOutcome es el resultado de la fase 1.
-type WorkItemStartOutcome struct {
-	Change, ExternalRef string
-	Status              string // staged | already_staged | already_adopted
-	Warnings            []string
-}
-
-// WorkItemStagedOutcome es el staging pendiente de un cambio (reintento sin repetir la fase 1).
-type WorkItemStagedOutcome struct {
-	Change, ExternalRef string
-}
-
-// WorkItemAdoptOutcome es el resultado de la fase 2.
-type WorkItemAdoptOutcome struct {
-	Change, Status string // adopted | already_adopted
-	Warnings       []string
-}
-
-// WorkItemDiscardOutcome es el resultado del descarte del staging.
-type WorkItemDiscardOutcome struct {
-	Change, Status string // discarded | nothing_to_discard
-	Warnings       []string
-}
-
-// WorkItemRefusal es un rechazo tipado de las fases del alta desde un work item. Fields lleva solo
-// datos de confianza (motivo, tipo, etiqueta, cambio y carril).
-type WorkItemRefusal struct {
-	Code, Message, Continuation string
-	Fields                      map[string]string
-}
-
-func (r *WorkItemRefusal) Error() string { return r.Message }
-
 // workItemFieldAllowlist son los campos de un rechazo que salen de la pasarela; el resto (p. ej. el
 // detalle de una lectura fallida) se queda en el mensaje ya compuesto.
 var workItemFieldAllowlist = []string{"reason", "type", "tag", "change", "lane", "record_lane"}
 
 // workItemContext resuelve el plugin aplicable y el entorno de las operaciones desde cwd.
-func workItemContext(cwd string) (changestart.Env, *workItemTracker, *WorkItemRefusal) {
+func workItemContext(cwd string) (changestart.Env, *workItemTracker, *changestart.WorkItemRefusal) {
 	loc, app := resolveWorkItemTracker(cwd)
 	if app.tracker == nil {
-		return changestart.Env{}, nil, &WorkItemRefusal{
+		return changestart.Env{}, nil, &changestart.WorkItemRefusal{
 			Code:         workItemsNotApplicableCode,
 			Message:      "El alta desde un work item no aplica: " + workItemReason(app),
 			Continuation: "Activa un plugin de work items en la pantalla de integraciones y vuelve a intentarlo",
@@ -73,13 +40,13 @@ func workItemContext(cwd string) (changestart.Env, *workItemTracker, *WorkItemRe
 }
 
 // workItemRefusal compone el rechazo con el texto de la CLI y la lista blanca de campos.
-func workItemRefusal(code string, fields map[string]string, plugin string) *WorkItemRefusal {
+func workItemRefusal(code string, fields map[string]string, plugin string) *changestart.WorkItemRefusal {
 	usage := ""
 	if code == changestart.CodeUsageInvalid {
 		usage = "el nombre del cambio no es válido"
 	}
 	message, continuation := changeStartRefusalText(code, fields, plugin, usage)
-	out := &WorkItemRefusal{Code: code, Message: message, Continuation: continuation, Fields: map[string]string{}}
+	out := &changestart.WorkItemRefusal{Code: code, Message: message, Continuation: continuation, Fields: map[string]string{}}
 	for _, key := range workItemFieldAllowlist {
 		if v := fields[key]; v != "" {
 			out.Fields[key] = v
@@ -112,7 +79,7 @@ func workItemError(err error, change, plugin string) error {
 }
 
 // checkChangeName rechaza un nombre de cambio que no sea un componente de rama válido.
-func checkChangeName(change, plugin string) *WorkItemRefusal {
+func checkChangeName(change, plugin string) *changestart.WorkItemRefusal {
 	if err := changestart.ValidChangeName(change); err != nil {
 		return workItemRefusal(changestart.CodeUsageInvalid, nil, plugin)
 	}
@@ -120,66 +87,66 @@ func checkChangeName(change, plugin string) *WorkItemRefusal {
 }
 
 // StartWorkItem ejecuta la fase 1: lee el work item y deja el staging. Es idempotente.
-func (*IntegrationsGateway) StartWorkItem(ctx context.Context, cwd, ref string) (WorkItemStartOutcome, error) {
+func (*IntegrationsGateway) StartWorkItem(ctx context.Context, cwd, ref string) (changestart.WorkItemStartOutcome, error) {
 	env, tracker, refusal := workItemContext(cwd)
 	if refusal != nil {
-		return WorkItemStartOutcome{}, refusal
+		return changestart.WorkItemStartOutcome{}, refusal
 	}
 	res, err := changestart.Start(ctx, env, tracker, ref)
 	if err != nil {
-		return WorkItemStartOutcome{}, workItemError(err, "", tracker.PluginID())
+		return changestart.WorkItemStartOutcome{}, workItemError(err, "", tracker.PluginID())
 	}
-	return WorkItemStartOutcome{Change: res.Change, ExternalRef: res.ExternalRef, Status: res.Status, Warnings: res.Warnings}, nil
+	return changestart.WorkItemStartOutcome{Change: res.Change, ExternalRef: res.ExternalRef, Status: res.Status, Warnings: res.Warnings}, nil
 }
 
 // WorkItemStaged dice si el cambio tiene un staging de la fase 1 pendiente; sin él, responde
 // staging_not_found sin crear nada.
-func (*IntegrationsGateway) WorkItemStaged(cwd, change string) (WorkItemStagedOutcome, error) {
+func (*IntegrationsGateway) WorkItemStaged(cwd, change string) (changestart.WorkItemStagedOutcome, error) {
 	env, tracker, refusal := workItemContext(cwd)
 	if refusal != nil {
-		return WorkItemStagedOutcome{}, refusal
+		return changestart.WorkItemStagedOutcome{}, refusal
 	}
 	if bad := checkChangeName(change, tracker.PluginID()); bad != nil {
-		return WorkItemStagedOutcome{}, bad
+		return changestart.WorkItemStagedOutcome{}, bad
 	}
 	origin, ok := changestart.WorkItemFacts(env.CommonDir, change, "")
 	if !ok {
-		return WorkItemStagedOutcome{}, workItemRefusal(changestart.CodeStagingNotFound, map[string]string{"change": change}, tracker.PluginID())
+		return changestart.WorkItemStagedOutcome{}, workItemRefusal(changestart.CodeStagingNotFound, map[string]string{"change": change}, tracker.PluginID())
 	}
-	return WorkItemStagedOutcome{Change: change, ExternalRef: tracker.RefAlias() + ":" + origin.ID}, nil
+	return changestart.WorkItemStagedOutcome{Change: change, ExternalRef: tracker.RefAlias() + ":" + origin.ID}, nil
 }
 
 // AdoptWorkItem ejecuta la fase 2 en el carril SDD desde el checkout de cwd (en modo worktree, el
 // del cambio). Es reintentable e idempotente.
-func (*IntegrationsGateway) AdoptWorkItem(ctx context.Context, cwd, change string) (WorkItemAdoptOutcome, error) {
+func (*IntegrationsGateway) AdoptWorkItem(ctx context.Context, cwd, change string) (changestart.WorkItemAdoptOutcome, error) {
 	env, tracker, refusal := workItemContext(cwd)
 	if refusal != nil {
-		return WorkItemAdoptOutcome{}, refusal
+		return changestart.WorkItemAdoptOutcome{}, refusal
 	}
 	if bad := checkChangeName(change, tracker.PluginID()); bad != nil {
-		return WorkItemAdoptOutcome{}, bad
+		return changestart.WorkItemAdoptOutcome{}, bad
 	}
 	res, err := changestart.Adopt(ctx, env, tracker, change, changestart.LaneSDD)
 	if err != nil {
-		return WorkItemAdoptOutcome{}, workItemError(err, change, tracker.PluginID())
+		return changestart.WorkItemAdoptOutcome{}, workItemError(err, change, tracker.PluginID())
 	}
-	return WorkItemAdoptOutcome{Change: res.Change, Status: res.Status, Warnings: res.Warnings}, nil
+	return changestart.WorkItemAdoptOutcome{Change: res.Change, Status: res.Status, Warnings: res.Warnings}, nil
 }
 
 // DiscardWorkItem retira solo el staging del cambio, como `axiom change start --discard`. Sin red.
-func (*IntegrationsGateway) DiscardWorkItem(cwd, change string) (WorkItemDiscardOutcome, error) {
+func (*IntegrationsGateway) DiscardWorkItem(cwd, change string) (changestart.WorkItemDiscardOutcome, error) {
 	env, tracker, refusal := workItemContext(cwd)
 	if refusal != nil {
-		return WorkItemDiscardOutcome{}, refusal
+		return changestart.WorkItemDiscardOutcome{}, refusal
 	}
 	if bad := checkChangeName(change, tracker.PluginID()); bad != nil {
-		return WorkItemDiscardOutcome{}, bad
+		return changestart.WorkItemDiscardOutcome{}, bad
 	}
 	res, err := changestart.Discard(env, change)
 	if err != nil {
-		return WorkItemDiscardOutcome{}, workItemError(err, change, tracker.PluginID())
+		return changestart.WorkItemDiscardOutcome{}, workItemError(err, change, tracker.PluginID())
 	}
-	return WorkItemDiscardOutcome{Change: res.Change, Status: res.Status, Warnings: res.Warnings}, nil
+	return changestart.WorkItemDiscardOutcome{Change: res.Change, Status: res.Status, Warnings: res.Warnings}, nil
 }
 
 // workItemReason explica en castellano por qué no hay plugin de work items aplicable.

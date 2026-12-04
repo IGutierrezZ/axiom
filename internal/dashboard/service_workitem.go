@@ -12,7 +12,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
 )
 
@@ -302,7 +301,7 @@ func (s *Service) workItemGatewayFailure(ctx context.Context, m manifest.Manifes
 		return f
 	}
 
-	var refusal *cli.WorkItemRefusal
+	var refusal *changestart.WorkItemRefusal
 	var ensureRefusal *branch.RefusalError
 	var exists *incrementExistsError
 	switch {

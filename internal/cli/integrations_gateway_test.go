@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
 )
@@ -184,13 +185,13 @@ func TestIntegrationsGatewayWorkItemApplicability(t *testing.T) {
 	}
 }
 
-// wantWorkItemRefusal exige un *WorkItemRefusal con el código dado, un mensaje y una continuación
+// wantWorkItemRefusal exige un *changestart.WorkItemRefusal con el código dado, un mensaje y una continuación
 // y lo devuelve.
-func wantWorkItemRefusal(t *testing.T, err error, code string) *WorkItemRefusal {
+func wantWorkItemRefusal(t *testing.T, err error, code string) *changestart.WorkItemRefusal {
 	t.Helper()
-	var refusal *WorkItemRefusal
+	var refusal *changestart.WorkItemRefusal
 	if !errors.As(err, &refusal) {
-		t.Fatalf("err = %v, se esperaba un *WorkItemRefusal %s", err, code)
+		t.Fatalf("err = %v, se esperaba un *changestart.WorkItemRefusal %s", err, code)
 	}
 	if refusal.Code != code || strings.TrimSpace(refusal.Message) == "" || refusal.Error() != refusal.Message {
 		t.Fatalf("rechazo = %+v, se esperaba el código %s con mensaje", refusal, code)

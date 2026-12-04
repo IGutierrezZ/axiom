@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
+	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/identitystore"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
@@ -37,15 +37,15 @@ const (
 // fakeGateway es el doble del puerto: cada método delega en una función sustituible y cuenta las
 // llamadas.
 type fakeGateway struct {
-	connect  func(ctx context.Context, cwd, plugin, user string) (cli.IntegrationConnectOutcome, error)
+	connect  func(ctx context.Context, cwd, plugin, user string) (integrations.IntegrationConnectOutcome, error)
 	discover func(ctx context.Context, cwd, plugin string) (integrations.Discovery, error)
-	applic   cli.WorkItemApplicability
+	applic   changestart.WorkItemApplicability
 
 	// Alta desde un work item (6.1): cada paso delega en una función sustituible y cuenta las llamadas.
-	startWI func(ctx context.Context, cwd, ref string) (cli.WorkItemStartOutcome, error)
-	staged  func(cwd, change string) (cli.WorkItemStagedOutcome, error)
-	adopt   func(ctx context.Context, cwd, change string) (cli.WorkItemAdoptOutcome, error)
-	discard func(cwd, change string) (cli.WorkItemDiscardOutcome, error)
+	startWI func(ctx context.Context, cwd, ref string) (changestart.WorkItemStartOutcome, error)
+	staged  func(cwd, change string) (changestart.WorkItemStagedOutcome, error)
+	adopt   func(ctx context.Context, cwd, change string) (changestart.WorkItemAdoptOutcome, error)
+	discard func(cwd, change string) (changestart.WorkItemDiscardOutcome, error)
 
 	starts, stageds, adopts, discards atomic.Int32
 	startCwd, adoptCwd                atomic.Value
@@ -54,13 +54,13 @@ type fakeGateway struct {
 	lastCwd             atomic.Value
 }
 
-func (g *fakeGateway) Connect(ctx context.Context, cwd, plugin, user string) (cli.IntegrationConnectOutcome, error) {
+func (g *fakeGateway) Connect(ctx context.Context, cwd, plugin, user string) (integrations.IntegrationConnectOutcome, error) {
 	g.connects.Add(1)
 	g.lastCwd.Store(cwd)
 	if g.connect != nil {
 		return g.connect(ctx, cwd, plugin, user)
 	}
-	return cli.IntegrationConnectOutcome{
+	return integrations.IntegrationConnectOutcome{
 		Identity:   integrations.TrackerIdentity{Account: "contoso", ID: "guid-1", DisplayName: "Ana Pérez", Source: "connection_data"},
 		ResolvedAt: "2026-07-01T10:00:00Z",
 	}, nil
@@ -78,7 +78,9 @@ func (g *fakeGateway) Discover(ctx context.Context, cwd, plugin string) (integra
 	}, nil
 }
 
-func (g *fakeGateway) WorkItemApplicability(string) cli.WorkItemApplicability { return g.applic }
+func (g *fakeGateway) WorkItemApplicability(string) changestart.WorkItemApplicability {
+	return g.applic
+}
 
 // failingStore es un almacén persistente que falla siempre con un error que incluye el valor.
 type failingStore struct{ err func(value string) error }
@@ -124,7 +126,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 	t.Setenv(apiEnvVar, "")
 	memory := integrationstest.Install(t, integrationstest.NewFake())
 	svc := NewService(ws.Master)
-	gw := &fakeGateway{applic: cli.WorkItemApplicability{Applicable: true, Plugin: "fake", RefAlias: "fk"}}
+	gw := &fakeGateway{applic: changestart.WorkItemApplicability{Applicable: true, Plugin: "fake", RefAlias: "fk"}}
 	svc.SetIntegrationsGateway(gw)
 	srv := NewServer(svc)
 	return &apiEnv{ws: ws, svc: svc, srv: srv, h: srv.authedHandler(), gw: gw, memory: memory, state: state}
@@ -612,11 +614,11 @@ func TestIntegrationsAPISecretDeleteFailuresAreTyped(t *testing.T) {
 func TestIntegrationsAPIConnectReturnsTheResolvedIdentity(t *testing.T) {
 	e := newAPIEnv(t)
 	_ = e.memory.Set(context.Background(), secrets.Ref{Plugin: "fake", Name: "token"}, secrets.NewSecret(apiSentinel))
-	e.gw.connect = func(_ context.Context, _, _, user string) (cli.IntegrationConnectOutcome, error) {
+	e.gw.connect = func(_ context.Context, _, _, user string) (integrations.IntegrationConnectOutcome, error) {
 		if user != "guid-7" {
 			t.Errorf("la elección se reenvía como user: %q", user)
 		}
-		return cli.IntegrationConnectOutcome{
+		return integrations.IntegrationConnectOutcome{
 			Identity:   integrations.TrackerIdentity{Account: "contoso", ID: "guid-7", DisplayName: "Eva", Source: "member_selection"},
 			ResolvedAt: "2026-07-01T10:00:00Z",
 			Replaced:   &identitystore.Entry{ID: "guid-1", DisplayName: "Ana", Source: "connection_data", ResolvedAt: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)},
@@ -643,8 +645,8 @@ func TestIntegrationsAPIConnectSelectionRequiredListsCandidates(t *testing.T) {
 	e := newAPIEnv(t)
 	_ = e.memory.Set(context.Background(), secrets.Ref{Plugin: "fake", Name: "token"}, secrets.NewSecret(apiSentinel))
 	members := []integrations.Member{{ID: "a", DisplayName: "Ana"}, {ID: "b", DisplayName: "Beto"}}
-	e.gw.connect = func(_ context.Context, _, _, user string) (cli.IntegrationConnectOutcome, error) {
-		return cli.IntegrationConnectOutcome{}, fmt.Errorf("envuelto: %w", &integrations.IdentitySelectionError{Plugin: "fake", Account: "contoso", User: user, Candidates: members})
+	e.gw.connect = func(_ context.Context, _, _, user string) (integrations.IntegrationConnectOutcome, error) {
+		return integrations.IntegrationConnectOutcome{}, fmt.Errorf("envuelto: %w", &integrations.IdentitySelectionError{Plugin: "fake", Account: "contoso", User: user, Candidates: members})
 	}
 
 	r := e.post("/api/integrations/connect", `{"plugin":"fake"}`)
@@ -727,11 +729,11 @@ func TestIntegrationsAPIGatewayErrorsMapToTypedCodes(t *testing.T) {
 		status int
 		code   string
 	}{
-		{"plugin desconocido", fmt.Errorf("x: %w", cli.ErrIntegrationPluginUnknown), 404, "unknown_plugin"},
-		{"no configurado", fmt.Errorf("x: %w", cli.ErrIntegrationNotConfigured), 422, "plugin_not_configured"},
-		{"desactivado", fmt.Errorf("x: %w", cli.ErrIntegrationDisabled), 422, "plugin_disabled"},
-		{"configuración inválida", fmt.Errorf("x: %w", cli.ErrIntegrationConfigInvalid), 422, "config_invalid"},
-		{"no compilado", fmt.Errorf("x: %w", cli.ErrIntegrationNotRegistered), 422, "plugin_not_compiled"},
+		{"plugin desconocido", fmt.Errorf("x: %w", integrations.ErrIntegrationPluginUnknown), 404, "unknown_plugin"},
+		{"no configurado", fmt.Errorf("x: %w", integrations.ErrIntegrationNotConfigured), 422, "plugin_not_configured"},
+		{"desactivado", fmt.Errorf("x: %w", integrations.ErrIntegrationDisabled), 422, "plugin_disabled"},
+		{"configuración inválida", fmt.Errorf("x: %w", integrations.ErrIntegrationConfigInvalid), 422, "config_invalid"},
+		{"no compilado", fmt.Errorf("x: %w", integrations.ErrIntegrationNotRegistered), 422, "plugin_not_compiled"},
 		{"puerto no ofrecido", &integrations.PortUnsupportedError{Plugin: "fake", Port: integrations.PortIdentity}, 422, "port_unsupported"},
 		{"secreto ausente", &secrets.MissingError{Ref: secrets.Ref{Plugin: "fake", Name: "token"}}, 422, "secret_missing"},
 		{"fallo del plugin", &integrations.PortError{Plugin: "fake", Port: integrations.PortIdentity, Message: "credencial rechazada por el tracker"}, 502, "integration_failed"},
@@ -740,8 +742,8 @@ func TestIntegrationsAPIGatewayErrorsMapToTypedCodes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e.gw.connect = func(context.Context, string, string, string) (cli.IntegrationConnectOutcome, error) {
-				return cli.IntegrationConnectOutcome{}, tt.err
+			e.gw.connect = func(context.Context, string, string, string) (integrations.IntegrationConnectOutcome, error) {
+				return integrations.IntegrationConnectOutcome{}, tt.err
 			}
 			r := e.post("/api/integrations/connect", `{"plugin":"fake"}`)
 			if r.Code != tt.status || r.code(t) != tt.code {
@@ -788,8 +790,8 @@ func TestIntegrationsAPITimeoutAnswers504BeforeTheWriteDeadline(t *testing.T) {
 	_ = e.memory.Set(context.Background(), secrets.Ref{Plugin: "fake", Name: "token"}, secrets.NewSecret(apiSentinel))
 	e.srv.integrationBudget = 40 * time.Millisecond
 	block := func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
-	e.gw.connect = func(ctx context.Context, _, _, _ string) (cli.IntegrationConnectOutcome, error) {
-		return cli.IntegrationConnectOutcome{}, block(ctx)
+	e.gw.connect = func(ctx context.Context, _, _, _ string) (integrations.IntegrationConnectOutcome, error) {
+		return integrations.IntegrationConnectOutcome{}, block(ctx)
 	}
 	e.gw.discover = func(ctx context.Context, _, _ string) (integrations.Discovery, error) {
 		return integrations.Discovery{}, block(ctx)
@@ -816,10 +818,10 @@ func TestIntegrationsAPIOverlappingCallsAnswer409(t *testing.T) {
 	e := newAPIEnv(t)
 	_ = e.memory.Set(context.Background(), secrets.Ref{Plugin: "fake", Name: "token"}, secrets.NewSecret(apiSentinel))
 	entered, release := make(chan struct{}), make(chan struct{})
-	e.gw.connect = func(context.Context, string, string, string) (cli.IntegrationConnectOutcome, error) {
+	e.gw.connect = func(context.Context, string, string, string) (integrations.IntegrationConnectOutcome, error) {
 		close(entered)
 		<-release
-		return cli.IntegrationConnectOutcome{Identity: integrations.TrackerIdentity{Account: "c", ID: "1"}}, nil
+		return integrations.IntegrationConnectOutcome{Identity: integrations.TrackerIdentity{Account: "c", ID: "1"}}, nil
 	}
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -855,8 +857,8 @@ func TestIntegrationsAPINeverEchoesTheSecret(t *testing.T) {
 
 	_ = e.memory.Set(context.Background(), secrets.Ref{Plugin: "fake", Name: "token"}, secrets.NewSecret(apiSentinel))
 	leak := &integrations.PortError{Plugin: "fake", Port: integrations.PortIdentity, Message: "el tracker rechazó el token " + apiSentinel}
-	e.gw.connect = func(context.Context, string, string, string) (cli.IntegrationConnectOutcome, error) {
-		return cli.IntegrationConnectOutcome{}, leak
+	e.gw.connect = func(context.Context, string, string, string) (integrations.IntegrationConnectOutcome, error) {
+		return integrations.IntegrationConnectOutcome{}, leak
 	}
 	e.gw.discover = func(context.Context, string, string) (integrations.Discovery, error) {
 		return integrations.Discovery{}, errors.New("fallo con " + apiSentinel)
@@ -898,36 +900,36 @@ func TestIntegrationsAPINeverEchoesTheSecret(t *testing.T) {
 	}
 }
 
-func (g *fakeGateway) StartWorkItem(ctx context.Context, cwd, ref string) (cli.WorkItemStartOutcome, error) {
+func (g *fakeGateway) StartWorkItem(ctx context.Context, cwd, ref string) (changestart.WorkItemStartOutcome, error) {
 	g.starts.Add(1)
 	g.startCwd.Store(cwd)
 	if g.startWI != nil {
 		return g.startWI(ctx, cwd, ref)
 	}
-	return cli.WorkItemStartOutcome{Change: "us-12-alta", ExternalRef: "fk:12", Status: "staged"}, nil
+	return changestart.WorkItemStartOutcome{Change: "us-12-alta", ExternalRef: "fk:12", Status: "staged"}, nil
 }
 
-func (g *fakeGateway) WorkItemStaged(cwd, change string) (cli.WorkItemStagedOutcome, error) {
+func (g *fakeGateway) WorkItemStaged(cwd, change string) (changestart.WorkItemStagedOutcome, error) {
 	g.stageds.Add(1)
 	if g.staged != nil {
 		return g.staged(cwd, change)
 	}
-	return cli.WorkItemStagedOutcome{Change: change, ExternalRef: "fk:12"}, nil
+	return changestart.WorkItemStagedOutcome{Change: change, ExternalRef: "fk:12"}, nil
 }
 
-func (g *fakeGateway) AdoptWorkItem(ctx context.Context, cwd, change string) (cli.WorkItemAdoptOutcome, error) {
+func (g *fakeGateway) AdoptWorkItem(ctx context.Context, cwd, change string) (changestart.WorkItemAdoptOutcome, error) {
 	g.adopts.Add(1)
 	g.adoptCwd.Store(cwd)
 	if g.adopt != nil {
 		return g.adopt(ctx, cwd, change)
 	}
-	return cli.WorkItemAdoptOutcome{Change: change, Status: "adopted"}, nil
+	return changestart.WorkItemAdoptOutcome{Change: change, Status: "adopted"}, nil
 }
 
-func (g *fakeGateway) DiscardWorkItem(cwd, change string) (cli.WorkItemDiscardOutcome, error) {
+func (g *fakeGateway) DiscardWorkItem(cwd, change string) (changestart.WorkItemDiscardOutcome, error) {
 	g.discards.Add(1)
 	if g.discard != nil {
 		return g.discard(cwd, change)
 	}
-	return cli.WorkItemDiscardOutcome{Change: change, Status: "discarded"}, nil
+	return changestart.WorkItemDiscardOutcome{Change: change, Status: "discarded"}, nil
 }

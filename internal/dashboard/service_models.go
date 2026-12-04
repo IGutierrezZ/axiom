@@ -12,6 +12,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v3/internal/state"
 )
 
 // Identificadores de los bloques de /api/ecosystem/models y del campo `adapter` del POST.
@@ -80,14 +81,14 @@ func openCodePhases() []string {
 
 // openCodeAssignments son las asignaciones actuales de OpenCode: las del estado del
 // proyecto y, si no hay, las que ya tuviera opencode.json.
-func openCodeAssignments(root string, project cli.ProjectPhaseModels) map[string]model.ModelAssignment {
+func openCodeAssignments(root string, project state.ProjectPhaseModels) map[string]model.ModelAssignment {
 	if len(project.OpenCode) > 0 {
 		return project.OpenCode
 	}
 	return readOpenCodeConfigAssignments(root)
 }
 
-func openCodeBlock(ctx context.Context, root string, project cli.ProjectPhaseModels) AdapterModelsDTO {
+func openCodeBlock(ctx context.Context, root string, project state.ProjectPhaseModels) AdapterModelsDTO {
 	phases := openCodePhases()
 	assignments := map[string]PhaseModelDTO{}
 	for phase, a := range openCodeAssignments(root, project) {
@@ -114,7 +115,7 @@ func openCodeBlock(ctx context.Context, root string, project cli.ProjectPhaseMod
 
 // openCodeNotes avisa de los límites de OpenCode: el modelo por fase solo aplica en el
 // modo SDD multi, y quitar una fase no borra el modelo que ya esté en opencode.json.
-func openCodeNotes(project cli.ProjectPhaseModels) []string {
+func openCodeNotes(project state.ProjectPhaseModels) []string {
 	notes := []string{
 		"Quitar el modelo de una fase lo olvida en Axiom, pero no borra el que ya esté escrito en opencode.json: edítalo allí para retirarlo.",
 	}
@@ -160,7 +161,7 @@ var claudeModelOrder = []model.ClaudeModelAlias{
 	model.ClaudeModelFable, model.ClaudeModelOpus, model.ClaudeModelSonnet, model.ClaudeModelHaiku,
 }
 
-func claudeBlock(project cli.ProjectPhaseModels) AdapterModelsDTO {
+func claudeBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
 	assignments := map[string]PhaseModelDTO{}
 	for phase, a := range project.Claude {
 		if phase != "orchestrator" && a.Valid() {
@@ -197,7 +198,7 @@ func claudeBlock(project cli.ProjectPhaseModels) AdapterModelsDTO {
 	}
 }
 
-func copilotBlock(project cli.ProjectPhaseModels) AdapterModelsDTO {
+func copilotBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
 	assignments := map[string]PhaseModelDTO{}
 	for phase, a := range project.Copilot {
 		assignments[phase] = PhaseModelDTO{Model: a.Model, Effort: a.Effort}
@@ -237,7 +238,7 @@ func (s *Service) SaveModelAssignments(ctx context.Context, req ModelsSaveReques
 
 	var (
 		violations []string
-		overrides  cli.PhaseModelOverrides
+		overrides  state.PhaseModelOverrides
 		agents     []model.AgentID
 		result     map[string]PhaseModelDTO
 		notes      []string
@@ -283,7 +284,7 @@ func (s *Service) SaveModelAssignments(ctx context.Context, req ModelsSaveReques
 	}, nil
 }
 
-func installedViolation(violations []string, project cli.ProjectPhaseModels, name string, id model.AgentID) []string {
+func installedViolation(violations []string, project state.ProjectPhaseModels, name string, id model.AgentID) []string {
 	if !hasAgent(project.Agents, id) {
 		violations = append(violations, name+" no está instalado en este proyecto")
 	}
@@ -306,7 +307,7 @@ func relativePaths(root string, paths []string) []string {
 
 // mergeClaude aplica el parche sobre las asignaciones guardadas y valida lo que llega
 // con el mismo validador que usa el modelo (claves, alias y esfuerzo admitido).
-func mergeClaude(project cli.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]model.ClaudePhaseAssignment, map[string]PhaseModelDTO, []string) {
+func mergeClaude(project state.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]model.ClaudePhaseAssignment, map[string]PhaseModelDTO, []string) {
 	incoming := map[string]model.ClaudePhaseAssignment{}
 	merged := map[string]model.ClaudePhaseAssignment{}
 	for phase, a := range project.Claude {
@@ -335,7 +336,7 @@ func mergeClaude(project cli.ProjectPhaseModels, patch map[string]PhaseModelDTO,
 // mergeCopilot aplica el parche sobre las asignaciones guardadas y valida lo que llega
 // con el mismo validador que usa `axiom sync` (fases, modelo no vacío, sin caracteres de
 // control).
-func mergeCopilot(project cli.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]model.CopilotPhaseAssignment, map[string]PhaseModelDTO, []string) {
+func mergeCopilot(project state.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]model.CopilotPhaseAssignment, map[string]PhaseModelDTO, []string) {
 	incoming := map[string]model.CopilotPhaseAssignment{}
 	merged := map[string]model.CopilotPhaseAssignment{}
 	for phase, a := range project.Copilot {
@@ -378,7 +379,7 @@ func unknownPhaseOnClear(patch map[string]PhaseModelDTO, known []string) []strin
 // mergeOpenCode aplica el parche sobre las asignaciones actuales de OpenCode. Valida las
 // fases, el formato «proveedor/modelo» y, cuando el catálogo está disponible, que el
 // modelo exista y que la variante la admita.
-func (s *Service) mergeOpenCode(ctx context.Context, root string, project cli.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]model.ModelAssignment, map[string]PhaseModelDTO, []string) {
+func (s *Service) mergeOpenCode(ctx context.Context, root string, project state.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]model.ModelAssignment, map[string]PhaseModelDTO, []string) {
 	phases := openCodePhases()
 	catalog, catalogErr := discoverOpenCodeCatalog(ctx, root)
 	merged := map[string]model.ModelAssignment{}

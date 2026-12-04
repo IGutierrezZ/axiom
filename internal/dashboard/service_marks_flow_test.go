@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
@@ -246,7 +245,7 @@ func TestMarksPublishDelegatesWithTheBranchTheUserSaw(t *testing.T) {
 	if len(dto.Pending) != 1 || dto.Pending[0].Result != "ko" || dto.Branch != "main" {
 		t.Fatalf("pendientes = %+v", dto)
 	}
-	e.fake.result = cli.MarksPublishResult{Status: "published", Remote: "origin", Branch: "main", Commit: "abc1234",
+	e.fake.result = marks.MarksPublishResult{Status: "published", Remote: "origin", Branch: "main", Commit: "abc1234",
 		PushedSHA: "def5678", Replayed: true, UncommittedDocs: []string{"changes/c/design.md"}}
 	resp, body := e.post("/api/increments/marks/publish", publishBody("c"))
 	if resp.StatusCode != http.StatusOK || body["status"] != "published" || body["pushed"] != "def5678" ||
@@ -274,7 +273,7 @@ func TestMarksPublishRefusalsKeepCodeAndConcreteContinuation(t *testing.T) {
 		t.Fatalf("marca: %d %v", r.StatusCode, b)
 	}
 	continuation := "ejecuta `git -C \"x\" log origin/main..HEAD --stat` y sube esos commits antes de repetir"
-	e.fake.result = cli.MarksPublishResult{Status: "refused", Refusal: &cli.MarksPublishRefusal{
+	e.fake.result = marks.MarksPublishResult{Status: "refused", Refusal: &marks.MarksPublishRefusal{
 		Code: "other_commits_unpublished", Label: "hay otros commits sin subir", Message: "hay commits ajenos",
 		Continuation: continuation, Details: map[string]any{"commits": []string{"abc"}}}}
 	resp, body := e.post("/api/increments/marks/publish", publishBody("c"))

@@ -13,6 +13,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
 )
 
@@ -263,8 +264,8 @@ func TestSDDPublishGateOnlyPublishRunsCommitAndPush(t *testing.T) {
 }
 
 // publishChangeRequest es la petición de PublishChange sobre el proyecto de publishGateProject.
-func publishChangeRequest(ws workspacetest.Workspace, branch string) ChangePublishRequest {
-	return ChangePublishRequest{CWD: ws.Master, Change: "x", Branch: branch}
+func publishChangeRequest(ws workspacetest.Workspace, branch string) sddgate.ChangePublishRequest {
+	return sddgate.ChangePublishRequest{CWD: ws.Master, Change: "x", Branch: branch}
 }
 
 // C-06-f (design D6): PublishChange comparte el núcleo de `axiom sdd publish` y se prueba con un

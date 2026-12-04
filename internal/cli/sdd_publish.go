@@ -15,6 +15,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
 	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v3/internal/sddpublish"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
@@ -139,45 +140,22 @@ func publishChangeAt(ctx context.Context, loc workspace.Location, change string,
 	}), nil
 }
 
-// ChangePublishRequest es la petición del dashboard para publicar los documentos de un cambio tras
-// aprobar una puerta (C-06-f): CWD es la raíz del espacio de trabajo y Branch la rama que la persona
-// vio en pantalla, que siempre se ata.
-type ChangePublishRequest struct{ CWD, Change, Branch string }
-
-// ChangePublishRefusal es una negativa tipada de sddpublish, con su código, etiqueta, mensaje y
-// continuación.
-type ChangePublishRefusal struct {
-	Code, Label, Message, Continuation string
-	Details                            map[string]any
-}
-
-// ChangePublishResult es el resultado de publicar un cambio. Status es `published`, `up_to_date` o
-// `refused`; con Refusal, Status es `refused`. Commit es el SHA del commit de documentos y PushedSHA
-// el SHA subido. Notices lleva los avisos de la guarda.
-type ChangePublishResult struct {
-	Status, Remote, Branch, GitRoot, Commit, PushedSHA string
-	UncommittedDocs                                    []string
-	Resume                                             []string
-	Refusal                                            *ChangePublishRefusal
-	Notices                                            []GateNotice
-}
-
 // PublishChange publica los documentos del cambio en su contexto ordinario con la misma guarda A y el
 // mismo sddpublish que `axiom sdd publish`: sin `Only` ni `Replay`, sin fetch y sin forzar, y con la
 // rama siempre atada. La negativa de la guarda vuelve como *branch.RefusalError en el error.
-func PublishChange(ctx context.Context, req ChangePublishRequest) (ChangePublishResult, error) {
+func PublishChange(ctx context.Context, req sddgate.ChangePublishRequest) (sddgate.ChangePublishResult, error) {
 	loc, err := workspace.Locate(req.CWD)
 	if err != nil {
-		return ChangePublishResult{}, err
+		return sddgate.ChangePublishResult{}, err
 	}
-	var notices []GateNotice
+	var notices []sddgate.GateNotice
 	result, err := publishChangeAt(ctx, loc, req.Change, false, req.Branch, func(text string) {
-		notices = append(notices, GateNotice{Source: "branch_guard", Text: text})
+		notices = append(notices, sddgate.GateNotice{Source: "branch_guard", Text: text})
 	})
 	if err != nil {
-		return ChangePublishResult{Notices: notices}, err
+		return sddgate.ChangePublishResult{Notices: notices}, err
 	}
-	out := ChangePublishResult{
+	out := sddgate.ChangePublishResult{
 		Status: string(result.Status), Remote: result.Remote, Branch: result.Branch,
 		UncommittedDocs: result.UncommittedDocs, Resume: result.Resume, Notices: notices,
 	}
@@ -191,7 +169,7 @@ func PublishChange(ctx context.Context, req ChangePublishRequest) (ChangePublish
 		out.PushedSHA = result.Push.SHA
 	}
 	if refusal := result.Refusal; refusal != nil {
-		out.Refusal = &ChangePublishRefusal{
+		out.Refusal = &sddgate.ChangePublishRefusal{
 			Code: string(refusal.Code), Label: refusal.Label, Message: refusal.Message,
 			Continuation: refusal.Continuation, Details: refusal.Details,
 		}
@@ -259,31 +237,6 @@ func publishShortSHA(sha string) string {
 	return sha
 }
 
-// MarksPublishRequest es la petición del dashboard para publicar las marcas de pruebas de un
-// cambio (C-06-d): CWD es el workspaceRoot, Change el cambio y Branch la rama que la persona vio
-// en la pantalla (vacía si no se ata).
-type MarksPublishRequest struct{ CWD, Change, Branch string }
-
-// MarksPublishRefusal es una negativa tipada de la publicación de marcas, con el código, la
-// etiqueta, el mensaje y la continuación que da sddpublish.
-type MarksPublishRefusal struct {
-	Code         string
-	Label        string
-	Message      string
-	Continuation string
-	Details      map[string]any
-}
-
-// MarksPublishResult es el resultado de publicar las marcas. Status es `published`, `up_to_date`
-// o `refused`; con Refusal, Status es `refused`. Commit es el SHA del commit de marcas y
-// PushedSHA el SHA subido; GitRoot es el repositorio donde se publicó.
-type MarksPublishResult struct {
-	Status, Remote, Branch, GitRoot, Commit, PushedSHA string
-	Replayed                                           bool
-	UncommittedDocs                                    []string
-	Refusal                                            *MarksPublishRefusal
-}
-
 // MarksPublisher es el publicador de marcas que el dashboard recibe por inyección (C-06-d,
 // prov:WEB:3): el dashboard no ejecuta git ni importa sddpublish. Publica solo
 // `pruebas-estado.yaml` con la publicación acotada de sddpublish y, ante `push_non_fast_forward`,
@@ -310,12 +263,12 @@ func (*MarksPublisher) MarksIdentity(ctx context.Context, dir string) (string, [
 
 // PublishMarks confirma y sube solo `pruebas-estado.yaml` del cambio. Toda negativa de la
 // publicación viaja tipada en Refusal, con su código, etiqueta y continuación.
-func (m *MarksPublisher) PublishMarks(ctx context.Context, req MarksPublishRequest) MarksPublishResult {
+func (m *MarksPublisher) PublishMarks(ctx context.Context, req marks.MarksPublishRequest) marks.MarksPublishResult {
 	result := m.publisher.Run(ctx, sddpublish.Request{
 		CWD: req.CWD, Change: req.Change, Branch: req.Branch,
 		Only: []string{marks.FileName}, Replay: marks.Merge,
 	})
-	out := MarksPublishResult{
+	out := marks.MarksPublishResult{
 		Status: string(result.Status), Remote: result.Remote, Branch: result.Branch,
 		Replayed: result.Replayed, UncommittedDocs: result.UncommittedDocs,
 	}
@@ -329,7 +282,7 @@ func (m *MarksPublisher) PublishMarks(ctx context.Context, req MarksPublishReque
 		out.PushedSHA = result.Push.SHA
 	}
 	if refusal := result.Refusal; refusal != nil {
-		out.Refusal = &MarksPublishRefusal{
+		out.Refusal = &marks.MarksPublishRefusal{
 			Code: string(refusal.Code), Label: refusal.Label, Message: refusal.Message,
 			Continuation: refusal.Continuation, Details: refusal.Details,
 		}
