@@ -1,5 +1,7 @@
 # Notas de migración: arranque mínimo (sin TUI, persona heredada, presets, temas, logo ni agent builder)
 
+Versión de la retirada: **v3.10.0**, sin lápidas: lo que esa versión retira desaparece entero y la limpieza de lo que dejaron las anteriores es manual. Política de versionado y retirada: [versionado.md](../versionado.md#retirada).
+
 Esta versión deja el arranque de Axiom en lo esencial: `axiom` sin argumentos abre la UI (igual que `axiom ui`), y la instalación es detectar agentes, elegir componentes e instalar. Se retiran la TUI, las personas `gentleman` y `neutral` (solo queda la de Axiom), los presets, los temas, el logo de OpenCode y el agent builder, todos heredados de gentle-ai.
 
 > **Esta versión no limpia lo que instalaron versiones anteriores.** `axiom install`, `axiom sync`, `axiom uninstall` y `axiom upgrade` ya no conocen nada de lo retirado. Si tienes restos, haz la limpieza de abajo **antes** de instalarla.

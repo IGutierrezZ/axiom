@@ -168,6 +168,7 @@ Después, usa el agente con normalidad. Axiom crea respaldos antes de modificar 
 | **[Uso y comandos](docs/usage.md)** | Guía de comandos y flujos operativos del CLI de Axiom; las opciones heredadas se identifican como tales. |
 | **[Agents](docs/agents.md)** | Feature matrix and per-agent notes for all 11 |
 | **[Routing](docs/trigger-rules.md)** | How the agent picks direct, delegated or SDD |
+| **[Versionado](docs/versionado.md)** | Qué rompe una versión mayor, cómo se agrupan las notas de cada release, cómo se retira algo y qué versiones reciben correcciones. |
 | **[Retirada de RDD](docs/releases/notas-retirada-rdd.md)** | Notas de migración: qué limpiar a mano antes de instalar la versión que retira `axiom review` y `bench/`. |
 | **[Engram](docs/engram.md)** · **[Components](docs/components.md)** | Memory commands, components and skills |
 | **[Codebase Guide](docs/CODEBASE-GUIDE.md)** | How the codebase is organised and how to extend it |

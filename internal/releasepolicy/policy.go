@@ -658,6 +658,18 @@ changelog:
       - "^docs:"
       - "^test:"
       - "^ci:"
+  groups:
+    - title: "Cambios incompatibles"
+      regexp: '^[[:word:]]+(\([^)]+\))?!:.+$'
+      order: 0
+    - title: "Novedades"
+      regexp: '^feat(\([^)]+\))?:.+$'
+      order: 1
+    - title: "Correcciones"
+      regexp: '^fix(\([^)]+\))?:.+$'
+      order: 2
+    - title: "Otros cambios"
+      order: 999
 `
 
 const expectedReleaseWorkflowYAML = `name: Release

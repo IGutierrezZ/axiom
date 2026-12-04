@@ -108,6 +108,23 @@ changelog:
       - "^docs:"
       - "^test:"
       - "^ci:"
+  # Las notas se agrupan por el asunto de cada commit (docs/versionado.md). Un
+  # cambio incompatible lleva `!` en el asunto (`feat!:`, `fix(cli)!:`): las
+  # notas no leen el pie `BREAKING CHANGE`. Cada commit cae en el primer grupo
+  # que lo reconoce, y el último, sin regexp, recoge el resto; sin él, goreleaser
+  # omitiría los commits que no encajan en ningún grupo.
+  groups:
+    - title: "Cambios incompatibles"
+      regexp: '^[[:word:]]+(\([^)]+\))?!:.+$'
+      order: 0
+    - title: "Novedades"
+      regexp: '^feat(\([^)]+\))?:.+$'
+      order: 1
+    - title: "Correcciones"
+      regexp: '^fix(\([^)]+\))?:.+$'
+      order: 2
+    - title: "Otros cambios"
+      order: 999
 
 # Sin bloque `brews:` mientras Axiom no publique su primer release.
 #

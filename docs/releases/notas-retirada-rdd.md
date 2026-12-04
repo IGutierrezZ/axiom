@@ -1,5 +1,7 @@
 # Notas de migración: retirada de `axiom review` (RDD) y de `bench/`
 
+Versión de la retirada: **v3.8.0**, sin lápidas: lo que esa versión retira desaparece entero y la limpieza de lo que dejaron las anteriores es manual. Política de versionado y retirada: [versionado.md](../versionado.md#retirada).
+
 Esta versión retira el desarrollo dirigido por recibos (RDD), el verbo `axiom review*`, el interruptor `review mode`, el módulo `bench/` y el verbo `axiom bench-model-picker`. Judgment Day, la pantalla «Review and Confirm» del instalador, `axiom sdd-attempt grant`, el paquete `consentenvelope` y `kickoff.CommitReview*` se conservan.
 
 > **Esta versión no limpia lo que instalaron versiones anteriores.** Haz la limpieza de los puntos 1 a 4 **antes** de instalarla. Si instalas primero y limpias después, cada fin de turno de Claude Code mostrará un error («unknown command») hasta que lo hagas.
