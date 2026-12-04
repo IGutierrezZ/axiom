@@ -2,7 +2,7 @@
 
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/f2-dependencias.md`, en la rama `inc/f2-dependencias` (worktree `C:\repos\axiom-wt\f2-dependencias\axiom`, creado desde `origin/main` `b4271e6ab` el 2026-12-04).
 > Espejo de recuperación en Engram: topic `odd/f2-dependencias/tasks`, proyecto `axiom`.
-> **Estado:** en curso; T1 en marcha.
+> **Estado:** T1–T4 hechas; pendiente la PR.
 
 ## Objetivo
 
@@ -45,10 +45,10 @@ Que `internal/dashboard` y `internal/update/upgrade` dejen de importar `internal
 
 | ID | Tarea | Ruta | Comprobación |
 |---|---|---|---|
-| T1 | [ ] Canal de instalación a `internal/channel` | inline | `go build ./...`; `go test ./internal/channel ./internal/update/upgrade -run Channel\|Engram`; `go test ./internal/cli -run Channel` |
-| T2 | [ ] Tipos del panel a sus paquetes de dominio | inline | `go build ./...`; `go vet` de los paquetes tocados; pruebas acotadas de `dashboard` y `cli` |
-| T3 | [ ] Órdenes de la CLI inyectadas en el panel desde `cmd/axiom` | inline | `go build ./...`; pruebas acotadas de `dashboard` (doctor, restaurar, adaptadores, modelos, incrementos) y `cmd/axiom` |
-| T4 | [ ] Regla de imports: ni `dashboard` ni `update/upgrade` importan `internal/cli` | inline | `go test ./internal/integrations -run TestImports` |
+| T1 | [x] Canal de instalación a `internal/channel` | inline | `go build ./...`; `go test ./internal/channel ./internal/update/upgrade -run Channel\|Engram`; `go test ./internal/cli -run Channel` |
+| T2 | [x] Tipos del panel a sus paquetes de dominio | inline | `go build ./...`; `go vet` de los paquetes tocados; pruebas acotadas de `dashboard` y `cli` |
+| T3 | [x] Órdenes de la CLI inyectadas en el panel desde `cmd/axiom` | inline | `go build ./...`; pruebas acotadas de `dashboard` (doctor, restaurar, adaptadores, modelos, incrementos) y `cmd/axiom` |
+| T4 | [x] Regla de imports: ni `dashboard` ni `update/upgrade` importan `internal/cli` | inline | `go test ./internal/integrations -run TestImports` |
 
 Ruta: todas inline. Es un movimiento mecánico ya entendido; ningún disparador de delegación aplica (sin paralelismo útil: T2 y T3 tocan los mismos ficheros del panel).
 
@@ -62,8 +62,11 @@ TDD: desactivado (sin configuración de proyecto ni de sesión). Refactor sin ca
 
 ## Progreso y evidencias
 
-- (pendiente)
+- T1 `4c038779c`: `go build ./...`; `go test ./internal/channel ./internal/update/upgrade -run "Channel|Engram"` y `go test ./internal/cli -run "InstallChannel|NormalizeInstallFlags|CommunityTool|ComponentPaths"` en verde.
+- T2 `62dbffbe8`: `go test` de `sddgate`, `changestart`, `integrations`, `acceptancetests/marks` (incluida `TestPackageImports`), `state`, `catalog` y `sddpublish` (incluido RF-PUB-07) en verde; `go test ./internal/cli -run "Gate|Publish|IntegrationsGateway|WorkItem|PhaseModel|Workspace|Refusal|ByDesign|Integration(Verb|Connect|Discover)"` y `go test ./internal/dashboard -run "Gate|Marks|Integration|WorkItem|Models|Adapter|Agent|Secret"` en verde. La instantánea del commit se compiló aparte (`go build` y `go vet`).
+- T3 `d4538b2a1`: `dashboard.Commands` y `SetCommands` (inyección por proceso: varias funciones del panel que las usan no tienen `*Service`, y `cmd/axiom` crea servicios en tres sitios); `cmd/axiom` las inyecta al arrancar y en su `TestMain`, y el `TestMain` del panel inyecta las reales. Sin inyectar, cada orden devuelve error y la guarda falla en cerrado (`TestCommandsMissingFailClosed`). `go test ./internal/dashboard -run "Commands|Doctor|Restore|Adapter|Agent|Models|Increment|Branch|Handoff|Cumulative|WorkItem|SkillCheck"` y `go test ./cmd/axiom -run "Change|Increment|HandoffBranchGuard|UI"` en verde.
+- T4: `go test ./internal/integrations -run TestImports` en verde; con un fichero de prueba que importa `cli` en `internal/dashboard`, la regla falla y lo nombra.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr f2-dependencias -Lane odd`.
