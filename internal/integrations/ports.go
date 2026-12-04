@@ -283,3 +283,21 @@ func portFailure(tracker *secretTracker, plugin, port string, err error) *PortEr
 	}
 	return &PortError{Plugin: plugin, Port: port, Message: sanitizeError(cause, tracker), Err: cause}
 }
+
+// Errores tipados de los verbos que despachan por puertos (RF-ADO-12 y RF-ADO-13). Se comprueban con
+// errors.Is. La persona lee el mensaje que compone el verbo de la CLI, que dice qué corregir; el texto del
+// centinela solo aparece si alguien lo imprime suelto, y aun así nombra la salida o declara por qué
+// no hay comando que la resuelva.
+var (
+	// ErrIntegrationPluginUnknown: --plugin no está en el catálogo cerrado.
+	ErrIntegrationPluginUnknown = errors.New("plugin de integración desconocido: usa un id del catálogo") // refusal:by-design operator-knowledge: solo la persona sabe qué plugin del catálogo quería; el mensaje envuelto lista los ids válidos
+	// ErrIntegrationNotConfigured: axiom.yaml no declara integrations.<plugin>.
+	ErrIntegrationNotConfigured = errors.New("plugin de integración no configurado en axiom.yaml") // refusal:by-design world-action: la salida es añadir el bloque integrations.<plugin> a axiom.yaml, no un comando
+	// ErrIntegrationDisabled: integrations.<plugin>.enabled es false.
+	ErrIntegrationDisabled = errors.New("plugin de integración desactivado en axiom.yaml") // refusal:by-design world-action: la salida es poner enabled: true en axiom.yaml, no un comando
+	// ErrIntegrationConfigInvalid: el bloque integrations: no es válido (por ejemplo, falta una clave
+	// obligatoria de un plugin activo).
+	ErrIntegrationConfigInvalid = errors.New("configuración de integraciones inválida: revísala con `axiom workspace validate`")
+	// ErrIntegrationNotRegistered: el plugin está en el catálogo pero no está compilado en esta versión.
+	ErrIntegrationNotRegistered = errors.New("plugin de integración no registrado en esta versión de axiom") // refusal:by-design world-action: la salida es instalar una versión de axiom que compile el plugin, no un comando de este binario
+)

@@ -111,6 +111,13 @@ func TestImportsDirection(t *testing.T) {
 			"el núcleo no depende de la capa de verbos")
 	})
 
+	t.Run("ni internal/dashboard ni internal/update/upgrade importan internal/cli", func(t *testing.T) {
+		assertNoImporters(t, filepath.Join(root, "internal", "dashboard"), pkg("internal/cli"),
+			"el panel recibe de cmd/axiom las órdenes de la CLI (dashboard.SetCommands)")
+		assertNoImporters(t, filepath.Join(root, "internal", "update", "upgrade"), pkg("internal/cli"),
+			"el actualizador solo necesita el canal, que vive en internal/channel")
+	})
+
 	t.Run("internal/branch no importa internal/integrations", func(t *testing.T) {
 		assertNoImporters(t, filepath.Join(root, "internal", "branch"), pkg("internal/integrations"),
 			"el motor de ramas no conoce las integraciones")

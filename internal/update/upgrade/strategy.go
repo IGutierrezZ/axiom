@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
+	"github.com/IGutierrezZ/axiom/v3/internal/channel"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
 	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
@@ -747,14 +747,14 @@ func engramBinaryUpgrade(profile system.PlatformProfile) error {
 	// to stable (ResolveInstallChannel returns an error for truly unrecognized
 	// values; we treat those as stable and emit a warning so users are not silently
 	// misrouted).
-	channel, err := cli.ResolveInstallChannel("")
+	installChannel, err := channel.ResolveInstallChannel("")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "WARNING: unrecognized AXIOM_CHANNEL value (%v); defaulting to stable\n", err)
-		channel = cli.ChannelStable
+		installChannel = channel.ChannelStable
 	}
 
 	var binaryPath string
-	if channel.IsBeta() {
+	if installChannel.IsBeta() {
 		// Beta channel: install engram from HEAD via engramBetaInstallFn, which
 		// delegates to engram.DownloadPinnedBinary(profile, true). This is the
 		// single canonical beta path shared with the install-time flow in

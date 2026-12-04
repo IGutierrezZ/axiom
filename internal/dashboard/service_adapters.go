@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
@@ -50,8 +49,8 @@ func (s *Service) ListAdapters() []AdapterDTO {
 		out = append(out, AdapterDTO{
 			ID:        string(agent.ID),
 			Name:      agent.Name,
-			Workspace: cli.AgentSupportsWorkspace(agent.ID),
-			Reason:    cli.WorkspaceUnsupportedReason(agent.ID),
+			Workspace: catalog.AgentSupportsWorkspace(agent.ID),
+			Reason:    catalog.WorkspaceUnsupportedReason(agent.ID),
 		})
 	}
 	return out
@@ -74,8 +73,8 @@ func adapterViolations(ids []string) []string {
 			violations = append(violations, fmt.Sprintf("el adaptador %q no existe", id))
 		case !catalog.IsSelectableAgent(agent):
 			violations = append(violations, fmt.Sprintf("el adaptador %q no está disponible de momento", id))
-		case !cli.AgentSupportsWorkspace(agent):
-			violations = append(violations, fmt.Sprintf("el adaptador %q no se puede instalar en el proyecto: %s", id, cli.WorkspaceUnsupportedReason(agent)))
+		case !catalog.AgentSupportsWorkspace(agent):
+			violations = append(violations, fmt.Sprintf("el adaptador %q no se puede instalar en el proyecto: %s", id, catalog.WorkspaceUnsupportedReason(agent)))
 		}
 	}
 	return violations
@@ -120,12 +119,12 @@ func installAdaptersInWorkspace(projectDir string, ids []string) ([]string, erro
 	if err != nil {
 		detection = system.DetectionResult{}
 	}
-	result, err := cli.InstallInWorkspace(projectDir, []string{"--agent", strings.Join(ids, ",")}, detection)
+	agents, err := installInWorkspace(projectDir, []string{"--agent", strings.Join(ids, ",")}, detection)
 	if err != nil {
 		return nil, err
 	}
-	installed := make([]string, 0, len(result.Selection.Agents))
-	for _, agent := range result.Selection.Agents {
+	installed := make([]string, 0, len(agents))
+	for _, agent := range agents {
 		installed = append(installed, string(agent))
 	}
 	return installed, nil

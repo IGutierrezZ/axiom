@@ -12,6 +12,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
 	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
@@ -31,7 +32,7 @@ func requireHandOffStops(parsed kickoff.GateRecordArgs, sealed *kickoff.Kickoff,
 	if sealed != nil && sealed.Config.ExecutionStyle == kickoff.ExecutionCheckpointed {
 		return nil
 	}
-	return gateCoded(GateCodeNoStops, fmt.Errorf("el cambio %q no tiene paradas: `--hand-off` solo existe en un cambio sellado con `--execution-style checkpointed`, y este es continuo o no está sellado; registra la decisión sin cederla con `%s`",
+	return gateCoded(sddgate.GateCodeNoStops, fmt.Errorf("el cambio %q no tiene paradas: `--hand-off` solo existe en un cambio sellado con `--execution-style checkpointed`, y este es continuo o no está sellado; registra la decisión sin cederla con `%s`",
 		parsed.Change, gateApprovedInvocation(parsed, workspaceRoot)))
 }
 
@@ -51,13 +52,13 @@ func prepareHandOff(parsed kickoff.GateRecordArgs, loc workspace.Location, chang
 	// Sin declaración cuenta como `openspec`: la carpeta del cambio existe en disco, que es la
 	// condición de resolveGovernanceChangeRoot.
 	if store, declared := workspace.DeclaredArtifactStore(workspaceRoot); declared && (store == "engram" || store == "none") {
-		return nil, gateCoded(GateCodeHandOffNA, fmt.Errorf("`--hand-off` no está disponible con el almacén de artefactos %q: el cambio no vive en ficheros que otra persona pueda recibir; las salidas disponibles son iterar con `%s` y aprobar y seguir con `%s`",
+		return nil, gateCoded(sddgate.GateCodeHandOffNA, fmt.Errorf("`--hand-off` no está disponible con el almacén de artefactos %q: el cambio no vive en ficheros que otra persona pueda recibir; las salidas disponibles son iterar con `%s` y aprobar y seguir con `%s`",
 			store, gateRejectedInvocation(parsed, workspaceRoot), gateApprovedInvocation(parsed, workspaceRoot)))
 	}
 
 	// No se cede una fase cuyo artefacto no existe o está vacío.
 	if digest == "" {
-		return nil, gateCoded(GateCodeArtifactMissing, fmt.Errorf("no se puede ceder la fase siguiente de la compuerta %q del cambio %q: su artefacto no existe o está vacío; produce el artefacto (`axiom sdd status %s --cwd %s` indica qué falta) y repite la orden",
+		return nil, gateCoded(sddgate.GateCodeArtifactMissing, fmt.Errorf("no se puede ceder la fase siguiente de la compuerta %q del cambio %q: su artefacto no existe o está vacío; produce el artefacto (`axiom sdd status %s --cwd %s` indica qué falta) y repite la orden",
 			parsed.Gate, parsed.Change, pathquote.ShellWord(parsed.Change), pathquote.Quote(workspaceRoot)))
 	}
 
@@ -129,7 +130,7 @@ func handedOffToFor(gate kickoff.GateKey, roster []multirole.RoleAssignment, led
 }
 
 func gateAlreadyResolved(parsed kickoff.GateRecordArgs, workspaceRoot string) error {
-	return gateCoded(GateCodeAlreadyResolved, fmt.Errorf("la compuerta %q del cambio %q ya está resuelta (approved): no se puede registrar otra aprobación con cesión o con modo de revisión por commit sobre ella; consulta su estado con `axiom sdd status %s --cwd %s`",
+	return gateCoded(sddgate.GateCodeAlreadyResolved, fmt.Errorf("la compuerta %q del cambio %q ya está resuelta (approved): no se puede registrar otra aprobación con cesión o con modo de revisión por commit sobre ella; consulta su estado con `axiom sdd status %s --cwd %s`",
 		parsed.Gate, parsed.Change, pathquote.ShellWord(parsed.Change), pathquote.Quote(workspaceRoot)))
 }
 
@@ -145,22 +146,11 @@ func gateRejectedInvocation(parsed kickoff.GateRecordArgs, workspaceRoot string)
 		pathquote.Quote(workspaceRoot), pathquote.ShellWord(parsed.Change), pathquote.ShellWord(string(parsed.Gate)))
 }
 
-// GatePublishTarget es el destino de la publicación de los documentos que `gate record` calcula y no
-// ejecuta (RF-GAT-15, DD-11): la misma forma que `gateQuestion.publication`. Invocation es la orden
-// de `axiom sdd publish` atada a la rama con `--branch`, que el orquestador ejecuta una vez tras el
-// registro. PRTarget es informativo y se omite en la integración in situ de un multirepo.
-type GatePublishTarget struct {
-	Remote     string `json:"remote"`
-	Branch     string `json:"branch"`
-	PRTarget   string `json:"prTarget,omitempty"`
-	Invocation string `json:"invocation"`
-}
-
 // gatePublish es el resultado del cálculo del destino de la publicación de una aprobación: el
 // destino, o el código de la negativa del motor de ramas cuando no se puede calcular. Ambos vacíos
 // significan que la decisión no publica (rechazo, integración o almacén sin ficheros).
 type gatePublish struct {
-	target      *GatePublishTarget
+	target      *sddgate.GatePublishTarget
 	unavailable string
 }
 
@@ -174,7 +164,7 @@ func resolveGatePublish(parsed kickoff.GateRecordArgs, workspaceRoot string, han
 	}
 	if handOff != nil {
 		publish := handOff.plan.Publish
-		return gatePublish{target: &GatePublishTarget{Remote: publish.Remote, Branch: publish.Branch, PRTarget: publish.PRTarget, Invocation: publish.Invocation}}
+		return gatePublish{target: &sddgate.GatePublishTarget{Remote: publish.Remote, Branch: publish.Branch, PRTarget: publish.PRTarget, Invocation: publish.Invocation}}
 	}
 	if store, declared := workspace.DeclaredArtifactStore(workspaceRoot); declared && (store == "engram" || store == "none") {
 		return gatePublish{}
@@ -183,7 +173,7 @@ func resolveGatePublish(parsed kickoff.GateRecordArgs, workspaceRoot string, han
 	if refusal != nil {
 		return gatePublish{unavailable: string(refusal.Code)}
 	}
-	return gatePublish{target: &GatePublishTarget{
+	return gatePublish{target: &sddgate.GatePublishTarget{
 		Remote:     branch.PublishRemote,
 		Branch:     target.Branch,
 		PRTarget:   target.PRTarget,
@@ -196,18 +186,18 @@ func resolveGatePublish(parsed kickoff.GateRecordArgs, workspaceRoot string, han
 // lastRoleClosed solo en una compuerta de rol (y pendingNonBlockingRoles, solo al cerrar el último blocking);
 // commitReview solo cuando la aprobación de tasks persiste el modo (RF-GAT-20).
 type gateRecordJSON struct {
-	Schema             string              `json:"schema"`
-	Change             string              `json:"change"`
-	Gate               string              `json:"gate"`
-	Decision           string              `json:"decision"`
-	HandedOff          bool                `json:"handedOff,omitempty"`
-	HandedOffTo        string              `json:"handedOffTo,omitempty"`
-	CommitReview       string              `json:"commitReview,omitempty"`
-	LastRoleClosed     *bool               `json:"lastRoleClosed,omitempty"`
-	PendingNonBlocking []pendingRoleJSON   `json:"pendingNonBlockingRoles,omitempty"`
-	Publish            *GatePublishTarget  `json:"publish,omitempty"`
-	PublishUnavailable string              `json:"publishUnavailable,omitempty"`
-	Delivery           *branch.HandOffPlan `json:"delivery,omitempty"`
+	Schema             string                     `json:"schema"`
+	Change             string                     `json:"change"`
+	Gate               string                     `json:"gate"`
+	Decision           string                     `json:"decision"`
+	HandedOff          bool                       `json:"handedOff,omitempty"`
+	HandedOffTo        string                     `json:"handedOffTo,omitempty"`
+	CommitReview       string                     `json:"commitReview,omitempty"`
+	LastRoleClosed     *bool                      `json:"lastRoleClosed,omitempty"`
+	PendingNonBlocking []pendingRoleJSON          `json:"pendingNonBlockingRoles,omitempty"`
+	Publish            *sddgate.GatePublishTarget `json:"publish,omitempty"`
+	PublishUnavailable string                     `json:"publishUnavailable,omitempty"`
+	Delivery           *branch.HandOffPlan        `json:"delivery,omitempty"`
 }
 
 // pendingRoleJSON es un rol no bloqueante cuya compuerta role-apply sigue abierta cuando se cierra
@@ -235,7 +225,7 @@ func pendingRolesJSON(pending []kickoff.PendingRole) []pendingRoleJSON {
 // gateRecordDocument construye el documento `axiom.sdd-gate-record/v1` de un registro. LastRoleClosed
 // es nil fuera de una compuerta de rol; con la aprobación que cierra el último rol blocking es true
 // (el aviso de RF-RCL-01 en forma de campo) y PendingNonBlocking lista los roles no bloqueantes abiertos.
-func gateRecordDocument(outcome GateRecordOutcome) gateRecordJSON {
+func gateRecordDocument(outcome sddgate.GateRecordOutcome) gateRecordJSON {
 	return gateRecordJSON{
 		Schema:             gateRecordSchema,
 		Change:             outcome.Change,

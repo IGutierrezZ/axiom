@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/channel"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 )
@@ -81,8 +82,8 @@ func TestNormalizeInstallFlagsDefaults(t *testing.T) {
 	if !reflect.DeepEqual(input.Selection, want) {
 		t.Fatalf("selection = %#v, want %#v", input.Selection, want)
 	}
-	if input.Channel != ChannelStable {
-		t.Fatalf("Channel = %q, want %q", input.Channel, ChannelStable)
+	if input.Channel != channel.ChannelStable {
+		t.Fatalf("Channel = %q, want %q", input.Channel, channel.ChannelStable)
 	}
 }
 
@@ -106,8 +107,8 @@ func TestNormalizeInstallFlagsChannelBeta(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NormalizeInstallFlags() error = %v", err)
 	}
-	if input.Channel != ChannelBeta {
-		t.Fatalf("Channel = %q, want %q", input.Channel, ChannelBeta)
+	if input.Channel != channel.ChannelBeta {
+		t.Fatalf("Channel = %q, want %q", input.Channel, channel.ChannelBeta)
 	}
 }
 

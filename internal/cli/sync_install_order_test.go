@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/channel"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/pipeline"
 	"github.com/IGutierrezZ/axiom/v3/internal/planner"
@@ -87,7 +88,7 @@ func TestSyncAndInstallRunCodeGraphAfterPersona(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	installRT, err := newInstallRuntime(home, ScopeGlobal, ChannelStable, selection, resolved, system.PlatformProfile{PackageManager: "brew"})
+	installRT, err := newInstallRuntime(home, ScopeGlobal, channel.ChannelStable, selection, resolved, system.PlatformProfile{PackageManager: "brew"})
 	if err != nil {
 		t.Fatal(err)
 	}

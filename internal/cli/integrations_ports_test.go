@@ -513,10 +513,10 @@ func TestIntegrationsPortVerbsReturnTypedErrors(t *testing.T) {
 		setup  func(t *testing.T)
 		want   error
 	}{
-		{"plugin desconocido", adoBlock, "jira", nil, ErrIntegrationPluginUnknown},
-		{"bloque ausente", "", "azure-devops", nil, ErrIntegrationNotConfigured},
-		{"plugin desactivado", "integrations:\n  azure-devops:\n    enabled: false\n", "azure-devops", nil, ErrIntegrationDisabled},
-		{"configuración incompleta", "integrations:\n  azure-devops:\n    organization: contoso\n", "azure-devops", nil, ErrIntegrationConfigInvalid},
+		{"plugin desconocido", adoBlock, "jira", nil, integrations.ErrIntegrationPluginUnknown},
+		{"bloque ausente", "", "azure-devops", nil, integrations.ErrIntegrationNotConfigured},
+		{"plugin desactivado", "integrations:\n  azure-devops:\n    enabled: false\n", "azure-devops", nil, integrations.ErrIntegrationDisabled},
+		{"configuración incompleta", "integrations:\n  azure-devops:\n    organization: contoso\n", "azure-devops", nil, integrations.ErrIntegrationConfigInvalid},
 		{"PAT ausente", adoBlock, "azure-devops", func(t *testing.T) { t.Setenv(adoPATEnv, "") }, secrets.ErrNotFound},
 	}
 	for verb, call := range verbs {

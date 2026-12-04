@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
+	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
@@ -44,7 +44,7 @@ func newWIEnv(t *testing.T, mode string) *wiEnv {
 	t.Setenv(apiEnvVar, apiSentinel)
 	integrationstest.Install(t, integrationstest.NewFake())
 	svc := NewService(ws.Master)
-	gw := &fakeGateway{applic: cli.WorkItemApplicability{Applicable: true, Plugin: "fake", RefAlias: "fk"}}
+	gw := &fakeGateway{applic: changestart.WorkItemApplicability{Applicable: true, Plugin: "fake", RefAlias: "fk"}}
 	svc.SetIntegrationsGateway(gw)
 	srv := NewServer(svc)
 	return &wiEnv{ws: ws, svc: svc, srv: srv, h: srv.authedHandler(), gw: gw}
@@ -92,11 +92,11 @@ func wantStatus(t *testing.T, r apiResp, status int, code string) map[string]any
 
 func TestWorkItemStartAdoptsInTheEnsureWorktree(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "staged", Warnings: []string{"aviso de la fase 1"}}, nil
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "staged", Warnings: []string{"aviso de la fase 1"}}, nil
 	}
-	e.gw.adopt = func(context.Context, string, string) (cli.WorkItemAdoptOutcome, error) {
-		return cli.WorkItemAdoptOutcome{Change: wiChange, Status: "adopted", Warnings: []string{"el enlace de vuelta quedó pendiente"}}, nil
+	e.gw.adopt = func(context.Context, string, string) (changestart.WorkItemAdoptOutcome, error) {
+		return changestart.WorkItemAdoptOutcome{Change: wiChange, Status: "adopted", Warnings: []string{"el enlace de vuelta quedó pendiente"}}, nil
 	}
 
 	r := e.start(`{"ref":" 12 ","intent":"Dar de alta usuarios"}`)
@@ -127,8 +127,8 @@ func TestWorkItemStartAdoptsInTheEnsureWorktree(t *testing.T) {
 
 func TestWorkItemStartProposalNeverCopiesTrackerText(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "staged", Warnings: []string{wiHostil}}, nil
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "staged", Warnings: []string{wiHostil}}, nil
 	}
 
 	r := e.start(`{"ref":"12"}`)
@@ -158,8 +158,8 @@ func TestWorkItemStartRejectsInvalidChangeName(t *testing.T) {
 		wantStatus(t, d, http.StatusBadRequest, "invalid_request")
 	}
 	// Un nombre derivado inválido de la fase 1 tampoco llega a una ruta.
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{Change: "../x", ExternalRef: "fk:12", Status: "staged"}, nil
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{Change: "../x", ExternalRef: "fk:12", Status: "staged"}, nil
 	}
 	wantStatus(t, e.start(`{"ref":"12"}`), http.StatusUnprocessableEntity, "invalid_change_name")
 	if e.gw.stageds.Load() != 0 || e.gw.adopts.Load() != 0 || e.gw.discards.Load() != 0 {
@@ -212,8 +212,8 @@ func TestWorkItemStartValidatesTheRequest(t *testing.T) {
 
 func TestWorkItemStartPhase1RefusalLeavesNoTrace(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{}, &cli.WorkItemRefusal{Code: "work_item_closed", Message: "El work item está cerrado.", Continuation: "Reabre el work item", Fields: map[string]string{"reason": "closed"}}
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{}, &changestart.WorkItemRefusal{Code: "work_item_closed", Message: "El work item está cerrado.", Continuation: "Reabre el work item", Fields: map[string]string{"reason": "closed"}}
 	}
 
 	r := e.start(`{"ref":"12"}`)
@@ -233,12 +233,12 @@ func TestWorkItemStartPhase1RefusalLeavesNoTrace(t *testing.T) {
 
 func TestWorkItemStartRefusalFromAnotherChangeIsAConflict(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{}, &cli.WorkItemRefusal{Code: "work_item_linked", Message: "Ya está enlazado.", Continuation: "Cierra el otro cambio"}
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{}, &changestart.WorkItemRefusal{Code: "work_item_linked", Message: "Ya está enlazado.", Continuation: "Cierra el otro cambio"}
 	}
 	wantStatus(t, e.start(`{"ref":"12"}`), http.StatusUnprocessableEntity, "work_item_linked")
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{}, &cli.WorkItemRefusal{Code: "change_start_busy", Message: "Otro proceso.", Continuation: "Reintenta"}
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{}, &changestart.WorkItemRefusal{Code: "change_start_busy", Message: "Otro proceso.", Continuation: "Reintenta"}
 	}
 	wantStatus(t, e.start(`{"ref":"12"}`), http.StatusConflict, "change_start_busy")
 }
@@ -269,8 +269,8 @@ func TestWorkItemStartDecisionRequiredCarriesChangeAndMode(t *testing.T) {
 
 func TestWorkItemStartRetryWithoutStagingCreatesNothing(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.staged = func(string, string) (cli.WorkItemStagedOutcome, error) {
-		return cli.WorkItemStagedOutcome{}, &cli.WorkItemRefusal{Code: "staging_not_found", Message: "No hay staging.", Continuation: "Vuelve a dar el work item"}
+	e.gw.staged = func(string, string) (changestart.WorkItemStagedOutcome, error) {
+		return changestart.WorkItemStagedOutcome{}, &changestart.WorkItemRefusal{Code: "staging_not_found", Message: "No hay staging.", Continuation: "Vuelve a dar el work item"}
 	}
 
 	r := e.start(`{"change":"` + wiChange + `"}`)
@@ -308,8 +308,8 @@ func TestWorkItemStartPhase2RefusalKeepsItsReasonAndMessage(t *testing.T) {
 		t.Run(reason, func(t *testing.T) {
 			e := newWIEnv(t, hub.WorktreeModeWorktree)
 			message := "mensaje propio del motivo " + reason
-			e.gw.adopt = func(context.Context, string, string) (cli.WorkItemAdoptOutcome, error) {
-				return cli.WorkItemAdoptOutcome{}, &cli.WorkItemRefusal{
+			e.gw.adopt = func(context.Context, string, string) (changestart.WorkItemAdoptOutcome, error) {
+				return changestart.WorkItemAdoptOutcome{}, &changestart.WorkItemRefusal{
 					Code: "change_not_prepared", Message: message, Continuation: "axiom branch ensure --change " + wiChange,
 					Fields: map[string]string{"reason": reason},
 				}
@@ -334,8 +334,8 @@ func TestWorkItemStartPhase2RefusalKeepsItsReasonAndMessage(t *testing.T) {
 
 func TestWorkItemStartPhase2StagingNotFoundOffersNoActions(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.adopt = func(context.Context, string, string) (cli.WorkItemAdoptOutcome, error) {
-		return cli.WorkItemAdoptOutcome{}, &cli.WorkItemRefusal{Code: "staging_not_found", Message: "No hay staging.", Continuation: "Vuelve a dar el work item"}
+	e.gw.adopt = func(context.Context, string, string) (changestart.WorkItemAdoptOutcome, error) {
+		return changestart.WorkItemAdoptOutcome{}, &changestart.WorkItemRefusal{Code: "staging_not_found", Message: "No hay staging.", Continuation: "Vuelve a dar el work item"}
 	}
 
 	body := wantStatus(t, e.start(`{"ref":"12"}`), http.StatusConflict, "staging_not_found")
@@ -347,8 +347,8 @@ func TestWorkItemStartPhase2StagingNotFoundOffersNoActions(t *testing.T) {
 
 func TestWorkItemStartAdoptWarningsDoNotStopTheFlow(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.adopt = func(context.Context, string, string) (cli.WorkItemAdoptOutcome, error) {
-		return cli.WorkItemAdoptOutcome{Change: wiChange, Status: "adopted", Warnings: []string{"backlink pendiente", "staging sin retirar"}}, nil
+	e.gw.adopt = func(context.Context, string, string) (changestart.WorkItemAdoptOutcome, error) {
+		return changestart.WorkItemAdoptOutcome{Change: wiChange, Status: "adopted", Warnings: []string{"backlink pendiente", "staging sin retirar"}}, nil
 	}
 
 	body := wantStatus(t, e.start(`{"ref":"12"}`), http.StatusOK, "")
@@ -362,8 +362,8 @@ func TestWorkItemStartAdoptWarningsDoNotStopTheFlow(t *testing.T) {
 // Hueco 4: reanudar con el mismo work item reutiliza la carpeta que dejó el intento fallido.
 func TestWorkItemStartResumeReusesTheFolderOfAFailedAttempt(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.adopt = func(context.Context, string, string) (cli.WorkItemAdoptOutcome, error) {
-		return cli.WorkItemAdoptOutcome{}, &cli.WorkItemRefusal{Code: "write_failed", Message: "No se pudo adoptar.", Continuation: "Reintenta"}
+	e.gw.adopt = func(context.Context, string, string) (changestart.WorkItemAdoptOutcome, error) {
+		return changestart.WorkItemAdoptOutcome{}, &changestart.WorkItemRefusal{Code: "write_failed", Message: "No se pudo adoptar.", Continuation: "Reintenta"}
 	}
 	wantStatus(t, e.start(`{"ref":"12","intent":"Primera intención"}`), http.StatusConflict, "write_failed")
 	proposal := filepath.Join(worktreeOfBranch(t, e.ws.Master, wiBranch), "openspec", "changes", wiChange, "proposal.md")
@@ -372,8 +372,8 @@ func TestWorkItemStartResumeReusesTheFolderOfAFailedAttempt(t *testing.T) {
 	}
 
 	// Segundo intento: el mismo work item, ya con staging (la fase 1 dice already_staged).
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "already_staged"}, nil
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "already_staged"}, nil
 	}
 	e.gw.adopt = nil
 
@@ -387,8 +387,8 @@ func TestWorkItemStartResumeReusesTheFolderOfAFailedAttempt(t *testing.T) {
 
 func TestWorkItemStartResumeByChangeReusesTheFolder(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.adopt = func(context.Context, string, string) (cli.WorkItemAdoptOutcome, error) {
-		return cli.WorkItemAdoptOutcome{}, &cli.WorkItemRefusal{Code: "change_start_busy", Message: "Otro proceso.", Continuation: "Reintenta"}
+	e.gw.adopt = func(context.Context, string, string) (changestart.WorkItemAdoptOutcome, error) {
+		return changestart.WorkItemAdoptOutcome{}, &changestart.WorkItemRefusal{Code: "change_start_busy", Message: "Otro proceso.", Continuation: "Reintenta"}
 	}
 	wantStatus(t, e.start(`{"ref":"12"}`), http.StatusConflict, "change_start_busy")
 	e.gw.adopt = nil
@@ -443,7 +443,7 @@ func TestWorkItemStartRefusesAnArchivedChangeWithTheSameName(t *testing.T) {
 // Hueco 5: sin plugin de work items aplicable o sin PAT, un código tipado y nada creado.
 func TestWorkItemStartWithoutApplicablePluginCreatesNothing(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.applic = cli.WorkItemApplicability{Reason: "no hay ningún plugin de integración activo"}
+	e.gw.applic = changestart.WorkItemApplicability{Reason: "no hay ningún plugin de integración activo"}
 
 	body := wantStatus(t, e.start(`{"ref":"12"}`), http.StatusUnprocessableEntity, "work_items_not_applicable")
 
@@ -488,10 +488,10 @@ func TestWorkItemStartWithoutGatewayAnswers503(t *testing.T) {
 func TestWorkItemStartOverlappingRequestsAnswer409(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
 	entered, release := make(chan struct{}), make(chan struct{})
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
 		close(entered)
 		<-release
-		return cli.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "staged"}, nil
+		return changestart.WorkItemStartOutcome{Change: wiChange, ExternalRef: "fk:12", Status: "staged"}, nil
 	}
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -516,9 +516,9 @@ func TestWorkItemStartOverlappingRequestsAnswer409(t *testing.T) {
 func TestWorkItemStartTimeoutAnswers504AndReleasesTheLock(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
 	e.srv.workItemBudget = 40 * time.Millisecond
-	e.gw.startWI = func(ctx context.Context, _, _ string) (cli.WorkItemStartOutcome, error) {
+	e.gw.startWI = func(ctx context.Context, _, _ string) (changestart.WorkItemStartOutcome, error) {
 		<-ctx.Done()
-		return cli.WorkItemStartOutcome{}, ctx.Err()
+		return changestart.WorkItemStartOutcome{}, ctx.Err()
 	}
 	started := time.Now()
 
@@ -535,8 +535,8 @@ func TestWorkItemStartTimeoutAnswers504AndReleasesTheLock(t *testing.T) {
 
 func TestWorkItemStartGatewayErrorsAreRedacted(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.startWI = func(context.Context, string, string) (cli.WorkItemStartOutcome, error) {
-		return cli.WorkItemStartOutcome{}, errors.New("el tracker devolvió " + apiSentinel)
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{}, errors.New("el tracker devolvió " + apiSentinel)
 	}
 
 	r := e.start(`{"ref":"12"}`)
@@ -588,8 +588,8 @@ func TestWorkItemDiscardRequiresConfirmAndOnlyDiscardsTheStaging(t *testing.T) {
 
 func TestWorkItemDiscardRefusalIsTyped(t *testing.T) {
 	e := newWIEnv(t, hub.WorktreeModeWorktree)
-	e.gw.discard = func(string, string) (cli.WorkItemDiscardOutcome, error) {
-		return cli.WorkItemDiscardOutcome{}, &cli.WorkItemRefusal{Code: "change_start_busy", Message: "Otro proceso.", Continuation: "Reintenta"}
+	e.gw.discard = func(string, string) (changestart.WorkItemDiscardOutcome, error) {
+		return changestart.WorkItemDiscardOutcome{}, &changestart.WorkItemRefusal{Code: "change_start_busy", Message: "Otro proceso.", Continuation: "Reintenta"}
 	}
 
 	body := wantStatus(t, e.discard(`{"change":"`+wiChange+`","confirm":true}`), http.StatusConflict, "change_start_busy")

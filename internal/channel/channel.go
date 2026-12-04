@@ -1,4 +1,6 @@
-package cli
+// Package channel resuelve el canal de instalación (estable o beta) de la bandera --channel o de
+// AXIOM_CHANNEL. Es una hoja: la usan la instalación de la CLI y el actualizador.
+package channel
 
 import (
 	"fmt"
@@ -7,6 +9,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 )
 
+// InstallChannel es el canal de instalación de los componentes.
 type InstallChannel string
 
 const (
@@ -14,9 +17,10 @@ const (
 	ChannelBeta   InstallChannel = "beta"
 
 	ChannelAxiomEnvVar = "AXIOM_CHANNEL"
-	channelEnvVar      = ChannelAxiomEnvVar
 )
 
+// ResolveInstallChannel devuelve el canal de la bandera o, sin ella, de AXIOM_CHANNEL; estable si
+// no hay ninguno. `nightly` equivale a beta.
 func ResolveInstallChannel(flagValue string) (InstallChannel, error) {
 	raw := strings.TrimSpace(flagValue)
 	if raw == "" {
@@ -37,6 +41,7 @@ func ResolveInstallChannel(flagValue string) (InstallChannel, error) {
 	}
 }
 
+// IsBeta indica si el canal es beta.
 func (c InstallChannel) IsBeta() bool {
 	return c == ChannelBeta
 }

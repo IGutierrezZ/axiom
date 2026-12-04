@@ -13,6 +13,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/gitidentity"
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
 )
 
@@ -38,7 +39,7 @@ func TestRecordGateMatchesCLI(t *testing.T) {
 	if err := RunSDDGate([]string{"record", "--cwd", cliRoot, "--change", "inc-99-example", "--gate", "spec", "--decision", "approved", "--reason", "ok", "--actor", "maintainer"}, &out); err != nil {
 		t.Fatalf("RunSDDGate: %v", err)
 	}
-	outcome, err := RecordGate(context.Background(), GateRecordInput{
+	outcome, err := RecordGate(context.Background(), sddgate.GateRecordInput{
 		CWD: coreRoot, Change: "inc-99-example", Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved, Reason: "ok", Actor: "maintainer",
 	})
 	if err != nil {
@@ -58,7 +59,7 @@ func TestRecordGateEmitsIntegrationEventOnce(t *testing.T) {
 	root, _, fake := integrationsWorkspace(t, fakeBlock)
 	captureIntegrationWarnings(t)
 
-	if _, err := RecordGate(context.Background(), GateRecordInput{CWD: root, Change: "x", Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved, Actor: "maintainer"}); err != nil {
+	if _, err := RecordGate(context.Background(), sddgate.GateRecordInput{CWD: root, Change: "x", Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved, Actor: "maintainer"}); err != nil {
 		t.Fatalf("RecordGate: %v", err)
 	}
 	if keys := fake.DeliveredKeys(); len(keys) != 1 || !strings.HasPrefix(keys[0], "gate.spec.approved/x/") {
@@ -66,7 +67,7 @@ func TestRecordGateEmitsIntegrationEventOnce(t *testing.T) {
 	}
 
 	// Rechazar no emite.
-	if _, err := RecordGate(context.Background(), GateRecordInput{CWD: root, Change: "x", Gate: kickoff.GateDesign, Decision: kickoff.DecisionRejected, Reason: "falta", Actor: "maintainer"}); err != nil {
+	if _, err := RecordGate(context.Background(), sddgate.GateRecordInput{CWD: root, Change: "x", Gate: kickoff.GateDesign, Decision: kickoff.DecisionRejected, Reason: "falta", Actor: "maintainer"}); err != nil {
 		t.Fatalf("RecordGate rechazo: %v", err)
 	}
 	if fake.Calls() != 1 {
@@ -79,7 +80,7 @@ func TestRecordGateWrongBranchRefusal(t *testing.T) {
 	ws := guardProject(t)
 	before := consentCLISnapshot(t, guardChangeRoot(ws))
 
-	_, err := RecordGate(context.Background(), GateRecordInput{CWD: ws.Master, Change: sealChange, Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved, Reason: "ok"})
+	_, err := RecordGate(context.Background(), sddgate.GateRecordInput{CWD: ws.Master, Change: sealChange, Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved, Reason: "ok"})
 	wantWrongBranch(t, err, "main", "feat/x", ws.Master)
 	_, cliErr := gateRecord(t, ws, "--gate", "spec", "--decision", "approved", "--reason", "ok")
 	if cliErr == nil || err.Error() != cliErr.Error() {
@@ -88,7 +89,7 @@ func TestRecordGateWrongBranchRefusal(t *testing.T) {
 	wantNoWrite(t, ws, before)
 
 	integrateGit(t, ws.Master, "switch", "-q", "feat/x")
-	_, err = RecordGate(context.Background(), GateRecordInput{
+	_, err = RecordGate(context.Background(), sddgate.GateRecordInput{
 		CWD: ws.Master, Change: sealChange, Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved,
 		EvidenceKind: kickoff.EvidenceAttestation, Evidence: "validado a mano",
 	})
@@ -107,7 +108,7 @@ func TestRecordGateCollectsNoticesInOrder(t *testing.T) {
 	integrationWriterGuard = func(_, _, _ string, _ branch.Context) error { return errors.New("rama equivocada") }
 	t.Cleanup(func() { integrationWriterGuard = guardOriginal })
 
-	outcome, err := RecordGate(context.Background(), GateRecordInput{CWD: root, Change: "x", Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved})
+	outcome, err := RecordGate(context.Background(), sddgate.GateRecordInput{CWD: root, Change: "x", Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved})
 	if err != nil {
 		t.Fatalf("RecordGate: %v", err)
 	}
@@ -126,7 +127,7 @@ func TestRecordGateCollectsNoticesInOrder(t *testing.T) {
 	}
 
 	// Con error: un rol sin kickoff sellado rechaza tras la guarda y devuelve el resultado igualmente.
-	failed, err := RecordGate(context.Background(), GateRecordInput{CWD: root, Change: "x", Gate: kickoff.RoleApplyGate("core"), Decision: kickoff.DecisionApproved})
+	failed, err := RecordGate(context.Background(), sddgate.GateRecordInput{CWD: root, Change: "x", Gate: kickoff.RoleApplyGate("core"), Decision: kickoff.DecisionApproved})
 	if err == nil {
 		t.Fatal("se esperaba el rechazo por falta de kickoff sellado")
 	}
@@ -145,9 +146,9 @@ func ledgerRecords(t *testing.T, changeRoot string) []kickoff.GateRecord {
 	return ledger.Records
 }
 
-func wantGateCode(t *testing.T, err error, code string) *GateRecordError {
+func wantGateCode(t *testing.T, err error, code string) *sddgate.GateRecordError {
 	t.Helper()
-	var coded *GateRecordError
+	var coded *sddgate.GateRecordError
 	if !errors.As(err, &coded) || coded.Code != code {
 		t.Fatalf("error = %v, se esperaba el código %q", err, code)
 	}
@@ -173,12 +174,12 @@ func TestRecordGateExpectedDigest(t *testing.T) {
 	if err != nil || digest == "" {
 		t.Fatalf("digest = %q, %v", digest, err)
 	}
-	input := func(decision kickoff.GateDecision, expected string) GateRecordInput {
-		return GateRecordInput{CWD: root, Change: "inc-99-example", Gate: kickoff.GateSpec, Decision: decision, Reason: "motivo", Actor: "maintainer", ExpectedDigest: expected}
+	input := func(decision kickoff.GateDecision, expected string) sddgate.GateRecordInput {
+		return sddgate.GateRecordInput{CWD: root, Change: "inc-99-example", Gate: kickoff.GateSpec, Decision: decision, Reason: "motivo", Actor: "maintainer", ExpectedDigest: expected}
 	}
 
 	_, err = RecordGate(context.Background(), input(kickoff.DecisionApproved, "sha256:otro"))
-	coded := wantGateCode(t, err, GateCodeDigestChanged)
+	coded := wantGateCode(t, err, sddgate.GateCodeDigestChanged)
 	if !strings.Contains(coded.Error(), "axiom sdd status") {
 		t.Fatalf("el rechazo nombra su resolución: %q", coded.Error())
 	}
@@ -193,7 +194,7 @@ func TestRecordGateExpectedDigest(t *testing.T) {
 		t.Fatalf("tras un rechazo del mismo digest se puede volver a decidir: %v", err)
 	}
 	_, err = RecordGate(context.Background(), input(kickoff.DecisionApproved, digest))
-	wantGateCode(t, err, GateCodeAlreadyResolved)
+	wantGateCode(t, err, sddgate.GateCodeAlreadyResolved)
 	if n := len(ledgerRecords(t, changeRoot)); n != 2 {
 		t.Fatalf("la aprobación repetida no escribe: registros = %d, se esperaban 2", n)
 	}
@@ -201,13 +202,13 @@ func TestRecordGateExpectedDigest(t *testing.T) {
 
 type gateRefusalCase struct {
 	cwd, change string
-	in          GateRecordInput
+	in          sddgate.GateRecordInput
 	cli         []string
 }
 
 // D3 y nota 1: cada negativa conserva el código y el mensaje exacto de la CLI.
 func TestRecordGateTypedRefusalsMatchCLI(t *testing.T) {
-	spec := func(extra GateRecordInput) GateRecordInput {
+	spec := func(extra sddgate.GateRecordInput) sddgate.GateRecordInput {
 		extra.Gate, extra.Decision = kickoff.GateSpec, kickoff.DecisionApproved
 		return extra
 	}
@@ -216,69 +217,69 @@ func TestRecordGateTypedRefusalsMatchCLI(t *testing.T) {
 		code  string
 		setup func(t *testing.T) gateRefusalCase
 	}{
-		{"argumentos inválidos", GateCodeArgsInvalid, func(t *testing.T) gateRefusalCase {
+		{"argumentos inválidos", sddgate.GateCodeArgsInvalid, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, guardSealArgs)
-			return gateRefusalCase{ws.Master, "x", GateRecordInput{Gate: kickoff.GateSpec, Decision: kickoff.DecisionRejected},
+			return gateRefusalCase{ws.Master, "x", sddgate.GateRecordInput{Gate: kickoff.GateSpec, Decision: kickoff.DecisionRejected},
 				[]string{"--gate", "spec", "--decision", "rejected"}}
 		}},
-		{"integration pr_merged sin commit", GateCodeArgsInvalid, func(t *testing.T) gateRefusalCase {
+		{"integration pr_merged sin commit", sddgate.GateCodeArgsInvalid, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, guardSealArgs)
-			return gateRefusalCase{ws.Master, "x", GateRecordInput{Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved, EvidenceKind: kickoff.EvidencePRMerged},
+			return gateRefusalCase{ws.Master, "x", sddgate.GateRecordInput{Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved, EvidenceKind: kickoff.EvidencePRMerged},
 				[]string{"--gate", "integration", "--decision", "approved", "--evidence-kind", "pr_merged"}}
 		}},
-		{"cambio inexistente", GateCodeChangeNotFound, func(t *testing.T) gateRefusalCase {
+		{"cambio inexistente", sddgate.GateCodeChangeNotFound, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, guardSealArgs)
-			return gateRefusalCase{ws.Master, "no-existe", spec(GateRecordInput{}), []string{"--gate", "spec", "--decision", "approved"}}
+			return gateRefusalCase{ws.Master, "no-existe", spec(sddgate.GateRecordInput{}), []string{"--gate", "spec", "--decision", "approved"}}
 		}},
-		{"cambio archivado", GateCodeChangeArchived, func(t *testing.T) gateRefusalCase {
+		{"cambio archivado", sddgate.GateCodeChangeArchived, func(t *testing.T) gateRefusalCase {
 			root, _ := newGovernanceWorkspace(t, "inc-99-example")
 			if err := os.MkdirAll(filepath.Join(root, "openspec", "changes", "archive", "2026-01-01-viejo"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			return gateRefusalCase{root, "viejo", spec(GateRecordInput{}), []string{"--gate", "spec", "--decision", "approved"}}
+			return gateRefusalCase{root, "viejo", spec(sddgate.GateRecordInput{}), []string{"--gate", "spec", "--decision", "approved"}}
 		}},
-		{"cesión en un cambio continuo", GateCodeNoStops, func(t *testing.T) gateRefusalCase {
+		{"cesión en un cambio continuo", sddgate.GateCodeNoStops, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, continuousArgs)
-			return gateRefusalCase{ws.Master, "x", spec(GateRecordInput{HandOff: true}), []string{"--gate", "spec", "--decision", "approved", "--hand-off"}}
+			return gateRefusalCase{ws.Master, "x", spec(sddgate.GateRecordInput{HandOff: true}), []string{"--gate", "spec", "--decision", "approved", "--hand-off"}}
 		}},
-		{"modo de revisión en un cambio continuo", GateCodeNoStops, func(t *testing.T) gateRefusalCase {
+		{"modo de revisión en un cambio continuo", sddgate.GateCodeNoStops, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, continuousArgs)
-			return gateRefusalCase{ws.Master, "x", GateRecordInput{Gate: kickoff.GateTasks, Decision: kickoff.DecisionApproved, CommitReview: kickoff.CommitReviewNotify},
+			return gateRefusalCase{ws.Master, "x", sddgate.GateRecordInput{Gate: kickoff.GateTasks, Decision: kickoff.DecisionApproved, CommitReview: kickoff.CommitReviewNotify},
 				[]string{"--gate", "tasks", "--decision", "approved", "--commit-review", "notify"}}
 		}},
-		{"rol sin kickoff sellado", GateCodeKickoffMissing, func(t *testing.T) gateRefusalCase {
+		{"rol sin kickoff sellado", sddgate.GateCodeKickoffMissing, func(t *testing.T) gateRefusalCase {
 			root, _ := newGovernanceWorkspace(t, "inc-99-example")
-			return gateRefusalCase{root, "inc-99-example", GateRecordInput{Gate: kickoff.RoleApplyGate("core"), Decision: kickoff.DecisionApproved},
+			return gateRefusalCase{root, "inc-99-example", sddgate.GateRecordInput{Gate: kickoff.RoleApplyGate("core"), Decision: kickoff.DecisionApproved},
 				[]string{"--gate", "role-apply:core", "--decision", "approved"}}
 		}},
-		{"rol fuera del roster", GateCodeRoleNotInRoster, func(t *testing.T) gateRefusalCase {
+		{"rol fuera del roster", sddgate.GateCodeRoleNotInRoster, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, guardSealArgs)
-			return gateRefusalCase{ws.Master, "x", GateRecordInput{Gate: kickoff.RoleApplyGate("zzz"), Decision: kickoff.DecisionApproved},
+			return gateRefusalCase{ws.Master, "x", sddgate.GateRecordInput{Gate: kickoff.RoleApplyGate("zzz"), Decision: kickoff.DecisionApproved},
 				[]string{"--gate", "role-apply:zzz", "--decision", "approved"}}
 		}},
-		{"almacén sin ficheros", GateCodeHandOffNA, func(t *testing.T) gateRefusalCase {
+		{"almacén sin ficheros", sddgate.GateCodeHandOffNA, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, guardSealArgs)
 			workspacetest.WriteFile(t, filepath.Join(ws.Home, "config.yaml"), "artifact_store: engram\n")
 			integrateCommit(t, ws.Master, "almacén")
-			return gateRefusalCase{ws.Master, "x", spec(GateRecordInput{HandOff: true}), []string{"--gate", "spec", "--decision", "approved", "--hand-off"}}
+			return gateRefusalCase{ws.Master, "x", spec(sddgate.GateRecordInput{HandOff: true}), []string{"--gate", "spec", "--decision", "approved", "--hand-off"}}
 		}},
-		{"artefacto ausente", GateCodeArtifactMissing, func(t *testing.T) gateRefusalCase {
+		{"artefacto ausente", sddgate.GateCodeArtifactMissing, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, guardSealArgs)
 			if err := os.Remove(filepath.Join(guardChangeRoot(ws), "design.md")); err != nil {
 				t.Fatal(err)
 			}
 			integrateCommit(t, ws.Master, "sin diseño")
-			return gateRefusalCase{ws.Master, "x", GateRecordInput{Gate: kickoff.GateDesign, Decision: kickoff.DecisionApproved, HandOff: true},
+			return gateRefusalCase{ws.Master, "x", sddgate.GateRecordInput{Gate: kickoff.GateDesign, Decision: kickoff.DecisionApproved, HandOff: true},
 				[]string{"--gate", "design", "--decision", "approved", "--hand-off"}}
 		}},
-		{"puerta ya resuelta", GateCodeAlreadyResolved, func(t *testing.T) gateRefusalCase {
+		{"puerta ya resuelta", sddgate.GateCodeAlreadyResolved, func(t *testing.T) gateRefusalCase {
 			ws := handOffProject(t, guardSealArgs)
 			if _, err := gateRecord(t, ws, "--gate", "spec", "--decision", "approved"); err != nil {
 				t.Fatal(err)
 			}
-			return gateRefusalCase{ws.Master, "x", spec(GateRecordInput{HandOff: true}), []string{"--gate", "spec", "--decision", "approved", "--hand-off"}}
+			return gateRefusalCase{ws.Master, "x", spec(sddgate.GateRecordInput{HandOff: true}), []string{"--gate", "spec", "--decision", "approved", "--hand-off"}}
 		}},
-		{"evidencia rechazada", GateCodeEvidenceRefused, func(t *testing.T) gateRefusalCase {
+		{"evidencia rechazada", sddgate.GateCodeEvidenceRefused, func(t *testing.T) gateRefusalCase {
 			root, _ := newGovernanceGitWorkspace(t, "inc-99-example")
 			runGateTestGit(t, root, "checkout", "-q", "-b", "feature-x")
 			writeCLIFixture(t, filepath.Join(root, "feature.txt"), "feature\n")
@@ -287,7 +288,7 @@ func TestRecordGateTypedRefusalsMatchCLI(t *testing.T) {
 			divergent := strings.TrimSpace(runGateTestGit(t, root, "rev-parse", "HEAD"))
 			runGateTestGit(t, root, "checkout", "-q", "main")
 			return gateRefusalCase{root, "inc-99-example",
-				GateRecordInput{Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved, Reason: "PR fusionado", EvidenceKind: kickoff.EvidencePRMerged, Commit: divergent},
+				sddgate.GateRecordInput{Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved, Reason: "PR fusionado", EvidenceKind: kickoff.EvidencePRMerged, Commit: divergent},
 				[]string{"--gate", "integration", "--decision", "approved", "--reason", "PR fusionado", "--evidence-kind", "pr_merged", "--commit", divergent}}
 		}},
 	}

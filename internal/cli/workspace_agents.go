@@ -20,36 +20,11 @@ var workspaceAgentsNoticeWriter io.Writer = os.Stderr
 // puedan seguir ejerciendo sus flujos.
 var isSelectableAgent = catalog.IsSelectableAgent
 
-// agentSupportsWorkspace indica si el agente puede alojar su configuración en la
-// raíz del proyecto. Los demás solo tienen configuración global: con
-// --scope workspace se omiten enteros en lugar de escribir en la carpeta de usuario.
-// Los agentes no seleccionables (Qwen Code) cuentan como sin modo
-// workspace: un estado de proyecto que los conserve no escribe nada por ellos.
-//
-// Pi también se omite, porque lo que Axiom le escribe no cabe del todo en el
-// proyecto: la documentación oficial respalda `pi install -l` (paquetes en
-// .pi/settings.json), pero `pi-engram init` solo tiene modo de usuario
-// (~/.pi/agent/mcp.json), Axiom además escribe ~/.pi/npm/package.json y el
-// APPEND_SYSTEM.md de usuario, y no hay documentación de rutas de proyecto para
-// esos ficheros.
-//
-// Copilot CLI también se omite. Su configuración de Axiom (copilot-instructions.md,
-// mcp-config.json, settings.json y skills) vive en <COPILOT_HOME|~/.copilot>, y no hay
-// una ruta de proyecto documentada para ella: el adaptador no tiene modo workspace
-// (aplicarle una raíz de proyecto escribiría <proyecto>/.copilot, que el CLI no lee).
-// Lo que sí lee del proyecto (AGENTS.md y .github/copilot-instructions.md) lo
-// comparte con VS Code Copilot, que mantiene su modo workspace. Pendiente de decisión
-// de producto: si Copilot CLI debe recibir un modo workspace propio.
+// agentSupportsWorkspace indica si el agente se puede instalar en el ámbito workspace
+// (catalog.AgentSupportsWorkspace) a través de isSelectableAgent, para que las pruebas de los
+// adaptadores retirados sigan ejerciendo sus flujos.
 func agentSupportsWorkspace(id model.AgentID) bool {
-	if !isSelectableAgent(id) {
-		return false
-	}
-	switch id {
-	case model.AgentTrae, model.AgentAntigravity, model.AgentPi, model.AgentGitHubCopilotCLI:
-		return false
-	default:
-		return true
-	}
+	return isSelectableAgent(id) && catalog.AgentHasWorkspaceMode(id)
 }
 
 // splitAgentsForScope separa los agentes que se pueden instalar en el ámbito de
@@ -77,26 +52,6 @@ func splitAgentsForScope(scope InstallScope, agentIDs []model.AgentID) (kept, om
 		}
 	}
 	return kept, omitted
-}
-
-// AgentSupportsWorkspace expone agentSupportsWorkspace a quien elige adaptadores
-// fuera de este paquete (el alta de proyectos del dashboard).
-func AgentSupportsWorkspace(id model.AgentID) bool {
-	return agentSupportsWorkspace(id)
-}
-
-// WorkspaceUnsupportedReason explica en castellano por qué el agente no se puede
-// instalar con --scope workspace, o devuelve "" si se puede.
-func WorkspaceUnsupportedReason(id model.AgentID) string {
-	if agentSupportsWorkspace(id) {
-		return ""
-	}
-	switch id {
-	case model.AgentPi:
-		return "su configuración vive en la carpeta de usuario y no cabe en el proyecto"
-	default:
-		return "solo tiene configuración global: no admite el modo workspace"
-	}
 }
 
 // omittedWorkspaceAgentNotice es el aviso de un agente omitido en ámbito workspace.

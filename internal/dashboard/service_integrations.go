@@ -9,7 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/identitystore"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
@@ -385,15 +384,15 @@ func mapGatewayError(ctx context.Context, m manifest.Manifest, err error, forCon
 			out.Candidates = append(out.Candidates, IntegrationCandidateDTO{ID: c.ID, DisplayName: c.DisplayName})
 		}
 		return out
-	case errors.Is(err, cli.ErrIntegrationPluginUnknown):
+	case errors.Is(err, integrations.ErrIntegrationPluginUnknown):
 		return integrationsFail(http.StatusNotFound, "unknown_plugin", text())
-	case errors.Is(err, cli.ErrIntegrationNotConfigured):
+	case errors.Is(err, integrations.ErrIntegrationNotConfigured):
 		return integrationsFail(http.StatusUnprocessableEntity, "plugin_not_configured", text())
-	case errors.Is(err, cli.ErrIntegrationDisabled):
+	case errors.Is(err, integrations.ErrIntegrationDisabled):
 		return integrationsFail(http.StatusUnprocessableEntity, "plugin_disabled", text())
-	case errors.Is(err, cli.ErrIntegrationConfigInvalid):
+	case errors.Is(err, integrations.ErrIntegrationConfigInvalid):
 		return integrationsFail(http.StatusUnprocessableEntity, "config_invalid", text())
-	case errors.Is(err, cli.ErrIntegrationNotRegistered):
+	case errors.Is(err, integrations.ErrIntegrationNotRegistered):
 		return integrationsFail(http.StatusUnprocessableEntity, "plugin_not_compiled", text())
 	case errors.Is(err, integrations.ErrPortUnsupported):
 		return integrationsFail(http.StatusUnprocessableEntity, "port_unsupported", text())

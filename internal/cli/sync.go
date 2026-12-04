@@ -1917,7 +1917,7 @@ func RunSyncFrom(args []string, startDir string) (SyncResult, error) {
 // workspace ya resueltos y no consulta el directorio actual del proceso. overrides,
 // si no es nil, sustituye las asignaciones de modelo por fase de los adaptadores que
 // nombra (SyncInWorkspace).
-func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir string, overrides *PhaseModelOverrides) (SyncResult, error) {
+func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir string, overrides *state.PhaseModelOverrides) (SyncResult, error) {
 	syncStateStore := StateStoreFor(scope, homeDir, workspaceDir)
 
 	// Resolve agents: explicit flag takes precedence over auto-discovery.
@@ -2009,7 +2009,7 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 
 	// Un cambio de modelo pedido desde el dashboard manda sobre lo restaurado, también
 	// cuando deja el adaptador sin ninguna asignación.
-	overrides.apply(&selection)
+	overrides.ApplyTo(&selection)
 
 	// Restore Codex effort and carril model assignments from state so that
 	// `axiom sync` preserves the user's per-phase effort and per-carril

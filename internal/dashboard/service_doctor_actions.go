@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/app"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 )
 
@@ -24,7 +23,7 @@ var ErrDoctorActionBusy = errors.New("hay otra operación del ecosistema en curs
 
 // Seams de paquete: los tests observan la invocación sin escribir en el proyecto.
 var (
-	runSkillCheckFn   = cli.RunSkillCheck
+	runSkillCheckFn   = runSkillCheck
 	runSkillIndexFn   = app.RunSkillIndex
 	doctorActionLabel = map[doctor.ActionID]string{
 		doctor.ActionSkillCheck:        "Ejecutar axiom skill check",

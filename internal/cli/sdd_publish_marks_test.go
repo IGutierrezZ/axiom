@@ -60,7 +60,7 @@ func TestMarksPublisherPublishesOnlyTheMarksFile(t *testing.T) {
 	writeMarksPublishFile(t, specs)
 	writePublishFile(t, filepath.Join(specs, "openspec", "changes", "x", "design.md"), "diseño sin confirmar\n")
 
-	got := NewMarksPublisher().PublishMarks(context.Background(), MarksPublishRequest{CWD: master, Change: "x", Branch: "main"})
+	got := NewMarksPublisher().PublishMarks(context.Background(), marks.MarksPublishRequest{CWD: master, Change: "x", Branch: "main"})
 
 	if got.Refusal != nil || got.Status != "published" || got.Remote != "origin" || got.Branch != "main" {
 		t.Fatalf("resultado = %+v", got)
@@ -78,7 +78,7 @@ func TestMarksPublisherPublishesOnlyTheMarksFile(t *testing.T) {
 		t.Errorf("el commit contiene %v", files)
 	}
 	// Con todo publicado, repetir no crea nada.
-	again := NewMarksPublisher().PublishMarks(context.Background(), MarksPublishRequest{CWD: master, Change: "x"})
+	again := NewMarksPublisher().PublishMarks(context.Background(), marks.MarksPublishRequest{CWD: master, Change: "x"})
 	if again.Refusal != nil || again.Status != "up_to_date" {
 		t.Errorf("segunda publicación = %+v", again)
 	}
@@ -88,12 +88,12 @@ func TestMarksPublisherRefusalsAreTypedWithTheirContinuation(t *testing.T) {
 	master, specs, _ := newMarksPublishWorkspace(t)
 	writeMarksPublishFile(t, specs)
 
-	wrong := NewMarksPublisher().PublishMarks(context.Background(), MarksPublishRequest{CWD: master, Change: "x", Branch: "otra"})
+	wrong := NewMarksPublisher().PublishMarks(context.Background(), marks.MarksPublishRequest{CWD: master, Change: "x", Branch: "otra"})
 	if wrong.Status != "refused" || wrong.Refusal == nil || wrong.Refusal.Code != "wrong_branch" || wrong.Refusal.Message == "" || wrong.Refusal.Continuation == "" || wrong.Refusal.Label == "" {
 		t.Fatalf("rama distinta = %+v", wrong)
 	}
 
-	missing := NewMarksPublisher().PublishMarks(context.Background(), MarksPublishRequest{CWD: master, Change: "no-existe"})
+	missing := NewMarksPublisher().PublishMarks(context.Background(), marks.MarksPublishRequest{CWD: master, Change: "no-existe"})
 	if missing.Refusal == nil || missing.Refusal.Code != "change_not_found" || missing.Refusal.Continuation == "" {
 		t.Errorf("cambio inexistente = %+v", missing)
 	}
@@ -102,7 +102,7 @@ func TestMarksPublisherRefusalsAreTypedWithTheirContinuation(t *testing.T) {
 	writePublishFile(t, filepath.Join(specs, "openspec", "changes", "x", "design.md"), "otro diseño\n")
 	branchTestGit(t, specs, "add", "-A", "--", "openspec/changes/x/design.md")
 	branchTestGit(t, specs, "commit", "-q", "-m", "diseño ajeno")
-	other := NewMarksPublisher().PublishMarks(context.Background(), MarksPublishRequest{CWD: master, Change: "x"})
+	other := NewMarksPublisher().PublishMarks(context.Background(), marks.MarksPublishRequest{CWD: master, Change: "x"})
 	if other.Refusal == nil || other.Refusal.Code != "other_commits_unpublished" {
 		t.Fatalf("commits ajenos = %+v", other)
 	}

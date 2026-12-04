@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 )
 
 const gatesGatewayChange = "inc-99-example"
@@ -70,7 +71,7 @@ func TestGatesGatewayStopAfterApprovalKeepsLastDecision(t *testing.T) {
 	if err != nil || before.Question == nil {
 		t.Fatalf("Stop previo: %+v, %v", before, err)
 	}
-	if _, err := gw.Record(context.Background(), GateRecordInput{
+	if _, err := gw.Record(context.Background(), sddgate.GateRecordInput{
 		CWD: root, Change: gatesGatewayChange, Gate: kickoff.GateSpec, Decision: kickoff.DecisionApproved,
 		Reason: "ok", Actor: "ignorado", ExpectedDigest: before.Digest,
 	}); err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 )
 
 // lastRoleNoticeMarker is the stable phrase RunSDDGate's last-role notice
@@ -60,7 +61,7 @@ func runSDDGateRecord(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	outcome, err := RecordGate(context.Background(), GateRecordInput{
+	outcome, err := RecordGate(context.Background(), sddgate.GateRecordInput{
 		CWD: parsed.CWD, Change: parsed.Change, Gate: parsed.Gate, Decision: parsed.Decision,
 		Reason: parsed.Reason, Actor: parsed.Actor, HandOff: parsed.HandOff, CommitReview: commitReview,
 		EvidenceKind: parsed.EvidenceKind, Commit: parsed.Commit, BaseRef: parsed.BaseRef, Evidence: parsed.Evidence,
@@ -103,7 +104,7 @@ func runSDDGateRecord(args []string, stdout io.Writer) error {
 
 // flushGateNotices vuelca cada aviso recogido por RecordGate en su sumidero de siempre y con el
 // mismo prefijo, en el orden en que se produjeron.
-func flushGateNotices(notices []GateNotice) {
+func flushGateNotices(notices []sddgate.GateNotice) {
 	for _, n := range notices {
 		switch n.Source {
 		case gateNoticeBranchGuard:

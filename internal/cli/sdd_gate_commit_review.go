@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
 )
 
 // commitReviewFlag es la bandera de `axiom sdd gate record` que persiste el modo de revisión por
@@ -96,6 +97,6 @@ func requireCommitReviewStops(parsed kickoff.GateRecordArgs, sealed *kickoff.Kic
 	if sealed != nil && sealed.Config.ExecutionStyle == kickoff.ExecutionCheckpointed {
 		return nil
 	}
-	return gateCoded(GateCodeNoStops, fmt.Errorf("el cambio %q no tiene paradas: `%s` solo existe en cambios sellados con `--execution-style checkpointed`, y este es continuo o no está sellado; registra la decisión sin la bandera con `%s`",
+	return gateCoded(sddgate.GateCodeNoStops, fmt.Errorf("el cambio %q no tiene paradas: `%s` solo existe en cambios sellados con `--execution-style checkpointed`, y este es continuo o no está sellado; registra la decisión sin la bandera con `%s`",
 		parsed.Change, commitReviewFlag, gateApprovedInvocation(parsed, workspaceRoot)))
 }
