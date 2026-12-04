@@ -31,7 +31,7 @@ Las tres vías aplican la misma verificación que hoy (firma minisign de `checks
 
 - `parseUpgradeArgs` en `upgrade_args.go:34-69` (el diseño decía `:34-64`); `install.ps1:164,271` y `install.sh:360-368` cuadran (la extracción de la etiqueta está en `:360`, el patrón en `:366-368`).
 - `executor.go:40-60` sigue guardando solo configuración.
-- `f2-dependencias` (PR 5) aún no está en `main`; esta PR no toca `internal/update/upgrade` (la verificación ya consume `UpdateResult.LatestVersion`), así que no hay conflicto previsible con el traslado del canal.
+- Rebasada sobre `origin/main` (`6cad90a11`, con `f2-ci` y su trinquete de tamaño, en verde). `f2-dependencias` (PR 5) aún no está en `main`; esta PR no toca `internal/update/upgrade` (la verificación ya consume `UpdateResult.LatestVersion`), así que no hay conflicto previsible con el traslado del canal.
 - Hallazgo: `docs/manual-de-inicio.md` documenta `axiom upgrade --channel beta`, que `parseUpgradeArgs` rechaza, y `go install …/axiom/cmd/axiom@main` sin `/v3`. Se corrige en T4 al documentar `--to` en esa misma sección.
 
 ## Alcance autorizado
@@ -52,10 +52,10 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [x] T1 · `axiom upgrade --to vX.Y.Z`: análisis del argumento, comprobación con la versión pedida (también inferior) y aviso de los proyectos registrados cuya `min_version` queda por encima; pruebas de `parseUpgradeArgs` (válida, inválida, con `--dry-run`, con filtro), de la selección de la release pedida y del aviso. Commit `f08aed7d7`. Pruebas: `TestParseUpgradeArgs*`, `TestRunUpgradeTo*` (`internal/app`), `TestCheckSingleToolSelfTarget*` (`internal/update`), en verde.
-- [x] T2 · `install.ps1 -Version` (y `AXIOM_VERSION`): patrón estable exacto, sin consulta a la API, misma verificación; rechazo con beta o `go install`; pruebas en PowerShell con dobles. Commit `d3f1c92e5`. Prueba: `TestInstallPs1InstallsTheRequestedVersion` (carga el script entero desde un `.ps1` temporal: no cabe en `-EncodedCommand`), en verde junto con las demás de `install.ps1`.
-- [x] T3 · `install.sh` con `AXIOM_VERSION`: mismas reglas; pruebas con el curl y el minisign falsos. Commit `c0f7902bb`. Prueba: `TestInstallScriptInstallsTheRequestedVersion`, en verde junto con las demás de `install.sh`.
-- [x] T4 · Documentación de la vuelta atrás (`docs/versionado.md`, sección «Volver a la versión anterior»; `docs/usage.md`, `docs/manual-de-inicio.md`, `docs/quickstart.md`, `docs/platforms.md`, `README.md`) y `## Spec viva` integrada, en el commit que cierra la feature.
+- [x] T1 · `axiom upgrade --to vX.Y.Z`: análisis del argumento, comprobación con la versión pedida (también inferior) y aviso de los proyectos registrados cuya `min_version` queda por encima; pruebas de `parseUpgradeArgs` (válida, inválida, con `--dry-run`, con filtro), de la selección de la release pedida y del aviso. Commit `42d39e71a`. Pruebas: `TestParseUpgradeArgs*`, `TestRunUpgradeTo*` (`internal/app`), `TestCheckSingleToolSelfTarget*` (`internal/update`), en verde.
+- [x] T2 · `install.ps1 -Version` (y `AXIOM_VERSION`): patrón estable exacto, sin consulta a la API, misma verificación; rechazo con beta o `go install`; pruebas en PowerShell con dobles. Commit `bcd30d805`. Prueba: `TestInstallPs1InstallsTheRequestedVersion` (carga el script entero desde un `.ps1` temporal: no cabe en `-EncodedCommand`), en verde junto con las demás de `install.ps1`.
+- [x] T3 · `install.sh` con `AXIOM_VERSION`: mismas reglas; pruebas con el curl y el minisign falsos. Commit `30f30f35b`. Prueba: `TestInstallScriptInstallsTheRequestedVersion`, en verde junto con las demás de `install.sh`.
+- [x] T4 · Documentación de la vuelta atrás (`docs/versionado.md`, sección «Volver a la versión anterior»; `docs/usage.md`, `docs/manual-de-inicio.md`, `docs/quickstart.md`, `docs/platforms.md`, `README.md`) y `## Spec viva` integrada (`prov:UPD:1` → `RF-UPD-15`, `prov:DIS:1` → `RF-DIS-14`), en el commit que cierra la feature. Commit `82c416acc`.
 
 La verificación de lo descargado no cambia: `upgrade --to` entrega a la ejecución de siempre un `UpdateResult` con la versión pedida, y `Download` ya valida la identidad de la release, la firma con su comentario de confianza y el checksum para cualquier versión (`TestDownloadVerifiesSignatureBeforeArchiveAndPreservesInstalledBinary` y `TestVerifyChecksumsSignatureFailsClosed`).
 
