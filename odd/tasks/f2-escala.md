@@ -45,11 +45,31 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [ ] T1 · Búsqueda por texto en Incrementos: `external_ref` en el resumen, `matchesQuery` en `core/` con sus pruebas `node --test`, campo de búsqueda en la pantalla.
-- [ ] T2 · Benchmarks de `Store.List`, del listado de incrementos y del catálogo de la spec viva con generador de N archivados; cifras y decisión de paginación en este documento.
+- [x] T1 · Búsqueda por texto en Incrementos: `external_ref` en el resumen, `matchesQuery` en `core/` con sus pruebas `node --test`, campo de búsqueda en la pantalla. Commit `62bbe770b`. Pruebas: `node --test` (100 en verde), `go test ./internal/dashboard/ -run 'Asset|…|ParseODD|ExternalRef'` en verde. Sin revisión visual en un navegador (el panel necesita su servidor).
+- [x] T2 · Benchmarks de `Store.List`, del listado de incrementos y del catálogo de la spec viva con generador de N archivados; cifras y decisión de paginación en este documento.
 - [ ] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-escala`, en el commit que cierra la feature.
 
 Ruta: T1, T2 y T3 en línea (unidades acotadas y ya mapeadas; sin motivo para delegar un escritor).
+
+## Mediciones (2026-12-04)
+
+Equipo: Windows 11, Intel Core Ultra 7 255H, con EDR activo (cada apertura de fichero cuesta del orden de 0,1-0,2 ms). Órdenes en la cabecera de cada `*_bench_test.go`. «Archivados = N» genera N cambios SDD archivados completos (con `context/work-item.json`) y N documentos ODD integrados, más 3 activos: hoy este repositorio tiene 75 + 141.
+
+| Benchmark | N = 75 | N = 500 |
+|---|---|---|
+| `GetIncrements`, caché caliente | 42 ms | 214 ms |
+| `GetIncrements`, servicio nuevo (frío) | 863 ms | 2,43 s |
+| Respuesta JSON | 51 KB | 338 KB |
+| `GetCatalog` (spec viva: 9 requisitos por archivado en 50 dominios) | 24 ms | 25 ms |
+| `Store.List` del registro de ramas (N registros; con 20: 4 ms) | 16 ms | 102 ms |
+
+Desglose del listado caliente con N = 500 (prueba temporal, no incluida): sello de las carpetas archivadas (`stat` + `ReadDir` de cada una) 99 ms; relectura de los documentos ODD integrados, que no tienen caché, 74 ms; `PendingArchive`, registro y `Locate`, unos 3 ms en total.
+
+### Decisión sobre la paginación en el servidor
+
+No se implementa. El listado caliente con 500 archivados (214 ms) supera el umbral de 100 ms fijado antes de medir, pero la respuesta (338 KB) queda muy por debajo de 1 MB, y el desglose muestra que el coste está en recorrer el disco, no en lo que se envía: el servidor tendría que seguir inspeccionando todas las carpetas para ordenar y contar, así que paginar la respuesta no lo reduciría. Además, dejaría sin cubrir la búsqueda en el cliente, que necesita todos los cambios. El umbral estaba mal planteado: medía el recorrido del disco, que la paginación no evita.
+
+La mejora que sí atacaría el coste está fuera de este alcance y queda como seguimiento: dar caché por sello a los documentos ODD integrados, igual que la que ya tienen las carpetas SDD, y abaratar el sello de los archivados, que no cambian. Con el tamaño actual (unos 216 elementos) el listado caliente ronda los 60 ms. `Store.List` crece con los registros abiertos, no con los archivados (`done` los borra), así que no influye en la escala. El catálogo apenas cambia con el número de requisitos.
 
 ## Criterio de terminado
 
