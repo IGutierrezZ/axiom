@@ -24,6 +24,24 @@ export function isArchived(inc) {
   return !!inc && inc.type === 'archived';
 }
 
+// ---- Búsqueda por texto -----------------------------------------------------------
+
+// foldText pasa a minúsculas y quita las tildes y diacríticos, para comparar «Búsqueda» con «busqueda».
+function foldText(value) {
+  return String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// matchesQuery dice si un incremento coincide con la búsqueda de la pantalla de Incrementos: cada
+// palabra de la consulta debe aparecer en su nombre, su título o su referencia de work item
+// (external_ref), sin distinguir mayúsculas ni tildes. Una consulta vacía coincide con todo.
+export function matchesQuery(inc, query) {
+  const terms = foldText(query).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  if (!inc) return false;
+  const haystack = [inc.name, inc.title, inc.external_ref].map(foldText).join('\n');
+  return terms.every(term => haystack.includes(term));
+}
+
 // ---- Tipo ---------------------------------------------------------------------
 
 // typeInfo: feature → Feature (acento), fix o is_bug → Bug (--bad), refactor →

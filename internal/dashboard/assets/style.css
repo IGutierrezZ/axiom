@@ -534,6 +534,7 @@ dialog.modal::backdrop { background: rgba(10, 10, 14, .55); }
 .type-odd { background: var(--ok-soft); color: var(--ok); }
 
 .ix-filters { display: flex; flex-direction: column; gap: 10px; }
+.ix-search { width: 100%; max-width: 360px; }
 .ix-label { font-size: 13px; color: var(--text-3); margin-right: 4px; }
 .chip.mono { font-size: 12px; }
 
