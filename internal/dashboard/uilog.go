@@ -4,22 +4,24 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
 )
 
-// UILogPath devuelve la ruta de ui.log en el directorio de caché del usuario,
-// creando el directorio con 0700 (solo lo usa ui.log; uno que ya existía conserva
-// su modo). Si no se puede, devuelve os.DevNull. Lo comparten `axiom ui --detach`
-// y el relanzamiento tras actualizar desde el dashboard.
+// UILogPath devuelve la ruta de ui.log en el directorio de caché del usuario
+// (diagnostics.UILogPath, la misma que lee el paquete de diagnóstico), creando el
+// directorio con 0700 (solo lo usa ui.log; uno que ya existía conserva su modo). Si
+// no se puede, devuelve os.DevNull. Lo comparten `axiom ui --detach` y el
+// relanzamiento tras actualizar desde el dashboard.
 func UILogPath() string {
-	cache, err := os.UserCacheDir()
+	path, err := diagnostics.UILogPath()
 	if err != nil {
 		return os.DevNull
 	}
-	dir := filepath.Join(cache, "axiom")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return os.DevNull
 	}
-	return filepath.Join(dir, "ui.log")
+	return path
 }
 
 // OpenUILog abre ui.log en modo añadir (o os.DevNull si no se puede) y devuelve el

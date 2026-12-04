@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,5 +125,76 @@ func TestRunDoctorTextFailsWhenUnhealthy(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "Status:  unhealthy") {
 		t.Fatalf("el informe debe imprimirse antes del error:\n%s", buf.String())
+	}
+}
+
+func TestRunDoctorBundleIsAnonymous(t *testing.T) {
+	home := isolateDoctorRun(t)
+	const token = "tok-SEMBRADO-cli-5e4d3c2b"
+	project := filepath.Join(home, "proyectos", "demo")
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := "workspace:\n  name: demo\n  topology: monorepo-embedded\nintegrations:\n  azure-devops:\n    token: " + token + "\n"
+	if err := os.WriteFile(filepath.Join(project, "axiom.yaml"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	uiLog := filepath.Join(t.TempDir(), "ui.log")
+	logText := "error al abrir " + filepath.Join(home, ".axiom", "state.json") + "\nAuthorization: Bearer " + token + "\n"
+	if err := os.WriteFile(uiLog, []byte(logText), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	origLog := doctorUILogPath
+	t.Cleanup(func() { doctorUILogPath = origLog })
+	doctorUILogPath = func() (string, error) { return uiLog, nil }
+	t.Chdir(project)
+
+	out := filepath.Join(t.TempDir(), "diag.zip")
+	var buf bytes.Buffer
+	if err := RunDoctor(context.Background(), []string{"--bundle", out}, &buf); err != nil && !errors.Is(err, ErrDoctorUnhealthy) {
+		t.Fatalf("RunDoctor --bundle: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Paquete de diagnóstico: "+out) {
+		t.Errorf("la salida no nombra el paquete:\n%s", buf.String())
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("el paquete no es un zip: %v", err)
+	}
+	names := map[string]bool{}
+	for _, f := range zr.File {
+		names[f.Name] = true
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, _ := io.ReadAll(rc)
+		_ = rc.Close()
+		lower := strings.ToLower(string(content))
+		for _, form := range []string{home, filepath.ToSlash(home), strings.ReplaceAll(home, `\`, `\`)} {
+			if strings.Contains(lower, strings.ToLower(form)) {
+				t.Errorf("%s contiene el HOME real:\n%s", f.Name, content)
+			}
+		}
+		if strings.Contains(string(content), token) {
+			t.Errorf("%s contiene el token sembrado:\n%s", f.Name, content)
+		}
+	}
+	for _, name := range []string{"doctor.json", "environment.json", "axiom.yaml", "ui.log"} {
+		if !names[name] {
+			t.Errorf("falta %s en el paquete (hay %v)", name, names)
+		}
+	}
+}
+
+func TestRunDoctorBundleNeedsAPath(t *testing.T) {
+	for _, args := range [][]string{{"--bundle"}, {"--bundle", "--json"}, {"--bundle="}} {
+		if err := RunDoctor(context.Background(), args, io.Discard); err == nil || errors.Is(err, ErrDoctorUnhealthy) {
+			t.Errorf("RunDoctor(%v) = %v, se esperaba un error de uso", args, err)
+		}
 	}
 }
