@@ -52,10 +52,12 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [ ] T1 · `axiom upgrade --to vX.Y.Z`: análisis del argumento, comprobación con la versión pedida (también inferior) y aviso de los proyectos registrados cuya `min_version` queda por encima; pruebas de `parseUpgradeArgs` (válida, inválida, con `--dry-run`, con filtro), de la selección de la release pedida y del aviso.
-- [ ] T2 · `install.ps1 -Version` (y `AXIOM_VERSION`): patrón estable exacto, sin consulta a la API, misma verificación; rechazo con beta o `go install`; pruebas en PowerShell con dobles.
-- [ ] T3 · `install.sh` con `AXIOM_VERSION`: mismas reglas; pruebas con el curl y el minisign falsos.
-- [ ] T4 · Documentación de la vuelta atrás y `## Spec viva` integrada, en el commit que cierra la feature.
+- [x] T1 · `axiom upgrade --to vX.Y.Z`: análisis del argumento, comprobación con la versión pedida (también inferior) y aviso de los proyectos registrados cuya `min_version` queda por encima; pruebas de `parseUpgradeArgs` (válida, inválida, con `--dry-run`, con filtro), de la selección de la release pedida y del aviso. Commit `f08aed7d7`. Pruebas: `TestParseUpgradeArgs*`, `TestRunUpgradeTo*` (`internal/app`), `TestCheckSingleToolSelfTarget*` (`internal/update`), en verde.
+- [x] T2 · `install.ps1 -Version` (y `AXIOM_VERSION`): patrón estable exacto, sin consulta a la API, misma verificación; rechazo con beta o `go install`; pruebas en PowerShell con dobles. Commit `d3f1c92e5`. Prueba: `TestInstallPs1InstallsTheRequestedVersion` (carga el script entero desde un `.ps1` temporal: no cabe en `-EncodedCommand`), en verde junto con las demás de `install.ps1`.
+- [x] T3 · `install.sh` con `AXIOM_VERSION`: mismas reglas; pruebas con el curl y el minisign falsos. Commit `c0f7902bb`. Prueba: `TestInstallScriptInstallsTheRequestedVersion`, en verde junto con las demás de `install.sh`.
+- [x] T4 · Documentación de la vuelta atrás (`docs/versionado.md`, sección «Volver a la versión anterior»; `docs/usage.md`, `docs/manual-de-inicio.md`, `docs/quickstart.md`, `docs/platforms.md`, `README.md`) y `## Spec viva` integrada, en el commit que cierra la feature.
+
+La verificación de lo descargado no cambia: `upgrade --to` entrega a la ejecución de siempre un `UpdateResult` con la versión pedida, y `Download` ya valida la identidad de la release, la firma con su comentario de confianza y el checksum para cualquier versión (`TestDownloadVerifiesSignatureBeforeArchiveAndPreservesInstalledBinary` y `TestVerifyChecksumsSignatureFailsClosed`).
 
 Ruta: T1 a T4 en línea (cambios acotados y ya mapeados por un explorador de solo lectura; sin motivo para delegar un escritor).
 
@@ -73,7 +75,7 @@ Ruta: T1 a T4 en línea (cambios acotados y ya mapeados por un explorador de sol
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Vuelta a una versión concreta con `axiom upgrade --to` (prov:UPD:1)
+### Requirement: Vuelta a una versión concreta con `axiom upgrade --to` (RF-UPD-15)
 
 `axiom upgrade --to vX.Y.Z` DEBE instalar esa release de Axiom, también cuando es anterior a la instalada, con la misma verificación que una actualización estable: firma minisign de `checksums.txt` con las claves incrustadas, comentario de confianza `repo=<owner>/<repo>;tag=vX.Y.Z` y SHA-256 del archivo. El valor DEBE ser una etiqueta estable exacta (`v` seguida de tres números sin ceros a la izquierda ni sufijos); cualquier otro valor, o `--to` sin valor o combinado con nombres de herramientas, DEBE rechazarse antes de consultar la red. Sin `--to`, `axiom upgrade` NO DEBE bajar nunca de versión. Si la versión pedida es la instalada, no se sustituye nada. Antes de sustituir el binario, `--to` DEBE avisar, sin impedirlo, de cada proyecto registrado en el hub cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre, su ruta y la mínima que exige.
 
@@ -101,7 +103,7 @@ Ruta: T1 a T4 en línea (cambios acotados y ya mapeados por un explorador de sol
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Instaladores con versión explícita (prov:DIS:1)
+### Requirement: Instaladores con versión explícita (RF-DIS-14)
 
 `install.ps1` (parámetro `-Version`, o la variable `AXIOM_VERSION`) e `install.sh` (variable `AXIOM_VERSION`) DEBEN instalar la release indicada en lugar de la última, con la misma verificación de firma minisign, comentario de confianza y checksum que la instalación de la última. El valor DEBE ser una etiqueta estable exacta (`vX.Y.Z`); cualquier otro valor DEBE rechazarse antes de descargar nada. Con versión explícita, los instaladores NO DEBEN consultar la última release en la API de GitHub. La versión explícita solo DEBE aceptarse con el binario publicado: con el canal beta o con `go install` el instalador DEBE detenerse sin instalar nada.
 
@@ -120,4 +122,20 @@ Ruta: T1 a T4 en línea (cambios acotados y ya mapeados por un explorador de sol
 - **DADO** una versión explícita y el canal beta
 - **CUANDO** se ejecuta el instalador
 - **ENTONCES** se detiene sin instalar nada
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:UPD:1
+    definitive: RF-UPD-15
+    capability: axiom-updater-resilience
+    requirement: Vuelta a una versión concreta con `axiom upgrade --to` (RF-UPD-15)
+  - provisional: prov:DIS:1
+    definitive: RF-DIS-14
+    capability: axiom-distribution-identity
+    requirement: Instaladores con versión explícita (RF-DIS-14)
 ```

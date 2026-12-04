@@ -144,6 +144,8 @@ En Linux y macOS el instalador necesita `minisign` (`brew install minisign`, `su
 
 En Windows el binario se publica sin firma Authenticode: su integridad la da `checksums.txt`, firmado con minisign, como en Linux y macOS ([`docs/release-signing.md`](docs/release-signing.md#windows-distribution-unsigned-binary)). El instalador exige `minisign.exe` (`winget install jedisct1.minisign`) y comprueba la firma y el checksum; sin minisign se detiene sin descargar nada. `axiom upgrade` verifica siempre la firma.
 
+Para volver a una versión anterior, con la misma verificación: `axiom upgrade --to vX.Y.Z` o, si Axiom no arranca, el instalador con `AXIOM_VERSION=vX.Y.Z` (`-Version` en PowerShell). Véase [Volver a la versión anterior](docs/versionado.md#volver-a-la-versión-anterior).
+
 ```bash
 axiom              # abre el panel web en una terminal interactiva
 axiom doctor       # diagnóstico de solo lectura
