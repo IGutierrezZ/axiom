@@ -79,6 +79,12 @@ jobs:
           node-version: '24'
       - name: Typecheck V2 assets against released 2.0.4
         run: bash scripts/test-opencode-v2-contracts.sh
+      # Las pruebas del JavaScript del panel comparten este job porque ya
+      # instala Node; sin dependencias npm. `!cancelled()` las ejecuta aunque
+      # falle el paso anterior, para no ocultar uno con el otro.
+      - name: Panel JavaScript tests
+        if: ${{ !cancelled() }}
+        run: node --test "internal/dashboard/jstest/*.test.mjs"
 
   go-format:
     name: Go Format
