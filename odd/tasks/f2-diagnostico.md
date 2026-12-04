@@ -122,6 +122,8 @@ Añade a `tui-ui-parity` el contrato de `axiom doctor` en la CLI (JSON, opciones
 - T3 en `5f24745e4`: `go test ./internal/dashboard -run 'TestEcosystemDoctor|TestEveryDashboardRouteIsClassified|TestNoErrorTextInServerErrorResponses|TestNoReadOnlyDashboardRoute|TestSessionRequiredOnAPI'` y las de assets en verde. La ruta queda en la lista de exentas del canario de secretos: es un zip comprimido que no lee el llavero; su anonimización la cubre `TestEcosystemDoctorBundleIsAnonymous`. El botón no se ha comprobado a ojo en un navegador.
 - T4 en `74334e301`: spec viva integrada con `axiom archive integrate --odd f2-diagnostico` (RF-UIP-06 y RF-UIP-07); `.size-baseline.txt` bajado (`doctor.go` 834, `server.go` 1310, `service.go` 1908, `types.go` 1026).
 
+- Corrección previa a la PR en `bd9712d4c`: los errores de `axiom doctor` nombran su continuación (guarda `TestEveryProductionRefusalNamesResolutionOrDeclaresByDesign`).
+
 ## Siguiente paso
 
 PR con `scripts/axiom-worktree.ps1 pr f2-diagnostico -Lane odd`.
