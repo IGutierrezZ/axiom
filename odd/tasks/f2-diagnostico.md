@@ -2,7 +2,7 @@
 
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/f2-diagnostico.md`, en la rama `inc/f2-diagnostico` (worktree `C:\repos\axiom-wt\f2-diagnostico\axiom`, creado desde `origin/main` `a13aebb15` el 2026-12-04).
 > Espejo de recuperación en Engram: topic `odd/f2-diagnostico/tasks`, proyecto `axiom`.
-> **Estado:** en curso.
+> **Estado:** T1–T4 hechas; pendiente la PR.
 
 ## Objetivo
 
@@ -44,10 +44,10 @@ Que dar soporte a un equipo no dependa de capturas de pantalla: `axiom doctor --
 
 TDD: desactivado (sin configuración de proyecto ni de sesión). Comprobaciones funcionales por tarea con `go test` acotado (`-run`) en los paquetes tocados.
 
-- [ ] **T1** `doctor --json` y código de salida: `internal/diagnostics` con el informe movido del panel; `RunDoctor(ctx, args, w)` en `internal/cli/doctor_run.go` con análisis de opciones; `app.go` le pasa `args[1:]`; pruebas (JSON válido, opción desconocida rechazada, código ≠ 0 con informe no sano); `docs/usage.md`. Ruta: inline.
-- [ ] **T2** Paquete en la CLI: `diagnostics.WriteBundle` con la anonimización y `UILogPath` compartida; `--bundle`; prueba de que el zip no contiene el HOME real ni los valores secretos. Ruta: inline.
-- [ ] **T3** Panel: `GET /api/ecosystem/doctor/bundle` con la misma función, en memoria; botón; pruebas (anonimización por el endpoint, 401 sin sesión, 403 con origen ajeno, 500 saneado); `docs/usage.md`. Ruta: inline.
-- [ ] **T4** Cierre: spec viva integrada (`axiom archive integrate --odd f2-diagnostico`) y documento al día. Ruta: inline.
+- [x] **T1** `doctor --json` y código de salida: `internal/diagnostics` con el informe movido del panel; `RunDoctor(ctx, args, w)` en `internal/cli/doctor_run.go` con análisis de opciones; `app.go` le pasa `args[1:]`; pruebas (JSON válido, opción desconocida rechazada, código ≠ 0 con informe no sano); `docs/usage.md`. Ruta: inline.
+- [x] **T2** Paquete en la CLI: `diagnostics.WriteBundle` con la anonimización y `UILogPath` compartida; `--bundle`; prueba de que el zip no contiene el HOME real ni los valores secretos. Ruta: inline.
+- [x] **T3** Panel: `GET /api/ecosystem/doctor/bundle` con la misma función, en memoria; botón; pruebas (anonimización por el endpoint, 401 sin sesión, 403 con origen ajeno, 500 saneado); `docs/usage.md`. Ruta: inline.
+- [x] **T4** Cierre: spec viva integrada (`axiom archive integrate --odd f2-diagnostico`) y documento al día. Ruta: inline.
 
 Ruta: todas inline (unidades acotadas, sin escritores en paralelo ni contexto que proteger).
 
@@ -68,7 +68,7 @@ Añade a `tui-ui-parity` el contrato de `axiom doctor` en la CLI (JSON, opciones
 ```openspec
 ## ADDED Requirements
 
-### Requirement: `axiom doctor` con Salida JSON, Opciones Cerradas y Código de Salida (prov:UIP:1)
+### Requirement: `axiom doctor` con Salida JSON, Opciones Cerradas y Código de Salida (RF-UIP-06)
 
 `axiom doctor` DEBE aceptar solo las opciones `--json`, `--bundle <fichero.zip>` y `--help`; cualquier otra opción o argumento DEBE terminar con error sin ejecutar el diagnóstico. Con `--json` DEBE imprimir por la salida estándar el mismo documento que `GET /api/ecosystem/doctor` (`timestamp`, `project`, `healthy` y `checks`, cada comprobación con `name`, `category`, `status` y `details`, y `recommendation`, `remedy_id` y `actions` cuando hay remedio). Cuando alguna comprobación falla (`healthy` es `false`), `axiom doctor` DEBE terminar con código distinto de 0, con o sin `--json`, después de imprimir el informe completo; los avisos NO DEBEN cambiar el código de salida.
 
@@ -90,7 +90,7 @@ Añade a `tui-ui-parity` el contrato de `axiom doctor` en la CLI (JSON, opciones
 - **ENTONCES** se imprime el informe con la comprobación fallida
 - **Y** la orden termina con código distinto de 0
 
-### Requirement: Paquete de Diagnóstico Anonimizado en la CLI y en el Panel (prov:UIP:2)
+### Requirement: Paquete de Diagnóstico Anonimizado en la CLI y en el Panel (RF-UIP-07)
 
 `axiom doctor --bundle <fichero.zip>` DEBE escribir, con permisos solo para su dueño, un zip con el informe del doctor (`doctor.json`), la versión de Axiom, el sistema y la arquitectura (`environment.json`), el `axiom.yaml` del proyecto si existe y las últimas líneas de `ui.log` si existe. El panel DEBE ofrecer el mismo paquete con un botón en Ecosistema → Diagnóstico, servido por `GET /api/ecosystem/doctor/bundle`, que DEBE generarlo en memoria sin escribir en disco, con la misma función que la CLI, y DEBE tener las mismas protecciones que el resto de la API (Host y Origin locales y credencial). En el paquete, las rutas bajo el HOME del usuario DEBEN aparecer con `~` en lugar del HOME, y NO DEBEN aparecer los valores de las claves de `axiom.yaml` que guardan secretos o tokens ni los tokens que aparezcan en `ui.log`, que se sustituyen por `[redactado]`. Un `axiom.yaml` que no se puede analizar NO DEBE incluirse. Un fallo al generarlo en el panel DEBE responder `500` como error interno del panel (RF-WEB-57).
 
@@ -117,7 +117,27 @@ Añade a `tui-ui-parity` el contrato de `axiom doctor` en la CLI (JSON, opciones
 ## Progreso y evidencias
 
 - 2026-12-04: worktree creado; exploración y revalidación hechas; documento creado.
+- T1 en `50c955709` (`feat(cli)!`): `go test ./internal/diagnostics`, `./internal/app -run TestSkipsSelfUpdate`, `./internal/cli -run 'Doctor|Footprint'` y `./internal/dashboard -run 'Doctor|Ecosystem'` en verde. Desviación: `doctor --json` y `--bundle` se saltan la autoactualización (`skipsSelfUpdate`, antes `isExplicitUpdateFlow`), que puede preguntar por la salida estándar y romper el JSON.
+- T2 en `e99914d40`: `go test ./internal/diagnostics` y `./internal/cli -run TestRunDoctor` en verde (paquete completo, HOME y secretos ausentes, `--bundle` sin ruta rechazado).
+- T3 en `73a8f8197`: `go test ./internal/dashboard -run 'TestEcosystemDoctor|TestEveryDashboardRouteIsClassified|TestNoErrorTextInServerErrorResponses|TestNoReadOnlyDashboardRoute|TestSessionRequiredOnAPI'` y las de assets en verde. La ruta queda en la lista de exentas del canario de secretos: es un zip comprimido que no lee el llavero; su anonimización la cubre `TestEcosystemDoctorBundleIsAnonymous`. El botón no se ha comprobado a ojo en un navegador.
+- T4: spec viva integrada con `axiom archive integrate --odd f2-diagnostico`; `.size-baseline.txt` bajado (`doctor.go` 834, `server.go` 1310, `service.go` 1908, `types.go` 1026).
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr f2-diagnostico -Lane odd`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:UIP:1
+    definitive: RF-UIP-06
+    capability: tui-ui-parity
+    requirement: '`axiom doctor` con Salida JSON, Opciones Cerradas y Código de Salida (RF-UIP-06)'
+  - provisional: prov:UIP:2
+    definitive: RF-UIP-07
+    capability: tui-ui-parity
+    requirement: Paquete de Diagnóstico Anonimizado en la CLI y en el Panel (RF-UIP-07)
+```

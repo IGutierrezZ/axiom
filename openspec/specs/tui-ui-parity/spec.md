@@ -91,6 +91,51 @@ La pantalla Ecosistema del dashboard DEBE mostrar una franja fija con la salud d
 - **CUANDO** se abre la pestaña Modelos
 - **ENTONCES** sus fases aparecen bajo Planificación, Implementación, Revisión y Otros, en el orden de siempre dentro de cada grupo
 
+### Requirement: `axiom doctor` con Salida JSON, Opciones Cerradas y Código de Salida (RF-UIP-06)
+
+`axiom doctor` DEBE aceptar solo las opciones `--json`, `--bundle <fichero.zip>` y `--help`; cualquier otra opción o argumento DEBE terminar con error sin ejecutar el diagnóstico. Con `--json` DEBE imprimir por la salida estándar el mismo documento que `GET /api/ecosystem/doctor` (`timestamp`, `project`, `healthy` y `checks`, cada comprobación con `name`, `category`, `status` y `details`, y `recommendation`, `remedy_id` y `actions` cuando hay remedio). Cuando alguna comprobación falla (`healthy` es `false`), `axiom doctor` DEBE terminar con código distinto de 0, con o sin `--json`, después de imprimir el informe completo; los avisos NO DEBEN cambiar el código de salida.
+
+#### Scenario: El informe JSON es válido
+
+- **DADO** un proyecto cualquiera
+- **CUANDO** se ejecuta `axiom doctor --json`
+- **ENTONCES** la salida estándar es un único documento JSON con `healthy` y `checks`
+
+#### Scenario: Una opción desconocida se rechaza
+
+- **CUANDO** se ejecuta `axiom doctor --verbose`
+- **ENTONCES** la orden termina con error y no imprime ningún informe
+
+#### Scenario: Un informe no sano termina con error
+
+- **DADO** un proyecto con `.axiom/state.json` corrupto
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** se imprime el informe con la comprobación fallida
+- **Y** la orden termina con código distinto de 0
+
+### Requirement: Paquete de Diagnóstico Anonimizado en la CLI y en el Panel (RF-UIP-07)
+
+`axiom doctor --bundle <fichero.zip>` DEBE escribir, con permisos solo para su dueño, un zip con el informe del doctor (`doctor.json`), la versión de Axiom, el sistema y la arquitectura (`environment.json`), el `axiom.yaml` del proyecto si existe y las últimas líneas de `ui.log` si existe. El panel DEBE ofrecer el mismo paquete con un botón en Ecosistema → Diagnóstico, servido por `GET /api/ecosystem/doctor/bundle`, que DEBE generarlo en memoria sin escribir en disco, con la misma función que la CLI, y DEBE tener las mismas protecciones que el resto de la API (Host y Origin locales y credencial). En el paquete, las rutas bajo el HOME del usuario DEBEN aparecer con `~` en lugar del HOME, y NO DEBEN aparecer los valores de las claves de `axiom.yaml` que guardan secretos o tokens ni los tokens que aparezcan en `ui.log`, que se sustituyen por `[redactado]`. Un `axiom.yaml` que no se puede analizar NO DEBE incluirse. Un fallo al generarlo en el panel DEBE responder `500` como error interno del panel (RF-WEB-57).
+
+#### Scenario: El paquete de la CLI no lleva el HOME ni los secretos
+
+- **DADO** un `axiom.yaml` con un valor bajo una clave de token y un `ui.log` con la ruta del HOME y un `Bearer`
+- **CUANDO** se ejecuta `axiom doctor --bundle diag.zip`
+- **ENTONCES** `diag.zip` contiene `doctor.json`, `environment.json`, `axiom.yaml` y `ui.log`
+- **Y** ningún fichero del zip contiene la ruta real del HOME ni el valor del token
+
+#### Scenario: El panel sirve el mismo paquete sin escribir en disco
+
+- **DADO** el panel con una sesión válida
+- **CUANDO** se pide `GET /api/ecosystem/doctor/bundle`
+- **ENTONCES** la respuesta es `200` con `Content-Type: application/zip` y un adjunto
+- **Y** el zip no contiene la ruta real del HOME ni el valor del token
+
+#### Scenario: Sin credencial o desde otro origen se rechaza
+
+- **CUANDO** se pide `GET /api/ecosystem/doctor/bundle` sin sesión, o con un `Origin` que no es el del panel
+- **ENTONCES** la respuesta es `401` o `403` y no lleva ningún paquete
+
 ## 2. Capacidad: `tui-hub-and-sdd-governance`
 
 Permite a los desarrolladores operar la gobernanza Spec-Driven Development y la gestión multi-proyecto directamente desde la interfaz interactiva de terminal Bubbletea.
