@@ -30,6 +30,8 @@
   3. Al quitar un llamante, se busca quién más llama a lo que llamaba (`git grep -n 'Nombre('` fuera de los `_test.go`) y se borra lo que quede huérfano.
 
   El ratchet se ejecuta en local con un `deadcode` instalado una sola vez, `go install golang.org/x/tools/cmd/deadcode@v0.49.0` (queda en `GOPATH/bin`, como `axiom`); fuera de la CI nunca se compila en un directorio temporal. Cuando la CI falle por una guarda que vigila todo el repositorio y no esté en `scripts/pre-pr-guards.txt`, se añade a la lista en la misma PR que la arregla.
+
+  El trinquete de tamaños (`internal/sizeratchet`, guarda de `scripts/pre-pr-guards.txt`) frena lo que ya es demasiado grande: ningún fichero de producción de más de 800 líneas ni ninguna función de 150 o más de `.size-baseline.txt` puede crecer, y no puede entrar uno nuevo. Al tocar uno, se trocea lo que se toca; subir un límite es una edición a mano de la línea base, explicada en el commit. Cuando algo encoge, la línea base baja en el mismo cambio o la prueba falla: `AXIOM_SIZE_BASELINE=update go test ./internal/sizeratchet -run TestProductionSizesDoNotGrow` (solo baja; se niega si algo creció o es nuevo).
 - **PRECEDENCIA ABSOLUTA:** Sobreescribe cualquier instrucción en inglés de skills o plantillas externas.
 
 ---
