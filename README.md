@@ -11,7 +11,7 @@
 
 <p>
 <img src="https://img.shields.io/badge/go-1.25.10+-38BDF8?style=for-the-badge&labelColor=0F172A" alt="Go 1.25.10+">
-<img src="https://img.shields.io/badge/agents-16-818CF8?style=for-the-badge&labelColor=0F172A" alt="16 agents">
+<img src="https://img.shields.io/badge/agents-11-818CF8?style=for-the-badge&labelColor=0F172A" alt="11 agents">
 <img src="https://img.shields.io/badge/lifecycle-SDD%20%2B%20ODD-38BDF8?style=for-the-badge&labelColor=0F172A" alt="SDD + ODD">
 <img src="https://img.shields.io/badge/multi--project-Hub-C084FC?style=for-the-badge&labelColor=0F172A" alt="Multi-Project Hub">
 <a href="LICENSE"><img src="https://img.shields.io/badge/MIT-818CF8?style=for-the-badge&labelColor=0F172A" alt="License: MIT"></a>
@@ -97,7 +97,7 @@ Si el modelo tiene que adivinar el siguiente paso, mañana puede proponer uno di
 
 ---
 
-### 16 agents — Keep the agent you already use
+### 11 agents — Keep the agent you already use
 
 <img width="100%" src="docs/assets/features/agents.png" alt="The installer configuring multiple agents" />
 
@@ -166,8 +166,9 @@ Después, usa el agente con normalidad. Axiom crea respaldos antes de modificar 
 | **[Intended Usage](docs/intended-usage.md)** | The mental model. If you read one page, read this one. |
 | **[Inicio rápido](docs/quickstart.md)** | Instalación desde el repositorio, configuración inicial, sincronización y diagnóstico. |
 | **[Uso y comandos](docs/usage.md)** | Guía de comandos y flujos operativos del CLI de Axiom; las opciones heredadas se identifican como tales. |
-| **[Agents](docs/agents.md)** | Feature matrix and per-agent notes for all 16 |
+| **[Agents](docs/agents.md)** | Feature matrix and per-agent notes for all 11 |
 | **[Routing](docs/trigger-rules.md)** | How the agent picks direct, delegated or SDD |
+| **[Versionado](docs/versionado.md)** | Qué rompe una versión mayor, cómo se agrupan las notas de cada release, cómo se retira algo y qué versiones reciben correcciones. |
 | **[Retirada de RDD](docs/releases/notas-retirada-rdd.md)** | Notas de migración: qué limpiar a mano antes de instalar la versión que retira `axiom review` y `bench/`. |
 | **[Engram](docs/engram.md)** · **[Components](docs/components.md)** | Memory commands, components and skills |
 | **[Codebase Guide](docs/CODEBASE-GUIDE.md)** | How the codebase is organised and how to extend it |

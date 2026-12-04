@@ -1,5 +1,7 @@
 # Notas de migración: retirada de GGA y de las lápidas de telemetría
 
+Versión de la retirada: **v3.9.0**, sin lápidas: lo que esa versión retira desaparece entero y la limpieza de lo que dejaron las anteriores es manual. Política de versionado y retirada: [versionado.md](../versionado.md#retirada).
+
 Esta versión retira GGA (Gentleman Guardian Angel, el revisor IA previo al commit heredado de gentle-ai) y las últimas lápidas de la telemetría, que ya no enviaba nada desde su retirada.
 
 > **Esta versión no limpia lo que instalaron versiones anteriores.** `axiom install`, `axiom sync`, `axiom uninstall`, `axiom doctor` y `axiom upgrade` ya no conocen GGA ni la telemetría. Si tienes restos, haz la limpieza de abajo **antes** de instalarla (o, con la versión anterior, ejecuta `axiom uninstall --components gga` antes de actualizar).

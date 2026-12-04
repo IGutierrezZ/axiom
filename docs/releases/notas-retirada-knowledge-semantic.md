@@ -1,5 +1,7 @@
 # Notas de migración: retirada de `axiom knowledge` y `axiom semantic`
 
+Versión de la retirada: **v3.10.0**, sin lápidas: lo que esa versión retira desaparece entero y la limpieza de lo que dejaron las anteriores es manual. Política de versionado y retirada: [versionado.md](../versionado.md#retirada).
+
 Esta versión retira el análisis semántico propio de Axiom. Los agentes consultan el código con CodeGraph directamente, por su MCP y por su CLI (`codegraph explore "<consulta>"`), como ya hacían. Desaparecen:
 
 - `axiom knowledge sweep`, `axiom knowledge crawl` y `axiom knowledge query`;

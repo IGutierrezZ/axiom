@@ -1,5 +1,7 @@
 # Notas de migración: retirada de seis agentes
 
+Versión de la retirada: **v3.9.0**, sin lápidas: lo que esa versión retira desaparece entero y la limpieza de lo que dejaron las anteriores es manual. Política de versionado y retirada: [versionado.md](../versionado.md#retirada).
+
 Esta versión retira seis agentes: Kiro IDE (`kiro-ide`), Windsurf (`windsurf`), Kimi Code (`kimi`), Hermes (`hermes`), OpenClaw (`openclaw`) y Kilo Code (`kilocode`). Se quedan Claude Code, VS Code Copilot, OpenCode, GitHub Copilot CLI, Gemini CLI, Codex, Cursor, Antigravity, Pi, Trae IDE y Qwen Code (este sigue sin poder elegirse al instalar).
 
 > **Esta versión no limpia lo que instalaron versiones anteriores para esos agentes.** `axiom install`, `axiom sync`, `axiom uninstall` y `axiom doctor` ya no conocen sus rutas. Si usabas alguno, haz la limpieza de abajo **antes** de instalarla (o con la versión anterior, ejecuta `axiom uninstall` de esos agentes antes de actualizar).

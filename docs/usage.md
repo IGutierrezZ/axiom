@@ -681,7 +681,7 @@ axiom install --agent gemini-cli
 
 ### Install and update troubleshooting
 
-La ruta vigente de instalación de Axiom (un comando por plataforma; en Windows, el `zip` publicado) figura en el [Inicio rápido](quickstart.md). Los comandos `brew install`/`brew upgrade` de Gentle AI no instalan Axiom. Si falla una configuración o sincronización, ejecuta `axiom doctor` y revisa el informe de verificación antes de volver a intentarlo.
+La ruta vigente de instalación de Axiom (un comando por plataforma; en Windows, el `zip` publicado) figura en el [Inicio rápido](quickstart.md). Si falla una configuración o sincronización, ejecuta `axiom doctor` y revisa el informe de verificación antes de volver a intentarlo.
 
 
 ---

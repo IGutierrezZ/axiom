@@ -1,15 +1,15 @@
 # Axiom — Reglas Maestras del Proyecto y Guía de Agentes
 
-> **Proyecto:** Axiom (Fork y versión paralela de Gentle-AI)  
+> **Proyecto:** Axiom  
 > **Metodología:** Flujo Dual ODD (Cotidiano) & Spec-Driven Development (SDD) con Axiom  
-> **Memoria Persistente:** Engram MCP (`--project=axiom`)  
-> **Repositorio Upstream (v3 de referencia):** `c:/repos/gentle-ai` (Gentle-AI v3.0.2+)
+> **Memoria Persistente:** Engram MCP (`--project=axiom`)
 
 ---
 
 ## REGLA SUPREMA: IDIOMA OBLIGATORIO — ESPAÑOL (CASTELLANO)
 
 - **TODO EN ESPAÑOL:** Toda la comunicación, explicaciones y artefactos de ODD (`odd/tasks/*.md`) y SDD (`proposal.md`, `spec.md`, `design.md`, `tasks.md`, `verify-report.md`, `archive-report.md`) deben generarse estrictamente en **español (castellano)**.
+- **MENSAJES DEL PRODUCTO EN ESPAÑOL:** todo mensaje nuevo o que se toque de Axiom (salida y ayuda de la CLI, errores de `fmt.Errorf` y `errors.New`, avisos, textos del panel `axiom ui`) se escribe en español. Siguen siendo tokens en inglés, sin traducir: los códigos estables (`task_not_bound`, `wrong_branch`), las claves JSON y YAML, los nombres de comandos, subcomandos y flags, y los valores de opción (`continuous`, `checkpointed`). No hay migración masiva: un mensaje antiguo en inglés se traduce cuando se toca por otro motivo, y una prueba que lo compara se actualiza en el mismo commit.
 - **FLUJO DUAL:** Usa ODD (`odd/tasks/<feature>.md`, gestionado con `axiom odd create`, `axiom odd status` y `axiom odd promote`) para tareas cotidianas y ágiles; reserva SDD para cuando se solicite explícitamente *"usa SDD"* o lo fije el carril del proyecto (`workflow.lane` de `axiom.yaml`; este repositorio declara `ask`, que conserva la pregunta). ODD no tiene paradas propias: las paradas con tres salidas son de las compuertas SDD.
 - **DETERMINACIÓN TEMPRANA DE CARRIL Y COMPUERTAS DE BLOQUE (INC-21):** al entrar en SDD, sella la modalidad de avance, la política de relevos y el roster de roles con `axiom sdd kickoff seal` antes de crear `proposal.md`; sin subdivisión de roles se asigna obligatoriamente `fullstack`. En modalidad con paradas, decide cada compuerta de bloque (`spec`, `design`, `tasks`, `apply` por rol) con `axiom sdd gate record --gate <clave> --decision approved|rejected --reason "<motivo>"` antes de avanzar. `archive` exige además evidencia de integración o despliegue registrada en la compuerta `integration` (`axiom sdd gate record --gate integration ...`).
 - **POLÍTICA GIT DIFERENCIAL, WORKTREES Y CICLO DE PRs (ODD-5):**
