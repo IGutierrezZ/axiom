@@ -42,6 +42,8 @@ var withdrawnCubre = map[string]string{}
 var withdrawnRequirements = map[string]string{
 	"RF-ASK-06": "retirado por skills-solo-autoskills: se elimina la minería heurística de skills",
 	"RF-ASK-07": "retirado por skills-solo-autoskills: se elimina la minería heurística de skills",
+	"RF-LDO-02": "retirado por f2-spec-viva: Axiom deja de generar openspec/INDEX.md",
+	"RF-LDO-06": "retirado por f2-spec-viva: se retira axiom archive sync, que solo regeneraba openspec/INDEX.md",
 }
 
 // fenceMarker devuelve el delimitador de una línea de valla de código, o "".

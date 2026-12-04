@@ -362,8 +362,8 @@ El status v2 DEBE reportar `actionContext.workspaceRoot` igual al `workspaceRoot
 
 ### Requirement: Los Consumidores de Catálogo Comparten la Convención de Raíz (RF-PLH-10)
 
-El servicio de documentación viva (livingdoc, incluido el sintetizador de arranque en frío) y el dashboard web DEBEN obtener la raíz de especificaciones y el planning home del primitivo de RF-PLH-01 y NO DEBEN mantener una convención propia. Las especificaciones vivas, los cambios y el índice residen en `<planning home>/specs`, `<planning home>/changes` y `<planning home>/INDEX.md`. Cuando en un proyecto `monorepo-embedded` con `specs_repository` distinto de `""`, `.` y `openspec` existe `<raíz>/<specs_repository>/specs` y difiere de `<planning home>/specs`, los consumidores de catálogo DEBEN leer solo `<planning home>/specs` y emitir un aviso que nombre ambas rutas.
-(Previously: los consumidores de catálogo incluían `knowledge` (raíz de especificaciones por defecto de `axiom knowledge sweep`), que C-08-l retira, y antes la TUI.)
+El servicio de documentación viva (livingdoc, incluido el sintetizador de arranque en frío) y el dashboard web DEBEN obtener la raíz de especificaciones y el planning home del primitivo de RF-PLH-01 y NO DEBEN mantener una convención propia. Las especificaciones vivas y los cambios residen en `<planning home>/specs` y `<planning home>/changes`. Cuando en un proyecto `monorepo-embedded` con `specs_repository` distinto de `""`, `.` y `openspec` existe `<raíz>/<specs_repository>/specs` y difiere de `<planning home>/specs`, los consumidores de catálogo DEBEN leer solo `<planning home>/specs` y emitir un aviso que nombre ambas rutas.
+(Previously: el índice `<planning home>/INDEX.md` residía también en el planning home; Axiom deja de generar ese índice)
 
 #### Scenario: Catálogo del workspace canónico
 - **DADO** el workspace canónico con `<maestra>/repo-specs/openspec/specs/workspace-topology/spec.md`

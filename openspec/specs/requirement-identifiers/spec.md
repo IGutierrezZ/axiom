@@ -1022,3 +1022,25 @@ Una prueba automatizada DEBE recorrer el repositorio y fallar ante cualquier `RE
 - **DADO** una aparición de `REQ-n.m` en un fixture de pruebas del patrón por defecto, declarada en la lista con su categoría y su motivo
 - **CUANDO** se ejecuta la prueba de residuos
 - **ENTONCES** la aparición no produce fallo
+### Requirement: Comprobación de Identificadores Únicos en Toda la Spec Viva (`axiom archive check-ids`) (RF-RID-17)
+
+La CLI DEBE exponer `axiom archive check-ids [--path <dir>] [--json]` (con `--cwd` como alias de `--path`), que resuelve el planning home, recorre todas las especificaciones de `<planning home>/specs/` con el patrón de identificadores declarado por el proyecto (RF-RID-03) y comprueba que ningún identificador de requisito aparece en más de un requisito, ni dentro de una misma especificación ni entre especificaciones distintas. Reutiliza la detección de duplicados de RF-RID-13, pero sin integración en curso: informa de todos los duplicados de la spec viva y falla ante cualquiera. Con algún duplicado DEBE finalizar con código distinto de cero y con un mensaje que nombre cada identificador repetido, cuántas veces aparece, los ficheros donde aparece y la continuación (renumerar y volver a ejecutar `axiom archive check-ids`); sin duplicados DEBE finalizar con `0` y decirlo. Con `--json` DEBE emitir el informe `axiom.spec-ids/v1` con el planning home, el indicador `ok` y la lista de duplicados con su identificador y sus ficheros, también cuando falla. La orden es de solo lectura: NO DEBE escribir ningún fichero.
+
+#### Scenario: Dos especificaciones con el mismo identificador
+- **DADO** una spec viva con `REQ-1.2` en `openspec/specs/facturacion/spec.md` y en `openspec/specs/pagos/spec.md`
+- **CUANDO** se ejecuta `axiom archive check-ids`
+- **ENTONCES** finaliza con código distinto de cero
+- **Y** el mensaje nombra `REQ-1.2` y los dos ficheros
+- **Y** con `--json` el informe lleva `ok` falso y el duplicado con sus dos ficheros
+
+#### Scenario: Un identificador repetido dentro de una misma especificación
+- **DADO** una spec viva con dos requisitos `REQ-1.1` en `openspec/specs/facturacion/spec.md`
+- **CUANDO** se ejecuta `axiom archive check-ids`
+- **ENTONCES** finaliza con código distinto de cero y nombra `REQ-1.1` y el fichero
+
+#### Scenario: Especificaciones sanas
+- **DADO** una spec viva sin identificadores repetidos
+- **CUANDO** se ejecuta `axiom archive check-ids`
+- **ENTONCES** finaliza con código `0` e informa de que no hay identificadores duplicados
+- **Y** ningún fichero cambia
+

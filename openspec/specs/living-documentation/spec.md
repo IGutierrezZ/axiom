@@ -46,33 +46,15 @@ Cuando en un proyecto `monorepo-embedded` con `specs_repository` distinto de `""
 
 ---
 
-### Requirement: Generación Determinista de `openspec/INDEX.md` (RF-LDO-02)
-
-El motor DEBE ser capaz de compilar y escribir un documento canónico `INDEX.md` en el planning home (`<planning home>/INDEX.md`, es decir, `openspec/INDEX.md`) que resuma el estado consolidado de la arquitectura y contratos vivos del sistema. El índice DEBE incluir:
-1. Encabezado maestro y fecha/hora de la última sincronización.
-2. Tabla resumen de especificaciones vivas con: Dominio, Título, Requerimientos, Escenarios y Enlace relativo al archivo `spec.md`.
-3. Desglose por dominios con el listado de requerimientos canónicos y sus escenarios.
-
-(Previously: con una baseline del proyecto declarada, el motor no creaba ni actualizaba `INDEX.md`; la baseline ajena se retira)
-
-#### Scenario: Generación y persistencia de `openspec/INDEX.md`
-- **DADO** un catálogo de especificaciones vivas indexado
-- **CUANDO** el servicio ejecuta el método de sincronización de índice
-- **ENTONCES** escribe el archivo `INDEX.md` en el planning home (`openspec/INDEX.md`) en el sistema de archivos
-- **Y** todos los enlaces a las especificaciones son relativos y navegables
-
----
-
 ### Requirement: Detección de Inconsistencias o Requerimientos Huérfanos (RF-LDO-03)
 
 Al indexar, el motor DEBE advertir si alguna especificación carece de título, contiene requerimientos sin escenarios BDD asociados o tiene identificadores de requerimiento duplicados.
+(Previously: la advertencia se añadía al informe de sincronización del índice (`SyncReport`), que se retira con `openspec/INDEX.md`; ahora viaja en los avisos del catálogo)
 
 #### Scenario: Advertencia ante requerimiento sin escenarios
 - **DADO** un archivo `spec.md` con un encabezado `### Requirement: ...` que no contiene ningún `#### Scenario:`
 - **CUANDO** se ejecuta la indexación
-- **ENTONCES** el catálogo registra el requerimiento pero añade una advertencia en `SyncReport`
-
----
+- **ENTONCES** el catálogo registra el requerimiento pero añade una advertencia en sus avisos (`warnings`)
 
 ## 2. Capacidad: `livingdoc-organic-coldstart`
 
@@ -107,28 +89,6 @@ El sintetizador de adopción orgánica NO DEBE sobreescribir una especificación
 
 La CLI de Axiom en `cmd/axiom/main.go` expone el grupo de comandos `axiom archive`.
 
-### Requirement: Comando `axiom archive sync` (RF-LDO-06)
-
-El comando `axiom archive sync [--path <dir>]` (donde `--path` es el directorio de partida de la resolución del planning home) DEBE:
-1. Re-escanear todas las especificaciones vivas en `<planning home>/specs/` (`openspec/specs/`).
-2. Generar y sobrescribir de forma determinista el archivo `<planning home>/INDEX.md` (`openspec/INDEX.md`).
-3. Imprimir por consola el resumen con el total de especificaciones, requerimientos y escenarios sincronizados.
-
-(Previously: con una baseline del proyecto declarada, el comando rechazaba la operación; la baseline ajena se retira)
-
-#### Scenario: Sincronización exitosa desde CLI
-- **DADO** un workspace de Axiom con especificaciones vivas
-- **CUANDO** el usuario ejecuta `axiom archive sync`
-- **ENTONCES** se actualiza `openspec/INDEX.md`
-- **Y** la salida por consola muestra el informe de sincronización con código de salida 0
-
-#### Scenario: Sincronización desde el workspace canónico
-- **DADO** el workspace canónico con especificaciones vivas en `<maestra>/repo-specs/openspec/specs/`
-- **CUANDO** el usuario ejecuta `axiom archive sync --path <maestra>`
-- **ENTONCES** se actualiza `<maestra>/repo-specs/openspec/INDEX.md`
-
----
-
 ### Requirement: Comando `axiom archive list` (RF-LDO-07)
 
 El comando `axiom archive list [--path <dir>]` DEBE presentar una tabla formateada con las especificaciones vivas activas, sus títulos, cantidad de requerimientos y escenarios BDD.
@@ -153,16 +113,14 @@ El comando `axiom archive show <dominio> [--path <dir>]` DEBE mostrar en consola
 
 ### Requirement: Comando `axiom archive coldstart` (RF-LDO-09)
 
-El comando `axiom archive coldstart --change <nombre> [--domain <dominio>] [--path <dir>]` DEBE promover un cambio verificado a especificación viva cuando no existía previamente, en el planning home resuelto.
-(Previously: con una baseline del proyecto declarada, el comando rechazaba la operación; la baseline ajena se retira)
+El comando `axiom archive coldstart --change <nombre> [--domain <dominio>] [--path <dir>]` DEBE promover un cambio verificado a especificación viva cuando no existía previamente, en el planning home resuelto. NO DEBE crear ni modificar `openspec/INDEX.md`.
+(Previously: tras consolidar la especificación viva, el comando sincronizaba `openspec/INDEX.md`; Axiom deja de generar ese índice)
 
 #### Scenario: Ejecución de coldstart para un cambio nuevo
 - **DADO** un cambio completado con sus artefactos `spec.md` y `verify-report.md`
 - **CUANDO** el usuario ejecuta `axiom archive coldstart --change 2026-09-14-inc-01-axiom-identity-workspace-topology`
 - **ENTONCES** se consolida la especificación viva en `openspec/specs/`
-- **Y** se ejecuta automáticamente la sincronización de `openspec/INDEX.md`
-
----
+- **Y** no se crea `openspec/INDEX.md`
 
 ## 4. Capacidad: `axiom-dashboard-living-specs`
 
@@ -173,9 +131,10 @@ El Dashboard Web local (`internal/dashboard/`) expone la documentación viva a t
 El servidor web DEBE exponer las siguientes rutas REST:
 - `GET /api/archive/specs`: Retorna el catálogo completo `LivingCatalog` serializado en JSON.
 - `GET /api/archive/specs/{domain}`: Retorna el contenido estructurado y texto Markdown de la spec viva del dominio solicitado.
-- `POST /api/archive/sync`: Ejecuta la re-indexación y sincronización de `openspec/INDEX.md` desde la Web UI.
 
-(Previously: con una baseline del proyecto declarada, `GET /api/archive/specs` respondía vacío con un indicador de baseline externa, `GET /api/archive/specs/{domain}` de un dominio declarado respondía 4xx y `POST /api/archive/sync` respondía 4xx; la baseline ajena se retira)
+El servidor NO DEBE exponer ninguna ruta que genere o sincronice `openspec/INDEX.md`.
+
+(Previously: el servidor exponía también `POST /api/archive/sync`, que re-indexaba y sincronizaba `openspec/INDEX.md`; Axiom deja de generar ese índice)
 
 #### Scenario: Petición HTTP a `/api/archive/specs`
 - **DADO** el servidor del Dashboard Web en ejecución
@@ -183,19 +142,23 @@ El servidor web DEBE exponer las siguientes rutas REST:
 - **ENTONCES** responde con código HTTP 200 y cabecera `Content-Type: application/json`
 - **Y** el cuerpo contiene la lista de especificaciones vivas con sus requerimientos
 
----
+#### Scenario: La ruta de sincronización ya no existe
+- **DADO** el servidor del Dashboard Web en ejecución
+- **CUANDO** se efectúa una petición `POST` a `/api/archive/sync`
+- **ENTONCES** no responde con código HTTP 200
+- **Y** no se crea `openspec/INDEX.md`
 
 ### Requirement: Interfaz Web SPA con Explorador de Documentación Viva (RF-LDO-11)
 
 La interfaz SPA embebida (`assets/index.html`, `app.js`, `style.css`) DEBE incluir una nueva pestaña de navegación **"Especificaciones Vivas"** que permita:
 1. Visualizar tarjetas de resumen con el total de especificaciones vivas, requerimientos y escenarios BDD consolidados en el sistema.
-2. Disponer de un botón de acción rápida para re-sincronizar el catálogo (`↻ Sincronizar Catálogo`).
-3. Navegar interactivamente por los dominios de especificación y leer su contenido formateado con visor de requerimientos y escenarios.
+2. Navegar interactivamente por los dominios de especificación y leer su contenido formateado con visor de requerimientos y escenarios.
 
-(Previously: con una baseline del proyecto declarada, la pestaña mostraba un aviso de baseline externa y el botón de sincronización mostraba el rechazo; la baseline ajena se retira)
+(Previously: la pestaña ofrecía además un botón de acción rápida para re-sincronizar el catálogo (`↻ Sincronizar Catálogo`), que regeneraba `openspec/INDEX.md`; Axiom deja de generar ese índice)
 
 #### Scenario: Exploración de especificaciones vivas en el navegador
 - **DADO** el usuario con el Dashboard abierto en la pestaña "Especificaciones Vivas"
 - **CUANDO** selecciona una especificación de la lista
 - **ENTONCES** se carga el detalle del dominio con su propósito, requerimientos y escenarios BDD
-- **Y** se provee un botón para sincronizar el índice en un solo clic
+- **Y** la pestaña no ofrece ningún botón para sincronizar un índice
+
