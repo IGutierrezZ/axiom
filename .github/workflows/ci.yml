@@ -470,6 +470,17 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # `windows-runtime` solo corre en una PR cuando el diff toca ficheros de
+      # plataforma o los workflows. Compilar y analizar aquí los ficheros de
+      # Windows, sin runner de Windows, hace fallar en cada PR un cambio común
+      # que rompe la compilación o `go vet` en Windows. No ejecuta nada: el
+      # comportamiento lo siguen cubriendo `windows-runtime` y la suite semanal.
+      - name: Vet the Windows build
+        env:
+          GOOS: windows
+          GOARCH: amd64
+        run: go vet ./...
+
       - name: Smoke the canonical binary surface
         run: |
           go build -trimpath -o "$RUNNER_TEMP/axiom-canonical-smoke" ./cmd/axiom
