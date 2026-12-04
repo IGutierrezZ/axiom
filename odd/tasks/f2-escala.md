@@ -16,7 +16,7 @@
 - `incrementos.js`: `ARCHIVED_PAGE` en `:20`; filtros por fase en `:22-32` y por rol en `:94-101`. Los buscadores de otras pantallas están en `index.html:266` (`specs-filter`) y `:314` (`skills-filter`).
 - 0 funciones `Benchmark` en `internal/`.
 - Cifras del repositorio: 75 cambios SDD archivados, pero el listado devuelve además las 141 features ODD del checkout principal como archivadas (unos 216 elementos), 50 dominios y 663 requisitos en la spec viva.
-- **Desvío:** el resumen del listado (`IncrementSummaryDTO`) no lleva `external_ref`. Para buscar por él hay que exponerlo, y eso toca producción de `internal/dashboard` (un campo en `types.go` y su lectura), aunque la consigna pedía evitarlo: es imprescindible para el criterio aprobado. El cambio es mínimo y aislado en un fichero nuevo para no chocar con `f2-dependencias`.
+- **Desvío:** el resumen del listado (`IncrementSummaryDTO`) no lleva `external_ref`. Para buscar por él hay que exponerlo, y eso toca producción de `internal/dashboard` (un campo en el resumen y su lectura), aunque la consigna pedía evitarlo: es imprescindible para el criterio aprobado. El cambio es mínimo y aislado en ficheros nuevos para no chocar con `f2-dependencias`. Tras el rebase sobre el trinquete de tamaño (#431), `IncrementSummaryDTO` pasa de `types.go` a `increment_summary.go` y la lectura se aplica en el cierre del listado, para no hacer crecer `types.go`, `service.go` ni `inspectIncrement`; `.size-baseline.txt` baja con `types.go`.
 - «`Registry`» del diseño es el registro local de ramas (`internal/branch/registry`, `Store.List`), que el listado lee en cada petición para agregar los cambios de los worktrees.
 
 ## Decisiones
@@ -30,7 +30,7 @@
 
 ## Alcance autorizado
 
-- T1: `internal/dashboard/assets/js/core/increment.js`, `internal/dashboard/assets/js/screens/incrementos.js`, `internal/dashboard/assets/index.html`, `internal/dashboard/types.go` (un campo), lectura de `external_ref` en `internal/dashboard` (fichero nuevo y dos llamadas), `internal/dashboard/jstest/increment.test.mjs` y pruebas Go del campo.
+- T1: `internal/dashboard/assets/js/core/increment.js`, `internal/dashboard/assets/js/screens/incrementos.js`, `internal/dashboard/assets/index.html`, `internal/dashboard/types.go` e `increment_summary.go` (el resumen, movido, con un campo nuevo), lectura de `external_ref` en `internal/dashboard` (fichero nuevo y dos llamadas), `.size-baseline.txt`, `internal/dashboard/jstest/increment.test.mjs` y pruebas Go del campo.
 - T2: `internal/branch/registry`, `internal/dashboard` y `internal/livingdoc`, solo ficheros `_bench_test.go`.
 - T3: `## Spec viva` integrada con `axiom archive integrate --odd f2-escala`.
 - Fuera de alcance: paginación o `q` en el servidor (salvo que la medición supere el umbral), job de CI para benchmarks.
@@ -45,9 +45,9 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [x] T1 · Búsqueda por texto en Incrementos: `external_ref` en el resumen, `matchesQuery` en `core/` con sus pruebas `node --test`, campo de búsqueda en la pantalla. Commit `62bbe770b`. Pruebas: `node --test` (100 en verde), `go test ./internal/dashboard/ -run 'Asset|…|ParseODD|ExternalRef'` en verde. Sin revisión visual en un navegador (el panel necesita su servidor).
-- [x] T2 · Benchmarks de `Store.List`, del listado de incrementos y del catálogo de la spec viva con generador de N archivados; cifras y decisión de paginación en este documento.
-- [x] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-escala`, en el commit que cierra la feature (RF-WEB-58).
+- [x] T1 · Búsqueda por texto en Incrementos: `external_ref` en el resumen, `matchesQuery` en `core/` con sus pruebas `node --test`, campo de búsqueda en la pantalla. Commit `b814e0429`. Pruebas: `node --test` (100 en verde), `go test ./internal/dashboard/ -run 'Asset|…|ParseODD|ExternalRef'` en verde. Sin revisión visual en un navegador (el panel necesita su servidor).
+- [x] T2 · Benchmarks de `Store.List`, del listado de incrementos y del catálogo de la spec viva con generador de N archivados; cifras y decisión de paginación en este documento. Commit `fef06a3ac`.
+- [x] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-escala`, en el commit que cierra la feature (RF-WEB-58). Commit `b75dde03f`.
 
 Ruta: T1, T2 y T3 en línea (unidades acotadas y ya mapeadas; sin motivo para delegar un escritor).
 
