@@ -45,9 +45,9 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [x] T1 · F2-2: retirar la generación de `openspec/INDEX.md` y todo lo que queda huérfano; pruebas de que integrar no crea ni toca `INDEX.md` y de que uno existente queda intacto. Commit `c5c046dea`.
-- [x] T2 · F2-3: `axiom archive check-ids`, su job de CI y su guarda; pruebas con dos specs que comparten ID y con specs sanas. Commit `50add7fb7`.
-- [x] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-spec-viva`, en el commit que cierra la feature.
+- [x] T1 · F2-2: retirar la generación de `openspec/INDEX.md` y todo lo que queda huérfano; pruebas de que integrar no crea ni toca `INDEX.md` y de que uno existente queda intacto. Commit `ed54ec5eb`.
+- [x] T2 · F2-3: `axiom archive check-ids`, su job de CI y su guarda; pruebas con dos specs que comparten ID y con specs sanas. Commit `74e0db8f4`.
+- [x] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-spec-viva`, en el commit que cierra la feature. Commit `0699ee56f`.
 
 Ruta: T1, T2 y T3 en línea (cambios acotados y ya mapeados; sin motivo para delegar un escritor).
 
@@ -552,6 +552,7 @@ La CLI DEBE exponer `axiom archive check-ids [--path <dir>] [--json]` (con `--cw
 - T1 hecha: `go vet ./...` limpio; `go test` en verde de `internal/livingdoc`, `internal/livespec` (`-run TestApply|TestWriteSet|TestIntegrat`), `internal/dashboard` (`-run TestArchive|TestEveryDashboardRoute|Knowledge|Specs|TestEmbeddedModulesParse`), `internal/hub` (`-run Knowledge|Baseline|Init`), `cmd/axiom` (`-run TestArchive|Knowledge|Help|Init`), `internal/docpaths`, `internal/techcontext` (`-run Verify|Scope`), `internal/idmigration` (`-run TestMigrate|TestRepositoryLegacyIDResidues`), `internal/cli` (`-run TestArchiveIntegrate`), `internal/sddpublish` (`-run TestPublishCommitsArchiveDeletions`), `internal/assets` y `internal/workspace` (`-run Guard|Retired`). La mención de `skills/knowledge-query/SKILL.md` pasa a T2 porque remite a la orden nueva.
 - T2 hecha: `livespec.SpecDuplicates` reutiliza `checkDuplicates` sin integración en curso; `axiom archive check-ids` en `internal/cli/archive_check_ids.go`, despachada desde `cmd/axiom`; job `Spec IDs` en `ci.yml` (corre también con `artifacts_only`); guarda `./internal/cli TestRepositorySpecIDsAreUnique` en `scripts/pre-pr-guards.txt`; documentada en `docs/manual-de-inicio.md` (sección 8) y en las ayudas. `go test` en verde de `internal/cli` (`-run TestArchiveCheckIDs|TestRepositorySpecIDsAreUnique|TestEveryProductionRefusalNamesResolutionOrDeclaresByDesign`), `cmd/axiom` (`-run TestArchive`), `internal/assets` e `internal/update` (por `ci.yml`). Este repositorio no tiene identificadores duplicados hoy.
 - T3 hecha: `## Spec viva` retira RF-LDO-02 y RF-LDO-06, modifica RF-LDO-03, RF-LDO-09, RF-LDO-10, RF-LDO-11, RF-KNW-03, RF-OLS-02, RF-OLS-10, RF-ARC-02, RF-ARC-08, RF-PUB-01, RF-PLH-10 y RF-CTX-20, y añade `axiom archive check-ids` (`prov:RID:1` → RF-RID-17). `axiom archive integrate --odd f2-spec-viva --check` y la integración real en verde; sin `openspec/INDEX.md` tras integrar. Residuos declarados en `internal/idmigration/residues.yaml` (documento y prueba de `cmd/axiom`) y RF-LDO-02 y RF-LDO-06 en `withdrawnRequirements`. `go test` en verde de `internal/idmigration`, `internal/cli` (`-run TestRepositorySpecIDsAreUnique`) y `cmd/axiom` (`-run TestArchive`). Queda en el propósito de `living-documentation` una mención al catálogo `openspec/INDEX.md`: la delta no puede editar el propósito; se corrige aparte.
+- Rebase sobre `origin/main` (`b0e5274a4`): conflictos de `internal/dashboard/server.go` (se retira `handleArchiveSync`) y de `openspec/INDEX.md` (borrado) resueltos; `go vet ./...` limpio, `--check` sin nada que integrar y pruebas de los paquetes tocados en verde. `0caf76948` quita `archive sync` de dos comentarios de las pruebas del panel.
 
 ## Identificadores asignados
 
