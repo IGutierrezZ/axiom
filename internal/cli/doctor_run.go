@@ -19,7 +19,7 @@ import (
 // ErrDoctorUnhealthy lo devuelve RunDoctor, después de imprimir el informe, cuando
 // alguna comprobación ha fallado: `axiom doctor` termina entonces con código 1. Los
 // avisos no lo provocan.
-var ErrDoctorUnhealthy = errors.New("el diagnóstico tiene comprobaciones fallidas")
+var ErrDoctorUnhealthy = errors.New("el diagnóstico tiene comprobaciones fallidas: aplica sus remedios y vuelve a ejecutar axiom doctor")
 
 // doctorUILogPath es la ruta de ui.log que lee el paquete; las pruebas la sustituyen.
 var doctorUILogPath = diagnostics.UILogPath
@@ -46,7 +46,7 @@ type doctorArgs struct {
 }
 
 // errBundlePath es el error de --bundle sin ruta.
-var errBundlePath = errors.New("--bundle necesita la ruta del fichero .zip")
+var errBundlePath = errors.New("--bundle necesita la ruta del fichero .zip: axiom doctor --bundle diagnostico.zip")
 
 // parseDoctorArgs acepta solo las opciones conocidas: cualquier otra, o un
 // argumento suelto, es un error y el diagnóstico no se ejecuta.
