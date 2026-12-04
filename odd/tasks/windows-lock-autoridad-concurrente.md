@@ -2,7 +2,8 @@
 
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/windows-lock-autoridad-concurrente.md`, en el repositorio `axiom`. La rama y el worktree dedicados se crean al iniciar la ejecución, nunca en `C:\repos\axiom`.
 > Espejo de recuperación en Engram: topic `odd/windows-lock-autoridad-concurrente/tasks`, proyecto `axiom` (creado el 2026-10-13 en estado propuesto; se actualiza al iniciar la ejecución).
-> **Estado: Propuesto; no iniciado. Se ejecuta en una sesión aparte.**
+> **Estado: Descartado: el paquete se retiró.**
+> Motivo: `internal/reviewtransaction` se eliminó del repositorio en el commit `b42029a16` (`refactor: retirar reviewtransaction, reviewerprovider, rddharness y los contratos review-integration`); la prueba y el bloqueo que investiga este documento ya no existen. El resto del documento se conserva como registro histórico y no se ejecuta.
 > Origen: hallazgo H8 del ODD `windows-pruebas-entorno-y-ci` (`odd/tasks/windows-pruebas-entorno-y-ci.md`).
 
 ## Objetivo
