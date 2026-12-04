@@ -191,7 +191,7 @@ func RunArgsFrom(args []string, stdout io.Writer, startDir string) error {
 	// Skip auto-upgrade on bare start (len(args) == 0) to avoid silently
 	// replacing the binary while the user expects a clean UI launch (#696).
 	isBareStart := len(args) == 0
-	if !isBareStart && !isExplicitUpdateFlow(args) {
+	if !isBareStart && !skipsSelfUpdate(args) {
 		if err := selfUpdateFn(context.Background(), Version, resolveProfile(), stdout); err != nil {
 			_, _ = fmt.Fprintf(stdout, "Warning: self-update failed: %v\n", err)
 		}
@@ -297,7 +297,7 @@ func RunArgsFrom(args []string, stdout io.Writer, startDir string) error {
 	case "restore":
 		return cli.RunRestore(args[1:], stdout)
 	case "doctor":
-		return cli.RunDoctor(context.Background(), stdout)
+		return cli.RunDoctor(context.Background(), args[1:], stdout)
 	default:
 		return fmt.Errorf("unknown command %q — run 'axiom help' for available commands", args[0])
 	}
@@ -501,14 +501,25 @@ func ListBackups() []backup.Manifest {
 	return manifests
 }
 
-// isExplicitUpdateFlow reports whether the current invocation is already in the
-// explicit update/upgrade path. In those cases, self-update must be skipped to
-// avoid preempting the user's requested command behavior.
-func isExplicitUpdateFlow(args []string) bool {
+// skipsSelfUpdate dice si la invocación no pasa por la autoactualización: el camino
+// explícito de update o upgrade, para no adelantarse a lo que se pidió, y
+// `doctor --json` o `doctor --bundle`, que deben describir el binario en uso y, con
+// --json, escribir solo el JSON (la autoactualización puede preguntar por la salida).
+func skipsSelfUpdate(args []string) bool {
 	if len(args) == 0 {
 		return false
 	}
-	return args[0] == "update" || args[0] == "upgrade"
+	switch args[0] {
+	case "update", "upgrade":
+		return true
+	case "doctor":
+		for _, arg := range args[1:] {
+			if arg == "--json" || arg == "--bundle" || strings.HasPrefix(arg, "--bundle=") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // installStateStore elige el almacén del estado de instalación para la UI según el

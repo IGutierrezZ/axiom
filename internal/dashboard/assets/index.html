@@ -440,8 +440,11 @@
           <div class="eco-panel" data-eco-panel="diagnostico" hidden>
             <section class="card card-flush" aria-labelledby="eco-doctor-h">
               <div class="card-head">
-                <h2 class="card-title-h" id="eco-doctor-h">Axiom Doctor</h2>
-                <span class="kn-count" id="eco-doctor-count"></span>
+                <div class="kn-title-row">
+                  <h2 class="card-title-h" id="eco-doctor-h">Axiom Doctor</h2>
+                  <span class="kn-count" id="eco-doctor-count"></span>
+                </div>
+                <a class="btn btn-sm" id="eco-doctor-bundle" href="/api/ecosystem/doctor/bundle" download title="Zip para soporte con el informe, la versión, la plataforma, axiom.yaml y las últimas líneas de ui.log; tu carpeta de usuario aparece como ~ y los secretos, redactados."><i data-icon="download" data-size="14"></i>Descargar paquete de diagnóstico</a>
               </div>
               <div id="eco-doctor-body" class="eco-table-box">
                 <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><span>Cargando el diagnóstico del sistema…</span></div>

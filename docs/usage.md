@@ -254,7 +254,14 @@ Diagnóstico de solo lectura del estado del ecosistema; no modifica la configura
 
 ```bash
 axiom doctor
+axiom doctor --json
+axiom doctor --bundle diagnostico.zip
 ```
+
+- `--json` imprime el informe en JSON: el mismo documento que el panel recibe de `GET /api/ecosystem/doctor` (`timestamp`, `project`, `healthy` y `checks`, cada una con `name`, `category`, `status` —`ok`, `warning` o `error`—, `details` y, si hay remedio, `recommendation`, `remedy_id` y `actions`). La huella de máquina solo sale en el texto.
+- `--bundle <fichero.zip>` guarda además, solo legible por ti, un **paquete de diagnóstico** para pedir soporte: `doctor.json` (el informe), `environment.json` (versión de Axiom, sistema, arquitectura y fecha), el `axiom.yaml` del proyecto y las últimas 200 líneas de `ui.log`, si existen. Va anonimizado: tu carpeta de usuario aparece como `~`; los valores de las claves de `axiom.yaml` que nombran un secreto, un token, una contraseña, un PAT o una clave de API, y los tokens que aparezcan en `ui.log` (`Bearer …`, `token=…`, tokens de GitHub), se sustituyen por `[redactado]`. Un `axiom.yaml` que no se puede analizar no se incluye. Revisa el zip antes de compartirlo: la redacción reconoce los formatos habituales, no cualquier secreto. El panel ofrece el mismo paquete (véase más abajo).
+- `axiom doctor` termina con **código 1 si alguna comprobación falla** (`healthy: false`), con o sin `--json`, después de imprimir el informe; los avisos no cambian el código. Hasta la v3.12.0 terminaba siempre con 0: un script que lo ejecute con `set -e` se detiene ahora ante un fallo.
+- Solo acepta las opciones de esta sección y `--help`: una opción desconocida o un argumento suelto es un error y no se ejecuta el diagnóstico.
 
 Checks performed:
 
@@ -276,7 +283,7 @@ Each check reports **pass**, **warn**, or **fail** with an optional remedy hint.
 
 Las comprobaciones de proyecto se hacen sobre la raíz del proyecto: en la CLI, la que contiene la carpeta actual; en el dashboard, el proyecto abierto. Ninguna usa la red.
 
-En el dashboard (`axiom ui`), el doctor se ejecuta al abrirlo y cada vez que cambias de proyecto. El informe del proyecto anterior desaparece en cuanto cambias. La pestaña **Ecosistema → Diagnóstico** muestra dos secciones, **Global** y **Proyecto**, y el estado general es correcto solo si ninguna comprobación falla. La franja de salud, sobre las pestañas, resume ese estado en todas ellas, y la pestaña Diagnóstico lleva la cuenta de avisos y errores.
+En el dashboard (`axiom ui`), el doctor se ejecuta al abrirlo y cada vez que cambias de proyecto. El informe del proyecto anterior desaparece en cuanto cambias. La pestaña **Ecosistema → Diagnóstico** muestra dos secciones, **Global** y **Proyecto**, y el estado general es correcto solo si ninguna comprobación falla. La franja de salud, sobre las pestañas, resume ese estado en todas ellas, y la pestaña Diagnóstico lleva la cuenta de avisos y errores. Su botón **Descargar paquete de diagnóstico** descarga el mismo paquete que `axiom doctor --bundle`, con el diagnóstico que muestra la pestaña y el proyecto abierto; el panel lo genera en memoria, sin escribir nada en disco (`GET /api/ecosystem/doctor/bundle`, con la sesión del panel).
 
 ### Contexto duplicado entre usuario y workspace
 

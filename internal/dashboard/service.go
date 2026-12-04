@@ -24,7 +24,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/backup"
 	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 	"github.com/IGutierrezZ/axiom/v3/internal/explainer"
 	"github.com/IGutierrezZ/axiom/v3/internal/handoff"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
@@ -1344,18 +1343,6 @@ func (s *Service) doctorClock() time.Time {
 		return s.doctorNow()
 	}
 	return time.Now()
-}
-
-// doctorStatusView traduce el estado del doctor al vocabulario de la interfaz.
-func doctorStatusView(status doctor.Status) string {
-	switch status {
-	case doctor.StatusPass:
-		return "ok"
-	case doctor.StatusWarn:
-		return "warning"
-	default:
-		return "error"
-	}
 }
 
 // runAppArgsFn executes an `axiom` command line in process. It is a

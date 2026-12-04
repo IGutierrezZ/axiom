@@ -7,8 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 )
 
 // stubDoctorRunners sustituye los ejecutores en proceso y registra cada invocación.
@@ -101,21 +99,6 @@ func TestLimitOutputLinesTruncatesWithNotice(t *testing.T) {
 	}
 	if len(limitOutputLines([]string{"a", "b"})) != 2 {
 		t.Fatal("una salida corta no debe recortarse")
-	}
-}
-
-func TestDoctorActionsViewOffersButtonsOnlyForAllowlistedRemedies(t *testing.T) {
-	skills := doctorActionsView("fix-skills")
-	if len(skills) != 2 || skills[0].ID != "skill-check" || skills[0].NeedsConfirmation || skills[1].ID != "skill-index-refresh" || !skills[1].NeedsConfirmation {
-		t.Fatalf("fix-skills = %+v", skills)
-	}
-	if sync := doctorActionsView("sync"); len(sync) != 1 || sync[0].ID != "sync" || !sync[0].NeedsConfirmation || sync[0].Label == "" {
-		t.Fatalf("sync = %+v", sync)
-	}
-	for _, id := range []string{"install", "repair-state", "free-disk-space", "fix-workspace"} {
-		if len(doctorActionsView(doctor.RemedyID(id))) != 0 {
-			t.Errorf("%s debe ser manual", id)
-		}
 	}
 }
 

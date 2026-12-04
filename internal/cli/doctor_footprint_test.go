@@ -48,7 +48,7 @@ func runDoctorOutput(t *testing.T, home string, missing ...string) string {
 	t.Setenv(engramHealthEnvVar, "https://engram.example.test")
 
 	var buf bytes.Buffer
-	if err := RunDoctor(context.Background(), &buf); err != nil {
+	if err := RunDoctor(context.Background(), nil, &buf); err != nil && !errors.Is(err, ErrDoctorUnhealthy) {
 		t.Fatalf("RunDoctor devolvió un error: %v", err)
 	}
 	return buf.String()

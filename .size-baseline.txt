@@ -8,7 +8,7 @@ cmd/axiom/main.go	2114
 cmd/axiom/main.go	main	186
 internal/app/app.go	RunArgsFrom	219
 internal/branch/engine/ensure.go	Engine.Ensure	167
-internal/cli/doctor.go	855
+internal/cli/doctor.go	834
 internal/cli/integrations_time.go	913
 internal/cli/run.go	3194
 internal/cli/run.go	componentApplyStep.Run	277
@@ -32,10 +32,10 @@ internal/components/sdd/profiles.go	GenerateProfileOverlay	158
 internal/components/uninstall/service.go	2015
 internal/components/uninstall/service.go	Service.componentOperations	311
 internal/components/uninstall/workspace.go	986
-internal/dashboard/server.go	1348
-internal/dashboard/service.go	1921
+internal/dashboard/server.go	1310
+internal/dashboard/service.go	1908
 internal/dashboard/service.go	Service.inspectIncrement	196
-internal/dashboard/types.go	1056
+internal/dashboard/types.go	1026
 internal/hub/init.go	Initializer.Init	194
 internal/kickoff/args.go	ParseSealArgs	164
 internal/livespec/ids.go	846

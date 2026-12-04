@@ -638,7 +638,7 @@ func TestRunArgs_BareStartFailsClosedOnUnreadableState(t *testing.T) {
 	}
 }
 
-func TestIsExplicitUpdateFlow(t *testing.T) {
+func TestSkipsSelfUpdate(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
@@ -651,13 +651,17 @@ func TestIsExplicitUpdateFlow(t *testing.T) {
 		{name: "version", args: []string{"version"}, want: false},
 		{name: "help", args: []string{"help"}, want: false},
 		{name: "install", args: []string{"install"}, want: false},
+		{name: "doctor", args: []string{"doctor"}, want: false},
+		{name: "doctor json", args: []string{"doctor", "--json"}, want: true},
+		{name: "doctor bundle", args: []string{"doctor", "--bundle", "d.zip"}, want: true},
+		{name: "doctor bundle igual", args: []string{"doctor", "--bundle=d.zip"}, want: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := isExplicitUpdateFlow(tt.args)
+			got := skipsSelfUpdate(tt.args)
 			if got != tt.want {
-				t.Fatalf("isExplicitUpdateFlow(%v) = %v, want %v", tt.args, got, tt.want)
+				t.Fatalf("skipsSelfUpdate(%v) = %v, want %v", tt.args, got, tt.want)
 			}
 		})
 	}

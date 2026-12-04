@@ -157,6 +157,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/archive/specs/", s.handleArchiveSpecDetail)
 	s.mux.HandleFunc("/api/ecosystem/doctor", s.handleEcosystemDoctor)
 	s.mux.HandleFunc("/api/ecosystem/doctor/action", s.handleEcosystemDoctorAction)
+	s.mux.HandleFunc("/api/ecosystem/doctor/bundle", s.handleEcosystemDoctorBundle)
 	s.mux.HandleFunc("/api/ecosystem/sync", s.handleEcosystemSync)
 	s.mux.HandleFunc("/api/ecosystem/upgrade", s.handleEcosystemUpgrade)
 	s.mux.HandleFunc("/api/ecosystem/backups", s.handleEcosystemBackups)
@@ -945,45 +946,6 @@ func (s *Server) handleArchiveSpecDetail(w http.ResponseWriter, r *http.Request)
 		"entry":   entry,
 		"content": content,
 	})
-}
-
-func (s *Server) handleEcosystemDoctor(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	// force=1 («Volver a diagnosticar» y tras una operación) se salta el diagnóstico guardado (F1-2).
-	report, err := s.service.GetDoctorDiagnostics(r.URL.Query().Get("force") == "1")
-	if err != nil {
-		s.respondError(w, http.StatusInternalServerError, "doctor_failed", err)
-		return
-	}
-	s.respondJSON(w, http.StatusOK, report)
-}
-
-// handleEcosystemDoctorAction responde POST /api/ecosystem/doctor/action {"action": "<id>"}: ejecuta
-// una acción de remedio de la lista cerrada del servidor. Una acción desconocida es 400.
-func (s *Server) handleEcosystemDoctorAction(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	var req DoctorActionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "cuerpo no válido"})
-		return
-	}
-	resp, err := s.service.RunDoctorAction(req.Action)
-	switch {
-	case errors.Is(err, ErrUnknownDoctorAction):
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-	case errors.Is(err, ErrDoctorActionBusy):
-		s.respondJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
-	case err != nil:
-		s.respondError(w, http.StatusInternalServerError, "doctor_action_failed", err)
-	default:
-		s.respondJSON(w, http.StatusOK, resp)
-	}
 }
 
 func (s *Server) handleEcosystemSync(w http.ResponseWriter, r *http.Request) {

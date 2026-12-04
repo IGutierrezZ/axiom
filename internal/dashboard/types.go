@@ -3,6 +3,7 @@ package dashboard
 import (
 	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
 	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
 )
@@ -477,33 +478,13 @@ type CreateHandoffResponse struct {
 	Message  string `json:"message"`
 }
 
-// DoctorCheck representa el resultado de un chequeo individual del doctor. Es el
-// resultado estructurado de internal/doctor con los estados que ya entiende la
-// interfaz (pass/warn/fail se traducen a ok/warning/error).
-type DoctorCheck struct {
-	Name     string `json:"name"`
-	Category string `json:"category"` // sección: "global" (la máquina) o "project" (el proyecto abierto)
-	Status   string `json:"status"`   // "ok", "warning", "error"
-	Details  string `json:"details"`
-	// Recommendation es el remedio que propone el doctor, si lo hay.
-	Recommendation string `json:"recommendation,omitempty"`
-	// RemedyID es el remedio que propone el doctor (vacío si no hay).
-	RemedyID string `json:"remedy_id,omitempty"`
-	// Actions son las acciones ejecutables del remedio, de una lista cerrada del
-	// servidor; sin ellas el remedio es manual y la interfaz no muestra botón.
-	Actions []DoctorAction `json:"actions,omitempty"`
-}
-
-// DoctorReport agrupa los diagnósticos del doctor para un proyecto concreto.
-type DoctorReport struct {
-	Timestamp string `json:"timestamp"`
-	// Project es la raíz del proyecto que se ha examinado; quien consume el
-	// informe lo compara con el proyecto abierto para descartar respuestas viejas.
-	Project string `json:"project"`
-	// Healthy es false si alguna comprobación, global o del proyecto, ha fallado.
-	Healthy bool          `json:"healthy"`
-	Checks  []DoctorCheck `json:"checks"`
-}
+// DoctorCheck, DoctorReport y DoctorAction son el informe del doctor de
+// internal/diagnostics, el mismo que imprime `axiom doctor --json`.
+type (
+	DoctorCheck  = diagnostics.Check
+	DoctorReport = diagnostics.Report
+	DoctorAction = diagnostics.Action
+)
 
 // BackupItem describe un snapshot o respaldo gestionado en ~/.axiom/backups/.
 type BackupItem struct {
@@ -965,17 +946,6 @@ type workItemErrorBody struct {
 	Status       string           `json:"status,omitempty"`
 	StatusLabel  string           `json:"statusLabel,omitempty"`
 	Decision     *branch.Decision `json:"decision,omitempty"`
-}
-
-// DoctorAction es una acción de remedio que la interfaz puede ejecutar con
-// POST /api/ecosystem/doctor/action.
-type DoctorAction struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	// Mode es automatic o confirmation.
-	Mode string `json:"mode"`
-	// NeedsConfirmation es true cuando la acción escribe y debe confirmarla una persona.
-	NeedsConfirmation bool `json:"needs_confirmation"`
 }
 
 // DoctorActionRequest es el cuerpo de POST /api/ecosystem/doctor/action.
