@@ -9,14 +9,13 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v3/internal/branch"
 	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
 // Escritores guardados del dashboard y `ensure` al crear un cambio (INC-25, RF-BRA-20 y
 // RF-WEB-09, design D-11 y D-20; decisión T4 de tasks.md). Todo escritor de la carpeta de un
-// cambio llama a la guarda A (cli.GuardChangeWriter, contexto `ordinary`) antes de escribir y,
+// cambio llama a la guarda A (guardIncrementFolder, contexto `ordinary`) antes de escribir y,
 // fuera de la rama del cambio, devuelve el *branch.RefusalError de la guarda sin crear nada.
 //
 // El dashboard solo crea cambios por CreateIncrement: ejecuta `ensure` con el motor de la CLI y
@@ -97,7 +96,7 @@ func (e *incrementExistsError) Error() string {
 // *incrementExistsError.
 func prepareIncrementFolder(planningHome, name string, reuse bool) (string, error) {
 	activePath := filepath.Join(planningHome, "changes", name)
-	if err := cli.GuardChangeWriter(activePath, name, "crear el incremento"); err != nil {
+	if err := guardIncrementFolder(activePath, name, "crear el incremento"); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(activePath); err == nil && !reuse {
@@ -170,13 +169,6 @@ func writeIncrementProposal(activePath, name string, req CreateIncrementRequest)
 		Path:    proposalPath,
 		Message: fmt.Sprintf("Incremento %s inicializado correctamente con proposal.md", name),
 	}, nil
-}
-
-// guardIncrementFolder es la guarda A de los escritores del dashboard que modifican la carpeta de
-// un cambio ya existente (migración al acumulativo y handoff), en el contexto `ordinary`. Falla en
-// cerrado ante un fallo interno de la consulta y no bloquea lo exento ni lo que no puede comprobar.
-func guardIncrementFolder(changeRoot, change, op string) error {
-	return cli.GuardChangeWriter(changeRoot, change, op)
 }
 
 // planningIntegration es la rama de integración resuelta del proyecto registrado (design D-22,

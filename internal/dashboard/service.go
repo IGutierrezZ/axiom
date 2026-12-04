@@ -23,7 +23,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/autoskill"
 	"github.com/IGutierrezZ/axiom/v3/internal/backup"
 	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
 	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 	"github.com/IGutierrezZ/axiom/v3/internal/explainer"
@@ -1347,37 +1346,6 @@ func (s *Service) doctorClock() time.Time {
 	return time.Now()
 }
 
-// diagnose ejecuta el doctor real sobre el proyecto con raíz root.
-func diagnose(root string) (*DoctorReport, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("resolver el directorio de usuario: %w", err)
-	}
-	result := (doctor.Runner{Checks: cli.BuildDoctorChecks(doctor.Options{Home: home, Root: root})}).Run(context.Background())
-
-	report := &DoctorReport{
-		Timestamp: time.Now().UTC().Format(time.RFC3339),
-		Project:   root,
-		Healthy:   !result.Failed(),
-		Checks:    make([]DoctorCheck, 0, len(result.Checks)),
-	}
-	for _, c := range result.Checks {
-		check := DoctorCheck{
-			Name:     string(c.Name),
-			Category: string(c.Scope),
-			Status:   doctorStatusView(c.Status),
-			Details:  c.Detail,
-		}
-		if c.Remedy != nil {
-			check.Recommendation = c.Remedy.Description
-			check.RemedyID = string(c.Remedy.ID)
-			check.Actions = doctorActionsView(c.Remedy.ID)
-		}
-		report.Checks = append(report.Checks, check)
-	}
-	return report, nil
-}
-
 // doctorStatusView traduce el estado del doctor al vocabulario de la interfaz.
 func doctorStatusView(status doctor.Status) string {
 	switch status {
@@ -1707,7 +1675,7 @@ func (s *Service) RestoreBackup(name string) (*EcosystemActionResponse, error) {
 		}, nil
 	}
 	var buf bytes.Buffer
-	err := cli.RunRestore([]string{name, "--yes"}, &buf)
+	err := runRestore([]string{name, "--yes"}, &buf)
 	rawOut := strings.TrimSpace(buf.String())
 	var lines []string
 	if rawOut != "" {

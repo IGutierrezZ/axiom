@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
@@ -120,12 +119,12 @@ func installAdaptersInWorkspace(projectDir string, ids []string) ([]string, erro
 	if err != nil {
 		detection = system.DetectionResult{}
 	}
-	result, err := cli.InstallInWorkspace(projectDir, []string{"--agent", strings.Join(ids, ",")}, detection)
+	agents, err := installInWorkspace(projectDir, []string{"--agent", strings.Join(ids, ",")}, detection)
 	if err != nil {
 		return nil, err
 	}
-	installed := make([]string, 0, len(result.Selection.Agents))
-	for _, agent := range result.Selection.Agents {
+	installed := make([]string, 0, len(agents))
+	for _, agent := range agents {
 		installed = append(installed, string(agent))
 	}
 	return installed, nil

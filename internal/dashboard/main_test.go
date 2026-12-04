@@ -78,6 +78,8 @@ func runTests(m *testing.M) int {
 	installedVersionFn = noInstalledVersion
 
 	guard := newRepoGuard()
+	// Las órdenes de la CLI que cmd/axiom inyecta en producción.
+	SetCommands(cliCommands())
 	code := m.Run()
 	if report := guard.changes(); report != "" {
 		fmt.Fprintln(os.Stderr, report)

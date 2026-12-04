@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
 	"github.com/IGutierrezZ/axiom/v3/internal/state"
@@ -52,7 +51,7 @@ func (e *ModelsValidationError) Error() string {
 // adapterModelBlocks devuelve un bloque por cada adaptador (OpenCode, Claude Code,
 // Copilot) instalado en el proyecto de root, leyendo su estado en .axiom/state.json.
 func (s *Service) adapterModelBlocks(ctx context.Context, root string) ([]AdapterModelsDTO, error) {
-	project, err := cli.ReadProjectPhaseModels(root)
+	project, err := readProjectPhaseModels(root)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +230,7 @@ func (s *Service) SaveModelAssignments(ctx context.Context, req ModelsSaveReques
 	if info, err := os.Stat(root); err != nil || !info.IsDir() {
 		return nil, ErrNoProjectOpen
 	}
-	project, err := cli.ReadProjectPhaseModels(root)
+	project, err := readProjectPhaseModels(root)
 	if err != nil {
 		return nil, err
 	}
@@ -272,14 +271,14 @@ func (s *Service) SaveModelAssignments(ctx context.Context, req ModelsSaveReques
 		return nil, &ModelsValidationError{Violations: violations}
 	}
 
-	sync, err := cli.SaveProjectPhaseModels(root, agents, overrides)
+	regenerated, err := saveProjectPhaseModels(root, agents, overrides)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudieron guardar las asignaciones: %w", err)
 	}
 	return &ModelsSaveResponse{
 		Adapter:     req.Adapter,
 		Assignments: result,
-		Regenerated: relativePaths(root, sync.ChangedFiles),
+		Regenerated: relativePaths(root, regenerated),
 		Notes:       notes,
 	}, nil
 }
