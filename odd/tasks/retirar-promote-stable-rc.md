@@ -49,7 +49,7 @@ Ruta: T1 y T2, en línea (cambio mecánico y acotado).
 
 - T1 hecha (`4b22403e2`): `go vet` y `go test ./internal/update/` y `./internal/releasepolicy/` en verde. El caso nuevo «retired promotion workflow fails closed» está en `TestReleaseAssetVerifierPreservesReadOnlyRotationVerification`, que se salta en Windows: lo ejecuta la CI de Linux.
 - T2 hecha: `axiom archive integrate --odd retirar-promote-stable-rc` compuso `openspec/specs/axiom-distribution-identity/spec.md` y regeneró `openspec/INDEX.md`; `git grep` de `promote-stable` solo deja las notas `Previously` de la spec y los históricos.
-- Siguiente paso: PR y su CI.
+- PR #424 abierta. Siguiente paso: sus checks obligatorios y la fusión.
 
 ## Spec viva
 
