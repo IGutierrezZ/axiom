@@ -71,6 +71,11 @@ type Server struct {
 	// workItemBudget es su plazo (las pruebas lo reducen).
 	workItemLock   sync.Mutex
 	workItemBudget time.Duration
+
+	// errLog es el destino del registro de errores internos (internal_error.go): nil escribe en
+	// ui.log y las pruebas lo sustituyen. errLogMu serializa las escrituras.
+	errLog   io.Writer
+	errLogMu sync.Mutex
 }
 
 // NewServer inicializa el servidor HTTP y configura las rutas de la API y assets estáticos.
@@ -359,7 +364,7 @@ func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	projects, err := s.service.GetProjects()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "projects_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, projects)
@@ -461,7 +466,7 @@ func (s *Server) handleProjectsInit(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "project_init_failed", err)
 		return
 	}
 
@@ -510,7 +515,11 @@ func (s *Server) handleAgentsInstall(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.As(err, &rejected):
 		s.respondJSON(w, rejected.Status, map[string]string{"error": rejected.Error()})
+	case err != nil && resp == nil:
+		s.respondError(w, http.StatusInternalServerError, "agent_install_failed", err)
 	case err != nil:
+		// El mensaje nombra el agente; la causa (la orden que falló y por qué) queda en ui.log.
+		resp.Error = s.internalErrorMessage("", "agent_install_failed", err)
 		s.respondJSON(w, http.StatusInternalServerError, resp)
 	default:
 		s.respondJSON(w, http.StatusOK, resp)
@@ -568,7 +577,7 @@ func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	dto, err := s.service.GetWorkspace()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "workspace_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, dto)
@@ -581,7 +590,7 @@ func (s *Server) handleSpecsSyncStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	dto, err := s.service.GetSpecsSyncStatus(r.Context())
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "specs_sync_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, dto)
@@ -631,7 +640,17 @@ func (s *Server) handleReposPull(w http.ResponseWriter, r *http.Request) {
 		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 	case errors.Is(err, ErrRepoNotPullable), errors.Is(err, ErrRepoBusy):
 		s.respondJSON(w, http.StatusConflict, dto)
+	case err != nil && dto == nil:
+		s.respondError(w, http.StatusInternalServerError, "repo_pull_failed", err)
 	case err != nil:
+		// El mensaje y la salida de git pueden llevar rutas: van a ui.log y la respuesta conserva el
+		// estado del repositorio para repintar su fila.
+		cause := fmt.Errorf("%s: %w", dto.Message, err)
+		if dto.Output != "" {
+			cause = fmt.Errorf("%w\nsalida de git:\n%s", cause, dto.Output)
+		}
+		dto.Message = s.internalErrorMessage("No se pudo actualizar el repositorio", "repo_pull_failed", cause)
+		dto.Output = ""
 		s.respondJSON(w, http.StatusInternalServerError, dto)
 	default:
 		s.respondJSON(w, http.StatusOK, dto)
@@ -642,7 +661,7 @@ func (s *Server) handleIncrements(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		list, notes, err := s.service.GetIncrements()
 		if err != nil {
-			s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			s.respondError(w, http.StatusInternalServerError, "increments_unreadable", err)
 			return
 		}
 		// RF-WEB-11: los avisos informativos (cambios pendientes de archivar, worktrees desaparecidos,
@@ -731,7 +750,14 @@ func (s *Server) handleMigrateCumulative(w http.ResponseWriter, r *http.Request)
 
 	count, err := s.service.MigrateIncompleteTasksToCumulative(req.Change, req.Role)
 	if err != nil {
-		s.respondJSON(w, nameErrorStatus(err, http.StatusInternalServerError), map[string]string{"error": err.Error()})
+		// Un rechazo tipado de la guarda A es un 409 con su código y su continuación, como en el alta
+		// de un cambio (RF-WEB-09); solo lo inesperado es un error interno.
+		var refusal *branch.RefusalError
+		if errors.As(err, &refusal) {
+			s.respondJSON(w, http.StatusConflict, conflictBody(refusal))
+			return
+		}
+		s.respondError(w, nameErrorStatus(err, http.StatusInternalServerError), "cumulative_migration_failed", err)
 		return
 	}
 
@@ -800,7 +826,7 @@ func (s *Server) handleSkills(w http.ResponseWriter, r *http.Request) {
 	}
 	skills, err := s.service.GetSkills()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "skills_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, skills)
@@ -813,7 +839,7 @@ func (s *Server) handleSkillsInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	proposals, err := s.service.GetSkillsInbox()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "skills_inbox_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, proposals)
@@ -832,7 +858,7 @@ func (s *Server) handleSkillsScan(w http.ResponseWriter, r *http.Request) {
 
 	report, err := s.service.ScanSkills(r.Context(), req.Role, req.Offline)
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "skills_scan_failed", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, report)
@@ -895,7 +921,7 @@ func (s *Server) handleArchiveSpecs(w http.ResponseWriter, r *http.Request) {
 	}
 	catalog, err := s.service.GetLivingSpecs(r.Context())
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "living_specs_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, catalog)
@@ -940,7 +966,7 @@ func (s *Server) handleArchiveSync(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "living_docs_sync_failed", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, report)
@@ -954,7 +980,7 @@ func (s *Server) handleEcosystemDoctor(w http.ResponseWriter, r *http.Request) {
 	// force=1 («Volver a diagnosticar» y tras una operación) se salta el diagnóstico guardado (F1-2).
 	report, err := s.service.GetDoctorDiagnostics(r.URL.Query().Get("force") == "1")
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "doctor_failed", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, report)
@@ -979,7 +1005,7 @@ func (s *Server) handleEcosystemDoctorAction(w http.ResponseWriter, r *http.Requ
 	case errors.Is(err, ErrDoctorActionBusy):
 		s.respondJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 	case err != nil:
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "doctor_action_failed", err)
 	default:
 		s.respondJSON(w, http.StatusOK, resp)
 	}
@@ -1002,7 +1028,7 @@ func (s *Server) handleEcosystemSync(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.service.RunSync("workspace")
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, resp)
+		s.respondActionFailure(w, "sync_failed", resp, err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, resp)
@@ -1034,7 +1060,7 @@ func (s *Server) handleEcosystemBackups(w http.ResponseWriter, r *http.Request) 
 	}
 	backups, err := s.service.GetBackups()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "backups_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, backups)
@@ -1049,7 +1075,7 @@ func (s *Server) handleEcosystemBackupCreate(w http.ResponseWriter, r *http.Requ
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	item, err := s.service.CreateBackup(req.Description)
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "backup_create_failed", err)
 		return
 	}
 	s.respondJSON(w, http.StatusCreated, item)
@@ -1067,7 +1093,7 @@ func (s *Server) handleEcosystemBackupRestore(w http.ResponseWriter, r *http.Req
 	}
 	resp, err := s.service.RestoreBackup(req.Name)
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, resp)
+		s.respondActionFailure(w, "backup_restore_failed", resp, err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, resp)
@@ -1090,7 +1116,7 @@ func (s *Server) handleEcosystemBackupPin(w http.ResponseWriter, r *http.Request
 	case errors.Is(err, backup.ErrBackupNotFound):
 		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": fmt.Sprintf("No existe el respaldo %s", req.Name)})
 	case err != nil:
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "backup_pin_failed", err)
 	default:
 		s.respondJSON(w, http.StatusOK, item)
 	}
@@ -1106,7 +1132,7 @@ func (s *Server) handleEcosystemModels(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		models, err := s.service.GetModelAssignments()
 		if err != nil {
-			s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			s.respondError(w, http.StatusInternalServerError, "models_unreadable", err)
 			return
 		}
 		s.respondJSON(w, http.StatusOK, models)
@@ -1131,7 +1157,7 @@ func (s *Server) handleEcosystemModels(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, ErrNoProjectOpen):
 			s.respondJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		case err != nil:
-			s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			s.respondError(w, http.StatusInternalServerError, "models_save_failed", err)
 		default:
 			s.respondJSON(w, http.StatusOK, resp)
 		}
@@ -1311,7 +1337,7 @@ func (s *Server) handleStaleWorktrees(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := s.service.GetStaleWorktrees()
 	if err != nil {
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "stale_worktrees_unreadable", err)
 		return
 	}
 	s.respondJSON(w, http.StatusOK, list)

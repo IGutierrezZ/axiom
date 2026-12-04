@@ -503,8 +503,8 @@ func gateRecordRefusal(err error, change, root string) *MarksRefusal {
 	if errors.As(err, &refused) {
 		return branchRefusal(refused.Refusal)
 	}
-	return marksRefuse(http.StatusInternalServerError, codeGateRecordFailed,
-		"no se pudo registrar la decisión: "+err.Error(),
+	return marksInternal(codeGateRecordFailed,
+		"no se pudo registrar la decisión", err,
 		"comprueba los permisos de la carpeta del cambio y repite la decisión")
 }
 
@@ -616,8 +616,8 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 		if errors.As(err, &refused) {
 			return nil, branchRefusal(refused.Refusal)
 		}
-		return nil, marksRefuse(http.StatusInternalServerError, codeGatePublishFailed,
-			"no se pudo publicar: "+err.Error(),
+		return nil, marksInternal(codeGatePublishFailed,
+			"no se pudo publicar", err,
 			"comprueba el remoto y repite la publicación, o publica con `axiom sdd publish --change "+req.Change+" --cwd "+stop.WorkspaceRoot+"`")
 	}
 	if r := result.Refusal; r != nil {

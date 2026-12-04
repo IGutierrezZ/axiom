@@ -47,11 +47,18 @@ func settingsStatus(code settings.Code) int {
 // respondSettingsError escribe el cuerpo `{code, error, violations?}` de un error de ajustes.
 func (s *Server) respondSettingsError(w http.ResponseWriter, err error) {
 	var typed *settings.Error
-	if errors.As(err, &typed) {
-		s.respondJSON(w, settingsStatus(typed.Code), settingsErrorBody{Code: string(typed.Code), Error: typed.Message, Violations: typed.Violations})
+	if !errors.As(err, &typed) {
+		s.respondError(w, http.StatusInternalServerError, "settings_failed", err)
 		return
 	}
-	s.respondJSON(w, http.StatusInternalServerError, settingsErrorBody{Error: err.Error()})
+	status := settingsStatus(typed.Code)
+	body := settingsErrorBody{Code: string(typed.Code), Error: typed.Message, Violations: typed.Violations}
+	if status >= http.StatusInternalServerError {
+		// El mensaje tipado no lleva rutas y dice si el reemplazo llegó a producirse; la causa de
+		// E/S (Cause) solo va a ui.log.
+		body.Error = s.internalErrorMessage(typed.Message, string(typed.Code), err)
+	}
+	s.respondJSON(w, status, body)
 }
 
 // handleSettings sirve `GET|PUT /api/settings`. El GET devuelve el catálogo con los valores y la
@@ -204,7 +211,7 @@ func (s *Server) handleSettingsPersonal(w http.ResponseWriter, r *http.Request) 
 	case errors.As(err, &notRegistered) || errors.Is(err, hub.ErrProjectNotRegistered):
 		s.respondJSON(w, http.StatusNotFound, map[string]string{"error": (&projectNotRegisteredError{path: s.service.getRootPath()}).Error()})
 	case err != nil:
-		s.respondJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		s.respondError(w, http.StatusInternalServerError, "personal_settings_failed", err)
 	default:
 		s.respondJSON(w, http.StatusOK, dto)
 	}

@@ -53,6 +53,7 @@ func runTests(m *testing.M) int {
 	for key, value := range map[string]string{
 		"LOCALAPPDATA":                filepath.Join(home, "AppData", "Local"),
 		"APPDATA":                     filepath.Join(home, "AppData", "Roaming"),
+		"XDG_CACHE_HOME":              filepath.Join(home, ".cache"),
 		system.NoPersistentPathEnvVar: "1",
 	} {
 		if err := os.Setenv(key, value); err != nil {

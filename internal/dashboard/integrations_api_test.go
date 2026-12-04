@@ -553,8 +553,9 @@ func TestIntegrationsAPISecretStoreFailureIsTypedAndRedacted(t *testing.T) {
 		t.Fatalf("estado %d código %q: %s", r.Code, r.code(t), r.body())
 	}
 	assertNoSentinel(t, "fallo del almacén", r)
-	if !strings.Contains(r.body(), "[redactado]") {
-		t.Errorf("el valor debe sustituirse por [redactado]: %s", r.body())
+	message, _ := r.json(t)["error"].(string)
+	if entry := uiLogEntry(t, internalRef(t, message)); !strings.Contains(entry, "[redactado]") || strings.Contains(entry, apiSentinel) {
+		t.Errorf("ui.log debe recibir la causa con el valor sustituido por [redactado]: %s", entry)
 	}
 	if env, _ := r.json(t)["envVar"].(string); env != apiEnvVar {
 		t.Errorf("el fallo guía a la variable de entorno: %q", env)
@@ -884,8 +885,16 @@ func TestIntegrationsAPINeverEchoesTheSecret(t *testing.T) {
 	if strings.Contains(logs.String(), apiSentinel) {
 		t.Errorf("el log del servidor contiene el centinela: %s", logs.String())
 	}
-	if got := responses["POST connect"]; got.Code != http.StatusBadGateway || !strings.Contains(got.body(), "[redactado]") {
-		t.Errorf("el error del plugin debe salir redactado: %d %s", got.Code, got.body())
+	got := responses["POST connect"]
+	if got.Code != http.StatusBadGateway {
+		t.Fatalf("connect: %d %s", got.Code, got.body())
+	}
+	message, _ := got.json(t)["error"].(string)
+	if entry := uiLogEntry(t, internalRef(t, message)); !strings.Contains(entry, "[redactado]") {
+		t.Errorf("el error del plugin debe llegar redactado a ui.log: %s", entry)
+	}
+	if uiLog, err := os.ReadFile(UILogPath()); err == nil && strings.Contains(string(uiLog), apiSentinel) {
+		t.Errorf("ui.log contiene el centinela")
 	}
 }
 

@@ -31,10 +31,19 @@ type integrationsError struct {
 	Message    string
 	EnvVar     string
 	Candidates []IntegrationCandidateDTO
+	// cause es el error ya redactado de un fallo interno: solo va a ui.log (internal_error.go) y
+	// Message queda como frase fija de contexto.
+	cause error
 }
 
 func integrationsFail(status int, code, message string) *integrationsError {
 	return &integrationsError{Status: status, Code: code, Message: message}
+}
+
+// integrationsInternal es un fallo interno: lead es una frase fija sin rutas y cause, el error con
+// los secretos ya redactados.
+func integrationsInternal(status int, code, lead string, cause error) *integrationsError {
+	return &integrationsError{Status: status, Code: code, Message: lead, cause: cause}
 }
 
 // secretLookupBudget acota la lectura del almacén de secretos (un keyring bloqueado no cuelga el GET).
@@ -220,9 +229,9 @@ func noWritableStoreError(ref secrets.Ref) *integrationsError {
 }
 
 func storeFailedError(ref secrets.Ref, verb string, cause error, redact ...string) *integrationsError {
-	detail := redactSecrets(cause.Error(), redact...)
-	err := integrationsFail(http.StatusInternalServerError, "secret_store_failed",
-		"no se pudo "+verb+" el PAT en el almacén de secretos del sistema ("+detail+"): puedes definir la variable de entorno "+ref.EnvVar()+" como alternativa")
+	err := integrationsInternal(http.StatusInternalServerError, "secret_store_failed",
+		"no se pudo "+verb+" el PAT en el almacén de secretos del sistema: puedes definir la variable de entorno "+ref.EnvVar()+" como alternativa",
+		redactCause(cause, func(text string) string { return redactSecrets(text, redact...) }))
 	err.EnvVar = ref.EnvVar()
 	return err
 }
@@ -397,9 +406,12 @@ func mapGatewayError(ctx context.Context, m manifest.Manifest, err error, forCon
 		}
 		return out
 	case forConnect && errors.As(err, &corrupt):
-		return integrationsFail(http.StatusInternalServerError, "identity_store_failed", text())
+		return integrationsInternal(http.StatusInternalServerError, "identity_store_failed",
+			"no se pudo leer el almacén de identidades", redactedError(text()))
 	default:
-		// Incluye *integrations.PortError: su mensaje ya sale saneado del plugin.
-		return integrationsFail(http.StatusBadGateway, "integration_failed", text())
+		// Incluye *integrations.PortError: como todo 5xx, su texto va a ui.log y la respuesta lleva
+		// la referencia.
+		return integrationsInternal(http.StatusBadGateway, "integration_failed",
+			"el servicio externo devolvió un error", redactedError(text()))
 	}
 }

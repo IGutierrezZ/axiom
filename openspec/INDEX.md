@@ -1,8 +1,8 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-04 07:37:38 UTC
-> **Total Dominios:** 50 | **Total Requerimientos:** 663 | **Total Escenarios BDD:** 3300
+> **Última Sincronización:** 2026-12-04 08:46:11 UTC
+> **Total Dominios:** 50 | **Total Requerimientos:** 664 | **Total Escenarios BDD:** 3303
 
 ---
 
@@ -28,7 +28,7 @@
 | `integration-plugins` | Especificación de integration-plugins | 34 | 194 | [Ver Spec](specs/integration-plugins/spec.md) |
 | `knowledge-profile-init` | Especificación de Requerimientos: Perfil de Inicialización Knowledge (INC-23) | 6 | 9 | [Ver Spec](specs/knowledge-profile-init/spec.md) |
 | `living-documentation` | Especificación Viva: Motor de Documentación Viva y Adopción Orgánica en Archive (INC-07) | 11 | 15 | [Ver Spec](specs/living-documentation/spec.md) |
-| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 56 | 277 | [Ver Spec](specs/local-web-dashboard/spec.md) |
+| `local-web-dashboard` | Especificación Viva: Servidor HTTP Local Embebido y Dashboard Web | 57 | 280 | [Ver Spec](specs/local-web-dashboard/spec.md) |
 | `multi-project-hub` | Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08) | 13 | 60 | [Ver Spec](specs/multi-project-hub/spec.md) |
 | `multi-role-fan-out` | Especificación Viva: Despliegue Multi-Rol y Barrera de Sincronización en SDD | 8 | 13 | [Ver Spec](specs/multi-role-fan-out/spec.md) |
 | `odd-cli-commands` | Especificación de Requerimientos: Comandos CLI para ODD (INC-19) | 4 | 0 | [Ver Spec](specs/odd-cli-commands/spec.md) |
@@ -1655,7 +1655,7 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
   - *Escenario BDD:* La interfaz omite los agentes que no se pueden usar en el proyecto
   - *Escenario BDD:* Un agente ya instalado se sigue mostrando
   - *Escenario BDD:* Detectar de nuevo vuelve a consultar los agentes
-  - *Escenario BDD:* El fallo de OpenCode conserva la causa
+  - *Escenario BDD:* El fallo de OpenCode conserva la causa en `ui.log`
 - **[RF-WEB-15]** Endpoint de Solo Lectura que Sirve Únicamente `resumen-spec.html` y `resumen-design.html`
   - *Escenario BDD:* Sirve `resumen-spec.html` con las cabeceras de seguridad
   - *Escenario BDD:* Sirve `resumen-design.html`
@@ -1918,6 +1918,10 @@ Definir de forma rigurosa, ejecutable y verificable los requerimientos funcional
   - *Escenario BDD:* Peticiones simultáneas comparten una ejecución
   - *Escenario BDD:* Un cambio en un fichero invalida su entrada
   - *Escenario BDD:* El Doctor se reutiliza 5 minutos
+- **[RF-WEB-57]** Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta
+  - *Escenario BDD:* Un error de disco no devuelve la ruta y sí la referencia
+  - *Escenario BDD:* El fallo del servicio externo llega redactado a `ui.log`
+  - *Escenario BDD:* Un error de validación conserva su mensaje
 
 ### Dominio: `multi-project-hub` — Especificación Viva: Hub Multi-Proyecto, Selector Dinámico en Dashboard Web y CLI axiom init (INC-08)
 

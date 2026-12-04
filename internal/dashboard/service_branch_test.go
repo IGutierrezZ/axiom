@@ -434,7 +434,7 @@ func TestMigrateCumulativeEndpointRefusesOutsideTheChangeBranch(t *testing.T) {
 	rr := httptest.NewRecorder()
 	NewServer(NewService(ws.Master)).Router().ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/increments/migrate-cumulative", bytes.NewReader(payload)))
 
-	if rr.Code != http.StatusInternalServerError || !strings.Contains(rr.Body.String(), "wrong_branch") {
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "wrong_branch") {
 		t.Errorf("POST migrate-cumulative = %d, se esperaba el rechazo wrong_branch: %s", rr.Code, rr.Body.String())
 	}
 	wantAbsent(t, filepath.Join(ws.Home, "changes", "cumulative-backend"))

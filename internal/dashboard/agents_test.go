@@ -169,7 +169,8 @@ func TestInstallProjectAgentRejectsBeforeWriting(t *testing.T) {
 	}
 }
 
-// Un fallo de la instalación responde 500 con el error.
+// Un fallo de la instalación responde 500 con el mensaje de error interno; la causa queda en
+// ui.log con la referencia del mensaje.
 func TestInstallProjectAgentReportsAFailedInstall(t *testing.T) {
 	stubInstallAdapters(t, func(string, []string) ([]string, error) {
 		return nil, errors.New("verificación fallida")
@@ -184,8 +185,11 @@ func TestInstallProjectAgentReportsAFailedInstall(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("JSON inválido: %v", err)
 	}
-	if resp.Success || resp.Error != "verificación fallida" {
+	if resp.Success || resp.Message == "" || strings.Contains(resp.Error, "verificación fallida") {
 		t.Errorf("respuesta = %+v", resp)
+	}
+	if entry := uiLogEntry(t, internalRef(t, resp.Error)); !strings.Contains(entry, "verificación fallida") {
+		t.Errorf("ui.log no conserva la causa: %q", entry)
 	}
 }
 
