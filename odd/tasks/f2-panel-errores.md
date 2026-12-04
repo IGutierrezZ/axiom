@@ -64,7 +64,7 @@ TDD: desactivado (sin configuración de proyecto ni de sesión). Comprobaciones 
 - **T1** — `e34344e9f`. `respondError` y `internalErrorMessage` en `internal/dashboard/internal_error.go`; 20 sitios `{"error": err.Error()}` con 500 pasan a `respondError` con un código por ruta (`projects_unreadable`, `workspace_unreadable`, `doctor_failed`…). Los DTO de instalar agente, pull, sincronizar y restaurar conservan su informe sin la causa ni la salida. `write_failed` de `internal/settings` lleva la causa en `Error.Cause`. Hallazgo: la migración al acumulativo respondía 500 con el rechazo `wrong_branch` de la guarda A; ahora es 409 con `conflictBody`, como el alta (RF-WEB-09), para no perder el código. Las pruebas del panel escriben `ui.log` en el HOME aislado (`XDG_CACHE_HOME` en `main_test.go`). `go test ./internal/settings` y `go test ./internal/dashboard -run '...'` (nuevas, agentes, migración, ajustes, integraciones): ok.
 - **T2** — `f312ccb66`. `integrationsError`, `workItemFailure` y `MarksRefusal` guardan `cause` aparte; `respondIntegrationsError`, `respondWorkItemFailure` y `respondMarksRefusal` la registran y componen el mensaje. Las pruebas de redacción comprueban ahora que el cuerpo no lleva el PAT y que `ui.log` recibe la causa con `[redactado]`. `go test ./internal/dashboard -run 'Integrations|WorkItem|Gate|Marks|Secret|Canary|Settings|RespondError|InternalError'`: ok.
 - **T3** — `c3709cac9`. `TestNoErrorTextInServerErrorResponses` (pasa sobre el paquete) y `TestErrorTextGuardFindsEachServerErrorShape` (ocho formas detectadas, cuatro que pasan): ok.
-- **T4** — delta de `local-web-dashboard` integrada con `axiom archive integrate --odd f2-panel-errores` (`prov:WEB:1` → número asignado en `## Identificadores asignados`).
+- **T4** — delta de `local-web-dashboard` integrada con `axiom archive integrate --odd f2-panel-errores` (`prov:WEB:1` → `RF-WEB-57`).
 - **Pendiente de valorar (fuera de esta PR):** con «todos los 5xx», el 502 `integration_failed` (probar conexión, descubrir, alta desde work item) ya no muestra el motivo que da el tracker; queda en `ui.log`. Si resulta incómodo, se puede exceptuar el texto de `integrations.PortError`, que el plugin ya devuelve saneado.
 
 ## Spec viva
@@ -76,7 +76,7 @@ Añade el requisito general de los errores internos del panel y modifica los dos
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta (prov:WEB:1)
+### Requirement: Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta (RF-WEB-57)
 
 Toda respuesta 5xx del servidor del panel que nace de un error interno NO DEBE contener el texto de ese error, que puede llevar rutas del disco. El servidor DEBE añadir a `ui.log` una entrada con la fecha, una referencia corta de 8 caracteres hexadecimales, un código estable y el error completo, y la respuesta DEBE llevar ese código y el mensaje «Error interno (ref. <referencia>); detalle en ui.log», precedido, cuando la ruta lo da, de una frase fija sin rutas que dice qué falló. Los cuerpos tipados DEBEN conservar sus demás campos (código, continuación, variable de entorno, estado del repositorio). Las causas de las rutas de integraciones y del alta desde un work item DEBEN registrarse con los secretos ya redactados. Los errores 4xx conservan su mensaje. Una prueba del paquete DEBE fallar cuando una respuesta 5xx devuelve el texto de un error.
 
@@ -189,4 +189,16 @@ La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por age
 - **CUANDO** se instala OpenCode en el proyecto desde el dashboard
 - **ENTONCES** la respuesta es `500` con `success: false` y el mensaje de error interno con su referencia
 - **Y** la entrada de `ui.log` con esa referencia nombra la orden `opencode --version` y la causa del fallo
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-57
+    capability: local-web-dashboard
+    requirement: Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta (RF-WEB-57)
 ```

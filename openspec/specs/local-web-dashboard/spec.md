@@ -12,8 +12,8 @@ El paquete `internal/dashboard` implementa el servidor HTTP ligero basado en `ne
 
 ### Requirement: Endpoint REST de Información del Workspace (RF-WEB-01)
 
-El servidor DEBE responder a la ruta `GET /api/workspace` retornando una estructura JSON con los metadatos del espacio de trabajo declarados en `axiom.yaml`: nombre, topología (`monorepo-embedded`, `multirepo`), repositorio canónico de especificaciones, lista de roles con sus rutas y tecnologías, la política de ramas efectiva (`integration_branch` y `branch_prefix`, con los valores por defecto aplicados cuando `axiom.yaml` no declara `git:`), las entradas de `repositories:` y el estado general de validación de la topología. `/api/workspace` es de solo lectura: ninguna ruta del servidor DEBE modificar `axiom.yaml`, salvo `PUT /api/settings` (RF-WEB-19), que es la única vía de escritura de ese fichero (RF-WEB-10).
-(Previously: la respuesta era de solo lectura y ninguna ruta del servidor DEBÍA modificar `axiom.yaml`, sin la excepción de `PUT /api/settings`)
+El servidor DEBE responder a la ruta `GET /api/workspace` retornando una estructura JSON con los metadatos del espacio de trabajo declarados en `axiom.yaml`: nombre, topología (`monorepo-embedded`, `multirepo`), repositorio canónico de especificaciones, lista de roles con sus rutas y tecnologías, la política de ramas efectiva (`integration_branch` y `branch_prefix`, con los valores por defecto aplicados cuando `axiom.yaml` no declara `git:`), las entradas de `repositories:` y el estado general de validación de la topología. `/api/workspace` es de solo lectura: ninguna ruta del servidor DEBE modificar `axiom.yaml`, salvo `PUT /api/settings` (RF-WEB-19), que es la única vía de escritura de ese fichero (RF-WEB-10). Un fallo de lectura o validación DEBE responder `500` como error interno del panel: el motivo queda en `ui.log` con la referencia del mensaje.
+(Previously: el escenario de error exigía que el cuerpo JSON detallara el motivo del fallo de lectura o validación.)
 
 #### Scenario: Retorno exitoso de topología y roles
 - **DADO** un espacio de trabajo con un archivo `axiom.yaml` válido
@@ -25,7 +25,8 @@ El servidor DEBE responder a la ruta `GET /api/workspace` retornando una estruct
 - **DADO** un espacio de trabajo donde `axiom.yaml` no existe o contiene sintaxis corrupta
 - **CUANDO** se invoca `GET /api/workspace`
 - **ENTONCES** la respuesta tiene código `500 Internal Server Error`
-- **Y** el cuerpo JSON detalla el motivo del fallo de lectura o validación
+- **Y** el cuerpo JSON lleva el código `workspace_unreadable` y el mensaje de error interno con su referencia
+- **Y** `ui.log` tiene, bajo esa referencia, el motivo del fallo de lectura o validación
 
 #### Scenario: La respuesta incluye la política de ramas efectiva
 - **DADO** un `axiom.yaml` con `git.integration_branch: develop` y sin `git.branch_prefix`
@@ -42,8 +43,6 @@ El servidor DEBE responder a la ruta `GET /api/workspace` retornando una estruct
 - **CUANDO** un cliente envía `POST`, `PUT`, `PATCH` o `DELETE` a `/api/workspace`
 - **ENTONCES** el servidor responde `405 Method Not Allowed`
 - **Y** las escrituras de `axiom.yaml` solo existen mediante `PUT /api/settings` (RF-WEB-19)
-
----
 
 ### Requirement: Endpoints REST de Consulta de Incrementos (RF-WEB-02)
 
@@ -393,7 +392,8 @@ El servidor DEBE responder a `GET /api/agents` con la lista de agentes del catá
 
 ### Requirement: Instalar un Agente en el Proyecto Activo desde el Dashboard (RF-WEB-14)
 
-El servidor DEBE exponer `POST /api/agents/install` con un cuerpo `{"agent": "<id>"}` que instala ese único agente en el proyecto activo con el mismo núcleo que `axiom install --scope workspace --agent <id>`, sin depender del directorio actual del proceso. La instalación DEBE añadir el agente a `installed_agents` del estado del proyecto sin quitar los ya registrados. Antes de escribir nada, el servidor DEBE rechazar con `400` y el motivo un agente vacío, desconocido, no seleccionable o sin modo workspace, y con `409` una petición cuya raíz activa no es un proyecto de Axiom (sin marcador de workspace en ella). Un fallo de la instalación DEBE responder `500` con `success: false` y el error, que DEBE conservar la causa real (la orden que falló y por qué) en lugar de un mensaje genérico. Las instalaciones concurrentes DEBEN ejecutarse de una en una.
+El servidor DEBE exponer `POST /api/agents/install` con un cuerpo `{"agent": "<id>"}` que instala ese único agente en el proyecto activo con el mismo núcleo que `axiom install --scope workspace --agent <id>`, sin depender del directorio actual del proceso. La instalación DEBE añadir el agente a `installed_agents` del estado del proyecto sin quitar los ya registrados. Antes de escribir nada, el servidor DEBE rechazar con `400` y el motivo un agente vacío, desconocido, no seleccionable o sin modo workspace, y con `409` una petición cuya raíz activa no es un proyecto de Axiom (sin marcador de workspace en ella). Un fallo de la instalación DEBE responder `500` con `success: false`, un `message` que nombra el agente y en `error` el mensaje de error interno con su referencia; la causa real (la orden que falló y por qué) DEBE conservarse en `ui.log` bajo esa referencia. Las instalaciones concurrentes DEBEN ejecutarse de una en una.
+(Previously: el `error` del `500` llevaba la causa real en lugar de un mensaje genérico.)
 
 La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por agente, detectado en el equipo e instalado en el proyecto, y un botón «Instalar» en los que no están instalados. La lista DEBE omitir los agentes que Axiom no admite y los que no admiten el ámbito workspace, salvo que ya figuren instalados en el proyecto. El bloque DEBE ofrecer «Detectar de nuevo», que vuelve a consultar `GET /api/agents` y repinta solo ese bloque. Antes de llamar a la API de instalación, la interfaz DEBE pedir confirmación explicando que la instalación escribe en el repositorio y, según el agente, en la carpeta de usuario. Tras instalar, la interfaz DEBE refrescar la lista y el diagnóstico del Doctor.
 
@@ -436,12 +436,12 @@ La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por age
 - **CUANDO** se pulsa «Detectar de nuevo»
 - **ENTONCES** la interfaz vuelve a pedir `GET /api/agents` y repinta el bloque «Agentes» con la detección actual
 
-#### Scenario: El fallo de OpenCode conserva la causa
+#### Scenario: El fallo de OpenCode conserva la causa en `ui.log`
 
 - **DADO** un equipo donde `opencode --version` no se puede ejecutar
 - **CUANDO** se instala OpenCode en el proyecto desde el dashboard
-- **ENTONCES** la respuesta es `500` con `success: false`
-- **Y** el error nombra la orden `opencode --version` y la causa del fallo
+- **ENTONCES** la respuesta es `500` con `success: false` y el mensaje de error interno con su referencia
+- **Y** la entrada de `ui.log` con esa referencia nombra la orden `opencode --version` y la causa del fallo
 
 ### Requirement: Endpoint de Solo Lectura que Sirve Únicamente `resumen-spec.html` y `resumen-design.html` (RF-WEB-15)
 
@@ -1898,4 +1898,29 @@ El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api
 - **DADO** un diagnóstico hecho hace menos de 5 minutos en el proyecto abierto
 - **CUANDO** se pide `GET /api/ecosystem/doctor` sin `force`
 - **ENTONCES** se devuelve el mismo informe sin volver a ejecutar las comprobaciones
+
+### Requirement: Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta (RF-WEB-57)
+
+Toda respuesta 5xx del servidor del panel que nace de un error interno NO DEBE contener el texto de ese error, que puede llevar rutas del disco. El servidor DEBE añadir a `ui.log` una entrada con la fecha, una referencia corta de 8 caracteres hexadecimales, un código estable y el error completo, y la respuesta DEBE llevar ese código y el mensaje «Error interno (ref. <referencia>); detalle en ui.log», precedido, cuando la ruta lo da, de una frase fija sin rutas que dice qué falló. Los cuerpos tipados DEBEN conservar sus demás campos (código, continuación, variable de entorno, estado del repositorio). Las causas de las rutas de integraciones y del alta desde un work item DEBEN registrarse con los secretos ya redactados. Los errores 4xx conservan su mensaje. Una prueba del paquete DEBE fallar cuando una respuesta 5xx devuelve el texto de un error.
+
+#### Scenario: Un error de disco no devuelve la ruta y sí la referencia
+
+- **DADO** una ruta del panel cuyo servicio falla con un error de disco que nombra la ruta de un fichero
+- **CUANDO** el servidor responde `500`
+- **ENTONCES** el cuerpo lleva el código de la ruta y el mensaje «Error interno (ref. <referencia>); detalle en ui.log», sin la ruta
+- **Y** `ui.log` tiene una entrada con esa referencia y el error completo, ruta incluida
+
+#### Scenario: El fallo del servicio externo llega redactado a `ui.log`
+
+- **DADO** una conexión de integraciones cuyo servicio externo falla con un texto que contiene el PAT
+- **CUANDO** el servidor responde `502` con el código `integration_failed`
+- **ENTONCES** el cuerpo no contiene el PAT ni el texto del fallo
+- **Y** la entrada de `ui.log` con la referencia del mensaje lleva la causa con el PAT sustituido por `[redactado]`
+
+#### Scenario: Un error de validación conserva su mensaje
+
+- **DADO** una petición con un dato no válido
+- **CUANDO** el servidor responde `400`
+- **ENTONCES** el cuerpo lleva el mensaje del error de validación
+- **Y** no se añade nada a `ui.log`
 
