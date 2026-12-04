@@ -1,9 +1,8 @@
 # Axiom — Reglas Maestras del Proyecto y Guía de Agentes
 
-> **Proyecto:** Axiom (Fork y versión paralela de Gentle-AI)  
+> **Proyecto:** Axiom  
 > **Metodología:** Flujo Dual ODD (Cotidiano) & Spec-Driven Development (SDD) con Axiom  
-> **Memoria Persistente:** Engram MCP (`--project=axiom`)  
-> **Repositorio Upstream (v3 de referencia):** `c:/repos/gentle-ai` (Gentle-AI v3.0.2+)
+> **Memoria Persistente:** Engram MCP (`--project=axiom`)
 
 ---
 

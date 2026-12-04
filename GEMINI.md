@@ -1,8 +1,8 @@
 # Axiom — Reglas Maestras del Proyecto y Guía de Agentes
 
-> **Proyecto:** Axiom (Fork y versión paralela de Gentle-AI)  
+> **Proyecto:** Axiom  
 > **Propósito:** Evolución y desarrollo de flujos avanzados de IA, orquestación SDD y herramientas para agentes de codificación.  
-> **Stack Técnico:** Go 1.25+ (Go 1.27.0 en entorno local), panel web local (`axiom ui`), arquitectura de paquetes en `internal/`, arnés SDD nativo de Gentle-AI y memoria persistente Engram MCP.
+> **Stack Técnico:** Go 1.25+ (Go 1.27.0 en entorno local), panel web local (`axiom ui`), arquitectura de paquetes en `internal/`, arnés SDD nativo de Axiom y memoria persistente Engram MCP.
 
 ---
 
@@ -40,7 +40,7 @@ Reservado para grandes incrementos del sistema, cambios estructurales profundos 
    - `axiom sdd continue [cambio]`
    - `axiom sdd archive-compose [cambio]`
    - O bien gestionar el ciclo interactivamente desde el Dashboard Web local: `axiom ui`.
-5. **Verificación Formal Obligatoria:** A diferencia de upstream, en Axiom la verificación con tests automatizados y reporte formal (`verify-report.md`) es un pilar innegociable antes del archivado.
+5. **Verificación Formal Obligatoria:** En Axiom la verificación con tests automatizados y reporte formal (`verify-report.md`) es un pilar innegociable antes del archivado.
 6. **Precondición de integración o despliegue para `archive` (INC-21):** `archive` no procede como paso inmediato tras `verify-report.md` favorable; exige evidencia de integración o despliegue registrada con `axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged|deployment|attestation [--commit <sha>]`. Un incremento ya archivado queda congelado: cualquier corrección posterior se gestiona mediante un ticket de bug o un nuevo incremento, nunca modificando directamente `openspec/changes/archive/`.
 
 ### C. Política Git Diferencial, Worktrees y Ciclo de PRs (ODD-5)
@@ -71,10 +71,8 @@ El proyecto cuenta con el servidor MCP de **Engram** conectado bajo el espacio d
   - `cmd/`: Puntos de entrada ejecutables (CLI de la herramienta).
   - `internal/`: Paquetes y lógica interna del sistema (agentes, modelo, pipeline, catálogo, verificadores, etc.).
   - `openspec/`: Especificaciones vivas, cambios en curso (`openspec/changes/`) y cambios archivados (`openspec/changes/archive/`).
-  - `skills/`: Skills de desarrollo y flujos de trabajo de Gentle-AI.
+  - `skills/`: Skills de desarrollo y flujos de trabajo de Axiom.
 - **Pruebas y Calidad:**
   - `go test ./...` para pruebas unitarias.
   - `go vet ./...` para validación estática.
   - `gofmt` para formateo estándar de Go.
-- **Repositorio de Referencia Upstream (v3):**
-  - Código fuente local de la última versión de Gentle-AI (v3.0.2+): `c:/repos/gentle-ai` disponible para consultas de código, diffs y análisis de Git.
