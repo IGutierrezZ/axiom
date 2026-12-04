@@ -1,0 +1,129 @@
+// Pruebas de core/projectform.js. Orden local: `node --test "internal/dashboard/jstest/*.test.mjs"` (AGENTS.md).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  splitList, roleKeyFor, repoPathProblem, buildRoles, specsRepositoryProblem,
+  validateProjectForm, violationsFromError, adapterOptions, adapterWarning, adoptionPanel
+} from '../assets/js/core/projectform.js';
+
+test('splitList limpia espacios y entradas vacías', () => {
+  assert.deepEqual(splitList('a, b ,, c'), ['a', 'b', 'c']);
+  assert.deepEqual(splitList(''), []);
+  assert.deepEqual(splitList(undefined), []);
+});
+
+test('roleKeyFor usa la clave tecleada o la deriva del nombre', () => {
+  assert.equal(roleKeyFor({ key: ' api ' }), 'api');
+  assert.equal(roleKeyFor({ name: 'Front  End' }), 'front-end');
+  assert.equal(roleKeyFor({}), '');
+});
+
+test('repoPathProblem exige rutas relativas que no salgan del proyecto', () => {
+  assert.equal(repoPathProblem(''), '');
+  assert.equal(repoPathProblem('src/api'), '');
+  assert.equal(repoPathProblem('a/../b'), '');
+  assert.match(repoPathProblem('/srv/repo'), /ruta absoluta/);
+  assert.match(repoPathProblem('\\\\servidor\\repo'), /ruta absoluta/);
+  assert.match(repoPathProblem('C:repo'), /ruta absoluta/);
+  assert.match(repoPathProblem('../fuera'), /sale de la carpeta/);
+  assert.match(repoPathProblem('src/../../fuera'), /sale de la carpeta/);
+});
+
+test('buildRoles normaliza las tarjetas, ignora las vacías y usa «.» sin repositorios', () => {
+  const { roles, violations } = buildRoles([
+    { key: '', name: 'Back End', repos: 'api, worker', tech: 'go', nonBlocking: true },
+    { key: '', name: '', repos: '', tech: '' },
+    { key: 'web', name: '', repos: '', tech: '' }
+  ]);
+  assert.deepEqual(violations, []);
+  assert.deepEqual(roles, [
+    { key: 'back-end', name: 'Back End', repositories: ['api', 'worker'], non_blocking: true, tech: ['go'] },
+    { key: 'web', name: 'web', repositories: ['.'], non_blocking: false }
+  ]);
+});
+
+test('buildRoles avisa de roles sin identificador, repetidos o con repositorios fuera', () => {
+  const { roles, violations } = buildRoles([
+    { repos: 'api' },
+    { key: 'api' },
+    { key: 'api' },
+    { key: 'API' },
+    { key: 'web', repos: '../fuera' }
+  ]);
+  assert.equal(roles.length, 2);
+  assert.deepEqual(violations, [
+    'Hay un rol sin identificador ni nombre: rellena al menos uno de los dos o quítalo.',
+    'El identificador de rol «api» está repetido.',
+    'Los identificadores «api» y «API» solo se distinguen por las mayúsculas.',
+    'El repositorio «../fuera» del rol «web» sale de la carpeta del proyecto: debe quedar dentro de ella.'
+  ]);
+});
+
+test('specsRepositoryProblem: obligatorio, distinto de la raíz y dentro del proyecto', () => {
+  assert.match(specsRepositoryProblem(''), /obligatorio/);
+  assert.match(specsRepositoryProblem('./'), /propia carpeta del proyecto/);
+  assert.match(specsRepositoryProblem('../specs'), /sale de la carpeta/);
+  assert.equal(specsRepositoryProblem('specs'), '');
+});
+
+test('validateProjectForm según la topología', () => {
+  const embedded = validateProjectForm({ path: '/p', cards: [{ key: 'x', repos: '/abs' }], topology: 'monorepo-embedded' });
+  assert.deepEqual(embedded, { roles: [], specsRepository: '', violations: [] });
+
+  const multi = validateProjectForm({ path: ' ', cards: [{ key: 'api' }], topology: 'multirepo', specsRepository: ' specs ' });
+  assert.equal(multi.specsRepository, 'specs');
+  assert.deepEqual(multi.violations, ['Debes indicar la ruta del proyecto en disco.']);
+  assert.equal(multi.roles[0].key, 'api');
+
+  const missingSpecs = validateProjectForm({ path: '/p', cards: [], topology: 'multirepo', specsRepository: '' });
+  assert.equal(missingSpecs.specsRepository, '');
+  assert.equal(missingSpecs.violations.length, 1);
+});
+
+test('violationsFromError prefiere las violaciones del servidor', () => {
+  assert.deepEqual(violationsFromError({ data: { violations: ['a', 2] } }), ['a', '2']);
+  assert.deepEqual(violationsFromError({ message: 'caído', data: { violations: [] } }), ['Error: caído']);
+  assert.deepEqual(violationsFromError(undefined), ['Error: fallo desconocido']);
+});
+
+test('adapterOptions deshabilita los adaptadores sin modo workspace', () => {
+  assert.deepEqual(adapterOptions([
+    { id: 'claude-code', name: 'Claude Code', workspace: true },
+    { id: 'pi', workspace: false },
+    { id: 'kiro', workspace: false, reason: 'solo global' }
+  ]), [
+    { id: 'claude-code', name: 'Claude Code', disabled: false, reason: '' },
+    { id: 'pi', name: 'pi', disabled: true, reason: 'no admite el modo workspace' },
+    { id: 'kiro', name: 'kiro', disabled: true, reason: 'solo global' }
+  ]);
+  assert.deepEqual(adapterOptions(null), []);
+});
+
+test('adapterWarning solo avisa del fallo parcial de adaptadores', () => {
+  assert.equal(adapterWarning({}), '');
+  assert.equal(adapterWarning({ adapters: { error: '' } }), '');
+  assert.match(adapterWarning({ adapters: { error: 'sin permisos' } }), /\(sin permisos\)/);
+});
+
+test('adoptionPanel resume el informe y solo ofrece la instrucción con orígenes', () => {
+  assert.equal(adoptionPanel({}), null);
+  assert.equal(adoptionPanel({ adoption: { sources: [], context_candidates: [] } }), null);
+
+  const withSources = adoptionPanel({
+    adoption: { sources: [{ path: 'docs/req.md', units: '3' }, { path: 'b.md', units: 2 }], warnings: ['ojo'] },
+    adoption_instruction: 'axiom adopt'
+  });
+  assert.equal(withSources.sourceCount, 2);
+  assert.equal(withSources.unitCount, 5);
+  assert.deepEqual(withSources.warnings, ['ojo']);
+  assert.equal(withSources.instruction, 'axiom adopt');
+
+  const onlyContext = adoptionPanel({
+    adoption: { unit_count: 9, context_candidates: [{ path: 'docs', mode: 'maintained' }, { path: 'x', mode: 'raro' }] },
+    adoption_instruction: 'axiom adopt'
+  });
+  assert.equal(onlyContext.unitCount, 9);
+  assert.equal(onlyContext.instruction, '');
+  assert.deepEqual(onlyContext.candidates.map(c => c.modeLabel), ['mantenida', 'raro']);
+});
