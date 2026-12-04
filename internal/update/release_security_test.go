@@ -93,66 +93,9 @@ func TestReleaseWorkflowUsesFailClosedLeastPrivilegeGates(t *testing.T) {
 	}
 }
 
-func TestStablePromotionWorkflowUsesBoundSourceAndProtectedPublication(t *testing.T) {
-	workflow := readRepositoryFile(t, ".github", "workflows", "promote-stable-rc.yml")
-	for _, required := range []string{
-		"workflow_dispatch:",
-		"source_prerelease_tag:",
-		"stable_tag:",
-		"release_environment_policy_id:",
-		"concurrency:",
-		"./scripts/promote-stable-preflight.sh",
-		"ref: ${{ steps.provenance.outputs.source_sha }}",
-		"reset-empty-draft",
-		"environment: release",
-		"actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd",
-		"recovery_state",
-		"stable tag recovery identity changed",
-		"test -n \"$GH_TOKEN\"",
-		"./scripts/release-signing-preflight.sh",
-		"RELEASE_SIGNING_TAG: ${{ inputs.stable_tag }}",
-		"GORELEASER_CURRENT_TAG",
-		"ref: ${{ github.sha }}",
-		"path: orchestration",
-		"RELEASE_VERIFICATION_TAG: ${{ inputs.stable_tag }}",
-		"./scripts/verify-release-assets.sh",
-		"stable published recovery state changed",
-		"RELEASE_ENVIRONMENT_POLICY_TOKEN",
-		"--method DELETE",
-	} {
-		if !strings.Contains(workflow, required) {
-			t.Errorf("stable promotion workflow is missing %q", required)
-		}
-	}
-	if regexp.MustCompile(`(?i)actions/workflows/.*/disable`).MatchString(workflow) {
-		t.Error("stable promotion workflow must not disable the legacy publisher")
-	}
-	if regexp.MustCompile(`(?m)\bgit push\b`).MatchString(workflow) {
-		t.Error("stable promotion workflow must not push a tag from a shell step")
-	}
-	if strings.Contains(workflow, "GITHUB_REF_NAME: ${{ inputs.stable_tag }}") {
-		t.Error("stable promotion workflow must not override reserved GITHUB_REF_NAME")
-	}
-	if strings.Contains(workflow, "HOMEBREW_TAP_TOKEN") {
-		t.Error("stable promotion workflow still passes HOMEBREW_TAP_TOKEN, a secret no Homebrew tap needs")
-	}
-	action := regexp.MustCompile(`^\s*(-\s*)?uses:\s*[^@\s]+@([0-9a-f]{40})(?:\s|$)`)
-	scanner := bufio.NewScanner(strings.NewReader(workflow))
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.Contains(line, "uses:") && !action.MatchString(line) {
-			t.Errorf("stable promotion action is not pinned to a full commit SHA: %s", strings.TrimSpace(line))
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSigningMaterialCleanupFallsBackAndProvesAbsence(t *testing.T) {
 	for _, workflowPath := range [][]string{
 		{".github", "workflows", "release.yml"},
-		{".github", "workflows", "promote-stable-rc.yml"},
 	} {
 		workflow := readRepositoryFile(t, workflowPath...)
 		for _, required := range []string{
@@ -255,10 +198,7 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 `)
 
 	root := filepath.Clean(filepath.Join("..", ".."))
-	const (
-		releaseWorkflowRef   = "IGutierrezZ/axiom/.github/workflows/release.yml@refs/tags/v1.2.3"
-		promotionWorkflowRef = "IGutierrezZ/axiom/.github/workflows/promote-stable-rc.yml@refs/heads/main"
-	)
+	const releaseWorkflowRef = "IGutierrezZ/axiom/.github/workflows/release.yml@refs/tags/v1.2.3"
 	for _, tc := range []struct {
 		name            string
 		githubRef       string
@@ -270,12 +210,20 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 		wantOutput      string
 	}{
 		{
-			name:            "promotion tag overrides workflow dispatch main ref",
+			name:            "explicit verification tag replaces the ref name",
 			githubRef:       "main",
-			workflowRef:     promotionWorkflowRef,
+			workflowRef:     releaseWorkflowRef,
 			verificationTag: "v1.2.3",
 			setExplicitTag:  true,
 			wantSuccess:     true,
+		},
+		{
+			// Solo release.yml publica releases estables: la firma del workflow de
+			// promoción retirado ya no se acepta.
+			name:        "retired promotion workflow fails closed",
+			githubRef:   "v1.2.3",
+			workflowRef: "IGutierrezZ/axiom/.github/workflows/promote-stable-rc.yml@refs/heads/main",
+			wantOutput:  "unexpected signer workflow",
 		},
 		{
 			name:        "native tag ref remains supported",
@@ -284,7 +232,7 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 			wantSuccess: true,
 		},
 		{
-			name:            "empty explicit promotion tag fails closed",
+			name:            "empty explicit verification tag fails closed",
 			githubRef:       "v1.2.3",
 			workflowRef:     releaseWorkflowRef,
 			verificationTag: "",
@@ -375,44 +323,6 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 	}
 }
 
-func TestStablePromotionVerifyExistingRecoveryIsVerificationOnly(t *testing.T) {
-	workflow := readRepositoryFile(t, ".github", "workflows", "promote-stable-rc.yml")
-	for _, required := range []string{
-		"if (recovery === 'verify-existing' && (!release || release.data.draft || release.data.prerelease || !release.data.immutable",
-		"core.setOutput('publish', recovery === 'verify-existing' ? 'false' : 'true');",
-		"if: steps.tag.outputs.publish == 'true'",
-	} {
-		if !strings.Contains(workflow, required) {
-			t.Errorf("stable promotion recovery contract is missing %q", required)
-		}
-	}
-	for _, forbidden := range []string{
-		"github.rest.repos.updateRelease",
-		"github.rest.repos.uploadReleaseAsset",
-	} {
-		if strings.Contains(workflow, forbidden) {
-			t.Errorf("verify-existing recovery must not mutate published releases: found %q", forbidden)
-		}
-	}
-}
-
-func TestStablePromotionPreflightUsesRESTCompatibleReleaseID(t *testing.T) {
-	preflight := readRepositoryFile(t, "scripts", "promote-stable-preflight.sh")
-	for _, required := range []string{
-		"release(tagName: $tag) { databaseId }",
-		".data.repository.release.databaseId // empty",
-		"recovery_state=verify-existing",
-		"repos/$GITHUB_REPOSITORY/releases/$stable_release",
-	} {
-		if !strings.Contains(preflight, required) {
-			t.Errorf("stable promotion preflight is missing %q", required)
-		}
-	}
-	if strings.Contains(preflight, "release(tagName: $tag) { id }") {
-		t.Error("stable promotion preflight must not pass a GraphQL node ID to the REST release endpoint")
-	}
-}
-
 func TestGoReleaserSignsBoundManifestAndInjectsTrustAnchors(t *testing.T) {
 	config := readRepositoryFile(t, ".goreleaser.yaml")
 	for _, required := range []string{
@@ -485,18 +395,6 @@ func TestReleaseSecurityScriptsAreSyntacticallyValidAndFailClosed(t *testing.T) 
 				`head_sha=$GITHUB_SHA`,
 				`actions/workflows/$workflow_ref/runs`,
 				`[[ "$conclusion" == "success" ]]`,
-			},
-		},
-		{
-			path: "promote-stable-preflight.sh",
-			required: []string{
-				`databaseId`,
-				`source prerelease tag must be canonical`,
-				`workflow revision is not exact current origin/main`,
-				`stable tag is incompatible with the admitted source`,
-				`stable release state is incompatible with safe recovery`,
-				`recovery_state=%s`,
-				`GITHUB_SHA=$source_sha ./scripts/require-ci-success.sh`,
 			},
 		},
 		{

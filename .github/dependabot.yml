@@ -2,9 +2,8 @@
 # renovate.json no cubre. Abre como mucho una PR agrupada por semana. Las alertas
 # y las PR de seguridad se activan aparte, en Settings → Advanced Security.
 #
-# Las acciones de los workflows no se actualizan aquí: las de release.yml y
-# promote-stable-rc.yml están fijadas en el plan canónico de
-# internal/releasepolicy/policy.go, y una PR que solo cambia los workflows rompe
+# Las acciones de los workflows no se actualizan aquí: las de release.yml están
+# fijadas en el plan canónico de internal/releasepolicy/policy.go, y una PR que solo cambia los workflows rompe
 # las pruebas de política. Se suben a mano, con los workflows y el plan a la vez.
 #
 # pr-check.yml bloquea las PR cuyo autor no es el propietario, así que una PR de
