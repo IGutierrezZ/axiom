@@ -41,7 +41,7 @@ gh attestation verify axiom_X.Y.Z_linux_amd64.tar.gz.sbom.json \
   --source-ref refs/tags/vX.Y.Z
 ```
 
-A release published by the stable promotion workflow is signed by `IGutierrezZ/axiom/.github/workflows/promote-stable-rc.yml` instead, with the ref that dispatched it. The attestation proves which workflow, commit and runner built the file; the minisign signature remains the trust anchor the updater and the installers check. The post-publication `verify` job runs the same `gh attestation verify` on every archive and SBOM, bound to its own workflow and ref, and fails the release when any of them does not verify.
+Stable releases are published only by `release.yml` from a `vX.Y.Z` tag on `main`; the asset verification rejects any other signer workflow. The attestation proves which workflow, commit and runner built the file; the minisign signature remains the trust anchor the updater and the installers check. The post-publication `verify` job runs the same `gh attestation verify` on every archive and SBOM, bound to its own workflow and ref, and fails the release when any of them does not verify.
 
 The first release after this change is the real end-to-end check; it was not exercised by publishing a test release. On that release, confirm that:
 

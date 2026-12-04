@@ -54,8 +54,8 @@ subjects=("${archives[@]}" "${sboms[@]}")
 expected_assets=("${subjects[@]}" checksums.txt checksums.txt.minisig)
 
 # Las atestaciones de procedencia las firma el job de publicación del mismo flujo
-# y la misma ejecución que lanza esta verificación (release.yml desde la etiqueta,
-# o promote-stable-rc.yml), así que se exige exactamente esa identidad.
+# y la misma ejecución que lanza esta verificación (release.yml desde la etiqueta),
+# así que se exige exactamente esa identidad.
 : "${GITHUB_WORKFLOW_REF:?GITHUB_WORKFLOW_REF is required}"
 signer_workflow=${GITHUB_WORKFLOW_REF%%@*}
 signer_ref=${GITHUB_WORKFLOW_REF#*@}
@@ -63,7 +63,6 @@ signer_ref=${GITHUB_WORKFLOW_REF#*@}
 case "$signer_workflow" in
   "$GITHUB_REPOSITORY/.github/workflows/release.yml")
     [[ "$signer_ref" == "refs/tags/$tag" ]] || die "release workflow ref does not match the verified tag" ;;
-  "$GITHUB_REPOSITORY/.github/workflows/promote-stable-rc.yml") ;;
   *) die "unexpected signer workflow $signer_workflow" ;;
 esac
 

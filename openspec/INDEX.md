@@ -1,7 +1,7 @@
 # Catálogo Maestro de Especificaciones Vivas — Axiom
 
 > **Proyecto:** Axiom (Spec-Driven Development Platform)
-> **Última Sincronización:** 2026-12-02 13:47:07 UTC
+> **Última Sincronización:** 2026-12-04 07:37:38 UTC
 > **Total Dominios:** 50 | **Total Requerimientos:** 663 | **Total Escenarios BDD:** 3300
 
 ---
@@ -153,7 +153,7 @@ Contrato de nombre publicado por clase de superficie: instalador y tap, compuert
   - *Escenario BDD:* Los contratos de revisión no existen y el de SDD permanece
 - **[RF-DIS-10]** Procedencia, firma y CI de release con identidad axiom
   - *Escenario BDD:* La procedencia y la firma usan la identidad axiom
-  - *Escenario BDD:* La promoción consulta el repositorio propio
+  - *Escenario BDD:* Solo release.yml firma releases estables
 - **[RF-DIS-11]** Distribución de Windows sin firma Authenticode bajo el manifiesto firmado
   - *Escenario BDD:* La release incluye Windows bajo el mismo manifiesto
   - *Escenario BDD:* Instalación sin minisign

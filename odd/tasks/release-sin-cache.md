@@ -43,7 +43,8 @@ En `odd/tasks/alertas-codeql.md`, la fila de `actions/cache-poisoning/poisonable
 ## Progreso
 
 - T1 `599d52f6b`: `go test ./internal/releasepolicy/` y `./internal/update/ -run 'TestReleaseAndManualBuildWorkflowsDoNotUseCaches|TestReleaseWorkflow|TestPRCheck'` en verde.
+- PR #425. Mientras tanto, la #424 retiró `promote-stable-rc.yml` de `main`. Se trajo `main` a la rama con un merge (la rama ya estaba publicada) y la prueba queda sobre `release.yml` y `windows-artifact.yml`. Las alertas 1, 3, 5 y 7 eran de `promote-stable-rc.yml` y se cierran al desaparecer el fichero; quedan la 2, la 4 y la 6, de `windows-artifact.yml`.
 
 ## Siguiente paso
 
-PR; tras la fusión, descartar las alertas 1-7 como «won't fix» y ejecutar `done`.
+Tras la fusión, descartar las alertas 2, 4 y 6 como «won't fix» y ejecutar `done`.
