@@ -2,7 +2,7 @@
 
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/f2-dependencias.md`, en la rama `inc/f2-dependencias` (worktree `C:\repos\axiom-wt\f2-dependencias\axiom`, creado desde `origin/main` `b4271e6ab` el 2026-12-04).
 > Espejo de recuperación en Engram: topic `odd/f2-dependencias/tasks`, proyecto `axiom`.
-> **Estado:** T1–T4 hechas; pendiente la PR.
+> **Estado:** T1–T4 hechas; PR en curso.
 
 ## Objetivo
 
@@ -62,10 +62,13 @@ TDD: desactivado (sin configuración de proyecto ni de sesión). Refactor sin ca
 
 ## Progreso y evidencias
 
-- T1 `4c038779c`: `go build ./...`; `go test ./internal/channel ./internal/update/upgrade -run "Channel|Engram"` y `go test ./internal/cli -run "InstallChannel|NormalizeInstallFlags|CommunityTool|ComponentPaths"` en verde.
-- T2 `62dbffbe8`: `go test` de `sddgate`, `changestart`, `integrations`, `acceptancetests/marks` (incluida `TestPackageImports`), `state`, `catalog` y `sddpublish` (incluido RF-PUB-07) en verde; `go test ./internal/cli -run "Gate|Publish|IntegrationsGateway|WorkItem|PhaseModel|Workspace|Refusal|ByDesign|Integration(Verb|Connect|Discover)"` y `go test ./internal/dashboard -run "Gate|Marks|Integration|WorkItem|Models|Adapter|Agent|Secret"` en verde. La instantánea del commit se compiló aparte (`go build` y `go vet`).
-- T3 `d4538b2a1`: `dashboard.Commands` y `SetCommands` (inyección por proceso: varias funciones del panel que las usan no tienen `*Service`, y `cmd/axiom` crea servicios en tres sitios); `cmd/axiom` las inyecta al arrancar y en su `TestMain`, y el `TestMain` del panel inyecta las reales. Sin inyectar, cada orden devuelve error y la guarda falla en cerrado (`TestCommandsMissingFailClosed`). `go test ./internal/dashboard -run "Commands|Doctor|Restore|Adapter|Agent|Models|Increment|Branch|Handoff|Cumulative|WorkItem|SkillCheck"` y `go test ./cmd/axiom -run "Change|Increment|HandoffBranchGuard|UI"` en verde.
-- T4: `go test ./internal/integrations -run TestImports` en verde; con un fichero de prueba que importa `cli` en `internal/dashboard`, la regla falla y lo nombra.
+- T1 `986829e7f`: `go build ./...`; `go test ./internal/channel ./internal/update/upgrade -run "Channel|Engram"` y `go test ./internal/cli -run "InstallChannel|NormalizeInstallFlags|CommunityTool|ComponentPaths"` en verde.
+- T2 `6261d82f8`: `go test` de `sddgate`, `changestart`, `integrations`, `acceptancetests/marks` (incluida `TestPackageImports`), `state`, `catalog` y `sddpublish` (incluido RF-PUB-07) en verde; `go test ./internal/cli -run "Gate|Publish|IntegrationsGateway|WorkItem|PhaseModel|Workspace|Refusal|ByDesign|Integration(Verb|Connect|Discover)"` y `go test ./internal/dashboard -run "Gate|Marks|Integration|WorkItem|Models|Adapter|Agent|Secret"` en verde. La instantánea del commit se compiló aparte (`go build` y `go vet`).
+- T3 `7c4f963d6`: `dashboard.Commands` y `SetCommands` (inyección por proceso: varias funciones del panel que las usan no tienen `*Service`, y `cmd/axiom` crea servicios en tres sitios); `cmd/axiom` las inyecta al arrancar y en su `TestMain`, y el `TestMain` del panel inyecta las reales. Sin inyectar, cada orden devuelve error y la guarda falla en cerrado (`TestCommandsMissingFailClosed`). `go test ./internal/dashboard -run "Commands|Doctor|Restore|Adapter|Agent|Models|Increment|Branch|Handoff|Cumulative|WorkItem|SkillCheck"` y `go test ./cmd/axiom -run "Change|Increment|HandoffBranchGuard|UI"` en verde.
+- T4 `4a190de13`: `go test ./internal/integrations -run TestImports` en verde; con un fichero de prueba que importa `cli` en `internal/dashboard`, la regla falla y lo nombra.
+
+- Guarda de tamaño (`TestProductionSizesDoNotGrow`, entró en `main` con #431): en lugar de subir límites, T1 saca de `run.go` la instalación de engram del canal beta (`engram_beta.go`, y su entrada de `.refusal-ratchet-baseline.txt` pasa al fichero nuevo con el mismo mensaje), T2 añade `GateRecordOutcome.AddNotice` para que `gofmt` no parta el literal de `RecordGate`, y T3 inyecta las órdenes en un `init` de `cmd/axiom` (sin alargar `main`) y saca `diagnose` a `service_doctor.go`. La línea base baja: `run.go` 3230 → 3194 y `service.go` 1953 → 1921.
+- Rebase sobre `origin/main` `05a75f097` (con #431, #432 y #433) sin conflictos.
 
 ## Siguiente paso
 
