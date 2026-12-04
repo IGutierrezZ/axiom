@@ -1924,3 +1924,25 @@ Toda respuesta 5xx del servidor del panel que nace de un error interno NO DEBE c
 - **ENTONCES** el cuerpo lleva el mensaje del error de validación
 - **Y** no se añade nada a `ui.log`
 
+### Requirement: Búsqueda por Texto en la Pantalla de Incrementos (RF-WEB-58)
+
+Cada elemento de `GET /api/increments` DEBE incluir el campo `external_ref` cuando el cambio procede de un work item: en un cambio SDD, el valor `external_ref` de su `context/work-item.json`; en una feature ODD, el de la línea `external_ref:` de la cabecera de su documento. Sin work item, el campo NO DEBE aparecer. La pantalla de Incrementos DEBE ofrecer un campo de búsqueda que filtre en el cliente, sin nuevas peticiones, por el nombre, el título y la `external_ref` de cada cambio, sin distinguir mayúsculas ni tildes y exigiendo que aparezcan todas las palabras escritas. La búsqueda DEBE combinarse con los filtros de fase y de rol, los contadores de los filtros DEBEN contar solo los cambios que coinciden y, con una búsqueda escrita, la sección de archivados del tablero DEBE mostrarse desplegada. «Quitar filtros» DEBE borrar también la búsqueda.
+
+#### Scenario: Encontrar un archivado por su work item
+
+- **DADO** un cambio archivado cuyo `context/work-item.json` declara `"external_ref": "ado:1234"`
+- **CUANDO** se escribe `ado:1234` en el campo de búsqueda de Incrementos
+- **ENTONCES** el cambio aparece en la sección de archivados desplegada y los demás que no coinciden no se muestran
+
+#### Scenario: La búsqueda ignora mayúsculas y tildes
+
+- **DADO** una feature ODD titulada «Búsqueda de incrementos»
+- **CUANDO** se escribe `busqueda INCREMENTOS`
+- **ENTONCES** la feature coincide
+
+#### Scenario: Sin work item no hay `external_ref`
+
+- **DADO** un cambio sin `context/work-item.json`
+- **CUANDO** se realiza `GET /api/increments`
+- **ENTONCES** su elemento no incluye el campo `external_ref`
+

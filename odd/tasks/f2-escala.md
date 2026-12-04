@@ -47,7 +47,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 - [x] T1 · Búsqueda por texto en Incrementos: `external_ref` en el resumen, `matchesQuery` en `core/` con sus pruebas `node --test`, campo de búsqueda en la pantalla. Commit `62bbe770b`. Pruebas: `node --test` (100 en verde), `go test ./internal/dashboard/ -run 'Asset|…|ParseODD|ExternalRef'` en verde. Sin revisión visual en un navegador (el panel necesita su servidor).
 - [x] T2 · Benchmarks de `Store.List`, del listado de incrementos y del catálogo de la spec viva con generador de N archivados; cifras y decisión de paginación en este documento.
-- [ ] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-escala`, en el commit que cierra la feature.
+- [x] T3 · `## Spec viva` integrada con `axiom archive integrate --odd f2-escala`, en el commit que cierra la feature (RF-WEB-58).
 
 Ruta: T1, T2 y T3 en línea (unidades acotadas y ya mapeadas; sin motivo para delegar un escritor).
 
@@ -85,7 +85,7 @@ La mejora que sí atacaría el coste está fuera de este alcance y queda como se
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Búsqueda por Texto en la Pantalla de Incrementos (prov:WEB:1)
+### Requirement: Búsqueda por Texto en la Pantalla de Incrementos (RF-WEB-58)
 
 Cada elemento de `GET /api/increments` DEBE incluir el campo `external_ref` cuando el cambio procede de un work item: en un cambio SDD, el valor `external_ref` de su `context/work-item.json`; en una feature ODD, el de la línea `external_ref:` de la cabecera de su documento. Sin work item, el campo NO DEBE aparecer. La pantalla de Incrementos DEBE ofrecer un campo de búsqueda que filtre en el cliente, sin nuevas peticiones, por el nombre, el título y la `external_ref` de cada cambio, sin distinguir mayúsculas ni tildes y exigiendo que aparezcan todas las palabras escritas. La búsqueda DEBE combinarse con los filtros de fase y de rol, los contadores de los filtros DEBEN contar solo los cambios que coinciden y, con una búsqueda escrita, la sección de archivados del tablero DEBE mostrarse desplegada. «Quitar filtros» DEBE borrar también la búsqueda.
 
@@ -106,4 +106,16 @@ Cada elemento de `GET /api/increments` DEBE incluir el campo `external_ref` cuan
 - **DADO** un cambio sin `context/work-item.json`
 - **CUANDO** se realiza `GET /api/increments`
 - **ENTONCES** su elemento no incluye el campo `external_ref`
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-58
+    capability: local-web-dashboard
+    requirement: Búsqueda por Texto en la Pantalla de Incrementos (RF-WEB-58)
 ```
