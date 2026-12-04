@@ -1,0 +1,51 @@
+# Línea base del trinquete de tamaños (internal/sizeratchet).
+# Ficheros de producción de más de 800 líneas: <ruta>	<líneas>
+# Funciones de 150 líneas o más: <ruta>	<función>	<líneas>
+# Ninguna entrada puede crecer y no puede entrar una nueva. Cuando algo encoge,
+# bájala con:
+#   AXIOM_SIZE_BASELINE=update go test ./internal/sizeratchet -run TestProductionSizesDoNotGrow
+cmd/axiom/main.go	2114
+cmd/axiom/main.go	main	186
+internal/app/app.go	RunArgsFrom	219
+internal/branch/engine/ensure.go	Engine.Ensure	167
+internal/cli/doctor.go	855
+internal/cli/integrations_time.go	913
+internal/cli/run.go	3230
+internal/cli/run.go	componentApplyStep.Run	277
+internal/cli/run.go	componentPathsWithWorkspaceScoped	218
+internal/cli/run.go	runInstall	186
+internal/cli/sdd_gate_core.go	RecordGate	177
+internal/cli/sync.go	2389
+internal/cli/sync.go	componentSyncStep.Run	212
+internal/cli/sync.go	runSyncResolved	170
+internal/cli/sync.go	runSyncWithSelectionScoped	159
+internal/components/communitytool/pi_codegraph.go	1093
+internal/components/communitytool/tool.go	InstallWithHome	156
+internal/components/engram/inject.go	1194
+internal/components/engram/inject.go	injectWithOptions	281
+internal/components/engram/save.go	saveTopicExchange	169
+internal/components/filemerge/json_merge.go	972
+internal/components/persona/inject.go	inject	182
+internal/components/sdd/inject.go	3594
+internal/components/sdd/inject.go	Inject	461
+internal/components/sdd/profiles.go	GenerateProfileOverlay	158
+internal/components/uninstall/service.go	2015
+internal/components/uninstall/service.go	Service.componentOperations	311
+internal/components/uninstall/workspace.go	986
+internal/dashboard/server.go	1348
+internal/dashboard/service.go	1953
+internal/dashboard/service.go	Service.inspectIncrement	196
+internal/dashboard/types.go	1085
+internal/hub/init.go	Initializer.Init	194
+internal/kickoff/args.go	ParseSealArgs	164
+internal/livespec/ids.go	846
+internal/opencode/background.go	887
+internal/openspecdoc/compose.go	Compose	162
+internal/releasepolicy/policy.go	847
+internal/releasepolicy/policy.go	validateArtifacts	177
+internal/reqid/template.go	compileTemplate	151
+internal/sddpublish/publish.go	Publisher.Run	241
+internal/sddstatus/runtime_ledger.go	1018
+internal/sddstatus/status.go	2149
+internal/sddstatus/status.go	resolveByPreferenceOrder	263
+internal/update/upgrade/strategy.go	870

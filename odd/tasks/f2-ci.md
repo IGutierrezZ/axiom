@@ -19,6 +19,14 @@
   - Regeneración: `AXIOM_SIZE_BASELINE=update go test ./internal/sizeratchet -run TestProductionSizesDoNotGrow`. Solo baja o quita entradas; se niega si algo creció o es nuevo. Subir un límite es una edición a mano de la línea base, visible en la revisión. Sin línea base, la escribe entera.
   - Guarda transversal: va en `scripts/pre-pr-guards.txt`. En la CI corre en el grupo `rest` de `go-tests`.
   - El troceo de los ficheros no entra: se hará cuando se toque cada uno.
+  - Los ficheros generados (`// Code generated ... DO NOT EDIT.`) no cuentan.
+
+## Revalidación contra `main` (`b4271e6ab`, 2026-12-04)
+
+- `inject.go` está en `internal/components/sdd/inject.go` (no en `internal/sdd/`): 3594 líneas, `Inject` con 461.
+- `internal/cli/run.go` 3230 y `internal/cli/sync.go` 2389, como en el diseño; `cmd/axiom/main.go` bajó a 2114 (la retirada de `axiom archive sync`).
+- 20 ficheros de más de 800 líneas y 25 funciones de 150 o más (el diseño contaba 24).
+- `windows-runtime` y su filtro de rutas, sin cambios; la CI no tenía ningún paso con `GOOS=windows`.
 
 ## Alcance autorizado
 
@@ -37,7 +45,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 ## Tareas
 
 - [x] T1 · F2-4: paso `GOOS=windows go vet ./...` en el job de Linux (`binary-smoke`); comprobar que hoy pasa y que un error de compilación solo de Windows lo hace fallar. Evidencia (2026-12-04, sobre `b4271e6ab`): `GOOS=windows go vet ./...` sale con 0 y sin avisos; con `return "x"` en una función `int` añadida temporalmente a `internal/cli/compatibility_transaction_windows.go`, `GOOS=windows go vet ./internal/cli` sale con 1 («cannot use "x" (untyped string constant) as int value») y `GOOS=linux go vet ./internal/cli` sale con 0; cambio revertido.
-- [ ] T2 · F2-8: trinquete de tamaños con su línea base, su guarda y su documentación; comprobar que falla con un fichero que crece y con una función nueva de 150 líneas, y que pasa cuando algo encoge y la línea base se ajusta.
+- [x] T2 · F2-8: trinquete de tamaños con su línea base, su guarda y su documentación; comprobar que falla con un fichero que crece y con una función nueva de 150 líneas, y que pasa cuando algo encoge y la línea base se ajusta. Evidencia: `go test ./internal/sizeratchet -count=1` en verde, con `TestRatchetFailsWhenAFileGrows` (900 → 901 falla y la regeneración se niega a subir el límite), `TestRatchetFailsWithANewLongFunction` (una función nueva de 150 líneas falla), `TestRatchetDemandsAndAcceptsALowerBaselineWhenSomethingShrinks` (lo que encoge o baja del umbral falla hasta regenerar; tras regenerar, pasa) y `TestMeasureCountsOnlyProductionCodeAboveTheLimits` (umbrales exactos; excluye pruebas, `testdata`, ocultos y generados; nombra los métodos `Tipo.Método`).
 
 Ruta: T1 y T2 en línea (cambios acotados; sin motivo para delegar un escritor).
 
