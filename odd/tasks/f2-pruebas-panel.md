@@ -45,15 +45,19 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [ ] T1 · `package.json` en módulo ES y pruebas de `core/` en `internal/dashboard/jstest/`.
-- [ ] T2 · Paso de la CI y orden local en `AGENTS.md`.
+- [x] T1 · `package.json` en módulo ES y pruebas de `core/` en `internal/dashboard/jstest/`. Commit `ebe48e78e`.
+- [x] T2 · Paso de la CI y orden local en `AGENTS.md`. Commit `55b4ec88e`.
 
 Ruta: T1 y T2, en línea (sin disparador de delegación: lectura acotada a `core/` y escritura de un solo hilo).
 
 ## Progreso y evidencia
 
-(pendiente)
+- `node --test "internal/dashboard/jstest/*.test.mjs"` (y `npm test`) con Node 24.20: 99 pruebas en 12 ficheros, todas en verde, en unos 0,3 s.
+- Prueba negativa 1: `shortHash` con `>=` en lugar de `>` no la detectaba ninguna prueba; se añadió el caso de longitud exacta y la mutación pasa a fallar (salida 1). Revertida.
+- Prueba negativa 2: `safeHref` admitiendo cualquier esquema hace fallar dos pruebas (salida 1). Revertida.
+- `go test ./internal/dashboard -run 'AreServed|Runtime' -count=1`: ok (el embebido y las pruebas Go que ejecutan Node no cambian).
+- CI: pendiente de la PR.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr f2-pruebas-panel -Lane odd`.
