@@ -19,8 +19,17 @@
     one-line install documented in the README; parameters live inside Main so no
     top-level param block breaks that form.
 
+    -Version vX.Y.Z (or $env:AXIOM_VERSION, which also works piped) installs
+    that published release instead of the latest one, for instance to go back
+    to the previous version, with the same signature and checksum checks. It
+    only accepts an exact stable tag and only applies to the binary install.
+
 .EXAMPLE
     .\install.ps1
+
+.EXAMPLE
+    # Instala una version concreta (por ejemplo, la anterior).
+    .\install.ps1 -Version v3.10.0
 
 .EXAMPLE
     # Install the binary in another folder.
@@ -64,6 +73,9 @@ $AUTOSTART_TASK_NAME = "Axiom"
 # the release embeds in every binary; docs/release-signing.md explains rotation.
 $RELEASE_MINISIGN_PUBLIC_KEYS = "RWRN6hEVI0IMOScISOw3RQOo0FdFhdoh+rSZVQ2rghaz9f6jM/DkEgmQ"
 $DEFAULT_INSTALL_DIR = Join-Path $env:LOCALAPPDATA "Programs\Axiom\bin"
+# An exact stable release tag, the only kind the release pipeline signs: both
+# the latest release and a requested -Version must match it.
+$STABLE_TAG_PATTERN = '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 
 function Write-Info    { param([string]$Message) Write-Host "[info]    $Message" -ForegroundColor Blue }
 function Write-Success { param([string]$Message) Write-Host "[ok]      $Message" -ForegroundColor Green }
@@ -169,10 +181,32 @@ function Get-LatestReleaseVersion {
         Stop-WithError ("Could not read the latest release from {0}: {1}" -f $api, $_.Exception.Message)
     }
     $tag = [string]$release.tag_name
-    if ($tag -notmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+    if ($tag -cnotmatch $STABLE_TAG_PATTERN) {
         Stop-WithError ("The latest release tag is not an exact stable version: '{0}'" -f $tag)
     }
     return $tag.Substring(1)
+}
+
+# Stops unless $Tag, the version requested with -Version or AXIOM_VERSION, is an
+# exact stable release tag.
+function Assert-RequestedVersion {
+    param([string]$Tag)
+    if ($Tag -cnotmatch $STABLE_TAG_PATTERN) {
+        Stop-WithError ("La version pedida '{0}' no es una etiqueta estable exacta: usa el formato vX.Y.Z, por ejemplo v3.10.0. No se ha instalado nada." -f $Tag)
+    }
+}
+
+# Returns the version (without the v) of the release to install: the requested
+# tag when there is one, without asking the GitHub API, or else the latest
+# release. A tag that does not exist fails when its files are downloaded.
+function Get-ReleaseVersion {
+    param([string]$Requested)
+    if (-not $Requested) {
+        return Get-LatestReleaseVersion
+    }
+    Assert-RequestedVersion -Tag $Requested
+    Write-Info ("Version pedida: {0} (no se consulta la ultima release)" -f $Requested)
+    return $Requested.Substring(1)
 }
 
 # Returns the SHA-256 that checksums.txt lists for $AssetName. The name must
@@ -260,7 +294,7 @@ function Install-BinaryFile {
 }
 
 function Install-ViaBinary {
-    param([string]$Arch, [string]$InstallDir)
+    param([string]$Arch, [string]$InstallDir, [string]$RequestedVersion = "")
 
     Write-Step "Installing the published Windows binary"
     Assert-Minisign
@@ -268,7 +302,7 @@ function Install-ViaBinary {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = "SilentlyContinue"
 
-    $version = Get-LatestReleaseVersion
+    $version = Get-ReleaseVersion -Requested $RequestedVersion
     $tag = "v$version"
     $assetName = "{0}_{1}_windows_{2}.zip" -f $BINARY_NAME, $version, $Arch
     $baseUrl = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/download/$tag"
@@ -580,6 +614,8 @@ function Main {
 
         [string]$InstallDir = "",
 
+        [string]$Version = $(if ($env:AXIOM_VERSION) { $env:AXIOM_VERSION } else { "" }),
+
         [switch]$Insecure,
 
         [switch]$NoAutostart,
@@ -592,10 +628,16 @@ function Main {
         Stop-WithError "-Insecure is not supported: the checksum is always verified."
     }
     if ($Channel -eq "nightly") { $Channel = "beta" }
+    if ($Version) {
+        Assert-RequestedVersion -Tag $Version
+    }
 
     $installMethod = Get-InstallMethod -Forced $Method -Channel $Channel
     if ($InstallDir -and $installMethod -eq "go") {
         Stop-WithError "-InstallDir only applies to the binary install. For go install, configure go env GOBIN instead."
+    }
+    if ($Version -and $installMethod -eq "go") {
+        Stop-WithError "-Version (o AXIOM_VERSION) solo se aplica al binario publicado, que se verifica con minisign: no se combina con el canal beta ni con -Method go. No se ha instalado nada."
     }
     $arch = Get-Platform
     if ($installMethod -eq "go") {
@@ -603,7 +645,7 @@ function Main {
         $installed = Install-ViaGo -Channel $Channel
     } else {
         if (-not $InstallDir) { $InstallDir = $DEFAULT_INSTALL_DIR }
-        $installed = Install-ViaBinary -Arch $arch -InstallDir $InstallDir
+        $installed = Install-ViaBinary -Arch $arch -InstallDir $InstallDir -RequestedVersion $Version
     }
     $binaryPath = Test-Installation -BinaryPath $installed
     $shortcuts = $false
