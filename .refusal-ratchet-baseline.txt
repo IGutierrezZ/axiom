@@ -1,4 +1,5 @@
 internal/cli/codegraph.go	"unsafe CodeGraph root %q"
+internal/cli/engram_beta.go	"go env returned empty GOBIN and GOPATH"
 internal/cli/install.go	"unexpected install argument %q"
 internal/cli/restore.go	"no backups available to restore"
 internal/cli/restore.go	"no confirmation provided (use --yes to skip prompt)"
@@ -7,7 +8,6 @@ internal/cli/run.go	"Antigravity and Gemini CLI write rules to ~/.gemini/GEMINI.
 internal/cli/run.go	"component %q is not supported in install runtime"
 internal/cli/run.go	"empty command in sequence"
 internal/cli/run.go	"empty command sequence"
-internal/cli/run.go	"go env returned empty GOBIN and GOPATH"
 internal/cli/run.go	"go was installed but is still not available in PATH"
 internal/cli/run.go	"go was installed but is still not available in PATH; restart the terminal and retry"
 internal/cli/run.go	"install command for %q resolved to an empty sequence (unsupported platform or resolver misconfiguration)"

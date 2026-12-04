@@ -1,4 +1,4 @@
-package cli
+package channel
 
 import (
 	"strings"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestResolveInstallChannel(t *testing.T) {
-	t.Setenv(channelEnvVar, "")
+	t.Setenv(ChannelAxiomEnvVar, "")
 
 	tests := []struct {
 		name      string

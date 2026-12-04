@@ -22,6 +22,7 @@ import (
 	opencodeagent "github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v3/internal/assets"
 	"github.com/IGutierrezZ/axiom/v3/internal/backup"
+	"github.com/IGutierrezZ/axiom/v3/internal/channel"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/agentguidance"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/communitytool"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
@@ -603,43 +604,6 @@ func defaultGoEnv(keys ...string) (map[string]string, error) {
 	return values, nil
 }
 
-func goInstallBinDirFromGoEnv() (string, error) {
-	values, err := goEnv("GOBIN", "GOPATH")
-	if err != nil {
-		return "", err
-	}
-	if gobin := strings.TrimSpace(values["GOBIN"]); gobin != "" {
-		return gobin, nil
-	}
-	if gopath := strings.TrimSpace(values["GOPATH"]); gopath != "" {
-		return filepath.Join(gopath, "bin"), nil
-	}
-	return "", fmt.Errorf("go env returned empty GOBIN and GOPATH")
-}
-
-const engramBetaGoInstallPackage = "github.com/Gentleman-Programming/engram/cmd/engram@main"
-
-func installBetaEngramFromMain() (string, error) {
-	if err := runCommand("go", "install", engramBetaGoInstallPackage); err != nil {
-		return "", err
-	}
-
-	binDir, err := goInstallBinDirFromGoEnv()
-	if err != nil {
-		return "", fmt.Errorf("resolve go install bin dir: %w", err)
-	}
-
-	binaryName := "engram"
-	if runtime.GOOS == "windows" {
-		binaryName += ".exe"
-	}
-	binaryPath := filepath.Join(binDir, binaryName)
-	if err := prependToPath(binDir); err != nil {
-		return "", err
-	}
-	return binaryPath, nil
-}
-
 func prependToPath(dir string) error {
 	if dir == "" {
 		return nil
@@ -692,7 +656,7 @@ type installRuntime struct {
 	selection    model.Selection
 	resolved     planner.ResolvedPlan
 	profile      system.PlatformProfile
-	channel      InstallChannel
+	channel      channel.InstallChannel
 	backupRoot   string
 	state        *runtimeState
 
@@ -776,7 +740,7 @@ func (s *runtimeState) compatibilityChangedFiles() []string {
 }
 
 // newInstallRuntimeAt es newInstallRuntime con la raíz del workspace ya resuelta.
-func newInstallRuntimeAt(homeDir, workspaceDir string, scope InstallScope, channel InstallChannel, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
+func newInstallRuntimeAt(homeDir, workspaceDir string, scope InstallScope, channel channel.InstallChannel, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
 	backupRoot := backup.BackupRootFor(homeDir)
 	// En ámbito workspace no se abre la transacción de ~/.agents/skills: esa copia
 	// de compatibilidad no se refresca y no hay nada que anclar ni capturar.
@@ -1434,7 +1398,7 @@ type componentApplyStep struct {
 	agents       []model.AgentID
 	selection    model.Selection
 	profile      system.PlatformProfile
-	channel      InstallChannel
+	channel      channel.InstallChannel
 	state        *runtimeState
 
 	backgroundPolicy bool

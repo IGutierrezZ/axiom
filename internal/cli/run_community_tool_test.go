@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/channel"
 	"github.com/IGutierrezZ/axiom/v3/internal/components/communitytool"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/pipeline"
@@ -193,7 +194,7 @@ func TestCodeGraphFailureDoesNotLeaveEarlierOpenCodePluginRegistration(t *testin
 		return communitytool.Result{Tool: model.CommunityToolCodeGraph}, errors.New("CodeGraph reconciliation failed")
 	}
 
-	runtime, err := newInstallRuntime(home, ScopeGlobal, ChannelStable, model.Selection{
+	runtime, err := newInstallRuntime(home, ScopeGlobal, channel.ChannelStable, model.Selection{
 		Agents:          []model.AgentID{model.AgentOpenCode},
 		OpenCodePlugins: []model.OpenCodeCommunityPluginID{model.OpenCodePluginSubAgentStatusline},
 		CommunityTools:  []model.CommunityToolID{model.CommunityToolCodeGraph},
@@ -238,7 +239,7 @@ func TestInstallRollbackRestoresSelectedOpenCodePluginPathsAfterPluginRegistrati
 				return communitytool.Result{Tool: model.CommunityToolCodeGraph}, nil
 			}
 
-			runtime, err := newInstallRuntime(home, ScopeGlobal, ChannelStable, model.Selection{
+			runtime, err := newInstallRuntime(home, ScopeGlobal, channel.ChannelStable, model.Selection{
 				Agents: []model.AgentID{model.AgentOpenCode},
 				OpenCodePlugins: []model.OpenCodeCommunityPluginID{
 					model.OpenCodePluginSubAgentStatusline,
@@ -318,7 +319,7 @@ func TestSuccessfulCodeGraphReconciliationStillRegistersOpenCodePlugin(t *testin
 		return communitytool.Result{Tool: model.CommunityToolCodeGraph}, nil
 	}
 
-	runtime, err := newInstallRuntime(home, ScopeGlobal, ChannelStable, model.Selection{
+	runtime, err := newInstallRuntime(home, ScopeGlobal, channel.ChannelStable, model.Selection{
 		Agents:          []model.AgentID{model.AgentOpenCode},
 		OpenCodePlugins: []model.OpenCodeCommunityPluginID{model.OpenCodePluginSubAgentStatusline},
 		CommunityTools:  []model.CommunityToolID{model.CommunityToolCodeGraph},

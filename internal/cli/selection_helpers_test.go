@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/channel"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/planner"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
@@ -55,7 +56,7 @@ func SetCommandOutputStreaming(enabled bool) func() {
 	}
 }
 
-func newInstallRuntime(homeDir string, scope InstallScope, channel InstallChannel, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
+func newInstallRuntime(homeDir string, scope InstallScope, channel channel.InstallChannel, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
 	// En ámbito workspace la raíz es la del proyecto, no la carpeta desde la que
 	// se lanzó el comando. El aviso al usuario lo emite quien llama.
 	workspaceDir, _ := resolveWorkspaceDir(scope, homeDir)
