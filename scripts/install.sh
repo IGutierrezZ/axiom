@@ -74,6 +74,11 @@ The binary method needs minisign (brew install minisign, apt install minisign):
 it verifies the signature of checksums.txt with the pinned release keys and the
 archive's SHA-256 before installing anything.
 
+Environment:
+  AXIOM_VERSION=vX.Y.Z  Instala esa release en lugar de la última (por ejemplo, para
+                        volver a la anterior), con la misma verificación. Solo admite
+                        una etiqueta estable exacta y solo con el método binary.
+
 Install methods:
   1. binary  — Pre-built binary from GitHub Releases (default)
   2. go      — go install from source (needs Go)
@@ -83,6 +88,7 @@ Examples:
   ./install.sh --method binary
   ./install.sh --channel beta
   ./install.sh --method binary --dir \$HOME/.local/bin
+  curl -fsSL https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/scripts/install.sh | AXIOM_VERSION=v3.10.0 bash
 
 EOF
 }
@@ -362,16 +368,42 @@ get_latest_version() {
     if [ -z "$LATEST_VERSION" ]; then
         fatal "Could not determine latest version from GitHub API response"
     fi
-    # The signed trusted comment names this tag, so it must be an exact stable
-    # version like the ones the release pipeline signs.
-    if ! [[ "$LATEST_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    if ! is_stable_tag "$LATEST_VERSION"; then
         fatal "The latest release tag is not an exact stable version: '${LATEST_VERSION}'"
     fi
 
+    RELEASE_TAG="$LATEST_VERSION"
     # Strip leading 'v' for archive naming (goreleaser uses version without v prefix)
-    VERSION_NUMBER="${LATEST_VERSION#v}"
+    VERSION_NUMBER="${RELEASE_TAG#v}"
 
     success "Latest version: ${LATEST_VERSION}"
+}
+
+# The signed trusted comment names the release tag, so it must be an exact
+# stable version like the ones the release pipeline signs.
+is_stable_tag() {
+    [[ "$1" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+}
+
+# Stops unless the version requested with AXIOM_VERSION is an exact stable tag.
+assert_requested_version() {
+    if ! is_stable_tag "$1"; then
+        fatal "AXIOM_VERSION='$1' no es una etiqueta estable exacta: usa el formato vX.Y.Z, por ejemplo v3.10.0. No se ha instalado nada."
+    fi
+}
+
+# Sets RELEASE_TAG and VERSION_NUMBER: the release that AXIOM_VERSION names,
+# without asking the GitHub API, or else the latest one. A tag that does not
+# exist fails when its files are downloaded.
+resolve_release_version() {
+    if [ -z "${REQUESTED_VERSION:-}" ]; then
+        get_latest_version
+        return
+    fi
+    assert_requested_version "$REQUESTED_VERSION"
+    RELEASE_TAG="$REQUESTED_VERSION"
+    VERSION_NUMBER="${RELEASE_TAG#v}"
+    info "Versión pedida: ${RELEASE_TAG} (no se consulta la última release)"
 }
 
 # ============================================================================
@@ -440,11 +472,11 @@ install_binary() {
     step "Installing pre-built binary"
 
     require_verification_tools
-    get_latest_version
+    resolve_release_version
 
     local archive_name
     archive_name="$(get_archive_name "$VERSION_NUMBER")"
-    local release_url="https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/${LATEST_VERSION}"
+    local release_url="https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/${RELEASE_TAG}"
     local download_url="${release_url}/${archive_name}"
     local checksums_url="${release_url}/checksums.txt"
     local signature_url="${release_url}/checksums.txt.minisig"
@@ -482,7 +514,7 @@ install_binary() {
     if ! curl -fsSL -o "${tmpdir}/checksums.txt.minisig" "$signature_url"; then
         fatal "Could not download checksums.txt.minisig from:\n  ${signature_url}\nNothing was installed."
     fi
-    verify_checksums_signature "${tmpdir}/checksums.txt" "${tmpdir}/checksums.txt.minisig" "$LATEST_VERSION"
+    verify_checksums_signature "${tmpdir}/checksums.txt" "${tmpdir}/checksums.txt.minisig" "$RELEASE_TAG"
     success "Signature of checksums.txt verified with minisign"
 
     info "Verifying checksum..."
@@ -634,6 +666,7 @@ main() {
     FORCE_METHOD=""
     INSTALL_DIR=""
     CHANNEL="${AXIOM_CHANNEL:-stable}"
+    REQUESTED_VERSION="${AXIOM_VERSION:-}"
 
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -669,6 +702,12 @@ main() {
     esac
     if [ "${CHANNEL}" = "nightly" ]; then
         CHANNEL="beta"
+    fi
+    if [ -n "$REQUESTED_VERSION" ]; then
+        assert_requested_version "$REQUESTED_VERSION"
+        if [ "${CHANNEL}" = "beta" ] || [ "${FORCE_METHOD}" = "go" ]; then
+            fatal "AXIOM_VERSION solo se aplica al binario publicado, que se verifica con minisign: no se combina con el canal beta ni con --method go. No se ha instalado nada."
+        fi
     fi
 
     print_banner
