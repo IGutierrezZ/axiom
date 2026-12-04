@@ -13,7 +13,7 @@ import { workItemsApplicable } from '../core/integrations.js';
 import { $, $all, openDialog, closeDialog, setBusy, confirmDialog, chip, button, stateEmpty, stateError, tableWrap } from '../core/components.js';
 import { icon } from '../core/icons.js';
 import { applyCssData } from '../core/cssvars.js';
-import { PHASES, phaseIndex, typeInfo, typeChip, flagBadge, progressBar, miniStepper, formatDate, isArchived } from '../core/increment.js';
+import { PHASES, phaseIndex, typeInfo, typeChip, flagBadge, progressBar, miniStepper, formatDate, isArchived, matchesQuery } from '../core/increment.js';
 import { hrefFor, navigate } from '../core/router.js';
 import { state, set } from '../core/state.js';
 
@@ -69,6 +69,7 @@ let staleOutcome = '';     // resultado de la última acción sobre un aviso; so
 let staleBusy = false;     // hay una acción de aviso en curso
 let archivedShown = ARCHIVED_PAGE; // cuántos archivados se ven (se reinicia al cambiar de vista o de filtro)
 let archivedOverride = null;       // apertura elegida en esta vista de la sección de archivados (null: la por defecto)
+let query = '';                    // búsqueda por texto; dura lo que la pantalla y no se guarda como preferencia
 
 function setPref(name, value) {
   prefs[name] = value;
@@ -95,9 +96,15 @@ function matches(filter, inc) {
   return filter.id === 'archived' ? isArchived(inc) : !isArchived(inc) && filter.test(inc);
 }
 
+// searched son los incrementos que coinciden con la búsqueda por texto; los filtros y sus contadores
+// parten de ellos.
+function searched() {
+  return state.increments.filter(inc => matchesQuery(inc, query));
+}
+
 function visibleItems() {
   const role = effectiveRole();
-  let items = state.increments.filter(inc => matches(activeFilter(), inc));
+  let items = searched().filter(inc => matches(activeFilter(), inc));
   if (role && prefs.filter !== 'archived') {
     items = items.filter(inc => (inc.pending_roles || []).some(r => r.toLowerCase() === role));
   }
@@ -111,10 +118,11 @@ function renderControls() {
     btn.setAttribute('aria-pressed', String(btn.getAttribute('data-view') === prefs.view));
   });
 
+  const found = searched();
   $('#inc-filters').innerHTML = FILTERS.map(f => chip({
     label: f.label,
     pressed: prefs.filter === f.id,
-    count: state.increments.filter(inc => matches(f, inc)).length,
+    count: found.filter(inc => matches(f, inc)).length,
     attrs: `data-filter="${f.id}"`
   })).join('');
 
@@ -187,10 +195,11 @@ const ARCHIVED_LIST_ID = 'ix-archived-list';
 // despliega sus archivados, plegados por defecto, y los pagina de 20 en 20. Los cambios activos que
 // esperan archivarse se ven siempre.
 // archivedOpen dice si la sección de archivados está desplegada: lo que se eligió en esta vista; si no, abierta
-// con el filtro «Archivados» (se pidió verlos) y, en los demás, lo recordado (plegada por defecto).
+// con el filtro «Archivados» o con una búsqueda escrita (se pidió verlos o encontrarlos) y, en los demás, lo
+// recordado (plegada por defecto).
 function archivedOpen() {
   if (archivedOverride !== null) return archivedOverride;
-  return prefs.filter === 'archived' || prefs.archived === 'open';
+  return prefs.filter === 'archived' || query.trim() !== '' || prefs.archived === 'open';
 }
 
 function columnHtml(phase, i, list) {
@@ -360,7 +369,7 @@ function paint() {
   }
 
   const items = visibleItems();
-  const archivedAll = state.increments.filter(isArchived);
+  const archivedAll = searched().filter(isArchived);
   const showArchived = prefs.filter === 'all' && !effectiveRole() && prefs.view === 'board';
   // En «Activos» el tablero suma a su columna Archive los archivados SDD (plegados y paginados); los
   // documentos ODD integrados, sin fecha, solo salen con el filtro «Archivados».
@@ -383,7 +392,8 @@ function paint() {
   applyCssData(container); // síncrono: evita el parpadeo hasta que actúe el observador
 
   const n = items.length;
-  announce(`${n} ${n === 1 ? 'incremento' : 'incrementos'} en ${activeFilter().label}`);
+  const search = query.trim() ? ` para «${query.trim()}»` : '';
+  announce(`${n} ${n === 1 ? 'incremento' : 'incrementos'} en ${activeFilter().label}${search}`);
 }
 
 function announce(text) {
@@ -422,6 +432,13 @@ export async function loadIncrements() {
 // ---- Eventos ------------------------------------------------------------------------------------
 
 function initControls() {
+  $('#inc-search').addEventListener('input', (event) => {
+    query = event.target.value;
+    archivedShown = ARCHIVED_PAGE;
+    archivedOverride = null;
+    renderIncrements();
+  });
+
   $('#inc-view-toggle').addEventListener('click', (event) => {
     const btn = event.target.closest('[data-view]');
     if (!btn) return;
@@ -467,6 +484,8 @@ function initControls() {
         archivedShown = ARCHIVED_PAGE;
         archivedOverride = null;
         setPref('role', '');
+        query = '';
+        $('#inc-search').value = '';
         break;
       case 'toggle-archived': {
         const next = !archivedOpen();

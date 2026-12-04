@@ -486,10 +486,32 @@ func TestIncrementsBoardColumnsAreEqualAndArchivedArePaginated(t *testing.T) {
 	if strings.Contains(css, "is-collapsed") || !strings.Contains(css, "repeat(7, minmax(11rem, 1fr))") {
 		t.Error("style.css: las siete columnas deben ser iguales y sin franjas plegadas")
 	}
-	for _, marker := range []string{"archivedOpen()", "archivedOverride", "prefs.filter === 'archived' || prefs.archived === 'open'", "archivedShown", "slice(0, archivedShown)", "moreHtml(", "archivedCardHtml("} {
+	for _, marker := range []string{"archivedOpen()", "archivedOverride", "prefs.filter === 'archived' || query.trim() !== '' || prefs.archived === 'open'", "archivedShown", "slice(0, archivedShown)", "moreHtml(", "archivedCardHtml("} {
 		if !strings.Contains(inc, marker) {
 			t.Errorf("incrementos.js no contiene %q", marker)
 		}
+	}
+}
+
+// La pantalla de Incrementos tiene un buscador con etiqueta que filtra en el cliente con matchesQuery
+// (core/increment.js, cubierta por las pruebas de node --test); los filtros y sus contadores parten de lo
+// que coincide, y «Quitar filtros» borra la búsqueda.
+func TestIncrementsSearchFiltersInTheClient(t *testing.T) {
+	t.Parallel()
+	html := readAsset(t, "index.html")
+	for _, marker := range []string{`<label class="sr-only" for="inc-search">Buscar incrementos</label>`, `<input type="search" id="inc-search"`} {
+		if !strings.Contains(html, marker) {
+			t.Errorf("index.html no contiene %q", marker)
+		}
+	}
+	inc := readAsset(t, "js/screens/incrementos.js")
+	for _, marker := range []string{"matchesQuery(inc, query)", "searched().filter(inc => matches(activeFilter(), inc))", "found.filter(inc => matches(f, inc)).length", "$('#inc-search').value = ''"} {
+		if !strings.Contains(inc, marker) {
+			t.Errorf("incrementos.js no contiene %q", marker)
+		}
+	}
+	if !strings.Contains(readAsset(t, "js/core/increment.js"), "export function matchesQuery(") {
+		t.Error("core/increment.js debe exportar matchesQuery")
 	}
 }
 

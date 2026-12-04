@@ -21,9 +21,10 @@ import (
 
 // oddDoc es lo que el listado necesita de un documento ODD.
 type oddDoc struct {
-	Title     string
-	Total     int
-	Completed int
+	Title       string
+	ExternalRef string
+	Total       int
+	Completed   int
 }
 
 var (
@@ -35,12 +36,20 @@ var (
 // parseODDDoc extrae el título y el progreso de un documento ODD. El título es el primer encabezado
 // `# …` sin el prefijo `ODD:` / `ODD ·`. Las tareas son las casillas `- [ ]` / `- [x]` sin sangría y los
 // encabezados `### [x] T1 · …`; las casillas con sangría son subpasos y solo cuentan si el documento no
-// tiene ninguna de primer nivel.
+// tiene ninguna de primer nivel. La referencia externa es la línea `external_ref:` de la cabecera, antes
+// de la primera sección `## `.
 func parseODDDoc(content string) oddDoc {
 	var doc oddDoc
 	var nestedTotal, nestedCompleted int
+	inHeader := true
 	for _, line := range strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n") {
 		line = strings.TrimRight(line, " \t")
+		if strings.HasPrefix(line, "## ") {
+			inHeader = false
+		}
+		if inHeader && doc.ExternalRef == "" {
+			doc.ExternalRef = oddHeaderExternalRef(line)
+		}
 		if doc.Title == "" && strings.HasPrefix(line, "# ") {
 			doc.Title = strings.TrimSpace(oddTitlePrefix.ReplaceAllString(strings.TrimPrefix(line, "# "), ""))
 			continue
@@ -88,7 +97,7 @@ func oddSummary(name, kind, phase string, doc oddDoc) IncrementSummaryDTO {
 	}
 	return IncrementSummaryDTO{
 		Name: name, Type: kind, Phase: phase, TasksTotal: doc.Total, TasksCompleted: doc.Completed,
-		ProgressPct: pct, ChangeType: "odd", Title: doc.Title,
+		ProgressPct: pct, ChangeType: "odd", Title: doc.Title, ExternalRef: doc.ExternalRef,
 	}
 }
 

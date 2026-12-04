@@ -297,7 +297,7 @@ func (s *Service) listIncrements(rootPath string) ([]IncrementSummaryDTO, []stri
 	seen := map[string]bool{}
 	inspect := func(path, name, kind string) IncrementSummaryDTO {
 		return s.inspections.summary(path, name, kind, seen, func() IncrementSummaryDTO {
-			return s.inspectIncrement(path, name, kind)
+			return withExternalRef(s.inspectIncrement(path, name, kind), path)
 		})
 	}
 	root := loc.PlanningHome

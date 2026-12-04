@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   PHASES, phaseIndex, isArchived, typeInfo, typeChip, statusFlag, flagBadge, formatDate, progressBar,
-  miniStepper, nextCommand, detailSteps, needsAttention, attentionItems, incrementStats
+  miniStepper, nextCommand, detailSteps, needsAttention, attentionItems, incrementStats, matchesQuery
 } from '../assets/js/core/increment.js';
 
 test('phaseIndex e isArchived', () => {
@@ -145,4 +145,20 @@ test('incrementStats resume el flujo SDD sin las features ODD', () => {
     ['explore', 0, 0], ['spec', 1, 0], ['design', 0, 0], ['tasks', 0, 0], ['apply', 0, 0], ['verify', 1, 1]
   ]);
   assert.equal(incrementStats([]).pct, 0);
+});
+
+test('matchesQuery busca por nombre, título y external_ref sin mayúsculas ni tildes', () => {
+  const odd = { name: 'f2-escala', title: 'Búsqueda de incrementos', external_ref: 'ado:1234' };
+  assert.equal(matchesQuery(odd, ''), true);
+  assert.equal(matchesQuery(odd, '   '), true);
+  assert.equal(matchesQuery(odd, 'ESCALA'), true);
+  assert.equal(matchesQuery(odd, 'busqueda INCREMENTOS'), true);
+  assert.equal(matchesQuery(odd, 'ado:1234'), true);
+  assert.equal(matchesQuery(odd, '1234 escala'), true);
+  assert.equal(matchesQuery(odd, 'escala otra'), false);
+  assert.equal(matchesQuery({ name: 'inc-01', title: 'Ñandú' }, 'nandu'), true);
+  assert.equal(matchesQuery({ name: '2026-01-02-inc-02-panel' }, 'panel'), true);
+  assert.equal(matchesQuery({ name: 'inc-03' }, 'ado'), false);
+  assert.equal(matchesQuery(null, 'x'), false);
+  assert.equal(matchesQuery(null, ''), true);
 });
