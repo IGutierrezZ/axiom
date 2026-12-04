@@ -1106,7 +1106,7 @@ func TestRunDoctor_IntegrationAllMocked(t *testing.T) {
 	osExecutableDoctor = func() (string, error) { return "/usr/local/bin/axiom", nil }
 
 	var buf bytes.Buffer
-	if err := RunDoctor(context.Background(), &buf); err != nil {
+	if err := RunDoctor(context.Background(), nil, &buf); err != nil && !errors.Is(err, ErrDoctorUnhealthy) {
 		t.Fatalf("RunDoctor returned error: %v", err)
 	}
 
@@ -1178,7 +1178,7 @@ func TestRunDoctor_DanglingConfigSymlinkIsReadOnly(t *testing.T) {
 	t.Setenv(engramHealthEnvVar, "https://engram.example.test")
 
 	var output bytes.Buffer
-	if err := RunDoctor(context.Background(), &output); err != nil {
+	if err := RunDoctor(context.Background(), nil, &output); err != nil && !errors.Is(err, ErrDoctorUnhealthy) {
 		t.Fatalf("RunDoctor returned error: %v", err)
 	}
 	if strings.Contains(output.String(), "axiom sync") {
@@ -1276,7 +1276,7 @@ func TestRunDoctor_HomeDirError(t *testing.T) {
 	osUserHomeDirDoctor = func() (string, error) { return "", errors.New("no home dir") }
 
 	var buf bytes.Buffer
-	err := RunDoctor(context.Background(), &buf)
+	err := RunDoctor(context.Background(), nil, &buf)
 	if err == nil {
 		t.Error("expected error when home dir fails")
 	}
@@ -1530,7 +1530,7 @@ func TestRunDoctor_OnlySelectedAgentsAreRequired(t *testing.T) {
 	setStdioProbeForTest(t, nil)
 
 	var buf bytes.Buffer
-	if err := RunDoctor(context.Background(), &buf); err != nil {
+	if err := RunDoctor(context.Background(), nil, &buf); err != nil && !errors.Is(err, ErrDoctorUnhealthy) {
 		t.Fatalf("RunDoctor returned error: %v", err)
 	}
 

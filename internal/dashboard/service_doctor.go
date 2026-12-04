@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
 	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 )
 
@@ -20,26 +21,6 @@ func diagnose(root string) (*DoctorReport, error) {
 		return nil, err
 	}
 	result := (doctor.Runner{Checks: checks}).Run(context.Background())
-
-	report := &DoctorReport{
-		Timestamp: time.Now().UTC().Format(time.RFC3339),
-		Project:   root,
-		Healthy:   !result.Failed(),
-		Checks:    make([]DoctorCheck, 0, len(result.Checks)),
-	}
-	for _, c := range result.Checks {
-		check := DoctorCheck{
-			Name:     string(c.Name),
-			Category: string(c.Scope),
-			Status:   doctorStatusView(c.Status),
-			Details:  c.Detail,
-		}
-		if c.Remedy != nil {
-			check.Recommendation = c.Remedy.Description
-			check.RemedyID = string(c.Remedy.ID)
-			check.Actions = doctorActionsView(c.Remedy.ID)
-		}
-		report.Checks = append(report.Checks, check)
-	}
-	return report, nil
+	report := diagnostics.NewReport(result, root, time.Now())
+	return &report, nil
 }

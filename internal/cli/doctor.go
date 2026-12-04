@@ -18,7 +18,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/state"
 	"github.com/IGutierrezZ/axiom/v3/internal/storage"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
 type CheckStatus = doctor.Status
@@ -84,26 +83,6 @@ var (
 		return resp.StatusCode, nil
 	}
 )
-
-// RunDoctor runs all ecosystem health checks and renders a report to w. The
-// project is the one that contains the current directory: it is resolved here,
-// once, and the core only ever sees the resulting root.
-func RunDoctor(ctx context.Context, w io.Writer) error {
-	homeDir, err := osUserHomeDirDoctor()
-	if err != nil {
-		return fmt.Errorf("resolve home directory: %w", err)
-	}
-	var root string
-	if cwd, cwdErr := os.Getwd(); cwdErr == nil {
-		root, _ = workspace.ResolveRoot(cwd, homeDir)
-	}
-	checks, installedState := buildDoctorChecks(doctor.Options{Home: homeDir, Root: root})
-	report := (doctor.Runner{Checks: checks}).Run(ctx)
-
-	footprint := collectMachineFootprint(homeDir, root, installedState)
-	renderDoctorReportWithFootprint(w, report, &footprint)
-	return nil
-}
 
 // BuildDoctorChecks devuelve las comprobaciones del doctor para la raíz de proyecto
 // indicada. Es el núcleo de `axiom doctor` y del dashboard: no lee el directorio

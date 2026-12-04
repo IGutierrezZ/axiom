@@ -254,7 +254,12 @@ Diagnóstico de solo lectura del estado del ecosistema; no modifica la configura
 
 ```bash
 axiom doctor
+axiom doctor --json
 ```
+
+- `--json` imprime el informe en JSON: el mismo documento que el panel recibe de `GET /api/ecosystem/doctor` (`timestamp`, `project`, `healthy` y `checks`, cada una con `name`, `category`, `status` —`ok`, `warning` o `error`—, `details` y, si hay remedio, `recommendation`, `remedy_id` y `actions`). La huella de máquina solo sale en el texto.
+- `axiom doctor` termina con **código 1 si alguna comprobación falla** (`healthy: false`), con o sin `--json`, después de imprimir el informe; los avisos no cambian el código. Hasta la v3.12.0 terminaba siempre con 0: un script que lo ejecute con `set -e` se detiene ahora ante un fallo.
+- Solo acepta las opciones de esta sección y `--help`: una opción desconocida o un argumento suelto es un error y no se ejecuta el diagnóstico.
 
 Checks performed:
 

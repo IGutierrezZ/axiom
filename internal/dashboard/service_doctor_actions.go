@@ -23,23 +23,9 @@ var ErrDoctorActionBusy = errors.New("hay otra operación del ecosistema en curs
 
 // Seams de paquete: los tests observan la invocación sin escribir en el proyecto.
 var (
-	runSkillCheckFn   = runSkillCheck
-	runSkillIndexFn   = app.RunSkillIndex
-	doctorActionLabel = map[doctor.ActionID]string{
-		doctor.ActionSkillCheck:        "Ejecutar axiom skill check",
-		doctor.ActionSkillIndexRefresh: "Regenerar índice de skills",
-		doctor.ActionSync:              "Ejecutar axiom sync",
-	}
+	runSkillCheckFn = runSkillCheck
+	runSkillIndexFn = app.RunSkillIndex
 )
-
-// doctorActionsView traduce las acciones del remedio al contrato de la interfaz.
-func doctorActionsView(id doctor.RemedyID) []DoctorAction {
-	var out []DoctorAction
-	for _, a := range doctor.ActionsFor(id) {
-		out = append(out, DoctorAction{ID: string(a.ID), Label: doctorActionLabel[a.ID], Mode: string(a.Mode), NeedsConfirmation: a.NeedsConfirmation()})
-	}
-	return out
-}
 
 // RunDoctorAction ejecuta en proceso una acción de remedio de la lista cerrada
 // (doctor.LookupAction) sobre el proyecto abierto: nunca lanza un subproceso ni

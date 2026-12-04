@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 	"github.com/IGutierrezZ/axiom/v3/internal/state"
 )
 
@@ -71,13 +70,4 @@ func TestGetDoctorDiagnosticsHealthyFollowsFailures(t *testing.T) {
 		t.Fatalf("Healthy = true con un chequeo en error")
 	}
 
-}
-
-func TestDoctorStatusView(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[doctor.Status]string{doctor.StatusPass: "ok", doctor.StatusWarn: "warning", doctor.StatusFail: "error"} {
-		if got := doctorStatusView(in); got != want {
-			t.Errorf("doctorStatusView(%s) = %s, want %s", in, got, want)
-		}
-	}
 }
