@@ -343,6 +343,7 @@ axiom:
 - **Es una mínima, no una versión exacta.** Cualquier Axiom igual o más nuevo trabaja con normalidad.
 - **Un valor que no sea `X.Y.Z` es un error de configuración.** `axiom workspace validate` lo rechaza nombrando `axiom.min_version`.
 - **Con un Axiom más antiguo, las órdenes que escriben fallan antes de escribir**, con el mensaje «este proyecto exige Axiom ≥ 3.12.0; tienes v3.11.0; ejecuta `axiom upgrade`». Lo que no está en la lista de exentas se trata como escritura.
+- **`axiom upgrade --to` avisa antes de bajar por debajo de la mínima.** Nombra cada proyecto registrado que quedará bloqueado, sin impedir la vuelta atrás: véase [Volver a la versión anterior](versionado.md#volver-a-la-versión-anterior).
 - **Siguen funcionando** `version`, `help` (y cualquier orden con `--help`), `upgrade`, `update`, `doctor`, `ui` y las órdenes de solo lectura:
   - `sdd status`, `sdd gate show`, `sdd kickoff show`, `sdd archive-check` y `sdd trace`;
   - `workspace validate` y `workspace context`;
@@ -880,15 +881,18 @@ Puntos de fricción, dependencias pendientes de terceros o dudas que requieren r
 
 1. **Desde la rama `main` (desarrollo activo continuo):**
    ```bash
-   go install github.com/IGutierrezZ/axiom/cmd/axiom@main
+   go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@main
    ```
 2. **Mediante el comando `upgrade`:**
    ```bash
    # Utilizando el canal beta/nightly (apuntando a main):
-   axiom upgrade --channel beta
+   AXIOM_CHANNEL=beta axiom upgrade
 
    # O canal estable:
    axiom upgrade
+
+   # Volver a una versión concreta, también anterior (ver docs/versionado.md):
+   axiom upgrade --to v3.10.0
    ```
 
 ### Sincronizar Agentes en el Repositorio Local (Workspace-Scoped)

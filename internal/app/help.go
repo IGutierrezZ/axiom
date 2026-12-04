@@ -28,7 +28,7 @@ COMMANDS
   sdd-attempt grant --cwd <repo> --change <change>
                Record explicitly authorized edit roots for one change instance
   update       Check for available updates
-  upgrade      Apply updates to managed tools
+  upgrade      Aplica actualizaciones (--to vX.Y.Z instala esa versión de Axiom, también anterior)
   restore      Restore a config backup
   doctor       Run ecosystem health diagnostics
   version      Print version

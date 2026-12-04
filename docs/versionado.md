@@ -56,3 +56,16 @@ Cada retirada publica una nota en `docs/releases/notas-retirada-<tema>.md` con:
 - **Solo la última versión recibe correcciones.** No hay ramas de mantenimiento: una corrección sale en la siguiente versión, parche o menor, nunca en una versión anterior.
 - **Antes de actualizar, lee las notas** de cada versión entre la tuya y la nueva, empezando por «Cambios incompatibles». `axiom upgrade` verifica la firma de la versión que instala.
 - **Un proyecto puede exigir una versión mínima** con `axiom.min_version` en su `axiom.yaml`, para que nadie del equipo escriba con un Axiom más antiguo: véase [Versión mínima de Axiom](manual-de-inicio.md#versión-mínima-de-axiom-axiommin_version).
+- **Si una versión falla en tu equipo, puedes volver a la anterior** mientras sale la corrección, como se explica a continuación. Informa del fallo: la corrección saldrá en una versión nueva.
+
+### Volver a la versión anterior
+
+Volver atrás instala una release publicada con la misma verificación que una actualización: la firma minisign de `checksums.txt` con las claves fijadas, el comentario de confianza de esa etiqueta y el SHA-256 del archivo. Si algo no cuadra, no se instala nada.
+
+- **Si Axiom arranca:** `axiom upgrade --to v3.10.0`. Solo `--to` baja de versión: `axiom upgrade` sin él nunca lo hace. `--to` solo cambia Axiom, no admite nombres de herramientas, y con `--dry-run` muestra lo que haría sin cambiar nada.
+- **Si Axiom no arranca,** `upgrade` no sirve para salir: reinstala la versión con el instalador.
+  - Linux y macOS: `curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | AXIOM_VERSION=v3.10.0 bash` (la variable se aplica a `bash`, no a `curl`).
+  - Windows: `.\install.ps1 -Version v3.10.0`, o `$env:AXIOM_VERSION = "v3.10.0"` antes de `irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1 | iex`.
+- **La versión es siempre una etiqueta estable exacta,** `vX.Y.Z`: se rechaza cualquier otra forma (`3.10.0`, `v3.10`, `v3.10.0-rc.1`) antes de descargar nada. Los instaladores solo la aceptan para el binario publicado, no con el canal beta ni con `go install`, y con ella no consultan cuál es la última release.
+- **Los proyectos con una versión mínima mayor quedan bloqueados.** Antes de sustituir el binario, `axiom upgrade --to` avisa, sin impedirlo, de cada proyecto registrado cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre y su ruta: sus órdenes que escriben fallarán hasta que vuelvas a actualizar. Los instaladores no comprueban los proyectos.
+- **Después de volver atrás,** las demás órdenes te propondrán actualizar a la última al arrancar. Mientras no la quieras, define `AXIOM_NO_SELF_UPDATE=1`; para volver a la última, quítala y ejecuta `axiom upgrade`.

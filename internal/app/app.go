@@ -27,6 +27,7 @@ var Version = "dev"
 var (
 	updateCheckAll            = update.CheckAll
 	updateCheckFiltered       = update.CheckFiltered
+	updateCheckWithOptions    = update.CheckFilteredWithOptions
 	upgradeExecute            = upgrade.Execute
 	upgradeExecuteWithOptions = upgrade.ExecuteWithOptions
 	selfUpdateFn              = selfUpdate

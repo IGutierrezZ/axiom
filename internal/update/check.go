@@ -35,9 +35,14 @@ const (
 
 // CheckOptions afina una comprobación. Channel fija el canal de la herramienta
 // propia sin depender de AXIOM_CHANNEL, que es del proceso entero; vacío conserva
-// la regla de siempre (AXIOM_CHANNEL y, sin él, la pseudo-versión).
+// la regla de siempre (AXIOM_CHANNEL y, sin él, la pseudo-versión). SelfTarget
+// (X.Y.Z, sin `v`) fija la release a la que llevar la herramienta propia en lugar
+// de la última publicada: se compara sin consultar la red, en el canal estable, y
+// hay actualización si difiere de la instalada en cualquier sentido, también hacia
+// atrás (`axiom upgrade --to`).
 type CheckOptions struct {
-	Channel string
+	Channel    string
+	SelfTarget string
 }
 
 // CheckFiltered runs update checks for a subset of tools identified by name.
@@ -72,7 +77,7 @@ func CheckFilteredWithOptions(ctx context.Context, currentVersion string, profil
 		wg.Add(1)
 		go func(idx int, t ToolInfo) {
 			defer wg.Done()
-			results[idx] = checkSingleTool(ctx, t, currentVersion, profile, opts.Channel)
+			results[idx] = checkSingleTool(ctx, t, currentVersion, profile, opts)
 		}(i, tool)
 	}
 
@@ -81,9 +86,19 @@ func CheckFilteredWithOptions(ctx context.Context, currentVersion string, profil
 }
 
 // checkSingleTool checks a single tool: detects local version, fetches remote, compares.
-// channel is the explicit channel of the self-tool ("" falls back to AXIOM_CHANNEL).
-func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion string, profile system.PlatformProfile, channel string) UpdateResult {
+// opts.Channel is the explicit channel of the self-tool ("" falls back to
+// AXIOM_CHANNEL); opts.SelfTarget pins the self-tool to an exact release.
+func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion string, profile system.PlatformProfile, opts CheckOptions) UpdateResult {
 	result := UpdateResult{Tool: tool}
+	channel := opts.Channel
+	target := ""
+	if isSelfToolRepo(tool) {
+		target = strings.TrimPrefix(strings.TrimSpace(opts.SelfTarget), "v")
+	}
+	if target != "" {
+		// Una versión pedida es siempre una release publicada: nunca la cabeza de main.
+		channel = ChannelStable
+	}
 	homebrewOwnership := HomebrewNone
 	// Axiom itself has no Homebrew formula: never probe ownership for it, so no
 	// brew hint can name Gentleman-Programming's same-named formula.
@@ -127,6 +142,10 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 		defer wg.Done()
 		if betaMainHead {
 			mainCommit, fetchErr = fetchMainCommit(ctx, tool.Owner, tool.Repo)
+			return
+		}
+		if target != "" {
+			release = taggedRelease(tool, target)
 			return
 		}
 		release, fetchErr = latestReleaseForTool(ctx, tool)
@@ -186,6 +205,16 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	}
 	if !isSemver(normalizedLocal) {
 		result.Status = VersionUnknown
+		return result
+	}
+
+	// Una versión pedida se instala si difiere de la instalada, también si es
+	// anterior. Una pseudo-versión de main nunca es la release de sus cifras.
+	if target != "" {
+		result.Status = UpdateAvailable
+		if parseVersionParts(normalizedLocal) == parseVersionParts(result.LatestVersion) && !hasPrereleaseSuffix(localVersion) {
+			result.Status = UpToDate
+		}
 		return result
 	}
 
@@ -403,13 +432,19 @@ func shortCommit(sha string) string {
 // ella, la última release publicada upstream.
 func latestReleaseForTool(ctx context.Context, tool ToolInfo) (githubRelease, error) {
 	if pinned := strings.TrimPrefix(strings.TrimSpace(tool.PinnedVersion), "v"); pinned != "" {
-		tag := "v" + pinned
-		return githubRelease{
-			TagName: tag,
-			HTMLURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/%s", tool.Owner, tool.Repo, tag),
-		}, nil
+		return taggedRelease(tool, pinned), nil
 	}
 	return fetchLatestRelease(ctx, tool.Owner, tool.Repo)
+}
+
+// taggedRelease es la release vX.Y.Z de la herramienta, construida sin consultar la
+// red: si no existe, la descarga de sus ficheros falla.
+func taggedRelease(tool ToolInfo, version string) githubRelease {
+	tag := "v" + version
+	return githubRelease{
+		TagName: tag,
+		HTMLURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/%s", tool.Owner, tool.Repo, tag),
+	}
 }
 
 // normalizeVersion strips a leading "v" and extracts a semver pattern.

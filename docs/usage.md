@@ -198,7 +198,12 @@ axiom update
 
 # Actualiza a la última versión publicada y sustituye el binario actual
 axiom upgrade
+
+# Instala una versión concreta, también anterior a la instalada
+axiom upgrade --to v3.10.0
 ```
+
+`axiom upgrade` nunca baja de versión; `--to vX.Y.Z` sí, con la misma verificación de firma y checksum. Antes de sustituir el binario avisa de los proyectos registrados cuyo `axiom.min_version` queda por encima. Si Axiom no arranca, reinstala la versión anterior con el instalador (`AXIOM_VERSION` en `install.sh`, `-Version` en `install.ps1`): véase [Volver a la versión anterior](versionado.md#volver-a-la-versión-anterior).
 
 `update`, `upgrade`, `version`, `doctor` y `help` funcionan aunque el proyecto exija una versión mínima de Axiom más nueva que la instalada (`axiom.min_version` en `axiom.yaml`). En ese caso, las órdenes que escriben fallan con «este proyecto exige Axiom ≥ X; tienes Y; ejecuta `axiom upgrade`». La lista completa de órdenes exentas está en el [manual de inicio](manual-de-inicio.md#versión-mínima-de-axiom-axiommin_version).
 

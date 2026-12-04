@@ -204,3 +204,25 @@ En el canal estable, `axiom upgrade` DEBE actualizar Axiom en Windows con el `zi
 - **ENTONCES** la actualización falla
 - **Y** el `axiom.exe` instalado no cambia
 
+### Requirement: Vuelta a una versión concreta con `axiom upgrade --to` (RF-UPD-15)
+
+`axiom upgrade --to vX.Y.Z` DEBE instalar esa release de Axiom, también cuando es anterior a la instalada, con la misma verificación que una actualización estable: firma minisign de `checksums.txt` con las claves incrustadas, comentario de confianza `repo=<owner>/<repo>;tag=vX.Y.Z` y SHA-256 del archivo. El valor DEBE ser una etiqueta estable exacta (`v` seguida de tres números sin ceros a la izquierda ni sufijos); cualquier otro valor, o `--to` sin valor o combinado con nombres de herramientas, DEBE rechazarse antes de consultar la red. Sin `--to`, `axiom upgrade` NO DEBE bajar nunca de versión. Si la versión pedida es la instalada, no se sustituye nada. Antes de sustituir el binario, `--to` DEBE avisar, sin impedirlo, de cada proyecto registrado en el hub cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre, su ruta y la mínima que exige.
+
+#### Scenario: Volver a la versión anterior
+- **DADO** un Axiom `v3.11.0` instalado y la release `v3.10.0` publicada y firmada
+- **CUANDO** se ejecuta `axiom upgrade --to v3.10.0`
+- **ENTONCES** se descarga y verifica el archivo de `v3.10.0`
+- **Y** el binario instalado pasa a ser el de `v3.10.0`
+
+#### Scenario: Etiqueta que no es estable exacta
+- **DADO** cualquier Axiom instalado
+- **CUANDO** se ejecuta `axiom upgrade --to v3.10.0-rc.1` o `axiom upgrade --to 3.10.0`
+- **ENTONCES** la orden falla nombrando el valor y el formato `vX.Y.Z`
+- **Y** no consulta la red ni cambia nada
+
+#### Scenario: Proyecto que exige una versión mayor
+- **DADO** un proyecto registrado cuyo `axiom.yaml` declara `axiom.min_version: 3.11.0`
+- **CUANDO** se ejecuta `axiom upgrade --to v3.10.0`
+- **ENTONCES** la salida avisa de que ese proyecto, con su nombre y su ruta, exige Axiom ≥ 3.11.0
+- **Y** la vuelta atrás continúa
+

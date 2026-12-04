@@ -198,3 +198,23 @@ Cada release estable DEBE publicar un SBOM SPDX JSON por archivo de plataforma, 
 - **CUANDO** se ejecuta `scripts/verify-release-assets.sh`
 - **ENTONCES** falla antes de verificar ninguna atestación
 
+### Requirement: Instaladores con versión explícita (RF-DIS-14)
+
+`install.ps1` (parámetro `-Version`, o la variable `AXIOM_VERSION`) e `install.sh` (variable `AXIOM_VERSION`) DEBEN instalar la release indicada en lugar de la última, con la misma verificación de firma minisign, comentario de confianza y checksum que la instalación de la última. El valor DEBE ser una etiqueta estable exacta (`vX.Y.Z`); cualquier otro valor DEBE rechazarse antes de descargar nada. Con versión explícita, los instaladores NO DEBEN consultar la última release en la API de GitHub. La versión explícita solo DEBE aceptarse con el binario publicado: con el canal beta o con `go install` el instalador DEBE detenerse sin instalar nada.
+
+#### Scenario: Instalar una versión anterior en Linux
+- **DADO** la release `v1.2.3` publicada y firmada
+- **CUANDO** se ejecuta `install.sh` con `AXIOM_VERSION=v1.2.3`
+- **ENTONCES** el script descarga los ficheros de `v1.2.3` sin consultar la última release
+- **Y** instala el binario solo después de verificar la firma y el checksum
+
+#### Scenario: Versión que no es estable exacta
+- **DADO** `AXIOM_VERSION=1.2.3` o `-Version v1.2.3-rc.1`
+- **CUANDO** se ejecuta el instalador
+- **ENTONCES** se detiene sin descargar nada y nombra el formato `vX.Y.Z`
+
+#### Scenario: Versión explícita con el canal beta
+- **DADO** una versión explícita y el canal beta
+- **CUANDO** se ejecuta el instalador
+- **ENTONCES** se detiene sin instalar nada
+
