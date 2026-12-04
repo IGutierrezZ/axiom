@@ -14,6 +14,10 @@ on:
 # `github.event_name` (`pull_request`), así que una clave con cancelación
 # cancelaba uno. Cada ejecución lee las etiquetas actuales y dura segundos.
 
+# Solo lee la PR con GITHUB_TOKEN.
+permissions:
+  pull-requests: read
+
 jobs:
   check-trusted-author:
     name: Verify PR Origin & Authority
