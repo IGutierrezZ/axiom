@@ -123,6 +123,87 @@ func TestNoErrorTextInServerErrorResponses(t *testing.T) {
 	}
 }
 
+// portErrorReader es la única función de producción que puede leer un *integrations.PortError: la
+// excepción a la regla de los 5xx (RF-WEB-57) queda acotada a ella.
+const portErrorReader = "trackerFailureLead"
+
+// portErrorReadsOutsideTheException devuelve las posiciones donde el fichero nombra
+// integrations.PortError fuera de la función portErrorReader.
+func portErrorReadsOutsideTheException(fset *token.FileSet, file *ast.File) []string {
+	var found []string
+	for _, decl := range file.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == portErrorReader {
+			continue
+		}
+		ast.Inspect(decl, func(node ast.Node) bool {
+			if sel, ok := node.(*ast.SelectorExpr); ok && sel.Sel.Name == "PortError" {
+				if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "integrations" {
+					found = append(found, fset.Position(sel.Pos()).String())
+				}
+			}
+			return true
+		})
+	}
+	return found
+}
+
+// Solo trackerFailureLead lee un *integrations.PortError en el panel: cualquier otro uso podría llevar
+// a una respuesta 5xx un texto que no pasó por la auditoría de rutas locales.
+func TestOnlyTrackerFailureLeadReadsAPortError(t *testing.T) {
+	t.Parallel()
+	paths, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	var found []string
+	readers := 0
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == portErrorReader {
+				readers++
+			}
+		}
+		found = append(found, portErrorReadsOutsideTheException(fset, file)...)
+	}
+	if readers != 1 {
+		t.Errorf("se esperaba una función %s en el paquete; hay %d", portErrorReader, readers)
+	}
+	sort.Strings(found)
+	if len(found) > 0 {
+		t.Errorf("integrations.PortError fuera de %s (internal_error.go):\n%s", portErrorReader, strings.Join(found, "\n"))
+	}
+}
+
+// La guarda de la excepción detecta un PortError en otra función o en una variable de paquete y
+// deja pasar el de trackerFailureLead.
+func TestPortErrorGuardFindsReadsOutsideTheException(t *testing.T) {
+	t.Parallel()
+	cases := map[string]bool{
+		"func f(err error) string {\n\tvar p *integrations.PortError\n\t_ = errors.As(err, &p)\n\treturn p.Message\n}": true,
+		"var p = &integrations.PortError{}":                                              true,
+		"func trackerFailureLead() { var p *integrations.PortError; _ = p }":             false,
+		"func (s *Server) trackerFailureLead() { var p *integrations.PortError; _ = p }": true,
+	}
+	for src, want := range cases {
+		fset := token.NewFileSet()
+		file, err := parser.ParseFile(fset, "p.go", "package p\n\n"+src+"\n", 0)
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		if got := len(portErrorReadsOutsideTheException(fset, file)) > 0; got != want {
+			t.Errorf("%s: detectado = %v, se esperaba %v", src, got, want)
+		}
+	}
+}
+
 // La guarda detecta cada forma de devolver el texto de un error con un 5xx y deja pasar los 4xx y
 // las llamadas a la función común.
 func TestErrorTextGuardFindsEachServerErrorShape(t *testing.T) {

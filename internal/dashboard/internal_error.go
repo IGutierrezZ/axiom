@@ -3,17 +3,42 @@ package dashboard
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
 )
 
 // Un error interno del panel (cualquier respuesta 5xx que nace de un error de Go) no viaja en la
 // respuesta: su texto suele llevar rutas del disco. Se registra completo en ui.log con una
 // referencia corta y la respuesta lleva un código estable y el mensaje con esa referencia. La
 // guarda TestNoErrorTextInServerErrorResponses impide devolver `.Error()` con un estado 5xx.
+//
+// La única excepción es el motivo de un *integrations.PortError en el 502 integration_failed
+// (trackerFailureLead); la guarda TestOnlyTrackerFailureLeadReadsAPortError la acota a esa función.
+
+// trackerFailureLead añade a lead el motivo que dio el servicio externo cuando err es, o envuelve, un
+// *integrations.PortError: token caducado, permisos, proyecto incorrecto, lo que la persona necesita
+// para corregirlo. Usa el Message del PortError, nunca el texto que lo envuelve, y lo vuelve a pasar
+// por redact. Ese Message llega ya saneado (secretos rastreados redactados, una línea, 512 caracteres)
+// y no lleva rutas locales: ningún plugin compilado toca el disco ni arranca procesos
+// (TestCompiledPluginsDoNotTouchLocalFilesOrProcesses, en internal/integrations/builtin). Sin
+// PortError, o con un motivo vacío, devuelve lead tal cual. El error completo sigue yendo a ui.log.
+func trackerFailureLead(lead string, err error, redact func(string) string) string {
+	var portErr *integrations.PortError
+	if !errors.As(err, &portErr) {
+		return lead
+	}
+	reason := strings.TrimSpace(redact(portErr.Message))
+	if reason == "" {
+		return lead
+	}
+	return lead + ": " + reason
+}
 
 // internalErrorMessageFormat es el mensaje de un error interno; %s es la referencia.
 const internalErrorMessageFormat = "Error interno (ref. %s); detalle en ui.log"

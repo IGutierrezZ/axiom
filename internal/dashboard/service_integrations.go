@@ -408,9 +408,10 @@ func mapGatewayError(ctx context.Context, m manifest.Manifest, err error, forCon
 		return integrationsInternal(http.StatusInternalServerError, "identity_store_failed",
 			"no se pudo leer el almacén de identidades", redactedError(text()))
 	default:
-		// Incluye *integrations.PortError: como todo 5xx, su texto va a ui.log y la respuesta lleva
-		// la referencia.
-		return integrationsInternal(http.StatusBadGateway, "integration_failed",
-			"el servicio externo devolvió un error", redactedError(text()))
+		// Como todo 5xx, el texto va a ui.log y la respuesta lleva la referencia; con un
+		// *integrations.PortError, la frase fija lleva además el motivo del servicio externo.
+		lead := trackerFailureLead("el servicio externo devolvió un error", err,
+			func(s string) string { return redactSecrets(s, redact...) })
+		return integrationsInternal(http.StatusBadGateway, "integration_failed", lead, redactedError(text()))
 	}
 }
