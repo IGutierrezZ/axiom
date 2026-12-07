@@ -53,15 +53,24 @@ func TestOpenCodeV2CatalogAndRegistry(t *testing.T) {
 	runV2Plugin(t, "model-variants", `
 const fs=await import('node:fs/promises');const path=await import('node:path');const os=await import('node:os');const crypto=await import('node:crypto');
 const root=await fs.mkdtemp(path.join(os.tmpdir(),'catalog-v2-'));process.env.HOME=root;process.env.USERPROFILE=root;
-let signal,wake;const queue=[];let revision=0;let subscribed=false;
+let signal,wake;const queue=[];let revision=0;let subscribed=false;let refreshSettled=false;
+const barrier={type:'test.barrier'};
 const location={directory:'/project',workspaceID:'one'};
-const ctx={location,model:{async list(){if(!subscribed)throw Error("snapshot before subscription");return {location:{directory:location.directory},data:[{providerID:'openai',id:'model',variants:[{id:revision?'high':'low'}]}]}}},event:{subscribe(opts){signal=opts.signal;signal.addEventListener('abort',()=>wake?.());return {[Symbol.asyncIterator]:async function*(){subscribed=true;while(!signal.aborted){if(!queue.length)await new Promise(r=>wake=r);while(queue.length)yield queue.shift()}}}}}};
+const ctx={location,model:{async list(){if(!subscribed)throw Error("snapshot before subscription");return {location:{directory:location.directory},data:[{providerID:'openai',id:'model',variants:[{id:revision?'high':'low'}]}]}}},event:{subscribe(opts){signal=opts.signal;signal.addEventListener('abort',()=>wake?.());return {[Symbol.asyncIterator]:async function*(){subscribed=true;while(!signal.aborted){if(!queue.length)await new Promise(r=>wake=r);while(queue.length){const event=queue.shift();yield event;
+// The plugin prefetches the next event while it handles one, so resuming after the barrier (not yielding it) means the update queued before it has been fully handled.
+if(event===barrier)refreshSettled=true}}}}}}};
 const cleanup=await plugin.setup(ctx);
-// Poll for the observable condition instead of sleeping a fixed time: the plugin writes <cache>.<hex>.tmp and renames it, so a slow machine may expose a temporary or half-written file.
+// Poll for the observable condition instead of sleeping a fixed time.
 const waitFor=async(label,probe)=>{const deadline=Date.now()+15000;let last;while(Date.now()<deadline){try{if(await probe())return}catch(error){last=error}await new Promise(r=>setTimeout(r,20))}throw Error(label+' timed out'+(last?': '+last.message:''))};
+// The plugin writes <cache>.<hex>.tmp and renames it: only published names count.
 const dir=path.join(root,'.axiom','cache','opencode-v2');const finals=async()=>(await fs.readdir(dir)).filter(f=>!f.endsWith('.tmp')).sort();
-const firstVariant=async()=>{const names=await finals();return names.length?JSON.parse(await fs.readFile(path.join(dir,names[0]),'utf8')).openai?.model?.[0]:undefined};
-await waitFor('catalog',async()=>(await firstVariant())==='low');revision=1;queue.push({type:'model.updated',location});wake?.();await waitFor('refresh',async()=>(await firstVariant())==='high');
+let entry;await waitFor('catalog',async()=>(entry=(await finals())[0])!==undefined);
+// Read the published file only while no write is in flight: an open reader can block the atomic replacement on Windows.
+const variant=async()=>JSON.parse(await fs.readFile(path.join(dir,entry),'utf8')).openai?.model?.[0];
+if(await variant()!=='low')throw Error('initial catalog did not publish low');
+revision=1;queue.push({type:'model.updated',location},barrier);wake?.();
+await waitFor('refresh',()=>refreshSettled);
+if(await variant()!=='high')throw Error('refreshed catalog did not publish high');
 if(await fs.stat(path.join(root,'.axiom','cache','model-variants.json')).then(()=>true,()=>false))throw Error('legacy cache overwritten');await cleanup();if(!signal.aborted)throw Error('catalog disposal');
 const second=await plugin.setup({location:{...location,workspaceID:'two'},model:ctx.model,event:{subscribe(opts){return {[Symbol.asyncIterator]:async function*(){await new Promise(r=>opts.signal.addEventListener('abort',r))}}}}});
 await waitFor('workspace caches',async()=>(await finals()).length===2);await second();await fs.rm(root,{recursive:true});
