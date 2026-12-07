@@ -26,10 +26,16 @@ import (
 // decides and the fixture cannot say what it is.
 const unmatchedAction = "unmatched"
 
+// remoteAction resolves a bash command against the written permission map.
+func remoteAction(t *testing.T, raw []byte, command string) string {
+	t.Helper()
+	return permissionAction(t, raw, "bash", command)
+}
+
 // Fixture port of OpenCode v1.2.27 util/wildcard.ts and permission/service.ts:
 // anchored, case-sensitive POSIX matching, optional trailing " *", last match wins.
 // Inputs are strings only; this does not emulate bash.ts's tree-sitter extraction.
-func remoteAction(t *testing.T, raw []byte, command string) string {
+func permissionAction(t *testing.T, raw []byte, tool, command string) string {
 	t.Helper()
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &root); err != nil {
@@ -43,10 +49,10 @@ func remoteAction(t *testing.T, raw []byte, command string) string {
 	if err := json.Unmarshal(root["permission"], &permission); err != nil {
 		t.Fatal(err)
 	}
-	if json.Unmarshal(permission["bash"], &scalar) == nil {
+	if json.Unmarshal(permission[tool], &scalar) == nil {
 		return scalar
 	}
-	decoder := json.NewDecoder(strings.NewReader(string(permission["bash"])))
+	decoder := json.NewDecoder(strings.NewReader(string(permission[tool])))
 	_, _ = decoder.Token()
 	action := unmatchedAction
 	for decoder.More() {
@@ -79,7 +85,7 @@ func TestRemoteMatcherBoundaryFixtures(t *testing.T) {
 
 func TestRemoteCommandApprovalDefaults(t *testing.T) {
 	for _, id := range []model.AgentID{model.AgentOpenCode} {
-		for _, seed := range []string{`{}`, `{"permission":{"bash":{"*":"allow"}}}`, `{"permission":{"bash":{"*":"allow","ssh*":"deny"}}}`, `{"permission":"deny"}`, `{"permission":{"bash":"ask"}}`, `{"permission":{"bash":"deny"}}`, `{"permission":{"bash":{"*":"deny"}}}`, `{"permission":{"bash":{"*":"allow","ssh *":"deny"}}}`, `{"permission":{"bash":{"*":"allow","ssh*":"allow"}}}`} {
+		for _, seed := range []string{`{}`, `{"permission":{"bash":{"*":"allow"}}}`, `{"permission":{"bash":{"*":"allow","ssh*":"deny"}}}`, `{"permission":"deny"}`, `{"permission":{"bash":"ask"}}`, `{"permission":{"bash":"deny"}}`, `{"permission":{"bash":{"*":"deny"}}}`, `{"permission":{"bash":{"*":"allow","ssh *":"deny"}}}`, `{"permission":{"bash":{"*":"allow","ssh*":"allow"}}}`, `{"permission":{"bash":{"make deploy":"ask","*":"allow"}}}`} {
 			t.Run(string(id)+seed, func(t *testing.T) {
 				home := t.TempDir()
 				adapter, _ := agents.NewAdapter(id)
@@ -109,11 +115,73 @@ func TestRemoteCommandApprovalDefaults(t *testing.T) {
 						t.Errorf("%q: got %s, want %s", command, got, want)
 					}
 				}
+				// A rule the user placed before their catch-all allow keeps the
+				// resolution it had: the overlay must not reorder user rules.
+				if strings.HasPrefix(seed, `{"permission":{"bash":{"make deploy"`) {
+					if got := remoteAction(t, raw, "make deploy"); got != "allow" {
+						t.Errorf("user rule before catch-all changed resolution: make deploy = %s, want allow", got)
+					}
+					// The catch-all resolves make deploy to allow on its own, so
+					// the resolution check alone would pass with the rule dropped.
+					var settings struct {
+						Permission struct {
+							Bash map[string]string `json:"bash"`
+						} `json:"permission"`
+					}
+					if err := json.Unmarshal(raw, &settings); err != nil {
+						t.Fatal(err)
+					}
+					if got, ok := settings.Permission.Bash["make deploy"]; !ok || got != "ask" {
+						t.Errorf("user rule lost or changed: make deploy = %q (present: %v), want ask", got, ok)
+					}
+				}
 				if result, err := Inject(home, adapter); err != nil || result.Changed {
 					t.Fatalf("repeat injection = %+v, %v", result, err)
 				}
 			})
 		}
+	}
+}
+
+// The credential read denies must win over a user catch-all read allow that is
+// not the first rule: OpenCode resolves the last matching rule, so the denies go
+// right after the catch-all and the user's own rules keep their place.
+func TestInjectOpenCodeCredentialDeniesFollowUserCatchAllAllow(t *testing.T) {
+	home := t.TempDir()
+	adapter := opencodeAdapter()
+	path := adapter.SettingsPath(home)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"permission":{"read":{"docs/**":"allow","*":"allow","build/**":"deny"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Inject(home, adapter); err != nil {
+		t.Fatalf("Inject() error = %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for input, want := range map[string]string{
+		"/home/user/.ssh/id_ed25519":  "deny",
+		"/home/user/.aws/credentials": "deny",
+		"/repo/.env":                  "deny",
+		"/repo/certs/server.pem":      "deny",
+		"docs/readme.md":              "allow",
+		"src/main.go":                 "allow",
+		"build/out.bin":               "deny",
+	} {
+		if got := permissionAction(t, raw, "read", input); got != want {
+			t.Errorf("read %q resolved to %s, want %s", input, got, want)
+		}
+	}
+	read, _ := settingsOf(t, path)["permission"].(map[string]any)["read"].(map[string]any)
+	if read["docs/**"] != "allow" || read["build/**"] != "deny" || read["*"] != "allow" {
+		t.Errorf("user read rules lost or changed: %v", read)
+	}
+	if result, err := Inject(home, adapter); err != nil || result.Changed {
+		t.Fatalf("repeat injection = %+v, %v", result, err)
 	}
 }
 

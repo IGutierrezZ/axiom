@@ -9,7 +9,42 @@ import (
 	"strings"
 )
 
+// jsonBOM is the UTF-8 byte order mark some editors write before a JSON
+// document (Notepad, PowerShell 5.1 Set-Content -Encoding UTF8). It is encoding
+// metadata, not content: parsers ignore it and writers keep it when the user's
+// file already had one.
+var jsonBOM = []byte("\xEF\xBB\xBF")
+
+// splitJSONBOM separates a leading UTF-8 BOM from the document body.
+func splitJSONBOM(raw []byte) (bom, body []byte) {
+	if bytes.HasPrefix(raw, jsonBOM) {
+		return jsonBOM, raw[len(jsonBOM):]
+	}
+	return nil, raw
+}
+
+// withJSONBOMOf prefixes out with the BOM of base, when base has one. The
+// result is a fresh slice, so it never aliases base nor jsonBOM.
+func withJSONBOMOf(base, out []byte) []byte {
+	if bom, _ := splitJSONBOM(base); bom != nil {
+		return append(append([]byte{}, bom...), out...)
+	}
+	return out
+}
+
+// MergeJSONObjects deep-merges overlayJSON into baseJSON. A leading UTF-8 BOM
+// in the base is kept in the output, and the rest of the output is the same as
+// for the base without it.
 func MergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
+	merged, err := mergeJSONObjects(baseJSON, overlayJSON)
+	if err != nil {
+		return nil, err
+	}
+	return withJSONBOMOf(baseJSON, merged), nil
+}
+
+func mergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
+	_, baseJSON = splitJSONBOM(baseJSON)
 	base, err := unmarshalJSONObject(baseJSON)
 	if err != nil {
 		// Real user machines may have a malformed or non-JSON mcp.json (e.g. a file
@@ -55,10 +90,24 @@ func inVSCodeProjectDir(path string) bool {
 
 // MergeJSONObjectsPreserveJSONC merges JSON object overlays while preserving the
 // surrounding JSONC document text. It rewrites only top-level values touched by
-// the overlay, keeping unrelated comments and trailing commas intact.
+// the overlay, keeping unrelated comments and trailing commas intact. A leading
+// UTF-8 BOM is kept, and a refusal returns the base unchanged, BOM included.
 func MergeJSONObjectsPreserveJSONC(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
+	_, body := splitJSONBOM(baseJSON)
+	merged, err := mergeJSONObjectsPreserveJSONC(body, overlayJSON)
+	if err != nil {
+		if merged != nil {
+			// Refusals return the unchanged base document.
+			merged = baseJSON
+		}
+		return merged, err
+	}
+	return withJSONBOMOf(baseJSON, merged), nil
+}
+
+func mergeJSONObjectsPreserveJSONC(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
 	if len(bytes.TrimSpace(baseJSON)) == 0 {
-		return MergeJSONObjects(baseJSON, overlayJSON)
+		return mergeJSONObjects(baseJSON, overlayJSON)
 	}
 	base, err := unmarshalJSONObject(baseJSON)
 	if err != nil {
@@ -101,9 +150,20 @@ func MarshalJSONPreservingPermissions(base []byte, value any) ([]byte, error) {
 }
 
 // MergeJSONDefaultsForPath fills missing values without overriding user policy.
-// New rules precede existing rules, except an initial catch-all allow remains
-// the fallback before new defaults. Existing rule order and scalar values win.
+// New rules precede existing rules, except that an existing catch-all allow
+// stays in place as the fallback and new defaults follow it. Existing rule
+// order and scalar values win.
+// A leading UTF-8 BOM in the base is kept in the output.
 func MergeJSONDefaultsForPath(path string, baseJSON, defaultsJSON []byte) ([]byte, error) {
+	_, body := splitJSONBOM(baseJSON)
+	merged, err := mergeJSONDefaultsForPath(path, body, defaultsJSON)
+	if err != nil {
+		return nil, err
+	}
+	return withJSONBOMOf(baseJSON, merged), nil
+}
+
+func mergeJSONDefaultsForPath(path string, baseJSON, defaultsJSON []byte) ([]byte, error) {
 	base, err := unmarshalJSONObject(baseJSON)
 	if err != nil {
 		return nil, fmt.Errorf("refuse defaults over unreadable settings: %w", err)
@@ -161,12 +221,30 @@ func marshalPermissionOrder(base []byte, value any, ordered bool) ([]byte, error
 		}
 	}
 	sort.Strings(added)
+	// Permission rules resolve last-match-wins, so an added catch-all "*" must
+	// precede every added rule: keys starting with a quote or another byte below
+	// '*' would otherwise sort ahead of it and be overridden by it.
+	if ordered {
+		for i, key := range added {
+			if key == "*" {
+				added = append([]string{"*"}, append(added[:i:i], added[i+1:]...)...)
+				break
+			}
+		}
+	}
 	keys := append(append([]string{}, existing...), added...)
 	// Newly introduced rules must not override existing custom rules.
 	if ordered {
 		keys = append(append([]string{}, added...), existing...)
-		if len(existing) > 0 && existing[0] == "*" && string(raw["*"]) == `"allow"` {
-			keys = append([]string{"*"}, append(added, existing[1:]...)...)
+		// An existing catch-all allow would override every added rule placed
+		// before it, wherever the user put it. Insert the added rules right after
+		// it and keep every user rule in place: rules before the catch-all were
+		// already overridden by it, and rules after it still win.
+		for i, key := range existing {
+			if key == "*" && string(raw["*"]) == `"allow"` {
+				keys = append(append(append([]string{}, existing[:i+1]...), added...), existing[i+1:]...)
+				break
+			}
 		}
 	}
 	var compact bytes.Buffer
@@ -193,6 +271,7 @@ func marshalPermissionOrder(base []byte, value any, ordered bool) ([]byte, error
 }
 
 func unmarshalJSONObject(raw []byte) (map[string]any, error) {
+	_, raw = splitJSONBOM(raw)
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return map[string]any{}, nil
 	}
@@ -207,9 +286,9 @@ func unmarshalJSONObject(raw []byte) (map[string]any, error) {
 }
 
 // UnmarshalJSONObject decodes a JSON object using the same JSONC normalization
-// accepted by MergeJSONObjects: comments are stripped and trailing commas are
-// removed before falling back to strict JSON decoding errors. Numbers decode
-// as json.Number, as in DecodeStrictJSONObject.
+// accepted by MergeJSONObjects: a leading UTF-8 BOM is ignored, comments are
+// stripped and trailing commas are removed before falling back to strict JSON
+// decoding errors. Numbers decode as json.Number, as in DecodeStrictJSONObject.
 func UnmarshalJSONObject(raw []byte) (map[string]any, error) {
 	return unmarshalJSONObject(raw)
 }
@@ -253,10 +332,11 @@ func RemoveJSONAgentTools(raw []byte, names ...string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(encoded, '\n'), nil
+	return withJSONBOMOf(raw, append(encoded, '\n')), nil
 }
 
 func normalizeJSON(raw []byte) []byte {
+	_, raw = splitJSONBOM(raw)
 	withoutComments := stripJSONComments(raw)
 	return stripTrailingCommas(withoutComments)
 }
@@ -380,511 +460,6 @@ func stripTrailingCommas(raw []byte) []byte {
 	}
 
 	return out
-}
-
-// topLevelJSONCKeyCount counts exact top-level object keys without normalizing
-// the document. It is intentionally narrow: callers only need to reject a
-// duplicate key they are about to rewrite, while untouched duplicate keys remain
-// user-owned and are left byte-for-byte intact.
-func topLevelJSONCKeyCount(content, key string) int {
-	count := 0
-	inString, escaped, lineComment, blockComment := false, false, false, false
-	depth := 0
-	for i := 0; i < len(content); i++ {
-		ch := content[i]
-		if lineComment {
-			if ch == '\n' {
-				lineComment = false
-			}
-			continue
-		}
-		if blockComment {
-			if ch == '*' && i+1 < len(content) && content[i+1] == '/' {
-				blockComment = false
-				i++
-			}
-			continue
-		}
-		if inString {
-			if escaped {
-				escaped = false
-			} else if ch == '\\' {
-				escaped = true
-			} else if ch == '"' {
-				inString = false
-			}
-			continue
-		}
-		if ch == '/' && i+1 < len(content) {
-			if content[i+1] == '/' {
-				lineComment = true
-				i++
-				continue
-			}
-			if content[i+1] == '*' {
-				blockComment = true
-				i++
-				continue
-			}
-		}
-		if ch == '"' {
-			if depth == 1 && strings.HasPrefix(content[i:], strconvQuote(key)) {
-				end := i + len(strconvQuote(key))
-				if end < len(content) && (isJSONWhitespace(content[end]) || content[end] == ':' || content[end] == '/') {
-					end = scanJSONCWhitespaceAndComments(content, end)
-					if end < len(content) && content[end] == ':' {
-						count++
-					}
-				}
-			}
-			inString = true
-			continue
-		}
-		if ch == '{' || ch == '[' {
-			depth++
-		} else if ch == '}' || ch == ']' {
-			depth--
-		}
-	}
-	return count
-}
-
-func upsertTopLevelJSONCValue(content, key, encodedValue string) string {
-	if start, end, ok := topLevelJSONCValueRange(content, key); ok {
-		return content[:start] + indentJSONCValue(encodedValue, valueIndent(content, start)) + content[end:]
-	}
-	insert := topLevelJSONCObjectEnd(content)
-	if insert < 0 {
-		return content
-	}
-	prefix := content[:insert]
-	suffix := content[insert:]
-	trimmedPrefix := strings.TrimRight(prefix, " \t\r\n")
-	commentStrippedPrefix := strings.TrimSpace(string(stripJSONComments([]byte(trimmedPrefix))))
-	needsComma := commentStrippedPrefix != "{" && !strings.HasSuffix(commentStrippedPrefix, ",")
-	if needsComma {
-		withComma := addCommaBeforeTrailingLineComment(trimmedPrefix)
-		if withComma != trimmedPrefix {
-			needsComma = false
-		}
-		trimmedPrefix = withComma
-	}
-	var b strings.Builder
-	b.WriteString(trimmedPrefix)
-	if needsComma && !strings.HasSuffix(trimmedPrefix, ",") {
-		b.WriteString(",")
-	}
-	b.WriteString("\n  ")
-	b.WriteString(strconvQuote(key))
-	b.WriteString(": ")
-	b.WriteString(indentJSONCValue(encodedValue, "  "))
-	b.WriteString("\n")
-	b.WriteString(suffix)
-	return b.String()
-}
-
-// RemoveTopLevelJSONCValue removes a single top-level JSON/JSONC object member
-// while preserving unrelated bytes. If the key is absent, raw is returned.
-func RemoveTopLevelJSONCValue(raw []byte, key string) []byte {
-	content := string(raw)
-	nameStart, valueEnd, ok := topLevelJSONCPropertyRange(content, key)
-	if !ok {
-		return raw
-	}
-	start := nameStart
-	for start > 0 && (content[start-1] == ' ' || content[start-1] == '\t') {
-		start--
-	}
-	if lineStart := strings.LastIndex(content[:start], "\n") + 1; strings.TrimSpace(content[lineStart:start]) == "" {
-		start = lineStart
-	}
-	end := valueEnd
-	for end < len(content) && isJSONWhitespace(content[end]) {
-		end++
-	}
-	if end < len(content) && content[end] == ',' {
-		end++
-		if end < len(content) && content[end] == '\n' {
-			end++
-		}
-		return []byte(content[:start] + content[end:])
-	}
-	comma := start - 1
-	for comma >= 0 && isJSONWhitespace(content[comma]) {
-		comma--
-	}
-	if comma >= 0 && content[comma] == ',' {
-		start = comma
-	}
-	return []byte(content[:start] + content[end:])
-}
-
-// RemoveJSONCObjectMember retira parent.member de un documento JSON/JSONC y conserva
-// el texto del resto de miembros de primer nivel, comentarios incluidos. Si parent
-// queda vacío, lo retira también. Un miembro ausente devuelve raw sin cambios; un
-// documento ilegible o con parent duplicado es un error y raw no se toca.
-func RemoveJSONCObjectMember(raw []byte, parent, member string) ([]byte, bool, error) {
-	root, err := unmarshalJSONObject(raw)
-	if err != nil {
-		return raw, false, err
-	}
-	container, ok := root[parent].(map[string]any)
-	if !ok {
-		return raw, false, nil
-	}
-	if _, declared := container[member]; !declared {
-		return raw, false, nil
-	}
-	if topLevelJSONCKeyCount(string(raw), parent) > 1 {
-		return raw, false, fmt.Errorf("refuse to edit jsonc with duplicate top-level key %q", parent)
-	}
-	delete(container, member)
-	if len(container) == 0 {
-		return RemoveTopLevelJSONCValue(raw, parent), true, nil
-	}
-	encoded, err := MarshalJSONPreservingPermissions(raw, root)
-	if err != nil {
-		return raw, false, err
-	}
-	var members map[string]json.RawMessage
-	if err := json.Unmarshal(encoded, &members); err != nil {
-		return raw, false, err
-	}
-	updated := upsertTopLevelJSONCValue(string(raw), parent, string(members[parent]))
-	if !strings.HasSuffix(updated, "\n") {
-		updated += "\n"
-	}
-	return []byte(updated), true, nil
-}
-
-func topLevelJSONCPropertyRange(content, key string) (int, int, bool) {
-	nameStart, _, end, ok := topLevelJSONCPropertyValueRange(content, key)
-	if ok {
-		return nameStart, end, true
-	}
-	return 0, 0, false
-}
-
-func topLevelJSONCObjectEnd(content string) int {
-	inString, escaped, lineComment, blockComment := false, false, false, false
-	depth := 0
-	for i := 0; i < len(content); i++ {
-		ch := content[i]
-		if lineComment {
-			if ch == '\n' {
-				lineComment = false
-			}
-			continue
-		}
-		if blockComment {
-			if ch == '*' && i+1 < len(content) && content[i+1] == '/' {
-				blockComment = false
-				i++
-			}
-			continue
-		}
-		if inString {
-			if escaped {
-				escaped = false
-				continue
-			}
-			if ch == '\\' {
-				escaped = true
-				continue
-			}
-			if ch == '"' {
-				inString = false
-			}
-			continue
-		}
-		if ch == '/' && i+1 < len(content) {
-			if content[i+1] == '/' {
-				lineComment = true
-				i++
-				continue
-			}
-			if content[i+1] == '*' {
-				blockComment = true
-				i++
-				continue
-			}
-		}
-		if ch == '"' {
-			inString = true
-			continue
-		}
-		if ch == '{' || ch == '[' {
-			depth++
-			continue
-		}
-		if ch == '}' || ch == ']' {
-			depth--
-			if depth == 0 && ch == '}' {
-				return i
-			}
-		}
-	}
-	return -1
-}
-
-func addCommaBeforeTrailingLineComment(content string) string {
-	commentStart := trailingLineCommentStart(content)
-	if commentStart < 0 {
-		return content
-	}
-	left := strings.TrimRight(content[:commentStart], " \t")
-	if strings.HasSuffix(left, ",") {
-		return content
-	}
-	return left + "," + content[len(left):]
-}
-
-func trailingLineCommentStart(content string) int {
-	inString, escaped, lineComment, blockComment := false, false, false, false
-	commentStart := -1
-	for i := 0; i < len(content); i++ {
-		ch := content[i]
-		if lineComment {
-			if ch == '\n' {
-				lineComment = false
-				commentStart = -1
-			}
-			continue
-		}
-		if blockComment {
-			if ch == '*' && i+1 < len(content) && content[i+1] == '/' {
-				blockComment = false
-				i++
-			}
-			continue
-		}
-		if inString {
-			if escaped {
-				escaped = false
-				continue
-			}
-			if ch == '\\' {
-				escaped = true
-				continue
-			}
-			if ch == '"' {
-				inString = false
-			}
-			continue
-		}
-		if ch == '/' && i+1 < len(content) {
-			if content[i+1] == '/' {
-				lineComment = true
-				commentStart = i
-				i++
-				continue
-			}
-			if content[i+1] == '*' {
-				blockComment = true
-				i++
-				continue
-			}
-		}
-		if ch == '"' {
-			inString = true
-		}
-	}
-	return commentStart
-}
-
-func topLevelJSONCValueRange(content, key string) (int, int, bool) {
-	_, start, end, ok := topLevelJSONCPropertyValueRange(content, key)
-	return start, end, ok
-}
-
-func topLevelJSONCPropertyValueRange(content, key string) (int, int, int, bool) {
-	target := strconvQuote(key)
-	inString, escaped, lineComment, blockComment := false, false, false, false
-	depth := 0
-	for i := 0; i < len(content); i++ {
-		ch := content[i]
-		if lineComment {
-			if ch == '\n' {
-				lineComment = false
-			}
-			continue
-		}
-		if blockComment {
-			if ch == '*' && i+1 < len(content) && content[i+1] == '/' {
-				blockComment = false
-				i++
-			}
-			continue
-		}
-		if inString {
-			if escaped {
-				escaped = false
-				continue
-			}
-			if ch == '\\' {
-				escaped = true
-				continue
-			}
-			if ch == '"' {
-				inString = false
-			}
-			continue
-		}
-		if ch == '/' && i+1 < len(content) {
-			if content[i+1] == '/' {
-				lineComment = true
-				i++
-				continue
-			}
-			if content[i+1] == '*' {
-				blockComment = true
-				i++
-				continue
-			}
-		}
-		if ch == '"' {
-			if depth == 1 && strings.HasPrefix(content[i:], target) {
-				j := i + len(target)
-				j = scanJSONCWhitespaceAndComments(content, j)
-				if j < len(content) && content[j] == ':' {
-					start := j + 1
-					for start < len(content) && isJSONWhitespace(content[start]) {
-						start++
-					}
-					end := scanJSONCValueEnd(content, start)
-					return i, start, end, true
-				}
-			}
-			inString = true
-			continue
-		}
-		if ch == '{' || ch == '[' {
-			depth++
-		} else if ch == '}' || ch == ']' {
-			depth--
-		}
-	}
-	return 0, 0, 0, false
-}
-
-func scanJSONCWhitespaceAndComments(content string, i int) int {
-	for i < len(content) {
-		if isJSONWhitespace(content[i]) {
-			i++
-			continue
-		}
-		if content[i] == '/' && i+1 < len(content) {
-			switch content[i+1] {
-			case '/':
-				i += 2
-				for i < len(content) && content[i] != '\n' {
-					i++
-				}
-				continue
-			case '*':
-				i += 2
-				for i+1 < len(content) && !(content[i] == '*' && content[i+1] == '/') {
-					i++
-				}
-				if i+1 < len(content) {
-					i += 2
-				}
-				continue
-			}
-		}
-		return i
-	}
-	return i
-}
-
-func scanJSONCValueEnd(content string, start int) int {
-	inString, escaped, lineComment, blockComment := false, false, false, false
-	depth := 0
-	for i := start; i < len(content); i++ {
-		ch := content[i]
-		if lineComment {
-			if ch == '\n' {
-				lineComment = false
-			}
-			continue
-		}
-		if blockComment {
-			if ch == '*' && i+1 < len(content) && content[i+1] == '/' {
-				blockComment = false
-				i++
-			}
-			continue
-		}
-		if inString {
-			if escaped {
-				escaped = false
-				continue
-			}
-			if ch == '\\' {
-				escaped = true
-				continue
-			}
-			if ch == '"' {
-				inString = false
-			}
-			continue
-		}
-		if ch == '/' && i+1 < len(content) {
-			if content[i+1] == '/' {
-				lineComment = true
-				i++
-				continue
-			}
-			if content[i+1] == '*' {
-				blockComment = true
-				i++
-				continue
-			}
-		}
-		if ch == '"' {
-			inString = true
-			continue
-		}
-		if ch == '{' || ch == '[' {
-			depth++
-			continue
-		}
-		if ch == '}' || ch == ']' {
-			if depth == 0 {
-				return trimTrailingJSONWhitespace(content, start, i)
-			}
-			depth--
-			continue
-		}
-		if depth == 0 && ch == ',' {
-			return trimTrailingJSONWhitespace(content, start, i)
-		}
-	}
-	return trimTrailingJSONWhitespace(content, start, len(content))
-}
-
-func valueIndent(content string, start int) string {
-	lineStart := strings.LastIndex(content[:start], "\n") + 1
-	indent := content[lineStart:start]
-	return indent[:len(indent)-len(strings.TrimLeft(indent, " \t"))]
-}
-
-func indentJSONCValue(value, indent string) string {
-	return strings.ReplaceAll(value, "\n", "\n"+indent)
-}
-
-func isJSONWhitespace(ch byte) bool { return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' }
-
-func trimTrailingJSONWhitespace(content string, start, end int) int {
-	for end > start && isJSONWhitespace(content[end-1]) {
-		end--
-	}
-	return end
-}
-
-func strconvQuote(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
 }
 
 // replacesentinel is the key used in an overlay map to signal that the parent
