@@ -246,3 +246,36 @@ export function operationOutcome(kind, data, failed) {
   if (upgrade && upgrade.status === 'skipped') return { tone: 'warn', text: 'axiom sin actualizar' };
   return { tone: 'ok', text: 'correcta' };
 }
+
+// STABLE_RELEASE_TAG es la etiqueta estable exacta que acepta `axiom upgrade --to` (y el
+// servidor en POST /api/ecosystem/upgrade): vX.Y.Z sin ceros a la izquierda ni sufijos.
+export const STABLE_RELEASE_TAG = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+
+// upgradeVersionInput lee el campo «Versión» de «Actualizar herramientas»: vacío es la
+// última versión del canal; si no, la versión a la que se lleva Axiom o el motivo por el
+// que no vale, con el mismo texto que el servidor.
+export function upgradeVersionInput(raw) {
+  const version = String(raw ?? '').trim();
+  if (!version || STABLE_RELEASE_TAG.test(version)) return { version, error: '' };
+  return { version, error: `"${version}" no es una etiqueta estable exacta; usa el formato vX.Y.Z, por ejemplo v3.10.0` };
+}
+
+// upgradeVersionConfirm arma la confirmación de llevar Axiom a una versión concreta. Con
+// la respuesta de GET /api/ecosystem/upgrade/min-version repite el aviso de `axiom upgrade
+// --to`: los proyectos registrados cuya axiom.min_version queda por encima, o que el
+// registro no se pudo leer. El aviso no impide seguir.
+export function upgradeVersionConfirm(version, check) {
+  const bare = String(version).replace(/^v/, '');
+  const projects = (check && Array.isArray(check.projects)) ? check.projects : [];
+  const unread = !!(check && check.error);
+  const lines = [`Axiom pasará a ${version}, también si es anterior a la instalada. Solo cambia Axiom, en el canal estable, con la misma verificación de firma y checksum que una actualización.`];
+  if (unread) {
+    lines.push(`Aviso: no se pudo leer el registro de proyectos (${check.error}); no se comprueba su axiom.min_version.`);
+  } else if (projects.length) {
+    lines.push(`Aviso: con Axiom v${bare}, estos proyectos registrados exigen una versión mayor y sus órdenes que escriben fallarán hasta que vuelvas a actualizar:`);
+    for (const p of projects) lines.push(`  - ${p.name} (${p.path}): axiom.min_version ${p.required}`);
+  }
+  lines.push('Si es anterior a la última, define AXIOM_NO_SELF_UPDATE=1 para que las órdenes no te propongan actualizar.');
+  const warn = unread || projects.length > 0;
+  return { title: `Llevar Axiom a ${version}`, message: lines.join('\n'), confirmLabel: warn ? 'Cambiar igualmente' : 'Cambiar de versión', danger: warn };
+}

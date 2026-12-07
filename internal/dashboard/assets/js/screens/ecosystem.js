@@ -14,6 +14,9 @@
 // - Restaurar un respaldo pide confirmación explícita antes de llamar a la API. Los
 //   respaldos creados aquí nacen fijados (la rotación no los borra); «Soltar» los devuelve a
 //   la rotación y «Fijar» protege cualquier otro.
+// - «Actualizar» admite una versión vX.Y.Z: lleva Axiom a ella, también a una anterior, como
+//   `axiom upgrade --to`, tras confirmar con el aviso de los proyectos registrados cuya
+//   axiom.min_version queda por encima.
 // - Ramas y worktrees (INC-25, C-06-e): la política de ramas y las preferencias personales de
 //   worktree ya no se pintan aquí: se ven y se editan en Ajustes del proyecto (#/ajustes), a la
 //   que enlaza la tarjeta Topología.
@@ -27,7 +30,8 @@ import { api, escapeHtml } from '../core/api.js';
 import { $, $all, badge, confirmDialog, promptDialog, setBusy, stateEmpty, stateError, stateLoading, statusPill, tableWrap, toast } from '../core/components.js';
 import {
   OPERATION_LABEL, backupSourceLabel, doctorSections, failureParts, formatBytes, formatEcosystemUpgradeSequence, healthSummary,
-  mainCheckView, operationOutcome, presentUpgradeError, sortChecks, statusView, upgradeJobResult, visibleAgents
+  mainCheckView, operationOutcome, presentUpgradeError, sortChecks, statusView, upgradeJobResult, upgradeVersionConfirm, upgradeVersionInput,
+  visibleAgents
 } from '../core/ecosystem.js';
 import { formatDateTime, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
@@ -464,14 +468,35 @@ async function runDoctorAction(button) {
   });
 }
 
-function runUpgrade(button) {
+// runUpgrade responde a «Actualizar». Con el campo «Versión» vacío actualiza a la última
+// del canal; con una versión vX.Y.Z lleva Axiom a ella (como `axiom upgrade --to`), antes
+// pide confirmación con el aviso de los proyectos cuya axiom.min_version queda por encima.
+async function runUpgrade(button) {
+  if (busy) return;
   const channel = $('#select-eco-channel').value || 'stable';
+  const field = $('#input-eco-version');
+  const target = upgradeVersionInput(field && field.value);
+  if (target.error) {
+    toast(target.error, 'bad');
+    field.focus();
+    return;
+  }
+  if (target.version) {
+    let check;
+    try {
+      check = await api(`/api/ecosystem/upgrade/min-version?version=${encodeURIComponent(target.version)}`);
+    } catch (err) {
+      check = { error: err.message };
+    }
+    if (!(await confirmDialog(upgradeVersionConfirm(target.version, check)))) return;
+  }
   return runOperation({
-    kind: 'upgrade', button, busyLabel: 'Actualizando…', progress: `Comprobando y actualizando herramientas en el canal ${channel}…`,
+    kind: 'upgrade', button, busyLabel: 'Actualizando…',
+    progress: target.version ? `Llevando Axiom a ${target.version}…` : `Comprobando y actualizando herramientas en el canal ${channel}…`,
     // La cadena corre en el trabajo en segundo plano del servidor, como «Reiniciar con
     // la última versión»: la petición no espera a que termine. Si Axiom se sustituye,
     // el dashboard se relanza y la página se recarga sola.
-    run: () => startEcosystemUpgrade(channel).then(upgradeJobResult),
+    run: () => startEcosystemUpgrade(channel, target.version).then(upgradeJobResult),
     present: data => formatEcosystemUpgradeSequence(data),
     // Un trabajo fallido conserva las fases en err.data: se presentan igualmente.
     presentError: presentUpgradeError,

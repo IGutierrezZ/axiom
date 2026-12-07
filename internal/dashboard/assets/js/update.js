@@ -339,9 +339,10 @@ async function launchJob(btn, url, busyLabel, failure) {
 // startEcosystemUpgrade lanza «Actualizar» de Ecosistema (POST /api/ecosystem/upgrade)
 // en el trabajo en segundo plano y devuelve una promesa con su estado cuando termina
 // o cuando empieza el reinicio, que este módulo sigue hasta recargar la página. Si ya
-// había otro trabajo en curso, lo sigue el aviso superior y la promesa se rechaza.
-export async function startEcosystemUpgrade(channel) {
-  const job = await api('/api/ecosystem/upgrade', { body: { channel } });
+// había otro trabajo en curso, lo sigue el aviso superior y la promesa se rechaza. Con
+// version (vX.Y.Z) lleva Axiom a esa versión, como `axiom upgrade --to`.
+export async function startEcosystemUpgrade(channel, version = '') {
+  const job = await api('/api/ecosystem/upgrade', { body: version ? { channel, version } : { channel } });
   pollErrors = 0;
   stopPolling();
   trackUpdate(job);

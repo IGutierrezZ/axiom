@@ -38,8 +38,8 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [ ] T1 · API: `version` opcional en `POST /api/ecosystem/upgrade`, validada con el patrón de `--to`, ejecutada con `Commands.RunUpgradeTo`; consulta `GET /api/ecosystem/upgrade/min-version`; patrón y lista de proyectos compartidos con la CLI; pruebas.
-- [ ] T2 · UI: campo «Versión» en «Actualizar herramientas», validación en el navegador, confirmación con el aviso de `min_version`; pruebas `node --test`.
+- [x] T1 · API: `version` opcional en `POST /api/ecosystem/upgrade`, validada con el patrón de `--to`, ejecutada con `Commands.RunUpgradeTo`; consulta `GET /api/ecosystem/upgrade/min-version`; patrón y lista de proyectos compartidos con la CLI; pruebas. Commit `4e22ef455`. Pruebas: `TestEcosystemUpgradeTo*`, `TestEcosystemUpgradeRejectsAVersionThatIsNotStable`, `TestEcosystemUpgradeMinVersion*`, `TestCommandsMissingFailClosed`, `TestEveryDashboardRouteIsClassifiedForTheSecretsCanary` (`internal/dashboard`), `TestRunUpgradeReportTo*` y `TestRunUpgradeTo*` (`internal/app`), `TestImportsDirection`, `TestProductionSizesDoNotGrow` (línea base bajada: `server.go` 1292, `service.go` 1897, `types.go` 1021), en verde.
+- [x] T2 · UI: campo «Versión» en «Actualizar herramientas», validación en el navegador, confirmación con el aviso de `min_version`; pruebas `node --test`. Pruebas: `upgradeVersionInput` y `upgradeVersionConfirm` en `jstest/ecosystem.test.mjs` (103 en verde en `jstest/`), `TestEcosystemUpgradeUIFollowsTheBackgroundJob` con los marcadores nuevos. El diálogo de confirmación respeta los saltos de línea del mensaje (`white-space: pre-line`).
 - [ ] T3 · Documentación de la vuelta atrás desde el panel y `## Spec viva` integrada.
 
 Ruta: T1 a T3 en línea (cambios acotados; sin motivo para delegar un escritor).
