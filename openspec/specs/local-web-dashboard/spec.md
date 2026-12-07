@@ -1901,7 +1901,8 @@ El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api
 
 ### Requirement: Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta (RF-WEB-57)
 
-Toda respuesta 5xx del servidor del panel que nace de un error interno NO DEBE contener el texto de ese error, que puede llevar rutas del disco. El servidor DEBE añadir a `ui.log` una entrada con la fecha, una referencia corta de 8 caracteres hexadecimales, un código estable y el error completo, y la respuesta DEBE llevar ese código y el mensaje «Error interno (ref. <referencia>); detalle en ui.log», precedido, cuando la ruta lo da, de una frase fija sin rutas que dice qué falló. Los cuerpos tipados DEBEN conservar sus demás campos (código, continuación, variable de entorno, estado del repositorio). Las causas de las rutas de integraciones y del alta desde un work item DEBEN registrarse con los secretos ya redactados. Los errores 4xx conservan su mensaje. Una prueba del paquete DEBE fallar cuando una respuesta 5xx devuelve el texto de un error.
+Toda respuesta 5xx del servidor del panel que nace de un error interno NO DEBE contener el texto de ese error, que puede llevar rutas del disco. El servidor DEBE añadir a `ui.log` una entrada con la fecha, una referencia corta de 8 caracteres hexadecimales, un código estable y el error completo, y la respuesta DEBE llevar ese código y el mensaje «Error interno (ref. <referencia>); detalle en ui.log», precedido, cuando la ruta lo da, de una frase fija sin rutas que dice qué falló. La única excepción es el `502` `integration_failed` de las rutas de integraciones y del alta desde un work item cuando el fallo viene del puerto del plugin: la frase fija DEBE ir seguida del motivo que dio el servicio externo, con los secretos redactados, y nunca del texto que lo envuelve; el resto del mensaje no cambia. Los cuerpos tipados DEBEN conservar sus demás campos (código, continuación, variable de entorno, estado del repositorio). Las causas de las rutas de integraciones y del alta desde un work item DEBEN registrarse con los secretos ya redactados. Los errores 4xx conservan su mensaje. Una prueba del paquete DEBE fallar cuando una respuesta 5xx devuelve el texto de un error fuera de esa excepción.
+(Previously: el cuerpo del `502` `integration_failed` tampoco llevaba el motivo del servicio externo.)
 
 #### Scenario: Un error de disco no devuelve la ruta y sí la referencia
 
@@ -1910,12 +1911,19 @@ Toda respuesta 5xx del servidor del panel que nace de un error interno NO DEBE c
 - **ENTONCES** el cuerpo lleva el código de la ruta y el mensaje «Error interno (ref. <referencia>); detalle en ui.log», sin la ruta
 - **Y** `ui.log` tiene una entrada con esa referencia y el error completo, ruta incluida
 
-#### Scenario: El fallo del servicio externo llega redactado a `ui.log`
+#### Scenario: El fallo del servicio externo muestra su motivo con el PAT redactado
 
-- **DADO** una conexión de integraciones cuyo servicio externo falla con un texto que contiene el PAT
+- **DADO** una conexión de integraciones cuyo servicio externo falla con un motivo que contiene el PAT
 - **CUANDO** el servidor responde `502` con el código `integration_failed`
-- **ENTONCES** el cuerpo no contiene el PAT ni el texto del fallo
-- **Y** la entrada de `ui.log` con la referencia del mensaje lleva la causa con el PAT sustituido por `[redactado]`
+- **ENTONCES** el cuerpo lleva «el servicio externo devolvió un error:», el motivo con el PAT sustituido por `[redactado]` y la referencia
+- **Y** la entrada de `ui.log` con esa referencia lleva la causa con el PAT sustituido por `[redactado]`
+
+#### Scenario: Un fallo de la pasarela que no viene del plugin no viaja en la respuesta
+
+- **DADO** un alta desde un work item cuya pasarela falla con un error propio que nombra una ruta del disco
+- **CUANDO** el servidor responde `502` con el código `integration_failed`
+- **ENTONCES** el cuerpo lleva la frase fija y la referencia, sin la ruta
+- **Y** `ui.log` tiene, bajo esa referencia, el error completo
 
 #### Scenario: Un error de validación conserva su mensaje
 

@@ -100,6 +100,25 @@ func TestWorkItemStartPortErrorShowsTheTrackerReason(t *testing.T) {
 	e.untouched(t)
 }
 
+func TestWorkItemStartOtherGatewayErrorsStaySanitized(t *testing.T) {
+	e := newWIEnv(t, hub.WorktreeModeWorktree)
+	e.gw.startWI = func(context.Context, string, string) (changestart.WorkItemStartOutcome, error) {
+		return changestart.WorkItemStartOutcome{}, errors.New("leer " + trackerWrapPath + ": acceso denegado")
+	}
+
+	r := e.start(`{"ref":"12"}`)
+
+	body := wantStatus(t, r, http.StatusBadGateway, "integration_failed")
+	message, _ := body["error"].(string)
+	if !strings.HasPrefix(message, "el servicio externo devolvió un error. Error interno (ref. ") || strings.Contains(message, trackerWrapPath) {
+		t.Errorf("un error de la pasarela que no es del puerto queda saneado: %q", message)
+	}
+	if entry := uiLogEntry(t, internalRef(t, message)); !strings.Contains(entry, trackerWrapPath) {
+		t.Errorf("ui.log debe tener el error completo: %s", entry)
+	}
+	e.untouched(t)
+}
+
 func TestTrackerFailureLeadKeepsTheLeadWithoutAPortReason(t *testing.T) {
 	t.Parallel()
 	same := func(s string) string { return s }

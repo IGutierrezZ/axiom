@@ -45,9 +45,9 @@ Un `*integrations.PortError` solo nace en `portFailure` (`internal/integrations/
 
 | ID | Tarea | Ruta | Comprobación |
 |---|---|---|---|
-| T1 | [ ] Prueba de que los plugins compilados no importan paquetes de disco ni de procesos | inline | `go test ./internal/integrations/builtin -run` acotado |
-| T2 | [ ] Excepción del `PortError` en el 502 (conectar, descubrir, alta) con pruebas y guarda acotada | inline | `go test ./internal/dashboard -run` acotado |
-| T3 | [ ] Spec viva e integración (`axiom archive integrate --odd f2-motivo-tracker`) | inline | `axiom archive integrate` sin errores |
+| T1 | [x] Prueba de que los plugins compilados no importan paquetes de disco ni de procesos | inline | `go test ./internal/integrations/builtin -run` acotado |
+| T2 | [x] Excepción del `PortError` en el 502 (conectar, descubrir, alta) con pruebas y guarda acotada | inline | `go test ./internal/dashboard -run` acotado |
+| T3 | [x] Spec viva e integración (`axiom archive integrate --odd f2-motivo-tracker`) | inline | `axiom archive integrate` sin errores |
 
 TDD: desactivado (sin configuración de proyecto ni de sesión). Comprobaciones funcionales por tarea con `go test` acotado.
 
@@ -101,10 +101,18 @@ Toda respuesta 5xx del servidor del panel que nace de un error interno NO DEBE c
 - **Y** no se añade nada a `ui.log`
 ```
 
+## Decisiones
+
+- **Mensaje.** La frase fija pasa a ser «el servicio externo devolvió un error: <motivo>» y `internalErrorMessage` le añade la referencia de siempre («. Error interno (ref. …); detalle en ui.log»): la persona lee el motivo y conserva la referencia para buscar el error completo en `ui.log`.
+- **Un solo punto.** `trackerFailureLead` (`internal/dashboard/internal_error.go`) es la única función que lee un `PortError`; la usan `mapGatewayError` y `workItemGatewayFailure`. Usa su `Message`, no `err.Error()`, así que un envoltorio con rutas no llega a la respuesta.
+- **Guarda.** `TestNoErrorTextInServerErrorResponses` no cambia (la excepción lee un campo, no llama a `.Error()`); la acota `TestOnlyTrackerFailureLeadReadsAPortError`, que falla si otra función de producción del paquete nombra `integrations.PortError`.
+
 ## Progreso
 
-- Documento creado; T1–T3 pendientes.
+- **T1** — `0cdea13f7`. `TestCompiledPluginsDoNotTouchLocalFilesOrProcesses` (`internal/integrations/builtin/local_access_test.go`): recorre los plugins de `builtin.Plugins()` y falla si sus ficheros de producción importan `os`, `os/exec`, `os/user`, `io/fs`, `io/ioutil`, `path/filepath` o `syscall`, o un paquete del módulo fuera del contrato (`integrations`, `manifest`, `secrets`). `go test ./internal/integrations/builtin -run TestCompiledPluginsDoNotTouchLocalFilesOrProcesses`: ok.
+- **T2** — `d7daf3b9c`. `trackerFailureLead` en `internal_error.go` y su uso en conectar/descubrir y en el alta. Pruebas en `tracker_reason_test.go` (motivo redactado sin la ruta del envoltorio ni el PAT, `ui.log` con el error completo, errores ajenos al puerto saneados) y guardas en `internal_error_guard_test.go`. `go test ./internal/dashboard -run 'TrackerReason|TrackerFailureLead|PortError|OtherGatewayErrors|NoErrorText|ErrorTextGuard|IntegrationsAPIGatewayErrors|IntegrationsAPINeverEchoesTheSecret|WorkItemStartGatewayErrorsAreRedacted|InternalError|RespondError'`: ok.
+- **T3** — delta MODIFIED de RF-WEB-57 integrada con `axiom archive integrate --odd f2-motivo-tracker` (`openspec/specs/local-web-dashboard/spec.md`), y prueba del escenario de la pasarela en el alta (`TestWorkItemStartOtherGatewayErrorsStaySanitized`): ok.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr f2-motivo-tracker -Lane odd`.
