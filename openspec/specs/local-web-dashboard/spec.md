@@ -1946,3 +1946,30 @@ Cada elemento de `GET /api/increments` DEBE incluir el campo `external_ref` cuan
 - **CUANDO** se realiza `GET /api/increments`
 - **ENTONCES** su elemento no incluye el campo `external_ref`
 
+### Requirement: Actualizar Axiom a una Versión Concreta desde Ecosistema (RF-WEB-59)
+
+La tarjeta «Actualizar herramientas» de Ecosistema DEBE ofrecer, junto al canal, un campo «Versión» opcional. Vacío, la actualización DEBE seguir siendo a la última versión del canal elegido. Con una versión, `POST /api/ecosystem/upgrade` DEBE recibirla en `version` y llevar Axiom a esa release, también cuando es anterior a la instalada, con la misma orden que `axiom upgrade --to` (RF-UPD-15): solo Axiom, en el canal estable, con la misma verificación de firma, comentario de confianza y checksum, en el trabajo de actualización en segundo plano y con la cadena `upgrade` ➔ `sync` de siempre. La versión DEBE ser una etiqueta estable exacta (`vX.Y.Z`); cualquier otro valor DEBE rechazarse con `400` y el código `invalid_version` sin lanzar ningún trabajo, y el navegador DEBE rechazarlo antes de enviarlo. La ruta DEBE seguir exenta de la negativa por `axiom.min_version`. Antes de lanzar, el panel DEBE consultar `GET /api/ecosystem/upgrade/min-version?version=vX.Y.Z` y pedir confirmación con el mismo aviso que `axiom upgrade --to`: cada proyecto registrado cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre, su ruta y la mínima que exige, o que el registro de proyectos no se pudo leer. El aviso NO DEBE impedir seguir.
+
+#### Scenario: Volver a una versión anterior desde el panel
+- **DADO** un Axiom `v3.11.0` instalado y la release `v3.10.0` publicada y firmada
+- **CUANDO** se escribe `v3.10.0` en «Versión», se pulsa «Actualizar» y se confirma
+- **ENTONCES** el panel envía `POST /api/ecosystem/upgrade` con `version: "v3.10.0"`
+- **Y** el trabajo en segundo plano ejecuta la orden de `axiom upgrade --to v3.10.0` y después la sincronización
+
+#### Scenario: Sin versión, nada cambia
+- **DADO** el campo «Versión» vacío
+- **CUANDO** se pulsa «Actualizar» con el canal Estable
+- **ENTONCES** la petición no lleva `version` y se actualiza a la última versión del canal, sin pedir confirmación
+
+#### Scenario: Versión que no es estable exacta
+- **DADO** `3.10.0` o `v3.10.0-rc.1` como versión
+- **CUANDO** llega a `POST /api/ecosystem/upgrade`
+- **ENTONCES** la respuesta es `400` con el código `invalid_version` y el formato `vX.Y.Z`
+- **Y** no se lanza ningún trabajo
+
+#### Scenario: Proyecto que exige una versión mayor
+- **DADO** un proyecto registrado cuyo `axiom.yaml` declara `axiom.min_version: 3.11.0`
+- **CUANDO** se pide `v3.10.0` en «Versión»
+- **ENTONCES** la confirmación nombra ese proyecto, su ruta y la mínima `3.11.0`
+- **Y** al confirmar la vuelta atrás continúa
+
