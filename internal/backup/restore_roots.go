@@ -61,7 +61,7 @@ func projectRestoreRoot(homeDir string, manifest Manifest) (string, bool) {
 		return "", false
 	case sameOrWithin(home, root) || sameOrWithin(canonicalPath(home), canonicalPath(root)):
 		return "", false
-	case !anyStrictlyWithin(entryPaths(manifest), root):
+	case !anyStrictlyWithin(manifest.OriginalPaths(), root):
 		return "", false
 	}
 	if info, err := os.Stat(root); err != nil || !info.IsDir() {
@@ -70,10 +70,11 @@ func projectRestoreRoot(homeDir string, manifest Manifest) (string, bool) {
 	return root, true
 }
 
-// entryPaths devuelve la ruta original de cada entrada del manifiesto.
-func entryPaths(manifest Manifest) []string {
-	paths := make([]string, 0, len(manifest.Entries))
-	for _, entry := range manifest.Entries {
+// OriginalPaths devuelve la ruta original de cada entrada del manifiesto: los
+// destinos que eligen las raíces de WithConfigRoots y la raíz del proyecto.
+func (m Manifest) OriginalPaths() []string {
+	paths := make([]string, 0, len(m.Entries))
+	for _, entry := range m.Entries {
 		paths = append(paths, entry.OriginalPath)
 	}
 	return paths

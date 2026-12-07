@@ -56,7 +56,11 @@ Modo: desactivado (sin configuración en `axiom.yaml` ni petición). Cada tarea 
   - Arreglo: `vscode.UserDir(homeDir, goos)` y `trae.UserDir(homeDir, goos)` exportados (los métodos privados los llaman con `runtime.GOOS`, sin cambio de comportamiento); `backup.WithConfigRoots`, `productConfigDirs` y `ConfigRootsGOOS` (`internal/backup/restore_roots.go`); `allowedRoots` deriva las raíces por defecto con `WithConfigRoots`.
   - Pruebas: `TestWithConfigRoots` (Windows con `APPDATA` redirigido, solo la carpeta con destino, la propia carpeta no cuenta, vecinas rechazadas, cubierta por una raíz, home no real, Linux con `XDG_CONFIG_HOME`, macOS, sin destinos), `TestWithConfigRootsSkipsACandidateCoveredCanonically` (se salta en Windows sin privilegio de enlaces; corre en la CI de Linux y macOS), `TestProductConfigDirsMatchAdapterResolvers`, `TestUserDirPerGOOS` en `vscode` y `trae`.
   - Evidencia: `go test ./internal/backup/ ./internal/agents/vscode/ ./internal/agents/trae/ -count=1` → `ok`.
-- [ ] T3. Rollback de `install`/`sync` con los destinos del snapshot y `WithConfigRoots`. Ruta: inline.
+  - Commit: `f839f7684`.
+- [x] T3. Rollback de `install`/`sync` con los destinos del snapshot y `WithConfigRoots`. Ruta: inline.
+  - RED observado: `TestRollbackRestoresAnEditorUserFolderUnderARedirectedAppData` rechazaba `<APPDATA redirigido>\Code\User\settings.json` (raíces: home y workspace).
+  - Arreglo: `rollbackRoots(homeDir, workspaceDir, targets)` conserva home, workspace y `MachineRoots` y deriva el resto con `backup.WithConfigRoots`; `rollbackRestoreStep.Rollback` le pasa `manifest.OriginalPaths()` (nuevo, también usado por la restauración por defecto) y sigue añadiendo la carpeta de OpenCode. `TestRollbackRootsAddTheAxiomLauncherDirOnlyWhenStateDirIsOutsideHome` adaptada a la nueva firma.
+  - Evidencia: `go test ./internal/cli/ -run 'TestRollback|TestRestoreOfAWorkspaceBackup|TestRunRestore'` → `ok`; `go test ./internal/backup/` → `ok`.
 - [ ] T4. `COPILOT_HOME` y OpenCode bajo `XDG_CONFIG_HOME` como candidatas. Ruta: inline.
 
 ## Criterios de aceptación

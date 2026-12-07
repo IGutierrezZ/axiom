@@ -17,14 +17,14 @@ func TestRollbackRootsAddTheAxiomLauncherDirOnlyWhenStateDirIsOutsideHome(t *tes
 	workspace := t.TempDir()
 
 	t.Setenv("AXIOM_STATE_DIR", "")
-	if got := rollbackRoots(home, workspace); !slices.Equal(got, []string{home, workspace}) {
+	if got := rollbackRoots(home, workspace, nil); !slices.Equal(got, []string{home, workspace}) {
 		t.Fatalf("rollbackRoots() sin AXIOM_STATE_DIR = %v, want home y workspace", got)
 	}
 
 	stateDir := t.TempDir()
 	t.Setenv("AXIOM_STATE_DIR", stateDir)
 	want := []string{home, workspace, filepath.Join(stateDir, "bin")}
-	if got := rollbackRoots(home, workspace); !slices.Equal(got, want) {
+	if got := rollbackRoots(home, workspace, nil); !slices.Equal(got, want) {
 		t.Fatalf("rollbackRoots() con AXIOM_STATE_DIR fuera de home = %v, want %v", got, want)
 	}
 }
@@ -74,5 +74,53 @@ func TestRollbackRestoresTheOpenCodeLauncherUnderAnAxiomStateDirOutsideHome(t *t
 	}
 	if err := rejected.Rollback(); err == nil || !strings.Contains(err.Error(), "allowed root") {
 		t.Fatalf("Rollback() con una ruta fuera de las raíces = %v, want rechazo por raíz no permitida", err)
+	}
+}
+
+// TestRollbackRestoresAnEditorUserFolderUnderARedirectedAppData reproduce un install
+// o sync que falla tras escribir en la carpeta User de VS Code con %APPDATA%
+// redirigido fuera del perfil: el rollback la restaura con los destinos de su propio
+// snapshot, y una carpeta vecina de %APPDATA% sigue rechazándose.
+func TestRollbackRestoresAnEditorUserFolderUnderARedirectedAppData(t *testing.T) {
+	original := backup.ConfigRootsGOOS
+	backup.ConfigRootsGOOS = "windows"
+	t.Cleanup(func() { backup.ConfigRootsGOOS = original })
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+	appData := filepath.Join(base, "redirected", "Roaming")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", appData)
+	t.Setenv("AXIOM_STATE_DIR", "")
+
+	rollback := func(path string) error {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("original\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		manifest, err := backup.NewSnapshotter().Create(filepath.Join(t.TempDir(), "snapshot"), []string{path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("escrito por el install fallido\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		step := rollbackRestoreStep{id: "apply:rollback-restore", state: &runtimeState{manifest: manifest}, homeDir: home, workspaceDir: t.TempDir()}
+		return step.Rollback()
+	}
+
+	settings := filepath.Join(appData, "Code", "User", "settings.json")
+	if err := rollback(settings); err != nil {
+		t.Fatalf("Rollback() = %v", err)
+	}
+	if got, err := os.ReadFile(settings); err != nil || string(got) != "original\n" {
+		t.Fatalf("settings.json tras el rollback = %q, %v; want el original", got, err)
+	}
+
+	sibling := filepath.Join(appData, "Otra", "settings.json")
+	if err := rollback(sibling); err == nil || !strings.Contains(err.Error(), "allowed root") {
+		t.Fatalf("Rollback() de una vecina de APPDATA = %v, want rechazo por raíz no permitida", err)
 	}
 }

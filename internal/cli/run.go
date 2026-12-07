@@ -1296,7 +1296,7 @@ func (s rollbackRestoreStep) Rollback() error {
 	if len(manifest.Entries) == 0 {
 		return nil
 	}
-	roots := rollbackRoots(s.homeDir, s.workspaceDir)
+	roots := rollbackRoots(s.homeDir, s.workspaceDir, manifest.OriginalPaths())
 	if s.openCodeConfigDir != "" {
 		roots = append(roots, s.openCodeConfigDir)
 	}
@@ -1320,12 +1320,19 @@ func (s rollbackRestoreStep) Rollback() error {
 // AXIOM_STATE_DIR lo deja fuera de home: el lanzador de OpenCode entra en el
 // manifiesto (backupTargets y syncBackupTargets lo incluyen) y, sin esa raíz, un
 // install fallido no podría restaurarlo.
-func rollbackRoots(homeDir, workspaceDir string) []string {
+//
+// backup.WithConfigRoots añade las carpetas de configuración de producto que el
+// entorno saca de home (%APPDATA% redirigido, XDG_CONFIG_HOME) cuando algún destino
+// del snapshot de esta ejecución cae dentro; targets solo eligen cuáles de esas
+// carpetas, derivadas del entorno del proceso, aplican. Es la misma regla que usa
+// la restauración por defecto (`axiom restore` y el panel).
+func rollbackRoots(homeDir, workspaceDir string, targets []string) []string {
 	roots := []string{homeDir}
 	if workspaceDir != "" && workspaceDir != homeDir {
 		roots = append(roots, workspaceDir)
 	}
-	return append(roots, backup.MachineRoots(homeDir)...)
+	roots = append(roots, backup.MachineRoots(homeDir)...)
+	return backup.WithConfigRoots(roots, homeDir, targets)
 }
 
 type agentInstallStep struct {
