@@ -538,18 +538,9 @@ func addPlanOperation(operationsByKey map[string]operation, agentID model.AgentI
 }
 
 func (s *Service) executePlan(p plan, agentsToRemove []model.AgentID) (Result, error) {
-	snapshotDir := filepath.Join(s.backupRoot, s.now().UTC().Format("20060102150405.000000000"))
-	manifest, err := s.snapshotter.Create(snapshotDir, p.backupTargets)
+	manifest, snapshotDir, err := s.snapshotPlan(p)
 	if err != nil {
-		return Result{}, fmt.Errorf("create uninstall snapshot: %w", err)
-	}
-
-	manifest.Source = backup.BackupSourceUninstall
-	manifest.Description = "pre-uninstall snapshot"
-	manifest.CreatedByVersion = s.appVersion
-	manifest.ProjectRoot = backup.ProjectRootFor(s.homeDir, s.workspaceDir, p.backupTargets)
-	if err := backup.WriteManifest(filepath.Join(snapshotDir, backup.ManifestFilename), manifest); err != nil {
-		return Result{}, fmt.Errorf("write uninstall manifest metadata: %w", err)
+		return Result{}, err
 	}
 
 	result := Result{

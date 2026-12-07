@@ -10,12 +10,12 @@ internal/app/app.go	RunArgsFrom	219
 internal/branch/engine/ensure.go	Engine.Ensure	167
 internal/cli/doctor.go	834
 internal/cli/integrations_time.go	913
-internal/cli/run.go	3194
+internal/cli/run.go	3016
 internal/cli/run.go	componentApplyStep.Run	277
 internal/cli/run.go	componentPathsWithWorkspaceScoped	218
 internal/cli/run.go	runInstall	186
 internal/cli/sdd_gate_core.go	RecordGate	177
-internal/cli/sync.go	2389
+internal/cli/sync.go	2377
 internal/cli/sync.go	componentSyncStep.Run	212
 internal/cli/sync.go	runSyncResolved	170
 internal/cli/sync.go	runSyncWithSelectionScoped	159
@@ -29,11 +29,11 @@ internal/components/persona/inject.go	inject	182
 internal/components/sdd/inject.go	3594
 internal/components/sdd/inject.go	Inject	461
 internal/components/sdd/profiles.go	GenerateProfileOverlay	158
-internal/components/uninstall/service.go	2015
+internal/components/uninstall/service.go	2007
 internal/components/uninstall/service.go	Service.componentOperations	311
 internal/components/uninstall/workspace.go	986
 internal/dashboard/server.go	1292
-internal/dashboard/service.go	1897
+internal/dashboard/service.go	1742
 internal/dashboard/service.go	Service.inspectIncrement	196
 internal/dashboard/types.go	1021
 internal/hub/init.go	Initializer.Init	194

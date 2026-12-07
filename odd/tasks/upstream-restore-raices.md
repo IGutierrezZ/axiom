@@ -68,6 +68,10 @@ Modo: desactivado (sin configuración en `axiom.yaml` ni petición). Cada tarea 
   - Arreglo: `productConfigDirs` añade `copilotconfig.Root(home)` y `opencode.ConfigPath(home)` (sin ciclo: ninguno importa `internal/backup`). `rollbackRestoreStep.roots` (nuevo, lo usa `Rollback`) no repite la carpeta de OpenCode si `WithConfigRoots` ya la admitió.
   - Pruebas: `TestRestoreDefaultRootsAdmitCopilotHomeAndOpenCodeConfigOutsideHome`, `TestRollbackRestoresTheCopilotHomeOutsideHome`, `TestRollbackRootsDoNotRepeatTheOpenCodeConfigDir`, paridad de `productConfigDirs` ampliada; las pruebas de `internal/backup` aíslan `APPDATA`, `XDG_CONFIG_HOME` y `COPILOT_HOME` (`useRealUserHome`).
   - Evidencia: `go test ./internal/backup/ ./internal/agents/vscode/ ./internal/agents/trae/ ./internal/copilotconfig/ -count=1` → `ok`; `go test ./internal/cli/ -run 'TestRollback|Restore|Backup|Dedup|Prune|Snapshot' -count=1` → `ok`.
+  - Commit: `0c9524eb6`.
+- [x] T5. Trocear lo tocado para el trinquete de tamaños. Ruta: inline. Añadida al ejecutar `pr`: `TestProductionSizesDoNotGrow` rechazó que crecieran `internal/cli/run.go` (+25), `internal/cli/sync.go` (+2), `internal/components/uninstall/service.go` (+1) e `internal/dashboard/service.go` (+1).
+  - Arreglo (movimientos sin cambio de comportamiento): `prepareBackupStep` y el nuevo constructor `newPrepareBackupStep`, que sustituye los dos literales idénticos de install y sync, a `internal/cli/backup_step.go`; `rollbackRestoreStep` y `rollbackRoots` a `internal/cli/rollback_roots.go`; la creación del respaldo de `executePlan` a `Service.snapshotPlan` (`internal/components/uninstall/snapshot.go`); los métodos de respaldos del panel a `internal/dashboard/backups.go`. Línea base bajada con `AXIOM_SIZE_BASELINE=update` (run.go 3016, sync.go 2377, uninstall/service.go 2007, dashboard/service.go 1742).
+  - Evidencia: `go test ./internal/sizeratchet -run TestProductionSizesDoNotGrow` → `ok`; `go test ./internal/components/uninstall/` → `ok`; `go test ./internal/dashboard/ -run 'Backup|Restore|PathSafe|Pathsafe'` → `ok`; `go test ./internal/cli/ -run 'TestRollback|Restore|Backup|Dedup|Prune|Snapshot|Compatibility|LegacyPrompt'` → `ok`.
 
 ## Criterios de aceptación
 
@@ -83,7 +87,7 @@ Motivo: ninguna capacidad de `openspec/specs/` describe las raíces que admite u
 ## Progreso
 
 - Worktree `C:\repos\axiom-wt\upstream-restore-raices\axiom`, rama `fix/upstream-restore-raices` desde `origin/main` (`984f3d901`).
-- T1-T4 cerradas, un commit por tarea (`b08d7541f` T1, `f839f7684` T2, `7db22372f` T3; T4 en el commit que cierra este documento).
+- T1-T5 cerradas, un commit por tarea (`b08d7541f` T1, `f839f7684` T2, `7db22372f` T3, `0c9524eb6` T4; T5 en el commit que cierra este documento).
 - Comprobaciones: `go test -count=1` de `./internal/backup/`, `./internal/agents/vscode/`, `./internal/agents/trae/`, `./internal/copilotconfig/` y `./internal/components/uninstall/` en `ok`; `./internal/cli/` troceado con `-run` y `./internal/dashboard/` con `-run 'Backup|Restore'` en `ok`. No se ha lanzado la batería completa (la pasa la CI).
 - Saltada en local: `TestWithConfigRootsSkipsACandidateCoveredCanonically` (Windows sin privilegio para crear enlaces); corre en la CI de Linux y macOS.
 - No verificado en real: no se puede compilar `axiom` en local (EDR); el comportamiento se ha comprobado con pruebas en proceso, incluido `RunRestore <id> --yes`, el camino del botón del panel.
