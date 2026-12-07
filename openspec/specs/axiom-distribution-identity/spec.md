@@ -34,17 +34,22 @@ Las compuertas de release (`scripts/verify-release-assets.sh`, `scripts/release-
 - **ENTONCES** los binarios y paquetes se publican bajo el repositorio de Axiom con el nombre `axiom_*`
 - **Y** el manifiesto de procedencia y los checksums firmados atestiguan el repositorio `IGutierrezZ/axiom`
 
-### Requirement: Ruta de módulo Go migrada a /v3 (RF-DIS-03)
+### Requirement: Ruta de módulo Go migrada a /v4 (RF-DIS-03)
 
-La ruta de módulo Go DEBE migrar de `github.com/gentleman-programming/gentle-ai/v2` al destino que sigue a upstream, `github.com/IGutierrezZ/axiom/v3`. La migración DEBE ser una única reescritura mecánica aplicada a todos los ficheros que citan la ruta anterior.
+La ruta de módulo Go DEBE llevar el sufijo de la versión mayor de las etiquetas publicadas: con las etiquetas `v4.x.y`, `github.com/IGutierrezZ/axiom/v4`. La migración desde la ruta `/v3` DEBE ser una única reescritura mecánica aplicada a todos los ficheros que citan la ruta anterior: `go.mod`, los imports, la ruta que declara el actualizador (`GoImportPath` y `GoModulePath`), los `ldflags` de `.goreleaser.yaml`, la ruta de `go install` y los patrones `GOPRIVATE`, `GONOPROXY` y `GONOSUMDB` de los instaladores, y la orden manual que muestra el panel. Los documentos históricos (cambios archivados y documentos ODD de otros cambios) NO DEBEN reescribirse.
+(Previously: la ruta migraba de `github.com/gentleman-programming/gentle-ai/v2` a la ruta `/v3` de Axiom.)
 
 #### Scenario: Migración mecánica completa de la ruta de módulo
-- **DADO** el módulo declarado como `github.com/gentleman-programming/gentle-ai/v2` en `go.mod`
+- **DADO** el módulo declarado con la ruta `/v3` en `go.mod`
 - **CUANDO** se ejecuta la migración
-- **ENTONCES** `go.mod` y todo fichero que importaba la ruta `/v2` pasan a citar `/v3`
+- **ENTONCES** `go.mod` y todo fichero vivo que citaba la ruta `/v3` pasan a citar `/v4`
 - **Y** `go build ./...` compila en verde tras la migración
 
----
+#### Scenario: go install resuelve la versión mayor vigente
+- **DADO** la etiqueta `v4.0.0` publicada sobre un `go.mod` que declara `github.com/IGutierrezZ/axiom/v4`
+- **CUANDO** se ejecuta `go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest`
+- **ENTONCES** Go instala `v4.0.0`
+- **Y** `axiom --version` informa de `v4.0.0`
 
 ### Requirement: Namespace de protocolo en contracts/** sin cambios (RF-DIS-04)
 El sistema NO DEBE modificar el namespace de protocolo bajo `contracts/**` fuera de un cambio de contrato deliberado: los valores `$id` (el del consentimiento es `urn:axiom:contracts:sdd-integration:v1:consent`), los prefijos de contrato (`axiom.sdd-integration/v1`, `axiom.sdd-integration.consent/v1` y equivalentes) y los esquemas asociados DEBEN permanecer byte a byte idénticos a la versión publicada con la identidad `axiom`, cuyo digest fija `internal/consentenvelope/consent_contract_test.go`. Ningún nombre `gentle-ai` DEBE aparecer en un `$id` ni en un prefijo de contrato.

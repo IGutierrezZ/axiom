@@ -82,12 +82,12 @@ Axiom se compila e instala en el `PATH` del sistema mediante la herramienta est�
 Permite obtener inmediatamente las últimas mejoras mergeadas sin esperar a una release empaquetada:
 ```bash
 # Windows (PowerShell) / Linux / macOS
-go install github.com/IGutierrezZ/axiom/cmd/axiom@main
+go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main
 ```
 
 ### Canal Estable (`latest` — Hitos consolidados)
 ```bash
-go install github.com/IGutierrezZ/axiom/cmd/axiom@latest
+go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest
 ```
 
 ### Compilación desde el Código Fuente Local
@@ -881,7 +881,7 @@ Puntos de fricción, dependencias pendientes de terceros o dudas que requieren r
 
 1. **Desde la rama `main` (desarrollo activo continuo):**
    ```bash
-   go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@main
+   go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main
    ```
 2. **Mediante el comando `upgrade`:**
    ```bash
