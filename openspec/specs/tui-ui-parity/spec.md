@@ -74,7 +74,7 @@ El servidor HTTP local DEBE exponer el endpoint `GET /api/ecosystem/models` para
 ---
 
 ### Requirement: Ecosistema por pestañas con los resultados junto a su acción (RF-UIP-05)
-La pantalla Ecosistema del dashboard DEBE mostrar una franja fija con la salud de Axiom y cinco pestañas: Estado (operaciones de sincronizar y actualizar, y topología), Agentes, Modelos, Respaldos y Diagnóstico (Axiom Doctor). Cada pestaña DEBE tener su ruta (`#/ecosistema` para Estado y `#/ecosistema/<pestaña>` para las demás), de modo que atrás y adelante cambien de pestaña. El resultado o el error de una acción DEBE aparecer en la tarjeta o en la fila desde la que se lanzó. La pestaña Diagnóstico DEBE indicar cuántos avisos y errores hay. Los modelos por fase de cada adaptador DEBEN agruparse por etapa: Planificación, Implementación, Revisión y Otros.
+La pantalla Ecosistema del dashboard DEBE mostrar una franja fija con la salud de Axiom y cinco pestañas: Estado (operaciones de sincronizar y actualizar, y topología), Agentes, Modelos, Respaldos y Diagnóstico (Axiom Doctor). Cada pestaña DEBE tener su ruta (`#/ecosistema` para Estado y `#/ecosistema/<pestaña>` para las demás), de modo que atrás y adelante cambien de pestaña. El resultado o el error de una acción DEBE aparecer en la tarjeta o en la fila desde la que se lanzó. La pestaña Diagnóstico DEBE indicar cuántos avisos y errores hay. Los modelos por fase de cada adaptador DEBEN agruparse por etapa: Planificación, Implementación, Revisión, Delegación ODD (las clases de trabajador `odd-explorer`, `odd-worker` y `odd-verify` de Claude Code) y Otros; una etapa sin filas no se muestra.
 
 #### Scenario: Pestaña por ruta
 - **DADO** el dashboard en `#/ecosistema/respaldos`
@@ -89,7 +89,13 @@ La pantalla Ecosistema del dashboard DEBE mostrar una franja fija con la salud d
 #### Scenario: Modelos agrupados por etapa
 - **DADO** un adaptador con modelo por fase
 - **CUANDO** se abre la pestaña Modelos
-- **ENTONCES** sus fases aparecen bajo Planificación, Implementación, Revisión y Otros, en el orden de siempre dentro de cada grupo
+- **ENTONCES** sus fases aparecen bajo Planificación, Implementación, Revisión, Delegación ODD y Otros, en el orden de siempre dentro de cada grupo, sin las etapas que no tienen filas
+
+#### Scenario: Las clases ODD de Claude Code tienen su etapa
+- **DADO** el bloque de Claude Code en la pestaña Modelos
+- **CUANDO** se pinta la tabla
+- **ENTONCES** `odd-explorer`, `odd-worker` y `odd-verify` aparecen bajo Delegación ODD, entre Revisión y Otros
+- **Y** la opción vacía de cada una muestra el modelo por defecto de `default`
 
 ### Requirement: `axiom doctor` con Salida JSON, Opciones Cerradas y Código de Salida (RF-UIP-06)
 

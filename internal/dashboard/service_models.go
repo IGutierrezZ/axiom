@@ -173,6 +173,15 @@ func claudeBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
 			defaults[phase] = PhaseModelDTO{Model: string(alias)}
 		}
 	}
+	// Las clases de trabajador ODD no tienen valor propio en el preset: sin asignación
+	// heredan la de «default», la guardada o, si no la hay, la de Axiom.
+	inherited := defaults["default"]
+	if saved, ok := assignments["default"]; ok {
+		inherited = saved
+	}
+	for _, class := range model.ClaudeODDWorkerClasses() {
+		defaults[class] = inherited
+	}
 	options := ModelOptionsDTO{}
 	for _, alias := range claudeModelOrder {
 		efforts := []string{}
@@ -190,9 +199,10 @@ func claudeBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
 		Assignments:  assignments,
 		Defaults:     defaults,
 		Options:      options,
-		Destinations: []string{".claude/agents"},
+		Destinations: []string{".claude/agents", ".claude/CLAUDE.md"},
 		Notes: []string{
 			"Claude Code controla el modelo de la sesión principal: aquí solo se eligen los de los sub-agentes. Una fase sin asignación usa el valor por defecto de Axiom.",
+			"odd-explorer, odd-worker y odd-verify son clases de la delegación ODD, no agentes instalados: el orquestador pasa su modelo y su esfuerzo a la herramienta Agent desde la tabla de .claude/CLAUDE.md. Sin asignación propia heredan la de default.",
 		},
 	}
 }

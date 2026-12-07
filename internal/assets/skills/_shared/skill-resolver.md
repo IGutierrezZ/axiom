@@ -33,6 +33,8 @@ Match on two dimensions:
 
 Prefer the smallest useful set. If more than five skills match, keep the five most relevant and prioritize code context over task context.
 
+Match the delegated task's own files and actions, never a fixed set: a sub-agent that will not commit gets no commit skill, and one that writes no docs gets no docs skill.
+
 ### Step 3: Pass Skill Paths
 
 Inject paths, not summaries:
@@ -47,6 +49,8 @@ Read these exact files before reading, writing, reviewing, testing, or creating 
 ```
 
 The sub-agent MUST read those files before task-specific work. `SKILL.md` is the runtime contract and source of truth.
+
+A sub-agent resumed in the same child session does not re-read skill files or spec sections it already read there unless they changed, needed details were lost through compaction, or the delegator says so; it reads anything it has not read yet as usual.
 
 ### Step 4: Report Resolution
 

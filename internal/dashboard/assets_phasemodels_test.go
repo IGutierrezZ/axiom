@@ -223,13 +223,14 @@ func wantContains(t *testing.T, name string, got, wants []string) {
 
 // La pantalla pinta una tabla por adaptador, valida con el módulo puro antes de enviar y usa
 // solo las rutas del propio servidor (sin CDN).
-// RF-UIP-05: las fases de cada adaptador se agrupan por etapa sin cambiar su orden, y lo que
-// no es de una etapa conocida cae en «Otros».
+// RF-UIP-05: las fases de cada adaptador se agrupan por etapa sin cambiar su orden, las
+// clases de trabajador ODD de Claude Code van en «Delegación ODD», y lo que no es de una
+// etapa conocida cae en «Otros».
 func TestPhaseModelsGroupsByStageRuntime(t *testing.T) {
 	t.Parallel()
 	out := runNodeModules(t, []string{"phasemodels"},
 		"import * as pm from './phasemodels.mjs';\n"+
-			"const rows = ['sdd-init', 'sdd-explore', 'sdd-tasks', 'sdd-apply', 'sdd-verify', 'sdd-archive', 'sdd-onboard', 'jd-judge-a', 'jd-fix-agent', 'default', 'nueva'].map(phase => ({ phase, model: '', effort: '' }));\n"+
+			"const rows = ['sdd-init', 'sdd-explore', 'sdd-tasks', 'sdd-apply', 'sdd-verify', 'sdd-archive', 'sdd-onboard', 'jd-judge-a', 'jd-fix-agent', 'odd-explorer', 'odd-worker', 'odd-verify', 'default', 'nueva'].map(phase => ({ phase, model: '', effort: '' }));\n"+
 			"const show = groups => groups.map(g => g.label + ':' + g.rows.map(r => r.phase).join(','));\n"+
 			"console.log(JSON.stringify({\n"+
 			"  all: show(pm.phaseGroups(rows)),\n"+
@@ -248,6 +249,7 @@ func TestPhaseModelsGroupsByStageRuntime(t *testing.T) {
 		"Planificación:sdd-init,sdd-explore,sdd-tasks",
 		"Implementación:sdd-apply,sdd-verify,sdd-archive",
 		"Revisión:jd-judge-a,jd-fix-agent",
+		"Delegación ODD:odd-explorer,odd-worker,odd-verify",
 		"Otros:sdd-onboard,default,nueva",
 	}
 	if strings.Join(res.All, "|") != strings.Join(want, "|") {

@@ -90,7 +90,7 @@ func TestClaudePhaseAssignmentsFromLegacyPreservesModelsWithDefaultEffort(t *tes
 
 func TestClaudePhaseNamesIsACopyWithoutTheOrchestrator(t *testing.T) {
 	names := model.ClaudePhaseNames()
-	if len(names) != 14 || names[0] != "sdd-explore" || names[len(names)-1] != "default" {
+	if len(names) != 17 || names[0] != "sdd-explore" || names[len(names)-1] != "default" {
 		t.Fatalf("model.ClaudePhaseNames() = %v", names)
 	}
 	for _, name := range names {
@@ -101,6 +101,35 @@ func TestClaudePhaseNamesIsACopyWithoutTheOrchestrator(t *testing.T) {
 	names[0] = "otra"
 	if model.ClaudePhaseNames()[0] != "sdd-explore" {
 		t.Error("ClaudePhaseNames debe devolver una copia")
+	}
+}
+
+// Las clases de trabajador ODD de Claude Code (gentle-ai e91ab5e4) son claves de
+// asignación admitidas, justo antes de «default», y no tienen valor en el preset:
+// heredan la delegación general.
+func TestClaudeODDWorkerClassesAreAssignableAndInheritDefault(t *testing.T) {
+	classes := model.ClaudeODDWorkerClasses()
+	if strings.Join(classes, ",") != "odd-explorer,odd-worker,odd-verify" {
+		t.Fatalf("model.ClaudeODDWorkerClasses() = %v", classes)
+	}
+	names := model.ClaudePhaseNames()
+	if got := strings.Join(names[len(names)-4:], ","); got != "odd-explorer,odd-worker,odd-verify,default" {
+		t.Fatalf("las clases ODD deben ir justo antes de default: %v", names)
+	}
+	preset := model.ClaudeModelPresetBalanced()
+	assignments := map[string]model.ClaudePhaseAssignment{}
+	for _, class := range classes {
+		if _, ok := preset[class]; ok {
+			t.Errorf("%s no debe tener valor propio en el preset: hereda default", class)
+		}
+		assignments[class] = model.ClaudePhaseAssignment{Model: model.ClaudeModelOpus, Effort: model.ClaudeEffortHigh}
+	}
+	if problems := model.ClaudePhaseAssignmentProblems(assignments); len(problems) != 0 {
+		t.Errorf("las clases ODD deben admitirse como claves: %v", problems)
+	}
+	classes[0] = "otra"
+	if model.ClaudeODDWorkerClasses()[0] != "odd-explorer" {
+		t.Error("ClaudeODDWorkerClasses debe devolver una copia")
 	}
 }
 

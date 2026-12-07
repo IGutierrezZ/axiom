@@ -25,7 +25,7 @@ internal/components/engram/inject.go	1183
 internal/components/engram/inject.go	injectWithOptions	277
 internal/components/engram/save.go	saveTopicExchange	169
 internal/components/persona/inject.go	inject	182
-internal/components/sdd/inject.go	3594
+internal/components/sdd/inject.go	3588
 internal/components/sdd/inject.go	Inject	461
 internal/components/sdd/profiles.go	GenerateProfileOverlay	158
 internal/components/uninstall/service.go	2007

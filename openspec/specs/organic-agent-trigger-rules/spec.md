@@ -668,3 +668,27 @@ La doctrina ODD generada para todos los runtimes MUST indicar que, con el plugin
 - **DADO** los goldens de todos los runtimes
 - **CUANDO** se comparan
 - **ENTONCES** todos contienen la regla del WI con el mismo contenido y ninguno añade una parada que RF-RUT-18 prohíba
+### Requirement: Clases de trabajador ODD de Claude Code con modelo y esfuerzo propios (RF-RUT-23)
+
+El estado del proyecto DEBE admitir en `claude_phase_assignments` las claves `odd-explorer`, `odd-worker` y `odd-verify`, con las mismas reglas de modelo y esfuerzo que las fases SDD. La sección «Model Assignments» del CLAUDE.md generado DEBE tener una fila por cada una, entre las de Judgment Day y `default`, y DEBE indicar que son clases de trabajador de la delegación orgánica y no agentes instalados: un explorador o mapeador de solo lectura usa `odd-explorer`, un writer acotado `odd-worker` y un verificador independiente `odd-verify`; el resto de delegaciones genéricas usa `default`. Para una clase de trabajador o `default`, el orquestador DEBE pasar el modelo de la fila como parámetro `model` de la herramienta Agent y su esfuerzo como `effort`, salvo cuando el esfuerzo es `default` o la herramienta no ofrece `effort`, en cuyo caso lo omite. Una clase sin asignación propia DEBE mostrar los valores de `default`, de modo que cambiar `default` siga moviendo la delegación orgánica.
+
+#### Scenario: Una clase sin asignación hereda `default`
+- **DADO** un `claude_phase_assignments` con `default` asignado y sin `odd-worker`
+- **CUANDO** se genera el CLAUDE.md
+- **ENTONCES** la fila `odd-worker` muestra el modelo y el esfuerzo de `default`
+
+#### Scenario: Una clase con asignación propia la conserva
+- **DADO** un `claude_phase_assignments` con `odd-explorer` asignado a un modelo distinto del de `default`
+- **CUANDO** se genera el CLAUDE.md
+- **ENTONCES** la fila `odd-explorer` muestra su modelo y la fila `default` conserva el suyo
+
+#### Scenario: La regla del esfuerzo se lee en la puerta de modelos
+- **DADO** la sección «Model Assignments» generada
+- **CUANDO** se lee la puerta obligatoria de modelos
+- **ENTONCES** pide pasar `effort` para las clases de trabajador y `default` salvo si la fila dice `default` o la herramienta Agent no ofrece ese parámetro
+
+#### Scenario: El panel guarda una clase y regenera la tabla
+- **DADO** un proyecto con Claude Code instalado
+- **CUANDO** se guarda desde el panel un modelo para `odd-verify`
+- **ENTONCES** queda en `claude_phase_assignments` y el `.claude/CLAUDE.md` del proyecto muestra ese modelo en la fila `odd-verify`
+
