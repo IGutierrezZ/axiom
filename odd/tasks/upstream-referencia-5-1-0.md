@@ -30,8 +30,10 @@ Desactivado (sin configuración de proyecto ni petición). Pruebas funcionales: 
 
 ## Tareas
 
-- [ ] **T1 · Referencia 5.1.0** — constante, comentarios, pruebas de `internal/state` y Spec viva de RF-UPD-08 integrada con `axiom archive integrate --odd`. Ruta: inline (cambio mecánico de unas 20 líneas).
-- [ ] **T2 · Nota en el ledger** — nota fechada de la ronda 2026-12-07 en `docs/upstream-absorption-ledger.md`. Ruta: inline.
+- [x] **T1 · Referencia 5.1.0** — constante, comentarios, pruebas de `internal/state` y Spec viva de RF-UPD-08 integrada con `axiom archive integrate --odd`. Ruta: inline (cambio mecánico de unas 20 líneas).
+  - Commit `00f59b597`. Evidencia: `go test ./internal/state/ -count=1` → ok; `axiom archive integrate --odd upstream-referencia-5-1-0` → `axiom-updater-resilience` compuesto.
+- [x] **T2 · Nota en el ledger** — nota fechada de la ronda 2026-12-07 en `docs/upstream-absorption-ledger.md`. Ruta: inline.
+  - Sección nueva al final, «Rondas posteriores a `v3.4.0`». Ninguna prueba analiza el ledger (sin coincidencias en `*_test.go`).
 
 ## Criterio de terminado
 
@@ -46,6 +48,7 @@ Desactivado (sin configuración de proyecto ni petición). Pruebas funcionales: 
 ## Progreso
 
 - 2026-12-07: documento creado; worktree `C:\repos\axiom-wt\upstream-referencia-5-1-0\axiom`, rama `inc/upstream-referencia-5-1-0`.
+- 2026-12-07: T1 y T2 hechas. Siguiente paso: `scripts/pre-pr-check.sh` y la PR.
 
 ## Spec viva
 

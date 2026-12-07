@@ -258,3 +258,13 @@ Las Fases 11 a 15 no absorben ningún commit de upstream: retiran la capa Go de 
   - **Motivo.** Axiom tiene sus propios equivalentes: `axiom-branch-pr` (`skills/branch-pr/`) y `axiom-bench` (`skills/axiom-bench/`). Mantener las de upstream duplicaba el índice de skills y mezclaba flujos de Gentle AI con los de Axiom.
   - **Consecuencia para una absorción futura.** Si un commit posterior de upstream modifica o vuelve a añadir cualquiera de las dos, el veredicto es `descartado-deliberadamente`: no se absorben ni se re-derivan. Esto no afecta a `gentle-ai-bench` como **nombre del binario y del esquema** de `bench/` y del CI, que se mantiene.
   - **Copias ya instaladas.** `axiom sync` y `axiom uninstall` retiran de los directorios de skills (ámbito activo y home) las copias sin modificar de ambas skills, comprobadas por huella SHA-256 de su `SKILL.md`; una copia editada se conserva y `sync` avisa si aún declara el nombre retirado.
+
+## Rondas posteriores a `v3.4.0`
+
+> **Esta sección no es una tanda ni suma filas al recuento.** Registra las rondas de reconciliación con upstream que llegaron después del universo congelado (decisión D4). Cada ronda re-deriva los commits que trae, nunca los aplica con cherry-pick, y deja el veredicto de cada uno (traer, no traer o parcial) en los documentos ODD de sus cambios, no en tablas de este registro.
+
+- **Ronda 2026-12-07 · referencia `v5.1.0`.**
+  - **Alcance.** gentle-ai revisado hasta `origin/main` = `413c4f92` (2026-12-04), posterior a la etiqueta `v5.1.0` (`d64b1c1b`), contra Axiom v4.0.0.
+  - **Absorción.** PR #444 a #449, con los veredictos y la evidencia en `odd/tasks/upstream-filemerge-bom-permisos.md`, `upstream-codegraph-opencode.md`, `upstream-restore-raices.md`, `upstream-windows-reintentos.md`, `upstream-guia-engram.md` y el seguimiento `opencodedefault-bom-permisos.md`.
+  - **Referencia.** `DefaultUpstreamVersion` (`upstream_version` de `state.json`, RF-UPD-08) pasa de `3.4.0` a `5.1.0`; los estados ya establecidos conservan su valor.
+  - **Siguiente ronda.** Parte de `413c4f92`.
