@@ -41,7 +41,7 @@ Motivo: ninguna capacidad de `openspec/specs/` describe cómo se escribe `defaul
 
 Ruta de todas: directa en línea (unidad de menos de unas 100 líneas de producción, sin disparadores de delegación).
 
-- [x] **T1.** `InstallPlan.Apply` y `UninstallPlan.Apply` editan `default_agent` con `filemerge` en vez de recodificar el documento. Pruebas nuevas en `internal/components/opencodedefault/ownership_bom_test.go`: tras instalar (global `.json`, proyecto `.json` y `.jsonc`) y desinstalar se conservan el BOM y el orden `{"bash":{"make deploy":"ask","*":"allow"}}`, tanto quitando como devolviendo el `default_agent` anterior; y la desinstalación quita un `default_agent` repetido.
+- [x] **T1.** `InstallPlan.Apply` y `UninstallPlan.Apply` editan `default_agent` con `filemerge` en vez de recodificar el documento. Pruebas nuevas en `internal/components/opencodedefault/ownership_bom_test.go`: tras instalar (global `.json`, proyecto `.json` y `.jsonc`) y desinstalar se conservan el BOM y el orden `{"bash":{"make deploy":"ask","*":"allow"}}`, tanto quitando como devolviendo el `default_agent` anterior; y la desinstalación quita un `default_agent` repetido. Commit `9071fbe27`.
 - [ ] **T2.** Cierre: `pre-pr-check`, `axiom archive integrate --odd`, PR, checks obligatorios.
 
 ## Criterios de aceptación
@@ -54,7 +54,8 @@ Ruta de todas: directa en línea (unidad de menos de unas 100 líneas de producc
 
 - 2026-12-07: worktree creado sobre `origin/main` `b2dce3f66` (incluye la PR #444); documento creado.
 - 2026-12-07: T1. Antes del arreglo, las pruebas nuevas fallaban en global `.json` y proyecto `.json` (sin BOM y con `"*"` delante de `"make deploy"`) y en las dos desinstalaciones; el `.jsonc` de proyecto ya pasaba. Después: `go test ./internal/components/opencodedefault/...` → `ok`; `go vet` y `gofmt -l` limpios; llamantes `go test ./internal/components/sdd ./internal/components/uninstall -run 'OpenCode|MigrateLegacyOrchestrator'` → `ok` en los dos.
+- 2026-12-07: T2. `axiom archive integrate --odd opencodedefault-bom-permisos` → «No había nada que integrar: la spec viva no cambia» (sin impacto declarado).
 
 ## Siguiente paso
 
-T2.
+T2: `scripts/axiom-worktree.sh pr opencodedefault-bom-permisos --lane odd` (ejecuta `pre-pr-check`) y checks obligatorios de la PR.
