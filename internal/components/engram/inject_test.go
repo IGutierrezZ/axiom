@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1089,6 +1090,90 @@ func TestInjectClaudePreservesManagedLegacyParentLayouts(t *testing.T) {
 			}
 			if got, err := os.ReadFile(custom); err != nil || !bytes.Equal(got, customBytes) {
 				t.Fatalf("custom sibling changed: got=%q error=%v", got, err)
+			}
+		})
+	}
+}
+
+// legacyClaudeEngramScopes recorre los dos ámbitos que retiran el fichero
+// heredado .claude/mcp/engram.json: el global y el de proyecto (.mcp.json).
+var legacyClaudeEngramScopes = []struct {
+	name   string
+	inject func(dir string) (InjectionResult, error)
+}{
+	{"user", func(dir string) (InjectionResult, error) { return Inject(dir, claudeAdapter()) }},
+	{"workspace", func(dir string) (InjectionResult, error) {
+		return InjectWorkspaceWithOptions(dir, claudeAdapter(), InjectOptions{})
+	}},
+}
+
+func writeManagedLegacyClaudeEngram(t *testing.T, dir string) (parent, legacy string) {
+	t.Helper()
+	parent = filepath.Join(dir, ".claude", "mcp")
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy = filepath.Join(parent, "engram.json")
+	if err := os.WriteFile(legacy, []byte(`{"command":"/usr/local/bin/engram","args":["mcp","--tools=agent"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return parent, legacy
+}
+
+// TestInjectClaudeReportsLegacyRemovalWhenParentPruneFails fija que el borrado
+// del fichero heredado gestionado se informa aunque no se pueda podar su
+// carpeta: el fichero ya no está, así que el cambio no puede darse por no hecho.
+func TestInjectClaudeReportsLegacyRemovalWhenParentPruneFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("directory permission failures are not portable to Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses directory permissions")
+	}
+	for _, scope := range legacyClaudeEngramScopes {
+		t.Run(scope.name, func(t *testing.T) {
+			dir := t.TempDir()
+			parent, legacy := writeManagedLegacyClaudeEngram(t, dir)
+			// Borrar el fichero necesita escritura y ejecución en la carpeta; lo
+			// que falla es leerla después para podarla.
+			if err := os.Chmod(parent, 0o333); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(parent, 0o755) })
+
+			result, err := scope.inject(dir)
+			if err == nil {
+				t.Fatal("inject error = nil; want the unprunable legacy parent reported")
+			}
+			if _, statErr := os.Stat(legacy); !os.IsNotExist(statErr) {
+				t.Fatalf("managed legacy config %q must be deleted; stat error = %v", legacy, statErr)
+			}
+			if !result.Changed || !slices.Contains(result.Files, legacy) {
+				t.Fatalf("inject result = %#v; want the landed legacy removal reported with the error", result)
+			}
+		})
+	}
+}
+
+// TestInjectClaudeReportsLegacyRemovalAndPrunesEmptyParent fija el camino
+// normal: se borra el fichero heredado, se poda su carpeta vacía y se informa.
+func TestInjectClaudeReportsLegacyRemovalAndPrunesEmptyParent(t *testing.T) {
+	for _, scope := range legacyClaudeEngramScopes {
+		t.Run(scope.name, func(t *testing.T) {
+			dir := t.TempDir()
+			parent, legacy := writeManagedLegacyClaudeEngram(t, dir)
+
+			result, err := scope.inject(dir)
+			if err != nil {
+				t.Fatalf("inject error = %v", err)
+			}
+			if !result.Changed || !slices.Contains(result.Files, legacy) {
+				t.Fatalf("inject result = %#v; want the legacy removal reported", result)
+			}
+			for _, path := range []string{legacy, parent} {
+				if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
+					t.Fatalf("%q must be removed; stat error = %v", path, statErr)
+				}
 			}
 		})
 	}
