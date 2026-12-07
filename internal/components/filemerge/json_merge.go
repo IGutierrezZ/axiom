@@ -60,7 +60,7 @@ func mergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
 	}
 
 	merged := mergeObjects(base, overlay)
-	encoded, err := MarshalJSONPreservingPermissions(baseJSON, merged)
+	encoded, err := marshalPermissionOrder(normalizeJSON(baseJSON), merged, false, replacedRulesOf(overlay))
 	if err != nil {
 		return nil, fmt.Errorf("marshal merged json: %w", err)
 	}
@@ -124,7 +124,7 @@ func mergeJSONObjectsPreserveJSONC(baseJSON []byte, overlayJSON []byte) ([]byte,
 	}
 
 	merged := mergeObjects(base, overlay)
-	encoded, err := MarshalJSONPreservingPermissions(baseJSON, merged)
+	encoded, err := marshalPermissionOrder(normalizeJSON(baseJSON), merged, false, replacedRulesOf(overlay))
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +146,7 @@ func mergeJSONObjectsPreserveJSONC(baseJSON []byte, overlayJSON []byte) ([]byte,
 // writer changes unrelated fields. Permission objects are order-sensitive in
 // OpenCode; ordinary objects keep the existing sorted encoding convention.
 func MarshalJSONPreservingPermissions(base []byte, value any) ([]byte, error) {
-	return marshalPermissionOrder(normalizeJSON(base), value, false)
+	return marshalPermissionOrder(normalizeJSON(base), value, false, nil)
 }
 
 // MergeJSONDefaultsForPath fills missing values without overriding user policy.
@@ -172,7 +172,7 @@ func mergeJSONDefaultsForPath(path string, baseJSON, defaultsJSON []byte) ([]byt
 	if err != nil {
 		return nil, err
 	}
-	encoded, err := marshalPermissionOrder(normalizeJSON(baseJSON), mergeObjectScope(defaults, base, false, false), false)
+	encoded, err := marshalPermissionOrder(normalizeJSON(baseJSON), mergeObjectScope(defaults, base, false, false), false, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -193,15 +193,20 @@ func mergeJSONDefaultsForPath(path string, baseJSON, defaultsJSON []byte) ([]byt
 	return []byte(strings.TrimRight(updated, "\n") + "\n"), nil
 }
 
-func marshalPermissionOrder(base []byte, value any, ordered bool) ([]byte, error) {
+func marshalPermissionOrder(base []byte, value any, ordered bool, replaced *replacedRules) ([]byte, error) {
 	object, ok := value.(map[string]any)
 	if !ok {
 		return json.Marshal(value)
 	}
 	var raw map[string]json.RawMessage
 	_ = json.Unmarshal(base, &raw)
+	// An object the overlay replaces whole with __replace__ belongs to Axiom: its
+	// rules follow its own canonical order, the one of a fresh install, and not the
+	// order of the base, where a new rule would land before the existing catch-all
+	// and be overridden by it. Its descendants keep the base order.
+	whole := replaced != nil && replaced.whole
 	var existing, added []string
-	if ordered && raw != nil {
+	if ordered && raw != nil && !whole {
 		decoder := json.NewDecoder(bytes.NewReader(base))
 		_, _ = decoder.Token()
 		for decoder.More() {
@@ -216,7 +221,7 @@ func marshalPermissionOrder(base []byte, value any, ordered bool) ([]byte, error
 		}
 	}
 	for key := range object {
-		if !ordered || raw[key] == nil {
+		if !ordered || whole || raw[key] == nil {
 			added = append(added, key)
 		}
 	}
@@ -256,7 +261,7 @@ func marshalPermissionOrder(base []byte, value any, ordered bool) ([]byte, error
 		name, _ := json.Marshal(key)
 		compact.Write(name)
 		compact.WriteByte(':')
-		child, err := marshalPermissionOrder(raw[key], object[key], ordered || key == "permission")
+		child, err := marshalPermissionOrder(raw[key], object[key], ordered || key == "permission", replaced.child(key))
 		if err != nil {
 			return nil, err
 		}
@@ -484,6 +489,43 @@ func asSentinel(v any) (any, bool) {
 		return replacement, true
 	}
 	return nil, false
+}
+
+// replacedRules marks, by path, the objects an overlay replaces whole with
+// __replace__, so that marshalPermissionOrder writes them in their own order.
+type replacedRules struct {
+	whole    bool
+	children map[string]*replacedRules
+}
+
+// replacedRulesOf returns the paths of the __replace__ sentinels that
+// mergeObjects applies from overlay, or nil when it has none. A replacement is
+// used verbatim, so the walk does not descend into it.
+func replacedRulesOf(overlay map[string]any) *replacedRules {
+	var tree *replacedRules
+	for key, value := range overlay {
+		var child *replacedRules
+		if _, isSentinel := asSentinel(value); isSentinel {
+			child = &replacedRules{whole: true}
+		} else if nested, isMap := value.(map[string]any); isMap {
+			child = replacedRulesOf(nested)
+		}
+		if child == nil {
+			continue
+		}
+		if tree == nil {
+			tree = &replacedRules{children: map[string]*replacedRules{}}
+		}
+		tree.children[key] = child
+	}
+	return tree
+}
+
+func (r *replacedRules) child(key string) *replacedRules {
+	if r == nil {
+		return nil
+	}
+	return r.children[key]
 }
 
 func mergeObjects(base map[string]any, overlay map[string]any) map[string]any {
