@@ -16,20 +16,26 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
-	"time"
 
 	minisign "github.com/jedisct1/go-minisign"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/binarchive"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/httpdownload"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // httpClient is the HTTP client used for asset downloads.
-// Package-level var for testability.
-var httpClient = &http.Client{Timeout: 5 * time.Minute}
+// Package-level var for testability. Corta un cuerpo que pasa 60 s sin recibir
+// datos en lugar de toda descarga que dure más de un tiempo fijo, de modo que
+// una conexión lenta pero viva termina.
+var httpClient = httpdownload.NewClient()
+
+// downloadRetry reintenta los fallos pasajeros de las descargas de la release.
+// Variable de paquete para que las pruebas acorten la espera.
+var downloadRetry = httpdownload.DefaultRetry
 
 // lookPathFn resolves the binary path. Package-level var for testability.
 var lookPathFn = exec.LookPath
@@ -237,10 +243,24 @@ func resolveSignatureURL(owner, repo, version string) string {
 // downloadToFile downloads at most maxBytes from url to outPath and returns
 // the SHA256 hex digest. It rejects both oversized Content-Length declarations
 // and chunked/unknown-length bodies, removing any partial output on failure.
+// Un fallo pasajero de la red (reset, tiempo agotado, cuerpo parado o truncado,
+// HTTP 5xx o 429) se reintenta con downloadRetry; el tamaño nunca. La huella la
+// comprueba el llamante después, con lo que quedó en disco.
 func downloadToFile(ctx context.Context, url string, outPath string, maxBytes int64) (hexDigest string, err error) {
 	if maxBytes <= 0 {
 		return "", errors.New("release archive has an invalid size limit")
 	}
+	err = downloadRetry.Do(ctx, func(ctx context.Context) error {
+		var attemptErr error
+		hexDigest, attemptErr = downloadToFileOnce(ctx, url, outPath, maxBytes)
+		return attemptErr
+	})
+	return hexDigest, err
+}
+
+// downloadToFileOnce es un intento de downloadToFile. Si falla, outPath no
+// cambia: WriteStreamAtomic publica solo un archivo completo.
+func downloadToFileOnce(ctx context.Context, url string, outPath string, maxBytes int64) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("build request: %w", err)
@@ -252,7 +272,7 @@ func downloadToFile(ctx context.Context, url string, outPath string, maxBytes in
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("download %s: HTTP %d", url, resp.StatusCode)
+		return "", fmt.Errorf("download %s: %w", url, &httpdownload.StatusError{Code: resp.StatusCode})
 	}
 	if resp.ContentLength > maxBytes {
 		return "", fmt.Errorf("release archive exceeds %d-byte limit", maxBytes)
@@ -287,10 +307,21 @@ func fetchChecksumSignature(ctx context.Context, url string) ([]byte, error) {
 	return fetchBounded(ctx, url, "checksums.txt.minisig", maxChecksumSignatureBytes)
 }
 
-func fetchBounded(ctx context.Context, url, assetName string, maxBytes int64) ([]byte, error) {
+// fetchBounded lee en memoria un recurso pequeño de la release (checksums.txt y
+// su firma), con el mismo reintento de fallos pasajeros que downloadToFile.
+func fetchBounded(ctx context.Context, url, assetName string, maxBytes int64) (data []byte, err error) {
 	if maxBytes <= 0 {
 		return nil, fmt.Errorf("%s: invalid size limit", assetName)
 	}
+	err = downloadRetry.Do(ctx, func(ctx context.Context) error {
+		var attemptErr error
+		data, attemptErr = fetchBoundedOnce(ctx, url, assetName, maxBytes)
+		return attemptErr
+	})
+	return data, err
+}
+
+func fetchBoundedOnce(ctx context.Context, url, assetName string, maxBytes int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
@@ -302,7 +333,7 @@ func fetchBounded(ctx context.Context, url, assetName string, maxBytes int64) ([
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: HTTP %d", assetName, resp.StatusCode)
+		return nil, fmt.Errorf("%s: %w", assetName, &httpdownload.StatusError{Code: resp.StatusCode})
 	}
 	if resp.ContentLength > maxBytes {
 		return nil, fmt.Errorf("%s exceeds %d-byte limit", assetName, maxBytes)
