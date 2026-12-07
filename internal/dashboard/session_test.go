@@ -103,9 +103,15 @@ func TestSessionCookie(t *testing.T) {
 	if rr := do(h, http.MethodGet, "/api/projects", cookie(good)); rr.Code != http.StatusOK {
 		t.Errorf("cookie válida = %d, se esperaba 200", rr.Code)
 	}
-	mac := strings.SplitN(good, ".", 2)[1]
+	stamp, mac, _ := strings.Cut(good, ".")
+	// La manipulación cambia siempre el primer carácter de la firma: sustituir caracteres fijos
+	// dejaba la cookie intacta cuando la firma ya terminaba en ellos.
+	flipped := "A"
+	if mac[0] == 'A' {
+		flipped = "B"
+	}
 	bad := map[string]string{
-		"manipulada":     good[:len(good)-2] + "AA",
+		"manipulada":     stamp + "." + flipped + mac[1:],
 		"sin firma":      "123",
 		"caducada":       signSession(secret, now.Add(-sessionCookieTTL-time.Hour).Unix()),
 		"fecha futura":   signSession(secret, now.Add(time.Hour).Unix()),
