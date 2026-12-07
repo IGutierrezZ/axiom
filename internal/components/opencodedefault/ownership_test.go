@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 )
 
 func check(t *testing.T, err error) {
@@ -98,9 +100,13 @@ func TestUninstallWithoutOwnershipHandlesDefaultAgent(t *testing.T) {
 			_, _, err = plan.Apply(cleaned, true)
 			check(t, err)
 
+			// Sin cambio de default_agent el documento limpiado se escribe tal cual, así
+			// que se compara su contenido, no su formato.
 			got := read(t, settings)
-			present := bytes.Contains(got, []byte(`"default_agent"`))
-			if present != tt.wantPresent || present && !bytes.Contains(got, []byte(`"default_agent": "`+tt.defaultAgent+`"`)) {
+			root, err := filemerge.UnmarshalJSONObject(got)
+			check(t, err)
+			value, present := root["default_agent"]
+			if present != tt.wantPresent || present && value != tt.defaultAgent {
 				t.Fatalf("settings = %s", got)
 			}
 		})

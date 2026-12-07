@@ -64,7 +64,8 @@ func migrateLegacyOwnership(settingsPath string) error {
 }
 
 // PrepareInstall prepara la escritura de default_agent en la configuración global:
-// el documento se vuelve a codificar entero.
+// el documento se vuelve a codificar entero, con su BOM y el orden de sus reglas
+// de permission.
 func PrepareInstall(settingsPath string) (*InstallPlan, error) {
 	return prepareInstall(settingsPath, false)
 }
@@ -96,7 +97,7 @@ func prepareInstall(settingsPath string, preserveJSONC bool) (*InstallPlan, erro
 	return &InstallPlan{settingsPath: settingsPath, owned: owned, recapture: !exists || !managedAgentPresent, preserveJSONC: preserveJSONC}, nil
 }
 func (p *InstallPlan) Apply() (bool, error) {
-	root, raw, _, current, err := readSettings(p.settingsPath)
+	_, raw, _, current, err := readSettings(p.settingsPath)
 	if err != nil {
 		return false, err
 	}
@@ -104,16 +105,17 @@ func (p *InstallPlan) Apply() (bool, error) {
 	if owned == nil || p.recapture || !current.present || (current.value != ManagedAgent && current.value != LegacyManagedAgent) {
 		owned = newOwnership(current)
 	}
-	root["default_agent"] = ManagedAgent
-	settings := encode(root)
-	// Un opencode.jsonc con contenido conserva sus comentarios y su formato: solo
-	// se reescribe default_agent. Volver a codificar el objeto entero los perdería.
+	// La fusión conserva el BOM del fichero y el orden de las reglas de permission
+	// del usuario: OpenCode las resuelve por última coincidencia, y ordenarlas
+	// cambiaría su política. Un opencode.jsonc de proyecto con contenido conserva
+	// además sus comentarios y su formato: solo se reescribe default_agent.
+	merge := filemerge.MergeJSONObjects
 	if p.preserveJSONC && strings.HasSuffix(p.settingsPath, ".jsonc") && len(bytes.TrimSpace(raw)) > 0 {
-		preserved, mergeErr := filemerge.MergeJSONObjectsPreserveJSONC(raw, encode(map[string]any{"default_agent": ManagedAgent}))
-		if mergeErr != nil {
-			return false, fmt.Errorf("set default_agent in %q: %w", p.settingsPath, mergeErr)
-		}
-		settings = preserved
+		merge = filemerge.MergeJSONObjectsPreserveJSONC
+	}
+	settings, err := merge(raw, encode(map[string]any{"default_agent": ManagedAgent}))
+	if err != nil {
+		return false, fmt.Errorf("set default_agent in %q: %w", p.settingsPath, err)
 	}
 	metadata := encode(owned)
 	ownerPath := OwnershipPath(p.settingsPath)
@@ -156,17 +158,30 @@ func (p *UninstallPlan) Apply(cleaned []byte, settingsExist bool) (changed, remo
 			return false, false, fmt.Errorf("parse cleaned OpenCode settings: %w", err)
 		}
 	}
+	// El documento limpiado se edita en vez de volver a codificarse: así conserva
+	// su BOM y el orden de las reglas de permission del usuario.
+	settings := cleaned
 	if p.settingsExist && p.current.present && (p.current.value == ManagedAgent || p.current.value == LegacyManagedAgent) {
 		if p.owned == nil || p.owned.PreviousState == "absent" {
 			delete(root, "default_agent")
+			// Retira todas las apariciones: con la clave repetida, OpenCode leería la última.
+			for {
+				next := filemerge.RemoveTopLevelJSONCValue(settings, "default_agent")
+				if bytes.Equal(next, settings) {
+					break
+				}
+				settings = next
+			}
 		} else {
 			root["default_agent"] = p.owned.PreviousDefault
+			if settings, err = filemerge.MergeJSONObjects(cleaned, encode(map[string]any{"default_agent": p.owned.PreviousDefault})); err != nil {
+				return false, false, fmt.Errorf("restore default_agent in %q: %w", p.settingsPath, err)
+			}
 		}
 	}
 	settingsExist = settingsExist && len(root) > 0
-	var settings []byte
-	if settingsExist {
-		settings = encode(root)
+	if !settingsExist {
+		settings = nil
 	}
 	currentRaw, readErr := os.ReadFile(p.settingsPath)
 	currentExists := readErr == nil
