@@ -65,11 +65,13 @@ func goInstallSelfWindows(tool update.ToolInfo, target string, env []string, des
 // aside to a unique `.old` name first (a rename works even while that binary
 // is running); if the new binary cannot be put in place, the old one is moved
 // back. Leftover aside copies from earlier upgrades are removed when free.
+// Los tres renombrados (apartar, poner y restaurar) se repiten mientras un
+// antivirus o el indexador retienen el fichero un instante (renameBusy).
 func swapSelfBinary(staged, dst string) error {
 	aside := ""
 	if _, err := os.Lstat(dst); err == nil {
 		aside = uniqueAsideName(dst)
-		if err := renameFn(dst, aside); err != nil {
+		if err := renameBusy(dst, aside, dst); err != nil {
 			return fmt.Errorf("move %s aside to %s: %w", dst, aside, err)
 		}
 	}
@@ -78,7 +80,7 @@ func swapSelfBinary(staged, dst string) error {
 		if aside == "" {
 			return err
 		}
-		if restoreErr := renameFn(aside, dst); restoreErr != nil {
+		if restoreErr := renameBusy(aside, dst, dst); restoreErr != nil {
 			return fmt.Errorf("%w; restoring the previous binary from %s also failed: %v", err, aside, restoreErr)
 		}
 		return fmt.Errorf("%w; the previous binary was restored at %s", err, dst)

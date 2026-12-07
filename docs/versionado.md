@@ -85,3 +85,4 @@ Desde v4.0.0 el módulo Go se llama `github.com/IGutierrezZ/axiom/v4`: Go exige 
   ```
 
   Si Go devuelve un commit antiguo de `main`, antepón `GOPROXY=direct` (en PowerShell, `$env:GOPROXY="direct"` antes de la orden). A partir de ahí `axiom upgrade` vuelve a funcionar en el canal beta.
+- **Binario publicado con el canal beta** (por ejemplo, la `4.0.0` de un instalador y después `AXIOM_CHANNEL=beta`): la versión no lleva el commit, así que la comprobación resuelve la etiqueta `v4.0.0` a su commit y lo compara con la cabeza de `main`. Solo ofrece `main@<sha>` cuando GitHub confirma que `main` avanza la release; si `main` va por detrás, ha divergido o no se puede comprobar, la versión queda como desconocida y el aviso pide conservar el binario instalado. Si la etiqueta no se puede resolver, el aviso da la orden de arriba para pasar a `main` a mano.

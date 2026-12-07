@@ -88,8 +88,10 @@ func fetchLatestRelease(ctx context.Context, owner, repo string) (githubRelease,
 	return release, nil
 }
 
-func fetchMainCommit(ctx context.Context, owner, repo string) (githubCommit, error) {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/commits/main", owner, repo)
+// fetchCommit resuelve ref (la rama `main` o `tags/vX.Y.Z`) al commit al que
+// apunta. Con una etiqueta anotada devuelve el commit, no el objeto etiqueta.
+func fetchCommit(ctx context.Context, owner, repo, ref string) (githubCommit, error) {
+	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/commits/%s", owner, repo, ref)
 
 	resp, err := doGitHubRequest(ctx, url)
 	if err != nil {
@@ -106,6 +108,37 @@ func fetchMainCommit(ctx context.Context, owner, repo string) (githubCommit, err
 		return githubCommit{}, fmt.Errorf("decode github commit: %w", err)
 	}
 	return commit, nil
+}
+
+// githubCommitComparison es lo que se usa de `GET /compare/<base>...<head>`:
+// status es `ahead` cuando head avanza base, y `behind`, `diverged` o
+// `identical` en los demás casos.
+type githubCommitComparison struct {
+	Status   string `json:"status"`
+	AheadBy  int    `json:"ahead_by"`
+	BehindBy *int   `json:"behind_by"`
+}
+
+// compareCommits compara dos commits ya resueltos, nunca referencias móviles.
+// `per_page=1` acota la lista de commits; los contadores cubren todo el rango.
+func compareCommits(ctx context.Context, owner, repo, base, head string) (githubCommitComparison, error) {
+	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/compare/%s...%s?per_page=1", owner, repo, base, head)
+
+	resp, err := doGitHubRequest(ctx, url)
+	if err != nil {
+		return githubCommitComparison{}, err
+	}
+	defer resp.Body.Close()
+
+	if err := checkGitHubResponse(resp, owner, repo); err != nil {
+		return githubCommitComparison{}, err
+	}
+
+	var comparison githubCommitComparison
+	if err := json.NewDecoder(resp.Body).Decode(&comparison); err != nil {
+		return githubCommitComparison{}, fmt.Errorf("decodificar la comparación de commits de GitHub: %w", err)
+	}
+	return comparison, nil
 }
 
 func doGitHubRequest(ctx context.Context, url string) (*http.Response, error) {

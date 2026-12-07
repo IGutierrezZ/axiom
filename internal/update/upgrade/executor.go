@@ -500,14 +500,7 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 	// VersionUnknown tools: surface them as skipped so the user gets a clear hint
 	// instead of a silent omission from the upgrade report.
 	for _, r := range versionUnknowns {
-		toolResults = append(toolResults, ToolUpgradeResult{
-			ToolName:   r.Tool.Name,
-			OldVersion: r.InstalledVersion,
-			NewVersion: r.LatestVersion,
-			Method:     effectiveMethod(r.Tool, profile),
-			Status:     UpgradeSkipped,
-			ManualHint: fmt.Sprintf("installed binary was found but its version could not be determined — check `%s` and reinstall if it is a stale source/dev build", detectCommandHint(r.Tool)),
-		})
+		toolResults = append(toolResults, versionUnknownSkip(r, profile))
 	}
 
 	toolResults = append(toolResults, preflightSkips...)
@@ -588,6 +581,24 @@ func preflightWindowsSelfBinaryUpgrades(executable []executableUpdate, profile s
 		remaining = append(remaining, candidate)
 	}
 	return remaining, skipped
+}
+
+// versionUnknownSkip reports a tool whose installed version could not be
+// determined. A release binary on the beta channel carries the checker's own
+// guidance: the manual install from main, or why the installed binary is kept.
+func versionUnknownSkip(r update.UpdateResult, profile system.PlatformProfile) ToolUpgradeResult {
+	hint := update.BetaReleaseUnknownHint(r)
+	if hint == "" {
+		hint = fmt.Sprintf("installed binary was found but its version could not be determined — check `%s` and reinstall if it is a stale source/dev build", detectCommandHint(r.Tool))
+	}
+	return ToolUpgradeResult{
+		ToolName:   r.Tool.Name,
+		OldVersion: r.InstalledVersion,
+		NewVersion: r.LatestVersion,
+		Method:     effectiveMethod(r.Tool, profile),
+		Status:     UpgradeSkipped,
+		ManualHint: hint,
+	}
 }
 
 func detectCommandHint(tool update.ToolInfo) string {

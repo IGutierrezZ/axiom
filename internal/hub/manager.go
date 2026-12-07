@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,7 +59,7 @@ func (m *Manager) Load() (*HubConfig, error) {
 
 func (m *Manager) loadUnlocked() (*HubConfig, error) {
 	var data []byte
-	err := retryTransient(func() error {
+	err := m.retryTransient(func() error {
 		var err error
 		data, err = os.ReadFile(m.configPath)
 		return err
@@ -145,7 +146,7 @@ func (m *Manager) saveUnlocked(cfg *HubConfig) error {
 	if err := temporary.Close(); err != nil {
 		return fmt.Errorf("error cerrando el temporal de %s: %w", m.configPath, err)
 	}
-	if err := retryTransient(func() error { return fileprim.ReplaceAtomic(temporaryPath, m.configPath) }); err != nil {
+	if err := m.retryTransient(func() error { return fileprim.ReplaceAtomic(temporaryPath, m.configPath) }); err != nil {
 		return fmt.Errorf("error reemplazando %s: %w", m.configPath, err)
 	}
 	if err := fileprim.SyncDirectory(dir); err != nil {
@@ -156,22 +157,19 @@ func (m *Manager) saveUnlocked(cfg *HubConfig) error {
 
 // Una lectura del registro no toma el bloqueo. En Windows, mientras un lector tiene el fichero
 // abierto, el reemplazo puede fallar un instante (y viceversa): esas operaciones se repiten un
-// número acotado de veces antes de dar el error.
-const (
-	transientAttempts = 50
-	transientDelay    = 10 * time.Millisecond
-)
+// número acotado de veces antes de dar el error. La clasificación es la de fileprim; la espera
+// es propia, de 50 intentos de 10 ms, porque la contención es entre procesos de Axiom y dura
+// lo que una lectura, no lo que la inspección de un antivirus.
+var hubBusyRetry = fileprim.BusyPolicy{
+	Delays:    slices.Repeat([]time.Duration{10 * time.Millisecond}, 49),
+	Sleep:     time.Sleep,
+	Transient: fileprim.TransientBusy,
+}
 
-// retryTransient repite op mientras falle por una causa pasajera de la plataforma.
-func retryTransient(op func() error) error {
-	var err error
-	for attempt := 0; attempt < transientAttempts; attempt++ {
-		if err = op(); err == nil || !transientFileError(err) {
-			return err
-		}
-		time.Sleep(transientDelay)
-	}
-	return err
+// retryTransient repite op sobre el registro mientras falle por una causa pasajera de la
+// plataforma.
+func (m *Manager) retryTransient(op func() error) error {
+	return hubBusyRetry.Do(m.configPath, op)
 }
 
 // Register incorpora o actualiza un workspace en el catálogo global.

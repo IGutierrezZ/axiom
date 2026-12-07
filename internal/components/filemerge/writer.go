@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 )
 
 // runtimeGOOS and syncDirFn are package-level vars so tests can override them
@@ -31,6 +33,13 @@ var runtimeGOOS = func() string { return runtime.GOOS }
 // reported on Windows in #2319, where an antivirus/indexer hold turns the swap
 // into a silent no-op.
 var renameFn = os.Rename
+
+// busyRetry repite la publicación mientras Windows la rechaza porque un
+// antivirus, el indexador o un lector retienen el destino un instante (la otra
+// cara de #2319: la retención que hace fallar el renombrado en lugar de anularlo
+// en silencio). Fuera de Windows no repite nada. Variable de paquete para que las
+// pruebas inyecten la espera y la clasificación.
+var busyRetry = fileprim.DefaultBusyPolicy
 
 // stagedFile is the staged destination of a durable write. The interface exists
 // so tests can fault Chmod, Sync and Close, which a real *os.File only fails
@@ -270,7 +279,7 @@ func replaceDurably(path string, src io.Reader, perm fs.FileMode) (landed bool, 
 		return false, StreamResult{}, fmt.Errorf("close temp file for %q: %w", path, err)
 	}
 
-	if err := renameFn(tmpPath, path); err != nil {
+	if err := busyRetry.Do(path, func() error { return renameFn(tmpPath, path) }); err != nil {
 		return false, StreamResult{}, fmt.Errorf("replace %q atomically: %w", path, err)
 	}
 

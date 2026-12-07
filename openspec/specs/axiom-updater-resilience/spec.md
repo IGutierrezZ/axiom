@@ -225,3 +225,48 @@ En el canal estable, `axiom upgrade` DEBE actualizar Axiom en Windows con el `zi
 - **ENTONCES** la salida avisa de que ese proyecto, con su nombre y su ruta, exige Axiom ≥ 3.11.0
 - **Y** la vuelta atrás continúa
 
+### Requirement: Reintento acotado ante ficheros retenidos en Windows (RF-UPD-16)
+
+En Windows, el renombrado que publica una escritura atómica de configuración y los tres renombrados con los que `axiom upgrade` y el instalador sustituyen `axiom.exe` (apartar el binario en uso, poner el nuevo y restaurar el anterior) DEBEN reintentarse con una espera creciente y acotada, de unos 2,6 segundos en total, cuando fallen por una violación de compartición o de bloqueo o por un acceso denegado, el caso de un antivirus o un indexador que retiene un instante el fichero. Cualquier otro error DEBE devolverse al primer intento. Si el fichero sigue retenido tras el último intento, el error DEBE conservar la causa original y nombrar la ruta con la indicación de cerrar el programa que la retiene y volver a intentarlo. Fuera de Windows la operación DEBE ejecutarse una sola vez.
+
+#### Scenario: Retención breve durante la actualización
+- **DADO** un `axiom.exe` recién extraído que un antivirus retiene durante medio segundo
+- **CUANDO** `axiom upgrade` lo pone en su ruta en Windows
+- **ENTONCES** el renombrado se reintenta hasta que el antivirus lo libera
+- **Y** la actualización termina con el binario nuevo en su ruta
+
+#### Scenario: Fichero retenido de forma permanente
+- **DADO** un fichero de configuración que otro programa mantiene abierto sin compartir el borrado
+- **CUANDO** Axiom lo reescribe en Windows
+- **ENTONCES** la escritura falla tras unos 2,6 segundos de reintentos
+- **Y** el error nombra la ruta y pide cerrar el programa que la retiene
+
+### Requirement: Descargas tolerantes a redes lentas o inestables (RF-UPD-17)
+
+Las descargas de `axiom upgrade` (el archivo de la release, `checksums.txt` y su firma) y la del binario fijado de Engram NO DEBEN cortarse por un tiempo total mientras el cuerpo siga recibiendo datos: DEBEN cortarse cuando el cuerpo pase 60 segundos sin recibir ningún byte, con un tope de 30 minutos por petición. Un fallo pasajero (conexión reiniciada, abortada o rechazada, tiempo agotado, cuerpo truncado, DNS temporal, HTTP 5xx o 429) DEBE reintentarse hasta completar 3 intentos, con una espera exponencial y aleatoria entre ellos. Una cancelación, cualquier otro estado HTTP y el exceso de tamaño DEBEN ser finales. La huella SHA-256 y la firma minisign DEBEN seguir comprobándose después de la descarga y su fallo NO DEBE reintentarse. La comprobación de versión conserva su tiempo máximo de 5 segundos.
+
+#### Scenario: Error 503 pasajero
+- **DADO** un servidor de releases que responde 503 a la primera petición del archivo y 200 a la segunda
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** la descarga se reintenta y la actualización continúa con la verificación de la huella
+
+#### Scenario: Cuerpo parado
+- **DADO** una descarga cuyo cuerpo deja de recibir datos
+- **CUANDO** pasa el tiempo máximo de inactividad
+- **ENTONCES** el intento se cancela y se reintenta, sin esperar al tope total
+
+### Requirement: Canal beta desde un binario de release (RF-UPD-18)
+
+Con el canal beta y un binario de release instalado (versión `X.Y.Z` sin sufijo), la comprobación DEBE resolver la etiqueta `vX.Y.Z` a su commit y compararlo con la cabeza de `main`. Si es el mismo commit, la herramienta DEBE figurar al día. Si no, solo DEBE ofrecer `main@<sha>` cuando la comparación de commits de GitHub confirme que `main` avanza la release (va por delante y no por detrás); si `main` va por detrás, ha divergido o la comparación no se puede verificar, el estado DEBE ser «versión desconocida» con un motivo que pida conservar el binario instalado. Si la etiqueta no se puede resolver, el estado DEBE ser «versión desconocida» con la orden manual de instalación desde `main` de la ruta del módulo declarada. El informe de comprobación NO DEBE decir que todo está al día cuando haya herramientas con versión desconocida.
+
+#### Scenario: Main avanza la release instalada
+- **DADO** un binario `4.0.0` con `AXIOM_CHANNEL=beta` y una cabeza de `main` posterior a la etiqueta `v4.0.0`
+- **CUANDO** se comprueban las actualizaciones
+- **ENTONCES** el estado es «actualización disponible» con `main@<sha>`
+- **Y** la orden es `go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main`
+
+#### Scenario: Main por detrás de la release
+- **DADO** un binario `4.0.0` con `AXIOM_CHANNEL=beta` y una cabeza de `main` anterior a la etiqueta `v4.0.0`
+- **CUANDO** se comprueban las actualizaciones
+- **ENTONCES** el estado es «versión desconocida» y el aviso pide conservar el binario instalado
+

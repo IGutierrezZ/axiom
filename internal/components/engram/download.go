@@ -12,11 +12,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/binarchive"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
+	"github.com/IGutierrezZ/axiom/v4/internal/httpdownload"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
@@ -30,7 +30,10 @@ const (
 
 // Package-level vars for testability.
 var (
-	engramHTTPClient    = &http.Client{Timeout: 5 * time.Minute}
+	// engramHTTPClient corta un cuerpo que pasa 60 s sin recibir datos en lugar
+	// de toda descarga que dure más de un tiempo fijo.
+	engramHTTPClient    = httpdownload.NewClient()
+	engramDownloadRetry = httpdownload.DefaultRetry
 	engramGitHubBaseURL = "https://github.com"
 
 	// engramPin es la versión de Engram y las huellas por plataforma que fija Axiom.
@@ -263,7 +266,22 @@ func engramAssetURL(baseURL, version, goos, goarch string) string {
 // A digest taken from the stream certifies its own copy: it matched the release
 // manifest even when a write-back failure left the archive incomplete on disk,
 // so verification confirmed corruption instead of catching it (#1998).
+//
+// Un fallo pasajero de la red (reset, tiempo agotado, cuerpo parado o truncado,
+// HTTP 5xx o 429) se reintenta con engramDownloadRetry; la huella fijada la
+// comprueba el llamante después y su fallo no se reintenta.
 func engramDownloadToFile(ctx context.Context, url string, outPath string) (hexDigest string, err error) {
+	err = engramDownloadRetry.Do(ctx, func(ctx context.Context) error {
+		var attemptErr error
+		hexDigest, attemptErr = engramDownloadToFileOnce(ctx, url, outPath)
+		return attemptErr
+	})
+	return hexDigest, err
+}
+
+// engramDownloadToFileOnce es un intento de engramDownloadToFile. Si falla,
+// outPath no cambia: WriteStreamAtomic publica solo un archivo completo.
+func engramDownloadToFileOnce(ctx context.Context, url string, outPath string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("build request: %w", err)
@@ -275,7 +293,7 @@ func engramDownloadToFile(ctx context.Context, url string, outPath string) (hexD
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("download %s: HTTP %d", url, resp.StatusCode)
+		return "", fmt.Errorf("download %s: %w", url, &httpdownload.StatusError{Code: resp.StatusCode})
 	}
 
 	// Create the parent at 0755 explicitly: the writer's own parent creation is
