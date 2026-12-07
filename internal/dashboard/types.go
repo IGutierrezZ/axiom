@@ -512,11 +512,6 @@ type EcosystemSyncRequest struct {
 	Scope string `json:"scope,omitempty"`
 }
 
-// EcosystemUpgradeRequest encapsula los parámetros de actualización de herramientas desde la API.
-type EcosystemUpgradeRequest struct {
-	Channel string `json:"channel,omitempty"`
-}
-
 // EcosystemActionResponse reporta el resultado de operaciones como Sync o Upgrade.
 //
 // Sequence y Phases son adiciones opcionales (D-07): solo el endpoint encadenado

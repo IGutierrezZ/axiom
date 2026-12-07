@@ -184,7 +184,9 @@ func (s *Service) StartEcosystemUpgrade(channel string) (UpdateJobStatus, bool) 
 		msg = fmt.Sprintf("Comprobando y actualizando herramientas en el canal %s…", channel)
 	}
 	initial := UpdateJobStatus{Kind: updateJobKindEcosystem, Phase: updatePhaseUpgrading, Message: msg}
-	return s.startJob(initial, func() { s.runEcosystemUpgradeJob(channel) })
+	return s.startJob(initial, func() {
+		s.runEcosystemUpgradeJob(manualHintForChannel(channel), func() (*EcosystemActionResponse, error) { return s.RunUpgradeSequence(channel) })
+	})
 }
 
 // startJob lanza run como el único trabajo del proceso, con initial como estado de
@@ -298,25 +300,26 @@ func (s *Service) runUpdateJob(force bool) {
 }
 
 // runEcosystemUpgradeJob es el cuerpo del trabajo de Ecosistema: la cadena upgrade
-// -> sync completa en el canal pedido, con el informe consolidado en Result. Si
-// Axiom se ha sustituido, relanza el dashboard como el reinicio de la barra lateral
-// y el proceso nuevo sincroniza el workspace al arrancar.
-func (s *Service) runEcosystemUpgradeJob(channel string) {
+// -> sync completa que ejecuta run (en el canal o a la versión pedidos), con el
+// informe consolidado en Result; manualHint es la orden manual si falla. Si Axiom
+// se ha sustituido, relanza el dashboard como el reinicio de la barra lateral y el
+// proceso nuevo sincroniza el workspace al arrancar.
+func (s *Service) runEcosystemUpgradeJob(manualHint string, run func() (*EcosystemActionResponse, error)) {
 	j := &s.update
 	defer func() {
 		if r := recover(); r != nil {
-			j.finish(updatePhaseFailed, fmt.Sprintf("La actualización se interrumpió: %v", r), manualHintForChannel(channel), nil)
+			j.finish(updatePhaseFailed, fmt.Sprintf("La actualización se interrumpió: %v", r), manualHint, nil)
 		}
 	}()
 
-	resp, err := s.RunUpgradeSequence(channel)
+	resp, err := run()
 	j.setResult(resp)
 	if resp == nil || resp.Phases == nil {
 		msg := "La actualización no produjo resultado."
 		if err != nil {
 			msg = err.Error()
 		}
-		j.finish(updatePhaseFailed, msg, manualHintForChannel(channel), nil)
+		j.finish(updatePhaseFailed, msg, manualHint, nil)
 		return
 	}
 	upgrade := resp.Phases.Upgrade
@@ -333,7 +336,7 @@ func (s *Service) runEcosystemUpgradeJob(channel string) {
 		}
 		hint := upgrade.ManualHint
 		if hint == "" {
-			hint = manualHintForChannel(channel)
+			hint = manualHint
 		}
 		j.finish(updatePhaseFailed, msg, hint, sync)
 		return

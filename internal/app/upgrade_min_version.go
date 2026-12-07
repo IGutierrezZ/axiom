@@ -5,19 +5,13 @@ import (
 	"io"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
-
-// minVersionProject es un proyecto registrado cuyo axiom.min_version es mayor que
-// la versión a la que se lleva Axiom.
-type minVersionProject struct {
-	name, path, required string
-}
 
 // warnProjectsAboveTarget avisa, sin impedir nada, de los proyectos registrados en
 // el hub que quedarán bloqueados con Axiom en version (X.Y.Z): sus órdenes que
 // escriben exigen una versión mínima mayor. Un axiom.yaml ilegible se omite; un
-// hub ilegible se dice, porque entonces no se ha comprobado nada.
+// hub ilegible se dice, porque entonces no se ha comprobado nada. El panel muestra
+// el mismo texto antes de lanzar la vuelta atrás.
 func warnProjectsAboveTarget(w io.Writer, version string) {
 	projects, err := registeredProjectsAboveVersion(version)
 	if err != nil {
@@ -29,28 +23,14 @@ func warnProjectsAboveTarget(w io.Writer, version string) {
 	}
 	_, _ = fmt.Fprintf(w, "Aviso: con Axiom v%s, estos proyectos registrados exigen una versión mayor y sus órdenes que escriben fallarán hasta que vuelvas a actualizar:\n", version)
 	for _, p := range projects {
-		_, _ = fmt.Fprintf(w, "  - %s (%s): axiom.min_version %s\n", p.name, p.path, p.required)
+		_, _ = fmt.Fprintf(w, "  - %s (%s): axiom.min_version %s\n", p.Name, p.Path, p.Required)
 	}
 }
 
-func registeredProjectsAboveVersion(version string) ([]minVersionProject, error) {
+func registeredProjectsAboveVersion(version string) ([]hub.MinVersionProject, error) {
 	manager, err := hub.NewManager("")
 	if err != nil {
 		return nil, err
 	}
-	records, err := manager.List()
-	if err != nil {
-		return nil, err
-	}
-	var projects []minVersionProject
-	for _, record := range records {
-		cfg, err := workspace.LoadConfig(record.Path)
-		if err != nil {
-			continue
-		}
-		if blocked := cfg.CheckMinVersion(version); blocked != nil {
-			projects = append(projects, minVersionProject{name: record.Name, path: record.Path, required: blocked.Required})
-		}
-	}
-	return projects, nil
+	return manager.ProjectsAboveVersion(version)
 }

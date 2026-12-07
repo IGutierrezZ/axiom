@@ -82,6 +82,7 @@ var excludedRoutes = map[string]string{
 	"/api/ecosystem/doctor/bundle":        "zip comprimido que el canario no lee: no consulta el llavero, y su anonimización la cubre TestEcosystemDoctorBundleIsAnonymous",
 	"/api/ecosystem/sync":                 "mutación (POST): sincroniza agentes",
 	"/api/ecosystem/upgrade":              "mutación (POST): actualiza herramientas",
+	"/api/ecosystem/upgrade/min-version":  "proyectos registrados y su axiom.min_version; no lee integraciones",
 	"/api/ecosystem/backups":              "lista copias de seguridad de la máquina",
 	"/api/ecosystem/backups/create":       "mutación (POST): crea una copia",
 	"/api/ecosystem/backups/restore":      "mutación (POST): restaura una copia",
