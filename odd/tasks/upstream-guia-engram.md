@@ -52,7 +52,7 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 - [x] T6 · Verificador sin repetir la suite (`1ac23b15`): viñeta «Independent verifier» en el Delegated Verification Gate (no repite la suite del writer salvo el comando fallido exacto del usuario; método por tipo de cambio), prueba en `verification_gate_test.go` y 11 goldens. No se traen el método en scratch, el reintento único del setup ni los «probes» duraderos: son el prompt del agente `gentle-ai-verify`, que Axiom no instala. Comprobaciones: las mismas que T5, en verde. Commit `5ae41c605`.
 - [x] T7 · Rutas de skill por tarea y reanudación (`746f9a91` + `2d324391`): paso 2 de `skill-resolver.md` (rutas ajustadas a los ficheros y acciones de la tarea, nunca un conjunto fijo) y paso 3 (un sub-agente reanudado no relee salvo cambio, detalle perdido por compactación o petición del delegador); prueba `internal/assets/skill_resolver_test.go`. No se traen los informes compactos de `gentle-ai-worker` ni la nota de `paths-injected` de upstream. Comprobaciones: `go test ./internal/assets` en verde; el texto no tiene copias en goldens. Commit `41d326336`.
 - [x] T8 · Sonda de Codex fijada en `TestMain` de `internal/cli` (`eb55b120`) con `MinimumGPT56RuntimeVersion`, también para el stand-in de subproceso, y prueba `codex_runtime_probe_hermetic_test.go` que lo fija. `agentguidance` no la dispara (ver «Decisiones»): no aplica. Comprobaciones: `go vet ./internal/cli`; `go test ./internal/cli -run 'TestMainPinsCodex|Codex|Engram'` y las 334 pruebas restantes de los 18 ficheros de prueba de `internal/cli` que nombran Codex (por nombre exacto con `-run`), en verde. En esta máquina no hay `codex` en el PATH, igual que en la CI.
-- [ ] T9 · Clases `odd-explorer`/`odd-worker`/`odd-verify` en Claude Code (`e91ab5e4`): claves, tabla «Model Assignments», panel, documentación, `## Spec viva` integrada.
+- [x] T9 · Clases `odd-explorer`/`odd-worker`/`odd-verify` en Claude Code (`e91ab5e4`): claves en `claude_model.go` (heredan `default`, fuera del preset), tabla «Model Assignments» recorrida por `model.ClaudePhaseNames()` con las tres filas y la regla de `model`/`effort` de la herramienta Agent, línea del asset de Claude, panel (valores por defecto de las clases = `default`, destino `.claude/CLAUDE.md`, etapa «Delegación ODD»), `docs/usage.md` y `## Spec viva` integrada. Comprobaciones: `go test ./internal/model -run Claude`, `go test ./internal/components/sdd -run 'Claude|Budget|Size|Shared|Orchestrator|Gate'`, `go test ./internal/dashboard -run 'Claude|PhaseModels|EcosystemModels'`, `go test ./internal/components -run TestGolden` (tras `-update` de `combined-claude-claudemd` y `sdd-claude-claudemd`) y `node --test internal/dashboard/jstest/*.test.mjs` (103), en verde. Con el directorio como argumento (`node --test internal/dashboard/jstest/`) Node falla en Windows sin ejecutar nada; con el glob pasa.
 
 Ruta: todas en línea (unidades de menos de unas 100 líneas de código propio cada una, con el mapa ya hecho; ningún disparador de delegación).
 
@@ -64,6 +64,82 @@ Ruta: todas en línea (unidades de menos de unas 100 líneas de código propio c
 - El CLAUDE.md generado tiene las filas `odd-explorer`, `odd-worker` y `odd-verify`, y el panel las ofrece en su etapa.
 - `pre-pr-check.sh` y los checks obligatorios de la PR en verde.
 
+## Spec viva
+
+### Capacidad: tui-ui-parity
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Ecosistema por pestañas con los resultados junto a su acción (RF-UIP-05)
+La pantalla Ecosistema del dashboard DEBE mostrar una franja fija con la salud de Axiom y cinco pestañas: Estado (operaciones de sincronizar y actualizar, y topología), Agentes, Modelos, Respaldos y Diagnóstico (Axiom Doctor). Cada pestaña DEBE tener su ruta (`#/ecosistema` para Estado y `#/ecosistema/<pestaña>` para las demás), de modo que atrás y adelante cambien de pestaña. El resultado o el error de una acción DEBE aparecer en la tarjeta o en la fila desde la que se lanzó. La pestaña Diagnóstico DEBE indicar cuántos avisos y errores hay. Los modelos por fase de cada adaptador DEBEN agruparse por etapa: Planificación, Implementación, Revisión, Delegación ODD (las clases de trabajador `odd-explorer`, `odd-worker` y `odd-verify` de Claude Code) y Otros; una etapa sin filas no se muestra.
+
+#### Scenario: Pestaña por ruta
+- **DADO** el dashboard en `#/ecosistema/respaldos`
+- **CUANDO** el usuario pulsa la pestaña Agentes y después atrás
+- **ENTONCES** se muestra la pestaña Agentes y después de nuevo Respaldos, con la franja de salud visible en ambas
+
+#### Scenario: Error de instalación en la fila del agente
+- **DADO** la pestaña Agentes
+- **CUANDO** falla la instalación de un agente
+- **ENTONCES** bajo la fila de ese agente aparece la causa, con el detalle completo desplegable
+
+#### Scenario: Modelos agrupados por etapa
+- **DADO** un adaptador con modelo por fase
+- **CUANDO** se abre la pestaña Modelos
+- **ENTONCES** sus fases aparecen bajo Planificación, Implementación, Revisión, Delegación ODD y Otros, en el orden de siempre dentro de cada grupo, sin las etapas que no tienen filas
+
+#### Scenario: Las clases ODD de Claude Code tienen su etapa
+- **DADO** el bloque de Claude Code en la pestaña Modelos
+- **CUANDO** se pinta la tabla
+- **ENTONCES** `odd-explorer`, `odd-worker` y `odd-verify` aparecen bajo Delegación ODD, entre Revisión y Otros
+- **Y** la opción vacía de cada una muestra el modelo por defecto de `default`
+```
+
+### Capacidad: organic-agent-trigger-rules
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Clases de trabajador ODD de Claude Code con modelo y esfuerzo propios (RF-RUT-23)
+
+El estado del proyecto DEBE admitir en `claude_phase_assignments` las claves `odd-explorer`, `odd-worker` y `odd-verify`, con las mismas reglas de modelo y esfuerzo que las fases SDD. La sección «Model Assignments» del CLAUDE.md generado DEBE tener una fila por cada una, entre las de Judgment Day y `default`, y DEBE indicar que son clases de trabajador de la delegación orgánica y no agentes instalados: un explorador o mapeador de solo lectura usa `odd-explorer`, un writer acotado `odd-worker` y un verificador independiente `odd-verify`; el resto de delegaciones genéricas usa `default`. Para una clase de trabajador o `default`, el orquestador DEBE pasar el modelo de la fila como parámetro `model` de la herramienta Agent y su esfuerzo como `effort`, salvo cuando el esfuerzo es `default` o la herramienta no ofrece `effort`, en cuyo caso lo omite. Una clase sin asignación propia DEBE mostrar los valores de `default`, de modo que cambiar `default` siga moviendo la delegación orgánica.
+
+#### Scenario: Una clase sin asignación hereda `default`
+- **DADO** un `claude_phase_assignments` con `default` asignado y sin `odd-worker`
+- **CUANDO** se genera el CLAUDE.md
+- **ENTONCES** la fila `odd-worker` muestra el modelo y el esfuerzo de `default`
+
+#### Scenario: Una clase con asignación propia la conserva
+- **DADO** un `claude_phase_assignments` con `odd-explorer` asignado a un modelo distinto del de `default`
+- **CUANDO** se genera el CLAUDE.md
+- **ENTONCES** la fila `odd-explorer` muestra su modelo y la fila `default` conserva el suyo
+
+#### Scenario: La regla del esfuerzo se lee en la puerta de modelos
+- **DADO** la sección «Model Assignments» generada
+- **CUANDO** se lee la puerta obligatoria de modelos
+- **ENTONCES** pide pasar `effort` para las clases de trabajador y `default` salvo si la fila dice `default` o la herramienta Agent no ofrece ese parámetro
+
+#### Scenario: El panel guarda una clase y regenera la tabla
+- **DADO** un proyecto con Claude Code instalado
+- **CUANDO** se guarda desde el panel un modelo para `odd-verify`
+- **ENTONCES** queda en `claude_phase_assignments` y el `.claude/CLAUDE.md` del proyecto muestra ese modelo en la fila `odd-verify`
+```
+
 ## Registro
 
 - 2026-12-07: documento creado tras explorar upstream y Axiom. Evidencia del análisis en «Decisiones».
+- 2026-12-07: T1–T8 hechas y verificadas (commits en cada tarea).
+- 2026-12-07: T9 hecha; la Spec viva se integra con `axiom archive integrate --odd upstream-guia-engram` en el mismo commit.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:RUT:1
+    definitive: RF-RUT-23
+    capability: organic-agent-trigger-rules
+    requirement: Clases de trabajador ODD de Claude Code con modelo y esfuerzo propios (RF-RUT-23)
+```

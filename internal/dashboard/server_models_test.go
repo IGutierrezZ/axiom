@@ -119,6 +119,13 @@ func TestEcosystemModelsGetReturnsOneBlockPerInstalledAdapter(t *testing.T) {
 	if slices.Contains(cl.Phases, "orchestrator") || !slices.Contains(cl.Phases, "default") {
 		t.Errorf("fases de Claude = %v", cl.Phases)
 	}
+	// Clases de trabajador ODD (gentle-ai e91ab5e4): se ofrecen y, sin asignación
+	// propia ni default guardado, su valor por defecto es el default de Axiom.
+	for _, class := range model.ClaudeODDWorkerClasses() {
+		if !slices.Contains(cl.Phases, class) || cl.Defaults[class].Model != "sonnet" {
+			t.Errorf("clase ODD %s: fases %v, valor por defecto %+v", class, cl.Phases, cl.Defaults[class])
+		}
+	}
 	var haiku, opus *EffortModelOptionDTO
 	for i := range cl.Options.Models {
 		switch cl.Options.Models[i].ID {
@@ -248,6 +255,39 @@ func TestEcosystemModelsPostClaudeSavesStateAndRegeneratesAgentFiles(t *testing.
 	apply, _ = os.ReadFile(filepath.Join(root, ".claude", "agents", "sdd-apply.md"))
 	if strings.Contains(string(apply), "model: opus") || strings.Contains(string(apply), "effort: high") {
 		t.Errorf("sdd-apply.md debe volver al valor por defecto:\n%s", apply)
+	}
+}
+
+// Las clases ODD de Claude Code se guardan como cualquier fase, heredan el default
+// guardado mientras no tengan asignación propia y llegan a la tabla de CLAUDE.md del
+// proyecto, no a un fichero de agente.
+func TestEcosystemModelsPostClaudeODDWorkerClassesReachTheAssignmentTable(t *testing.T) {
+	router, root, home := modelsProject(t, state.InstallState{InstalledAgents: []string{"claude-code"}})
+	t.Chdir(t.TempDir())
+
+	code, body := postModels(router, `{"adapter":"claude-code","assignments":{"odd-worker":{"model":"sonnet","effort":"high"},"default":{"model":"opus","effort":"low"}}}`)
+	if code != http.StatusOK {
+		t.Fatalf("POST = %d: %s", code, body)
+	}
+	st := readProjectState(t, home, root)
+	if got := st.ClaudePhaseAssignments["odd-worker"]; got.Model != "sonnet" || got.Effort != "high" {
+		t.Errorf("estado odd-worker = %+v", got)
+	}
+	cl := blockByID(t, getModels(t, router), "claude-code")
+	if got := cl.Defaults["odd-explorer"]; got.Model != "opus" || got.Effort != "low" {
+		t.Errorf("odd-explorer sin asignación debe heredar el default guardado: %+v", got)
+	}
+	prompt, err := os.ReadFile(filepath.Join(root, ".claude", "CLAUDE.md"))
+	if err != nil {
+		t.Fatalf("el CLAUDE.md del proyecto debe regenerarse: %v", err)
+	}
+	for _, row := range []string{"| odd-worker | sonnet | high |", "| odd-explorer | opus | low |", "| default | opus | low |"} {
+		if !strings.Contains(string(prompt), row) {
+			t.Errorf("CLAUDE.md sin la fila %q", row)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, ".claude", "agents", "odd-worker.md")); err == nil {
+		t.Error("odd-worker es una clase, no un agente instalado")
 	}
 }
 

@@ -36,6 +36,8 @@ Bind this to the Claude Code orchestrator rule only. Do NOT apply it to executor
 
 Use Claude Code's native Agent/Task mechanism for delegated-direct work; reserve `sdd-*` agents for a selected SDD route. These results are not persisted by OpenCode's background-agent plugin, so summarize any needed handoff explicitly.
 
+`odd-explorer`, `odd-worker`, and `odd-verify` are worker classes, not installed named agents: take the Agent tool `model` and `effort` of an explorer, writer, or verifier from its row in `## Model Assignments`, including when to omit `effort`.
+
 {{AXIOM_SDD_SECTION:Delegation Rules Handoff}}
 
 #### Mandatory Delegation Triggers

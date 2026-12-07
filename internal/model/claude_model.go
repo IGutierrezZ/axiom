@@ -150,16 +150,29 @@ func ClaudeModelPresetBalanced() map[string]ClaudeModelAlias {
 	}
 }
 
+// claudeODDWorkerClasses son las clases de trabajador de la delegación orgánica (ODD)
+// de Claude Code, en paridad con las de Codex (codexODDRoles): explorador o mapeador de
+// solo lectura, writer acotado y verificador independiente. No son agentes instalados,
+// sino filas de la tabla de asignaciones que el orquestador pasa como `model` y
+// `effort` de la herramienta Agent. Ninguna está en ClaudeModelPresetBalanced: una
+// clase sin asignación propia hereda la de «default».
+var claudeODDWorkerClasses = []string{"odd-explorer", "odd-worker", "odd-verify"}
+
+// ClaudeODDWorkerClasses devuelve las clases de trabajador ODD de Claude Code en orden
+// de presentación.
+func ClaudeODDWorkerClasses() []string {
+	return append([]string(nil), claudeODDWorkerClasses...)
+}
+
 // claudePhaseNames son las claves de asignación que admite Claude Code, en el orden
 // en que las muestran la TUI y el dashboard: las fases SDD, los agentes de Judgment
-// Day y la delegación general («default»). No
+// Day, las clases de trabajador ODD y la delegación general («default»). No
 // incluye «orchestrator»: Claude Code controla el modelo de la sesión principal.
-var claudePhaseNames = []string{
+var claudePhaseNames = slices.Concat([]string{
 	"sdd-explore", "sdd-research", "sdd-propose", "sdd-spec", "sdd-design",
 	"sdd-tasks", "sdd-apply", "sdd-verify", "sdd-archive", "sdd-onboard",
 	"jd-judge-a", "jd-judge-b", "jd-fix-agent",
-	"default",
-}
+}, claudeODDWorkerClasses, []string{"default"})
 
 // ClaudePhaseNames devuelve las claves de asignación de Claude Code en orden de
 // presentación.

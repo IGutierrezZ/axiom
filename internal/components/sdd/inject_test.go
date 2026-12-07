@@ -549,10 +549,50 @@ func TestInjectClaudeCustomModelAssignmentsApplyToEveryDelegation(t *testing.T) 
 		"<!-- /axiom:sdd-model-assignments -->",
 		"| sdd-design | sonnet | default | Architecture decisions |",
 		"| sdd-propose | fable | default | Architectural decisions |",
-		"| default | haiku | default | Generic and SDD/JD delegation fallback |",
+		"| default | haiku | default | Generic delegation and fallback for unassigned roles |",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("CLAUDE.md missing every-delegation model policy %q", want)
+		}
+	}
+}
+
+// TestInjectClaudeODDWorkerClassesRouteModelAndEffort fija las clases de trabajador
+// ODD de Claude Code (gentle-ai e91ab5e4): cada una tiene su fila, una clase sin
+// asignación propia hereda la de `default`, y el orquestador pasa modelo y esfuerzo
+// por la herramienta Agent y omite el esfuerzo cuando es `default`.
+func TestInjectClaudeODDWorkerClassesRouteModelAndEffort(t *testing.T) {
+	home := t.TempDir()
+
+	opts := InjectOptions{ClaudePhaseAssignments: map[string]model.ClaudePhaseAssignment{
+		"default":      {Model: model.ClaudeModelOpus, Effort: model.ClaudeEffortLow},
+		"odd-explorer": {Model: model.ClaudeModelHaiku},
+		"odd-worker":   {Model: model.ClaudeModelSonnet, Effort: model.ClaudeEffortHigh},
+	}}
+	if _, err := Inject(home, claudeAdapter(), "", opts); err != nil {
+		t.Fatalf("Inject(claude, ODD classes) error = %v", err)
+	}
+	promptContent, err := os.ReadFile(filepath.Join(home, ".claude", "CLAUDE.md"))
+	if err != nil {
+		t.Fatalf("ReadFile(CLAUDE.md) error = %v", err)
+	}
+	prompt := string(promptContent)
+	for _, want := range []string{
+		"| jd-fix-agent | sonnet | default | Surgical fixes from confirmed issues |\n| odd-explorer | haiku | default | ODD read-only exploration and mapping |\n| odd-worker | sonnet | high | ODD bounded writer |\n| odd-verify | opus | low | ODD independent verifier |\n| default | opus | low | Generic delegation and fallback for unassigned roles |\n",
+		"`odd-explorer`, `odd-worker`, and `odd-verify` are worker classes for organic (ODD) delegation, not installed named agents: a read-only explorer or mapper uses `odd-explorer`, a bounded writer uses `odd-worker`, and an independent verifier uses `odd-verify`; every other generic delegation uses `default`. A worker class without an assignment of its own shows the `default` values.",
+		"For a worker class or `default`, also pass the row's Effort as the Agent tool `effort` parameter, except when it is `default` or the Agent tool offers no `effort` parameter: then omit `effort`.",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("CLAUDE.md sin %q", want)
+		}
+	}
+	if strings.Contains(prompt, "organic explorer/mapper/writer/verifier and other generic delegations use the `default` assignment") {
+		t.Error("CLAUDE.md conserva la regla antigua que manda toda delegación orgánica a `default`")
+	}
+	// Las clases ODD no son agentes instalados: no hay fichero de agente para ellas.
+	for _, class := range model.ClaudeODDWorkerClasses() {
+		if _, err := os.Stat(filepath.Join(home, ".claude", "agents", class+".md")); err == nil {
+			t.Errorf("la clase %s no debe instalarse como agente con nombre", class)
 		}
 	}
 }

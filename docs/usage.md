@@ -430,6 +430,7 @@ En **Ecosistema → Modelos** hay una tabla editable por cada adaptador instalad
 - **Planificación**: de `sdd-init` a `sdd-tasks`.
 - **Implementación**: `sdd-apply`, `sdd-verify` y `sdd-archive`.
 - **Revisión**: los agentes de Judgment Day.
+- **Delegación ODD** (solo Claude Code): `odd-explorer`, `odd-worker` y `odd-verify`, las clases de trabajador de la delegación orgánica (explorador o mapeador de solo lectura, writer acotado y verificador independiente). No son agentes instalados: el orquestador pasa su modelo y su esfuerzo a la herramienta Agent desde la tabla «Model Assignments» del `CLAUDE.md`. Una clase sin asignación propia toma los valores de `default`.
 - **Otros**: `sdd-onboard` y `default`.
 
 Admiten asignación por fase:

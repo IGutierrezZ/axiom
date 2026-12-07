@@ -3166,23 +3166,9 @@ func writeClaudeLazySDDWorkflow(homeDir string, adapter agents.Adapter, prepared
 	return InjectionResult{Changed: writeResult.Changed, Files: []string{path}}, nil
 }
 
-var claudeModelAssignmentRowOrder = []string{
-	"sdd-explore",
-	"sdd-research",
-	"sdd-propose",
-	"sdd-spec",
-	"sdd-design",
-	"sdd-tasks",
-	"sdd-apply",
-	"sdd-verify",
-	"sdd-archive",
-	"sdd-onboard",
-	"jd-judge-a",
-	"jd-judge-b",
-	"jd-fix-agent",
-	"default",
-}
-
+// The table rows follow model.ClaudePhaseNames: SDD phases, Judgment Day agents,
+// the ODD worker classes, and the general `default`, the same keys and order the
+// dashboard offers.
 var claudeModelAssignmentReasons = map[string]string{
 	"orchestrator": "Coordinates, makes decisions",
 	"sdd-explore":  "Reads code, structural - not architectural",
@@ -3198,7 +3184,10 @@ var claudeModelAssignmentReasons = map[string]string{
 	"jd-judge-a":   "Adversarial review — blind judge A",
 	"jd-judge-b":   "Adversarial review — blind judge B",
 	"jd-fix-agent": "Surgical fixes from confirmed issues",
-	"default":      "Generic and SDD/JD delegation fallback",
+	"odd-explorer": "ODD read-only exploration and mapping",
+	"odd-worker":   "ODD bounded writer",
+	"odd-verify":   "ODD independent verifier",
+	"default":      "Generic delegation and fallback for unassigned roles",
 }
 
 func injectClaudeModelAssignments(content string, assignments map[string]model.ClaudeModelAlias) (string, error) {
@@ -3281,13 +3270,18 @@ func renderClaudeEffortFrontmatter(assignment model.ClaudePhaseAssignment) strin
 func renderClaudeModelAssignmentsSection(assignments map[string]model.ClaudePhaseAssignment) string {
 	var b strings.Builder
 	b.WriteString("## Model Assignments\n\n")
-	b.WriteString("Read this table at session start (or before the first Claude Agent delegation), cache it for the session, and use the mapped alias for every Claude Agent call. Named SDD/Judgment-Day roles use their named row; organic explorer/mapper/writer/verifier and other generic delegations use the `default` assignment. If a named SDD/Judgment-Day role is missing, use the `default` row. If you do not have access to the assigned model (for example, no Opus access), substitute `sonnet` and continue.\n\n")
+	b.WriteString("Read this table at session start (or before the first Claude Agent delegation), cache it for the session, and use the mapped alias for every Claude Agent call. Named SDD/Judgment-Day roles use their named row. `odd-explorer`, `odd-worker`, and `odd-verify` are worker classes for organic (ODD) delegation, not installed named agents: a read-only explorer or mapper uses `odd-explorer`, a bounded writer uses `odd-worker`, and an independent verifier uses `odd-verify`; every other generic delegation uses `default`. A worker class without an assignment of its own shows the `default` values. If a named SDD/Judgment-Day role is missing, use the `default` row. If you do not have access to the assigned model (for example, no Opus access), substitute `sonnet` and continue.\n\n")
 	b.WriteString("The Claude Code session model is controlled by Claude Code itself; Axiom does not configure the main orchestrator model.\n\n")
-	b.WriteString("**Mandatory model gate:** Every Claude Agent tool call MUST include `model`. Before each Claude Agent call, resolve named SDD/Judgment-Day roles from this table; for organic explorer/mapper/writer/verifier and other generic delegations, use the `default` assignment.\n\n")
+	b.WriteString("**Mandatory model gate:** Every Claude Agent tool call MUST include `model`. Before each Claude Agent call, resolve named SDD/Judgment-Day roles from this table; for organic delegations use the row of their worker class, and for other generic delegations the `default` row. For a worker class or `default`, also pass the row's Effort as the Agent tool `effort` parameter, except when it is `default` or the Agent tool offers no `effort` parameter: then omit `effort`. Named SDD/Judgment-Day agents carry their effort in their installed definition.\n\n")
 	b.WriteString("| Phase | Default Model | Effort | Reason |\n")
 	b.WriteString("|-------|---------------|--------|--------|\n")
-	for _, key := range claudeModelAssignmentRowOrder {
-		assignment := assignments[key]
+	for _, key := range model.ClaudePhaseNames() {
+		assignment, ok := assignments[key]
+		if !ok {
+			// The ODD worker classes have no preset value: unassigned, they
+			// inherit the general `default` row.
+			assignment = assignments["default"]
+		}
 		if !assignment.Valid() {
 			assignment = model.ClaudePhaseAssignment{Model: model.ClaudeModelSonnet}
 		}

@@ -99,15 +99,18 @@ export function rowsFor(block) {
   });
 }
 
-// PHASE_STAGES reparte las fases por etapa del flujo. Lo que no está aquí (sdd-onboard,
+// PHASE_STAGES reparte las fases por etapa del flujo; «Delegación ODD» son las clases de
+// trabajador ODD de Claude Code. Lo que no está aquí (sdd-onboard,
 // default o una fase nueva) cae en «Otros».
 const PHASE_STAGES = [
   { id: 'planificacion', label: 'Planificación', phases: ['sdd-init', 'sdd-explore', 'sdd-research', 'sdd-propose', 'sdd-spec', 'sdd-design', 'sdd-tasks'] },
   { id: 'implementacion', label: 'Implementación', phases: ['sdd-apply', 'sdd-verify', 'sdd-archive'] },
-  { id: 'revision', label: 'Revisión', phases: ['jd-judge-a', 'jd-judge-b', 'jd-fix-agent'] }
+  { id: 'revision', label: 'Revisión', phases: ['jd-judge-a', 'jd-judge-b', 'jd-fix-agent'] },
+  { id: 'delegacion-odd', label: 'Delegación ODD', phases: ['odd-explorer', 'odd-worker', 'odd-verify'] }
 ];
 
-// phaseGroups agrupa las filas por etapa (Planificación, Implementación, Revisión y Otros),
+// phaseGroups agrupa las filas por etapa (Planificación, Implementación, Revisión, Delegación
+// ODD y Otros),
 // conserva el orden de las filas dentro de cada grupo y omite los grupos vacíos.
 export function phaseGroups(rows) {
   const groups = [...PHASE_STAGES.map(s => ({ id: s.id, label: s.label, rows: [] })), { id: 'otros', label: 'Otros', rows: [] }];
