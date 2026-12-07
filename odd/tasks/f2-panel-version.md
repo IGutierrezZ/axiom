@@ -28,6 +28,11 @@ Que el panel (`axiom ui`) permita llevar Axiom a una versión concreta, también
 - T3: `docs/versionado.md` (y la ayuda del panel, si la tiene) y la `## Spec viva` integrada con `axiom archive integrate --odd f2-panel-version`.
 - Fuera de alcance: conservar el binario anterior en la copia previa, elegir versión en el aviso de versión nueva, listar las releases publicadas.
 
+## Rebase sobre `main` (`b3d6d1c2d`, 2026-12-07)
+
+- Entraron #438 (`f2-spec-sin-index`) y #439 (`f2-panel-sin-cli`). #439 corta la dependencia transitiva del panel con `internal/cli`: el informe de la actualización pasa a `upgradereport.Report` y las órdenes de `internal/app` llegan por `Commands`. `Commands.RunUpgradeTo` y `app.RunUpgradeReportTo` devuelven ahora `upgradereport.Report`, y el panel ya no importa `internal/app`.
+- El commit de formato de la prueba (`7b697c669`) quedó vacío al rebasar (el formato va en `73a0b3e1f`) y se descartó. `chore: relanzar la integración continua` es un commit vacío: la CI de `pull_request` no se disparó durante un retraso general de GitHub Actions.
+
 ## Modo TDD
 
 Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elección del usuario. Comprobaciones: `go vet` y `go test -run` de los paquetes tocados (`internal/dashboard`, `internal/app`, `internal/hub`, `internal/update`, `cmd/axiom`, `internal/sizeratchet`) y `node --test` de `internal/dashboard/jstest/ecosystem.test.mjs`; la batería completa, en la CI de la PR.
@@ -38,9 +43,9 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [x] T1 · API: `version` opcional en `POST /api/ecosystem/upgrade`, validada con el patrón de `--to`, ejecutada con `Commands.RunUpgradeTo`; consulta `GET /api/ecosystem/upgrade/min-version`; patrón y lista de proyectos compartidos con la CLI; pruebas. Commit `4e22ef455`. Pruebas: `TestEcosystemUpgradeTo*`, `TestEcosystemUpgradeRejectsAVersionThatIsNotStable`, `TestEcosystemUpgradeMinVersion*`, `TestCommandsMissingFailClosed`, `TestEveryDashboardRouteIsClassifiedForTheSecretsCanary` (`internal/dashboard`), `TestRunUpgradeReportTo*` y `TestRunUpgradeTo*` (`internal/app`), `TestImportsDirection`, `TestProductionSizesDoNotGrow` (línea base bajada: `server.go` 1292, `service.go` 1897, `types.go` 1021), en verde.
-- [x] T2 · UI: campo «Versión» en «Actualizar herramientas», validación en el navegador, confirmación con el aviso de `min_version`; pruebas `node --test`. Pruebas: `upgradeVersionInput` y `upgradeVersionConfirm` en `jstest/ecosystem.test.mjs` (103 en verde en `jstest/`), `TestEcosystemUpgradeUIFollowsTheBackgroundJob` con los marcadores nuevos. El diálogo de confirmación respeta los saltos de línea del mensaje (`white-space: pre-line`).
-- [x] T3 · Documentación de la vuelta atrás desde el panel (`docs/versionado.md`, «Volver a la versión anterior»: campo «Versión» del panel y copia previa sin binario; `docs/usage.md`; `docs/redesign/README.md`) y `## Spec viva` integrada, en el commit que cierra la feature. La ayuda del panel es el texto bajo el campo, que remite a `axiom upgrade --to`.
+- [x] T1 · API: `version` opcional en `POST /api/ecosystem/upgrade`, validada con el patrón de `--to`, ejecutada con `Commands.RunUpgradeTo`; consulta `GET /api/ecosystem/upgrade/min-version`; patrón y lista de proyectos compartidos con la CLI; pruebas. Commit `73a0b3e1f`. Pruebas: `TestEcosystemUpgradeTo*`, `TestEcosystemUpgradeRejectsAVersionThatIsNotStable`, `TestEcosystemUpgradeMinVersion*`, `TestCommandsMissingFailClosed`, `TestEveryDashboardRouteIsClassifiedForTheSecretsCanary` (`internal/dashboard`), `TestRunUpgradeReportTo*` y `TestRunUpgradeTo*` (`internal/app`), `TestImportsDirection`, `TestProductionSizesDoNotGrow` (línea base bajada: `server.go` 1292, `service.go` 1897, `types.go` 1021), en verde.
+- [x] T2 · UI: campo «Versión» en «Actualizar herramientas», validación en el navegador, confirmación con el aviso de `min_version`; pruebas `node --test`. Commit `da9d30f3f`. Pruebas: `upgradeVersionInput` y `upgradeVersionConfirm` en `jstest/ecosystem.test.mjs` (103 en verde en `jstest/`), `TestEcosystemUpgradeUIFollowsTheBackgroundJob` con los marcadores nuevos. El diálogo de confirmación respeta los saltos de línea del mensaje (`white-space: pre-line`).
+- [x] T3 · Documentación de la vuelta atrás desde el panel (`docs/versionado.md`, «Volver a la versión anterior»: campo «Versión» del panel y copia previa sin binario; `docs/usage.md`; `docs/redesign/README.md`) y `## Spec viva` integrada, en el commit que cierra la feature (`36361240a`). La ayuda del panel es el texto bajo el campo, que remite a `axiom upgrade --to`.
 
 Ruta: T1 a T3 en línea (cambios acotados; sin motivo para delegar un escritor).
 
