@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // postEcosystemUpgrade lanza POST /api/ecosystem/upgrade y devuelve el estado con
@@ -37,12 +37,12 @@ func TestEcosystemUpgradeJob_RunsTheChainInTheBackground(t *testing.T) {
 	release := make(chan struct{})
 	origReport, origSync := upgradeSequenceReportFn, upgradeSequenceSyncFn
 	t.Cleanup(func() { upgradeSequenceReportFn, upgradeSequenceSyncFn = origReport, origSync })
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, ch ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, ch ...string) (upgradereport.Report, error) {
 		if len(ch) > 0 {
 			channel.Store(ch[0])
 		}
 		<-release // la cadena sigue en curso cuando la petición ya ha contestado
-		return app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom"}, nil
+		return upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"}, nil
 	}
 	upgradeSequenceSyncFn = func(*Service) (*EcosystemActionResponse, error) {
 		return &EcosystemActionResponse{Success: true, Action: "sync", Output: []string{"synced"}}, nil
@@ -77,7 +77,7 @@ func TestEcosystemUpgradeJob_RunsTheChainInTheBackground(t *testing.T) {
 // Axiom, el trabajo entra en reinicio y relanza el dashboard como la barra lateral.
 func TestEcosystemUpgradeJob_RelaunchesWhenAxiomIsReplaced(t *testing.T) {
 	syncCalls := stubUpgradeSequence(t,
-		app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom", RestartRequired: true},
+		upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom", RestartRequired: true},
 		nil, nil, nil,
 	)
 	svc := updateTestService(t, availableVersion)
@@ -107,7 +107,7 @@ func TestEcosystemUpgradeJob_RelaunchesWhenAxiomIsReplaced(t *testing.T) {
 // TestEcosystemUpgradeJob_FailureKeepsTheReportAndTheChannelHint: un fallo deja el
 // informe por fases y la orden manual del canal pedido.
 func TestEcosystemUpgradeJob_FailureKeepsTheReportAndTheChannelHint(t *testing.T) {
-	stubUpgradeSequence(t, app.UpgradeRunReport{Status: app.UpgradeStatusFailed}, errors.New("sin red"), nil, nil)
+	stubUpgradeSequence(t, upgradereport.Report{Status: upgradereport.StatusFailed}, errors.New("sin red"), nil, nil)
 	svc := updateTestService(t, availableVersion)
 
 	svc.StartEcosystemUpgrade("main")
@@ -126,9 +126,9 @@ func TestEcosystemUpgradeJob_ReturnsTheJobInProgress(t *testing.T) {
 	release := make(chan struct{})
 	origReport, origSync := upgradeSequenceReportFn, upgradeSequenceSyncFn
 	t.Cleanup(func() { upgradeSequenceReportFn, upgradeSequenceSyncFn = origReport, origSync })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
 		<-release
-		return app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil
+		return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
 	}
 	upgradeSequenceSyncFn = func(*Service) (*EcosystemActionResponse, error) {
 		return &EcosystemActionResponse{Success: true}, nil

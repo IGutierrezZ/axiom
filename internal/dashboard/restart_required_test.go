@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 var errNoInstalledVersion = errors.New("sin versión instalada en las pruebas")
@@ -148,12 +148,12 @@ func TestManualUpdateHintFollowsTheChannel(t *testing.T) {
 }
 
 // stubCountingUpgrade sustituye la actualización y cuenta cuántas veces se lanza.
-func stubCountingUpgrade(t *testing.T, report app.UpgradeRunReport, err error) *int32 {
+func stubCountingUpgrade(t *testing.T, report upgradereport.Report, err error) *int32 {
 	t.Helper()
 	calls := new(int32)
 	orig := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = orig })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
 		atomic.AddInt32(calls, 1)
 		return report, err
 	}
@@ -168,7 +168,7 @@ func awaitRestart(svc *Service) chan *UpdateSyncSummary {
 }
 
 func TestUpdateJob_RestartRequiredRelaunchesWithoutInstalling(t *testing.T) {
-	upgrades := stubCountingUpgrade(t, app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil)
+	upgrades := stubCountingUpgrade(t, upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil)
 	svc := updateTestService(t, VersionInfo{Latest: "v3.7.0", Status: versionStatusUpToDate})
 	probeInstalled(svc.versions, "v3.7.0", nil)
 	restarted := awaitRestart(svc)
@@ -192,7 +192,7 @@ func TestUpdateJob_RestartRequiredRelaunchesWithoutInstalling(t *testing.T) {
 }
 
 func TestUpdateJob_BetaFailureOffersTheMainCommand(t *testing.T) {
-	stubCountingUpgrade(t, app.UpgradeRunReport{Status: app.UpgradeStatusFailed}, errors.New("boom"))
+	stubCountingUpgrade(t, upgradereport.Report{Status: upgradereport.StatusFailed}, errors.New("boom"))
 	svc := updateTestService(t, VersionInfo{Latest: "main@56e2de9", Status: versionStatusUpdateAvailable, UpdateAvailable: true})
 
 	svc.StartUpdate()

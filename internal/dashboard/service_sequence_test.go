@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // stubUpgradeSequence pins the two primitives of the upgrade->sync chain so the
@@ -19,7 +19,7 @@ import (
 // invocado".
 func stubUpgradeSequence(
 	t *testing.T,
-	report app.UpgradeRunReport,
+	report upgradereport.Report,
 	reportErr error,
 	syncResp *EcosystemActionResponse,
 	syncErr error,
@@ -33,7 +33,7 @@ func stubUpgradeSequence(
 		upgradeSequenceSyncFn = origSync
 	})
 
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, _ ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, _ ...string) (upgradereport.Report, error) {
 		return report, reportErr
 	}
 	upgradeSequenceSyncFn = func(*Service) (*EcosystemActionResponse, error) {
@@ -45,7 +45,7 @@ func stubUpgradeSequence(
 
 func TestRunUpgradeSequence_BothPhasesSucceed(t *testing.T) {
 	syncCalls := stubUpgradeSequence(t,
-		app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom"},
+		upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"},
 		nil,
 		&EcosystemActionResponse{Success: true, Action: "sync", Message: "ok", Output: []string{"synced"}},
 		nil,
@@ -84,8 +84,8 @@ func TestRunUpgradeSequence_BothPhasesSucceed(t *testing.T) {
 
 func TestRunUpgradeSequence_RestartRequiredSkipsSync(t *testing.T) {
 	syncCalls := stubUpgradeSequence(t,
-		app.UpgradeRunReport{
-			Status:          app.UpgradeStatusSucceeded,
+		upgradereport.Report{
+			Status:          upgradereport.StatusSucceeded,
 			SelfToolName:    "axiom",
 			RestartRequired: true,
 		},
@@ -119,7 +119,7 @@ func TestRunUpgradeSequence_RestartRequiredSkipsSync(t *testing.T) {
 
 func TestRunUpgradeSequence_UpgradeFailureSkipsSync(t *testing.T) {
 	syncCalls := stubUpgradeSequence(t,
-		app.UpgradeRunReport{Status: app.UpgradeStatusFailed},
+		upgradereport.Report{Status: upgradereport.StatusFailed},
 		errors.New("upgrade failed for \"engram\": exit status 1"),
 		nil,
 		nil,
@@ -149,7 +149,7 @@ func TestRunUpgradeSequence_UpgradeFailureSkipsSync(t *testing.T) {
 
 func TestRunUpgradeSequence_SyncFailureKeepsUpgradeSuccess(t *testing.T) {
 	syncCalls := stubUpgradeSequence(t,
-		app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded},
+		upgradereport.Report{Status: upgradereport.StatusSucceeded},
 		nil,
 		&EcosystemActionResponse{Success: false, Action: "sync", Error: "sync exploded"},
 		nil,
@@ -174,7 +174,7 @@ func TestRunUpgradeSequence_SyncFailureKeepsUpgradeSuccess(t *testing.T) {
 func TestRunUpgradeSequence_NoReportAtAllIsInternalServerError(t *testing.T) {
 	// Empty report status + error means the service produced no report at all
 	// (spec §2.4): that is the only 500 case.
-	stubUpgradeSequence(t, app.UpgradeRunReport{}, errors.New("infrastructure failure"), nil, nil)
+	stubUpgradeSequence(t, upgradereport.Report{}, errors.New("infrastructure failure"), nil, nil)
 
 	svc := NewService(t.TempDir())
 	resp, err := svc.RunUpgradeSequence()
@@ -188,7 +188,7 @@ func TestRunUpgradeSequence_NoReportAtAllIsInternalServerError(t *testing.T) {
 
 func TestEcosystemUpgradeHTTPMethods(t *testing.T) {
 	stubUpgradeSequence(t,
-		app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded},
+		upgradereport.Report{Status: upgradereport.StatusSucceeded},
 		nil,
 		&EcosystemActionResponse{Success: true, Action: "sync"},
 		nil,
@@ -319,11 +319,11 @@ func TestRunUpgradeSequence_PropagatesChannel(t *testing.T) {
 		upgradeSequenceSyncFn = origSync
 	})
 
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, ch ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, ch ...string) (upgradereport.Report, error) {
 		if len(ch) > 0 {
 			capturedChannel = ch[0]
 		}
-		return app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil
+		return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
 	}
 	upgradeSequenceSyncFn = func(*Service) (*EcosystemActionResponse, error) {
 		return &EcosystemActionResponse{Success: true}, nil

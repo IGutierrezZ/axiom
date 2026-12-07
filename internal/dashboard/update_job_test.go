@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // updateTestService devuelve un servicio cuya comprobación de versión es falsa.
@@ -50,7 +50,7 @@ func TestUpdateJob_IdleBeforeAnyUpdate(t *testing.T) {
 
 func TestUpdateJob_SucceedsAndReportsSync(t *testing.T) {
 	syncCalls := stubUpgradeSequence(t,
-		app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom"},
+		upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"},
 		nil,
 		&EcosystemActionResponse{Success: true, Action: "sync", Output: []string{"synced"}},
 		nil,
@@ -74,7 +74,7 @@ func TestUpdateJob_SucceedsAndReportsSync(t *testing.T) {
 
 func TestUpdateJob_SelfUpgradeSkipsSyncInTheOldProcess(t *testing.T) {
 	syncCalls := stubUpgradeSequence(t,
-		app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom", RestartRequired: true},
+		upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom", RestartRequired: true},
 		nil, nil, nil,
 	)
 	svc := updateTestService(t, availableVersion)
@@ -92,14 +92,14 @@ func TestUpdateJob_SelfUpgradeSkipsSyncInTheOldProcess(t *testing.T) {
 func TestUpdateJob_UpgradeFailureKeepsServingAndShowsManualHint(t *testing.T) {
 	cases := []struct {
 		name     string
-		report   app.UpgradeRunReport
+		report   upgradereport.Report
 		err      error
 		wantHint string
 	}{
-		{"error sin pista de la herramienta", app.UpgradeRunReport{Status: app.UpgradeStatusFailed}, errors.New("boom"), manualUpdateHint},
-		{"pista propia de la herramienta", app.UpgradeRunReport{Status: app.UpgradeStatusFailed, ManualHint: "ejecuta esto a mano"}, errors.New("boom"), "ejecuta esto a mano"},
-		{"relevo manual (no se reemplazó)", app.UpgradeRunReport{Status: app.UpgradeStatusSkipped, ManualHint: "go install otra-cosa@latest"}, nil, "go install otra-cosa@latest"},
-		{"relevo manual sin pista", app.UpgradeRunReport{Status: app.UpgradeStatusSkipped}, nil, manualUpdateHint},
+		{"error sin pista de la herramienta", upgradereport.Report{Status: upgradereport.StatusFailed}, errors.New("boom"), manualUpdateHint},
+		{"pista propia de la herramienta", upgradereport.Report{Status: upgradereport.StatusFailed, ManualHint: "ejecuta esto a mano"}, errors.New("boom"), "ejecuta esto a mano"},
+		{"relevo manual (no se reemplazó)", upgradereport.Report{Status: upgradereport.StatusSkipped, ManualHint: "go install otra-cosa@latest"}, nil, "go install otra-cosa@latest"},
+		{"relevo manual sin pista", upgradereport.Report{Status: upgradereport.StatusSkipped}, nil, manualUpdateHint},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -134,9 +134,9 @@ func TestUpdateJob_NothingToUpdate(t *testing.T) {
 			var upgrades int32
 			orig := upgradeSequenceReportFn
 			t.Cleanup(func() { upgradeSequenceReportFn = orig })
-			upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (app.UpgradeRunReport, error) {
+			upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
 				atomic.AddInt32(&upgrades, 1)
-				return app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil
+				return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
 			}
 			svc := updateTestService(t, tc.info)
 
@@ -158,7 +158,7 @@ func TestUpdateJob_NothingToUpdate(t *testing.T) {
 func TestUpdateJob_PanicBecomesFailed(t *testing.T) {
 	orig := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = orig })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
 		panic("kaboom")
 	}
 	svc := updateTestService(t, availableVersion)
@@ -178,11 +178,11 @@ func TestUpdateJob_SingleJobAndPostReturnsImmediately(t *testing.T) {
 	var upgrades int32
 	orig := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = orig })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
 		atomic.AddInt32(&upgrades, 1)
 		entered <- struct{}{}
 		<-release
-		return app.UpgradeRunReport{Status: app.UpgradeStatusFailed, ManualHint: "x"}, errors.New("fin")
+		return upgradereport.Report{Status: upgradereport.StatusFailed, ManualHint: "x"}, errors.New("fin")
 	}
 
 	svc := updateTestService(t, availableVersion)

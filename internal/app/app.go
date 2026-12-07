@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
 	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/skillregistry"
@@ -455,50 +454,6 @@ func syncArgsForDiscoveredAgents(homeDir string) []string {
 		return []string{"--include-permissions"}
 	}
 	return nil
-}
-
-// ListBackups returns all backup manifests from the backup directory.
-func ListBackups() []backup.Manifest {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return nil
-	}
-
-	roots := backup.BackupRoots(homeDir)
-
-	manifests := make([]backup.Manifest, 0)
-
-	for _, backupRoot := range roots {
-		entries, err := os.ReadDir(backupRoot)
-		if err != nil {
-			continue
-		}
-
-		for _, entry := range entries {
-			if !entry.IsDir() {
-				continue
-			}
-
-			manifestPath := filepath.Join(backupRoot, entry.Name(), backup.ManifestFilename)
-			manifest, err := backup.ReadManifest(manifestPath)
-			if err != nil {
-				continue
-			}
-			manifest.Origin = backup.BackupOriginForRoot(homeDir, backupRoot)
-			manifests = append(manifests, manifest)
-		}
-	}
-
-	// Sort by creation time (newest first) — the IDs are timestamps.
-	for i := 0; i < len(manifests); i++ {
-		for j := i + 1; j < len(manifests); j++ {
-			if manifests[j].CreatedAt.After(manifests[i].CreatedAt) {
-				manifests[i], manifests[j] = manifests[j], manifests[i]
-			}
-		}
-	}
-
-	return manifests
 }
 
 // skipsSelfUpdate dice si la invocación no pasa por la autoactualización: el camino

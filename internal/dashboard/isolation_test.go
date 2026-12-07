@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // Helpers that let a test run a side-effecting dashboard flow (sync, upgrade,
@@ -79,9 +79,9 @@ func stubAppRun(t *testing.T) *syncRecorder {
 		rec.dirs = append(rec.dirs, startDir)
 		return nil
 	}
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, channel ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, channel ...string) (upgradereport.Report, error) {
 		rec.channels = append(rec.channels, strings.Join(channel, ","))
-		return app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom"}, nil
+		return upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"}, nil
 	}
 	return rec
 }

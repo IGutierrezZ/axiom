@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // relaunchSeams sustituye todas las costuras del relanzamiento: ninguna prueba
@@ -68,8 +68,8 @@ func stubRelaunch(t *testing.T) *relaunchSeams {
 	return seams
 }
 
-func selfUpgradeReport() app.UpgradeRunReport {
-	return app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom", RestartRequired: true}
+func selfUpgradeReport() upgradereport.Report {
+	return upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom", RestartRequired: true}
 }
 
 func TestResolveRelaunchExecutable(t *testing.T) {

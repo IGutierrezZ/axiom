@@ -2,14 +2,17 @@ package dashboard
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v3/internal/app"
 	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/state"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // cliCommands son las mismas órdenes que inyecta cmd/axiom (dashboardCommands), para que las
@@ -35,6 +38,10 @@ func cliCommands() Commands {
 			}
 			return result.ChangedFiles, nil
 		},
+		RunArgsFrom:           app.RunArgsFrom,
+		RunUpgradeReport:      app.RunUpgradeReportWithChannel,
+		RegenerateSkillsIndex: app.RegenerateSkillsIndex,
+		RunSkillIndex:         app.RunSkillIndex,
 	}
 }
 
@@ -66,5 +73,18 @@ func TestCommandsMissingFailClosed(t *testing.T) {
 	var stderr bytes.Buffer
 	if code := runSkillCheck(nil, &bytes.Buffer{}, &stderr); code == 0 || stderr.Len() == 0 {
 		t.Errorf("skill check sin inyectar = %d, %q", code, stderr.String())
+	}
+	if err := runAppArgs([]string{"sync"}, &bytes.Buffer{}, t.TempDir()); !errors.Is(err, errCommandMissing) {
+		t.Errorf("línea de axiom sin inyectar = %v", err)
+	}
+	if report, err := runUpgradeReport(context.Background(), &bytes.Buffer{}, ""); !errors.Is(err, errCommandMissing) || report.Status != upgradereport.StatusFailed {
+		t.Errorf("upgrade sin inyectar = %+v, %v", report, err)
+	}
+	if err := regenerateSkillsIndex(t.TempDir(), t.TempDir()); !errors.Is(err, errCommandMissing) {
+		t.Errorf("índice de skills sin inyectar = %v", err)
+	}
+	stderr.Reset()
+	if code := runSkillIndex(nil, &bytes.Buffer{}, &stderr); code == 0 || stderr.Len() == 0 {
+		t.Errorf("skill index sin inyectar = %d, %q", code, stderr.String())
 	}
 }

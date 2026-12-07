@@ -33,7 +33,7 @@ entries:
     tokens: [REQ-24.17, REQ-24.62]
     category: legacy-citation
     reason: "requisito retirado sin equivalente vivo"
-  - paths: ["internal/app/upgrade_report.go"]
+  - paths: ["internal/upgradereport/report.go"]
     scope: go-comment
     tokens: [REQ-22.6]
     category: legacy-citation

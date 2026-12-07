@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 	"github.com/IGutierrezZ/axiom/v3/internal/update"
 )
@@ -104,7 +103,7 @@ func newVersionChecker() *versionChecker {
 	return &versionChecker{
 		ttl:       versionCacheTTL,
 		now:       time.Now,
-		current:   func() string { return app.Version },
+		current:   func() string { return AppVersion },
 		check:     checkLatestAxiomVersion,
 		checkMain: checkMainHeadAxiomVersion,
 		installed: func(ctx context.Context) (string, error) { return installedVersionFn(ctx) },

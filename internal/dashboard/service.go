@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests"
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
 	"github.com/IGutierrezZ/axiom/v3/internal/autoskill"
 	"github.com/IGutierrezZ/axiom/v3/internal/backup"
 	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
@@ -35,6 +34,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v3/internal/skillregistry"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
@@ -860,7 +860,7 @@ func (s *Service) skillsInbox() ([]SkillProposalDTO, error) {
 // skills index so a promoted skill is available immediately.
 func newAutoskillManager(rootPath string) *autoskill.Manager {
 	manager := autoskill.NewManager(rootPath, nil, nil)
-	manager.RegenerateIndex = app.RegenerateSkillsIndex
+	manager.RegenerateIndex = regenerateSkillsIndex
 	return manager
 }
 
@@ -1349,7 +1349,7 @@ func (s *Service) doctorClock() time.Time {
 // package-level seam, like upgradeSequenceReportFn, so tests can observe the
 // `sync` invocation (arguments and project root) without a real sync
 // writing agent configuration into the project and the user's home.
-var runAppArgsFn = app.RunArgsFrom
+var runAppArgsFn = runAppArgs
 
 // RunSync ejecuta la sincronización de configuraciones y reglas de agentes del
 // proyecto abierto. Solo admite el ámbito 'workspace': el global se pide en la
@@ -1401,12 +1401,12 @@ func (s *Service) runSyncLocked(scopeOpt ...string) (*EcosystemActionResponse, e
 // los tests fijen la regla de salto sin sustituir binarios ni invocar un sync
 // real.
 var (
-	upgradeSequenceReportFn = func(ctx context.Context, stdout io.Writer, channel ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(ctx context.Context, stdout io.Writer, channel ...string) (upgradereport.Report, error) {
 		ch := ""
 		if len(channel) > 0 {
 			ch = channel[0]
 		}
-		return app.RunUpgradeReportWithChannel(ctx, stdout, ch)
+		return runUpgradeReport(ctx, stdout, ch)
 	}
 	upgradeSequenceSyncFn = func(s *Service) (*EcosystemActionResponse, error) { return s.RunSync("workspace") }
 )
@@ -1447,7 +1447,7 @@ func (s *Service) RunUpgradeSequence(channelOpt ...string) (*EcosystemActionResp
 	}
 
 	upgradePhase := UpgradePhaseReport{
-		Success:         upReport.Status != app.UpgradeStatusFailed,
+		Success:         upReport.Status != upgradereport.StatusFailed,
 		Status:          upReport.Status,
 		RestartRequired: upReport.RestartRequired,
 		ManualHint:      upReport.ManualHint,
@@ -1457,11 +1457,11 @@ func (s *Service) RunUpgradeSequence(channelOpt ...string) (*EcosystemActionResp
 		upgradePhase.Success = false
 		upgradePhase.Error = upErr.Error()
 		if upgradePhase.Status == "" {
-			upgradePhase.Status = app.UpgradeStatusFailed
+			upgradePhase.Status = upgradereport.StatusFailed
 		}
 	}
 
-	skip, reason := app.ResolveSyncSkip(upReport)
+	skip, reason := upgradereport.ResolveSyncSkip(upReport)
 	syncPhase := SyncPhaseReport{Success: false, SkippedReason: reason}
 	if !skip {
 		syncPhase.Executed = true
@@ -1534,7 +1534,7 @@ func outputLines(raw string) []string {
 
 // GetBackups retorna los respaldos existentes registrados en el sistema.
 func (s *Service) GetBackups() ([]BackupItem, error) {
-	manifests := app.ListBackups()
+	manifests := backup.ListManifests()
 	items := make([]BackupItem, 0, len(manifests))
 	for _, m := range manifests {
 		files := make([]string, 0, len(m.Entries))

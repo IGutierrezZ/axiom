@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/IGutierrezZ/axiom/v3/internal/app"
 	"github.com/IGutierrezZ/axiom/v3/internal/cli"
 	"github.com/IGutierrezZ/axiom/v3/internal/dashboard"
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
@@ -9,11 +10,15 @@ import (
 )
 
 // El panel recibe las órdenes al cargar el paquete, antes de main y de las pruebas, en todos los
-// sitios en que cmd/axiom crea un servicio del panel.
-func init() { dashboard.SetCommands(dashboardCommands()) }
+// sitios en que cmd/axiom crea un servicio del panel; también la versión, que Version ya tiene
+// resuelta antes de init.
+func init() {
+	dashboard.AppVersion = Version
+	dashboard.SetCommands(dashboardCommands())
+}
 
 // dashboardCommands son las órdenes de la CLI que el panel ejecuta en proceso. El panel no importa
-// internal/cli: las recibe de aquí con dashboard.SetCommands.
+// internal/cli ni internal/app: las recibe de aquí con dashboard.SetCommands.
 func dashboardCommands() dashboard.Commands {
 	return dashboard.Commands{
 		BuildDoctorChecks: cli.BuildDoctorChecks,
@@ -35,5 +40,9 @@ func dashboardCommands() dashboard.Commands {
 			}
 			return result.ChangedFiles, nil
 		},
+		RunArgsFrom:           app.RunArgsFrom,
+		RunUpgradeReport:      app.RunUpgradeReportWithChannel,
+		RegenerateSkillsIndex: app.RegenerateSkillsIndex,
+		RunSkillIndex:         app.RunSkillIndex,
 	}
 }
