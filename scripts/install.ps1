@@ -270,6 +270,39 @@ function Test-ChecksumsSignature {
     Stop-WithError "The minisign signature of checksums.txt does not verify with the pinned release keys. Nothing was installed."
 }
 
+# Reports whether a failed move is a sharing, lock or access violation: the
+# refusal Windows gives for a moment while another program (an antivirus or EDR
+# scan, the search indexer) holds the file.
+function Test-BusyFileError {
+    param([System.Exception]$Exception)
+    for ($e = $Exception; $null -ne $e; $e = $e.InnerException) {
+        if ($e -is [System.UnauthorizedAccessException]) { return $true }
+        $code = $e.HResult -band 0xFFFF
+        if ($e -is [System.IO.IOException] -and ($code -eq 32 -or $code -eq 33)) { return $true }
+    }
+    return $false
+}
+
+# Moves $Path to $Destination and retries a busy refusal with the bounded
+# backoff of `axiom upgrade` (about 2.6 s). Any other error is thrown at once;
+# a file still held after the last attempt names $Busy and what to do.
+function Move-BusyItem {
+    param([string]$Path, [string]$Destination, [string]$Busy, [switch]$Force)
+    $delays = @(100, 250, 500, 750, 1000)
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            Move-Item -LiteralPath $Path -Destination $Destination -Force:$Force -ErrorAction Stop
+            return
+        } catch {
+            if (-not (Test-BusyFileError $_.Exception)) { throw }
+            if ($attempt -ge $delays.Count) {
+                throw ("{0} is still in use by another program (for example an antivirus scan or a running axiom): close it and run the installer again. {1}" -f $Busy, $_.Exception.Message)
+            }
+            Start-Sleep -Milliseconds $delays[$attempt]
+        }
+    }
+}
+
 # Puts $Source at $Destination. A running axiom.exe cannot be overwritten on
 # Windows, only renamed, so the current one is moved aside to a unique .old
 # name first and moved back if the new one cannot take its place.
@@ -279,12 +312,16 @@ function Install-BinaryFile {
     $aside = $null
     if (Test-Path -LiteralPath $Destination) {
         $aside = "{0}.{1}.old" -f $Destination, (Get-Date -Format "yyyyMMddTHHmmssfff")
-        Move-Item -LiteralPath $Destination -Destination $aside
+        try {
+            Move-BusyItem -Path $Destination -Destination $aside -Busy $Destination
+        } catch {
+            Stop-WithError ("Could not move {0} aside: {1}" -f $Destination, $_.Exception.Message)
+        }
     }
     try {
-        Move-Item -LiteralPath $Source -Destination $Destination
+        Move-BusyItem -Path $Source -Destination $Destination -Busy $Destination
     } catch {
-        if ($aside) { Move-Item -LiteralPath $aside -Destination $Destination -Force }
+        if ($aside) { Move-BusyItem -Path $aside -Destination $Destination -Busy $Destination -Force }
         Stop-WithError ("Could not install {0}: {1}" -f $Destination, $_.Exception.Message)
     }
     if ($aside) { Remove-Item -LiteralPath $aside -Force -ErrorAction SilentlyContinue }

@@ -22,6 +22,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/binarchive"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
@@ -37,6 +38,18 @@ var lookPathFn = exec.LookPath
 // a rename that reports success without taking effect, which is what the TUI
 // reported as an applied upgrade over an unchanged binary (#2319).
 var renameFn = os.Rename
+
+// busyRetry repite un renombrado que Windows rechaza un instante porque otro
+// proceso (un antivirus o EDR que inspecciona el binario recién extraído, el
+// indexador) retiene el fichero. Fuera de Windows no repite nada. Variable de
+// paquete para que las pruebas inyecten la espera y la clasificación.
+var busyRetry = fileprim.DefaultBusyPolicy
+
+// renameBusy renombra from a to con renameFn y la política busyRetry; busy es la
+// ruta que nombra el error cuando sigue retenida tras el último intento.
+func renameBusy(from, to, busy string) error {
+	return busyRetry.Do(busy, func() error { return renameFn(from, to) })
+}
 
 // URL builders are package variables so tests can route release traffic to an
 // isolated server without weakening the production URL contract.
@@ -437,7 +450,7 @@ func atomicReplace(src, dst string) error {
 		return fmt.Errorf("read staged binary %s: %w", src, err)
 	}
 
-	if err := renameFn(src, dst); err != nil {
+	if err := renameBusy(src, dst, dst); err != nil {
 		return fmt.Errorf("rename %s -> %s: %w", src, dst, err)
 	}
 
