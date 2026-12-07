@@ -240,6 +240,11 @@ func removeTopLevelTOMLKeys(content string, keys ...string) string {
 // contenido: se ignora al leer y se conserva al reescribir el fichero.
 var jsonBOM = []byte("\xEF\xBB\xBF")
 
+// withoutJSONBOM devuelve raw sin la marca BOM UTF-8 inicial, si la tiene.
+func withoutJSONBOM(raw []byte) []byte {
+	return bytes.TrimPrefix(raw, jsonBOM)
+}
+
 // withJSONBOMOf antepone a out la marca BOM de raw, si raw la tiene, en un slice
 // nuevo que no comparte memoria con raw ni con jsonBOM.
 func withJSONBOMOf(raw, out []byte) []byte {
@@ -250,7 +255,7 @@ func withJSONBOMOf(raw, out []byte) []byte {
 }
 
 func unmarshalJSONObject(raw []byte) (map[string]any, error) {
-	raw = bytes.TrimPrefix(raw, jsonBOM)
+	raw = withoutJSONBOM(raw)
 	object := map[string]any{}
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return object, nil

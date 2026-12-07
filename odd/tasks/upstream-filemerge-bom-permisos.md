@@ -70,6 +70,8 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 - 2026-12-07: T2 hecha. `go test ./internal/agents/opencode -run CodeGraphWiring` → ok; `go test ./internal/components/communitytool -run ReconcileOpenCodeCodeGraph` → ok. Commit `8a914a83f`.
 - 2026-12-07: T3 hecha. RED observado restaurando temporalmente `json_merge.go` de `HEAD`: fallan `TestPermissionMergeInsertsAddedRulesAfterUserCatchAllAllow`, `TestPermissionMergeKeepsAddedCatchAllAheadOfAddedRules`, el caso `make deploy` de `TestRemoteCommandApprovalDefaults` y `TestInjectOpenCodeCredentialDeniesFollowUserCatchAllAllow`. GREEN: `go test ./internal/components/filemerge ./internal/components/permissions -count=1` → ok; `go test ./internal/components/sdd -run 'Permission|OpenCodeOverlay|Merge'` → ok.
 
+- 2026-12-07: T4. `axiom archive integrate --odd upstream-filemerge-bom-permisos` → sin impacto en la spec, nada que integrar. El primer `pre-pr-check` falló en `TestProductionSizesDoNotGrow`: `json_merge.go` crecía de 972 a 1052 líneas y `uninstall/service.go` y `uninstall/workspace.go` una línea cada uno. Arreglo: la edición de texto JSONC (`topLevelJSONCKeyCount` … `strconvQuote`, sin cambios) pasa tal cual a `internal/components/filemerge/jsonc_text.go` (516 líneas; `json_merge.go` queda en 547); `withoutJSONBOM` en `cleaners.go` evita la importación nueva en `service.go`; línea base rebajada con `AXIOM_SIZE_BASELINE=update` (sale `json_merge.go`, `engram/inject.go` baja a 1190).
+
 ## Siguiente paso
 
-T4: `pre-pr-check`, `axiom archive integrate --odd`, PR.
+T4: repetir `pr`, checks obligatorios, merge y `done`.

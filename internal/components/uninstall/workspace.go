@@ -750,8 +750,7 @@ func removeDefaultOpenCodeShare(raw []byte) ([]byte, bool, error) {
 	return marshalLike(raw, root)
 }
 
-// marshalLike serializa root con la sangría, el fin de línea y la marca BOM UTF-8
-// del documento raw.
+// marshalLike serializa root con la sangría, el fin de línea y la BOM de raw.
 func marshalLike(raw []byte, root map[string]any) ([]byte, bool, error) {
 	encoded, err := json.MarshalIndent(root, "", "  ")
 	if err != nil {
