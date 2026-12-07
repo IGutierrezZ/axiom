@@ -16,6 +16,7 @@ func RenderCLI(results []UpdateResult) string {
 	updatesAvailable := 0
 	checksFailed := 0
 	registeredPending := 0
+	unknownVersions := 0
 
 	for _, r := range results {
 		status := statusIcon(r.Status)
@@ -47,6 +48,11 @@ func RenderCLI(results []UpdateResult) string {
 			if r.UpdateHint != "" {
 				fmt.Fprintf(&b, "  %s", r.UpdateHint)
 			}
+		} else if r.Status == VersionUnknown {
+			unknownVersions++
+			if hint := BetaReleaseUnknownHint(r); hint != "" {
+				fmt.Fprintf(&b, "  %s", hint)
+			}
 		}
 
 		b.WriteString("\n")
@@ -62,8 +68,12 @@ func RenderCLI(results []UpdateResult) string {
 		fmt.Fprintf(&b, "Update check incomplete: %d tool(s) failed to check.\n", checksFailed)
 	} else if registeredPending > 0 {
 		fmt.Fprintf(&b, "%d OpenCode plugin(s) registered, pending materialization.\n", registeredPending)
-	} else {
+	} else if unknownVersions == 0 {
 		b.WriteString("All tools are up to date!\n")
+	}
+	// Una versión desconocida no está al día: se dice aparte para no darla por buena.
+	if unknownVersions > 0 {
+		fmt.Fprintf(&b, "No se pudo determinar el estado de actualización de %d herramienta(s).\n", unknownVersions)
 	}
 
 	return b.String()

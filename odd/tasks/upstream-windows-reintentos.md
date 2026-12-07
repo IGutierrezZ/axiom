@@ -42,8 +42,8 @@ Desactivado: `openspec/config.yaml:16` declara `strict_tdd: false` y no hay elec
 ## Tareas
 
 - [x] T1 · Helper `fileprim.BusyPolicy` (`internal/fileprim/busy*.go`) y su uso en `swapSelfBinary`/`atomicReplace` (`renameBusy`), `filemerge.replaceDurably` (`busyRetry`), el hub (`hubBusyRetry`, 49 esperas de 10 ms; borrados `internal/hub/transient_*.go`) e `Install-BinaryFile` (`Test-BusyFileError`, `Move-BusyItem`; el apartado del binario en uso también pasa a `Stop-WithError`). Comprobaciones: `gofmt -l` vacío; `go vet` y `GOOS=linux go vet` de `fileprim`, `filemerge`, `update`, `update/upgrade` y `hub` limpios; `go test` de `internal/fileprim -run Busy` (incluida una violación de compartición real con `CreateFile` sin `FILE_SHARE_DELETE`), `internal/components/filemerge`, `internal/hub`, `internal/update/upgrade -run 'SwapSelfBinary|AtomicReplace|Durab'`, `internal/update -run 'InstallPs1|WindowsInstallScript|InstallScripts'` (PowerShell real con `Move-Item` falso) e `internal/workspace -run PowerShell`, en verde. Commit `301934333`.
-- [x] T2 · `internal/httpdownload` (`NewClient`: 60 s de inactividad del cuerpo, 30 s de cabeceras, 30 min por petición; `Retry.Do`: 3 intentos con jitter; `StatusError`, cuyo texto sigue siendo «HTTP <código>») en `downloadToFile`, `fetchBounded` (checksums y firma) y `engramDownloadToFile`, cada uno con su intento único (`…Once`) y su variable de reintento para las pruebas. Comprobaciones: `gofmt -l` vacío; `go vet` y `GOOS=linux go vet` de `httpdownload`, `update/upgrade` y `components/engram` limpios; `go test` de `internal/httpdownload` (reintento, clasificación, cuerpo parado y cuerpo lento que avanza con servidores reales), `internal/update/upgrade -run 'Download|Fetch|Checksum|Durab|Auth|Signature'` y `internal/components/engram -run 'Download|Engram'`, en verde.
-- [ ] T3 · Canal beta con binario de release: etiqueta a commit, ancestría con `compare`, aviso de recuperación, informe sin «al día» falso, `docs/versionado.md` y `## Spec viva` integrada.
+- [x] T2 · `internal/httpdownload` (`NewClient`: 60 s de inactividad del cuerpo, 30 s de cabeceras, 30 min por petición; `Retry.Do`: 3 intentos con jitter; `StatusError`, cuyo texto sigue siendo «HTTP <código>») en `downloadToFile`, `fetchBounded` (checksums y firma) y `engramDownloadToFile`, cada uno con su intento único (`…Once`) y su variable de reintento para las pruebas. Comprobaciones: `gofmt -l` vacío; `go vet` y `GOOS=linux go vet` de `httpdownload`, `update/upgrade` y `components/engram` limpios; `go test` de `internal/httpdownload` (reintento, clasificación, cuerpo parado y cuerpo lento que avanza con servidores reales), `internal/update/upgrade -run 'Download|Fetch|Checksum|Durab|Auth|Signature'` y `internal/components/engram -run 'Download|Engram'`, en verde. Commit `853eeb0d4`.
+- [x] T3 · Canal beta con binario de release: `fetchCommit` (sustituye a `fetchMainCommit`) resuelve `tags/vX.Y.Z`; `compareCommits` y `betaReleaseBlockReason` exigen `ahead` con `behind_by: 0`; `betaReleaseUnresolvedHint` da la orden de `GoImportPath` con la pista de `GOPROXY=direct`; `BetaReleaseUnknownHint` lleva el aviso a `RenderCLI` y al informe de `axiom upgrade`; `RenderCLI` ya no dice «All tools are up to date!» con versiones desconocidas; `docs/versionado.md` y `## Spec viva` integrada. Comprobaciones: `gofmt -l` vacío; `go vet` y `GOOS=linux go vet` de `update` y `update/upgrade` limpios; `go test` de `internal/update -run 'BetaRelease|PlainReleaseTag|RenderCLI|CheckSingleTool|UsesBeta|Render|Source|Check'`, `internal/update/upgrade -run TestExecute_` e `internal/app -run Update`, en verde.
 
 Ruta: las tres en línea (unidades acotadas, ya entendidas; sin motivo de paralelismo ni de contexto para delegar un escritor).
 
@@ -59,7 +59,7 @@ Ruta: las tres en línea (unidades acotadas, ya entendidas; sin motivo de parale
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Reintento acotado ante ficheros retenidos en Windows (prov:UPD:1)
+### Requirement: Reintento acotado ante ficheros retenidos en Windows (RF-UPD-16)
 
 En Windows, el renombrado que publica una escritura atómica de configuración y los tres renombrados con los que `axiom upgrade` y el instalador sustituyen `axiom.exe` (apartar el binario en uso, poner el nuevo y restaurar el anterior) DEBEN reintentarse con una espera creciente y acotada, de unos 2,6 segundos en total, cuando fallen por una violación de compartición o de bloqueo o por un acceso denegado, el caso de un antivirus o un indexador que retiene un instante el fichero. Cualquier otro error DEBE devolverse al primer intento. Si el fichero sigue retenido tras el último intento, el error DEBE conservar la causa original y nombrar la ruta con la indicación de cerrar el programa que la retiene y volver a intentarlo. Fuera de Windows la operación DEBE ejecutarse una sola vez.
 
@@ -75,7 +75,7 @@ En Windows, el renombrado que publica una escritura atómica de configuración y
 - **ENTONCES** la escritura falla tras unos 2,6 segundos de reintentos
 - **Y** el error nombra la ruta y pide cerrar el programa que la retiene
 
-### Requirement: Descargas tolerantes a redes lentas o inestables (prov:UPD:2)
+### Requirement: Descargas tolerantes a redes lentas o inestables (RF-UPD-17)
 
 Las descargas de `axiom upgrade` (el archivo de la release, `checksums.txt` y su firma) y la del binario fijado de Engram NO DEBEN cortarse por un tiempo total mientras el cuerpo siga recibiendo datos: DEBEN cortarse cuando el cuerpo pase 60 segundos sin recibir ningún byte, con un tope de 30 minutos por petición. Un fallo pasajero (conexión reiniciada, abortada o rechazada, tiempo agotado, cuerpo truncado, DNS temporal, HTTP 5xx o 429) DEBE reintentarse hasta completar 3 intentos, con una espera exponencial y aleatoria entre ellos. Una cancelación, cualquier otro estado HTTP y el exceso de tamaño DEBEN ser finales. La huella SHA-256 y la firma minisign DEBEN seguir comprobándose después de la descarga y su fallo NO DEBE reintentarse. La comprobación de versión conserva su tiempo máximo de 5 segundos.
 
@@ -89,7 +89,7 @@ Las descargas de `axiom upgrade` (el archivo de la release, `checksums.txt` y su
 - **CUANDO** pasa el tiempo máximo de inactividad
 - **ENTONCES** el intento se cancela y se reintenta, sin esperar al tope total
 
-### Requirement: Canal beta desde un binario de release (prov:UPD:3)
+### Requirement: Canal beta desde un binario de release (RF-UPD-18)
 
 Con el canal beta y un binario de release instalado (versión `X.Y.Z` sin sufijo), la comprobación DEBE resolver la etiqueta `vX.Y.Z` a su commit y compararlo con la cabeza de `main`. Si es el mismo commit, la herramienta DEBE figurar al día. Si no, solo DEBE ofrecer `main@<sha>` cuando la comparación de commits de GitHub confirme que `main` avanza la release (va por delante y no por detrás); si `main` va por detrás, ha divergido o la comparación no se puede verificar, el estado DEBE ser «versión desconocida» con un motivo que pida conservar el binario instalado. Si la etiqueta no se puede resolver, el estado DEBE ser «versión desconocida» con la orden manual de instalación desde `main` de la ruta del módulo declarada. El informe de comprobación NO DEBE decir que todo está al día cuando haya herramientas con versión desconocida.
 
@@ -103,4 +103,24 @@ Con el canal beta y un binario de release instalado (versión `X.Y.Z` sin sufijo
 - **DADO** un binario `4.0.0` con `AXIOM_CHANNEL=beta` y una cabeza de `main` anterior a la etiqueta `v4.0.0`
 - **CUANDO** se comprueban las actualizaciones
 - **ENTONCES** el estado es «versión desconocida» y el aviso pide conservar el binario instalado
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:UPD:1
+    definitive: RF-UPD-16
+    capability: axiom-updater-resilience
+    requirement: Reintento acotado ante ficheros retenidos en Windows (RF-UPD-16)
+  - provisional: prov:UPD:2
+    definitive: RF-UPD-17
+    capability: axiom-updater-resilience
+    requirement: Descargas tolerantes a redes lentas o inestables (RF-UPD-17)
+  - provisional: prov:UPD:3
+    definitive: RF-UPD-18
+    capability: axiom-updater-resilience
+    requirement: Canal beta desde un binario de release (RF-UPD-18)
 ```

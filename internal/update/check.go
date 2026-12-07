@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -141,7 +142,7 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	go func() {
 		defer wg.Done()
 		if betaMainHead {
-			mainCommit, fetchErr = fetchMainCommit(ctx, tool.Owner, tool.Repo)
+			mainCommit, fetchErr = fetchCommit(ctx, tool.Owner, tool.Repo, "main")
 			return
 		}
 		if target != "" {
@@ -164,7 +165,7 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	}
 
 	if betaMainHead {
-		return applyBetaMainHeadStatus(result, localVersion, mainCommit)
+		return applyBetaMainHeadStatus(ctx, result, localVersion, mainCommit)
 	}
 
 	result.LatestVersion = normalizeVersion(release.TagName)
@@ -286,7 +287,7 @@ func isStableChannel(channel string) bool {
 	return strings.EqualFold(strings.TrimSpace(channel), ChannelStable)
 }
 
-func applyBetaMainHeadStatus(result UpdateResult, localVersion string, commit githubCommit) UpdateResult {
+func applyBetaMainHeadStatus(ctx context.Context, result UpdateResult, localVersion string, commit githubCommit) UpdateResult {
 	remoteSHA := strings.TrimSpace(commit.SHA)
 	shortRemote := shortCommit(remoteSHA)
 	if shortRemote == "" {
@@ -313,6 +314,19 @@ func applyBetaMainHeadStatus(result UpdateResult, localVersion string, commit gi
 	}
 
 	localSHA := localBuildCommit(localVersion)
+	releaseTag := plainReleaseTag(localVersion)
+	if releaseTag != "" {
+		// Un binario de release (`4.0.0`) no lleva su commit en la versión: se
+		// resuelve su etiqueta al commit, también si es anotada, para compararlo
+		// con main. Sin ese commit no se ofrece nada y queda la orden manual.
+		tagCommit, err := fetchCommit(ctx, result.Tool.Owner, result.Tool.Repo, "tags/"+releaseTag)
+		if err != nil || !isFullCommitSHA(tagCommit.SHA) {
+			result.Status = VersionUnknown
+			result.UpdateHint = betaReleaseUnresolvedHint(result.Tool, releaseTag, result.UpdateHint)
+			return result
+		}
+		localSHA = strings.ToLower(strings.TrimSpace(tagCommit.SHA))
+	}
 	if localSHA == "" {
 		result.Status = VersionUnknown
 		return result
@@ -323,11 +337,19 @@ func applyBetaMainHeadStatus(result UpdateResult, localVersion string, commit gi
 		return result
 	}
 
-	// Ordering guard: a prefix mismatch alone does not mean the local build is
-	// behind main. When the local pseudo-version timestamp is newer than the
-	// fetched commit's date, offering an "update" advertises a downgrade
-	// (issue #2319 offer half). Unknown dates fail open and keep the offer.
-	if localTime, ok := pseudoVersionTime(localVersion); ok {
+	if releaseTag != "" {
+		// Una release puede estar en un commit que main no contiene: solo se
+		// ofrece main cuando la comparación de commits prueba que la avanza.
+		if reason := betaReleaseBlockReason(ctx, result.Tool, releaseTag, localSHA, remoteSHA); reason != "" {
+			result.Status = VersionUnknown
+			result.UpdateHint = reason
+			return result
+		}
+	} else if localTime, ok := pseudoVersionTime(localVersion); ok {
+		// Ordering guard: a prefix mismatch alone does not mean the local build is
+		// behind main. When the local pseudo-version timestamp is newer than the
+		// fetched commit's date, offering an "update" advertises a downgrade
+		// (issue #2319 offer half). Unknown dates fail open and keep the offer.
 		remoteTime := commit.Commit.Committer.Date
 		if !remoteTime.IsZero() && localTime.After(remoteTime) {
 			result.Status = UpToDate
@@ -338,6 +360,81 @@ func applyBetaMainHeadStatus(result UpdateResult, localVersion string, commit gi
 	result.Status = UpdateAvailable
 	result.ReleaseURL = fmt.Sprintf("https://github.com/%s/%s/compare/%s...%s", result.Tool.Owner, result.Tool.Repo, shortCommit(localSHA), shortRemote)
 	return result
+}
+
+// plainReleasePattern reconoce la versión de un binario de release: X.Y.Z sin
+// sufijo de prerrelease ni metadatos, con o sin `v`.
+var plainReleasePattern = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+
+// plainReleaseTag devuelve la etiqueta `vX.Y.Z` de un binario de release, o ""
+// para cualquier otra versión (pseudo-versión, prerrelease, `dev`).
+func plainReleaseTag(version string) string {
+	version = strings.TrimSpace(version)
+	if !plainReleasePattern.MatchString(version) {
+		return ""
+	}
+	return "v" + strings.TrimPrefix(version, "v")
+}
+
+// isFullCommitSHA dice si sha es un commit completo de 40 caracteres
+// hexadecimales, lo único que se acepta como commit de una etiqueta y lo único
+// que se pone en la URL de la comparación.
+func isFullCommitSHA(sha string) bool {
+	sha = strings.TrimSpace(sha)
+	if len(sha) != 40 {
+		return false
+	}
+	for _, r := range sha {
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+// betaReleaseUnresolvedHint es el aviso de recuperación cuando la etiqueta del
+// binario de release no se pudo resolver: la orden manual del canal beta, que
+// sale de la ruta de módulo declarada (`…/v4/cmd/axiom@main`).
+func betaReleaseUnresolvedHint(tool ToolInfo, tag, installCommand string) string {
+	hint := fmt.Sprintf("no se pudo resolver la etiqueta %s a su commit para compararla con main; para pasar a main a mano: %s", tag, installCommand)
+	if tool.GoInstallResolvable() {
+		hint += " (si Go devuelve un commit antiguo de main, antepón GOPROXY=direct)"
+	}
+	return hint
+}
+
+// betaReleaseBlockReason exige que la comparación de commits de GitHub pruebe
+// que main avanza la release instalada (va por delante y no por detrás). Si no
+// lo prueba, devuelve el motivo para conservar el binario instalado.
+func betaReleaseBlockReason(ctx context.Context, tool ToolInfo, tag, releaseSHA, mainSHA string) string {
+	if isFullCommitSHA(mainSHA) {
+		comparison, err := compareCommits(ctx, tool.Owner, tool.Repo, releaseSHA, strings.ToLower(strings.TrimSpace(mainSHA)))
+		if err == nil {
+			switch comparison.Status {
+			case "ahead":
+				if comparison.AheadBy > 0 && comparison.BehindBy != nil && *comparison.BehindBy == 0 {
+					return ""
+				}
+			case "behind":
+				return fmt.Sprintf("main va por detrás de la release instalada %s: conserva el binario instalado", tag)
+			case "diverged":
+				return fmt.Sprintf("main ha divergido de la release instalada %s: conserva el binario instalado", tag)
+			}
+		}
+	}
+	return fmt.Sprintf("no se pudo comprobar que main avanza la release instalada %s: conserva el binario instalado", tag)
+}
+
+// BetaReleaseUnknownHint devuelve el aviso que la comprobación beta dejó para un
+// binario de release cuya relación con main no pudo establecer (la orden manual
+// o el motivo para conservarlo). Las demás versiones desconocidas devuelven ""
+// y conservan su indicación de siempre.
+func BetaReleaseUnknownHint(r UpdateResult) string {
+	if r.Status != VersionUnknown || !IsSelfTool(r.Tool) ||
+		!strings.HasPrefix(r.LatestVersion, "main@") || plainReleaseTag(r.InstalledVersion) == "" {
+		return ""
+	}
+	return r.UpdateHint
 }
 
 // pseudoVersionTime extracts the UTC timestamp a Go pseudo-version embeds
