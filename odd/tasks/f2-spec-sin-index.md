@@ -35,7 +35,7 @@ No aplica: cambio solo de documentación y spec viva. Comprobaciones: `axiom arc
 ## Tareas
 
 - [x] T1 · Propósito de `living-documentation` sin el catálogo maestro y anotaciones en `docs/plan/backlog-2026-11/`. Ruta: inline.
-- [ ] T2 · Delta de RF-RID-06 y RF-UPS-04 integrada en la spec viva. Ruta: inline.
+- [x] T2 · Delta de RF-RID-06 y RF-UPS-04 integrada en la spec viva. Ruta: inline.
 
 ## Criterios de aceptación
 
@@ -45,10 +45,11 @@ No aplica: cambio solo de documentación y spec viva. Comprobaciones: `axiom arc
 ## Progreso y evidencia
 
 - T1: el Propósito de `living-documentation` nombra el catálogo de solo lectura (`axiom archive list` y el panel) en lugar del catálogo maestro; cuatro menciones de `docs/plan/backlog-2026-11/` anotadas con la retirada. `go test ./internal/livingdoc/ ./internal/openspecdoc/ -count=1` ok.
+- T2: `axiom archive integrate --odd f2-spec-sin-index` compone RF-RID-06 y RF-UPS-04; una segunda pasada con `--check` da `already_integrated` en ambas. Se conserva la salida del compositor (quita el separador `---` tras RF-RID-06): restaurarlo a mano rompería la idempotencia. La búsqueda de `INDEX.md` en `openspec/specs`, `docs`, `README.md` y `skills` solo deja `(Previously: …)`, requisitos de no creación, el manual, las anotaciones del plan y el registro histórico de absorción. Pruebas de `livingdoc` y `openspecdoc` ok.
 
 ## Siguiente paso
 
-T2.
+PR y cierre.
 
 ## Spec viva
 

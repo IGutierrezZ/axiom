@@ -58,14 +58,16 @@ El sistema DEBE tratar las entradas V1, V2, V3, V4, V5, V6 y V8 del inventario d
 
 ### Requirement: Rutas protegidas fuera de alcance (RF-UPS-04)
 
-Ninguna tanda de absorción DEBE contener ficheros bajo `internal/hub/`, `openspec/INDEX.md` u `openspec/config.yaml`. Un diff que toque cualquiera de esas rutas DEBE rechazarse y detener el incremento hasta el último estado verde.
+Ninguna tanda de absorción DEBE contener ficheros bajo `internal/hub/` u `openspec/config.yaml`. Un diff que toque cualquiera de esas rutas DEBE rechazarse y detener el incremento hasta el último estado verde.
 (Previously: el segundo párrafo prohibía ficheros bajo `bench/` salvo una tanda de reconciliación del corpus; el módulo `bench/` se retira (C-01-e, P21).)
+(Previously: la lista protegía también `openspec/INDEX.md`; Axiom deja de generar ese índice)
 
 #### Scenario: Diff que toca una ruta protegida rechazado
 - **DADO** una tanda cuyo diff incluye un fichero bajo `internal/hub/`
 - **CUANDO** se evalúa la tanda para su cierre
 - **ENTONCES** se rechaza
 - **Y** se revierte hasta el último estado verde
+
 ### Requirement: Estructura y estados del registro durable de absorción (RF-UPS-05)
 
 El sistema DEBE mantener el registro durable de absorción en `docs/upstream-absorption-ledger.md`, con una fila por cada uno de los 91 commits de upstream sin fusiones entre el ancestro común `266574b0` y el techo congelado `82a6de96` (etiqueta `v3.4.0` de upstream), medidos el 2026-09-19. Cada fila DEBE registrar como mínimo: el sha de upstream, la tanda del fork que lo absorbe, su estado (`absorbido`, `descartado-deliberadamente` o `revertido`), su evidencia de verificación, y un motivo escrito cuando el estado sea `descartado-deliberadamente` o `revertido`.
