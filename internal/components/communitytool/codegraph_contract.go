@@ -95,12 +95,33 @@ func codeGraphToolWiringPaths(homeDir string, adapter agents.Adapter) []string {
 			filepath.Join(homeDir, ".gemini", "antigravity", "mcp_config.json"),
 		}
 	default:
-		paths := []string{adapter.MCPConfigPath(homeDir, "codegraph"), adapter.SettingsPath(homeDir)}
-		if _, ok := adapter.(agents.EffectiveCodeGraphWiringDetector); ok && strings.HasSuffix(adapter.SettingsPath(homeDir), ".json") {
-			paths = append(paths, strings.TrimSuffix(adapter.SettingsPath(homeDir), ".json")+".jsonc")
+		settingsPath := adapter.SettingsPath(homeDir)
+		paths := []string{adapter.MCPConfigPath(homeDir, "codegraph"), settingsPath}
+		// La detección efectiva consulta los dos ficheros de OpenCode (json y
+		// jsonc), así que la copia y la restauración también los cubren.
+		if _, ok := adapter.(agents.EffectiveCodeGraphWiringDetector); ok {
+			if base, isJSONC := strings.CutSuffix(settingsPath, ".jsonc"); isJSONC {
+				paths = append(paths, base+".json")
+			} else if base, isJSON := strings.CutSuffix(settingsPath, ".json"); isJSON {
+				paths = append(paths, base+".jsonc")
+			}
 		}
 		return paths
 	}
+}
+
+// userPinnedCodeGraphDetector es la capacidad opcional de los adaptadores que
+// reconocen un servidor de CodeGraph fijado por el usuario a un proyecto
+// (--path o -p): es configuración del usuario, no cableado gestionado.
+type userPinnedCodeGraphDetector interface {
+	PinnedCodeGraphPath(homeDir string) (path string, pinned bool)
+}
+
+// nativeCodeGraphWiringDiagnoser es la capacidad opcional de los adaptadores
+// cuya entrada nativa de CodeGraph no puede reparar el instalador de CodeGraph:
+// explica qué corregir en lugar de lanzarlo.
+type nativeCodeGraphWiringDiagnoser interface {
+	NativeCodeGraphWiringError(homeDir string) error
 }
 
 func hasCodeGraphToolWiring(homeDir string, adapter agents.Adapter) (string, bool) {
@@ -118,7 +139,16 @@ func hasCodeGraphToolWiring(homeDir string, adapter agents.Adapter) (string, boo
 		return path, err == nil && hasCanonicalAntigravityCodeGraphServer(data)
 	}
 	if detector, ok := adapter.(agents.EffectiveCodeGraphWiringDetector); ok {
-		return detector.EffectiveCodeGraphWiring(homeDir)
+		if path, configured := detector.EffectiveCodeGraphWiring(homeDir); configured {
+			return path, true
+		}
+		// Un proyecto fijado es configuración del usuario: cuenta como
+		// configurado para que install, status, la guía y sync no lo reparen
+		// ni lo reescriban.
+		if pinned, ok := adapter.(userPinnedCodeGraphDetector); ok {
+			return pinned.PinnedCodeGraphPath(homeDir)
+		}
+		return "", false
 	}
 	for _, path := range codeGraphToolWiringPaths(homeDir, adapter) {
 		data, err := os.ReadFile(path)

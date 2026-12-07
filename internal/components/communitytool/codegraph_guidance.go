@@ -271,29 +271,45 @@ func CodeGraphManagedPaths(homeDir string) []string {
 }
 
 func NeedsOpenCodeCodeGraphReconcile(homeDir string) bool {
+	_, needs := openCodeNeedingCodeGraphReconcile(homeDir)
+	return needs
+}
+
+// openCodeNeedingCodeGraphReconcile devuelve el adaptador de OpenCode cuando
+// OpenCode está detectado y le falta el cableado efectivo de CodeGraph.
+func openCodeNeedingCodeGraphReconcile(homeDir string) (agents.Adapter, bool) {
 	reg, err := agents.NewDefaultRegistry()
 	if err != nil {
-		return false
+		return nil, false
 	}
 	adapter, ok := reg.Get(model.AgentOpenCode)
 	if !ok {
-		return false
+		return nil, false
 	}
 	detected := slices.ContainsFunc(agents.DiscoverSelected(reg, homeDir), func(agent agents.InstalledAgent) bool {
 		return agent.ID == model.AgentOpenCode
 	})
 	if !detected {
-		return false
+		return nil, false
 	}
 	_, configured := hasCodeGraphToolWiring(homeDir, adapter)
-	return !configured
+	return adapter, !configured
 }
 
 // ReconcileOpenCodeCodeGraph delegates JSON/JSONC editing to CodeGraph's own
 // installer so comments and unrelated user configuration remain untouched.
+// Una entrada nativa deshabilitada o mal formada no se la pasa al instalador,
+// que solo escribe la forma heredada: se devuelve el diagnóstico que dice qué
+// corregir, sin tocar ningún fichero.
 func ReconcileOpenCodeCodeGraph(homeDir string, runner Runner) (GuidanceInjectionResult, error) {
-	if !NeedsOpenCodeCodeGraphReconcile(homeDir) {
+	adapter, needs := openCodeNeedingCodeGraphReconcile(homeDir)
+	if !needs {
 		return GuidanceInjectionResult{}, nil
+	}
+	if diagnoser, ok := adapter.(nativeCodeGraphWiringDiagnoser); ok {
+		if err := diagnoser.NativeCodeGraphWiringError(homeDir); err != nil {
+			return GuidanceInjectionResult{}, err
+		}
 	}
 	if runner == nil {
 		return GuidanceInjectionResult{}, fmt.Errorf("OpenCode CodeGraph reconciliation runner is not configured")
