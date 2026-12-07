@@ -12,7 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 )
 
 // MaxBinaryBytes bounds the uncompressed size of the extracted binary. A

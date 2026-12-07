@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 )
 
 // KickoffFileName is the sealed document's file name inside a change root.

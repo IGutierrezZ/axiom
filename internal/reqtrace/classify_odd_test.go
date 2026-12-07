@@ -6,7 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // oddCandidates compone la lectura y la clasificación ODD, como hará Collect.

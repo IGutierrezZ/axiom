@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // TestEffectiveMethodWindowsPrecedenceIsUnchanged pins the rules that run before
@@ -43,7 +43,7 @@ func TestEffectiveMethodWindowsPrecedenceIsUnchanged(t *testing.T) {
 		},
 		{
 			name:    "stable axiom on Windows without Go still routes to the binary",
-			tool:    update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom"},
+			tool:    update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom"},
 			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: false},
 			want:    update.InstallBinary,
 		},
@@ -68,7 +68,7 @@ func TestEffectiveMethodWindowsPrecedenceIsUnchanged(t *testing.T) {
 // selfImportPath is the module path axiom publishes its command under.
 // It is asserted against the registry below so the tests and the shipped
 // declaration cannot drift apart.
-const selfImportPath = "github.com/IGutierrezZ/axiom/v3/cmd/axiom"
+const selfImportPath = "github.com/IGutierrezZ/axiom/v4/cmd/axiom"
 
 // registrySelfTool returns the shipped axiom registry entry. Routing tests
 // use the real declaration rather than a hand-built ToolInfo so a regression in
@@ -167,8 +167,8 @@ func TestAxiomLegacyScriptDeclarationNeverReachesScriptUpgradeOnWindows(t *testi
 		goModulePath string
 		want         update.InstallMethod
 	}{
-		{name: "beta with Go available and resolvable module routes to go install", beta: true, goAvailable: true, goImportPath: selfImportPath, goModulePath: "github.com/IGutierrezZ/axiom/v3", want: update.InstallGoInstall},
-		{name: "stable with Go available routes to the binary", goAvailable: true, goImportPath: selfImportPath, goModulePath: "github.com/IGutierrezZ/axiom/v3", want: update.InstallBinary},
+		{name: "beta with Go available and resolvable module routes to go install", beta: true, goAvailable: true, goImportPath: selfImportPath, goModulePath: "github.com/IGutierrezZ/axiom/v4", want: update.InstallGoInstall},
+		{name: "stable with Go available routes to the binary", goAvailable: true, goImportPath: selfImportPath, goModulePath: "github.com/IGutierrezZ/axiom/v4", want: update.InstallBinary},
 		{name: "beta without Go available routes to source build", beta: true, goAvailable: false, goImportPath: selfImportPath, want: update.InstallSourceBuild},
 		{name: "beta without an import path routes to source build", beta: true, goAvailable: true, want: update.InstallSourceBuild},
 	}
@@ -460,8 +460,8 @@ func TestAxiomWindowsBetaWithoutGoNamesRunnableSourceInstall(t *testing.T) {
 			Owner:         "IGutierrezZ",
 			Repo:          "axiom",
 			InstallMethod: update.InstallBinary,
-			GoImportPath:  "github.com/IGutierrezZ/axiom/v3/cmd/axiom",
-			GoModulePath:  "github.com/IGutierrezZ/axiom/v3",
+			GoImportPath:  "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
+			GoModulePath:  "github.com/IGutierrezZ/axiom/v4",
 		},
 		LatestVersion: "main@abc1234",
 		Status:        update.UpdateAvailable,
@@ -477,7 +477,7 @@ func TestAxiomWindowsBetaWithoutGoNamesRunnableSourceInstall(t *testing.T) {
 		t.Fatalf("executeOne = %#v, want a non-error skip", result)
 	}
 	for _, required := range []string{
-		"go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest",
+		"go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest",
 	} {
 		if !strings.Contains(result.ManualHint, required) {
 			t.Errorf("manual hint is missing %q: %s", required, result.ManualHint)

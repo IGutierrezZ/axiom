@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // RF-BRA-40: la desinstalación retira las órdenes de `axiom autofetch run` y de skill-registry (en

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/integrationstest"
 )
 
 // Diferido por rol (C-07-f, design D-07, D-08 y D-15): `ensure --role` crea las ramas pendientes de

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/settings"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/settings"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Ajustes del proyecto (C-06-e, RF-WEB-18, RF-WEB-19). Es el único camino del servidor que

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
 )
 
 func withRetryAfter(status int, value string) adotest.Response {

@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/skillcheck"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillcheck"
 )
 
 // SkillCheckReport es el contrato estable de `axiom skill check --json`.

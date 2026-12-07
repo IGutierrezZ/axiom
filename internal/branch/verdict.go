@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // El veredicto único de rama (RF-BRA-19, design D-10) es una función pura: a partir del papel

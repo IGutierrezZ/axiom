@@ -3,8 +3,8 @@ package acceptancetests
 import (
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // RewriteCubre sustituye, en la columna `Cubre` de la tabla de `pruebas.md`, los

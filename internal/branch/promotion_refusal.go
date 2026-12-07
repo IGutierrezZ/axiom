@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Rechazos y decisión de la promoción de ramas (RF-BRA-29). Como los del modo de trabajo, cada

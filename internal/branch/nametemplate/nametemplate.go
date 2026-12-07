@@ -18,7 +18,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
 )
 
 // Variable es el nombre de una variable de plantilla.

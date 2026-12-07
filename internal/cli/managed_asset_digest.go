@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 )
 
 // managedAssetDigest returns a content digest of the managed assets this

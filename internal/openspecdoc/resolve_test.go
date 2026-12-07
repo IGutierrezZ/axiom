@@ -3,7 +3,7 @@ package openspecdoc
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 func mustPattern(t testing.TB, template string) reqid.Pattern {

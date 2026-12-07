@@ -10,14 +10,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddpublish"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests/marks"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddgate"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddpublish"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // errPublishRefused es lo que devuelve RunSDDPublish cuando la publicación se rechaza: el resultado ya

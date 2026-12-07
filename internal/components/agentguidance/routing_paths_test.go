@@ -6,8 +6,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // TestRoutingPathsMatchesEveryPathInjectRoutingWrites is the anti-drift guard.

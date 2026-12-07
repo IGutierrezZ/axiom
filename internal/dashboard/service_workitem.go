@@ -10,9 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 // Alta de un cambio desde un work item (D-08, prov:WEB:9). Secuencia: validación, fase 1 (o el

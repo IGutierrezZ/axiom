@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 // Identificadores de los bloques de /api/ecosystem/models y del campo `adapter` del POST.

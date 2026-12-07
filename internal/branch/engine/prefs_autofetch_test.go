@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 )
 
 // Puerto `Prefs.Autofetch` sobre el hub real (C-05-d, RF-HUB-13, design D-03): los cuatro

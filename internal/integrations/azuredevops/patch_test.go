@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
 )
 
 var retitle = []azuredevops.PatchOp{{Op: "replace", Path: "/fields/System.Title", Value: "título nuevo"}}

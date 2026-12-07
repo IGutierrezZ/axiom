@@ -4,8 +4,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // SkipReason classifies why `skill-registry refresh` must not initialize a

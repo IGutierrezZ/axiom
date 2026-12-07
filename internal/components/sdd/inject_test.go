@@ -13,13 +13,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/agentguidance"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/agentguidance"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"gopkg.in/yaml.v3"
 	// agents/cursor, agents/gemini, agents/vscode used via agents.NewAdapter()
 )

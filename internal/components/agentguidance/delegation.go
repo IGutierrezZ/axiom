@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/capabilitymanifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 )
 
 // This file is the single source of the delegation doctrine (decision P2 of

@@ -6,10 +6,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/agentguidance"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/agentguidance"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // LegacyPromptResult reports what RetireLegacyPromptFiles did.

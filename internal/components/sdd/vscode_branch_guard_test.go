@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // El fichero de hooks de VS Code Copilot sigue el formato del arnés de Copilot: versión 1,

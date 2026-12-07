@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // `ensure` y la promoción de ramas (C-02-a, RF-BRA-28, RF-BRA-29, RF-BRA-15, RF-BRA-10, design D4,

@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // The file is not named *_windows_test.go on purpose: that suffix would make

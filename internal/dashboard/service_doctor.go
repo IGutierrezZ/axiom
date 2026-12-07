@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/diagnostics"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
 )
 
 // diagnose ejecuta el doctor real sobre el proyecto con raíz root.

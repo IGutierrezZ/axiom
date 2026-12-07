@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // verifiedPackage sustituye, en las órdenes registradas por las pruebas, la ruta

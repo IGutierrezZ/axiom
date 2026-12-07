@@ -12,12 +12,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/cli"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // Escritores guardados del dashboard y `ensure` al crear un cambio (INC-25 S8-c4; RF-BRA-20

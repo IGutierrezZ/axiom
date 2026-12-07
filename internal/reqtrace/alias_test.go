@@ -6,8 +6,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/livespec"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 func entry(prov, def string, prev ...string) livespec.TraceEntry {

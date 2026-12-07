@@ -1,6 +1,6 @@
 package assets
 
-import "github.com/IGutierrezZ/axiom/v3/internal/model"
+import "github.com/IGutierrezZ/axiom/v4/internal/model"
 
 // SDDCommandsAssetDir returns the embedded slash-command asset directory for an
 // agent. Claude uses Claude-native frontmatter under claude/commands; agents

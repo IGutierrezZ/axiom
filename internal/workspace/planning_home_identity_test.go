@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // RF-HUB-04: la comparación de planning homes es por ruta y no exige que existan.

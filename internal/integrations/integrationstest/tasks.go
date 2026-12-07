@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // TaskFake es el Fake con el puerto opcional de Tasks (integrations.TaskTracker): guarda las Tasks

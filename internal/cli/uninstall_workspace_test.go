@@ -14,8 +14,8 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	componentuninstall "github.com/IGutierrezZ/axiom/v3/internal/components/uninstall"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	componentuninstall "github.com/IGutierrezZ/axiom/v4/internal/components/uninstall"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 // Las pruebas de este fichero cubren `axiom uninstall --scope workspace`: instalan

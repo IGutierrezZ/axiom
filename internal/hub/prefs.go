@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // Preferencias personales de worktree de un proyecto (INC-25, RF-HUB-07, design D-08): el

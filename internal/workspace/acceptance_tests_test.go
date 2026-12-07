@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // RF-TOP-19: un bloque válido se proyecta tal cual, con los entornos en orden.

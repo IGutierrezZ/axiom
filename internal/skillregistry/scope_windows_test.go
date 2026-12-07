@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // shortPathOf returns the 8.3 form of an existing path (every component

@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 func TestMain(m *testing.M) {

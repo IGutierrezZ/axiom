@@ -3,7 +3,7 @@ package upgrade
 import (
 	"errors"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // ToolUpgradeStatus describes the outcome of a single tool upgrade attempt.

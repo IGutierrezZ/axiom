@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Rechazos de `axiom branch ensure --role <rol>` (RF-BRA-33, design D-13). Todos se devuelven

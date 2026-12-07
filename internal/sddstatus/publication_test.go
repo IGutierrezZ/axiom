@@ -10,10 +10,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Pruebas de la proyección `publication` del status (RF-PUB-11, C-05-c): cuándo procede proyectar

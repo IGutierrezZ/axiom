@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
 
 // REQ-21.13 y RF-RCL-03: solo los roles con política blocking abren la fase verify

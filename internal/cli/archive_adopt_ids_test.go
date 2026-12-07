@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/adoption"
-	"github.com/IGutierrezZ/axiom/v3/internal/adoption/adoptcheck"
-	"github.com/IGutierrezZ/axiom/v3/internal/livespec"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption/adoptcheck"
+	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // Prueba de integración del criterio de terminado de C-03-c (RF-ADP-01 a RF-ADP-05): una

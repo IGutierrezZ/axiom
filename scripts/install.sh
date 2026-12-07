@@ -203,17 +203,17 @@ install_go() {
     if [ "${CHANNEL}" = "beta" ]; then
         version="main"
     fi
-    # /v3 is part of the module path, not decoration: Go refuses to resolve a
-    # module whose tags are v3.x unless the import path carries the major
+    # /v4 is part of the module path, not decoration: Go refuses to resolve a
+    # module whose tags are v4.x unless the import path carries the major
     # version suffix. Keep the owner's exact case (IGutierrezZ): Go compares the
     # module path case-sensitively, so a lowercased owner makes go install fail.
-    local go_package="github.com/${GITHUB_OWNER}/${GITHUB_REPO}/v3/cmd/${BINARY_NAME}@${version}"
+    local go_package="github.com/${GITHUB_OWNER}/${GITHUB_REPO}/v4/cmd/${BINARY_NAME}@${version}"
 
     info "Running: go install ${go_package}"
     if [ "${CHANNEL}" = "beta" ]; then
-        prepend_go_env_pattern GONOSUMDB github.com/IGutierrezZ/axiom/v3
-        prepend_go_env_pattern GOPRIVATE github.com/IGutierrezZ/axiom/v3
-        prepend_go_env_pattern GONOPROXY github.com/IGutierrezZ/axiom/v3
+        prepend_go_env_pattern GONOSUMDB github.com/IGutierrezZ/axiom/v4
+        prepend_go_env_pattern GOPRIVATE github.com/IGutierrezZ/axiom/v4
+        prepend_go_env_pattern GONOPROXY github.com/IGutierrezZ/axiom/v4
         export GONOSUMDB GOPRIVATE GONOPROXY
 
         if ! go install "$go_package"; then

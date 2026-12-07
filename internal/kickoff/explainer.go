@@ -3,7 +3,7 @@ package kickoff
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // ResolveExplainerHTML cruza la bandera --explainer-html con el valor de proyecto

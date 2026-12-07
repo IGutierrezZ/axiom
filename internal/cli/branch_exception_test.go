@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // `axiom branch ensure --prefix --branch --base --repo` (INC-25, S4.12, RF-BRA-12, RF-BRA-14): la

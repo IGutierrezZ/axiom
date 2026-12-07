@@ -7,10 +7,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
-	"github.com/IGutierrezZ/axiom/v3/internal/copilotconfig"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // copilotModelFrontmatterPlaceholder es el marcador de las plantillas

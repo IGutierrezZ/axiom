@@ -11,8 +11,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // WriteRequest es una petición de escritura sobre un axiom.yaml.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Las pruebas de la integración ODD con identificadores provisionales (REQ-30.2, REQ-30.3,

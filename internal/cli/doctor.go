@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
-	"github.com/IGutierrezZ/axiom/v3/internal/storage"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/storage"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 type CheckStatus = doctor.Status

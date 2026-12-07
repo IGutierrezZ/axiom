@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // Sin t.Parallel en estas pruebas: montan proyectos git completos.

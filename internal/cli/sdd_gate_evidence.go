@@ -3,8 +3,8 @@ package cli
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // gateAncestryChecker adapts gitcommon.IsAncestor to

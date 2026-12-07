@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
-	"github.com/IGutierrezZ/axiom/v3/internal/versions"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/versions"
 )
 
 func TestRequiredChecksFailClosedWhenFormatFails(t *testing.T) {

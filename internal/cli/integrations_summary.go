@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
-	"github.com/IGutierrezZ/axiom/v3/internal/specsummary"
-	"github.com/IGutierrezZ/axiom/v3/internal/trackersync"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/specsummary"
+	"github.com/IGutierrezZ/axiom/v4/internal/trackersync"
 )
 
 // `axiom integrations summary push` (eventos-ado, prov:INT:4 y D12): escribe en el work item de origen

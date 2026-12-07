@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // writeTree escribe los ficheros de un árbol de prueba (rutas con barras) bajo root.

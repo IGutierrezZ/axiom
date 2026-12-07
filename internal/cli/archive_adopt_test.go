@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/adoption"
-	"github.com/IGutierrezZ/axiom/v3/internal/adoption/adoptcheck"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption/adoptcheck"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // Las pruebas de `axiom archive adopt <scan|check>` (RF-ADP-01 a RF-ADP-06). Todos los

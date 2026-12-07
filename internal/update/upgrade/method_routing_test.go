@@ -3,8 +3,8 @@ package upgrade
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // TestEffectiveMethodSelfToolRouting pins the D-02 routing table for the
@@ -19,15 +19,15 @@ func TestEffectiveMethodSelfToolRouting(t *testing.T) {
 		Owner:        "IGutierrezZ",
 		Repo:         "axiom",
 		GoImportPath: "github.com/IGutierrezZ/axiom/cmd/axiom",
-		GoModulePath: "github.com/IGutierrezZ/axiom/v3",
+		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
 	}
 
 	upstreamTool := update.ToolInfo{
 		Name:         "axiom",
 		Owner:        "Gentleman-Programming",
 		Repo:         "gentle-ai",
-		GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom",
-		GoModulePath: "github.com/IGutierrezZ/axiom/v3",
+		GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
+		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
 	}
 
 	tests := []struct {
@@ -118,8 +118,8 @@ func TestUpgradeMethodSelfToolBetaRouting(t *testing.T) {
 		Name:         "axiom",
 		Owner:        "IGutierrezZ",
 		Repo:         "axiom",
-		GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom",
-		GoModulePath: "github.com/IGutierrezZ/axiom/v3",
+		GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
+		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
 	}
 	unresolvable := resolvable
 	unresolvable.GoModulePath = ""

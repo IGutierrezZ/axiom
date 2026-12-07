@@ -17,8 +17,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 func TestMain(m *testing.M) {
@@ -739,8 +739,8 @@ func TestCanonicalEngramGoInstallPackagePreservesDeclaredModuleCasing(t *testing
 		},
 		{
 			name: "unrelated package remains unchanged",
-			pkg:  "github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest",
-			want: "github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest",
+			pkg:  "github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest",
+			want: "github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest",
 		},
 	}
 

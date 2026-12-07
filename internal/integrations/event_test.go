@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 const digestA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

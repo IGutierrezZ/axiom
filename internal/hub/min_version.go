@@ -1,6 +1,6 @@
 package hub
 
-import "github.com/IGutierrezZ/axiom/v3/internal/workspace"
+import "github.com/IGutierrezZ/axiom/v4/internal/workspace"
 
 // MinVersionProject es un proyecto registrado cuyo axiom.min_version es mayor que
 // una versión de Axiom.

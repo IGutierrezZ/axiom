@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Puertos opcionales de un plugin (RF-INT-23). El puerto Plugin (Manifest, Deliver) no cambia: un

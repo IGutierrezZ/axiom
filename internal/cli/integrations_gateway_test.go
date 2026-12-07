@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
 )
 
 // Estas pruebas usan el servidor doble de Azure DevOps (adoEnv); nunca el servicio real.

@@ -10,9 +10,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	componentuninstall "github.com/IGutierrezZ/axiom/v3/internal/components/uninstall"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
+	componentuninstall "github.com/IGutierrezZ/axiom/v4/internal/components/uninstall"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 type UninstallFlags struct {

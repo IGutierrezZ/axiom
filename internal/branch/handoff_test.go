@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Pruebas de los constructores de la entrega de la salida 2 (RF-GAT-10, RF-GAT-11, RF-GAT-15, DD-12).

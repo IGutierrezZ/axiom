@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 // TestValidateRunMarkerRejectsAMarkerInsideASymlinkedDist pins the same

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // design D-08 (identidad del proyecto): el checkout principal de un repositorio sale del git

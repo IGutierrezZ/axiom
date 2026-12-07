@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
 )
 
 const (

@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/gitcli"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/registry"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/gitcli"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/registry"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Pruebas de `status` con git real sobre el registro local de solo lectura (RF-BRA-15,

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/agentguidance"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/agentguidance"
 )
 
 // TestEveryOrchestratorRendersTheSingleSourceDelegationDoctrine pins decision P2

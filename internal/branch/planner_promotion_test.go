@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // twoStagePolicy es la política de un proyecto con rama principal `master` e integración

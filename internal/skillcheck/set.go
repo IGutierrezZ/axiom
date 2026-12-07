@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/skillregistry"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillregistry"
 )
 
 // Identificadores de las reglas de conjunto (parte del contrato de `--json`).

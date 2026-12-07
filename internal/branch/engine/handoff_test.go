@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Pruebas de `Engine.HandOff` (RF-GAT-10, RF-GAT-11, RF-GAT-15 y DD-12): con git real, entorno

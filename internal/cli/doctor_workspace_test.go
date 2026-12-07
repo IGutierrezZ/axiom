@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
 )
 
 func writeWorkspaceDoctorFile(t *testing.T, path, content string) {

@@ -10,7 +10,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 const validOutboxYAML = `schema: axiom.integrations-outbox/v1

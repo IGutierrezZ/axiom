@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/consentenvelope"
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/consentenvelope"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Issue #2563 (S4b of #2540): the status layer owns the change-instance

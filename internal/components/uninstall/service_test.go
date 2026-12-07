@@ -16,16 +16,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/pi"
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/communitytool"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/skills"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	opencodeactivation "github.com/IGutierrezZ/axiom/v3/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/pi"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/communitytool"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/skills"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	opencodeactivation "github.com/IGutierrezZ/axiom/v4/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 type stubSnapshotter struct{}

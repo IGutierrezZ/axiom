@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
 )
 
 var caseIDPattern = regexp.MustCompile(`^P-[0-9]{2,}$`)

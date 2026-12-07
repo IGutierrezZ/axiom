@@ -4,7 +4,7 @@ import (
 	"errors"
 	"os"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 )
 
 // acquireCooperativeLock backs the cooperative contract with the hardened

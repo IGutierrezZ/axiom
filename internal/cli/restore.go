@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
 )
 
 // RestoreFunc is the function signature for restoring a backup from its manifest.

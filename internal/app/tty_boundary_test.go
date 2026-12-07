@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 func assumeInteractiveTTY(t *testing.T) {

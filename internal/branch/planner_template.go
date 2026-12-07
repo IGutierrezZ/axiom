@@ -4,9 +4,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/nametemplate"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/nametemplate"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Plantillas de nombre de rama en el planificador (C-07-f, design D-04, D-05, D-07 y D-15). Todo

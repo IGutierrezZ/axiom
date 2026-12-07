@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 // Plugin es el adaptador de Azure DevOps. Implementa integrations.Plugin.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
 )
 
 // TestAzureDevOpsMCPRuleParity pins the agent/binary boundary of mcp-ado (C-07-g): every runtime

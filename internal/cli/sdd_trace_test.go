@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 )
 
 // RF-ISO-09: `axiom sdd trace` deriva la traza del cambio con git y es de solo

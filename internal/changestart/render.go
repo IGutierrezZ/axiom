@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 const (

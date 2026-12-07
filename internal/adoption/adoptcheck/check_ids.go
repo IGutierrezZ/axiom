@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/adoption"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // loadInventory lee el inventario guardado una sola vez y lo indexa por `<ruta>#<ancla>`.

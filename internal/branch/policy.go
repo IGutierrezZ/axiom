@@ -6,7 +6,7 @@ import (
 	pathpkg "path"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Policy es la política de ramas de un proyecto (RF-BRA-03): la rama de integración

@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // onPath devuelve un lookPath que solo encuentra los lanzadores indicados.

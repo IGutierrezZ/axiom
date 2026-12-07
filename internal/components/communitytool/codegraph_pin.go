@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
 )
 
 // codeGraphMaxPackageBytes acota el tamaño del paquete que se descarga con pnpm. El

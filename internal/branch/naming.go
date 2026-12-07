@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Validación de nombres (RF-BRA-03, RF-BRA-11, design D-04). Los rechazos distinguen

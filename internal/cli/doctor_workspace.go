@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Comprobaciones de la configuración del proyecto (axiom.yaml): topología, repositorios

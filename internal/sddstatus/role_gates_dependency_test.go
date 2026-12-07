@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // RF-RCL-03 and DD-10: the global verify phase opens when every role of a

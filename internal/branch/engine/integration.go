@@ -1,8 +1,8 @@
 package engine
 
 import (
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // PlanningIntegration devuelve la rama de integración resuelta del repositorio del planning home

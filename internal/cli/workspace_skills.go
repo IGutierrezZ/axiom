@@ -3,8 +3,8 @@ package cli
 import (
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
 )
 
 // workspaceSkillsDirs lleva la cuenta de las carpetas de skills que una ejecución

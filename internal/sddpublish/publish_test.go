@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 // Matriz de pruebas de `Publisher.Run` (DD-09, RF-PUB-01 a RF-PUB-06, RF-ARC-08) con git real, un

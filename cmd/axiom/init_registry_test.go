@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // TestSelfToolRegistryEntry pins the shipped self-tool registry entry: the binary
@@ -38,7 +38,7 @@ func TestSelfToolRegistryEntry(t *testing.T) {
 	if selfTool.Repo != "axiom" {
 		t.Errorf("Repo = %q, want %q", selfTool.Repo, "axiom")
 	}
-	if selfTool.GoImportPath != "github.com/IGutierrezZ/axiom/v3/cmd/axiom" {
+	if selfTool.GoImportPath != "github.com/IGutierrezZ/axiom/v4/cmd/axiom" {
 		t.Errorf("GoImportPath = %q", selfTool.GoImportPath)
 	}
 	if !selfTool.GoInstallResolvable() {
@@ -53,7 +53,7 @@ func TestSelfToolRegistryEntry(t *testing.T) {
 	if selfTool.InstallMethod != update.InstallBinary {
 		t.Errorf("InstallMethod = %q, want %q", selfTool.InstallMethod, update.InstallBinary)
 	}
-	if selfTool.GoModulePath != "github.com/IGutierrezZ/axiom/v3" {
+	if selfTool.GoModulePath != "github.com/IGutierrezZ/axiom/v4" {
 		t.Errorf("GoModulePath = %q", selfTool.GoModulePath)
 	}
 	if update.IsSelfToolName("gentle-ai") {

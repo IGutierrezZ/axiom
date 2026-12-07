@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 )
 
 // warnProjectsAboveTarget avisa, sin impedir nada, de los proyectos registrados en

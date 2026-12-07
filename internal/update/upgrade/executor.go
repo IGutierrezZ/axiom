@@ -3,9 +3,9 @@
 // isolated from install, pipeline, planner, and config-sync code paths.
 //
 // Import boundary: this package MUST NOT import:
-//   - github.com/IGutierrezZ/axiom/v3/internal/pipeline
-//   - github.com/IGutierrezZ/axiom/v3/internal/planner
-//   - github.com/IGutierrezZ/axiom/v3/internal/cli
+//   - github.com/IGutierrezZ/axiom/v4/internal/pipeline
+//   - github.com/IGutierrezZ/axiom/v4/internal/planner
+//   - github.com/IGutierrezZ/axiom/v4/internal/cli
 package upgrade
 
 import (
@@ -20,16 +20,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/skills"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/skills"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // Package-level vars for testability — same pattern as internal/update/detect.go.

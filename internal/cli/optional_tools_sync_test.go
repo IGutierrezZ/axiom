@@ -3,7 +3,7 @@ package cli
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // CodeGraph es opcional: el preset por defecto no lo incluye; solo entra por

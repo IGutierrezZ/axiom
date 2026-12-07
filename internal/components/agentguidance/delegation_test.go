@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/capabilitymanifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
 )
 
 // TestDelegationDoctrineIsRenderedFromTheManifest pins that every number of the

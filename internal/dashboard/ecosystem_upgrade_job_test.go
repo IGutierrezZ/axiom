@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
+	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
 // postEcosystemUpgrade lanza POST /api/ecosystem/upgrade y devuelve el estado con

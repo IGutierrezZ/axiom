@@ -7,9 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // La guarda A en los escritores CLI de la carpeta de un cambio (RF-BRA-20, RF-ARC-01, design D-11

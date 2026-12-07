@@ -13,13 +13,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/antigravity"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/codex"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/antigravity"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/codex"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 )
 
 func cursorAdapter(t *testing.T) agents.Adapter {

@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
+	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
 // POST /api/system/update cambia estado: solo lo acepta el propio dashboard (Host y

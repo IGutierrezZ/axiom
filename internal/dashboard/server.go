@@ -18,11 +18,11 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/explainer"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/explainer"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathsafe"
 )
 
 // init registra los tipos MIME de los recursos estáticos del dashboard.

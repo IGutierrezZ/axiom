@@ -20,7 +20,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // seedListing crea un monorepo embebido con git y, por cada i < n, un cambio SDD archivado completo y

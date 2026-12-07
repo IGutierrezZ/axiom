@@ -3,9 +3,9 @@ package cli
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/planner"
-	"github.com/IGutierrezZ/axiom/v3/internal/verify"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/planner"
+	"github.com/IGutierrezZ/axiom/v4/internal/verify"
 )
 
 func TestWithPostInstallNotesLeavesFinalNoteUnchanged(t *testing.T) {

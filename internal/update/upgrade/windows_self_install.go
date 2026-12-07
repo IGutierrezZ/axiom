@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // Windows does not let a running executable be overwritten or deleted, but it

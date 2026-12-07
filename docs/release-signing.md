@@ -74,7 +74,7 @@ The first release after this change is the real end-to-end check; it was not exe
 The workflow validates the complete repository-variable value, exports a separate canonical value, and permits GoReleaser to inject only that validated output through this exact linker variable:
 
 ```text
-github.com/IGutierrezZ/axiom/v3/internal/update/upgrade.releaseMinisignPublicKeys
+github.com/IGutierrezZ/axiom/v4/internal/update/upgrade.releaseMinisignPublicKeys
 ```
 
 Source/test builds retain `UNSET`; their binary self-updater refuses network replacement. There is no grace version and no unsigned fallback.

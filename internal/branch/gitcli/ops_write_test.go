@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 )
 
 // Pruebas de las escrituras de `ensure` (INC-25, S3.4): CreateBranch y AddWorktree. Son

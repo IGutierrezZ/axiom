@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // Nombres congelados y recuperación (C-07-f, design D-09). El registro local es la fuente de verdad

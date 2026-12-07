@@ -3,19 +3,19 @@ package agents
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/antigravity"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/codex"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/copilotcli"
-	cursoradapter "github.com/IGutierrezZ/axiom/v3/internal/agents/cursor"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/gemini"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/kiro"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/pi"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/qwen"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/trae"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/antigravity"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/codex"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/copilotcli"
+	cursoradapter "github.com/IGutierrezZ/axiom/v4/internal/agents/cursor"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/gemini"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/kiro"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/pi"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/qwen"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/trae"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 var defaultAgentIDs = []model.AgentID{

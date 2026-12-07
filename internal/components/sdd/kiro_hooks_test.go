@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // Kiro recibe un fichero propio en .kiro/hooks con un único hook SessionStart que

@@ -3,8 +3,8 @@ package main
 import (
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // validationTarget devuelve la carpeta maestra contra la que `workspace validate`

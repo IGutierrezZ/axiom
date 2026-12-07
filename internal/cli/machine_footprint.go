@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/communitytool"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/opencodeplugin"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/communitytool"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/opencodeplugin"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // Huella de máquina con el ámbito workspace.

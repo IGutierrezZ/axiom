@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathsafe"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Avisos de worktree desaparecido con acción (panel-incrementos). El dashboard no interpreta el texto

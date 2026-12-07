@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/agentguidance"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/agentguidance"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // renderedOrchestratorForStops renders what an agent receives as its SDD

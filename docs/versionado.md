@@ -71,3 +71,17 @@ Volver atrás instala una release publicada con la misma verificación que una a
 - **Los proyectos con una versión mínima mayor quedan bloqueados.** Antes de sustituir el binario, `axiom upgrade --to` avisa, sin impedirlo, de cada proyecto registrado cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre y su ruta: sus órdenes que escriben fallarán hasta que vuelvas a actualizar. Los instaladores no comprueban los proyectos.
 - **Después de volver atrás,** las demás órdenes te propondrán actualizar a la última al arrancar. Mientras no la quieras, define `AXIOM_NO_SELF_UPDATE=1`; para volver a la última, quítala y ejecuta `axiom upgrade`.
 - **No hace falta haber guardado el binario anterior.** La copia previa que hace `axiom upgrade` guarda la configuración, no el binario: para volver atrás se descarga de nuevo la release publicada, con `--to`, el campo «Versión» del panel o el instalador.
+
+## Migración a v4
+
+Desde v4.0.0 el módulo Go se llama `github.com/IGutierrezZ/axiom/v4`: Go exige que la ruta de un módulo con etiquetas `v4.x.y` lleve el sufijo `/v4`. Solo cambia la instalación desde el código fuente:
+
+- **Binario publicado** (instaladores y `axiom upgrade` en el canal estable): no hay nada que hacer. `axiom upgrade` descarga y verifica la release v4 como cualquier otra.
+- **`go install` en el canal estable:** la ruta `/v3` se queda en v3.12.0. Instala la v4 con `go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest`.
+- **Canal beta** (`AXIOM_CHANNEL=beta`, compilado desde `main`): un binario compilado con la ruta `/v3` se actualiza pidiendo a `go install` la ruta `/v3` en `main`, y Go la rechaza porque el `go.mod` de `main` ya declara `/v4`. Ejecuta una vez a mano:
+
+  ```bash
+  go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main
+  ```
+
+  Si Go devuelve un commit antiguo de `main`, antepón `GOPROXY=direct` (en PowerShell, `$env:GOPROXY="direct"` antes de la orden). A partir de ahí `axiom upgrade` vuelve a funcionar en el canal beta.

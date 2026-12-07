@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
+	"github.com/IGutierrezZ/axiom/v4/internal/cli"
 )
 
 // RF-BRA-25 (escenario «Un cambio preexistente ya fusionado figura como pendiente de

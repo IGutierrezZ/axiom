@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // Las pruebas de ParseFeatureDoc (REQ-30.1 y el formato de REQ-30.5). Todos los textos

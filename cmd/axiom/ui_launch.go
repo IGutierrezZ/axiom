@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/dashboard"
+	"github.com/IGutierrezZ/axiom/v4/internal/dashboard"
 )
 
 const (

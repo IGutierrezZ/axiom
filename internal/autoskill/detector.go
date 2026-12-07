@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Detector analiza el sistema de archivos del workspace y de los repositorios asignados a cada rol.

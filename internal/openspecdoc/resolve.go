@@ -1,6 +1,6 @@
 package openspecdoc
 
-import "github.com/IGutierrezZ/axiom/v3/internal/reqid"
+import "github.com/IGutierrezZ/axiom/v4/internal/reqid"
 
 // Match es el resultado de Resolve: ningún requisito, uno o varios sin desempate.
 type Match = reqid.Match

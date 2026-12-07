@@ -8,14 +8,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/agentguidance"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	opencodeactivation "github.com/IGutierrezZ/axiom/v3/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/agentguidance"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	opencodeactivation "github.com/IGutierrezZ/axiom/v4/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 const (

@@ -3,7 +3,7 @@ package multirole
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // noFullstackWorkspaceConfig declares roles but never "fullstack" — the

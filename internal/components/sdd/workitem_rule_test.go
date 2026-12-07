@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
 )
 
 // TestOrchestratorWorkItemRuleParity pins prov:74:24 and prov:74:26: every runtime

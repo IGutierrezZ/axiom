@@ -8,7 +8,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 const workspaceContextHelp = `Uso: axiom workspace context [--cwd <dir>] [--json]

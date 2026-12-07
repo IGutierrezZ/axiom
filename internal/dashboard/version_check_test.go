@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // fakeVersionClock permite avanzar el tiempo sin dormir.

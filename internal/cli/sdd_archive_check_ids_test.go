@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/livespec"
+	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
 )
 
 // Las pruebas de `axiom sdd archive-check` con provisionales y de la traza tras archivar

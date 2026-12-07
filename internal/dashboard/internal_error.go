@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // Un error interno del panel (cualquier respuesta 5xx que nace de un error de Go) no viaja en la

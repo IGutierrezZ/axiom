@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // RF-BRA-02 (G-4) y design §4.3: lo que `done` hizo con cada rama es un token estable en inglés con

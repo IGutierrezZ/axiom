@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/docpaths"
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // commitMessageOnly es el mensaje Conventional del commit de la publicación acotada.

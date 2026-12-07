@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // updateChannelEnv resolves the release channel from AXIOM_CHANNEL. Tests may

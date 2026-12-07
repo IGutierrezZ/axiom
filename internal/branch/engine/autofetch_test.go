@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // Pruebas del ciclo base de `axiom autofetch run` (RF-BRA-39, RF-HUB-07, design D-01, D-03, D-06

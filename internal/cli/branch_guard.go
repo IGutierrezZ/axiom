@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
 )
 
 // `axiom branch guard` (INC-25, S11, RF-BRA-22, design D-18): el hook de los runtimes con hooks

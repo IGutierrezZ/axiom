@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/docpaths"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Destino de la publicación de los documentos de un cambio (RF-PUB-03, DD-07). El dominio solo

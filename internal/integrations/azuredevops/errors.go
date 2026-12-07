@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // Centinelas para errors.Is. Cada fallo del cliente es un error tipado; nunca se silencia.

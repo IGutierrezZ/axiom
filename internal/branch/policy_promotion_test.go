@@ -3,7 +3,7 @@ package branch
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // RF-BRA-03: `main_branch` y `promotion` entran a la política con la herencia

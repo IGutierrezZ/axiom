@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/skillregistry"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillregistry"
 )
 
 func skillBody(name, tag string) string {

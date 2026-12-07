@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/adoption"
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
 )
 
 const (

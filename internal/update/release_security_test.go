@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 func readRepositoryFile(t *testing.T, path ...string) string {
@@ -331,7 +331,7 @@ func TestGoReleaserSignsBoundManifestAndInjectsTrustAnchors(t *testing.T) {
 		`- "${artifact}"`,
 		`- "${signature}"`,
 		`repo=IGutierrezZ/axiom;tag={{ .Tag }}`,
-		`github.com/IGutierrezZ/axiom/v3/internal/update/upgrade.releaseMinisignPublicKeys={{ .Env.MINISIGN_PUBLIC_KEYS_CANONICAL }}`,
+		`github.com/IGutierrezZ/axiom/v4/internal/update/upgrade.releaseMinisignPublicKeys={{ .Env.MINISIGN_PUBLIC_KEYS_CANONICAL }}`,
 		"-trimpath",
 		"go run ./internal/releaseprovenancecmd --out .goreleaser-provenance/manifest.json --config .goreleaser.yaml --goreleaser-version v2.15.2",
 		"id: release-provenance",
@@ -622,7 +622,7 @@ func TestCanonicalReleasePublicKeysControlRealLinkerBuild(t *testing.T) {
 	testenv.RequireGoToolchain(t)
 	repoRoot := filepath.Clean(filepath.Join("..", ".."))
 	publicKey := strings.TrimSpace(readRepositoryFile(t, "internal", "update", "upgrade", "testdata", "minisign-test.pub"))
-	const linkerTarget = "github.com/IGutierrezZ/axiom/v3/internal/update/upgrade.releaseMinisignPublicKeys"
+	const linkerTarget = "github.com/IGutierrezZ/axiom/v4/internal/update/upgrade.releaseMinisignPublicKeys"
 	const injectedOverride = "AUDIT_OVERRIDE"
 
 	build := func(t *testing.T, raw string) (string, []byte, error) {

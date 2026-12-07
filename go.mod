@@ -1,4 +1,4 @@
-module github.com/IGutierrezZ/axiom/v3
+module github.com/IGutierrezZ/axiom/v4
 
 go 1.27.4
 

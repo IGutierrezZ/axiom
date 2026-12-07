@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const reqidImport = "github.com/IGutierrezZ/axiom/v3/internal/reqid"
+const reqidImport = "github.com/IGutierrezZ/axiom/v4/internal/reqid"
 
 // RF-RID-04: openspecdoc sigue siendo un paquete hoja; sus ficheros de producción solo
 // importan la biblioteca estándar e internal/reqid.

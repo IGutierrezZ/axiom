@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 // RF-ARC-09, RF-ARC-10 y RF-ISO-03: `axiom sdd archive-check` aplica la regla del

@@ -3,7 +3,7 @@ package agentguidance
 import (
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 )
 
 // stopExitsAsset is the single source of the text that defines a stop and its

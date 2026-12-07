@@ -3,7 +3,7 @@ package sddstatus
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // RF-ISO-01 y RF-ISO-02: ante la contradicción `sdd.iso: true` con `workflow.lane:

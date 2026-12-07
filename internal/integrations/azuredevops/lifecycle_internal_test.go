@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 const lifecycleFixture = "workspace:\n  name: test-workspace\n  topology: monorepo-embedded\nroles:\n  core:\n    name: core\n    repositories:\n      - path: .\n" +

@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Identidad git como actor de los artefactos versionados (capacidad change-actor-identity):

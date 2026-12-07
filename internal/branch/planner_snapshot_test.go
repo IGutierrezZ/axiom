@@ -3,7 +3,7 @@ package branch
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // Pruebas del plan con instantánea (design D-04 y D-12, decisión T2): con la instantánea del

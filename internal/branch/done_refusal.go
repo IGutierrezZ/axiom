@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Rechazos de `axiom branch done` (RF-BRA-17, RF-BRA-18, design D-09). Cada uno se refiere a una

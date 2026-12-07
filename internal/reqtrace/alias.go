@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/livespec"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // AliasResolver es el punto de extensión de equivalentes: una capacidad futura (el mapa de

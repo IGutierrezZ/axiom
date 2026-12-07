@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // `axiom branch ensure --mode in_place` (INC-25, S4.7, RF-BRA-08, RF-BRA-09): la ayuda, el

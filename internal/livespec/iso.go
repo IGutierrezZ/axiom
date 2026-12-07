@@ -3,7 +3,7 @@ package livespec
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // ISOProjectError es el rechazo de la integración ODD en un proyecto que declara

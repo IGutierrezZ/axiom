@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 )
 
 // TestEditGrantLockContentionPreservesTheNonMutationProof pins the 1861

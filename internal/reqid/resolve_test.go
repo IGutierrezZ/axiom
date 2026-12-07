@@ -3,7 +3,7 @@ package reqid_test
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // RF-ARC-11: el núcleo de la resolución de un nombre de delta contra los nombres

@@ -3,7 +3,7 @@ package sddpublish
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // Schema es el esquema del JSON de `axiom sdd publish --json` (DD-10, §5.3).

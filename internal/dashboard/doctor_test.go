@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 func doctorCheckByName(t *testing.T, report *DoctorReport, name string) DoctorCheck {

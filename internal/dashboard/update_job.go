@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
-	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
 // Fases del trabajo de actualización que expone GET /api/system/update/status.
@@ -25,11 +25,11 @@ const (
 
 // manualUpdateHint es el comando manual que se ofrece cuando la actualización
 // automática no puede completarse y la herramienta no aporta uno propio.
-const manualUpdateHint = "go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest"
+const manualUpdateHint = "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest"
 
 // manualBetaUpdateHint es el comando manual del canal beta, que instala la cabeza
 // de main y no la última release.
-const manualBetaUpdateHint = "go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@main"
+const manualBetaUpdateHint = "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main"
 
 // manualUpdateHintFor devuelve el comando manual del canal al que pertenece latest:
 // la comprobación beta anuncia `main@<sha>`.

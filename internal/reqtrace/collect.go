@@ -3,7 +3,7 @@ package reqtrace
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // Input son los datos de una consulta. Query y Pattern los valida quien llama con ParseID; Ref

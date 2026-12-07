@@ -3,7 +3,7 @@ package livespec
 import (
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/openspecdoc"
+	"github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
 )
 
 // ReportSchema es el esquema del informe de `axiom archive integrate --odd --json`.

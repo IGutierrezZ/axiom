@@ -3,7 +3,7 @@ package branch
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Rechazos de `axiom branch scope` (RF-BRA-35, D3). Todos se devuelven antes de calcular nada y

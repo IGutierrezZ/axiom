@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/docpaths"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // DocPaths compone la lista cerrada de RF-PUB-01 en un único punto: debe dar el mismo conjunto que

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/docpaths"
+	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
 )
 
 // Pruebas del adaptador del puerto Git (DD-08, RF-PUB-02, RF-PUB-05, RF-PUB-07) con git real,

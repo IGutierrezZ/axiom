@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // assertPrivateTree comprueba que todo el árbol root (incluido root) tiene

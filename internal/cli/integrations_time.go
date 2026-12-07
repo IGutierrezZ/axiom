@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/trackersync"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/trackersync"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // `axiom integrations time propose|record` (eventos-ado, prov:INT:7 y prov:INT:8): proponen e imputan

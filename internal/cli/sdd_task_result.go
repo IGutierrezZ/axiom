@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddtaskresult"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddtaskresult"
 )
 
 // maxSDDTaskResultBytes bounds what a phase result may be before it is refused

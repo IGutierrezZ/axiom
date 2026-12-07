@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // gitOutput ejecuta git directamente, sin pasar por Run, para que el oráculo de

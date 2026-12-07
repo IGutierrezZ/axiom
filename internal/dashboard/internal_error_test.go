@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/settings"
+	"github.com/IGutierrezZ/axiom/v4/internal/settings"
 )
 
 // internalRefPattern extrae la referencia del mensaje de error interno.

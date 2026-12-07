@@ -3,8 +3,8 @@ package workspace
 import (
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // IsAxiomProject informa de si start pertenece a un proyecto Axiom y devuelve el

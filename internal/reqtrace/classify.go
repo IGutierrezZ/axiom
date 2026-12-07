@@ -3,15 +3,15 @@ package reqtrace
 import (
 	"errors"
 	"fmt"
-	"github.com/IGutierrezZ/axiom/v3/internal/livespec"
+	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
 	"io/fs"
 	"regexp"
 	"sort"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
-	"github.com/IGutierrezZ/axiom/v3/internal/openspecdoc"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // roleOrder es el orden estable de los roles.

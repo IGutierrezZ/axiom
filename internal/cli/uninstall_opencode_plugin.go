@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/opencodeplugin"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/opencodeplugin"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // UninstallOpenCodePluginFlags are the parsed flags for the

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
 )
 
 // runBackup ejecuta `axiom backup`: lista los respaldos registrados, del más reciente al más antiguo.

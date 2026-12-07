@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // Pruebas de la rama de archivado en `status` (RF-BRA-16 escenario «La rama de archivado

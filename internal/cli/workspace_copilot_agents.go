@@ -3,10 +3,10 @@ package cli
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
-	"github.com/IGutierrezZ/axiom/v3/internal/copilotconfig"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
+	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // Los agentes por fase de Copilot (.agent.md, con el modelo y el esfuerzo elegidos)

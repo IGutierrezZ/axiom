@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // IntegrationsGateway es la pasarela que el dashboard usa para probar la conexión, descubrir el

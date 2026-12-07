@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 )
 
 // repository es un repositorio git de solo lectura: root es la raíz absoluta que

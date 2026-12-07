@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
+	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
 // Helpers that let a test run a side-effecting dashboard flow (sync, upgrade,

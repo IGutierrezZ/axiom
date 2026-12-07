@@ -3,7 +3,7 @@ package hub
 import (
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/adoption"
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
 )
 
 // WorkspaceRecord modela un proyecto registrado en el Hub global de Axiom.

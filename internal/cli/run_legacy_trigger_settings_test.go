@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	opencodeagent "github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/opencodedefault"
+	opencodeagent "github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/opencodedefault"
 )
 
 func seededLegacyPrompt(t *testing.T) string {

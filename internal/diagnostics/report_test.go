@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
 )
 
 func TestStatusView(t *testing.T) {

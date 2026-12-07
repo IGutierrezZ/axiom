@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/copilotcli"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/copilotcli"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // Copilot CLI es un destino nativo de CodeGraph (`copilot-cli`) y comparte

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests/marks"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitidentity"
 )
 
 // Pruebas del publicador de marcas del dashboard (C-06-d): git real, un remoto desnudo local y el

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/mcp"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/mcp"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 func TestAzureDevOpsMCPOrganizationFollowsThePluginAndTheScope(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/handoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/handoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
 
 // keysOf devuelve las claves de un objeto JSON decodificado como mapa.

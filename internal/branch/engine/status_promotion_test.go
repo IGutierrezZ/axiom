@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // `status` y la siguiente PR de la promoción de ramas (C-02-a, RF-BRA-30, RF-BRA-16, design D8): en

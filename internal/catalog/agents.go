@@ -1,6 +1,6 @@
 package catalog
 
-import "github.com/IGutierrezZ/axiom/v3/internal/model"
+import "github.com/IGutierrezZ/axiom/v4/internal/model"
 
 type Agent struct {
 	ID         model.AgentID

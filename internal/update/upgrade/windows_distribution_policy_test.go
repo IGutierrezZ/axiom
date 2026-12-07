@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // TestAxiomWindowsStableUpgradeRoutesToBinaryDownload pins that a stable
@@ -72,7 +72,7 @@ func TestAxiomWindowsStableUpgradeRoutesToBinaryDownload(t *testing.T) {
 func TestWindowsBetaAxiomUpgradeUsesShippedRegistryGoTarget(t *testing.T) {
 	const (
 		mainSHA = "abc1234"
-		module  = "github.com/IGutierrezZ/axiom/v3"
+		module  = "github.com/IGutierrezZ/axiom/v4"
 	)
 
 	var tool update.ToolInfo

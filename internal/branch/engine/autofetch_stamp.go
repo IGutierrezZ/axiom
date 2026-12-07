@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 )
 
 // Sello del último fetch correcto del autofetch (RF-BRA-39, design D-06): estado derivado y

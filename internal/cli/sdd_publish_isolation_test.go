@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 )
 
 // Aislamiento dinámico de la operación remota (DD-14, RF-PUB-07, RF-BRA-01): sobre un proyecto con un

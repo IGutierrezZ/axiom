@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // `done` en un multirepo de dos etapas (C-02-a, RF-BRA-31, W2 del informe de verificación): cada

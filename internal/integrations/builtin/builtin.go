@@ -3,8 +3,8 @@
 package builtin
 
 import (
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops"
 )
 
 // Plugins devuelve la lista cerrada de plugins de esta versión, en el orden del catálogo.

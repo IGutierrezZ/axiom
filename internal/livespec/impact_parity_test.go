@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
 )
 
 // RF-OLS-09: el marcador «Sin impacto en la spec» y su `Motivo:` los lee igual el carril ISO

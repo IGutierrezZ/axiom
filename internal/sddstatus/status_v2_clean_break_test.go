@@ -16,8 +16,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 )
 
 const freshV2RerunInstruction = "Start a fresh implementation state and rerun `axiom sdd status --contract axiom.sdd-status/v2`."

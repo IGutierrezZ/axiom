@@ -5,7 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests"
 )
 
 // Códigos de rechazo de validación.

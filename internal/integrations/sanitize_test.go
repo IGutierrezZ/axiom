@@ -7,7 +7,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
 )
 
 const canarySecret = "s3cr3t-CANARIO-9f8e7d"

@@ -3,7 +3,7 @@ package branch
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Continuaciones: toda negativa del dominio nombra una orden ejecutable (`axiom ...`

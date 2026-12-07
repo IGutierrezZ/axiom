@@ -7,9 +7,9 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/capabilitymanifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // supportedAgentCount guards the catalog itself: routing is unconditional for

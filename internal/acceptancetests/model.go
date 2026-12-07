@@ -1,8 +1,8 @@
 package acceptancetests
 
 import (
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // FileName es el nombre del artefacto de la batería dentro de la carpeta del cambio.

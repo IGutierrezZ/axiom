@@ -3,7 +3,7 @@ package dashboard
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddgate"
 )
 
 // GatesGateway es la frontera con el núcleo de puertas (C-06-f, D7): el dashboard no registra

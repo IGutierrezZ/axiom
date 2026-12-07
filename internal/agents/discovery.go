@@ -4,8 +4,8 @@ import (
 	"context"
 	"os"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 // InstalledAgent pairs an agent ID with its resolved config root directory.

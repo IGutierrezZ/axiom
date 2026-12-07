@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-const modulePath = "github.com/IGutierrezZ/axiom/v3/"
+const modulePath = "github.com/IGutierrezZ/axiom/v4/"
 
 // repoRoot es la raíz del módulo: este paquete vive en internal/integrations.
 func repoRoot(t *testing.T) string {

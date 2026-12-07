@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 func TestMain(m *testing.M) {
@@ -128,8 +128,8 @@ func TestRunStrategy_BetaAxiomSelfUpgradeUsesGoInstallMain(t *testing.T) {
 			Owner:         "Gentleman-Programming",
 			Repo:          "gentle-ai",
 			InstallMethod: update.InstallBinary,
-			GoImportPath:  "github.com/IGutierrezZ/axiom/v3/cmd/axiom",
-			GoModulePath:  "github.com/IGutierrezZ/axiom/v3",
+			GoImportPath:  "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
+			GoModulePath:  "github.com/IGutierrezZ/axiom/v4",
 		},
 		LatestVersion: "main@972997650b51",
 		Status:        update.UpdateAvailable,
@@ -144,14 +144,14 @@ func TestRunStrategy_BetaAxiomSelfUpgradeUsesGoInstallMain(t *testing.T) {
 	if gotName != "go" {
 		t.Fatalf("exec name = %q, want %q", gotName, "go")
 	}
-	wantArgs := []string{"install", "github.com/IGutierrezZ/axiom/v3/cmd/axiom@main"}
+	wantArgs := []string{"install", "github.com/IGutierrezZ/axiom/v4/cmd/axiom@main"}
 	if len(gotArgs) != len(wantArgs) || gotArgs[0] != wantArgs[0] || gotArgs[1] != wantArgs[1] {
 		t.Fatalf("exec args = %v, want %v", gotArgs, wantArgs)
 	}
 	for _, want := range []string{
-		"GONOSUMDB=github.com/IGutierrezZ/axiom/v3",
-		"GOPRIVATE=github.com/IGutierrezZ/axiom/v3",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v3",
+		"GONOSUMDB=github.com/IGutierrezZ/axiom/v4",
+		"GOPRIVATE=github.com/IGutierrezZ/axiom/v4",
+		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
 	} {
 		if !envContains(gotCmd.Env, want) {
 			t.Fatalf("go install env missing %q in %v", want, gotCmd.Env)
@@ -169,19 +169,19 @@ func envContains(env []string, want string) bool {
 }
 
 func TestGoProxyBypassEnvPreservesExistingPatterns(t *testing.T) {
-	module := "github.com/IGutierrezZ/axiom/v3"
+	module := "github.com/IGutierrezZ/axiom/v4"
 	env := goProxyBypassEnv([]string{
 		"PATH=/usr/bin",
 		"GONOSUMDB=example.com/private",
 		"GOPRIVATE=github.com/acme/*",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v3",
+		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
 	}, module)
 
 	for _, want := range []string{
 		"PATH=/usr/bin",
-		"GONOSUMDB=github.com/IGutierrezZ/axiom/v3,example.com/private",
-		"GOPRIVATE=github.com/IGutierrezZ/axiom/v3,github.com/acme/*",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v3",
+		"GONOSUMDB=github.com/IGutierrezZ/axiom/v4,example.com/private",
+		"GOPRIVATE=github.com/IGutierrezZ/axiom/v4,github.com/acme/*",
+		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
 	} {
 		if !envContains(env, want) {
 			t.Fatalf("env missing %q in %v", want, env)
@@ -290,7 +290,7 @@ func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 	}{
 		{name: "binary declaration", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary}},
 		{name: "legacy script declaration is disabled", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallScript}},
-		{name: "go import path does not divert a stable upgrade", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v3"}},
+		{name: "go import path does not divert a stable upgrade", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v4"}},
 	}
 
 	for _, tc := range tests {
@@ -303,7 +303,7 @@ func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 	}
 
 	t.Run("beta keeps the go install route", func(t *testing.T) {
-		tool := update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v3/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v3"}
+		tool := update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v4"}
 		profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: true}
 		r := update.UpdateResult{Tool: tool, LatestVersion: "main@abc1234", Status: update.UpdateAvailable}
 		if method := upgradeMethod(r, profile); method != update.InstallGoInstall {

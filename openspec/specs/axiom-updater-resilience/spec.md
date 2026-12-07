@@ -89,6 +89,7 @@ El símbolo de versión en `cmd/axiom/main.go` DEBE declararse como variable mut
 1. el valor inyectado;
 2. si no hay inyección, `debug.ReadBuildInfo().Main.Version`, que `go install …@vX` rellena, salvo que esté vacía o sea `(devel)`;
 3. la constante `fallbackVersion` como último recurso.
+(Previously: el escenario de `go install` usaba la ruta `/v3` y la versión `v3.6.0`.)
 
 #### Scenario: Inyección de versión en tiempo de enlace
 - **DADO** una compilación con `-ldflags="-X main.version=v3.5.0"`
@@ -96,11 +97,9 @@ El símbolo de versión en `cmd/axiom/main.go` DEBE declararse como variable mut
 - **ENTONCES** la salida refleja `v3.5.0`
 
 #### Scenario: Binario instalado con go install
-- **DADO** un binario instalado con `go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@v3.6.0`, sin ldflags
+- **DADO** un binario instalado con `go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@v4.0.0`, sin ldflags
 - **CUANDO** se ejecuta `axiom --version`
-- **ENTONCES** la salida refleja `v3.6.0`, no la constante `fallbackVersion`
-
----
+- **ENTONCES** la salida refleja `v4.0.0`, no la constante `fallbackVersion`
 
 ### Requirement: Registro durable de la versión upstream de referencia (RF-UPD-08)
 

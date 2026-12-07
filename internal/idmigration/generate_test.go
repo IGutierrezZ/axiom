@@ -15,7 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/legacyid"
+	"github.com/IGutierrezZ/axiom/v4/internal/legacyid"
 )
 
 // mapEntry es una entrada de openspec/id-map.yaml (esquema axiom.id-map/v1).

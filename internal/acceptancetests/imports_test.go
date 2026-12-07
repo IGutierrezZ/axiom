@@ -10,8 +10,8 @@ import (
 )
 
 var allowedInternal = map[string]bool{
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid":       true,
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence": true,
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid":       true,
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence": true,
 }
 
 // TestPackageImports fija el núcleo puro: solo internal/reqid, internal/isoevidence y la

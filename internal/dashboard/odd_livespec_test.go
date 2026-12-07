@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/livespec"
+	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
 )
 
 // RF-OLS-01: la sección `## Spec viva` NO DEBE alterar el listado ni el recuento de

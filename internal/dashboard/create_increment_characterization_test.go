@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 )
 
 // characterizationProject es el proyecto de estas pruebas: desde INC-25 S8-c4 `CreateIncrement`

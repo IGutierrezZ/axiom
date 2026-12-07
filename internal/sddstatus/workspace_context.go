@@ -3,7 +3,7 @@ package sddstatus
 import (
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Identidad del documento que proyecta ResolveWorkspaceTechnicalContext.

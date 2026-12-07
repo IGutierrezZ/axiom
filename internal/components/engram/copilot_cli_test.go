@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/copilotcli"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/copilotcli"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
 )
 
 // copilotCLIHome aísla un home que es además el home real del proceso (COPILOT_HOME

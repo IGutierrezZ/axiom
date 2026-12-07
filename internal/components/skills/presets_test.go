@@ -3,7 +3,7 @@ package skills
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 func TestDefaultSkillsIncludeSDDAndFoundationSkills(t *testing.T) {

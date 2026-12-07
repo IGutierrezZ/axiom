@@ -104,7 +104,7 @@ func (t ToolInfo) GoInstallResolvable() bool {
 	}
 	// A major-version suffix (v2, v3, ...) immediately after the declared
 	// module makes `go install` resolve a DIFFERENT module (m + "/" + suffix).
-	// `.../axiom` therefore does not make `.../axiom/v3/...` resolvable.
+	// `.../axiom` therefore does not make `.../axiom/v4/...` resolvable.
 	rest := p[len(m)+1:]
 	seg, _, _ := strings.Cut(rest, "/")
 	return !isGoMajorVersionSuffix(seg)

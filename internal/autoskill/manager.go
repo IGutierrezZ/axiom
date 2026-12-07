@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathsafe"
-	"github.com/IGutierrezZ/axiom/v3/internal/skillcheck"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathsafe"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillcheck"
 )
 
 // IndexRegenerator refreshes the unified skills index after a successful

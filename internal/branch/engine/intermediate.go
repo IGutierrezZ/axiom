@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"path"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // intermediateMerge dice si la carpeta de un cambio presente en el árbol de la rama de

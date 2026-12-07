@@ -1,6 +1,6 @@
 package state
 
-import "github.com/IGutierrezZ/axiom/v3/internal/model"
+import "github.com/IGutierrezZ/axiom/v4/internal/model"
 
 // PhaseModelOverrides sustituye las asignaciones de modelo por fase de uno o más
 // adaptadores durante una sincronización. Un mapa nil deja el adaptador como está

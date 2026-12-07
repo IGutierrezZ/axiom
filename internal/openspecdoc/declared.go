@@ -1,6 +1,6 @@
 package openspecdoc
 
-import "github.com/IGutierrezZ/axiom/v3/internal/reqid"
+import "github.com/IGutierrezZ/axiom/v4/internal/reqid"
 
 // ParseChangeSpec lee el `specs/<capacidad>/spec.md` de un cambio. Una delta con secciones
 // ADDED, MODIFIED, REMOVED o RENAMED se lee como tal; una capacidad nueva escrita como
