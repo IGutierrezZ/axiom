@@ -46,3 +46,16 @@ func TestVerificationGateParentActsOnExhaustedCorrections(t *testing.T) {
 		"Ask the user only for a genuinely human decision.",
 	})
 }
+
+// TestVerificationGateVerifierDoesNotRerunTheWritersSuite fija que el verificador
+// independiente no repite la suite que informó el writer, salvo el comando fallido
+// exacto del usuario, y que su método sigue el tipo de cambio (gentle-ai 1ac23b15).
+func TestVerificationGateVerifierDoesNotRerunTheWritersSuite(t *testing.T) {
+	assertGateCarries(t, []string{
+		"- **Independent verifier**: it does not re-run the suite the writer reported, because the parent spot check covers the writer's results;",
+		"the exception is a failure the user reported, whose exact command the parent passes verbatim and the verifier runs, even when it is that suite, against the baseline and against the change.",
+		"Its method follows the change kind the parent names: an external tool or environment change is reproduced in the real case with the real tool and the verifier's own probes;",
+		"prompt or contract text is compared sentence by sentence with the baseline, reporting each lost qualifier and each contradiction;",
+		"other code gets probes aimed at what the change can break.",
+	})
+}
