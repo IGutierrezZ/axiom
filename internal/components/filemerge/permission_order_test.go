@@ -108,3 +108,80 @@ func TestPermissionMergeKeepsAddedCatchAllAheadOfAddedRules(t *testing.T) {
 		})
 	}
 }
+
+// ruleOrderAt returns the keys of the object at path in document order.
+func ruleOrderAt(t *testing.T, raw []byte, path ...string) []string {
+	t.Helper()
+	node := json.RawMessage(normalizeJSON(raw))
+	for _, key := range path {
+		var object map[string]json.RawMessage
+		if err := json.Unmarshal(node, &object); err != nil {
+			t.Fatalf("decode %v: %v\n%s", path, err, raw)
+		}
+		node = object[key]
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(node)))
+	if _, err := decoder.Token(); err != nil {
+		t.Fatalf("%v is not an object: %v\n%s", path, err, raw)
+	}
+	var keys []string
+	for decoder.More() {
+		key, _ := decoder.Token()
+		var ignored json.RawMessage
+		if err := decoder.Decode(&ignored); err != nil {
+			t.Fatalf("decode %v: %v\n%s", path, err, raw)
+		}
+		keys = append(keys, key.(string))
+	}
+	return keys
+}
+
+// Un objeto de permisos que el overlay sustituye con __replace__ es entero de
+// Axiom: al actualizar, una regla nueva no puede quedar delante del "*": "deny"
+// existente, porque OpenCode resuelve por última coincidencia y la anularía.
+func TestReplacedTaskPermissionKeepsCatchAllFirstOnUpgrade(t *testing.T) {
+	base := `{"agent":{"axiom-orchestrator":{"mode":"primary","permission":{"question":"allow","task":{"*":"deny","general":"allow","explore":"allow","sdd-init":"allow","sdd-apply":"allow"}}}}}`
+	overlay := `{"agent":{"axiom-orchestrator":{"permission":{"task":{"__replace__":{"*":"deny","general":"allow","explore":"allow","sdd-init":"allow","sdd-research":"allow","sdd-apply":"allow"}}}}}}`
+	want := []string{"*", "explore", "general", "sdd-apply", "sdd-init", "sdd-research"}
+	task := []string{"agent", "axiom-orchestrator", "permission", "task"}
+	for name, merge := range map[string]func() ([]byte, error){
+		"objects":        func() ([]byte, error) { return MergeJSONObjects([]byte(base), []byte(overlay)) },
+		"preserve jsonc": func() ([]byte, error) { return MergeJSONObjectsPreserveJSONC([]byte(base), []byte(overlay)) },
+		"jsonc path": func() ([]byte, error) {
+			return MergeJSONObjectsForPath("opencode.jsonc", []byte("// configuración\n"+base), []byte(overlay))
+		},
+		"fresh install": func() ([]byte, error) { return MergeJSONObjects([]byte(`{}`), []byte(overlay)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, err := merge()
+			if err != nil {
+				t.Fatalf("merge: %v", err)
+			}
+			if got := ruleOrderAt(t, out, task...); !slices.Equal(got, want) {
+				t.Fatalf("task order = %v, want %v\n%s", got, want, out)
+			}
+		})
+	}
+}
+
+// Solo el objeto sustituido sigue el orden canónico: un mapa agent sustituido
+// entero con agentes leídos del propio fichero conserva el orden de las reglas
+// del usuario que contiene.
+func TestReplacedAgentMapKeepsUserRuleOrder(t *testing.T) {
+	agent := `{"revisor":{"permission":{"bash":{"git push *":"deny","*":"allow","git status":"ask"}}}}`
+	base := `{"agent":` + agent + `}`
+	overlay := `{"agent":{"__replace__":` + agent + `}}`
+	want := []string{"git push *", "*", "git status"}
+	for name, merge := range map[string]func([]byte, []byte) ([]byte, error){
+		"objects":        MergeJSONObjects,
+		"preserve jsonc": MergeJSONObjectsPreserveJSONC,
+	} {
+		out, err := merge([]byte(base), []byte(overlay))
+		if err != nil {
+			t.Fatalf("%s: merge: %v", name, err)
+		}
+		if got := ruleOrderAt(t, out, "agent", "revisor", "permission", "bash"); !slices.Equal(got, want) {
+			t.Fatalf("%s: bash order = %v, want %v\n%s", name, got, want, out)
+		}
+	}
+}
