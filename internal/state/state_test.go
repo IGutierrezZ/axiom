@@ -1203,12 +1203,9 @@ var persistFuncs = []struct {
 	{name: "WriteReconciled", run: func(home string, s InstallState) error { return WriteReconciled(home, s) }},
 }
 
-// TestUpstreamVersion_DefaultBackfillOnWrite verifies that writing a state
-// without the field leaves upstream_version == DefaultUpstreamVersion ("3.4.0")
-// in ~/.axiom/state.json (REQ-22.9 scenario "El estado expone upstream_version").
-// TestUpstreamVersion_InitialValueFromNewInstallState pins REQ-22.9: the
+// TestUpstreamVersion_InitialValueFromNewInstallState pins RF-UPD-08: the
 // ecosystem state established by this version records upstream_version with its
-// initial value 3.4.0. The value comes from NewInstallState, never from a
+// initial value 5.1.0. The value comes from NewInstallState, never from a
 // write-side backfill: writes must stay lossless and never invent a field the
 // caller did not set.
 func TestUpstreamVersion_InitialValueFromNewInstallState(t *testing.T) {
@@ -1222,15 +1219,15 @@ func TestUpstreamVersion_InitialValueFromNewInstallState(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !contains(string(data), `"upstream_version": "3.4.0"`) {
-				t.Errorf("state.json must contain upstream_version 3.4.0; got:\n%s", data)
+			if !contains(string(data), `"upstream_version": "5.1.0"`) {
+				t.Errorf("state.json must contain upstream_version 5.1.0; got:\n%s", data)
 			}
 			got, err := Read(home)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.UpstreamVersion != "3.4.0" {
-				t.Errorf("UpstreamVersion = %q, want %q", got.UpstreamVersion, "3.4.0")
+			if got.UpstreamVersion != "5.1.0" {
+				t.Errorf("UpstreamVersion = %q, want %q", got.UpstreamVersion, "5.1.0")
 			}
 		})
 	}
@@ -1252,10 +1249,10 @@ func TestUpstreamVersion_InitialValueFromNewInstallState(t *testing.T) {
 }
 
 // TestUpstreamVersion_ValueHasNoVPrefix pins the persisted format: the spec
-// fixes "3.4.0" without a "v" prefix even though the proposal said v3.4.0.
+// fixes "5.1.0" without a "v" prefix even though the upstream tag is v5.1.0.
 func TestUpstreamVersion_ValueHasNoVPrefix(t *testing.T) {
-	if DefaultUpstreamVersion != "3.4.0" {
-		t.Fatalf("DefaultUpstreamVersion = %q, want %q", DefaultUpstreamVersion, "3.4.0")
+	if DefaultUpstreamVersion != "5.1.0" {
+		t.Fatalf("DefaultUpstreamVersion = %q, want %q", DefaultUpstreamVersion, "5.1.0")
 	}
 	if strings.HasPrefix(DefaultUpstreamVersion, "v") {
 		t.Fatalf("DefaultUpstreamVersion = %q, must not carry a %q prefix", DefaultUpstreamVersion, "v")

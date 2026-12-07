@@ -103,12 +103,14 @@ El símbolo de versión en `cmd/axiom/main.go` DEBE declararse como variable mut
 
 ### Requirement: Registro durable de la versión upstream de referencia (RF-UPD-08)
 
-El archivo de estado de usuario (`~/.axiom/state.json`) DEBE mantener la clave de auditoría `upstream_version` inicializada con el techo de referencia (`"3.4.0"`), sin ser sobreescrita ni consumida automáticamente por rutas de ejecución.
+El archivo de estado de usuario (`~/.axiom/state.json`) DEBE mantener la clave de auditoría `upstream_version` inicializada con la versión upstream de referencia (`"5.1.0"`), sin ser sobreescrita ni consumida automáticamente por rutas de ejecución.
+(Previously: la referencia era el techo congelado `"3.4.0"` del INC-20)
 
 #### Scenario: Conservación de la versión upstream de referencia
 - **DADO** la inicialización de estado de Axiom
 - **CUANDO** se consulta `state.json`
-- **ENTONCES** el registro contiene `upstream_version: "3.4.0"`
+- **ENTONCES** el registro contiene `upstream_version: "5.1.0"`
+
 ### Requirement: Reinicio pendiente detectado en el dashboard (RF-UPD-09)
 
 El dashboard DEBE comparar la versión del proceso en ejecución con la del binario de Axiom que arrancaría al reiniciarse. Cuando difieren y el binario instalado no está por detrás de la última versión publicada, DEBE ofrecer reiniciar el dashboard y NO DEBE ofrecer ni ejecutar una actualización. Si no puede leer la versión del binario instalado, DEBE comprobar con la versión del proceso, como hasta ahora.
