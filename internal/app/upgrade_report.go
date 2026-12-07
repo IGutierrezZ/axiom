@@ -12,77 +12,20 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 	"github.com/IGutierrezZ/axiom/v3/internal/update"
 	"github.com/IGutierrezZ/axiom/v3/internal/update/upgrade"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
-
-// Upgrade status literals for UpgradeRunReport.Status and
-// UpgradeToolOutcome.Status. They mirror upgrade.ToolUpgradeStatus so
-// consumers that only read the structured report need no upgrade import (D-06).
-const (
-	UpgradeStatusSucceeded = "succeeded"
-	UpgradeStatusFailed    = "failed"
-	UpgradeStatusSkipped   = "skipped"
-)
-
-// UpgradeToolOutcome is the structured outcome of one tool inside a
-// binary-only upgrade run (D-06). Status carries the executor status verbatim:
-// "succeeded", "failed" or "skipped".
-type UpgradeToolOutcome struct {
-	ToolName   string
-	Status     string
-	NewVersion string
-	// ManualHint is populated when Status is "skipped" and the executor
-	// supplied an actionable manual fallback (ManualFallbackError.Hint).
-	ManualHint string
-}
-
-// UpgradeRunReport is the structured result of a binary-only upgrade run
-// (D-06). It is derived from executor structure, never from parsed prose.
-//
-// Status is "failed" when any tool failed, "skipped" when the self-tool ended
-// in a manual fallback (nothing failed, but the fork binary was not replaced),
-// and "succeeded" otherwise.
-type UpgradeRunReport struct {
-	PerTool []UpgradeToolOutcome
-	// SelfToolName is the registry name of the self-tool ("axiom").
-	SelfToolName string
-	// RestartRequired is true only when the self-tool terminated in
-	// UpgradeSucceeded, i.e. the running binary was replaced (REQ-22.6).
-	// It is derived from the shared identity predicate (D-08).
-	RestartRequired bool
-	// ManualHint is populated when the self-tool outcome is "skipped".
-	ManualHint string
-	Status     string
-}
-
-// ResolveSyncSkip encodes the post-upgrade sync skip rule (REQ-22.6): when the
-// running axiom binary was replaced, sync MUST NOT run and MUST be reported
-// with an explicit reason. A fatal upgrade failure also skips sync. This is the
-// single source of truth for Web UI and TUI (D-08).
-//
-//	u.RestartRequired    -> true,  "restart-required"
-//	u.Status == "failed" -> true,  "upgrade-failed"
-//	otherwise            -> false, ""
-func ResolveSyncSkip(u UpgradeRunReport) (bool, string) {
-	if u.RestartRequired {
-		return true, "restart-required"
-	}
-	if u.Status == UpgradeStatusFailed {
-		return true, "upgrade-failed"
-	}
-	return false, ""
-}
 
 // RunUpgradeReport runs the same binary-only upgrade the `upgrade` verb runs
 // (never install, never sync) and returns the structured outcome.
-func RunUpgradeReport(ctx context.Context, stdout io.Writer) (UpgradeRunReport, error) {
+func RunUpgradeReport(ctx context.Context, stdout io.Writer) (upgradereport.Report, error) {
 	return RunUpgradeReportWithChannel(ctx, stdout, "")
 }
 
 // RunUpgradeReportWithChannel runs the binary-only upgrade with an optional channel override (e.g. "main", "beta", "stable").
-func RunUpgradeReportWithChannel(ctx context.Context, stdout io.Writer, channel string) (UpgradeRunReport, error) {
+func RunUpgradeReportWithChannel(ctx context.Context, stdout io.Writer, channel string) (upgradereport.Report, error) {
 	detection, err := detectSystem(ctx)
 	if err != nil {
-		return UpgradeRunReport{Status: UpgradeStatusFailed}, fmt.Errorf("detect system: %w", err)
+		return upgradereport.Report{Status: upgradereport.StatusFailed}, fmt.Errorf("detect system: %w", err)
 	}
 
 	if channel != "" {
@@ -109,14 +52,14 @@ func RunUpgradeReportWithChannel(ctx context.Context, stdout io.Writer, channel 
 // structured report existed and additionally classifies the outcome (D-06).
 // Issue #535: args are the once-parsed upgradeArgs; this function never
 // reparses raw CLI arguments.
-func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.DetectionResult, stdout io.Writer) (UpgradeRunReport, error) {
+func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.DetectionResult, stdout io.Writer) (upgradereport.Report, error) {
 	dryRun := args.dryRun
 	noBackup := args.noBackup
 	toolFilter := args.toolFilter
 
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return UpgradeRunReport{Status: UpgradeStatusFailed}, fmt.Errorf("resolve home directory: %w", err)
+		return upgradereport.Report{Status: upgradereport.StatusFailed}, fmt.Errorf("resolve home directory: %w", err)
 	}
 
 	profile := cli.ResolveInstallProfile(detection)
@@ -137,7 +80,7 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 	sp.Finish(checkErr == nil)
 	if checkErr != nil {
 		_, _ = fmt.Fprint(stdout, update.RenderCLI(checkResults))
-		return UpgradeRunReport{Status: UpgradeStatusFailed}, checkErr
+		return upgradereport.Report{Status: upgradereport.StatusFailed}, checkErr
 	}
 	if args.to != "" {
 		warnProjectsAboveTarget(stdout, args.to)
@@ -188,16 +131,16 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 // classifyUpgradeRun derives the structured report from executor results. The
 // restart flag and the manual hint come from the shared identity predicate, so
 // a rename of the self-tool can never disable them (RF-UPD-03, D-08).
-func classifyUpgradeRun(report upgrade.UpgradeReport) UpgradeRunReport {
-	structured := UpgradeRunReport{
+func classifyUpgradeRun(report upgrade.UpgradeReport) upgradereport.Report {
+	structured := upgradereport.Report{
 		SelfToolName: selfToolRegistryName(),
-		Status:       UpgradeStatusSucceeded,
+		Status:       upgradereport.StatusSucceeded,
 	}
 	anyFailed := false
 	selfSkipped := false
 
 	for _, r := range report.Results {
-		structured.PerTool = append(structured.PerTool, UpgradeToolOutcome{
+		structured.PerTool = append(structured.PerTool, upgradereport.ToolOutcome{
 			ToolName:   r.ToolName,
 			Status:     string(r.Status),
 			NewVersion: r.NewVersion,
@@ -220,11 +163,11 @@ func classifyUpgradeRun(report upgrade.UpgradeReport) UpgradeRunReport {
 
 	switch {
 	case anyFailed:
-		structured.Status = UpgradeStatusFailed
+		structured.Status = upgradereport.StatusFailed
 	case selfSkipped:
-		structured.Status = UpgradeStatusSkipped
+		structured.Status = upgradereport.StatusSkipped
 	default:
-		structured.Status = UpgradeStatusSucceeded
+		structured.Status = upgradereport.StatusSucceeded
 	}
 	return structured
 }

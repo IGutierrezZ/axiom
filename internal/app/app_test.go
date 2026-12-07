@@ -22,94 +22,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/update/upgrade"
 )
 
-// TestListBackupsNewestFirst verifies that ListBackups returns manifests sorted
-// newest-first by CreatedAt timestamp, matching the spec "newest first" ordering.
-func TestListBackupsNewestFirst(t *testing.T) {
-	home := t.TempDir()
-	backupRoot := backup.BackupRootFor(home)
-
-	older := backup.Manifest{
-		ID:        "older",
-		CreatedAt: time.Date(2026, 3, 20, 10, 0, 0, 0, time.UTC),
-		RootDir:   filepath.Join(backupRoot, "older"),
-		Entries:   []backup.ManifestEntry{},
-	}
-	newer := backup.Manifest{
-		ID:        "newer",
-		CreatedAt: time.Date(2026, 3, 22, 15, 4, 5, 0, time.UTC),
-		RootDir:   filepath.Join(backupRoot, "newer"),
-		Entries:   []backup.ManifestEntry{},
-	}
-
-	// Write older backup first.
-	for _, m := range []backup.Manifest{older, newer} {
-		dir := filepath.Join(backupRoot, m.ID)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatalf("MkdirAll: %v", err)
-		}
-		if err := backup.WriteManifest(filepath.Join(dir, backup.ManifestFilename), m); err != nil {
-			t.Fatalf("WriteManifest: %v", err)
-		}
-	}
-
-	// Temporarily override home dir resolution for ListBackups.
-	setupMockHome(t, home)
-
-	manifests := ListBackups()
-
-	if len(manifests) != 2 {
-		t.Fatalf("ListBackups() returned %d manifests, want 2", len(manifests))
-	}
-
-	// Newest must be first.
-	if manifests[0].ID != "newer" {
-		t.Errorf("ListBackups()[0].ID = %q, want %q (newest first)", manifests[0].ID, "newer")
-	}
-	if manifests[1].ID != "older" {
-		t.Errorf("ListBackups()[1].ID = %q, want %q", manifests[1].ID, "older")
-	}
-}
-
-// TestListBackupsWithSourceMetadata verifies that ListBackups returns manifests
-// with Source metadata intact, so display labels can use the source field.
-func TestListBackupsWithSourceMetadata(t *testing.T) {
-	home := t.TempDir()
-	backupRoot := backup.BackupRootFor(home)
-
-	m := backup.Manifest{
-		ID:          "test-with-source",
-		CreatedAt:   time.Now().UTC(),
-		RootDir:     filepath.Join(backupRoot, "test-with-source"),
-		Source:      backup.BackupSourceInstall,
-		Description: "pre-install snapshot",
-		Entries:     []backup.ManifestEntry{},
-	}
-
-	dir := filepath.Join(backupRoot, m.ID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	if err := backup.WriteManifest(filepath.Join(dir, backup.ManifestFilename), m); err != nil {
-		t.Fatalf("WriteManifest: %v", err)
-	}
-
-	setupMockHome(t, home)
-
-	manifests := ListBackups()
-
-	if len(manifests) != 1 {
-		t.Fatalf("ListBackups() returned %d manifests, want 1", len(manifests))
-	}
-
-	got := manifests[0]
-	if got.Source != backup.BackupSourceInstall {
-		t.Errorf("Source = %q, want %q", got.Source, backup.BackupSourceInstall)
-	}
-	if got.Description != "pre-install snapshot" {
-		t.Errorf("Description = %q, want %q", got.Description, "pre-install snapshot")
-	}
-}
-
 // TestRunArgsRestoreListIsDispatched verifies that `axiom restore --list`
 // is correctly dispatched through RunArgs and produces a meaningful response
 // (either a backup list or a "no backups" message — never "unknown command").
@@ -171,18 +83,18 @@ func TestRunArgsRestoreByIDWithYes(t *testing.T) {
 	setupMockHome(t, home)
 
 	// Integration evidence for [D-12]: a legacy-root backup must still be
-	// discoverable through ListBackups before this increment's writer
+	// discoverable through backup.ListManifests before this increment's writer
 	// migration is exercised anywhere else in this test — the dual-root read
 	// contract from INC-12 is unaffected by RF-DIS-07/RF-DIS-08.
 	found := false
-	for _, listed := range ListBackups() {
+	for _, listed := range backup.ListManifests() {
 		if listed.ID == m.ID {
 			found = true
 			break
 		}
 	}
 	if !found {
-		t.Fatalf("ListBackups() did not resolve legacy-root backup %q — dual-root read contract [D-12] broken", m.ID)
+		t.Fatalf("backup.ListManifests() did not resolve legacy-root backup %q — dual-root read contract [D-12] broken", m.ID)
 	}
 
 	var buf bytes.Buffer
@@ -408,10 +320,10 @@ func TestListBackupsFallsBackGracefullyForOldManifests(t *testing.T) {
 
 	setupMockHome(t, home)
 
-	manifests := ListBackups()
+	manifests := backup.ListManifests()
 
 	if len(manifests) != 1 {
-		t.Fatalf("ListBackups() returned %d manifests, want 1", len(manifests))
+		t.Fatalf("backup.ListManifests() returned %d manifests, want 1", len(manifests))
 	}
 
 	// Must not panic — DisplayLabel should handle empty Source gracefully.

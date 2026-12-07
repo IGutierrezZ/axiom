@@ -6,14 +6,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // POST /api/system/update cambia estado: solo lo acepta el propio dashboard (Host y
 // Origin de 127.0.0.1/localhost en el puerto realmente enlazado). CORS abierto y DNS
 // rebinding no deben poder lanzar una actualización desde otra página.
 func TestUpdateEndpoint_RejectsForeignOriginAndHost(t *testing.T) {
-	stubUpgradeSequence(t, app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil,
+	stubUpgradeSequence(t, upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil,
 		&EcosystemActionResponse{Success: true}, nil)
 	cases := []struct {
 		name, host, origin string

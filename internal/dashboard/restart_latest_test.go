@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // Reinicio forzado con la última versión (RF-UPD-10).
@@ -35,7 +35,7 @@ func TestRestartJob_RelaunchesWithoutInstallingWhenUpToDate(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			upgrades := stubCountingUpgrade(t, app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil)
+			upgrades := stubCountingUpgrade(t, upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil)
 			svc := updateTestService(t, tc.info)
 			restarted := awaitRestart(svc)
 
@@ -54,7 +54,7 @@ func TestRestartJob_RelaunchesWithoutInstallingWhenUpToDate(t *testing.T) {
 }
 
 func TestRestartJob_InstallsTheLatestVersionBeforeRelaunching(t *testing.T) {
-	upgrades := stubCountingUpgrade(t, app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom", RestartRequired: true}, nil)
+	upgrades := stubCountingUpgrade(t, upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom", RestartRequired: true}, nil)
 	svc := updateTestService(t, availableVersion)
 	restarted := awaitRestart(svc)
 
@@ -66,7 +66,7 @@ func TestRestartJob_InstallsTheLatestVersionBeforeRelaunching(t *testing.T) {
 }
 
 func TestRestartJob_RelaunchesEvenWhenTheOwnBinaryWasNotReplaced(t *testing.T) {
-	stubUpgradeSequence(t, app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded, SelfToolName: "axiom"}, nil,
+	stubUpgradeSequence(t, upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"}, nil,
 		&EcosystemActionResponse{Success: true, Action: "sync"}, nil)
 	svc := updateTestService(t, availableVersion)
 	restarted := awaitRestart(svc)
@@ -76,7 +76,7 @@ func TestRestartJob_RelaunchesEvenWhenTheOwnBinaryWasNotReplaced(t *testing.T) {
 }
 
 func TestRestartJob_InstallFailureKeepsServing(t *testing.T) {
-	stubCountingUpgrade(t, app.UpgradeRunReport{Status: app.UpgradeStatusFailed}, errors.New("boom"))
+	stubCountingUpgrade(t, upgradereport.Report{Status: upgradereport.StatusFailed}, errors.New("boom"))
 	svc := updateTestService(t, availableVersion)
 	restarted := awaitRestart(svc)
 
@@ -93,7 +93,7 @@ func TestRestartJob_InstallFailureKeepsServing(t *testing.T) {
 }
 
 func TestRestartEndpoint_StartsTheForcedJobAndRejectsForeignHosts(t *testing.T) {
-	stubCountingUpgrade(t, app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil)
+	stubCountingUpgrade(t, upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil)
 
 	svc := updateTestService(t, VersionInfo{Latest: "v3.6.0", Status: versionStatusUpToDate})
 	srv := NewServer(svc)

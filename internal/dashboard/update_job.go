@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
 	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // Fases del trabajo de actualización que expone GET /api/system/update/status.
@@ -275,7 +275,7 @@ func (s *Service) runUpdateJob(force bool) {
 		return
 	}
 	// «skipped»: la herramienta propia terminó en un relevo manual y no se reemplazó.
-	if upgrade.Status == app.UpgradeStatusSkipped && !upgrade.RestartRequired {
+	if upgrade.Status == upgradereport.StatusSkipped && !upgrade.RestartRequired {
 		j.finish(updatePhaseFailed, "Axiom no se pudo actualizar automáticamente.", hintOrDefault(upgrade.ManualHint, info.Latest), nil)
 		return
 	}

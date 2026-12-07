@@ -193,48 +193,6 @@ func TestRunUpgradeReport_RestartRequiredOnlyForSelfToolSuccess(t *testing.T) {
 	}
 }
 
-func TestResolveSyncSkip(t *testing.T) {
-	tests := []struct {
-		name       string
-		report     UpgradeRunReport
-		wantSkip   bool
-		wantReason string
-	}{
-		{
-			name:     "restart required skips sync",
-			report:   UpgradeRunReport{Status: "succeeded", RestartRequired: true},
-			wantSkip: true, wantReason: "restart-required",
-		},
-		{
-			name:     "fatal upgrade failure skips sync",
-			report:   UpgradeRunReport{Status: "failed"},
-			wantSkip: true, wantReason: "upgrade-failed",
-		},
-		{
-			name:     "happy path runs sync",
-			report:   UpgradeRunReport{Status: "succeeded"},
-			wantSkip: false, wantReason: "",
-		},
-		{
-			name:     "manual self-tool fallback without replacement runs sync",
-			report:   UpgradeRunReport{Status: "skipped", ManualHint: "build manually"},
-			wantSkip: false, wantReason: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			skip, reason := ResolveSyncSkip(tt.report)
-			if skip != tt.wantSkip {
-				t.Fatalf("ResolveSyncSkip() skip = %v, want %v", skip, tt.wantSkip)
-			}
-			if reason != tt.wantReason {
-				t.Fatalf("ResolveSyncSkip() reason = %q, want %q", reason, tt.wantReason)
-			}
-		})
-	}
-}
-
 func TestRunUpgradeReport_CheckFailureIsFatalWithoutExecution(t *testing.T) {
 	origDetect := detectSystem
 	origCheckFiltered := updateCheckFiltered

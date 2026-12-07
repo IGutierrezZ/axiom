@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
 	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
 )
 
@@ -30,7 +29,7 @@ func (s *Service) binaryVersion() string {
 	if s.versions != nil && s.versions.current != nil {
 		return s.versions.current()
 	}
-	return app.Version
+	return AppVersion
 }
 
 // projectMinVersion lee `axiom.min_version` del proyecto abierto y la compara con el

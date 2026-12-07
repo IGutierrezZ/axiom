@@ -203,7 +203,7 @@ func promptRestoreConfirm(manifest backup.Manifest, stdin io.Reader, stdout io.W
 
 // listBackupsFromDir reads and sorts backups from the given homeDir,
 // scanning every root backup.BackupRoots reports (only the canonical one) and
-// de-duplicating by manifest ID. It is equivalent to app.ListBackups but operates on an explicit homeDir, keeping
+// de-duplicating by manifest ID. It is equivalent to backup.ListManifests but operates on an explicit homeDir, keeping
 // the cli package independent from the app package.
 //
 // El estado heredado de ~/.gentle-ai lo mueve antes internal/legacyhome.

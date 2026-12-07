@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
 	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
 )
 
@@ -24,7 +23,7 @@ var ErrDoctorActionBusy = errors.New("hay otra operación del ecosistema en curs
 // Seams de paquete: los tests observan la invocación sin escribir en el proyecto.
 var (
 	runSkillCheckFn = runSkillCheck
-	runSkillIndexFn = app.RunSkillIndex
+	runSkillIndexFn = runSkillIndex
 )
 
 // RunDoctorAction ejecuta en proceso una acción de remedio de la lista cerrada

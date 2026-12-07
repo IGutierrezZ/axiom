@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"context"
 	"errors"
 	"io"
 	"sync"
@@ -9,12 +10,19 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/model"
 	"github.com/IGutierrezZ/axiom/v3/internal/state"
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
+// AppVersion es la versión del binario que sirve el panel, la misma que imprime `axiom
+// --version`. La fija cmd/axiom al cargar, como cli.AppVersion; sin fijar vale "dev".
+var AppVersion = "dev"
+
 // Commands son las órdenes de la CLI que el panel ejecuta en proceso: las mismas funciones que
-// `axiom doctor`, `axiom restore`, `axiom install --scope workspace`, `axiom skill check` y la
-// guarda A de los escritores de un cambio. Las inyecta cmd/axiom con SetCommands, como las
-// pasarelas (SetGatesGateway, SetIntegrationsGateway): el panel no importa internal/cli.
+// `axiom doctor`, `axiom restore`, `axiom install --scope workspace`, `axiom skill check`, la
+// guarda A de los escritores de un cambio, y las de internal/app: una línea de `axiom`, la
+// actualización del binario y el índice de skills. Las inyecta cmd/axiom con SetCommands, como
+// las pasarelas (SetGatesGateway, SetIntegrationsGateway): el panel no importa internal/cli ni,
+// directa o transitivamente, nada que dependa de ella.
 type Commands struct {
 	// BuildDoctorChecks arma las comprobaciones de `axiom doctor`.
 	BuildDoctorChecks func(opts doctor.Options) []doctor.Check
@@ -33,6 +41,15 @@ type Commands struct {
 	// SaveProjectPhaseModels guarda las asignaciones, regenera los adaptadores agents y devuelve
 	// los ficheros que cambiaron.
 	SaveProjectPhaseModels func(projectDir string, agents []model.AgentID, overrides state.PhaseModelOverrides) ([]string, error)
+	// RunArgsFrom ejecuta en proceso la línea de `axiom` args con startDir como raíz del proyecto.
+	RunArgsFrom func(args []string, stdout io.Writer, startDir string) error
+	// RunUpgradeReport ejecuta la actualización solo del binario, en el canal channel si no está
+	// vacío, y devuelve su informe estructurado.
+	RunUpgradeReport func(ctx context.Context, stdout io.Writer, channel string) (upgradereport.Report, error)
+	// RegenerateSkillsIndex regenera el índice unificado de skills de cwd.
+	RegenerateSkillsIndex func(cwd, home string) error
+	// RunSkillIndex ejecuta `axiom skill index` y devuelve su código de salida.
+	RunSkillIndex func(args []string, stdout, stderr io.Writer) int
 }
 
 // errCommandMissing es la negativa de una orden que no se inyectó: el proceso arrancó el panel
@@ -116,4 +133,37 @@ func saveProjectPhaseModels(projectDir string, agents []model.AgentID, overrides
 		return nil, errCommandMissing
 	}
 	return run(projectDir, agents, overrides)
+}
+
+func runAppArgs(args []string, stdout io.Writer, startDir string) error {
+	run := currentCommands().RunArgsFrom
+	if run == nil {
+		return errCommandMissing
+	}
+	return run(args, stdout, startDir)
+}
+
+func runUpgradeReport(ctx context.Context, stdout io.Writer, channel string) (upgradereport.Report, error) {
+	run := currentCommands().RunUpgradeReport
+	if run == nil {
+		return upgradereport.Report{Status: upgradereport.StatusFailed}, errCommandMissing
+	}
+	return run(ctx, stdout, channel)
+}
+
+func regenerateSkillsIndex(cwd, home string) error {
+	run := currentCommands().RegenerateSkillsIndex
+	if run == nil {
+		return errCommandMissing
+	}
+	return run(cwd, home)
+}
+
+func runSkillIndex(args []string, stdout, stderr io.Writer) int {
+	run := currentCommands().RunSkillIndex
+	if run == nil {
+		_, _ = io.WriteString(stderr, errCommandMissing.Error()+"\n")
+		return 1
+	}
+	return run(args, stdout, stderr)
 }

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // postUpdateService devuelve un servicio sobre un workspace con axiom.yaml.
@@ -99,9 +99,9 @@ func TestPostUpdateSync_IsSyncingWhileItRunsAndVisibleOverHTTP(t *testing.T) {
 	var upgrades int32
 	origReport := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = origReport })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (app.UpgradeRunReport, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
 		atomic.AddInt32(&upgrades, 1)
-		return app.UpgradeRunReport{Status: app.UpgradeStatusSucceeded}, nil
+		return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
 	}
 	again, started := svc.StartUpdate()
 	if started || again.Phase != "syncing" {
