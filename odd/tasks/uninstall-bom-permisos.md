@@ -35,8 +35,8 @@ Motivo: ninguna capacidad de `openspec/specs/` describe cómo reescribe la desin
 
 Ruta de todas: directa en línea (unidad de menos de unas 100 líneas de producción, sin disparadores de delegación). Previsión: unas 10 líneas de producción y unas 150 de pruebas; una PR.
 
-- [x] **T1.** `marshalLike` codifica con `filemerge.MarshalJSONPreservingPermissions`. Pruebas nuevas en `internal/components/uninstall/permission_order_test.go`: `TestOpenCodeUninstallKeepsBOMAndPermissionOrder` (tras desinstalar el SDD de OpenCode —agentes de Axiom, `share`— y sus permisos de un `opencode.json` con BOM y `{"permission":{"webfetch":"ask","bash":{"make deploy":"ask","*":"allow","git push *":"ask"}}}`, quedan un solo BOM, las reglas del usuario en su orden y solo el agente del usuario) y `TestUninstallJSONRewritesKeepPermissionOrder` (cada uno de los seis llamantes de `marshalLike` conserva el BOM y el orden de `permission`).
-- [ ] **T2.** Cierre: `pre-pr-check`, `axiom archive integrate --odd`, PR, checks obligatorios.
+- [x] **T1.** `marshalLike` codifica con `filemerge.MarshalJSONPreservingPermissions`. Pruebas nuevas en `internal/components/uninstall/permission_order_test.go`: `TestOpenCodeUninstallKeepsBOMAndPermissionOrder` (tras desinstalar el SDD de OpenCode —agentes de Axiom, `share`— y sus permisos de un `opencode.json` con BOM y `{"permission":{"webfetch":"ask","bash":{"make deploy":"ask","*":"allow","git push *":"ask"}}}`, quedan un solo BOM, las reglas del usuario en su orden y solo el agente del usuario) y `TestUninstallJSONRewritesKeepPermissionOrder` (cada uno de los seis llamantes de `marshalLike` conserva el BOM y el orden de `permission`). Commit `42289efa7`.
+- [ ] **T2.** Cierre: `pre-pr-check`, `axiom archive integrate --odd`, PR, checks obligatorios, merge commit y `done`. `archive integrate` hecho.
 
 ## Criterios de aceptación
 
@@ -48,7 +48,9 @@ Ruta de todas: directa en línea (unidad de menos de unas 100 líneas de producc
 
 - 2026-12-07: worktree creado sobre `origin/main` `c397a30b5` (incluye las PR #444 y #448); documento creado.
 - 2026-12-07: T1. Antes del arreglo, las siete pruebas nuevas fallaban: `permission` salía como `["bash","webfetch"]` y `permission.bash` como `["*","make deploy"]` (el BOM ya se conservaba). Después: `go test ./internal/components/uninstall -run 'PermissionOrder|BOM|Permission|OpenCode|JSON|Overlay|Managed|Share|Instructions|ContextFile|Gemini|ComponentOperations'` → `ok`; `-run 'Workspace|Project|Global|Context|Instruction|Remove'` → `ok`; `go vet` y `gofmt -l` limpios.
+- 2026-12-07: T2. `axiom archive integrate --odd uninstall-bom-permisos` → «No había nada que integrar: la spec viva no cambia» (sin impacto declarado).
+- 2026-12-07: T2. El primer `pr` paró en la guarda de tamaños (`TestProductionSizesDoNotGrow`: `workspace.go` 986 → 989 líneas por el comentario de `marshalLike`); el comentario queda en una línea (986, sin crecer) con un fixup. Rama rebasada sobre `main` `3ad9d7f94` (tras las PR #450 y #451, que cambia `filemerge/json_merge.go` pero deja igual `MarshalJSONPreservingPermissions`), sin conflictos, con el fixup absorbido: T1 pasa a `42289efa7`. Pruebas repetidas: `go test ./internal/components/uninstall -run 'PermissionOrder|BOM|Permission|OpenCode|JSON|Overlay|Managed|Share|Instructions|ContextFile|Gemini|ComponentOperations|Workspace|Project|Global|Context|Instruction|Remove'` → `ok`; `go test ./internal/sizeratchet -run TestProductionSizesDoNotGrow` → `ok`; `go vet` limpio.
 
 ## Siguiente paso
 
-T2: `scripts/axiom-worktree.sh pr uninstall-bom-permisos --lane odd` (ejecuta `pre-pr-check`) y checks obligatorios de la PR.
+T2: `scripts/axiom-worktree.sh pr uninstall-bom-permisos --lane odd`, checks obligatorios, merge commit y `scripts/axiom-worktree.sh done uninstall-bom-permisos --lane odd`.
