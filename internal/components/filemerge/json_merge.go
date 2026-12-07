@@ -9,7 +9,42 @@ import (
 	"strings"
 )
 
+// jsonBOM is the UTF-8 byte order mark some editors write before a JSON
+// document (Notepad, PowerShell 5.1 Set-Content -Encoding UTF8). It is encoding
+// metadata, not content: parsers ignore it and writers keep it when the user's
+// file already had one.
+var jsonBOM = []byte("\xEF\xBB\xBF")
+
+// splitJSONBOM separates a leading UTF-8 BOM from the document body.
+func splitJSONBOM(raw []byte) (bom, body []byte) {
+	if bytes.HasPrefix(raw, jsonBOM) {
+		return jsonBOM, raw[len(jsonBOM):]
+	}
+	return nil, raw
+}
+
+// withJSONBOMOf prefixes out with the BOM of base, when base has one. The
+// result is a fresh slice, so it never aliases base nor jsonBOM.
+func withJSONBOMOf(base, out []byte) []byte {
+	if bom, _ := splitJSONBOM(base); bom != nil {
+		return append(append([]byte{}, bom...), out...)
+	}
+	return out
+}
+
+// MergeJSONObjects deep-merges overlayJSON into baseJSON. A leading UTF-8 BOM
+// in the base is kept in the output, and the rest of the output is the same as
+// for the base without it.
 func MergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
+	merged, err := mergeJSONObjects(baseJSON, overlayJSON)
+	if err != nil {
+		return nil, err
+	}
+	return withJSONBOMOf(baseJSON, merged), nil
+}
+
+func mergeJSONObjects(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
+	_, baseJSON = splitJSONBOM(baseJSON)
 	base, err := unmarshalJSONObject(baseJSON)
 	if err != nil {
 		// Real user machines may have a malformed or non-JSON mcp.json (e.g. a file
@@ -55,10 +90,24 @@ func inVSCodeProjectDir(path string) bool {
 
 // MergeJSONObjectsPreserveJSONC merges JSON object overlays while preserving the
 // surrounding JSONC document text. It rewrites only top-level values touched by
-// the overlay, keeping unrelated comments and trailing commas intact.
+// the overlay, keeping unrelated comments and trailing commas intact. A leading
+// UTF-8 BOM is kept, and a refusal returns the base unchanged, BOM included.
 func MergeJSONObjectsPreserveJSONC(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
+	_, body := splitJSONBOM(baseJSON)
+	merged, err := mergeJSONObjectsPreserveJSONC(body, overlayJSON)
+	if err != nil {
+		if merged != nil {
+			// Refusals return the unchanged base document.
+			merged = baseJSON
+		}
+		return merged, err
+	}
+	return withJSONBOMOf(baseJSON, merged), nil
+}
+
+func mergeJSONObjectsPreserveJSONC(baseJSON []byte, overlayJSON []byte) ([]byte, error) {
 	if len(bytes.TrimSpace(baseJSON)) == 0 {
-		return MergeJSONObjects(baseJSON, overlayJSON)
+		return mergeJSONObjects(baseJSON, overlayJSON)
 	}
 	base, err := unmarshalJSONObject(baseJSON)
 	if err != nil {
@@ -103,7 +152,17 @@ func MarshalJSONPreservingPermissions(base []byte, value any) ([]byte, error) {
 // MergeJSONDefaultsForPath fills missing values without overriding user policy.
 // New rules precede existing rules, except an initial catch-all allow remains
 // the fallback before new defaults. Existing rule order and scalar values win.
+// A leading UTF-8 BOM in the base is kept in the output.
 func MergeJSONDefaultsForPath(path string, baseJSON, defaultsJSON []byte) ([]byte, error) {
+	_, body := splitJSONBOM(baseJSON)
+	merged, err := mergeJSONDefaultsForPath(path, body, defaultsJSON)
+	if err != nil {
+		return nil, err
+	}
+	return withJSONBOMOf(baseJSON, merged), nil
+}
+
+func mergeJSONDefaultsForPath(path string, baseJSON, defaultsJSON []byte) ([]byte, error) {
 	base, err := unmarshalJSONObject(baseJSON)
 	if err != nil {
 		return nil, fmt.Errorf("refuse defaults over unreadable settings: %w", err)
@@ -193,6 +252,7 @@ func marshalPermissionOrder(base []byte, value any, ordered bool) ([]byte, error
 }
 
 func unmarshalJSONObject(raw []byte) (map[string]any, error) {
+	_, raw = splitJSONBOM(raw)
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return map[string]any{}, nil
 	}
@@ -207,9 +267,9 @@ func unmarshalJSONObject(raw []byte) (map[string]any, error) {
 }
 
 // UnmarshalJSONObject decodes a JSON object using the same JSONC normalization
-// accepted by MergeJSONObjects: comments are stripped and trailing commas are
-// removed before falling back to strict JSON decoding errors. Numbers decode
-// as json.Number, as in DecodeStrictJSONObject.
+// accepted by MergeJSONObjects: a leading UTF-8 BOM is ignored, comments are
+// stripped and trailing commas are removed before falling back to strict JSON
+// decoding errors. Numbers decode as json.Number, as in DecodeStrictJSONObject.
 func UnmarshalJSONObject(raw []byte) (map[string]any, error) {
 	return unmarshalJSONObject(raw)
 }
@@ -253,10 +313,11 @@ func RemoveJSONAgentTools(raw []byte, names ...string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(encoded, '\n'), nil
+	return withJSONBOMOf(raw, append(encoded, '\n')), nil
 }
 
 func normalizeJSON(raw []byte) []byte {
+	_, raw = splitJSONBOM(raw)
 	withoutComments := stripJSONComments(raw)
 	return stripTrailingCommas(withoutComments)
 }
