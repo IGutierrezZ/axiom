@@ -3,8 +3,12 @@ package backup
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/trae"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
 )
 
 // ProjectRootFor devuelve la raíz del proyecto que debe registrar el manifiesto de
@@ -143,4 +147,55 @@ func sameOrWithin(path, dir string) bool {
 func strictlyWithin(path, dir string) bool {
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+// ConfigRootsGOOS selecciona el sistema para el que WithConfigRoots resuelve las
+// carpetas de configuración de producto. Variable de paquete para las pruebas, que
+// cubren cada sistema desde cualquier anfitrión.
+var ConfigRootsGOOS = runtime.GOOS
+
+// WithConfigRoots devuelve roots ampliado con cada carpeta de configuración de
+// producto en la que cae estrictamente algún destino y que ninguna raíz admitida
+// cubre ya.
+//
+// El entorno puede sacar esas carpetas de home: la redirección de %APPDATA% en
+// Windows, XDG_CONFIG_HOME en Linux. Sin ellas la restauración rechazaba el
+// manifiesto entero. Solo son candidatas las carpetas exactas de producto, nunca
+// %APPDATA% ni XDG_CONFIG_HOME enteros, que guardan datos de otras aplicaciones.
+// Cada una sale del resolutor que construye los destinos, con el entorno de este
+// proceso y nunca del manifiesto; los destinos solo eligen cuáles aplican, así que
+// un manifiesto manipulado no amplía las raíces.
+//
+// Una candidata que una raíz admitida ya cubre, léxica o canónicamente, no se
+// añade (véase coveredByRoots), y fuera de los casos anteriores todas caen en home,
+// así que las raíces quedan exactamente como las dio quien llama. La raíz añadida
+// conserva la grafía del resolutor. La restauración por defecto y el rollback de
+// install y sync derivan sus raíces con esta función.
+func WithConfigRoots(roots []string, homeDir string, targets []string) []string {
+	for _, configRoot := range productConfigDirs(homeDir) {
+		if !filepath.IsAbs(configRoot) || coveredByRoots(configRoot, roots) {
+			continue
+		}
+		if anyStrictlyWithin(targets, configRoot) {
+			roots = append(roots, configRoot)
+		}
+	}
+	return roots
+}
+
+// productConfigDirs devuelve las carpetas de configuración de producto que el
+// entorno puede sacar de home, cada una del resolutor con el que escribe su
+// adaptador: las carpetas User de VS Code y Trae (%APPDATA% en Windows,
+// XDG_CONFIG_HOME en Linux). Los resolutores solo respetan el entorno para el home
+// real del usuario; con cualquier otro home caen dentro de él y WithConfigRoots
+// las descarta.
+func productConfigDirs(homeDir string) []string {
+	dirs := []string{
+		vscode.UserDir(homeDir, ConfigRootsGOOS),
+		trae.UserDir(homeDir, ConfigRootsGOOS),
+	}
+	for i, dir := range dirs {
+		dirs[i] = filepath.Clean(dir)
+	}
+	return dirs
 }

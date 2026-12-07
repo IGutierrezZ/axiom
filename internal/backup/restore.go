@@ -148,7 +148,7 @@ func (s RestoreService) allowedRoots(manifest Manifest) ([]string, error) {
 	if root, ok := projectRestoreRoot(home, manifest); ok && !coveredByRoots(root, roots) {
 		roots = append(roots, root)
 	}
-	return roots, nil
+	return WithConfigRoots(roots, home, entryPaths(manifest)), nil
 }
 
 // reconcileExistingSymlink enforces the symlink collision-detection contract
