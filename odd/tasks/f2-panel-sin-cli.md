@@ -2,7 +2,7 @@
 
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/f2-panel-sin-cli.md`, en la rama `refactor/f2-panel-sin-cli` (worktree `C:\repos\axiom-wt\f2-panel-sin-cli\axiom`, creado desde `origin/main` `1ccbd6f9e` el 2026-12-07).
 > Espejo de recuperación en Engram: topic `odd/f2-panel-sin-cli/tasks`, proyecto `axiom`.
-> **Estado:** T1 hecha; T2 en curso.
+> **Estado:** T1 (`44c3d74a3`) y T2 hechas; pendiente la PR.
 
 Tipo: refactor
 
@@ -53,8 +53,8 @@ TDD: desactivado (sin configuración de proyecto ni petición); comprobaciones f
 - [x] **T1 · Cortar la dependencia** (ruta: inline; unidad mecánica ya entendida).
   - `internal/upgradereport` con el informe y `ResolveSyncSkip`; `backup.ListManifests`; nuevas órdenes en `Commands`; `dashboard.AppVersion`; cableado en `cmd/axiom/dashboard_commands.go`, `main.go` y `cliCommands()`.
   - Comprobación: `go build ./...`, `go vet` de los paquetes tocados, `go list -deps ./internal/dashboard` sin `internal/cli`, pruebas con `-run` de `upgradereport`, `backup`, `app` y `dashboard`.
-- [ ] **T2 · Guarda transitiva** (ruta: inline).
-  - `TestImportsDirection` recorre el grafo de importaciones de producción del panel y falla si alcanza `internal/cli`.
+- [x] **T2 · Guarda transitiva** (ruta: inline).
+  - `TestImportsDirection` recorre el grafo de importaciones de producción del panel y de `internal/update/upgrade` (que hoy tampoco depende de `cli`) y falla si alcanza `internal/cli`, nombrando la cadena. `TestImportChainDetectsTransitiveDependency` fija que no es vacua.
   - Comprobación: la prueba pasa y falla si se reintroduce la dependencia.
 
 ## Impacto en la spec
@@ -72,7 +72,8 @@ Motivo: reorganiza dependencias internas entre paquetes Go sin cambiar ningún c
 
 - 2026-12-07: inventario hecho; documento creado.
 - 2026-12-07 T1: `go build ./...` y `go vet` de `app`, `dashboard`, `backup`, `upgradereport`, `cli` y `cmd/axiom` limpios; `go list -deps ./internal/dashboard` ya no lista `internal/cli` ni `internal/app`; `go test -run` focalizado en `upgradereport`, `backup`, `app`, `dashboard` y `cmd/axiom`: ok; trinquete de código muerto sin funciones nuevas inalcanzables. `runBackup` pasa de `cmd/axiom/main.go` a `cmd/axiom/backup_cmd.go` para no hacer crecer `main.go` al importar `backup`; la línea base de tamaños baja de 2114 a 2094.
+- 2026-12-07 T2: `go test ./internal/integrations -run "TestImportsDirection|TestImportChainDetectsTransitiveDependency|TestImportsCheckerDetectsViolations"`: ok. Con un fichero temporal en el panel que importa `internal/app`, la guarda falla con «internal/dashboard → internal/app → internal/cli»; retirado el fichero, vuelve a pasar.
 
 ## Siguiente paso
 
-T2.
+Rebasar sobre `main`, abrir la PR y esperar los checks obligatorios.

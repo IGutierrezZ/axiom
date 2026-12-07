@@ -118,6 +118,16 @@ func TestImportsDirection(t *testing.T) {
 			"el actualizador solo necesita el canal, que vive en internal/channel")
 	})
 
+	t.Run("ni internal/dashboard ni internal/update/upgrade dependen de internal/cli por otra vía", func(t *testing.T) {
+		for _, from := range []string{"internal/dashboard", "internal/update/upgrade"} {
+			if chain := importChain(t, root, from, pkg("internal/cli")); chain != nil {
+				t.Errorf("%s depende de internal/cli en producción: %s. Inyecta lo que necesite con "+
+					"dashboard.SetCommands o llévalo a un paquete que no dependa de la CLI",
+					from, strings.Join(chain, " → "))
+			}
+		}
+	})
+
 	t.Run("internal/branch no importa internal/integrations", func(t *testing.T) {
 		assertNoImporters(t, filepath.Join(root, "internal", "branch"), pkg("internal/integrations"),
 			"el motor de ramas no conoce las integraciones")
@@ -173,6 +183,103 @@ func TestImportsCheckerDetectsViolations(t *testing.T) {
 	}
 	if got := importers(t, dir, pkgExact("internal/clix")); len(got) != 0 {
 		t.Fatalf("pkgExact no debe coincidir con otro paquete: %v", got)
+	}
+}
+
+// importChain devuelve la cadena de importaciones de producción que lleva del paquete from
+// (relativo al módulo) a uno que cumpla match, o nil si no hay ninguna. Recorre solo paquetes del
+// módulo y, de cada uno, sus ficheros .go que no son de prueba, sin mirar etiquetas de
+// compilación: el grafo resultante incluye el de cualquier plataforma.
+func importChain(t *testing.T, root, from string, match func(string) bool) []string {
+	t.Helper()
+	start := modulePath + from
+	parent := map[string]string{start: ""}
+	queue := []string{start}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		dir := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(current, modulePath)))
+		for _, p := range packageImports(t, dir) {
+			if _, seen := parent[p]; seen || !strings.HasPrefix(p, modulePath) {
+				continue
+			}
+			parent[p] = current
+			if match(p) {
+				var chain []string
+				for at := p; at != ""; at = parent[at] {
+					chain = append([]string{strings.TrimPrefix(at, modulePath)}, chain...)
+				}
+				return chain
+			}
+			queue = append(queue, p)
+		}
+	}
+	return nil
+}
+
+// packageImports devuelve, ordenadas y sin repetir, las importaciones de los ficheros .go que no
+// son de prueba de dir, sin bajar a sus subcarpetas: las de un solo paquete.
+func packageImports(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("leer %s: %v", dir, err)
+	}
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatalf("analizar %s: %v", path, err)
+		}
+		for _, imp := range f.Imports {
+			p, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				t.Fatalf("importación de %s: %v", path, err)
+			}
+			seen[p] = true
+		}
+	}
+	imports := make([]string, 0, len(seen))
+	for p := range seen {
+		imports = append(imports, p)
+	}
+	sort.Strings(imports)
+	return imports
+}
+
+// TestImportChainDetectsTransitiveDependency fija que la guarda transitiva no es vacua: en un
+// módulo de prueba a → b → internal/cli, con a → internal/cli solo en una prueba, la detecta por
+// b y no por la prueba.
+func TestImportChainDetectsTransitiveDependency(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"internal/a/a.go":      "package a\n\nimport _ \"" + modulePath + "internal/b\"\n",
+		"internal/a/a_test.go": "package a\n\nimport _ \"" + modulePath + "internal/cli\"\n",
+		"internal/b/b.go":      "package b\n\nimport (\n\t_ \"fmt\"\n\t_ \"" + modulePath + "internal/cli\"\n)\n",
+		"internal/cli/cli.go":  "package cli\n",
+		"internal/c/c.go":      "package c\n\nimport _ \"" + modulePath + "internal/a/sub\"\n",
+		"internal/a/sub/s.go":  "package sub\n",
+	}
+	for name, src := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := importChain(t, root, "internal/a", pkg("internal/cli"))
+	if want := []string{"internal/a", "internal/b", "internal/cli"}; strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("cadena = %v, quiero %v", got, want)
+	}
+	if got := importChain(t, root, "internal/c", pkg("internal/cli")); got != nil {
+		t.Fatalf("internal/c no depende de internal/cli (un subpaquete no arrastra a su padre): %v", got)
 	}
 }
 
