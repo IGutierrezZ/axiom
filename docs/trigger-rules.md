@@ -25,7 +25,7 @@ verification cost or external side effects, accepted residual risk, or delivery.
 | Route | Use it when | What happens |
 |---|---|---|
 | **Direct inline** | Deciding or verifying fits the **evidence budget** (one parallel batch, at most 3 calls, about 10k tokens); or the unit is **about 100 changed lines or less**; or the change is mechanical and already understood, with no research or unresolved design decision. | Keep the bounded action inline. |
-| **Delegated direct** | Understanding exceeds the evidence budget; or a writer has a **named reason** (independent units in parallel, or protecting the parent context); or reading prepares a delegated write, or broad research is needed. | Delegate one read-only explorer (handoff of at most about 2k tokens with `path:line` evidence, one parent spot check) and/or one bounded writer per unit. |
+| **Delegated direct** | Understanding exceeds the evidence budget; or a writer has a **named reason** (independent units in parallel, launched together in one turn, or protecting the parent context); or reading prepares a delegated write, or broad research is needed. | Delegate one read-only explorer (handoff of at most about 2k tokens with `path:line` evidence, one parent spot check) and/or one bounded writer per unit. |
 | **Optional SDD** | The work has substantial ambiguity, or durable proposal, spec, design, or task artifacts would materially reduce uncertainty. | Propose SDD. Select it only after an explicit request or an accepted proposal. |
 
 The evidence budget describes the context needed for the current action, not a risk

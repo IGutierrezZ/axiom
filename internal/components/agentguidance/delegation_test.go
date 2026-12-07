@@ -45,6 +45,18 @@ func TestDelegationDoctrineIsRenderedFromTheManifest(t *testing.T) {
 	}
 }
 
+// TestWriterTriggerLaunchesParallelUnitsInOneTurn fija que las unidades paralelas
+// se lanzan juntas en un mismo turno (gentle-ai ca01204a): «launched together» a
+// secas se lee como un lanzamiento por turno, y las unidades acaban en serie.
+func TestWriterTriggerLaunchesParallelUnitsInOneTurn(t *testing.T) {
+	t.Parallel()
+
+	triggers := DelegationTriggers()
+	if !strings.Contains(triggers, "each needing several minutes of work, launched together in one turn; (b) context") {
+		t.Fatalf("el Writer trigger no lanza las unidades paralelas en un mismo turno:\n%s", triggers)
+	}
+}
+
 // TestRoutingBlockEmbedsTheSharedDelegationTriggers is the single-source pin
 // (decision P2): the routing block carries the very bytes the orchestrators
 // resolve, for every supported agent.

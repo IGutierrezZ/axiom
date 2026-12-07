@@ -44,8 +44,8 @@ Desactivado: `openspec/config.yaml` declara `strict_tdd: false` y no hay elecci�
 
 ## Tareas
 
-- [ ] T1 · Engram guarda una vez por petición (`aa985662`): `protocol.md`, `testdata/protocol-full.md`, goldens `engram-antigravity-rulesmd` y `engram-codex-instructions`, prueba de cadencia con captura on y off.
-- [ ] T2 · Writer trigger «launched together in one turn» (`ca01204a`): `delegation.go`, `docs/trigger-rules.md`, prueba y goldens.
+- [x] T1 · Engram guarda una vez por petición (`aa985662`): `protocol.md`, `testdata/protocol-full.md`, goldens `engram-antigravity-rulesmd` y `engram-codex-instructions`, prueba de cadencia con captura on y off. Commit `87329c4af`. Comprobaciones: `go vet` y `go test ./internal/components/engram` en verde; `go test ./internal/components -run TestGoldenEngram` en verde tras `-update` de los dos goldens; `go test ./internal/assets -run 'Engram|Protocol'` en verde. `testdata/protocol-old-codex-instructions.md` es un fixture heredado y conserva el texto antiguo a propósito.
+- [x] T2 · Writer trigger «launched together in one turn» (`ca01204a`): `delegation.go`, `docs/trigger-rules.md`, prueba y goldens. Comprobaciones: `go test ./internal/components/agentguidance` y `./internal/assets` en verde; `go test ./internal/components -run TestGolden -update` cambia una línea en 11 goldens; `go test ./internal/components/sdd -run 'Delegat|Trigger|Orchestrator|Budget|Size'` en verde.
 - [ ] T3 · Seguimiento ODD simple (`b08033d8`): viñeta de relectura y espejo en `routing.go`, «un límite de líneas del usuario es un techo» en la viñeta de tamaño, prueba y goldens.
 - [ ] T4 · Regla de cierre ODD (`3ccb9458` + `a559c650`, versión final): `routing.go` paso 7, prueba y goldens.
 - [ ] T5 · Correcciones agotadas (`6daddcf1`): viñeta en el Delegated Verification Gate, prueba y goldens.
