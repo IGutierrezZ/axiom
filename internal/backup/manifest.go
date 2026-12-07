@@ -103,6 +103,13 @@ type Manifest struct {
 	// Optional: omitted when empty for backward-compatibility with old manifests.
 	Checksum string `json:"checksum,omitempty"`
 
+	// ProjectRoot es la raíz del proyecto cuyos ficheros guarda el respaldo cuando no
+	// coincide con home (respaldos de ámbito workspace); la rellena ProjectRootFor.
+	// La restauración por defecto la admite como raíz tras validarla, porque no
+	// siempre corre en el proyecto. Optional: omitted when empty for
+	// backward-compatibility with old manifests.
+	ProjectRoot string `json:"project_root,omitempty"`
+
 	// Origin is assigned by the backup-listing boundary from the root where
 	// this manifest was discovered. It is intentionally transient so listing
 	// backups never migrates or rewrites a user's existing manifest.

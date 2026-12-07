@@ -15,7 +15,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	opencodeagent "github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
@@ -581,18 +580,7 @@ func (r *syncRuntime) stagePlan() pipeline.StagePlan {
 	r.managedPaths = targets
 
 	prepare := []pipeline.Step{
-		prepareBackupStep{
-			id:          "prepare:backup-snapshot",
-			snapshotter: backup.NewSnapshotter(),
-			snapshotDir: filepath.Join(r.backupRoot, time.Now().UTC().Format("20060102150405.000000000")),
-			targets:     targets,
-			targetErr:   targetErr,
-			state:       r.state,
-			backupRoot:  r.backupRoot,
-			source:      backup.BackupSourceSync,
-			description: "pre-sync snapshot",
-			appVersion:  AppVersion,
-		},
+		newPrepareBackupStep(r.homeDir, r.workspaceDir, r.backupRoot, targets, targetErr, r.state, backup.BackupSourceSync, "pre-sync snapshot"),
 	}
 	prepare = withWorkspaceSettingsPreflight(prepare, r.scope, r.workspaceDir, r.agentIDs)
 

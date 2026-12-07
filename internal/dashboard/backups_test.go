@@ -187,3 +187,29 @@ func TestEcosystemBackupPinEndpoint(t *testing.T) {
 		t.Errorf("GET = %d; se esperaba 405", rrGet.Code)
 	}
 }
+
+// El respaldo manual guarda el axiom.yaml del proyecto abierto: registra la raíz del
+// proyecto para que el botón de restaurar, que no corre en el proyecto, lo restaure
+// aunque el proyecto no cuelgue de home.
+func TestCreateBackupRecordsTheProjectRoot(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("AXIOM_STATE_DIR", "")
+	project := t.TempDir()
+	if err := os.WriteFile(filepath.Join(project, "axiom.yaml"), []byte("version: 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	item, err := NewService(project).CreateBackup("")
+	if err != nil {
+		t.Fatalf("CreateBackup: %v", err)
+	}
+	m, err := backup.ReadManifest(filepath.Join(backup.BackupRootFor(home), item.Name, backup.ManifestFilename))
+	if err != nil {
+		t.Fatalf("ReadManifest: %v", err)
+	}
+	if m.ProjectRoot != project {
+		t.Errorf("project_root = %q, se esperaba %q", m.ProjectRoot, project)
+	}
+}

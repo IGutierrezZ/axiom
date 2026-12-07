@@ -120,12 +120,13 @@ func MachineRoots(home string) []string {
 //
 // When Roots is empty, Restore falls back to the directory returned by
 // UserHomeDirFn plus MachineRoots(home) — the historical, backward-compatible
-// behavior extended to the Axiom machine roots outside home. This is the
+// behavior extended to the Axiom machine roots outside home — plus the project
+// root of a workspace-scoped backup (see projectRestoreRoot). This is the
 // correct default for standalone restores (`axiom restore <id>` and the
-// TUI "restore from list" screen): the backup being restored may be
-// arbitrarily old, and the workspace root that was in effect when it was
-// created is not something the current process can safely rediscover on its
-// own, so it falls back to the directories it explicitly owns.
+// dashboard's restore button, which runs it): the backup being restored may be
+// arbitrarily old and the process may not run in its project, so the project
+// root comes from the manifest, validated before it is admitted, or, for a
+// manifest older than that field, from this process's working directory.
 //
 // Callers that are still inside the same install/sync run that produced the
 // manifest (e.g. pipeline rollback) know their own scope roots out of band
@@ -134,8 +135,8 @@ type RestoreService struct {
 	Roots []string
 }
 
-// allowedRoots resolves the roots this restore may write under.
-func (s RestoreService) allowedRoots() ([]string, error) {
+// allowedRoots resolves the roots a restore of manifest may write under.
+func (s RestoreService) allowedRoots(manifest Manifest) ([]string, error) {
 	if len(s.Roots) > 0 {
 		return s.Roots, nil
 	}
@@ -143,7 +144,11 @@ func (s RestoreService) allowedRoots() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append([]string{home}, MachineRoots(home)...), nil
+	roots := append([]string{home}, MachineRoots(home)...)
+	if root, ok := projectRestoreRoot(home, manifest); ok && !coveredByRoots(root, roots) {
+		roots = append(roots, root)
+	}
+	return WithConfigRoots(roots, home, manifest.OriginalPaths()), nil
 }
 
 // reconcileExistingSymlink enforces the symlink collision-detection contract
@@ -238,7 +243,7 @@ func (s RestoreService) Restore(manifest Manifest) error {
 // callers that need the old behavior must rewrite their manifests with
 // Kind="regular".
 func (s RestoreService) restoreCompressed(manifest Manifest) error {
-	roots, err := s.allowedRoots()
+	roots, err := s.allowedRoots(manifest)
 	if err != nil {
 		return fmt.Errorf("resolve restore roots: %w", err)
 	}
@@ -358,7 +363,7 @@ func (s RestoreService) restoreCompressed(manifest Manifest) error {
 // See the note in restoreCompressed about the behavior change for legacy
 // manifests whose Kind=="" and Existed==false.
 func (s RestoreService) restorePlain(manifest Manifest) error {
-	roots, err := s.allowedRoots()
+	roots, err := s.allowedRoots(manifest)
 	if err != nil {
 		return fmt.Errorf("resolve restore roots: %w", err)
 	}
