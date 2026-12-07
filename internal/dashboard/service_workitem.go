@@ -331,8 +331,10 @@ func (s *Service) workItemGatewayFailure(ctx context.Context, m manifest.Manifes
 	case stage == stageFolder:
 		return actions(workItemInternal(http.StatusInternalServerError, "folder_write_failed", "no se pudo escribir la carpeta del cambio", redactCause(err, redact)))
 	}
-	// Incluye cualquier error de la pasarela que no es un rechazo: como todo 5xx, su texto va a ui.log.
-	return actions(workItemInternal(http.StatusBadGateway, "integration_failed", "el servicio externo devolvió un error", redactCause(err, redact)))
+	// Cualquier error de la pasarela que no es un rechazo: como todo 5xx, su texto va a ui.log; con un
+	// *integrations.PortError, la frase fija lleva además el motivo del servicio externo.
+	lead := trackerFailureLead("el servicio externo devolvió un error", err, redact)
+	return actions(workItemInternal(http.StatusBadGateway, "integration_failed", lead, redactCause(err, redact)))
 }
 
 // workItemRefusalStatus elige el estado HTTP de un rechazo de las fases del alta: los que dependen
