@@ -257,7 +257,7 @@ Dos grados. **Duro**: el mismo fichero de lógica o la misma prosa (doctrina, sk
 | `openspec/specs/sdd-docs-publication/` | duro | C-05-b, C-05-c, C-06-d |
 | `openspec/specs/local-web-dashboard/` | duro | C-06-b, C-06-d, C-06-e, C-06-f, C-06-g, C-07-h |
 | `openspec/specs/` otras | duro | `sdd-preflight-configuration`: C-01-b, C-06-b; `workspace-topology`: C-06-c, C-06-e; `sdd-orchestrator-assets`: C-02-c; `rdd-*`: C-01-c, C-01-e; `sdd-iso-evidence` (RF-ISO-03): C-03-a |
-| `openspec/specs/**` entero e `INDEX.md` | duro | C-03-e (+ C-01-d, que retira menciones de Serena) |
+| `openspec/specs/**` entero e `INDEX.md` (retirado después) | duro | C-03-e (+ C-01-d, que retira menciones de Serena) |
 | `.github/workflows/` | duro | `ci.yml`: C-01-e, C-08-b (solo si cambia la puerta de los tests del toolchain), C-08-i, C-08-k; `windows-full-suite.yml`: C-01-e, C-08-i; `release.yml` y `promote-stable-rc.yml`: C-01-e; `pr-check.yml` y la plantilla de PR: C-02-e, C-08-k (`edited`) |
 | `internal/assets/workflow_shards_test.go`, `internal/update/windows_distribution_policy_test.go` | duro | C-08-i, C-08-k |
 | `internal/knowledge`, `internal/semantic`, panel semántico del dashboard, `internal/workspace/types.go` (`SemanticAnalysis`), `internal/hub/init.go` | duro | C-08-l |

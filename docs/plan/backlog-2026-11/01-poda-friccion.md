@@ -193,7 +193,7 @@ Durante el análisis surgió un tema más, a propuesta del usuario:
   - Índice de skills: `AGENTS.md:59-60`.
   - Configuración: `axiom.example.yaml:149` (`semantic_analysis: "serena"`).
   - Pruebas: `internal/semantic/semantic_test.go`, `internal/hub/init_knowledge_test.go` e `internal/dashboard/knowledge_assets_test.go`.
-  - Specs vivas: `openspec/specs/semantic-code/spec.md` (18 menciones), `openspec/specs/knowledge-profile-init/spec.md`, `openspec/specs/knowledge-query-engine/spec.md`, `openspec/specs/knowledge-sweep-command/spec.md` y `openspec/INDEX.md:76` y `:2553-2555`.
+  - Specs vivas: `openspec/specs/semantic-code/spec.md` (18 menciones), `openspec/specs/knowledge-profile-init/spec.md`, `openspec/specs/knowledge-query-engine/spec.md`, `openspec/specs/knowledge-sweep-command/spec.md` y `openspec/INDEX.md:76` y `:2553-2555` (índice retirado después junto con `axiom archive sync`).
   - Docs: `docs/manual-de-inicio.md` y `docs/architecture/AXIOM_ENTERPRISE_VISION.md`.
   - Coincidencias falsas de «serena» que no hay que tocar: `internal/reviewtransaction/*_test.go` (vienen de «se-RENAMED») y el historial archivado (`docs/archive`, `openspec/changes/archive`, `docs/audits`).
 - **Criterio de terminado.**

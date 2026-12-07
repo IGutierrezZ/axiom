@@ -194,12 +194,12 @@ Estos cambios forman el «cambio RF» de la consolidación. Se parten en unidade
   - `openspec/specs/**`.
   - `internal/**` (pruebas y pines), incluido `internal/assets/assets_test.go`. **[COMPARTIDO].**
   - `testdata/golden/**`. **[COMPARTIDO].**
-  - `odd/tasks/*.md`, `docs/**`, `openspec/INDEX.md` (se regenera con `axiom archive sync`) y `axiom.yaml`. **[COMPARTIDO]: esquema y valor.**
+  - `odd/tasks/*.md`, `docs/**`, `openspec/INDEX.md` (entonces se regeneraba con `axiom archive sync`; ambos se retiraron después) y `axiom.yaml`. **[COMPARTIDO]: esquema y valor.**
 - **Criterio de terminado:**
   - `rg 'REQ-[0-9]+\.[0-9]+'` fuera de `openspec/changes/archive/` y del mapa no encuentra nada.
   - `go test ./...` en verde.
   - `axiom trace RF-PLH-03` resuelve al ID nuevo.
-  - `INDEX.md` se regenera sin diferencias inesperadas.
+  - `INDEX.md` se regenera sin diferencias inesperadas (criterio de entonces: el índice se retiró después).
 - **Riesgos y avisos:**
   - Es el cambio más conflictivo del backlog por solapes. Cualquier cambio en vuelo que añada o cite `REQ-n.m` choca con él, así que debe ir en una ventana sin otros cambios SDD abiertos, o rebasar estos sobre el mapa.
   - Las cadenas `REQ-` de los mensajes de usuario y de las guías también cambian.

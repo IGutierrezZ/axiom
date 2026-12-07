@@ -362,7 +362,8 @@ El sistema DEBE distinguir entre un texto candidato y un identificador válido. 
 
 ### Requirement: El Identificador Sintético de la Documentación Viva Nunca se Confunde con un Identificador Válido (RF-RID-06)
 
-Cuando un requisito indexado por la documentación viva (`internal/livingdoc`) no lleva identificador válido en su encabezado, el índice DEBE asignarle un identificador sintético que NO sea un identificador válido de ningún patrón declarable (RF-RID-03). El sintético es `REQ-<capacidad>-<ordinal>` cuando el nombre de la capacidad contiene al menos una letra minúscula ASCII (todos los casos reales: los sintéticos de `openspec/INDEX.md` no cambian) y `req-<capacidad>-<ordinal>` en otro caso. Como todo identificador válido carece de minúsculas (RF-RID-03, regla 3) y todo sintético contiene al menos una, ambos espacios son disjuntos por construcción, sin depender del patrón del proyecto. La lectura del identificador del encabezado DEBE hacerse por el puerto con el patrón efectivo, y la lectura laxa del identificador final `(<literal inicial>…)` de un título no valida, como hoy. Un requisito con identificador válido conserva ese identificador en el índice. Con el patrón por defecto y las specs actuales, los identificadores del índice no cambian. `livingdoc` obtiene el patrón del workspace; sin workspace usa el defecto. Si el patrón no es accesible (`SDDErr` o `ParseErr`), `livingdoc`, que es informativo, usa el defecto y añade un aviso a los avisos del informe de sincronización en lugar de fallar.
+Cuando un requisito indexado por la documentación viva (`internal/livingdoc`) no lleva identificador válido en su encabezado, el índice DEBE asignarle un identificador sintético que NO sea un identificador válido de ningún patrón declarable (RF-RID-03). El sintético es `REQ-<capacidad>-<ordinal>` cuando el nombre de la capacidad contiene al menos una letra minúscula ASCII (todos los casos reales) y `req-<capacidad>-<ordinal>` en otro caso. Como todo identificador válido carece de minúsculas (RF-RID-03, regla 3) y todo sintético contiene al menos una, ambos espacios son disjuntos por construcción, sin depender del patrón del proyecto. La lectura del identificador del encabezado DEBE hacerse por el puerto con el patrón efectivo, y la lectura laxa del identificador final `(<literal inicial>…)` de un título no valida, como hoy. Un requisito con identificador válido conserva ese identificador en el índice. Con el patrón por defecto y las specs actuales, los identificadores del índice no cambian. `livingdoc` obtiene el patrón del workspace; sin workspace usa el defecto. Si el patrón no es accesible (`SDDErr` o `ParseErr`), `livingdoc`, que es informativo, usa el defecto y añade un aviso a los avisos del catálogo (RF-LDO-03 de `living-documentation`) en lugar de fallar.
+(Previously: el requisito citaba como caso real los sintéticos de `openspec/INDEX.md` y llevaba el aviso del patrón al informe de sincronización; Axiom deja de generar ese índice y el aviso viaja en los avisos del catálogo)
 
 #### Scenario: Un encabezado con identificador válido lo conserva
 
@@ -417,12 +418,10 @@ Cuando un requisito indexado por la documentación viva (`internal/livingdoc`) n
 #### Scenario: Un patrón inaccesible solo avisa en `livingdoc`
 
 - **DADO** un `axiom.yaml` con un bloque `sdd:` inválido
-- **CUANDO** se sincroniza la documentación viva
+- **CUANDO** se lee el catálogo de la documentación viva
 - **ENTONCES** se indexa con el patrón por defecto
-- **Y** el informe de sincronización lleva un aviso que nombra el error del patrón
-- **Y** la sincronización no falla por ese motivo
-
----
+- **Y** los avisos del catálogo llevan uno que nombra el error del patrón
+- **Y** la lectura no falla por ese motivo
 
 ### Requirement: Un Proyecto con Patrón `RF-<DOM>-<NN>` Integra una Delta ODD y Archiva un Cambio SDD sin Errores (RF-RID-07)
 
