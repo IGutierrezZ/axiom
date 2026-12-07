@@ -750,9 +750,9 @@ func removeDefaultOpenCodeShare(raw []byte) ([]byte, bool, error) {
 	return marshalLike(raw, root)
 }
 
-// marshalLike serializa root con la sangría, el fin de línea y la BOM de raw.
+// marshalLike serializa root con el fin de línea, la BOM y el orden de permission de raw.
 func marshalLike(raw []byte, root map[string]any) ([]byte, bool, error) {
-	encoded, err := json.MarshalIndent(root, "", "  ")
+	encoded, err := filemerge.MarshalJSONPreservingPermissions(withoutJSONBOM(raw), root)
 	if err != nil {
 		return nil, false, fmt.Errorf("marshal json after cleanup: %w", err)
 	}
