@@ -73,7 +73,8 @@ Motivo: reorganiza dependencias internas entre paquetes Go sin cambiar ningún c
 - 2026-12-07: inventario hecho; documento creado.
 - 2026-12-07 T1: `go build ./...` y `go vet` de `app`, `dashboard`, `backup`, `upgradereport`, `cli` y `cmd/axiom` limpios; `go list -deps ./internal/dashboard` ya no lista `internal/cli` ni `internal/app`; `go test -run` focalizado en `upgradereport`, `backup`, `app`, `dashboard` y `cmd/axiom`: ok; trinquete de código muerto sin funciones nuevas inalcanzables. `runBackup` pasa de `cmd/axiom/main.go` a `cmd/axiom/backup_cmd.go` para no hacer crecer `main.go` al importar `backup`; la línea base de tamaños baja de 2114 a 2094.
 - 2026-12-07 T2: `go test ./internal/integrations -run "TestImportsDirection|TestImportChainDetectsTransitiveDependency|TestImportsCheckerDetectsViolations"`: ok. Con un fichero temporal en el panel que importa `internal/app`, la guarda falla con «internal/dashboard → internal/app → internal/cli»; retirado el fichero, vuelve a pasar.
-- 2026-12-07 PR: `scripts/pre-pr-check.sh` detectó que la cita heredada `REQ-22.6` se movió con el informe a `internal/upgradereport/report.go`; la entrada de `internal/idmigration/residues.yaml` pasa a esa ruta (ajuste unido a T1 con `--fixup` antes de publicar). Rama rebasada sobre `origin/main` `1ccbd6f9e`, sin cambios nuevos en `main`.
+- 2026-12-07 PR: `scripts/pre-pr-check.sh` detectó que una cita heredada de un requisito retirado se movió con el informe a `internal/upgradereport/report.go`; la entrada de `internal/idmigration/residues.yaml` pasa a esa ruta (ajuste unido a T1 con `--fixup` antes de publicar). Rama rebasada sobre `origin/main` `1ccbd6f9e`, sin cambios nuevos en `main`.
+- 2026-12-07 CI: `Go Tests (rest)` falló en `TestRepositoryLegacyIDResidues` porque la línea anterior citaba el identificador heredado; se reescribe sin él (commit correctivo, la rama ya estaba publicada).
 
 ## Siguiente paso
 
