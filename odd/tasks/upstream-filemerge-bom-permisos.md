@@ -51,7 +51,7 @@ Motivo: ninguna capacidad de `openspec/specs/` describe la fusión de ficheros J
 Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de producción cada una, sin disparadores de delegación).
 
 - [x] **T1.** BOM en `filemerge` (`MergeJSONObjects`, `MergeJSONObjectsPreserveJSONC`, `MergeJSONDefaultsForPath`, `unmarshalJSONObject`, `normalizeJSON`, `RemoveJSONAgentTools`), en `uninstall` (lectura y reescritura) y en `engram/inject.go` (`existingMergedEngramCommand`). Pruebas nuevas en `filemerge/json_merge_bom_test.go`, `uninstall/cleaners_bom_test.go`, `engram/merged_command_bom_test.go` y escritores (`claude/user_config_bom_test.go`, `cli/workspace_instructions_bom_test.go`).
-- [ ] **T2.** Pruebas BOM de la detección de CodeGraph de OpenCode en ficheros nuevos: `internal/agents/opencode/native_mcp_bom_test.go` y `internal/components/communitytool/codegraph_bom_test.go`.
+- [x] **T2.** Pruebas BOM de la detección de CodeGraph de OpenCode en ficheros nuevos: `internal/agents/opencode/native_mcp_bom_test.go` y `internal/components/communitytool/codegraph_bom_test.go`. Sin cambio de código en `internal/agents/opencode/adapter.go`: `EffectiveCodeGraphWiring` (`:155-184`) ya lee con `filemerge.UnmarshalJSONObject` (`:167`). Adaptadas a Axiom: no existen `PinnedCodeGraphPath` ni `NativeCodeGraphWiringError`, y `isEffectiveCodeGraphEntry` (`:186-196`) solo acepta la orden exacta de tres elementos, así que no se portan los casos `--no-watch` ni `-p`.
 - [ ] **T3.** Orden de fusión de permisos en `marshalPermissionOrder` y pruebas (unidad en `filemerge` e integración en `permissions` con la aserción de que la regla del usuario sobrevive).
 - [ ] **T4.** Cierre: `pre-pr-check`, `axiom archive integrate --odd`, PR, checks obligatorios, merge y `done`.
 
@@ -66,8 +66,9 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 ## Progreso
 
 - 2026-12-07: documento creado tras explorar los diffs de upstream (`01a0e7c8`, `44e935a9`, `4eb0f2d2`, `e95eeddf`) y los llamantes de `filemerge`.
-- 2026-12-07: T1 hecha. `go test ./internal/components/filemerge ./internal/components/uninstall ./internal/components/permissions ./internal/components/opencodedefault -count=1` → ok; `go test ./internal/components/engram -run 'ExistingMergedEngramCommand|ExistingNativeEngramCommand|NativeEngramOverlay|Inject'` → ok; `go test ./internal/agents/claude -run MergeUserConfig` → ok; `go test ./internal/cli -run 'AcceptUTF8BOM|AcceptsUTF8BOM'` → ok. La prueba de OpenCode en workspace instala solo `persona`: con `sdd`, `opencodedefault` quita el BOM (hallazgo anotado).
+- 2026-12-07: T1 hecha. `go test ./internal/components/filemerge ./internal/components/uninstall ./internal/components/permissions ./internal/components/opencodedefault -count=1` → ok; `go test ./internal/components/engram -run 'ExistingMergedEngramCommand|ExistingNativeEngramCommand|NativeEngramOverlay|Inject'` → ok; `go test ./internal/agents/claude -run MergeUserConfig` → ok; `go test ./internal/cli -run 'AcceptUTF8BOM|AcceptsUTF8BOM'` → ok. La prueba de OpenCode en workspace instala solo `persona`: con `sdd`, `opencodedefault` quita el BOM (hallazgo anotado). Commit `68dde26b8`.
+- 2026-12-07: T2 hecha. `go test ./internal/agents/opencode -run CodeGraphWiring` → ok; `go test ./internal/components/communitytool -run ReconcileOpenCodeCodeGraph` → ok.
 
 ## Siguiente paso
 
-T2.
+T3.
