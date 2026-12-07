@@ -380,10 +380,43 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      # Caché de compilación (los tres jobs que compilan mucho: este,
+      # `binary-smoke` y `toolchain-meta-tests`). La caché por defecto de
+      # `setup-go` tiene una sola clave para todos los jobs de Linux y la guarda
+      # el primero que termina, que es `Go Format`: 9 MB de módulos y casi nada
+      # de compilación, así que cada job recompilaba todo (~34 s en el grupo
+      # `cli`; en local, la misma compilación pasa de 26 s en frío a 4 s con la
+      # caché caliente). Aquí cada job tiene la suya, con `GOCACHE` y los
+      # módulos.
+      #   - Solo la guardan la ejecución nocturna y la manual (`!= pull_request`):
+      #     una PR restaura la de `main` y nunca escribe en ella.
+      #   - Se renueva cada semana ISO y cuando cambia `go.sum` o la versión de
+      #     Go; entre medias, `restore-keys` toma la última, y la caché de Go se
+      #     direcciona por contenido, de modo que solo se recompila lo que cambió.
+      #   - `release.yml` no la usa (`cache: false`): lo que se publica nunca
+      #     parte de una caché restaurada.
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c  # v6.4.0
         with:
           go-version-file: go.mod
+          cache: false
+
+      - name: Compute the Go cache week
+        id: go-cache-week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Go caches
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-ci-tests-${{ matrix.shard.name }}-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ steps.go-cache-week.outputs.week }}
+          restore-keys: |
+            go-ci-tests-${{ matrix.shard.name }}-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
+            go-ci-tests-${{ matrix.shard.name }}-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-
 
       # El grupo `rest` es `go test ./...` sin los paquetes de los otros grupos.
       # Los meta-tests del toolchain se omiten aquí y corren en
@@ -422,6 +455,15 @@ jobs:
             git diff --stat >&2
             exit 1
           fi
+
+      - name: Save the Go caches
+        if: ${{ success() && github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # Informative window -- cmd/axiom coverage (INC-20 F0, opened 2026-09-19)
   #
@@ -465,10 +507,29 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      # Caché de compilación propia: ver el comentario del job `go-tests`.
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c  # v6.4.0
         with:
           go-version-file: go.mod
+          cache: false
+
+      - name: Compute the Go cache week
+        id: go-cache-week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Go caches
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-ci-binary-smoke-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ steps.go-cache-week.outputs.week }}
+          restore-keys: |
+            go-ci-binary-smoke-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
+            go-ci-binary-smoke-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-
 
       # `windows-runtime` solo corre en una PR cuando el diff toca ficheros de
       # plataforma o los workflows. Compilar y analizar aquí los ficheros de
@@ -527,6 +588,15 @@ jobs:
             git status --porcelain >&2
             exit 1
           fi
+
+      - name: Save the Go caches
+        if: ${{ success() && github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # Ratchet, not a clean gate: the repository already carries 230 functions
   # nothing reaches from main, most of them legitimate. This fails only when
@@ -607,10 +677,29 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      # Caché de compilación propia: ver el comentario del job `go-tests`.
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c  # v6.4.0
         with:
           go-version-file: go.mod
+          cache: false
+
+      - name: Compute the Go cache week
+        id: go-cache-week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Go caches
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-ci-toolchain-meta-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ steps.go-cache-week.outputs.week }}
+          restore-keys: |
+            go-ci-toolchain-meta-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
+            go-ci-toolchain-meta-${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-
 
       # `-run` con un patrón que no casa nada sale con 0, y un meta-test omitido
       # también: el paso exige que al menos uno pase y que ninguno se omita.
@@ -641,6 +730,15 @@ jobs:
             git diff --stat >&2
             exit 1
           fi
+
+      - name: Save the Go caches
+        if: ${{ success() && github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   # Agregador con el nombre del check obligatorio: no ejecuta pruebas, solo
   # exige que el formato y cada job hijo terminen en `success`. Un hijo
