@@ -750,14 +750,14 @@ func removeDefaultOpenCodeShare(raw []byte) ([]byte, bool, error) {
 	return marshalLike(raw, root)
 }
 
-// marshalLike serializa root con la sangría y el fin de línea del documento raw.
+// marshalLike serializa root con la sangría, el fin de línea y la BOM de raw.
 func marshalLike(raw []byte, root map[string]any) ([]byte, bool, error) {
 	encoded, err := json.MarshalIndent(root, "", "  ")
 	if err != nil {
 		return nil, false, fmt.Errorf("marshal json after cleanup: %w", err)
 	}
 	eol := detectEOL(string(raw))
-	return []byte(strings.ReplaceAll(string(encoded), "\n", eol) + eol), true, nil
+	return withJSONBOMOf(raw, []byte(strings.ReplaceAll(string(encoded), "\n", eol)+eol)), true, nil
 }
 
 // stripManagedFrontmatter quita la cabecera que Axiom escribe al crear un fichero

@@ -1493,7 +1493,7 @@ func isManagedHookCommand(cmd, branchGuardCommand string) bool {
 
 func removeSkillRegistryHook(raw []byte, branchGuardCommand string) ([]byte, bool, error) {
 	root := map[string]any{}
-	if err := json.Unmarshal(raw, &root); err != nil {
+	if err := json.Unmarshal(withoutJSONBOM(raw), &root); err != nil {
 		return nil, false, err
 	}
 	hooksMap, ok := root["hooks"].(map[string]any)
@@ -1553,7 +1553,7 @@ func removeSkillRegistryHook(raw []byte, branchGuardCommand string) ([]byte, boo
 	if err != nil {
 		return nil, false, err
 	}
-	return append(out, '\n'), true, nil
+	return withJSONBOMOf(raw, append(out, '\n')), true, nil
 }
 
 func rewriteTOMLFile(path string, mutate func(content string) (string, bool)) operation {

@@ -867,13 +867,9 @@ func existingMergedEngramCommand(raw []byte, agentID model.AgentID) (string, boo
 		return "", false
 	}
 
-	normalized, err := filemerge.MergeJSONObjects(raw, []byte("{}"))
+	// The same reader the merge uses: JSONC and a leading UTF-8 BOM are accepted.
+	root, err := filemerge.UnmarshalJSONObject(raw)
 	if err != nil {
-		return "", false
-	}
-
-	var root map[string]any
-	if err := json.Unmarshal(normalized, &root); err != nil {
 		return "", false
 	}
 

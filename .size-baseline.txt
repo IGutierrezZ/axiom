@@ -21,10 +21,9 @@ internal/cli/sync.go	runSyncResolved	170
 internal/cli/sync.go	runSyncWithSelectionScoped	159
 internal/components/communitytool/pi_codegraph.go	1093
 internal/components/communitytool/tool.go	InstallWithHome	156
-internal/components/engram/inject.go	1187
+internal/components/engram/inject.go	1183
 internal/components/engram/inject.go	injectWithOptions	277
 internal/components/engram/save.go	saveTopicExchange	169
-internal/components/filemerge/json_merge.go	972
 internal/components/persona/inject.go	inject	182
 internal/components/sdd/inject.go	3594
 internal/components/sdd/inject.go	Inject	461

@@ -129,15 +129,7 @@ func removeJSONPaths(raw []byte, paths ...jsonPath) ([]byte, bool, error) {
 	if !changed {
 		return raw, false, nil
 	}
-
-	encoded, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return nil, false, fmt.Errorf("marshal json after cleanup: %w", err)
-	}
-
-	eol := detectEOL(string(raw))
-	encoded = bytes.ReplaceAll(encoded, []byte("\n"), []byte(eol))
-	return append(encoded, []byte(eol)...), true, nil
+	return marshalLike(raw, root)
 }
 
 func deleteJSONPath(root map[string]any, path jsonPath) bool {
@@ -243,7 +235,27 @@ func removeTopLevelTOMLKeys(content string, keys ...string) string {
 	return strings.TrimSpace(strings.Join(cleaned, "\n"))
 }
 
+// jsonBOM es la marca de orden de bytes UTF-8 que algunos editores escriben delante
+// de un JSON (el Bloc de notas, Set-Content -Encoding UTF8 de PowerShell 5.1). No es
+// contenido: se ignora al leer y se conserva al reescribir el fichero.
+var jsonBOM = []byte("\xEF\xBB\xBF")
+
+// withoutJSONBOM devuelve raw sin la marca BOM UTF-8 inicial, si la tiene.
+func withoutJSONBOM(raw []byte) []byte {
+	return bytes.TrimPrefix(raw, jsonBOM)
+}
+
+// withJSONBOMOf antepone a out la marca BOM de raw, si raw la tiene, en un slice
+// nuevo que no comparte memoria con raw ni con jsonBOM.
+func withJSONBOMOf(raw, out []byte) []byte {
+	if bytes.HasPrefix(raw, jsonBOM) {
+		return append(append([]byte{}, jsonBOM...), out...)
+	}
+	return out
+}
+
 func unmarshalJSONObject(raw []byte) (map[string]any, error) {
+	raw = withoutJSONBOM(raw)
 	object := map[string]any{}
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return object, nil
@@ -464,13 +476,7 @@ func removeOverlayEntries(raw []byte, overlay []byte) ([]byte, bool, error) {
 	if !removeOverlayFrom(root, declared) {
 		return raw, false, nil
 	}
-	encoded, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return nil, false, fmt.Errorf("marshal json after cleanup: %w", err)
-	}
-	eol := detectEOL(string(raw))
-	encoded = bytes.ReplaceAll(encoded, []byte("\n"), []byte(eol))
-	return append(encoded, []byte(eol)...), true, nil
+	return marshalLike(raw, root)
 }
 
 // removeOverlayFrom aplica removeOverlayEntries sobre un objeto ya decodificado.
