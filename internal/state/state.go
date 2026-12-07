@@ -17,11 +17,13 @@ import (
 const stateDir = ".axiom"
 const stateFile = "state.json"
 
-// DefaultUpstreamVersion is the frozen upstream ceiling this fork is reconciled
-// against: upstream tag v3.4.0 / commit 82a6de96, decision D4 of INC-20
-// (docs/upstream-absorption-ledger.md). Audit-only metadata: no update, upgrade
+// DefaultUpstreamVersion is the upstream release this fork is reconciled
+// against: upstream tag v5.1.0 / commit d64b1c1b. The 2026-12-07 absorption
+// round reviewed upstream up to origin/main 413c4f92, past that tag; the
+// previous reference was the frozen v3.4.0 ceiling of INC-20 (decision D4,
+// docs/upstream-absorption-ledger.md). Audit-only metadata: no update, upgrade
 // or sync path may read it to trigger anything (RF-UPD-08).
-const DefaultUpstreamVersion = "3.4.0"
+const DefaultUpstreamVersion = "5.1.0"
 
 // NewInstallState returns the state for a freshly established ecosystem. It is
 // the only place the initial upstream_version is set: writes stay lossless and
@@ -195,11 +197,11 @@ type InstallState struct {
 	PiBackgroundIntent model.PiBackgroundIntent `json:"pi_background_subagents,omitempty"`
 
 	// UpstreamVersion records the upstream version this fork is reconciled
-	// against. Write and WriteReconciled backfill DefaultUpstreamVersion when
-	// the incoming value is empty and never overwrite a value already present,
-	// so every state document written by this version carries the key
-	// (decision D-14 of INC-22). Audit-only metadata: no update, upgrade or
-	// sync path may read it to trigger anything (RF-UPD-08).
+	// against. Only NewInstallState sets it, to DefaultUpstreamVersion: Write
+	// and WriteReconciled never invent the field and never overwrite a value
+	// already present, so an ecosystem established by an older version keeps
+	// its original reference. Audit-only metadata: no update, upgrade or sync
+	// path may read it to trigger anything (RF-UPD-08).
 	UpstreamVersion string `json:"upstream_version,omitempty"`
 }
 
