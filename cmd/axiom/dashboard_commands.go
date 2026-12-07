@@ -44,5 +44,6 @@ func dashboardCommands() dashboard.Commands {
 		RunUpgradeReport:      app.RunUpgradeReportWithChannel,
 		RegenerateSkillsIndex: app.RegenerateSkillsIndex,
 		RunSkillIndex:         app.RunSkillIndex,
+		RunUpgradeTo:          app.RunUpgradeReportTo,
 	}
 }

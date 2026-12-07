@@ -1430,9 +1430,16 @@ func (s *Service) RunUpgradeSequence(channelOpt ...string) (*EcosystemActionResp
 	if len(channelOpt) > 0 {
 		channel = strings.TrimSpace(channelOpt[0])
 	}
+	return s.runUpgradeSequence(func(ctx context.Context, w io.Writer) (upgradereport.Report, error) {
+		return upgradeSequenceReportFn(ctx, w, channel)
+	})
+}
 
+// runUpgradeSequence compone la cadena con la fase upgrade que recibe: la última
+// versión del canal o la versión pedida (RunUpgradeSequenceTo).
+func (s *Service) runUpgradeSequence(runUpgrade func(context.Context, io.Writer) (upgradereport.Report, error)) (*EcosystemActionResponse, error) {
 	var upBuf bytes.Buffer
-	upReport, upErr := upgradeSequenceReportFn(context.Background(), &upBuf, channel)
+	upReport, upErr := runUpgrade(context.Background(), &upBuf)
 	upLines := outputLines(upBuf.String())
 
 	if upErr != nil && upReport.Status == "" {
@@ -1502,24 +1509,6 @@ func (s *Service) RunUpgradeSequence(channelOpt ...string) (*EcosystemActionResp
 		resp.Error += syncPhase.Error
 	}
 	return resp, nil
-}
-
-// upgradeSequenceMessage resume la cadena para el consumidor del DTO.
-func upgradeSequenceMessage(upgrade UpgradePhaseReport, sync SyncPhaseReport) string {
-	switch {
-	case !upgrade.Success:
-		return "Error durante la actualización de herramientas"
-	case sync.SkippedReason == "restart-required":
-		return "Upgrade completado; sync omitido — reinicia axiom antes de sincronizar"
-	case sync.SkippedReason == "upgrade-failed":
-		return "Upgrade falló; sync no se ejecutó"
-	case sync.Executed && !sync.Success:
-		return "Upgrade completado; sync con errores"
-	case sync.Executed:
-		return "Upgrade y sync completados"
-	default:
-		return "Actualización procesada exitosamente"
-	}
 }
 
 // outputLines parte la salida ya renderizada en líneas no vacías, igual que

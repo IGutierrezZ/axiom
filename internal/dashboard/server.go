@@ -160,6 +160,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/ecosystem/doctor/bundle", s.handleEcosystemDoctorBundle)
 	s.mux.HandleFunc("/api/ecosystem/sync", s.handleEcosystemSync)
 	s.mux.HandleFunc("/api/ecosystem/upgrade", s.handleEcosystemUpgrade)
+	s.mux.HandleFunc("/api/ecosystem/upgrade/min-version", s.handleEcosystemUpgradeMinVersion)
 	s.mux.HandleFunc("/api/ecosystem/backups", s.handleEcosystemBackups)
 	s.mux.HandleFunc("/api/ecosystem/backups/create", s.handleEcosystemBackupCreate)
 	s.mux.HandleFunc("/api/ecosystem/backups/restore", s.handleEcosystemBackupRestore)
@@ -969,25 +970,6 @@ func (s *Server) handleEcosystemSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.respondJSON(w, http.StatusOK, resp)
-}
-
-// handleEcosystemUpgrade responde POST /api/ecosystem/upgrade: arranca la cadena
-// upgrade -> sync en el trabajo en segundo plano del proceso, con el canal pedido,
-// y contesta enseguida (202) con su estado, como POST /api/system/update. El
-// informe por fases llega en `result` de GET /api/system/update/status. Ejecutarla
-// dentro de la petición superaba el WriteTimeout (15 s): el navegador perdía la
-// respuesta y nadie relanzaba el dashboard si Axiom se sustituía.
-func (s *Server) handleEcosystemUpgrade(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	var req EcosystemUpgradeRequest
-	if r.Body != nil {
-		_ = json.NewDecoder(r.Body).Decode(&req)
-	}
-	st, _ := s.service.StartEcosystemUpgrade(req.Channel)
-	s.respondJSON(w, http.StatusAccepted, st)
 }
 
 func (s *Server) handleEcosystemBackups(w http.ResponseWriter, r *http.Request) {

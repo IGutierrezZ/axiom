@@ -119,8 +119,8 @@ func TestEcosystemUpgradeUIFollowsTheBackgroundJob(t *testing.T) {
 	t.Parallel()
 	update := readAsset(t, "js/update.js")
 	for _, marker := range []string{
-		"export async function startEcosystemUpgrade(channel)",
-		"api('/api/ecosystem/upgrade', { body: { channel } })",
+		"export async function startEcosystemUpgrade(channel, version = '')",
+		"api('/api/ecosystem/upgrade', { body: version ? { channel, version } : { channel } })",
 		"on('updateJob', settleEcosystemWaiter)",
 		"!ownedByEcosystem(job)",
 	} {
@@ -130,7 +130,9 @@ func TestEcosystemUpgradeUIFollowsTheBackgroundJob(t *testing.T) {
 	}
 	screen := readAsset(t, "js/screens/ecosystem.js")
 	for _, marker := range []string{
-		"startEcosystemUpgrade(channel).then(upgradeJobResult)",
+		"startEcosystemUpgrade(channel, target.version).then(upgradeJobResult)",
+		"/api/ecosystem/upgrade/min-version?version=",
+		"confirmDialog(upgradeVersionConfirm(target.version, check))",
 		"presentError: presentUpgradeError",
 	} {
 		if !strings.Contains(screen, marker) {

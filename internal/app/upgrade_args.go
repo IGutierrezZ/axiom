@@ -3,8 +3,9 @@ package app
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/IGutierrezZ/axiom/v3/internal/update"
 )
 
 // upgradeArgs is the structured, once-parsed representation of the `upgrade`
@@ -30,10 +31,6 @@ var errUnsupportedUpgradeArgument = errors.New("unsupported upgrade argument")
 // errInvalidUpgradeTarget identifica un --to sin valor, con un valor que no es
 // una etiqueta estable exacta o combinado con nombres de herramientas.
 var errInvalidUpgradeTarget = errors.New("versión de --to no válida")
-
-// stableReleaseTagPattern es la etiqueta estable exacta que firma el pipeline de
-// release, la misma que exigen install.sh e install.ps1.
-var stableReleaseTagPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 // parseUpgradeArgs parses the upgrade command's argument list in a single
 // pass, honouring the standalone "--" delimiter. Before the delimiter it
@@ -104,7 +101,7 @@ func parseUpgradeArgs(args []string) (upgradeArgs, error) {
 
 // parseUpgradeTarget valida el valor de --to y lo devuelve sin la v.
 func parseUpgradeTarget(value string) (string, error) {
-	if !stableReleaseTagPattern.MatchString(value) {
+	if !update.StableReleaseTagPattern.MatchString(value) {
 		return "", fmt.Errorf("%w: %q no es una etiqueta estable exacta; usa el formato vX.Y.Z, por ejemplo v3.10.0", errInvalidUpgradeTarget, value)
 	}
 	return strings.TrimPrefix(value, "v"), nil

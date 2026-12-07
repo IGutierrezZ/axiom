@@ -42,6 +42,7 @@ func cliCommands() Commands {
 		RunUpgradeReport:      app.RunUpgradeReportWithChannel,
 		RegenerateSkillsIndex: app.RegenerateSkillsIndex,
 		RunSkillIndex:         app.RunSkillIndex,
+		RunUpgradeTo:          app.RunUpgradeReportTo,
 	}
 }
 
@@ -69,6 +70,9 @@ func TestCommandsMissingFailClosed(t *testing.T) {
 	}
 	if _, err := saveProjectPhaseModels(t.TempDir(), nil, state.PhaseModelOverrides{}); !errors.Is(err, errCommandMissing) {
 		t.Errorf("guardado de modelos sin inyectar = %v", err)
+	}
+	if report, err := runUpgradeTo(context.Background(), &bytes.Buffer{}, "v3.10.0"); !errors.Is(err, errCommandMissing) || report.Status != upgradereport.StatusFailed {
+		t.Errorf("upgrade --to sin inyectar = %+v, %v", report, err)
 	}
 	var stderr bytes.Buffer
 	if code := runSkillCheck(nil, &bytes.Buffer{}, &stderr); code == 0 || stderr.Len() == 0 {

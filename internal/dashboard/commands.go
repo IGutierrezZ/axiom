@@ -50,6 +50,9 @@ type Commands struct {
 	RegenerateSkillsIndex func(cwd, home string) error
 	// RunSkillIndex ejecuta `axiom skill index` y devuelve su código de salida.
 	RunSkillIndex func(args []string, stdout, stderr io.Writer) int
+	// RunUpgradeTo ejecuta `axiom upgrade --to <tag>` (tag es vX.Y.Z), escribe su salida en stdout
+	// y devuelve el resultado estructurado.
+	RunUpgradeTo func(ctx context.Context, stdout io.Writer, tag string) (upgradereport.Report, error)
 }
 
 // errCommandMissing es la negativa de una orden que no se inyectó: el proceso arrancó el panel
@@ -166,4 +169,12 @@ func runSkillIndex(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return run(args, stdout, stderr)
+}
+
+func runUpgradeTo(ctx context.Context, stdout io.Writer, tag string) (upgradereport.Report, error) {
+	run := currentCommands().RunUpgradeTo
+	if run == nil {
+		return upgradereport.Report{Status: upgradereport.StatusFailed}, errCommandMissing
+	}
+	return run(ctx, stdout, tag)
 }

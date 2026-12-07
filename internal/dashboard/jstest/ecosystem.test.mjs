@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   doctorSections, statusView, categoryText, sortChecks, healthSummary, formatBytes,
   formatEcosystemUpgradeSequence, upgradeJobResult, presentUpgradeError, mainCheckView, visibleAgents,
-  restartButtonView, failureParts, backupSourceLabel, operationOutcome
+  restartButtonView, failureParts, backupSourceLabel, operationOutcome, upgradeVersionInput, upgradeVersionConfirm
 } from '../assets/js/core/ecosystem.js';
 
 test('statusView y categoryText traducen y dejan pasar lo desconocido', () => {
@@ -129,4 +129,39 @@ test('failureParts, backupSourceLabel y operationOutcome', () => {
   assert.deepEqual(operationOutcome('sync', { success: false }, false), { tone: 'bad', text: 'con errores' });
   assert.deepEqual(operationOutcome('upgrade', { phases: { upgrade: { status: 'skipped' } } }, false), { tone: 'warn', text: 'axiom sin actualizar' });
   assert.deepEqual(operationOutcome('backup', null, false), { tone: 'ok', text: 'correcta' });
+});
+
+test('upgradeVersionInput acepta vacío o vX.Y.Z exacta y rechaza lo demás como --to', () => {
+  assert.deepEqual(upgradeVersionInput(''), { version: '', error: '' });
+  assert.deepEqual(upgradeVersionInput(undefined), { version: '', error: '' });
+  assert.deepEqual(upgradeVersionInput(' v3.10.0 '), { version: 'v3.10.0', error: '' });
+  assert.deepEqual(upgradeVersionInput('v0.1.0'), { version: 'v0.1.0', error: '' });
+  for (const bad of ['3.10.0', 'v3.10', 'v3.10.0-rc.1', 'v03.10.0', 'latest']) {
+    const { error } = upgradeVersionInput(bad);
+    assert.match(error, /no es una etiqueta estable exacta; usa el formato vX\.Y\.Z/, bad);
+  }
+});
+
+test('upgradeVersionConfirm repite el aviso de --to por axiom.min_version', () => {
+  const view = upgradeVersionConfirm('v3.10.0', {
+    version: '3.10.0',
+    projects: [{ name: 'equipo-a', path: '/repos/a', required: '3.11.0' }]
+  });
+  assert.equal(view.title, 'Llevar Axiom a v3.10.0');
+  assert.equal(view.danger, true);
+  assert.equal(view.confirmLabel, 'Cambiar igualmente');
+  assert.match(view.message, /Axiom pasará a v3\.10\.0/);
+  assert.match(view.message, /Aviso: con Axiom v3\.10\.0, estos proyectos registrados exigen una versión mayor y sus órdenes que escriben fallarán hasta que vuelvas a actualizar:\n  - equipo-a \(\/repos\/a\): axiom\.min_version 3\.11\.0/);
+  assert.match(view.message, /AXIOM_NO_SELF_UPDATE=1/);
+});
+
+test('upgradeVersionConfirm sin proyectos bloqueados no avisa; con el registro ilegible lo dice', () => {
+  const clean = upgradeVersionConfirm('v3.12.0', { version: '3.12.0', projects: [] });
+  assert.equal(clean.danger, false);
+  assert.equal(clean.confirmLabel, 'Cambiar de versión');
+  assert.doesNotMatch(clean.message, /Aviso:/);
+
+  const unread = upgradeVersionConfirm('v3.12.0', { error: 'json roto' });
+  assert.equal(unread.danger, true);
+  assert.match(unread.message, /Aviso: no se pudo leer el registro de proyectos \(json roto\); no se comprueba su axiom\.min_version\./);
 });

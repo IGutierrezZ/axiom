@@ -341,6 +341,7 @@ dialog.modal::backdrop { background: rgba(10, 10, 14, .55); }
 .modal-head h2 { font-size: 17px; font-weight: 650; }
 .modal-sub { font-size: 12px; color: var(--text-3); }
 .modal-body { padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+#dlg-confirm [data-role="message"] { white-space: pre-line; overflow-wrap: anywhere; }
 .modal-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 .modal-foot .grow { flex: 1; font-size: 12px; color: var(--text-3); }
 /* Decisión del servidor al crear un incremento: una respuesta por botón, con su efecto. */

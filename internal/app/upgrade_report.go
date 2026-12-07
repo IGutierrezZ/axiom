@@ -47,6 +47,22 @@ func RunUpgradeReportWithChannel(ctx context.Context, stdout io.Writer, channel 
 	return runUpgradeReport(ctx, upgradeArgs{}, detection, stdout)
 }
 
+// RunUpgradeReportTo ejecuta `axiom upgrade --to <tag>` (tag es vX.Y.Z) y
+// devuelve el resultado estructurado: la misma comprobación de la etiqueta, la
+// misma verificación de lo descargado y el mismo aviso por axiom.min_version. El
+// panel la recibe de cmd/axiom con dashboard.SetCommands.
+func RunUpgradeReportTo(ctx context.Context, stdout io.Writer, tag string) (upgradereport.Report, error) {
+	target, err := parseUpgradeTarget(tag)
+	if err != nil {
+		return upgradereport.Report{Status: upgradereport.StatusFailed}, err
+	}
+	detection, err := detectSystem(ctx)
+	if err != nil {
+		return upgradereport.Report{Status: upgradereport.StatusFailed}, fmt.Errorf("detect system: %w", err)
+	}
+	return runUpgradeReport(ctx, upgradeArgs{to: target}, detection, stdout)
+}
+
 // runUpgradeReport holds the binary-only upgrade logic shared by the CLI verb
 // and RunUpgradeReport. It executes exactly what runUpgrade executed before the
 // structured report existed and additionally classifies the outcome (D-06).

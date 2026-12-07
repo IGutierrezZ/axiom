@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v3/internal/system"
 	"github.com/IGutierrezZ/axiom/v3/internal/update"
 	"github.com/IGutierrezZ/axiom/v3/internal/update/upgrade"
+	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
 )
 
 // upgradeToFixture sustituye la comprobación y la ejecución de `upgrade` y deja un
@@ -185,5 +188,52 @@ func TestRunUpgradeToSaysWhenTheHubCannotBeRead(t *testing.T) {
 	}
 	if len(f.gotChecks) != 1 {
 		t.Fatal("an unreadable hub must not stop the rollback")
+	}
+}
+
+// RunUpgradeReportTo es la entrada del panel: con la etiqueta vX.Y.Z hace lo mismo
+// que `axiom upgrade --to`, aviso por axiom.min_version incluido.
+func TestRunUpgradeReportToRunsTheRequestedRelease(t *testing.T) {
+	f := newUpgradeToFixture(t, "3.11.0")
+	f.project("equipo-a", "3.11.0")
+	origDetect := detectSystem
+	t.Cleanup(func() { detectSystem = origDetect })
+	detectSystem = func(context.Context) (system.DetectionResult, error) {
+		return system.DetectionResult{System: system.SystemInfo{Profile: system.PlatformProfile{OS: "linux", PackageManager: "apt", Supported: true}}}, nil
+	}
+
+	var buf bytes.Buffer
+	report, err := RunUpgradeReportTo(context.Background(), &buf, "v3.10.0")
+	if err != nil {
+		t.Fatalf("RunUpgradeReportTo error = %v\n%s", err, buf.String())
+	}
+	if f.gotOpts.SelfTarget != "3.10.0" || f.gotOpts.Channel != update.ChannelStable {
+		t.Fatalf("CheckOptions = %+v, want SelfTarget 3.10.0 on the stable channel", f.gotOpts)
+	}
+	if report.Status != upgradereport.StatusSucceeded {
+		t.Fatalf("status = %q, want %q", report.Status, upgradereport.StatusSucceeded)
+	}
+	if !strings.Contains(buf.String(), "equipo-a") {
+		t.Fatalf("output lacks the min_version warning:\n%s", buf.String())
+	}
+}
+
+func TestRunUpgradeReportToRejectsATagThatIsNotStable(t *testing.T) {
+	f := newUpgradeToFixture(t, "3.11.0")
+	origDetect := detectSystem
+	t.Cleanup(func() { detectSystem = origDetect })
+	detectSystem = func(context.Context) (system.DetectionResult, error) {
+		t.Fatal("an invalid tag must be rejected before detecting the system")
+		return system.DetectionResult{}, nil
+	}
+
+	for _, tag := range []string{"3.10.0", "v3.10", "v3.10.0-rc.1", ""} {
+		report, err := RunUpgradeReportTo(context.Background(), io.Discard, tag)
+		if !errors.Is(err, errInvalidUpgradeTarget) || report.Status != upgradereport.StatusFailed {
+			t.Errorf("RunUpgradeReportTo(%q) = %+v, %v; want a failed report with errInvalidUpgradeTarget", tag, report, err)
+		}
+	}
+	if f.gotChecks != nil {
+		t.Fatal("an invalid tag must not reach the executor")
 	}
 }
