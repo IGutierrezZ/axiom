@@ -49,8 +49,9 @@ Ruta: directa en línea (unidad de menos de unas 100 líneas de producción, sin
 ## Progreso
 
 - 2026-12-07: documento creado; worktree desde `origin/main` `c397a30b5` (ya incluye #448 y #449).
-- 2026-12-07: T1. Rojo observado antes del arreglo: `TestReplacedTaskPermissionKeepsCatchAllFirstOnUpgrade` falla en `objects`, `preserve jsonc` y `jsonc path` (`[sdd-research * general explore sdd-init sdd-apply]`) y pasa en `fresh install`; `TestSDDOverlayUpgradeKeepsNewPhaseAfterTaskDeny` falla con los dos overlays reales (`[sdd-research allow] [* deny] …`); `TestReplacedAgentMapKeepsUserRuleOrder` pasa (guarda del alcance). Arreglo: `replacedRulesOf` recorre el overlay y marca los sentinelas; `marshalPermissionOrder` recibe el árbol y escribe el nodo sustituido en orden canónico. Verde: `go test ./internal/components/filemerge` (paquete entero), `go test ./internal/components/sdd -run 'Profile|OpenCode|Overlay|Upgrade|Task'` y `go test ./internal/components -run Golden` (sin cambios en los goldens).
+- 2026-12-07: T1. Rojo observado antes del arreglo: `TestReplacedTaskPermissionKeepsCatchAllFirstOnUpgrade` falla en `objects`, `preserve jsonc` y `jsonc path` (`[sdd-research * general explore sdd-init sdd-apply]`) y pasa en `fresh install`; `TestSDDOverlayUpgradeKeepsNewPhaseAfterTaskDeny` falla con los dos overlays reales (`[sdd-research allow] [* deny] …`); `TestReplacedAgentMapKeepsUserRuleOrder` pasa (guarda del alcance). Arreglo: `replacedRulesOf` recorre el overlay y marca los sentinelas; `marshalPermissionOrder` recibe el árbol y escribe el nodo sustituido en orden canónico. Verde: `go test ./internal/components/filemerge` (paquete entero), `go test ./internal/components/sdd -run 'Profile|OpenCode|Overlay|Upgrade|Task'` y `go test ./internal/components -run Golden` (sin cambios en los goldens). Commit `bc220d37f`.
+- 2026-12-07: T2. `axiom archive integrate --odd permisos-replace-orden` → sin impacto en la spec, nada que integrar. Sigue `pre-pr-check`, PR, checks obligatorios, merge y `done`.
 
 ## Siguiente paso
 
-T2.
+T2: PR y merge.
