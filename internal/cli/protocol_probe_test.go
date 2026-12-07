@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/codex"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/gemini"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/qwen"
@@ -66,6 +67,11 @@ func TestMain(m *testing.M) {
 	runtimeopencode.VersionRunnerOverride = func(context.Context, runtimeopencode.Command) (runtimeopencode.CommandOutput, error) {
 		return runtimeopencode.CommandOutput{Stdout: []byte("1.18.30")}, nil
 	}
+	// La comprobación del runtime GPT-5.6 de Codex ejecuta `codex --version` por su
+	// propia frontera de ejecución, al margen de todo LookPathOverride. Se fija una
+	// versión admitida para que un codex ausente, roto o antiguo en la máquina no
+	// decida estas pruebas; las que ejercen el requisito fijan su propia sonda.
+	_ = codex.SetRuntimeVersionCommandForTest("codex-cli "+codex.MinimumGPT56RuntimeVersion, nil)
 	// Subprocess stand-in (#4434 regression): re-executed with the CLI
 	// arguments of an emitted continuation command, this test binary must
 	// run the real CLI dispatch (flag parsing, agent selection, sync
