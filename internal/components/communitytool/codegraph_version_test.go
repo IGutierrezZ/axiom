@@ -2,13 +2,65 @@ package communitytool
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
+
+// writeCodeGraphShim escribe una shim como las de npm: un .cmd en Windows y un
+// script de shell en POSIX, con el cuerpo de cada plataforma.
+func writeCodeGraphShim(t *testing.T, windowsBody, posixBody string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if runtime.GOOS == "windows" {
+		path := filepath.Join(dir, "codegraph.cmd")
+		mustWrite(t, path, "@echo off\r\n"+windowsBody+"\r\n")
+		return path
+	}
+	path := filepath.Join(dir, "codegraph")
+	mustWrite(t, path, "#!/bin/sh\n"+posixBody+"\n")
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestDefaultCodeGraphInstalledVersionReadsTheShimBanner(t *testing.T) {
+	shim := writeCodeGraphShim(t, "echo CodeGraph v1.6.7", "echo 'CodeGraph v1.6.7'")
+	if got, ok := defaultCodeGraphInstalledVersion(shim); !ok || got != "1.6.7" {
+		t.Fatalf("defaultCodeGraphInstalledVersion() = (%q, %v), want (1.6.7, true)", got, ok)
+	}
+}
+
+// TestDefaultCodeGraphInstalledVersionIsBounded fija que una sonda colgada
+// vuelve sin versión en un tiempo acotado, también cuando la shim deja un hijo
+// que conserva las tuberías de salida abiertas después de matarla (WaitDelay).
+func TestDefaultCodeGraphInstalledVersionIsBounded(t *testing.T) {
+	// El hijo hereda la tubería de error (la de salida va a nul o la usa sleep)
+	// y no escribe nada en ella durante unos diez segundos.
+	shim := writeCodeGraphShim(t, "ping -n 11 127.0.0.1 >nul", "sleep 10")
+	previousTimeout, previousDelay := codeGraphVersionProbeTimeout, codeGraphVersionProbeWaitDelay
+	codeGraphVersionProbeTimeout, codeGraphVersionProbeWaitDelay = 200*time.Millisecond, 200*time.Millisecond
+	t.Cleanup(func() {
+		codeGraphVersionProbeTimeout, codeGraphVersionProbeWaitDelay = previousTimeout, previousDelay
+	})
+
+	start := time.Now()
+	got, ok := defaultCodeGraphInstalledVersion(shim)
+	elapsed := time.Since(start)
+	if ok || got != "" {
+		t.Fatalf("defaultCodeGraphInstalledVersion() = (%q, %v), want unknown version", got, ok)
+	}
+	if elapsed > 5*time.Second {
+		t.Fatalf("version probe took %s, want it bounded by its timeout and wait delay", elapsed)
+	}
+}
 
 func TestParseCodeGraphVersion(t *testing.T) {
 	tests := []struct {

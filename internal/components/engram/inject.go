@@ -335,24 +335,20 @@ func injectWithOptions(configHomeDir, promptDir string, adapter agents.Adapter, 
 	// 1. Write MCP server config using the adapter's strategy.
 	switch adapter.MCPStrategy() {
 	case model.StrategySeparateMCPFiles:
-		if adapter.Agent() == model.AgentClaudeCode && userScope {
-			result, err := injectClaudeUserConfig(configHomeDir, adapter)
-			if err != nil {
-				return InjectionResult{}, err
-			}
-			changed = changed || result.Changed
-			files = append(files, result.Files...)
-			break
-		}
 		if adapter.Agent() == model.AgentClaudeCode {
 			// Claude Code no lee .claude/mcp/<servidor>.json en un proyecto: los
 			// servidores MCP de proyecto se declaran en <proyecto>/.mcp.json.
-			result, err := injectClaudeWorkspaceMCPJSON(configHomeDir, adapter)
-			if err != nil {
-				return InjectionResult{}, err
+			inject := injectClaudeWorkspaceMCPJSON
+			if userScope {
+				inject = injectClaudeUserConfig
 			}
+			result, err := inject(configHomeDir, adapter)
+			// Lo que ya se escribió o borró se informa también junto al error.
 			changed = changed || result.Changed
 			files = append(files, result.Files...)
+			if err != nil {
+				return InjectionResult{Changed: changed, Files: files}, err
+			}
 			break
 		}
 		// Engram v1.10.3+ writes an absolute path for the command field when
@@ -652,16 +648,21 @@ func injectClaudeUserConfig(homeDir string, adapter agents.Adapter) (InjectionRe
 	if !legacyManaged {
 		return result, nil
 	}
+	return retireManagedLegacyClaudeConfig(result, legacyPath)
+}
+
+// retireManagedLegacyClaudeConfig retira el fichero heredado de Engram que
+// generó Axiom y lo añade a result. El fichero se borra antes de podar su
+// carpeta vacía, así que una poda fallida ya ha cambiado algo: el borrado se
+// informa junto al error, igual que la escritura que ya recoge result, para que
+// el estado y la copia de seguridad no den por intacto lo que ha cambiado.
+func retireManagedLegacyClaudeConfig(result InjectionResult, legacyPath string) (InjectionResult, error) {
 	removed, err := RemoveManagedLegacyClaudeConfig(legacyPath)
-	if err != nil {
-		return InjectionResult{}, err
+	if removed {
+		result.Changed = true
+		result.Files = append(result.Files, legacyPath)
 	}
-	if !removed {
-		return result, nil
-	}
-	result.Changed = true
-	result.Files = append(result.Files, legacyPath)
-	return result, nil
+	return result, err
 }
 
 // injectClaudeWorkspaceMCPJSON declara Engram en <proyecto>/.mcp.json, el
@@ -710,15 +711,7 @@ func injectClaudeWorkspaceMCPJSON(workspaceDir string, adapter agents.Adapter) (
 	if !legacyManaged {
 		return result, nil
 	}
-	removed, err := RemoveManagedLegacyClaudeConfig(legacyPath)
-	if err != nil {
-		return InjectionResult{}, err
-	}
-	if removed {
-		result.Changed = true
-		result.Files = append(result.Files, legacyPath)
-	}
-	return result, nil
+	return retireManagedLegacyClaudeConfig(result, legacyPath)
 }
 
 func claudeEngramPluginEnabled(homeDir string) bool {

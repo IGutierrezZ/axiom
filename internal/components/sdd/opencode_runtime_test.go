@@ -94,7 +94,7 @@ func TestOpenCodeManagedPluginAssetsSpawnAxiom(t *testing.T) {
 
 func TestHistoricalOpenCodePluginDigestTable(t *testing.T) {
 	want := map[string]map[string]int{
-		"skill-registry.ts":            {"v1": 7, "v2": 3},
+		"skill-registry.ts":            {"v1": 8, "v2": 4},
 		"model-variants.ts":            {"v1": 8, "v2": 2},
 		"sdd-task-result-artifacts.ts": {"v1": 11, "v2": 6},
 		// La revisión con el id de plugin del nombre anterior se reconoce para sustituirla.

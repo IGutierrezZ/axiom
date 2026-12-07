@@ -67,6 +67,7 @@ func UserSkillDirs(home string) []string {
 		filepath.Join(home, ".codex", "skills"),
 		filepath.Join(home, ".qwen", "skills"),
 		filepath.Join(home, ".kiro", "skills"),
+		filepath.Join(home, ".trae", "skills"),
 	}
 }
 
@@ -103,6 +104,7 @@ func ProjectSkillDirs(cwd string) []string {
 		filepath.Join(cwd, ".codex", "skills"),
 		filepath.Join(cwd, ".qwen", "skills"),
 		filepath.Join(cwd, ".kiro", "skills"),
+		filepath.Join(cwd, ".trae", "skills"),
 
 		// Axiom/Pi and generic Agent Skills workspace locations.
 		filepath.Join(cwd, ".pi", "skills"),

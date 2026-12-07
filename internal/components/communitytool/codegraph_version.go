@@ -1,10 +1,12 @@
 package communitytool
 
 import (
+	"context"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // codeGraphInstalledVersion probes the CodeGraph binary that DetectStatus
@@ -20,15 +22,30 @@ var codeGraphInstalledVersion = defaultCodeGraphInstalledVersion
 // decoration changing.
 var codeGraphVersionPattern = regexp.MustCompile(`\d+(?:\.\d+)+`)
 
+// La sonda de versión tiene tope: corre dos veces en cada instalación y una CLI
+// colgada no debe bloquearla. codeGraphVersionProbeWaitDelay acota además la
+// espera a la salida cuando la sonda ya ha caducado: una shim de npm (.cmd en
+// Windows, script en POSIX) lanza la CLI real como hijo, que puede mantener
+// abiertas las tuberías después de matar a la shim.
+var (
+	codeGraphVersionProbeTimeout   = 10 * time.Second
+	codeGraphVersionProbeWaitDelay = 2 * time.Second
+)
+
 func defaultCodeGraphInstalledVersion(cliPath string) (string, bool) {
 	cliPath = strings.TrimSpace(cliPath)
 	if cliPath == "" {
 		return "", false
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), codeGraphVersionProbeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, cliPath, "--version")
+	cmd.WaitDelay = codeGraphVersionProbeWaitDelay
 	// A nonzero exit still carries usable output on CLIs that print the
 	// banner before rejecting the flag, so the output is parsed either way
-	// and only an unparseable result counts as "cannot determine".
-	output, err := exec.Command(cliPath, "--version").CombinedOutput()
+	// and only an unparseable result counts as "cannot determine". A probe
+	// that times out without output falls into the same branch.
+	output, err := cmd.CombinedOutput()
 	if err != nil && len(output) == 0 {
 		return "", false
 	}

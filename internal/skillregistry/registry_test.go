@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/antigravity"
 )
 
@@ -419,9 +420,33 @@ func TestUserSkillDirsIncludesSupportedAgentSkillLocations(t *testing.T) {
 		filepath.Join(home, ".qwen", "skills"),
 		filepath.Join(home, ".pi", "agent", "skills"),
 		filepath.Join(home, ".agents", "skills"),
+		filepath.Join(home, ".kiro", "skills"),
+		filepath.Join(home, ".trae", "skills"),
 	} {
 		if !containsPath(dirs, want) {
 			t.Fatalf("UserSkillDirs() missing %q in %#v", want, dirs)
+		}
+	}
+}
+
+// TestUserSkillDirsCoverEveryAdapterSkillsDir recorre los adaptadores
+// registrados: la carpeta global donde Axiom instala las skills de cada agente
+// tiene que ser una raíz del registro, o sus skills no aparecerían en él.
+func TestUserSkillDirsCoverEveryAdapterSkillsDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", "")
+	reg, err := agents.NewDefaultRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := UserSkillDirs(home)
+	for _, id := range reg.SupportedAgents() {
+		adapter, ok := reg.Get(id)
+		if !ok || !adapter.SupportsSkills() {
+			continue
+		}
+		if skillsDir := adapter.SkillsDir(home); skillsDir != "" && !containsPath(dirs, skillsDir) {
+			t.Errorf("UserSkillDirs() missing %s skills dir %q", id, skillsDir)
 		}
 	}
 }
