@@ -776,16 +776,18 @@ func (r *installRuntime) stagePlan() pipeline.StagePlan {
 	prepare := []pipeline.Step{
 		checkDependenciesStep{id: "prepare:check-dependencies", profile: r.profile, homeDir: r.homeDir, selection: r.selection},
 		prepareBackupStep{
-			id:          "prepare:backup-snapshot",
-			snapshotter: backup.NewSnapshotter(),
-			snapshotDir: filepath.Join(r.backupRoot, time.Now().UTC().Format("20060102150405.000000000")),
-			targets:     targets,
-			targetErr:   targetErr,
-			state:       r.state,
-			backupRoot:  r.backupRoot,
-			source:      backup.BackupSourceInstall,
-			description: "pre-install snapshot",
-			appVersion:  AppVersion,
+			id:           "prepare:backup-snapshot",
+			snapshotter:  backup.NewSnapshotter(),
+			snapshotDir:  filepath.Join(r.backupRoot, time.Now().UTC().Format("20060102150405.000000000")),
+			targets:      targets,
+			targetErr:    targetErr,
+			state:        r.state,
+			backupRoot:   r.backupRoot,
+			source:       backup.BackupSourceInstall,
+			description:  "pre-install snapshot",
+			appVersion:   AppVersion,
+			homeDir:      r.homeDir,
+			workspaceDir: r.workspaceDir,
 		},
 	}
 	prepare = withWorkspaceSettingsPreflight(prepare, r.scope, r.workspaceDir, r.resolved.Agents)
@@ -1151,6 +1153,13 @@ type prepareBackupStep struct {
 	// appVersion is the axiom version that created this backup.
 	// When set, it is written into the manifest as CreatedByVersion.
 	appVersion string
+
+	// homeDir y workspaceDir son los de esta ejecución: con ellos el manifiesto
+	// registra la raíz del proyecto (backup.ProjectRootFor) cuando algún destino cae
+	// en un proyecto distinto de home, para que `axiom restore` y el panel puedan
+	// restaurarlo desde cualquier directorio.
+	homeDir      string
+	workspaceDir string
 }
 
 func (s prepareBackupStep) ID() string {
@@ -1210,16 +1219,18 @@ func (s prepareBackupStep) Run() error {
 		return fmt.Errorf("create backup snapshot: %w", err)
 	}
 
-	// Annotate with source metadata and version when provided, then re-write.
-	// FileCount is already populated by Snapshotter.Create.
-	if s.source != "" || s.appVersion != "" {
+	// Annotate with source metadata, version and project root when provided, then
+	// re-write. FileCount is already populated by Snapshotter.Create.
+	manifest.ProjectRoot = backup.ProjectRootFor(s.homeDir, s.workspaceDir, s.targets)
+	if s.source != "" || s.appVersion != "" || manifest.ProjectRoot != "" {
 		manifest.Source = s.source
 		manifest.Description = s.description
 		manifest.CreatedByVersion = s.appVersion
 		manifestPath := filepath.Join(s.snapshotDir, backup.ManifestFilename)
 		if err := backup.WriteManifest(manifestPath, manifest); err != nil {
 			// Non-fatal: metadata annotation failed but the snapshot is intact.
-			// The backup is still usable — restore will work. We just lose the label.
+			// The backup is still usable: restore works from the project or with
+			// home-only entries. We lose the label and the recorded project root.
 			log.Printf("backup: annotate manifest: %v", err)
 		}
 	}

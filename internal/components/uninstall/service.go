@@ -547,6 +547,7 @@ func (s *Service) executePlan(p plan, agentsToRemove []model.AgentID) (Result, e
 	manifest.Source = backup.BackupSourceUninstall
 	manifest.Description = "pre-uninstall snapshot"
 	manifest.CreatedByVersion = s.appVersion
+	manifest.ProjectRoot = backup.ProjectRootFor(s.homeDir, s.workspaceDir, p.backupTargets)
 	if err := backup.WriteManifest(filepath.Join(snapshotDir, backup.ManifestFilename), manifest); err != nil {
 		return Result{}, fmt.Errorf("write uninstall manifest metadata: %w", err)
 	}

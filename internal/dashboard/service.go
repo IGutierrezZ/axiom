@@ -1602,6 +1602,7 @@ func (s *Service) CreateBackup(description string) (*BackupItem, error) {
 	}
 	manifest.Description = description
 	manifest.Source = backup.BackupSourceManual
+	manifest.ProjectRoot = backup.ProjectRootFor(home, curWs, targets)
 	manifest.Pinned = true
 	if err := backup.WriteManifest(filepath.Join(snapshotDir, backup.ManifestFilename), manifest); err != nil {
 		return nil, fmt.Errorf("fijar el respaldo %s: %w", manifest.ID, err)
