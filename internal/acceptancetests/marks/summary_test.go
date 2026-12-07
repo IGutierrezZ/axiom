@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests"
 )
 
 const otherDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

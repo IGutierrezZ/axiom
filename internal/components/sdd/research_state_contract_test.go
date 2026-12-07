@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 )
 
 // El colector de investigación solo puede usar herramientas externas de lectura:

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/integrationstest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // Alta de un cambio desde un work item (D-08, prov:WEB:9): `POST /api/integrations/start` y

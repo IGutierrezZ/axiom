@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 )
 
 // workspaceConventionsClause reconoce, en los orquestadores genéricos y de

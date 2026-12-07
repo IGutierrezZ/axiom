@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/settings"
+	"github.com/IGutierrezZ/axiom/v4/internal/settings"
 )
 
 // Rutas /api/integrations* (D-05, D-06). Todas pasan por la comprobación local de Host y Origin de

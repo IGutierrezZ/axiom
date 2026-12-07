@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 // gateArtifactDigest resolves the digest a recorded GateRecord must carry

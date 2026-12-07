@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Pruebas de `axiom branch status` sin `--change` y de los cambios pendientes de archivar

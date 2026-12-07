@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // TestMain gives the whole internal/app test binary a safe, sandboxed HOME

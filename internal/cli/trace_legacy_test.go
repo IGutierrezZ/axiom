@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/legacyid"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqtrace"
+	"github.com/IGutierrezZ/axiom/v4/internal/legacyid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqtrace"
 )
 
 // C-03-e: `axiom trace` con IDs heredados y el mapa versionado `openspec/id-map.yaml`. Los

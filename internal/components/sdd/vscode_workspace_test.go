@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/claude"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
 )
 
 // En un proyecto, el orquestador de VS Code sitúa los ficheros de convención en la

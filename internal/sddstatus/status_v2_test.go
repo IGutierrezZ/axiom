@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 func TestProjectStatusV2RejectsUnsupportedValues(t *testing.T) {

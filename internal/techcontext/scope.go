@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // PathMode es la clasificación de una ruta frente a `technical_context`.

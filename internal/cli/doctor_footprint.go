@@ -9,14 +9,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/communitytool"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
-	componentuninstall "github.com/IGutierrezZ/axiom/v3/internal/components/uninstall"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/communitytool"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
+	componentuninstall "github.com/IGutierrezZ/axiom/v4/internal/components/uninstall"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // footprintKind clasifica cada elemento de la huella de máquina según su origen.

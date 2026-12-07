@@ -3,7 +3,7 @@ package branch
 import (
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // La instantánea de política git del kickoff (RF-KOF-06, design D-12) fija los nombres de rama

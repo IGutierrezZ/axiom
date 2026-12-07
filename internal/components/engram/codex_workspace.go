@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 )
 
 // CodexWorkspaceNoticeWriter recibe los avisos de la instalación de Codex en un

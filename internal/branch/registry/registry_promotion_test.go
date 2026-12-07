@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // RF-BRA-15 y RF-BRA-28: el modo de promoción y su origen hacen ida y vuelta por el registro.

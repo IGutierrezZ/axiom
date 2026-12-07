@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
-	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
 
 func sampleKickoff(change string) Kickoff {

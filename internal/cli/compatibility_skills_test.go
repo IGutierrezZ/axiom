@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
-	componentskills "github.com/IGutierrezZ/axiom/v3/internal/components/skills"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/pipeline"
-	"github.com/IGutierrezZ/axiom/v3/internal/planner"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
+	componentskills "github.com/IGutierrezZ/axiom/v4/internal/components/skills"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/pipeline"
+	"github.com/IGutierrezZ/axiom/v4/internal/planner"
 )
 
 func temporaryUserHome(t *testing.T) string {

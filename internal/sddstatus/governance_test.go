@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/consentenvelope"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/consentenvelope"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // validGovernanceGateResult returns a well-formed envelope for the "spec"

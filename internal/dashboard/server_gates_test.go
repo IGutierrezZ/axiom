@@ -14,15 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
-	"github.com/IGutierrezZ/axiom/v3/internal/consentenvelope"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/cli"
+	"github.com/IGutierrezZ/axiom/v4/internal/consentenvelope"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/integrationstest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddgate"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // Sin t.Parallel en estas pruebas: montan proyectos en disco y comparten el estado del motor de ramas.

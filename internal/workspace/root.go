@@ -1,8 +1,8 @@
 package workspace
 
 import (
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // RootSource dice de dónde sale la raíz que devuelve ResolveRoot.

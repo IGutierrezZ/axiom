@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/app"
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/app"
+	"github.com/IGutierrezZ/axiom/v4/internal/cli"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 // Prueba de punta a punta del recorrido de un equipo nuevo: `init`, `sync --agent

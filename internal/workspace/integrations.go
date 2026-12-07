@@ -7,7 +7,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 // IntegrationsConfig es el bloque `integrations:` de axiom.yaml: un mapeo de plugins del catálogo

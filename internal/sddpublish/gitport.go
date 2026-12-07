@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
 )
 
 // pushTimeout es el tiempo máximo de `git push` (DD-08): la red necesita más margen que una

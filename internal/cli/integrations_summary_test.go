@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/integrationstest"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 const (

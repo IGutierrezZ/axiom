@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
+	"github.com/IGutierrezZ/axiom/v4/internal/cli"
 )
 
 // RF-BRA-01: la ayuda global lista los cinco verbos, `axiom branch ensure`, `status`, `scope`, `done` y

@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/copilotconfig"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // useRealHome hace que os.UserHomeDir devuelva home: solo entonces se respeta

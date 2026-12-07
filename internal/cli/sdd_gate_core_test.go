@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddgate"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddgate"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 var recordedAtLine = regexp.MustCompile(`(?m)^\s*recorded_at:.*$`)

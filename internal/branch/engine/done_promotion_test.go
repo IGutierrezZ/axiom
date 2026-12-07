@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // `done` y la promoción de ramas (C-02-a, RF-BRA-31, RF-BRA-17, RF-BRA-18, RF-BRA-32, design D7): en

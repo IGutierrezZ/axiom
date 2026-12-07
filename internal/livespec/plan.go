@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/openspecdoc"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Outcome es lo que la integración hace con una capacidad.

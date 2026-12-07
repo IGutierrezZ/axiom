@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/livespec"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // Las pruebas de `axiom archive integrate --odd <feature>` (REQ-30.1 a RF-OLS-04, RF-OLS-08).

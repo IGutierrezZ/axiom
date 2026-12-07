@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/copilotcli"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/copilotcli"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // Axiom no gestiona ningún modelo de permisos de Copilot CLI: no hay overlay, no

@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 )
 
 // Git implementa las lecturas de git del motor. No tiene estado: cada método ejecuta

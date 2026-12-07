@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
+	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
 var errNoInstalledVersion = errors.New("sin versión instalada en las pruebas")

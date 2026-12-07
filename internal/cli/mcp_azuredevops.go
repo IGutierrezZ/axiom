@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/mcp"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/mcp"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // ensureAzureDevOpsMCP instala (o reutiliza) el servidor MCP de Azure DevOps con el

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/skillcheck"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillcheck"
 )
 
 // TestSkillFrontmatterIsLintClean valida cada SKILL.md embebido con el perfil

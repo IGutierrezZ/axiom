@@ -6,7 +6,7 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 )
 
 // El bloqueo de fichero de workspaces.json no espera en el sistema operativo: se reintenta un

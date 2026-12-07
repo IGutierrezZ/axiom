@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // La clave de las bases cambia con la referencia suelta y con `packed-refs`; con reftable no hay clave

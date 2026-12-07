@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/gitcli"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/gitcli"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // Pruebas de las capas 2 y 3 de la detección de fusión de `done` y de la sonda de linajes RDD

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // D-05 narrowed: a continuous seal projects its role roster but never a

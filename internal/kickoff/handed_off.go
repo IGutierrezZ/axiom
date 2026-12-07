@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
 
 // Approval returns the FIRST approved record of gate, the one that closes it

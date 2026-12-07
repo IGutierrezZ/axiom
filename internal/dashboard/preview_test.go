@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // TestDashboardPreview es un arnés de vista previa, no una prueba: solo se activa

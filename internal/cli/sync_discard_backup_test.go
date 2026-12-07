@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
 )
 
 // Sin AXIOM_STATE_DIR las rutas por defecto son las de siempre, y un sync que no

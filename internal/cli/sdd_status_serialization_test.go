@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 func TestSDDStatusDualSerialization(t *testing.T) {

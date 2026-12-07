@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // RegisteredChange es un cambio SDD que vive en un worktree registrado del planning home (RF-CLI-07,

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/cursor"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/cursor"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 )
 
 // legacyPromptCase describes one adapter whose prompt file was renamed.

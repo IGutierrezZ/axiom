@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/sdd"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/skills"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/skills"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // Con --scope workspace, los agentes que leen .agents/skills (Codex, VS Code Copilot,

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // setFakeHome points os.UserHomeDir at dir for the duration of the test.

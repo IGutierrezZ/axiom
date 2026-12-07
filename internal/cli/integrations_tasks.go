@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/trackersync"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/trackersync"
 )
 
 // `axiom integrations tasks create|bind` (eventos-ado, prov:INT:2 y prov:INT:3): crean o vinculan la

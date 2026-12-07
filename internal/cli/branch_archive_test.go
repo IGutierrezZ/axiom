@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // `axiom branch ensure --archive` (INC-25, S5, RF-BRA-13, RF-BRA-12): la ayuda, el uso de las

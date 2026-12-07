@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/docpaths"
+	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
 )
 
 func samplePending(role, item string) PendingTime {

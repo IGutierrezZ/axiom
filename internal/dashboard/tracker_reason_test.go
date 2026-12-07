@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
 )
 
 // El 502 integration_failed lleva el motivo que dio el servicio externo cuando el fallo es un

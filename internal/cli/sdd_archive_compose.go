@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/openspecdoc"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // RunSDDArchiveCompose composes an OpenSpec canonical spec with a delta spec

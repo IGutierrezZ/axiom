@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // Las pruebas de la traza de identificadores asignados (D12, RF-RID-14). Todos los textos

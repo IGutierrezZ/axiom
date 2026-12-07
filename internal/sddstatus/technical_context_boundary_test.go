@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // RF-CTX-21 (conducta): `technical_context` vive solo en `axiom.yaml`. Una clave

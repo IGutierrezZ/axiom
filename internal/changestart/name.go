@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
 )
 
 // maxChangeNameLen es el tope del nombre completo del cambio (D-08): deja margen bajo MAX_PATH de

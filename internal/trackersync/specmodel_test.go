@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
-	"github.com/IGutierrezZ/axiom/v3/internal/specsummary"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/specsummary"
 )
 
 func testPattern(t *testing.T) reqid.Pattern {

@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // CheckOptions.SelfTarget (axiom upgrade --to) compara la herramienta propia con la

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 func TestSDDAttemptRefusesRecreatedMarker(t *testing.T) {

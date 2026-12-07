@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // ProfileAssignment holds the resolved model and reasoning_effort for a

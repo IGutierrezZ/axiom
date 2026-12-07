@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // TestMain fija el techo del descubrimiento ascendente en el directorio temporal

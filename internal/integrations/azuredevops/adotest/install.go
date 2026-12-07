@@ -1,9 +1,9 @@
 package adotest
 
 import (
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
 )
 
 // Install instala en las costuras de prueba un registro cuyo plugin azure-devops apunta al servidor

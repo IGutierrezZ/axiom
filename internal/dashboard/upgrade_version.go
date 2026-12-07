@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
-	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
 // EcosystemUpgradeRequest encapsula los parámetros de actualización de herramientas

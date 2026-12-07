@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/copilotcli"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/copilotcli"
 )
 
 func copilotCLIHome(t *testing.T) string {

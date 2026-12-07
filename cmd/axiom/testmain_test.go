@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // sandboxHome is the throwaway home directory every test in this package runs

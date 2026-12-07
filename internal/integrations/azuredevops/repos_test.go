@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
 )
 
 const reposRoute = "/contoso/Fabrikam/_apis/git/repositories"

@@ -15,8 +15,8 @@ import (
 func TestLegacyIDPackageImports(t *testing.T) {
 	forbidden := map[string]bool{
 		"os/exec": true,
-		"github.com/IGutierrezZ/axiom/v3/internal/gitcommon": true,
-		"github.com/IGutierrezZ/axiom/v3/internal/reqtrace":  true,
+		"github.com/IGutierrezZ/axiom/v4/internal/gitcommon": true,
+		"github.com/IGutierrezZ/axiom/v4/internal/reqtrace":  true,
 	}
 	files, err := filepath.Glob("*.go")
 	if err != nil {

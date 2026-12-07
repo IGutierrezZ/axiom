@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 const (

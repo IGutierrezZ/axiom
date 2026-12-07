@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	opencodeactivation "github.com/IGutierrezZ/axiom/v3/internal/opencode"
+	opencodeactivation "github.com/IGutierrezZ/axiom/v4/internal/opencode"
 )
 
 // doctorManagedLauncher is an Axiom-managed OpenCode launcher found among the

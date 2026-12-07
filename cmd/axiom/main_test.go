@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/cli"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/cli"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 )
 
 func TestAppVersionInitialization(t *testing.T) {

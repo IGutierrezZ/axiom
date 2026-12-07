@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/channel"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
-	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/channel"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
+	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // engramDownloadFn is the function used to download the engram binary on the stable channel.

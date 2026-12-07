@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // codeAxiomTooOld es el código con el que el panel rechaza una escritura cuando el

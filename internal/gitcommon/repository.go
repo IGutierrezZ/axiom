@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // RepositoryRoot devuelve la raíz canónica del árbol de trabajo que contiene

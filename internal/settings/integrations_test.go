@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 const adoPrefix = "integrations[" + manifest.AzureDevOpsID + "]."

@@ -7,9 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart/htmlmd"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart/htmlmd"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
 )
 
 // Estados de éxito de la fase 1 (D-18).

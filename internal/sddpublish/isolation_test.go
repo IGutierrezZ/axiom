@@ -20,7 +20,7 @@ import (
 // producción de `internal/` y `cmd/`, con `go/parser`.
 
 const (
-	modulePath       = "github.com/IGutierrezZ/axiom/v3"
+	modulePath       = "github.com/IGutierrezZ/axiom/v4"
 	sddpublishImport = modulePath + "/internal/sddpublish"
 	cliPackage       = "internal/cli"
 	cliPublishFile   = "internal/cli/sdd_publish.go"

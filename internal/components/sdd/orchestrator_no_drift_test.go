@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 )
 
 // sharedSectionMarkerLine matches one `<!-- sdd-orchestrator-section:NAME:start -->`

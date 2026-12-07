@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	codexagent "github.com/IGutierrezZ/axiom/v3/internal/agents/codex"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
+	codexagent "github.com/IGutierrezZ/axiom/v4/internal/agents/codex"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
 )
 
 type installedDeliveryGuaranteeInvariant struct {

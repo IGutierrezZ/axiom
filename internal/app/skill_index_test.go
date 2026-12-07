@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/skillregistry"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillregistry"
 )
 
 // stubMirror wires a fixed mirror outcome into the production seam.

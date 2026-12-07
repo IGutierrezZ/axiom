@@ -9,11 +9,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/identitystore"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
-	"github.com/IGutierrezZ/axiom/v3/internal/settings"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/identitystore"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/settings"
 )
 
 // Integraciones del dashboard (C-07-h, D-04 a D-06): el estado de cada plugin, el guardado del PAT

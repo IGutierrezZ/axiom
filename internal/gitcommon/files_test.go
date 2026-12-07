@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // requireGit omite la prueba con -short o sin git instalado: las pruebas con

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 func stubManagedDigest(t *testing.T, digest string) {

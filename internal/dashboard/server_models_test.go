@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 // modelsProject monta un proyecto abierto con el estado de instalación de agents y un

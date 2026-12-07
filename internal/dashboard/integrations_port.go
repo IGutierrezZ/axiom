@@ -3,8 +3,8 @@ package dashboard
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // IntegrationsGateway es la frontera del dashboard con las integraciones (D-04): probar la

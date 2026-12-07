@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // PortWorkItems es el puerto opcional que lee un work item del tracker, descarga sus adjuntos y le

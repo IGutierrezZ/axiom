@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // RF-INT-22 (sin cambiar RF-BRA-09 ni RF-BRA-18): la cola de integraciones de la carpeta archivada es

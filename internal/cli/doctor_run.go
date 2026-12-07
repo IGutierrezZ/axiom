@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/diagnostics"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // ErrDoctorUnhealthy lo devuelve RunDoctor, después de imprimir el informe, cuando

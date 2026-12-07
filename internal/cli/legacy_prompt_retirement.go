@@ -1,8 +1,8 @@
 package cli
 
 import (
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/persona"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/persona"
 )
 
 // legacyPromptRetirementStep retires the prompt files that earlier releases

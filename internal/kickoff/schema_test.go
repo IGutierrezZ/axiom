@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 	"gopkg.in/yaml.v3"
 )
 

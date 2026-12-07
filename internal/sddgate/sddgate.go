@@ -5,9 +5,9 @@
 package sddgate
 
 import (
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 // GateRecordInput es la orden tipada de registrar la decisión de una puerta: los mismos campos que

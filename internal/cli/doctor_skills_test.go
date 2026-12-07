@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
 )
 
 const doctorSkillOK = "---\nname: %s\ndescription: \"Hace algo. Trigger: cuando haga falta.\"\n---\n\nBody\n"

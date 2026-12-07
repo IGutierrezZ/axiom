@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests"
 )
 
 var caseIDPattern = regexp.MustCompile(`^P-[0-9]{2,}$`)

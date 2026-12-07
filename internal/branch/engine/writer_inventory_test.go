@@ -55,7 +55,7 @@ import (
 // writerRoots son los árboles de producción que se inventarían, relativos a la raíz del repositorio.
 var writerRoots = []string{"cmd/axiom", "internal/cli", "internal/dashboard", "internal/sddstatus"}
 
-const inventoryModule = "github.com/IGutierrezZ/axiom/v3/"
+const inventoryModule = "github.com/IGutierrezZ/axiom/v4/"
 
 // writerCalls son las funciones de escritura que el inventario sigue por selector.
 var writerCalls = []struct{ pkgPath, name string }{
@@ -374,8 +374,8 @@ import (
 	"os"
 	"path/filepath"
 
-	kick "github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/handoff"
+	kick "github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/handoff"
 )
 
 func newSealer(root string) { kick.Seal(root, nil) }

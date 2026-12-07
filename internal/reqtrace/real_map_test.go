@@ -7,8 +7,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/legacyid"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/legacyid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // realProject carga el mapa y el patrón reales del repositorio. Las pruebas leen con os porque

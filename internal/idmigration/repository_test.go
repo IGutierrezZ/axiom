@@ -12,8 +12,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // Pruebas permanentes de la migración de identificadores (C-03-e, commit e). A diferencia de

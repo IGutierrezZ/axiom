@@ -9,8 +9,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // RunSDDAttempt retains only the existing grant verb for explicit edit consent.

@@ -11,7 +11,7 @@ import (
 
 // reqidImport es el único paquete interno que isoevidence puede importar: el puerto
 // único de identificadores de requisito (D-02 y RF-RID-04).
-const reqidImport = "github.com/IGutierrezZ/axiom/v3/internal/reqid"
+const reqidImport = "github.com/IGutierrezZ/axiom/v4/internal/reqid"
 
 // TestPackageImports fija la arquitectura del paquete hoja: ningún fichero de
 // producción importa `os/exec` ni un paquete interno de Axiom, salvo exactamente

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // allCodes son los dieciséis códigos tipados de la spec (design §2.2) y `scope_not_applicable`

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // AxiomSection es el bloque `axiom:` de axiom.yaml: lo que el proyecto exige del

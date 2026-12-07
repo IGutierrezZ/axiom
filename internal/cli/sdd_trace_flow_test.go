@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // RF-ISO-09: la traza de un cambio ISO recorrido de principio a fin sobre

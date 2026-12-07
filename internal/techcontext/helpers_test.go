@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 // scratchRoot es la carpeta temporal de todo el binario de pruebas: aloja el HOME

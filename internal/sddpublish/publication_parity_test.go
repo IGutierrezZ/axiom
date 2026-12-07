@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
 )
 
 // Paridad entre `publish` y el estado de publicación del status (RF-PUB-11): los dos componen la

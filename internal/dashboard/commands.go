@@ -6,11 +6,11 @@ import (
 	"io"
 	"sync"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/upgradereport"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
 // AppVersion es la versión del binario que sirve el panel, la misma que imprime `axiom

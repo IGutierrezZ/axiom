@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 // RunSDDStatus is the CLI entry point for `axiom sdd-status [change]`.

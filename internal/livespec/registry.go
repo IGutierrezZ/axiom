@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/openspecdoc"
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // RefKind dice de dónde sale una referencia del registro.

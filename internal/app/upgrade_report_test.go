@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
-	"github.com/IGutierrezZ/axiom/v3/internal/update/upgrade"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/update/upgrade"
 )
 
 // stubUpgradeSeams pins detectSystem, updateCheckFiltered and

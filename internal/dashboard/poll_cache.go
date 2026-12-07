@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
 )
 
 // El panel sondea sus fuentes desde cada pestaña visible (F1-2, A-01). Este fichero reúne lo que

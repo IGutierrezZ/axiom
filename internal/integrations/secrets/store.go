@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 // Ref identifica un secreto: el plugin que lo declara y su nombre en el manifiesto.

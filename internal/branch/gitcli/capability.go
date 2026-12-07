@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 )
 
 // Capacidad de `git merge-tree --write-tree` (Q1, design D-09): la capa 2 de la detección de

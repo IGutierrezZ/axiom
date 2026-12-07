@@ -7,10 +7,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/opencodedefault"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/opencodedefault"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // RoutingSectionID is the managed marker section that owns routing guidance.

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
+	"github.com/IGutierrezZ/axiom/v4/internal/diagnostics"
 )
 
 // isolateDoctorRun aísla RunDoctor: HOME y carpeta actual temporales, herramientas

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 )
 
 // La validación del contrato del HTML no se ejecuta en producción (la neutralizan la CSP y el

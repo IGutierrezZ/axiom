@@ -3,7 +3,7 @@ package reqtrace
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // CodeIDInvalid es el código estable del error de un ID que no cumple el patrón.

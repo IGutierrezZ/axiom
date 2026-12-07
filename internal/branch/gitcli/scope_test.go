@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // commitFile escribe un fichero, lo añade y lo confirma, y devuelve el SHA del commit.

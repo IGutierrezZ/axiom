@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 // stubDoctorUserPath fija las entradas del PATH de usuario que lee el doctor, para

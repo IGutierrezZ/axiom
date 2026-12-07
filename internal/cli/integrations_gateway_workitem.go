@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // Métodos de work item de la pasarela (D-04, D-08): las fases 1 y 2 y el descarte de

@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 func TestMain(m *testing.M) {
@@ -736,7 +736,7 @@ func TestCheckSingleToolAxiomBetaHintNamesAdvertisedTarget(t *testing.T) {
 	if result.UpdateHint != derived {
 		t.Fatalf("UpdateHint = %q, want the instruction derived from the advertised target: %q", result.UpdateHint, derived)
 	}
-	if result.UpdateHint != "go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@main" {
+	if result.UpdateHint != "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main" {
 		t.Fatalf("UpdateHint = %q, want the go install @main command", result.UpdateHint)
 	}
 }

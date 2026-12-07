@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace/workspacetest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 const rfCanonicalSpec = "## Requirements\n\n### Requirement: Alta (RF-USU-01)\n\nEl sistema da de alta.\n\n### Requirement: Baja (RF-USU-02)\n\nEl sistema da de baja.\n"

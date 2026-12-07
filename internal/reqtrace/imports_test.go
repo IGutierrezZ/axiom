@@ -16,7 +16,7 @@ func TestRequirementTracePackageImports(t *testing.T) {
 	forbidden := map[string]bool{
 		"os":      true,
 		"os/exec": true,
-		"github.com/IGutierrezZ/axiom/v3/internal/gitcommon": true,
+		"github.com/IGutierrezZ/axiom/v4/internal/gitcommon": true,
 	}
 	files, err := filepath.Glob("*.go")
 	if err != nil {

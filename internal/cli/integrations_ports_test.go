@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/identitystore"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/identitystore"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
 )
 
 const (

@@ -5,11 +5,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests"
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests/marks"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // publishedFileReader lee la versión publicada de un fichero del cambio (D11). Es la costura de

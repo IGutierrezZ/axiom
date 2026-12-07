@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/fileprim"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // DefaultSchemaVersion define la versión actual del archivo de registro global.

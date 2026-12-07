@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 func TestInstallable(t *testing.T) {

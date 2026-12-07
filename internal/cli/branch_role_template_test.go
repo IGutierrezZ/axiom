@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/integrationstest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/integrationstest"
 )
 
 // Diferido por rol en la CLI (C-07-f, RF-BRA-33 modificado): `ensure --role` pasa el rol al motor,

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // localAccessImports son los paquetes con los que un plugin podría leer o escribir el disco o

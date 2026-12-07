@@ -9,12 +9,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	piagent "github.com/IGutierrezZ/axiom/v3/internal/agents/pi"
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/toolpins"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	piagent "github.com/IGutierrezZ/axiom/v4/internal/agents/pi"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 type Availability string

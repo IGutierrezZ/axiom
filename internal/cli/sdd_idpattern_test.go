@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 // RF-RID-08: con el patrón inaccesible `sdd archive-check` y `sdd trace` terminan con error y

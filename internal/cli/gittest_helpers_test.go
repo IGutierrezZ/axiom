@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 // Ayudantes de git y de línea de comando compartidos por las pruebas de la CLI.

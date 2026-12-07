@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
 )
 
 func writeLegacyVSCodeMCP(t *testing.T, content string) string {

@@ -8,7 +8,7 @@ package diagnostics
 import (
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
 )
 
 // Check es una comprobación del doctor en el vocabulario del informe.

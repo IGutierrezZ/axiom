@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
-	opencodeactivation "github.com/IGutierrezZ/axiom/v3/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
+	opencodeactivation "github.com/IGutierrezZ/axiom/v4/internal/opencode"
 )
 
 // stubDoctorToolEnv points the doctor seams at goos and the given executable

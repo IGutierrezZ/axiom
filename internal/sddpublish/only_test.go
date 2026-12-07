@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/engine"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests/marks"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
 )
 
 // Pruebas del modo acotado (`Only`) y de la reproducción única (`Replay`): git real, remotos

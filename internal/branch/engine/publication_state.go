@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // PublicationState calcula, solo con lecturas, los hechos de la publicación pendiente de un cambio:

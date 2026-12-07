@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/copilotconfig"
+	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
 )
 
 // ConfigState records the filesystem presence of an agent's global config directory.

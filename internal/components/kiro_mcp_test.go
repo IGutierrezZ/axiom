@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/mcp"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/mcp"
 )
 
 func readKiroMCPServers(t *testing.T, path string) map[string]map[string]any {

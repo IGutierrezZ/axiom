@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strconv"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/releaseprovenance"
+	"github.com/IGutierrezZ/axiom/v4/internal/releaseprovenance"
 )
 
 func main() {

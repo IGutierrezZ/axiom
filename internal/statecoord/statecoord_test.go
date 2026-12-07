@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 func TestLockPathResolvesHomeSymlink(t *testing.T) {

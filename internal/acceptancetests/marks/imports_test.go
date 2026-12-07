@@ -36,7 +36,7 @@ func TestPackageImports(t *testing.T) {
 			case path == "os/exec", path == "os", path == "io/ioutil", path == "net", path == "net/http":
 				t.Errorf("%s importa %s", file, path)
 			case strings.Contains(path, "/internal/"):
-				if path != "github.com/IGutierrezZ/axiom/v3/internal/acceptancetests" {
+				if path != "github.com/IGutierrezZ/axiom/v4/internal/acceptancetests" {
 					t.Errorf("%s importa el paquete interno %s", file, path)
 				}
 			case strings.Contains(path, ".") && path != "gopkg.in/yaml.v3":

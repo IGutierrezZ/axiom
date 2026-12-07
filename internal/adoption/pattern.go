@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // Códigos estables de los conflictos de la propuesta de patrón (RF-ADP-01).

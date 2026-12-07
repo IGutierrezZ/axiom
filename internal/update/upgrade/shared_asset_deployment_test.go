@@ -7,8 +7,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/assets"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 )
 
 // embeddedSharedFileNames returns the names of every file embedded under

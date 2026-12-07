@@ -12,7 +12,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/legacyid"
+	"github.com/IGutierrezZ/axiom/v4/internal/legacyid"
 )
 
 // runEnv es el entorno de una ejecución de la herramienta: la raíz, la lista de ficheros

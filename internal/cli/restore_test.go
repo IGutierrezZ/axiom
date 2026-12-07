@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
 )
 
 // setupRestoreHome creates a temporary home dir with N backup manifests.

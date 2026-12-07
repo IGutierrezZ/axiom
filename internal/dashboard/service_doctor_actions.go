@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/doctor"
+	"github.com/IGutierrezZ/axiom/v4/internal/doctor"
 )
 
 // doctorActionOutputLimit acota la salida que viaja al navegador (64 KB).

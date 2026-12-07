@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // `ensure --archive` (RF-BRA-13, design D-25): crea, desde la rama de integración y con el cambio

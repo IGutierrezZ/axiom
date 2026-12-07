@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/testenv"
+	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 )
 
 // TestRunCatalogCommandDeadlineNotBlockedByInheritingDescendantWindows proves

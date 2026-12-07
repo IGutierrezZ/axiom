@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 // linkBackAttempts es el presupuesto de intentos del enlace de vuelta: lectura, decisión y escritura

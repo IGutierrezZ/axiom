@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	componentuninstall "github.com/IGutierrezZ/axiom/v3/internal/components/uninstall"
+	componentuninstall "github.com/IGutierrezZ/axiom/v4/internal/components/uninstall"
 )
 
 func TestExecuteCommandQuietModeIncludesCapturedOutputOnFailure(t *testing.T) {

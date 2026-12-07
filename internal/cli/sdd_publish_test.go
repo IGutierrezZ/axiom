@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // Pruebas de `axiom sdd publish` (DD-10, RF-PUB-01, RF-CLI-09, RF-PUB-03, RF-PUB-05) en proceso, con git

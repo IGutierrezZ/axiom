@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 )
 
 // Pruebas de `axiom autofetch` (C-05-d; RF-HUB-13, RF-HUB-07, RF-BRA-39, RF-BRA-40, RF-BRA-01)

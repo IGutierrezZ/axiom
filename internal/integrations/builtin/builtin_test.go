@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 // TestDefaultRegistryMatchesCatalog sustituye a la antigua prueba del registro vacío: los

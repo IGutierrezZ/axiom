@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
 
 func TestLedgerApprovalReturnsTheFirstApprovedRecord(t *testing.T) {

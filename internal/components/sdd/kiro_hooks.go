@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 )
 
 // kiroSkillRegistryCommand refresca el registro de skills. Kiro ejecuta las acciones

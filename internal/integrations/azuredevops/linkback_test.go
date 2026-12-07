@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
 )
 
 const itemPathFor42 = "/contoso/Fabrikam/_apis/wit/workitems/42"

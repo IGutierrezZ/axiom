@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 )
 
 // Marcadores de ruta de skills de los assets de SDD (subagentes, comandos y

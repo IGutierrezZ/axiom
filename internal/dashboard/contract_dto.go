@@ -3,8 +3,8 @@ package dashboard
 import (
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/handoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/handoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
 
 // NewBarrierDTO convierte el informe de barrera del dominio al contrato JSON del dashboard.

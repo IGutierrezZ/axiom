@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents"
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // workspaceAgentsNoticeWriter recibe el aviso de que un agente se omite en el

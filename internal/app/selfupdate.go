@@ -12,11 +12,11 @@ import (
 
 	"github.com/mattn/go-isatty"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
-	"github.com/IGutierrezZ/axiom/v3/internal/statecoord"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
-	"github.com/IGutierrezZ/axiom/v3/internal/update/upgrade"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/statecoord"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/update/upgrade"
 )
 
 // selfUpdateNowFn returns the current time; injected for test determinism.

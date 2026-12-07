@@ -3,9 +3,9 @@ package engine
 import (
 	"errors"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/registry"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/registry"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // El registro local en `ensure` (design D-05 fases 5 y 6, D-07, RF-BRA-15): `ensure` lo

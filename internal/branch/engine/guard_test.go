@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 )
 
 // Pruebas de la guarda D con git real, entorno aislado y sin red (RF-BRA-22, G-11, S-18,

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/dashboard"
+	"github.com/IGutierrezZ/axiom/v4/internal/dashboard"
 )
 
 func TestParseUIFlags(t *testing.T) {

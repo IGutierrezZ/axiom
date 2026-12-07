@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // Pruebas de `--commit-review` en `axiom sdd gate record` (RF-GAT-19, RF-GAT-20, RF-GAT-24,

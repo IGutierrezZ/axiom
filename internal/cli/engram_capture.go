@@ -1,6 +1,6 @@
 package cli
 
-import "github.com/IGutierrezZ/axiom/v3/internal/workspace"
+import "github.com/IGutierrezZ/axiom/v4/internal/workspace"
 
 // engramPromptCaptureDisabled dice si el axiom.yaml del proyecto apaga la captura de
 // prompts de Engram (`engram.capture_prompts: false`). Solo rige en el ámbito de

@@ -3,7 +3,7 @@ package engine
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // mergeReference es una referencia contra la que se busca la fusión de una rama: shown es como se

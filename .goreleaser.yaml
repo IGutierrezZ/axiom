@@ -27,7 +27,7 @@ builds:
       - >-
         -s -w
         -X main.version={{ .Version }}
-        -X github.com/IGutierrezZ/axiom/v3/internal/update/upgrade.releaseMinisignPublicKeys={{ .Env.MINISIGN_PUBLIC_KEYS_CANONICAL }}
+        -X github.com/IGutierrezZ/axiom/v4/internal/update/upgrade.releaseMinisignPublicKeys={{ .Env.MINISIGN_PUBLIC_KEYS_CANONICAL }}
 
 archives:
   - formats:

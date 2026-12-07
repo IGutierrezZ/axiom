@@ -3,7 +3,7 @@ package dashboard
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests/marks"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests/marks"
 )
 
 // MarksPublisher es la frontera con git de las marcas de pruebas (C-06-d, prov:WEB:3): el

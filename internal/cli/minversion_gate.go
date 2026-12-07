@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // minVersionExempt son las órdenes de primer nivel que nunca comprueba la versión

@@ -3,8 +3,8 @@ package changestart
 import (
 	"context"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
 )
 
 // Tracker es el plugin activo ligado a su configuración y a los secretos (D-01, D-18). Lo implementa

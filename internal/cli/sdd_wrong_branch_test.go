@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 // Pruebas de `axiom sdd status` y `axiom sdd continue` con la guarda B (RF-CLI-05, RF-ARC-07, design

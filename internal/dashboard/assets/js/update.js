@@ -311,8 +311,8 @@ async function pollUpdate() {
 
 // manualUpdateCommand es el comando manual del canal en uso: la comprobación beta
 // anuncia main@<sha> e instala la cabeza de main, no la última release.
-const MANUAL_UPDATE = 'go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@latest';
-const MANUAL_UPDATE_BETA = 'go install github.com/IGutierrezZ/axiom/v3/cmd/axiom@main';
+const MANUAL_UPDATE = 'go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest';
+const MANUAL_UPDATE_BETA = 'go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main';
 
 function manualUpdateCommand() {
   const latest = state.version && state.version.latest;

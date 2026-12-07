@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqtrace"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqtrace"
 )
 
 // C-03-d: `axiom trace <ID>` es de solo lectura. Los nombres de las pruebas empiezan por

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/azuredevops/adotest"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/identitystore"
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/identitystore"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // adoCanary es el PAT ficticio y reconocible de RF-ADO-15. Nunca es una credencial real.

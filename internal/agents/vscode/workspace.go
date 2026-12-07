@@ -3,7 +3,7 @@ package vscode
 import (
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/sharedskills"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/sharedskills"
 )
 
 // Distribución de proyecto de VS Code Copilot (documentación oficial de VS Code,

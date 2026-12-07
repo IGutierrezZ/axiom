@@ -3,7 +3,7 @@ package reqid_test
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 func TestIDMapSubstitute(t *testing.T) {

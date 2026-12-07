@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/capabilitymanifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/agents/sharedskills"
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v3/internal/installcmd"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
-	config "github.com/IGutierrezZ/axiom/v3/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/sharedskills"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/installcmd"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	config "github.com/IGutierrezZ/axiom/v4/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 var LookPathOverride = exec.LookPath

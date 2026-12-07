@@ -3,7 +3,7 @@ package reqid_test
 import (
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // Con el patrón por defecto la serie se identificaba por su valor entero

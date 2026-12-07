@@ -1,6 +1,6 @@
 package sddstatus
 
-import "github.com/IGutierrezZ/axiom/v3/internal/openspecdoc"
+import "github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
 
 // OpenSpecComposeSchema names the sdd-archive canonical composition contract
 // exposed to the sdd-archive skill and its CLI wrapper.

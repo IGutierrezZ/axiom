@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // ScopeSchema es el contrato de salida de `axiom branch scope` (RF-BRA-35): propio y distinto del

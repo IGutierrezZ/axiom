@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // `axiom branch done` (INC-25, S6, RF-BRA-17, RF-BRA-18, RF-BRA-01): la ayuda, el uso de las

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
+	"github.com/IGutierrezZ/axiom/v4/internal/diagnostics"
 )
 
 // Sin t.Parallel: añaden líneas al ui.log del HOME aislado del paquete.

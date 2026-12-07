@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/manifest"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
 )
 
 // SecretSource entrega a un plugin sus secretos. Está acotado a los secretos del manifiesto del

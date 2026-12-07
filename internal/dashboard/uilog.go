@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/diagnostics"
+	"github.com/IGutierrezZ/axiom/v4/internal/diagnostics"
 )
 
 // UILogPath devuelve la ruta de ui.log en el directorio de caché del usuario

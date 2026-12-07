@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
-	"github.com/IGutierrezZ/axiom/v3/internal/update"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // Estados de la comprobación de versión que expone GET /api/system/version.

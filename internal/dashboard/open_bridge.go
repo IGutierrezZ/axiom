@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 )
 
 // openBridgeFileName es la página puente que abre el navegador en vez de la URL con el código.

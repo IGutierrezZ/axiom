@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/engram"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
 )
 
 // ---------------------------------------------------------------------------

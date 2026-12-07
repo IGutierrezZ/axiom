@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/components/permissions"
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/permissions"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // applyPermissionOperations ejecuta las operaciones del componente de permisos

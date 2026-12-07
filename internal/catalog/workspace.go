@@ -1,6 +1,6 @@
 package catalog
 
-import "github.com/IGutierrezZ/axiom/v3/internal/model"
+import "github.com/IGutierrezZ/axiom/v4/internal/model"
 
 // AgentHasWorkspaceMode indica si el adaptador del agente puede alojar su configuración en la
 // raíz del proyecto. Los demás solo tienen configuración global: con --scope workspace se omiten

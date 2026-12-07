@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
-	opencodeactivation "github.com/IGutierrezZ/axiom/v3/internal/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
+	opencodeactivation "github.com/IGutierrezZ/axiom/v4/internal/opencode"
 )
 
 func TestRollbackRootsAddTheAxiomLauncherDirOnlyWhenStateDirIsOutsideHome(t *testing.T) {

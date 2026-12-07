@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/catalog"
+	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
 )
 
 // TestODDRoutingAzureDevOpsMCPReadsOnly pins the ODD side of mcp-ado (C-07-g): the work-item

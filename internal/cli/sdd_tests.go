@@ -7,9 +7,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/acceptancetests"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
-	"github.com/IGutierrezZ/axiom/v3/internal/sddstatus"
+	"github.com/IGutierrezZ/axiom/v4/internal/acceptancetests"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
 // testsCheckSchema identifica la salida JSON de `axiom sdd tests check`.

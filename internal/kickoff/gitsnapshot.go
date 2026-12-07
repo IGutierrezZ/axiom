@@ -5,8 +5,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch/nametemplate"
-	"github.com/IGutierrezZ/axiom/v3/internal/gitref"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch/nametemplate"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
 )
 
 // La instantánea de política git (RF-KOF-06, design D-12 y §4.5) es el bloque `git:` de

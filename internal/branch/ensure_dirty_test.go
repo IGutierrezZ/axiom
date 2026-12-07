@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // `dirty_worktree` de `ensure` en modo `in_place` y el plan sin worktrees (RF-BRA-08, RF-BRA-09,

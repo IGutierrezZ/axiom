@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // Contratos que la promoción no cambia (C-02-a, RF-BRA-32 y RF-BRA-13, W1 del informe de

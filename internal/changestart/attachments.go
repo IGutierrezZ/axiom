@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/changestart/htmlmd"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/changestart/htmlmd"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
 
 const (

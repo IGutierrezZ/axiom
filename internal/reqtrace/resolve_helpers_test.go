@@ -1,6 +1,6 @@
 package reqtrace
 
-import "github.com/IGutierrezZ/axiom/v3/internal/reqid"
+import "github.com/IGutierrezZ/axiom/v4/internal/reqid"
 
 // resolveEquivalents es resolveEquivalentsLegacy sin mapa de IDs heredados. Solo lo usan las
 // pruebas: la producción siempre pasa el resolutor (nil cuando no hay mapa).

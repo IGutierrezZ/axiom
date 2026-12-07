@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 )
 
 // Clasificación de las negativas de `git push` y `git commit` con entradas `--porcelain` y `stderr`

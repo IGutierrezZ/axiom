@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // Proyección de `commitReview` en la puerta `tasks` (RF-GAT-22, RF-GAT-23, RF-GAT-24).

@@ -144,18 +144,18 @@ function Install-ViaGo {
 
     Write-Step "Installing via go install"
     $version = if ($Channel -eq "beta") { "main" } else { "latest" }
-    # /v3 is part of the module path, not decoration: Go refuses to resolve a
-    # module whose tags are v3.x unless the import path carries the major
+    # /v4 is part of the module path, not decoration: Go refuses to resolve a
+    # module whose tags are v4.x unless the import path carries the major
     # version suffix. The owner keeps its exact case (IGutierrezZ): Go compares the
     # module path declared in go.mod case-sensitively, so a lowercased owner fails
     # with "module declares its path as ... but was required as ...".
-    $goPackage = "github.com/$GITHUB_OWNER/$GITHUB_REPO/v3/cmd/$BINARY_NAME@$version"
+    $goPackage = "github.com/$GITHUB_OWNER/$GITHUB_REPO/v4/cmd/$BINARY_NAME@$version"
     Write-Info "Running: go install $goPackage"
 
     if ($Channel -eq "beta") {
-        Add-GoEnvPattern -Name "GONOSUMDB" -Pattern "github.com/IGutierrezZ/axiom/v3"
-        Add-GoEnvPattern -Name "GOPRIVATE" -Pattern "github.com/IGutierrezZ/axiom/v3"
-        Add-GoEnvPattern -Name "GONOPROXY" -Pattern "github.com/IGutierrezZ/axiom/v3"
+        Add-GoEnvPattern -Name "GONOSUMDB" -Pattern "github.com/IGutierrezZ/axiom/v4"
+        Add-GoEnvPattern -Name "GOPRIVATE" -Pattern "github.com/IGutierrezZ/axiom/v4"
+        Add-GoEnvPattern -Name "GONOPROXY" -Pattern "github.com/IGutierrezZ/axiom/v4"
     }
 
     & go install $goPackage

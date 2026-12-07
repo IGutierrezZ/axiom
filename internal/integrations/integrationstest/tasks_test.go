@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations"
-	"github.com/IGutierrezZ/axiom/v3/internal/integrations/secrets"
-	"github.com/IGutierrezZ/axiom/v3/internal/workspace"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/secrets"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 var taskConfig = workspace.IntegrationPluginConfig{ID: FakeID, Enabled: true, Values: map[string]any{"project": "p"}}

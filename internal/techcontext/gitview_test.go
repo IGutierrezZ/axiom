@@ -8,7 +8,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 )
 
 // runGit ejecuta git en dir con gitcommon.Run, el único punto de ejecución de git

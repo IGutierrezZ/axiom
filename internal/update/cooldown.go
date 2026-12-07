@@ -6,9 +6,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/state"
-	"github.com/IGutierrezZ/axiom/v3/internal/statecoord"
-	"github.com/IGutierrezZ/axiom/v3/internal/system"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/statecoord"
+	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // UpdateCheckTTL is the minimum time between remote update checks. Launches

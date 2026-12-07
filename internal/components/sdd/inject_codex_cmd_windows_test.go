@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // runCodexHookInCmd ejecuta command como lo hace Codex en Windows (`cmd.exe /C "<orden>"`) con un

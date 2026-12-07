@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/backup"
+	"github.com/IGutierrezZ/axiom/v4/internal/backup"
 )
 
 // TestGetBackupsReportsSizeOnDisk comprueba que cada respaldo lleva su tamaño en

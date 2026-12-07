@@ -3,8 +3,8 @@ package workspace
 import (
 	"fmt"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/gitcommon"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // locateFromMainCheckout resuelve start, que está dentro del worktree enlazado de

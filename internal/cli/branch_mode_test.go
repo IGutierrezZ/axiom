@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/hub"
-	"github.com/IGutierrezZ/axiom/v3/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // `axiom branch ensure --mode` y `decision_required` (INC-25, S4.4, RF-BRA-08): la bandera, su

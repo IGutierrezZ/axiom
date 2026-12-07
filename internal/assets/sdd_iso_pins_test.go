@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v3/internal/isoevidence"
+	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
 )
 
 // carril-sdd-versatil U21 (RF-ORQ-17): pins de texto de la guía ISO, el perfil de
