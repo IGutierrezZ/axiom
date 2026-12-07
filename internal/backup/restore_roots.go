@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/trae"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
 )
 
 // ProjectRootFor devuelve la raíz del proyecto que debe registrar el manifiesto de
@@ -187,13 +189,16 @@ func WithConfigRoots(roots []string, homeDir string, targets []string) []string 
 // productConfigDirs devuelve las carpetas de configuración de producto que el
 // entorno puede sacar de home, cada una del resolutor con el que escribe su
 // adaptador: las carpetas User de VS Code y Trae (%APPDATA% en Windows,
-// XDG_CONFIG_HOME en Linux). Los resolutores solo respetan el entorno para el home
-// real del usuario; con cualquier otro home caen dentro de él y WithConfigRoots
-// las descarta.
+// XDG_CONFIG_HOME en Linux), la de Copilot (COPILOT_HOME, donde escriben Copilot
+// CLI y el mcp-config.json de VS Code) y la global de OpenCode (XDG_CONFIG_HOME).
+// Los resolutores solo respetan el entorno para el home real del usuario; con
+// cualquier otro home caen dentro de él y WithConfigRoots las descarta.
 func productConfigDirs(homeDir string) []string {
 	dirs := []string{
 		vscode.UserDir(homeDir, ConfigRootsGOOS),
 		trae.UserDir(homeDir, ConfigRootsGOOS),
+		copilotconfig.Root(homeDir),
+		opencode.ConfigPath(homeDir),
 	}
 	for i, dir := range dirs {
 		dirs[i] = filepath.Clean(dir)

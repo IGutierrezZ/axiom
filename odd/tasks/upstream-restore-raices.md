@@ -61,7 +61,13 @@ Modo: desactivado (sin configuración en `axiom.yaml` ni petición). Cada tarea 
   - RED observado: `TestRollbackRestoresAnEditorUserFolderUnderARedirectedAppData` rechazaba `<APPDATA redirigido>\Code\User\settings.json` (raíces: home y workspace).
   - Arreglo: `rollbackRoots(homeDir, workspaceDir, targets)` conserva home, workspace y `MachineRoots` y deriva el resto con `backup.WithConfigRoots`; `rollbackRestoreStep.Rollback` le pasa `manifest.OriginalPaths()` (nuevo, también usado por la restauración por defecto) y sigue añadiendo la carpeta de OpenCode. `TestRollbackRootsAddTheAxiomLauncherDirOnlyWhenStateDirIsOutsideHome` adaptada a la nueva firma.
   - Evidencia: `go test ./internal/cli/ -run 'TestRollback|TestRestoreOfAWorkspaceBackup|TestRunRestore'` → `ok`; `go test ./internal/backup/` → `ok`.
-- [ ] T4. `COPILOT_HOME` y OpenCode bajo `XDG_CONFIG_HOME` como candidatas. Ruta: inline.
+  - Commit: `7db22372f`.
+- [x] T4. `COPILOT_HOME` y OpenCode bajo `XDG_CONFIG_HOME` como candidatas. Ruta: inline.
+  - Comprobación: sí rompía. `COPILOT_HOME` mueve `copilotconfig.Root` (`internal/copilotconfig/root.go:23-28`), donde escriben Copilot CLI (`internal/agents/copilotcli/adapter.go:88-123`) y el `mcp-config.json` de VS Code (`internal/agents/vscode/adapter.go:184`), y ese fichero entra en los destinos del respaldo (`internal/cli/run.go:2392,2400`). La carpeta global de OpenCode con `XDG_CONFIG_HOME` (`internal/agents/opencode/paths.go:9-17`) ya era raíz del rollback (`openCodeConfigDir`), pero no de `axiom restore`.
+  - RED observado: `TestRestoreDefaultRootsAdmitCopilotHomeAndOpenCodeConfigOutsideHome` rechazaba `<COPILOT_HOME>\mcp-config.json`.
+  - Arreglo: `productConfigDirs` añade `copilotconfig.Root(home)` y `opencode.ConfigPath(home)` (sin ciclo: ninguno importa `internal/backup`). `rollbackRestoreStep.roots` (nuevo, lo usa `Rollback`) no repite la carpeta de OpenCode si `WithConfigRoots` ya la admitió.
+  - Pruebas: `TestRestoreDefaultRootsAdmitCopilotHomeAndOpenCodeConfigOutsideHome`, `TestRollbackRestoresTheCopilotHomeOutsideHome`, `TestRollbackRootsDoNotRepeatTheOpenCodeConfigDir`, paridad de `productConfigDirs` ampliada; las pruebas de `internal/backup` aíslan `APPDATA`, `XDG_CONFIG_HOME` y `COPILOT_HOME` (`useRealUserHome`).
+  - Evidencia: `go test ./internal/backup/ ./internal/agents/vscode/ ./internal/agents/trae/ ./internal/copilotconfig/ -count=1` → `ok`; `go test ./internal/cli/ -run 'TestRollback|Restore|Backup|Dedup|Prune|Snapshot' -count=1` → `ok`.
 
 ## Criterios de aceptación
 
@@ -77,7 +83,11 @@ Motivo: ninguna capacidad de `openspec/specs/` describe las raíces que admite u
 ## Progreso
 
 - Worktree `C:\repos\axiom-wt\upstream-restore-raices\axiom`, rama `fix/upstream-restore-raices` desde `origin/main` (`984f3d901`).
+- T1-T4 cerradas, un commit por tarea (`b08d7541f` T1, `f839f7684` T2, `7db22372f` T3; T4 en el commit que cierra este documento).
+- Comprobaciones: `go test -count=1` de `./internal/backup/`, `./internal/agents/vscode/`, `./internal/agents/trae/`, `./internal/copilotconfig/` y `./internal/components/uninstall/` en `ok`; `./internal/cli/` troceado con `-run` y `./internal/dashboard/` con `-run 'Backup|Restore'` en `ok`. No se ha lanzado la batería completa (la pasa la CI).
+- Saltada en local: `TestWithConfigRootsSkipsACandidateCoveredCanonically` (Windows sin privilegio para crear enlaces); corre en la CI de Linux y macOS.
+- No verificado en real: no se puede compilar `axiom` en local (EDR); el comportamiento se ha comprobado con pruebas en proceso, incluido `RunRestore <id> --yes`, el camino del botón del panel.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.sh pr upstream-restore-raices --lane odd`.

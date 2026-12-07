@@ -1296,11 +1296,18 @@ func (s rollbackRestoreStep) Rollback() error {
 	if len(manifest.Entries) == 0 {
 		return nil
 	}
-	roots := rollbackRoots(s.homeDir, s.workspaceDir, manifest.OriginalPaths())
-	if s.openCodeConfigDir != "" {
+	return (backup.RestoreService{Roots: s.roots(manifest.OriginalPaths())}).Restore(manifest)
+}
+
+// roots devuelve las raíces del rollback de un snapshot con esos destinos: las de
+// rollbackRoots más la carpeta de OpenCode del ámbito, salvo que WithConfigRoots ya
+// la haya admitido (XDG_CONFIG_HOME fuera de home).
+func (s rollbackRestoreStep) roots(targets []string) []string {
+	roots := rollbackRoots(s.homeDir, s.workspaceDir, targets)
+	if s.openCodeConfigDir != "" && !slices.Contains(roots, s.openCodeConfigDir) {
 		roots = append(roots, s.openCodeConfigDir)
 	}
-	return (backup.RestoreService{Roots: roots}).Restore(manifest)
+	return roots
 }
 
 // rollbackRoots returns the directories this install/sync run could

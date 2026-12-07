@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/trae"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
+	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
 )
 
 // useHomeDir fija el home que resuelve el restore por defecto.
@@ -179,11 +181,16 @@ func TestProjectRootFor(t *testing.T) {
 }
 
 // useRealUserHome hace que home sea el directorio personal real del proceso: los
-// resolutores de VS Code, Trae y Copilot solo respetan el entorno en ese caso.
+// resolutores de VS Code, Trae y Copilot solo respetan el entorno en ese caso. El
+// entorno que mueve las carpetas de configuración queda dentro de home hasta que
+// la prueba lo cambie.
 func useRealUserHome(t *testing.T, home string) {
 	t.Helper()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("COPILOT_HOME", "")
 	useHomeDir(t, home)
 }
 
@@ -350,6 +357,7 @@ func TestProductConfigDirsMatchAdapterResolvers(t *testing.T) {
 	otherHome := filepath.Join(base, "other")
 	useRealUserHome(t, realHome)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(base, "xdg"))
+	t.Setenv("COPILOT_HOME", filepath.Join(base, "copilot"))
 	for _, goos := range []string{"windows", "linux", "darwin"} {
 		for _, appData := range []string{filepath.Join(base, "redirected", "Roaming"), "", filepath.Join("relative", "Roaming")} {
 			for _, home := range []string{realHome, otherHome} {
@@ -359,6 +367,8 @@ func TestProductConfigDirsMatchAdapterResolvers(t *testing.T) {
 					want := []string{
 						filepath.Clean(vscode.UserDir(home, goos)),
 						filepath.Clean(trae.UserDir(home, goos)),
+						filepath.Clean(copilotconfig.Root(home)),
+						filepath.Clean(opencode.ConfigPath(home)),
 					}
 					if got := productConfigDirs(home); !slices.Equal(got, want) {
 						t.Fatalf("productConfigDirs() = %v, want %v", got, want)
@@ -366,5 +376,42 @@ func TestProductConfigDirsMatchAdapterResolvers(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// TestRestoreDefaultRootsAdmitCopilotHomeAndOpenCodeConfigOutsideHome: con
+// COPILOT_HOME o XDG_CONFIG_HOME fuera de home, la carpeta de Copilot y la global de
+// OpenCode se restauran; una vecina sigue rechazándose.
+func TestRestoreDefaultRootsAdmitCopilotHomeAndOpenCodeConfigOutsideHome(t *testing.T) {
+	useConfigRootsGOOS(t, "windows")
+	base := t.TempDir()
+	home := mkdirAll(t, filepath.Join(base, "home"))
+	copilotHome := filepath.Join(base, "copilot")
+	xdg := filepath.Join(base, "xdg")
+	useRealUserHome(t, home)
+	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
+	t.Setenv("COPILOT_HOME", copilotHome)
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Chdir(home)
+
+	for _, path := range []string{
+		filepath.Join(copilotHome, "mcp-config.json"),
+		filepath.Join(copilotHome, "skills", "sdd-apply", "SKILL.md"),
+		filepath.Join(xdg, "opencode", "opencode.json"),
+	} {
+		manifest := snapshotModifiedFile(t, path)
+		if err := (RestoreService{}).Restore(manifest); err != nil {
+			t.Fatalf("Restore(%s) = %v", path, err)
+		}
+		assertFileContent(t, path, "original\n")
+	}
+
+	for _, sibling := range []string{
+		filepath.Join(base, "copilot-otra", "mcp-config.json"),
+		filepath.Join(xdg, "otra", "config.json"),
+	} {
+		manifest := snapshotModifiedFile(t, sibling)
+		assertRefusedByRoots(t, RestoreService{}.Restore(manifest))
+		assertFileContent(t, sibling, "modificado\n")
 	}
 }

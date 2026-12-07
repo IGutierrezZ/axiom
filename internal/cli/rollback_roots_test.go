@@ -91,28 +91,12 @@ func TestRollbackRestoresAnEditorUserFolderUnderARedirectedAppData(t *testing.T)
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("APPDATA", appData)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("COPILOT_HOME", "")
 	t.Setenv("AXIOM_STATE_DIR", "")
 
-	rollback := func(path string) error {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte("original\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		manifest, err := backup.NewSnapshotter().Create(filepath.Join(t.TempDir(), "snapshot"), []string{path})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte("escrito por el install fallido\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		step := rollbackRestoreStep{id: "apply:rollback-restore", state: &runtimeState{manifest: manifest}, homeDir: home, workspaceDir: t.TempDir()}
-		return step.Rollback()
-	}
-
 	settings := filepath.Join(appData, "Code", "User", "settings.json")
-	if err := rollback(settings); err != nil {
+	if err := rollbackAfterOverwrite(t, home, settings); err != nil {
 		t.Fatalf("Rollback() = %v", err)
 	}
 	if got, err := os.ReadFile(settings); err != nil || string(got) != "original\n" {
@@ -120,7 +104,76 @@ func TestRollbackRestoresAnEditorUserFolderUnderARedirectedAppData(t *testing.T)
 	}
 
 	sibling := filepath.Join(appData, "Otra", "settings.json")
-	if err := rollback(sibling); err == nil || !strings.Contains(err.Error(), "allowed root") {
+	if err := rollbackAfterOverwrite(t, home, sibling); err == nil || !strings.Contains(err.Error(), "allowed root") {
 		t.Fatalf("Rollback() de una vecina de APPDATA = %v, want rechazo por raíz no permitida", err)
+	}
+}
+
+// rollbackAfterOverwrite copia path en un snapshot, lo sobrescribe como un install
+// fallido y ejecuta el rollback de ese snapshot.
+func rollbackAfterOverwrite(t *testing.T, home, path string) error {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("original\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := backup.NewSnapshotter().Create(filepath.Join(t.TempDir(), "snapshot"), []string{path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("escrito por el install fallido\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	step := rollbackRestoreStep{id: "apply:rollback-restore", state: &runtimeState{manifest: manifest}, homeDir: home, workspaceDir: t.TempDir()}
+	return step.Rollback()
+}
+
+// TestRollbackRestoresTheCopilotHomeOutsideHome reproduce un install fallido tras
+// escribir el mcp-config.json de Copilot con COPILOT_HOME fuera de home: el rollback
+// lo restaura, y una carpeta vecina sigue rechazándose.
+func TestRollbackRestoresTheCopilotHomeOutsideHome(t *testing.T) {
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+	copilotHome := filepath.Join(base, "copilot")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("COPILOT_HOME", copilotHome)
+	t.Setenv("AXIOM_STATE_DIR", "")
+
+	mcpConfig := filepath.Join(copilotHome, "mcp-config.json")
+	if err := rollbackAfterOverwrite(t, home, mcpConfig); err != nil {
+		t.Fatalf("Rollback() = %v", err)
+	}
+	if got, err := os.ReadFile(mcpConfig); err != nil || string(got) != "original\n" {
+		t.Fatalf("mcp-config.json tras el rollback = %q, %v; want el original", got, err)
+	}
+
+	sibling := filepath.Join(base, "copilot-otra", "mcp-config.json")
+	if err := rollbackAfterOverwrite(t, home, sibling); err == nil || !strings.Contains(err.Error(), "allowed root") {
+		t.Fatalf("Rollback() de una vecina de COPILOT_HOME = %v, want rechazo por raíz no permitida", err)
+	}
+}
+
+// TestRollbackRootsDoNotRepeatTheOpenCodeConfigDir: con XDG_CONFIG_HOME fuera de
+// home, WithConfigRoots ya admite la carpeta global de OpenCode y el rollback no la
+// repite al añadir la del ámbito.
+func TestRollbackRootsDoNotRepeatTheOpenCodeConfigDir(t *testing.T) {
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+	xdg := filepath.Join(base, "xdg")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("COPILOT_HOME", "")
+	t.Setenv("AXIOM_STATE_DIR", "")
+	openCodeDir := filepath.Join(xdg, "opencode")
+
+	roots := rollbackRestoreStep{homeDir: home, openCodeConfigDir: openCodeDir}.roots([]string{filepath.Join(openCodeDir, "opencode.json")})
+	if first := slices.Index(roots, openCodeDir); first < 0 || slices.Index(roots[first+1:], openCodeDir) >= 0 {
+		t.Fatalf("roots = %v, want la carpeta de OpenCode exactamente una vez", roots)
 	}
 }
