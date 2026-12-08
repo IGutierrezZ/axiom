@@ -108,12 +108,7 @@ func RecordGate(ctx context.Context, in sddgate.GateRecordInput) (sddgate.GateRe
 		return fail(err)
 	}
 
-	// Sin --actor, el actor es la identidad git de la raíz del workspace; sin identidad
-	// completa se conserva "cli" y el aviso se emite solo si el registro llega a escribirse.
-	actor, actorWarning := parsed.Actor, ""
-	if actor == "" {
-		actor, actorWarning = defaultActor(workspaceRoot, gateActorTarget)
-	}
+	actor, actorWarning := gateActor(parsed.Actor, workspaceRoot)
 	digest, err := gateArtifactDigest(changeRoot, parsed.Gate, sealed)
 	if err != nil {
 		return fail(err)
@@ -174,6 +169,9 @@ func RecordGate(ctx context.Context, in sddgate.GateRecordInput) (sddgate.GateRe
 	outcome.Record = record
 	if actorWarning != "" {
 		notice(gateNoticeActorIdentity)(actorWarning)
+	}
+	if text := designContextNotice(parsed, loc, changeRoot); text != "" {
+		notice(gateNoticeContextDelta)(text)
 	}
 	emitGateIntegrationEvent(loc, changeRoot, record, notice(gateNoticeIntegrationDispatch))
 

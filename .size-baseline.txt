@@ -14,7 +14,7 @@ internal/cli/run.go	3016
 internal/cli/run.go	componentApplyStep.Run	277
 internal/cli/run.go	componentPathsWithWorkspaceScoped	218
 internal/cli/run.go	runInstall	186
-internal/cli/sdd_gate_core.go	RecordGate	173
+internal/cli/sdd_gate_core.go	RecordGate	171
 internal/cli/sync.go	2377
 internal/cli/sync.go	componentSyncStep.Run	212
 internal/cli/sync.go	runSyncResolved	170

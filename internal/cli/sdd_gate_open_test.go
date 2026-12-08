@@ -158,3 +158,51 @@ func TestRecordGateIntegrationWithoutVerify(t *testing.T) {
 		}
 	})
 }
+
+// prov:GAT:2 (H-55): aprobar design con contexto mantenido y sin context-impact.md registra la
+// aprobación y avisa del delta ausente; con el delta no avisa.
+func TestRecordGateDesignWarnsAboutTheMissingContextDelta(t *testing.T) {
+	setup := func(t *testing.T) (string, string) {
+		root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
+		writeCLIFixture(t, filepath.Join(root, "axiom.yaml"), "workspace:\n  name: ejemplo\n  topology: monorepo-embedded\n  specs_repository: .\n"+
+			"technical_context:\n  maintained:\n    entry: context/TECHNICAL_CONTEXT.md\n    paths: [context/]\n")
+		sealForGateTest(t, root, "inc-99-example")
+		openGatesForTest(t, changeRoot, kickoff.GateDesign)
+		return root, changeRoot
+	}
+	approve := func(root string) sddgate.GateRecordInput {
+		return sddgate.GateRecordInput{CWD: root, Change: "inc-99-example", Gate: kickoff.GateDesign, Decision: kickoff.DecisionApproved, Actor: "maintainer"}
+	}
+	contextNotices := func(outcome sddgate.GateRecordOutcome) []string {
+		var texts []string
+		for _, n := range outcome.Notices {
+			if n.Source == gateNoticeContextDelta {
+				texts = append(texts, n.Text)
+			}
+		}
+		return texts
+	}
+
+	t.Run("sin delta: registra y avisa", func(t *testing.T) {
+		root, changeRoot := setup(t)
+		outcome, err := RecordGate(context.Background(), approve(root))
+		if err != nil {
+			t.Fatalf("el aviso no impide aprobar: %v", err)
+		}
+		texts := contextNotices(outcome)
+		if len(texts) != 1 || !strings.Contains(texts[0], filepath.Join(changeRoot, "context-impact.md")) {
+			t.Fatalf("avisos del delta = %q, se esperaba uno con la ruta de context-impact.md", texts)
+		}
+		if records := ledgerRecords(t, changeRoot); len(records) != 1 {
+			t.Fatalf("la aprobación se registra: %+v", records)
+		}
+	})
+	t.Run("con delta: sin aviso", func(t *testing.T) {
+		root, changeRoot := setup(t)
+		writeCLIFixture(t, filepath.Join(changeRoot, "context-impact.md"), "Sin impacto: prueba.\n")
+		outcome, err := RecordGate(context.Background(), approve(root))
+		if err != nil || len(contextNotices(outcome)) != 0 {
+			t.Fatalf("err = %v, avisos = %+v", err, outcome.Notices)
+		}
+	})
+}
