@@ -101,6 +101,7 @@ Base `c6b9b9d69` (v4.1.0); el código coincide con el del triaje.
 
   **Ruta:** inline.
   **Evidencia:** `axiom archive integrate --odd adopcion-por-areas --check` compuso las dos capacidades y asignó `prov:ADP:1 → RF-ADP-07` antes de la integración real.
+  **Commit:** `f0dae3efb`.
 
 ## Spec viva
 
