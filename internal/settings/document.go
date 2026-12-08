@@ -301,9 +301,16 @@ func documentErrors(data []byte) []string {
 }
 
 // repositoryCandidates son las rutas de repositorio normalizadas que admiten
-// ajustes: las entradas de `repositories:` y las de los repositorios de los roles.
+// ajustes: las entradas de `repositories:`, las de los repositorios de los roles y, en
+// multirepo, el repositorio de specs cuando no es la propia carpeta maestra (H-30).
 func (d *document) repositoryCandidates() []string {
 	seen := map[string]bool{}
+	if p := pathValue(d.root, "workspace.specs_repository"); d.topologyOf() == workspace.TopologyMultirepo && p != nil && p.Kind == yaml.ScalarNode {
+		// Solo una ruta relativa dentro de la maestra, como las de `repositories:`.
+		if specs := normalizeRepoPath(p.Value); specs != "." && !strings.HasPrefix(specs, "..") && !strings.HasPrefix(specs, "/") && !strings.Contains(specs, ":") {
+			seen[specs] = true
+		}
+	}
 	if repos, _ := mapValue(d.root, "repositories"); repos != nil && repos.Kind == yaml.SequenceNode {
 		for _, item := range repos.Content {
 			if p, _ := mapValue(item, "path"); p != nil && p.Kind == yaml.ScalarNode && p.Value != "" {
