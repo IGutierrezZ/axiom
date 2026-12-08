@@ -1003,3 +1003,23 @@ func TestPublishCommitsExplainerHTML(t *testing.T) {
 		t.Errorf("el código sin preparar debe seguir igual:\n%s", got)
 	}
 }
+
+// H-49: un cambio arrancado desde un work item tiene `context/` en `.git/info/exclude`; `publish`
+// confirma y sube sus documentos y el contexto no sale del puesto.
+func TestPublishChangeWithIgnoredContext(t *testing.T) {
+	t.Parallel()
+	repo, bare := newMonorepo(t)
+	writeFile(t, filepath.Join(repo, ".git", "info", "exclude"), "/openspec/changes/*/context/\n")
+	writeFile(t, filepath.Join(repo, "openspec", "changes", "x", "context", "work-item.md"), "dato de un tercero\n")
+	editDesign(t, repo, "diseño nuevo\n")
+
+	result := run(t, repo, Request{})
+
+	wantPublished(t, result)
+	if want := []string{"openspec/changes/x/design.md"}; !slices.Equal(result.Commit.Paths, want) {
+		t.Errorf("rutas confirmadas = %v, se esperaba %v", result.Commit.Paths, want)
+	}
+	if got := runGit(t, bare, "ls-tree", "-r", "--name-only", result.Branch); strings.Contains(got, "context/") {
+		t.Errorf("el contexto no debe llegar al remoto:\n%s", got)
+	}
+}

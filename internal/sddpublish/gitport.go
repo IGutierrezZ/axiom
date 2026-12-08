@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -255,9 +256,17 @@ func (*GitCLI) CommitPaths(ctx context.Context, dir, sha string) ([]string, erro
 	return paths, nil
 }
 
-// Commit implementa Git. Son dos pasos: `git add --all -- <rutas>`, que solo toca el índice de
-// esas rutas e incluye los borrados, y `git commit --only -m <mensaje> -- <rutas>`, que confirma
-// solo esas rutas y deja preparado lo demás. Nunca `-a`, `--no-verify` ni `--amend`.
+// addBatch es el máximo de rutas literales por cada `git add`, para no superar el límite de la línea
+// de órdenes de Windows.
+const addBatch = 100
+
+// Commit implementa Git. Son tres pasos: `git ls-files` enumera, con las exclusiones, las rutas
+// publicables con cambios (modificadas, borradas o nuevas sin ignorar); `git add --all -- <esas
+// rutas literales>` solo toca el índice de ellas, borrados incluidos; y `git commit --only -m
+// <mensaje> -- <rutas>` confirma solo las rutas y deja preparado lo demás. Las exclusiones nunca
+// llegan a `git add`: git trata una exclusión que casa con una ruta ignorada (el `context/` que
+// `axiom change start` deja en `.git/info/exclude`) como si la nombrara y sale con 1 (H-49).
+// Nunca `-a`, `--no-verify` ni `--amend`.
 func (*GitCLI) Commit(ctx context.Context, dir, message string, paths, exclude []string) (string, error) {
 	specs, err := literalPathspecs(paths)
 	if err != nil {
@@ -273,9 +282,18 @@ func (*GitCLI) Commit(ctx context.Context, dir, message string, paths, exclude [
 		}
 		specs = append(specs, spec)
 	}
-	add := append([]string{"add", "--all", "--"}, specs...)
-	if err := runStep(ctx, dir, "add", add); err != nil {
+	publishable, err := publishablePaths(ctx, dir, specs)
+	if err != nil {
 		return "", err
+	}
+	for batch := range slices.Chunk(publishable, addBatch) {
+		add := []string{"add", "--all", "--"}
+		for _, rel := range batch {
+			add = append(add, ":(top,literal)"+rel)
+		}
+		if err := runStep(ctx, dir, "add", add); err != nil {
+			return "", err
+		}
 	}
 	commit := append([]string{"commit", "--only", "-m", message, "--"}, specs...)
 	if err := runStep(ctx, dir, "commit", commit); err != nil {
@@ -289,6 +307,29 @@ func (*GitCLI) Commit(ctx context.Context, dir, message string, paths, exclude [
 		return "", commandFailed(dir, head, "rev-parse", "HEAD")
 	}
 	return strings.TrimSpace(string(head.Stdout)), nil
+}
+
+// publishablePaths son las rutas, relativas a la raíz, que casan con specs y tienen algo que
+// confirmar: modificadas, borradas o nuevas que ninguna regla de exclusión de git ignora. Un fallo de
+// `git ls-files` es un *CommandError del paso add, que es el que prepara.
+func publishablePaths(ctx context.Context, dir string, specs []string) ([]string, error) {
+	args := append([]string{"ls-files", "-z", "--full-name", "--modified", "--deleted", "--others", "--exclude-standard", "--"}, specs...)
+	result, err := gitcommon.Run(ctx, dir, args...)
+	if err != nil {
+		return nil, err
+	}
+	if result.ExitCode != 0 {
+		return nil, &CommandError{Step: "add", ExitCode: result.ExitCode, Stderr: commandOutput(result)}
+	}
+	seen := map[string]bool{}
+	var paths []string
+	for _, entry := range strings.Split(string(result.Stdout), "\x00") {
+		if entry != "" && !seen[entry] {
+			seen[entry] = true
+			paths = append(paths, entry)
+		}
+	}
+	return paths, nil
 }
 
 func runStep(ctx context.Context, dir, step string, args []string) error {
