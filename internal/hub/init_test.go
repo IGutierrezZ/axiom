@@ -26,13 +26,13 @@ func TestInitReturnsTheAdoptionReportAndInstruction(t *testing.T) {
 	if len(res.Adoption.ContextCandidates) != 1 || res.Adoption.ContextCandidates[0].Path != "ARCHITECTURE.md" {
 		t.Fatalf("candidatos = %+v", res.Adoption.ContextCandidates)
 	}
-	for _, want := range []string{"axiom archive adopt scan --path", root, "--change adopcion-openspec", "sdd-spec"} {
+	for _, want := range []string{"por áreas", "axiom archive adopt scan --path", root, "--source docs --change adopcion-docs", "axiom archive adopt check", "sdd-spec"} {
 		if !strings.Contains(res.AdoptionInstruction, want) {
 			t.Errorf("la instrucción debe contener %q: %s", want, res.AdoptionInstruction)
 		}
 	}
 	// El alta no ejecuta la adopción ni crea el cambio.
-	for _, rel := range []string{"openspec/changes/adopcion-openspec", "openspec/changes/adopcion-openspec/adoption-inventory.yaml"} {
+	for _, rel := range []string{"openspec/changes/adopcion-docs", "openspec/changes/adopcion-docs/adoption-inventory.yaml"} {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("el alta no debe crear %s (%v)", rel, err)
 		}
@@ -81,5 +81,26 @@ func TestInitMultirepoAdoptionCoversTheSpecsRepository(t *testing.T) {
 	}
 	if !strings.Contains(res.AdoptionInstruction, master) {
 		t.Errorf("la instrucción usa la carpeta maestra, que resuelve al repositorio de especificaciones: %s", res.AdoptionInstruction)
+	}
+}
+
+// H-32: con varias áreas, la instrucción propone un cambio por área y no uno para todo el
+// repositorio.
+func TestInitAdoptionInstructionProposesOneChangePerArea(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "areas")
+	writeHubFile(t, root, "specs/Dominio A/requisitos.md", adoptionRequisitos)
+	writeHubFile(t, root, "specs/dominio-b/requisitos.md", adoptionRequisitos)
+	writeHubFile(t, root, "prd.md", adoptionRequisitos)
+	res, err := NewInitializer(nil, nil).Init(InitOptions{Path: root, Name: "Areas"})
+	if err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	for _, want := range []string{"por áreas", "Áreas propuestas (3)", "`prd.md` (cambio `adopcion-prd`)", "`specs/Dominio A` (cambio `adopcion-specs-dominio-a`)", "`specs/dominio-b` (cambio `adopcion-specs-dominio-b`)", "--source <área>", "2 MiB"} {
+		if !strings.Contains(res.AdoptionInstruction, want) {
+			t.Errorf("la instrucción debe contener %q: %s", want, res.AdoptionInstruction)
+		}
+	}
+	if strings.Contains(res.AdoptionInstruction, "adopcion-openspec") {
+		t.Errorf("la instrucción ya no propone un único cambio para todo: %s", res.AdoptionInstruction)
 	}
 }

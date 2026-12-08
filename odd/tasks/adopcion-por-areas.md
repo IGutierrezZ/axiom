@@ -76,7 +76,7 @@ Base `c6b9b9d69` (v4.1.0); el código coincide con el del triaje.
   **Commit:** `d6a2d0550`.
 - [x] T2 · H-18: `check` limitado al alcance del inventario y `Origen:` fuera del inventario rechazado.
   - `CheckReport.Scope` (aditivo) con el alcance del inventario; el texto de `check` lo muestra.
-  - `loadInventory` se lee antes de la procedencia, indexa las rutas de los orígenes y añade `--source` del alcance a las continuaciones (`inventory_missing`, `inventory_stale`, `pattern_undeclared`).
+  - `loadInventory` se lee antes de la procedencia, indexa las rutas de los orígenes y añade `--source` del alcance a las continuaciones que regeneran el inventario (`inventory_stale`, `pattern_undeclared`).
   - Nueva comprobación de procedencia: un `Origen:` cuya ruta existe pero no es un origen del inventario falla con `origin`; con alcance, la continuación amplía `--source`; sin alcance, propone adoptar ese origen por áreas.
   - La cobertura, `foreign_id_conflict` y `pattern_undeclared` ya se limitaban al inventario: con el de `scan --source` (T1) quedan acotados al origen elegido.
   - Ayuda de `check`, `docs/manual-de-inicio.md` y la referencia de adopción de `sdd-spec`.
@@ -85,7 +85,15 @@ Base `c6b9b9d69` (v4.1.0); el código coincide con el del triaje.
   **RED:** `go test ./internal/adoption/adoptcheck -run 'TestCheck_(ConAlcance|OrigenFuera|Continuaciones)'` falló: el informe no llevaba alcance, un `Origen:` a `otros/requisitos-legado.md` (fuera del inventario) no daba ningún fallo y `inventory_stale` no repetía `--source`; `TestArchiveAdoptCheckWithSourceOnlyDemandsThatOrigin` falló sin la línea «Alcance:».
   **Evidencia:** `go test ./internal/adoption/...`, `./internal/cli -run TestArchiveAdopt` y `./internal/assets/...` correctos; `gofmt` y `go vet` limpios.
   **Pruebas nuevas:** `internal/adoption/adoptcheck/check_scope_test.go` y `TestArchiveAdoptCheckWithSourceOnlyDemandsThatOrigin`.
-- [ ] T3 · H-32: la instrucción del alta propone adoptar por áreas.
+  **Commit:** `47f1e9f20`.
+- [x] T3 · H-32: la instrucción del alta propone adoptar por áreas.
+  - `adoptionInstructionFor(master, summary)` agrupa los orígenes en áreas (la carpeta de cada origen, o el documento si está en la raíz), enumera hasta 8 con el nombre de cambio propuesto (`adopcion-<área>`) y da la orden `scan --source <área> --change <cambio>` con un ejemplo concreto, `check` por área y el aviso de que un documento de más de 2 MiB es un área propia.
+  - Se retira la constante `AdoptionChange` (`adopcion-openspec`), que ya no tiene uso.
+
+  **Ruta:** inline.
+  **RED:** `go test ./internal/hub -run TestInit` y `./internal/dashboard -run TestProjectsInitReturnsTheAdoption` fallaron con las expectativas nuevas (`--source docs --change adopcion-docs`, «por áreas», una entrada por área).
+  **Evidencia:** `go test ./internal/hub` y `./internal/dashboard -run 'Adoption|ProjectsInit'` correctos; `gofmt` y `go vet` limpios.
+  **Pruebas nuevas:** `TestInitAdoptionInstructionProposesOneChangePerArea`; ajustadas `TestInitReturnsTheAdoptionReportAndInstruction` y `TestProjectsInitReturnsTheAdoptionReportAndInstruction`.
 - [ ] T4 · Cierre: spec viva integrada con `axiom archive integrate --odd adopcion-por-areas`.
 
 ## Spec viva
@@ -102,4 +110,4 @@ Pendiente (se completa en T4).
 
 ## Progreso
 
-- T1 y T2 hechas. Siguiente paso: T3.
+- T1, T2 y T3 hechas. Siguiente paso: T4.

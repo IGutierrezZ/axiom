@@ -3,7 +3,9 @@ package hub
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
@@ -328,7 +330,7 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		if !summary.Empty() {
 			adoptionReport = &summary
 			if summary.SourceCount > 0 {
-				adoptionInstruction = adoptionInstructionFor(absPath)
+				adoptionInstruction = adoptionInstructionFor(absPath, summary)
 			}
 		}
 	}
@@ -450,12 +452,68 @@ func buildAxiomYamlWithRoles(name, topology, specsRepo, root, domainContext stri
 	return sb.String()
 }
 
-// AdoptionChange es el nombre del cambio SDD de adopción que propone la instrucción del alta.
-const AdoptionChange = "adopcion-openspec"
+// maxAdoptionAreas es el número de áreas que la instrucción del alta enumera.
+const maxAdoptionAreas = 8
 
-// adoptionInstructionFor compone la orden y la frase para el agente (RF-HUB-11). La ruta es la
+// adoptionInstructionFor compone la orden y la frase para el agente (RF-HUB-11): adoptar por
+// áreas, un cambio SDD por documento o carpeta, con `scan --source`, porque un solo cambio
+// para todo el repositorio no es revisable ni pasa `adopt check` (H-32). La ruta es la
 // carpeta maestra, que `axiom archive adopt` resuelve al repositorio de especificaciones.
-func adoptionInstructionFor(masterPath string) string {
-	return fmt.Sprintf("Adopta los requisitos previos de este proyecto en OpenSpec: crea el cambio SDD `%[1]s`, ejecuta `axiom archive adopt scan --path %[2]s --change %[1]s` y redacta la delta siguiendo la referencia de adopción de la skill sdd-spec; comprueba el resultado con `axiom archive adopt check --path %[2]s --change %[1]s` y somete la compuerta `spec` a aprobación humana.",
-		AdoptionChange, pathquote.Quote(masterPath))
+func adoptionInstructionFor(masterPath string, summary adoption.Summary) string {
+	areas := adoptionAreas(summary)
+	listed := make([]string, 0, maxAdoptionAreas)
+	for i, area := range areas {
+		if i == maxAdoptionAreas {
+			break
+		}
+		listed = append(listed, fmt.Sprintf("`%s` (cambio `%s`)", area, adoptionAreaChange(area)))
+	}
+	more := ""
+	if extra := len(areas) - len(listed); extra > 0 {
+		more = fmt.Sprintf(" y %d más", extra)
+	}
+	master := pathquote.Quote(masterPath)
+	first := areas[0]
+	return fmt.Sprintf("Adopta los requisitos previos de este proyecto en OpenSpec por áreas: un cambio SDD por documento o carpeta, no todo el repositorio en un solo cambio. Áreas propuestas (%d): %s%s. Para cada área, crea su cambio SDD, ejecuta `axiom archive adopt scan --path %s --source <área> --change <cambio>` (por ejemplo, `axiom archive adopt scan --path %s --source %s --change %s`) y redacta la delta siguiendo la referencia de adopción de la skill sdd-spec; comprueba el resultado con `axiom archive adopt check --path %s --change <cambio>`, que solo exige la cobertura de esa área, y somete la compuerta `spec` a aprobación humana. Un documento de más de 2 MiB que figure en los avisos es un área propia: adóptalo con `--source <documento>`.",
+		len(areas), strings.Join(listed, ", "), more, master, master, pathquote.ShellWord(first), adoptionAreaChange(first), master)
+}
+
+// adoptionAreas agrupa los orígenes del informe en áreas: la carpeta de cada origen, o el
+// propio documento si está en la raíz. Ordenadas y sin repetir; el informe tiene al menos un
+// origen.
+func adoptionAreas(summary adoption.Summary) []string {
+	seen := map[string]bool{}
+	var areas []string
+	for _, src := range summary.Sources {
+		area := path.Dir(src.Path)
+		if area == "." {
+			area = src.Path
+		}
+		if !seen[area] {
+			seen[area] = true
+			areas = append(areas, area)
+		}
+	}
+	sort.Strings(areas)
+	return areas
+}
+
+// adoptionAreaChange propone el nombre del cambio de un área: `adopcion-` y la ruta en
+// minúsculas, sin extensión, con cada tramo que no es letra ASCII ni dígito como un guion.
+func adoptionAreaChange(area string) string {
+	area = strings.TrimSuffix(area, path.Ext(area))
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(area) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			dash = false
+			continue
+		}
+		if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	return "adopcion-" + strings.TrimSuffix(b.String(), "-")
 }
