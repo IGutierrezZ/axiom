@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -22,6 +23,9 @@ const (
 
 // openBrowserFn es la costura del navegador: las pruebas la sustituyen para ver qué argumento recibe.
 var openBrowserFn = openBrowser
+
+// uiOut es donde --print-url escribe el enlace de sesión; las pruebas la sustituyen.
+var uiOut io.Writer = os.Stdout
 
 // detachedChildArgs construye los argumentos del servidor desacoplado: nunca
 // lleva --detach (evita un bucle de relanzamientos) y nunca abre el navegador.
@@ -94,7 +98,7 @@ func startDetachedServer(port int, baseDir string) (string, error) {
 
 // runUIDetached lanza el servidor en segundo plano, espera a que responda y
 // abre la ventana. Devuelve el código de salida del proceso lanzador.
-func runUIDetached(port int, baseDir, secret string, noBrowser bool) int {
+func runUIDetached(port int, baseDir, secret string, mode uiOpen) int {
 	if !portIsFree(port) {
 		fmt.Println(errPortBusyMessage(port))
 		return 1
@@ -118,7 +122,7 @@ func runUIDetached(port int, baseDir, secret string, noBrowser bool) int {
 		return 1
 	}
 	fmt.Printf("Axiom activo en http://127.0.0.1:%d\n", port)
-	if err := openUISession(port, secret, noBrowser); err != nil {
+	if err := openUISession(port, secret, mode); err != nil {
 		fmt.Printf("[ERROR] %v\n", err)
 		return 1
 	}
@@ -130,14 +134,20 @@ func runUIDetached(port int, baseDir, secret string, noBrowser bool) int {
 // ruta de ESA página, nunca con la URL de canje: la ruta puede verse en los argumentos del proceso
 // del navegador, el código no. No hay ninguna petición al servidor: el secreto no sale del proceso.
 // La página puente caduca sola con el código (60 s): un proceso que sigue vivo la borra pasado ese
-// plazo y uno que sale enseguida la deja. Con --no-browser no emite nada.
-func openUISession(port int, secret string, noBrowser bool) error {
-	if noBrowser {
+// plazo y uno que sale enseguida la deja. Con --no-browser no emite nada. Con --print-url (H-03)
+// imprime en uiOut la URL de canje, sin navegador ni página puente: quien la pida la abre en el
+// navegador que quiera; el código sigue acuñándose aquí, así que nadie más lee el secreto.
+func openUISession(port int, secret string, mode uiOpen) error {
+	if mode == uiOpenNone {
 		return nil
 	}
 	code, err := dashboard.NewSessionCode(secret, port, time.Now())
 	if err != nil {
 		return fmt.Errorf("no se pudo iniciar la sesión del panel: %w", err)
+	}
+	if mode == uiOpenPrint {
+		fmt.Fprintf(uiOut, "Enlace de sesión (un solo uso, caduca en 60 s):\n%s\n", dashboard.AuthURL(port, code))
+		return nil
 	}
 	page, err := dashboard.WriteOpenBridge(port, code)
 	if err != nil {
