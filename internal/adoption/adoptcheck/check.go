@@ -47,6 +47,9 @@ type Failure struct {
 // CheckReport es el informe de `axiom archive adopt check`.
 type CheckReport struct {
 	Change string `json:"change"`
+	// Scope es el alcance del inventario (las rutas de `scan --source`); vacío si el
+	// inventario cubre el workspace entero. La cobertura solo se exige dentro de él.
+	Scope []string `json:"scope,omitempty"`
 	// IDPattern es la plantilla del patrón efectivo con el que se mide el cambio e
 	// IDPatternDeclared dice si el proyecto la declara en axiom.yaml (`sdd.id_pattern`) o es
 	// el patrón por defecto.
@@ -90,8 +93,8 @@ func Check(loc workspace.Location, change string, pattern reqid.Pattern) (CheckR
 		return CheckReport{}, err
 	}
 	c.checkScenarios()
-	covered := c.checkOrigins()
 	c.loadInventory()
+	covered := c.checkOrigins()
 	c.checkOriginIDs()
 	discards, err := adoption.ReadDiscards(changeRoot)
 	if err != nil {
@@ -102,6 +105,7 @@ func Check(loc workspace.Location, change string, pattern reqid.Pattern) (CheckR
 
 	report := CheckReport{
 		Change:            change,
+		Scope:             c.scope(),
 		IDPattern:         pattern.Template(),
 		IDPatternDeclared: loc.Declarations.SDD != nil && loc.Declarations.SDD.IDPattern != nil,
 		Failures:          c.failures,
@@ -125,6 +129,7 @@ type checker struct {
 	inv         *adoption.Inventory        // inventario guardado, leído una sola vez (nil si no se lee)
 	invErr      error
 	invUnits    map[string]adoption.Unit // <ruta>#<ancla> → unidad del inventario
+	invPaths    map[string]bool          // rutas de los orígenes del inventario
 }
 
 func (c *checker) fail(rule, subject, format string, args ...any) {
@@ -357,6 +362,9 @@ func (c *checker) checkOrigin(a addedRequirement, o adoption.Origin) string {
 	file, ok := insideWorkspace(c.loc.WorkspaceRoot, clean)
 	if !ok {
 		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s»: la ruta %s no existe en el workspace (o queda fuera por un enlace simbólico); corrige la ruta", a.req.Name, rel)
+		return ""
+	}
+	if c.outsideInventory(a, ref, rel) {
 		return ""
 	}
 	if o.Anchor == "" {

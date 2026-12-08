@@ -374,13 +374,19 @@ El detector del hub DEBE reconocer, además de `openspec/` y `.openspec/`, los o
 
 ### Requirement: El Alta de Proyecto Muestra el Informe de Adopción y la Instrucción (RF-HUB-11)
 
-Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente (`axiom archive adopt scan --change <cambio>` y el cambio de adopción). El dashboard NO DEBE ejecutar modelos ni crear el cambio de adopción: solo muestra el informe y la instrucción. Con un informe vacío NO DEBE mostrar la instrucción de adopción.
+Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente. La instrucción DEBE proponer adoptar **por áreas**, un cambio SDD por documento o carpeta y nunca un único cambio para todo el repositorio: DEBE enumerar las áreas (la carpeta de cada origen, o el propio documento si está en la raíz), hasta ocho, con el nombre de cambio que propone para cada una, y DEBE dar la orden `axiom archive adopt scan --path <maestra> --source <área> --change <cambio>` con un ejemplo concreto, la comprobación por área con `axiom archive adopt check` y que un documento de más de 2 MiB de los avisos se adopta como área propia con `--source`. El dashboard NO DEBE ejecutar modelos ni crear ningún cambio de adopción: solo muestra el informe y la instrucción. Con un informe sin orígenes NO DEBE mostrar la instrucción de adopción.
 
-#### Scenario: Informe e instrucción tras el alta
-- **DADO** un alta de proyecto cuyo directorio contiene un origen candidato
+#### Scenario: Informe e instrucción por áreas tras el alta
+- **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md`
 - **CUANDO** el alta termina con éxito
-- **ENTONCES** el dashboard muestra el informe con el origen y la instrucción de adopción
+- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source docs --change adopcion-docs`
 - **Y** no se crea ningún cambio de adopción ni se ejecuta ningún modelo
+
+#### Scenario: Varias áreas, un cambio por área
+- **DADO** un alta con orígenes en `specs/dominio-a/`, `specs/dominio-b/` y `prd.md` en la raíz
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** la instrucción enumera las tres áreas con su cambio propuesto
+- **Y** no propone un único cambio para todo el repositorio
 
 #### Scenario: Informe vacío
 - **DADO** un alta de proyecto sin orígenes candidatos

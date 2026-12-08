@@ -26,7 +26,7 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 
 func mustScan(t *testing.T, root string) adoption.Inventory {
 	t.Helper()
-	inv, err := adoption.Scan(root)
+	inv, err := adoption.Scan(root, adoption.ScanOptions{})
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}

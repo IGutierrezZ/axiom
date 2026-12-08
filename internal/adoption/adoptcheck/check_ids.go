@@ -5,12 +5,14 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
 // loadInventory lee el inventario guardado una sola vez y lo indexa por `<ruta>#<ancla>`.
 // Si no se lee, c.inv queda nil y c.invErr dice por qué: las reglas que dependen de él se
-// omiten y solo consta el fallo de `inventory_missing` de checkCoverage.
+// omiten y solo consta el fallo de `inventory_missing` de checkCoverage. Con un inventario
+// acotado (`scan --source`), las continuaciones que lo regeneran repiten su alcance.
 func (c *checker) loadInventory() {
 	inv, err := adoption.ReadInventory(c.changeRoot)
 	c.invErr = err
@@ -18,12 +20,44 @@ func (c *checker) loadInventory() {
 		return
 	}
 	c.inv = &inv
+	c.scanCommand += adoption.SourceFlags(inv.Scope)
 	c.invUnits = map[string]adoption.Unit{}
+	c.invPaths = map[string]bool{}
 	for _, src := range inv.Sources {
+		c.invPaths[src.Path] = true
 		for _, u := range src.Units {
 			c.invUnits[unitKey(src.Path, u.Anchor)] = u
 		}
 	}
+}
+
+// scope devuelve el alcance del inventario leído, o nil si no se leyó o cubre el workspace
+// entero.
+func (c *checker) scope() []string {
+	if c.inv == nil || len(c.inv.Scope) == 0 {
+		return nil
+	}
+	return append([]string{}, c.inv.Scope...)
+}
+
+// outsideInventory aplica la procedencia frente al inventario (H-18): un `Origen:` cuya
+// ruta existe pero no es un origen del inventario no se puede cotejar con él. Con un
+// inventario acotado, la continuación amplía el alcance; sin alcance, propone adoptar ese
+// origen por áreas. Sin inventario no hay nada que cotejar.
+func (c *checker) outsideInventory(a addedRequirement, ref, rel string) bool {
+	if c.inv == nil || c.invPaths[rel] {
+		return false
+	}
+	base := fmt.Sprintf("axiom archive adopt scan --change %s", pathquote.ShellWord(c.change))
+	if len(c.inv.Scope) > 0 {
+		widened := adoption.SourceFlags(append(append([]string{}, c.inv.Scope...), rel))
+		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» cita %s, que está fuera del alcance del inventario (%s); amplía el alcance con `%s%s` o cita una unidad del inventario",
+			a.req.Name, rel, strings.Join(c.inv.Scope, ", "), base, widened)
+		return true
+	}
+	c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» cita %s, que no está en el inventario (el escaneo lo excluye o supera 2 MiB); adóptalo por áreas con `%s%s` o cita una unidad del inventario",
+		a.req.Name, rel, base, adoption.SourceFlags([]string{rel}))
+	return true
 }
 
 // sameID compara dos identificadores por clave (serie y número del patrón efectivo) cuando
