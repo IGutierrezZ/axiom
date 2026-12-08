@@ -71,7 +71,7 @@ Ruta: directa en línea para las tres (unidades de menos de ~150 líneas cada un
 - [x] **T1 · H-48** `connectionData` con `7.1-preview`; `adotest` rechaza la versión sin preview. RED: `TestResolveIdentityFromConnectionData…` contra el simulador endurecido.
 - [x] **T2 · H-56** `replace` de `System.Tags`; `adotest` fusiona en `add`. RED: `TestUpdateSummaryWritesOnceKeepsForeignTagsAndReportsTheDiff` con el simulador que fusiona.
 - [x] **T3 · H-53** bloque «Resumen de Axiom»; `adotest` sanea la descripción (quita comentarios y atributos). RED: dos `summary push` sobre una descripción del PO.
-- [ ] **T4 · Cierre** `axiom archive integrate --odd ado-servicio-real` y registro de commits.
+- [x] **T4 · Cierre** `axiom archive integrate --odd ado-servicio-real` y registro de commits.
 
 ## Criterios de aceptación
 
@@ -259,12 +259,17 @@ Con el usuario, en Azure DevOps real:
 
 ## Candidatos a hallazgo
 
-Ninguno por ahora.
+- **Idempotencia del resumen frente al saneado.** `summary push` compara byte a byte la descripción que calcula con la guardada. Si Azure DevOps reescribe el HTML del bloque al guardarlo (normaliza etiquetas o entidades), cada `summary push` escribirá de nuevo aunque nada cambie: no destruye nada, pero añade revisiones al WI. Se comprueba en F7 (punto 2); si pasa, la comparación debería hacerse sobre el texto del bloque y no sobre los bytes.
 
 ## Progreso
 
 - Exploración hecha; worktree creado.
+- T1 (H-48): `8c4dda064`. RED: `TestResolveIdentityFromConnectionDataDoesNotQueryMembers` y `TestResolveIdentityFallsBackToTheProviderDisplayName` fallaban con el 400 de preview del doble; GREEN con `7.1-preview`. Nueva: `TestAdotestRejectsConnectionDataWithoutPreviewVersion`. `internal/cli` (pruebas de `integrations_ports_test.go`): ok.
+- T2 (H-56): `aaca388e8`. RED: cuatro pruebas de `UpdateSummary` dejaban la etiqueta retirada (`req:RF-A-9`) con el doble que fusiona `add`; GREEN con `replace`. Nuevas: `TestUpdateSummaryReplacesExistingTagsAndAddsWhenThereAreNone`, `TestAdotestTagsAddMergesAndReplaceSets`. `internal/cli` (pruebas de `integrations_summary_test.go`): ok.
+- T3 (H-53): `e2082932f`. RED: `TestUpdateSummaryKeepsThePODescriptionAcrossTwoPushes`, `…ReplacesARewrappedBlockOnly` y `…WithDamagedMarkersKeepsTheDescriptionAndWarns` fallaban con la sustitución completa; GREEN con el bloque. Nuevas también: `TestUpdateSummaryOnAnEmptyDescriptionWritesOnlyTheBlock`, `TestAdotestSanitizesTheDescription`; `TestIntegrationsSummaryPushKeepsAHandWrittenDescription` sustituye a la que exigía borrar el texto manual. Ayuda del verbo y manual actualizados.
+- T4: `axiom archive integrate --odd ado-servicio-real` compone `azure-devops-adapter` y `integration-plugins` (MODIFIED RF-ADO-03, RF-ADO-23, RF-ADO-24 y RF-INT-28), en el commit de cierre.
+- Comprobaciones: `go test ./internal/integrations/azuredevops/...` ok; `go vet` del paquete ok; `gofmt -l` vacío.
 
 ## Siguiente paso
 
-T1.
+PR con `scripts/axiom-worktree.ps1 pr ado-servicio-real -Lane odd`.
