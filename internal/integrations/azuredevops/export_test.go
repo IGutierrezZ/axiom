@@ -29,3 +29,6 @@ func SetMaxMemberPagesForTest(t testing.TB, n int) {
 	maxMemberPages = n
 	t.Cleanup(func() { maxMemberPages = previous })
 }
+
+// SummaryBlock es el bloque «Resumen de Axiom» que summary push escribe en la descripción (H-53).
+var SummaryBlock = summaryBlock

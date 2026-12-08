@@ -129,13 +129,18 @@ El bloque `integrations.azure-devops` de `axiom.yaml` DEBE aceptar las claves `o
 
 ### Requirement: Cliente REST con Autenticación, Versión y Timeout (RF-ADO-03)
 
-El cliente REST DEBE tener un único punto de salida HTTP que concentre autenticación, timeout, espera, reintentos y saneado de errores. Toda petición DEBE llevar `api-version=7.1`, autenticación `Basic` con `:{PAT}` en base64, y un timeout propio por petición. El cliente DEBE respetar la cancelación del `ctx` en cualquier espera, incluida la de reintentos. La URL base y el `*http.Client` DEBEN poder inyectarse para las pruebas.
+El cliente REST DEBE tener un único punto de salida HTTP que concentre autenticación, timeout, espera, reintentos y saneado de errores. Toda petición DEBE llevar `api-version=7.1`, salvo `GET _apis/connectionData`, que Azure DevOps solo sirve en preview y DEBE llevar `api-version=7.1-preview`; además DEBE llevar autenticación `Basic` con `:{PAT}` en base64 y un timeout propio por petición. El cliente DEBE respetar la cancelación del `ctx` en cualquier espera, incluida la de reintentos. La URL base y el `*http.Client` DEBEN poder inyectarse para las pruebas. El doble de pruebas DEBE responder HTTP 400 a una petición a `connectionData` cuya `api-version` no sea preview, como el servicio real.
 
 #### Scenario: Versión y autenticación en toda petición
 - **DADO** un servidor `httptest` que registra las peticiones y un PAT conocido
 - **CUANDO** el cliente realiza una lectura
 - **ENTONCES** la petición lleva el parámetro `api-version=7.1`
 - **Y** lleva la cabecera `Authorization: Basic` con el base64 de `:{PAT}`
+
+#### Scenario: `connectionData` en preview
+- **DADO** un doble que rechaza con 400 `connectionData` pedido con `api-version=7.1`
+- **CUANDO** se resuelve la identidad sin `--user`
+- **ENTONCES** la petición lleva `api-version=7.1-preview` y la identidad sale de `connectionData`
 
 #### Scenario: Timeout por petición
 - **DADO** un servidor que no responde dentro del timeout configurado
@@ -731,26 +736,41 @@ El adaptador DEBE leer `OriginalEstimate`, `RemainingWork` y `CompletedWork` de 
 
 ### Requirement: Sustitución Idempotente de `System.Description` (RF-ADO-23)
 
-El adaptador DEBE sustituir `System.Description` completo por el HTML recibido mediante `PATCH` bajo RF-ADO-07. Si el valor actual es idéntico byte a byte al HTML recibido, y no hay etiquetas que cambiar, NO DEBE enviar ninguna petición de escritura. El adaptador NO DEBE modificar `System.Title` ni ningún otro campo del WI de origen. El texto original queda en el historial de revisiones del WI.
+El adaptador DEBE escribir el HTML recibido en un bloque «Resumen de Axiom» de `System.Description`, mediante `PATCH` bajo RF-ADO-07, y conservar el resto de la descripción. El bloque DEBE empezar por un párrafo que contiene la marca de texto visible `[axiom:resumen:inicio]` y terminar por un párrafo con la marca `[axiom:resumen:fin]`, sin comentarios HTML ni atributos, porque Azure DevOps sanea el HTML al guardarlo. Sin marcas en la descripción, el bloque DEBE ir solo si la descripción está vacía, o detrás del texto existente, sin alterarlo, si no lo está. Con una marca de inicio y una de fin, en ese orden, DEBE sustituir lo que va de una a otra junto con las etiquetas de apertura que preceden inmediatamente a la de inicio y las de cierre que siguen inmediatamente a la de fin, emparejadas, sin tocar el texto que las rodea. Con las marcas incompletas, repetidas o desordenadas NO DEBE modificar la descripción y DEBE devolver el aviso tipado `summary_block_damaged`, que no impide sincronizar las etiquetas. Si la descripción resultante es idéntica byte a byte a la actual, y no hay etiquetas que cambiar, NO DEBE enviar ninguna petición de escritura. El adaptador NO DEBE modificar `System.Title` ni ningún otro campo del WI de origen. El doble de pruebas DEBE guardar la descripción saneada, sin comentarios ni atributos `id`, `class` o `data-*`.
 
-#### Scenario: Sustitución de la descripción
-- **DADO** un WI con una descripción distinta del resumen
-- **CUANDO** el adaptador sustituye la descripción por el HTML `<p>x</p>`
-- **ENTONCES** el `PATCH` empieza por `test /rev` y fija `System.Description` en ese HTML
+#### Scenario: Primera escritura sobre la descripción del PO
+- **DADO** un WI con la descripción `<p>texto del PO</p>` y sin marcas
+- **CUANDO** el adaptador escribe el resumen `<p>x</p>`
+- **ENTONCES** el `PATCH` empieza por `test /rev` y la descripción pasa a ser `<p>texto del PO</p>` seguido del bloque con `<p>x</p>`
+
+#### Scenario: Reescritura solo del bloque
+- **DADO** un WI con el texto del PO y un bloque «Resumen de Axiom» anterior
+- **CUANDO** el adaptador escribe un resumen distinto
+- **ENTONCES** el texto del PO no cambia y la descripción tiene un solo bloque, con el resumen nuevo
+
+#### Scenario: Bloque reorganizado por el saneado
+- **DADO** una descripción cuyo bloque quedó anidado en otros elementos, con texto del PO antes y después
+- **CUANDO** el adaptador escribe el resumen
+- **ENTONCES** se sustituye el bloque con su envoltorio y el texto del PO de antes y de después se conserva
+
+#### Scenario: Marcas dañadas
+- **DADO** una descripción con la marca de inicio y sin la de fin
+- **CUANDO** el adaptador escribe el resumen
+- **ENTONCES** la descripción no cambia, devuelve el aviso `summary_block_damaged` y las etiquetas se sincronizan
 
 #### Scenario: Sin cambios no hay escritura
-- **DADO** un WI cuya descripción ya es exactamente el HTML recibido
-- **CUANDO** el adaptador la sustituye de nuevo
+- **DADO** un WI cuya descripción ya tiene el bloque con exactamente el HTML recibido
+- **CUANDO** el adaptador lo escribe de nuevo
 - **ENTONCES** el servidor no recibe ninguna petición de escritura
 
 #### Scenario: Solo se toca la descripción
 - **DADO** un WI con título, estado y asignado
-- **CUANDO** el adaptador sustituye la descripción
+- **CUANDO** el adaptador escribe el resumen
 - **ENTONCES** el `PATCH` no contiene operaciones sobre `System.Title`, `System.State` ni `System.AssignedTo`
 
 ### Requirement: Etiquetas de IDs Funcionales como Conjunto Idempotente (RF-ADO-24)
 
-El adaptador DEBE sincronizar los IDs funcionales de la spec en `System.Tags` con una etiqueta por ID: el prefijo configurado (`req_tag_prefix`, por defecto `req:`) seguido del ID. Sincronizar DEBE: añadir las etiquetas con ese prefijo que falten, retirar las que tengan ese prefijo y ya no correspondan, y conservar sin tocar las demás, incluidas `axiom:<cambio>` y las marcas `axiom-task:*`. Todo DEBE ir en una sola modificación con `test /rev`, y la misma modificación PUEDE llevar la descripción. Una etiqueta DEBE tener como máximo 400 caracteres y no contener `,` ni `;`. Si el número de IDs supera el tope configurado (`req_tag_max`) o si el total de etiquetas del WI resultante superara 100, el adaptador NO DEBE enviar ninguna etiqueta de ID (ni siquiera parcialmente) y DEBE devolver el aviso tipado `req_tags_over_limit`, que no impide actualizar la descripción. Si el conjunto resultante es idéntico al actual, NO DEBE enviar escritura. La comparación de etiquetas es sensible a mayúsculas.
+El adaptador DEBE sincronizar los IDs funcionales de la spec en `System.Tags` con una etiqueta por ID: el prefijo configurado (`req_tag_prefix`, por defecto `req:`) seguido del ID. Sincronizar DEBE: añadir las etiquetas con ese prefijo que falten, retirar las que tengan ese prefijo y ya no correspondan, y conservar sin tocar las demás, incluidas `axiom:<cambio>` y las marcas `axiom-task:*`. Todo DEBE ir en una sola modificación con `test /rev`, y la misma modificación PUEDE llevar la descripción. Como `add` sobre `System.Tags` añade a las etiquetas existentes y no retira ninguna, si el WI ya tiene etiquetas el conjunto final DEBE enviarse con la operación `replace`; si no tiene ninguna, PUEDE enviarse con `add`. El doble de pruebas DEBE fusionar las etiquetas en `add` y fijarlas en `replace`, como el servicio real. Una etiqueta DEBE tener como máximo 400 caracteres y no contener `,` ni `;`. Si el número de IDs supera el tope configurado (`req_tag_max`) o si el total de etiquetas del WI resultante superara 100, el adaptador NO DEBE enviar ninguna etiqueta de ID (ni siquiera parcialmente) y DEBE devolver el aviso tipado `req_tags_over_limit`, que no impide actualizar la descripción. Si el conjunto resultante es idéntico al actual, NO DEBE enviar escritura. La comparación de etiquetas es sensible a mayúsculas.
 
 #### Scenario: Primera sincronización
 - **DADO** un WI con la etiqueta `axiom:x` y los IDs funcionales `A` y `B`
@@ -761,6 +781,11 @@ El adaptador DEBE sincronizar los IDs funcionales de la spec en `System.Tags` co
 - **DADO** un WI con las etiquetas `axiom:x`, `urgente`, `req:A` y `req:OLD`
 - **CUANDO** el adaptador sincroniza con los IDs `A` y `B`
 - **ENTONCES** las etiquetas finales son `axiom:x`, `urgente`, `req:A` y `req:B`
+
+#### Scenario: Con etiquetas previas el conjunto se fija con `replace`
+- **DADO** un doble que fusiona `add` sobre `System.Tags` y un WI con las etiquetas `equipo` y `req:prov:X:1`
+- **CUANDO** el adaptador sincroniza con el ID `A`
+- **ENTONCES** el `PATCH` lleva `replace` sobre `System.Tags` y las etiquetas finales son `equipo` y `req:A`
 
 #### Scenario: Repetir no escribe
 - **DADO** un WI cuyas etiquetas de ID ya coinciden con el conjunto

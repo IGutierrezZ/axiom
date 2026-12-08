@@ -308,6 +308,14 @@ func (st *workItemStore) patch(req *Request) Response {
 			if name == "System.AssignedTo" {
 				value = st.resolveAssignee(value)
 			}
+			if name == "System.Description" {
+				value = sanitizeHTML(value)
+			}
+			if name == "System.Tags" && op.Op == "add" {
+				// Como el servicio real (H-56): «add» sobre System.Tags añade a las etiquetas que ya
+				// tiene el work item, nunca las retira; solo «replace» fija el conjunto.
+				value = mergeTags(updated[name], value)
+			}
 			updated[name] = value
 		case op.Op == "add" && op.Path == "/relations/-":
 			var rel map[string]any

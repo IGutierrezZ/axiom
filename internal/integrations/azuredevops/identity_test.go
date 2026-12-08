@@ -69,6 +69,25 @@ func TestResolveIdentityFromConnectionDataDoesNotQueryMembers(t *testing.T) {
 	if n := srv.Count("GET", membersRoute); n != 0 {
 		t.Errorf("con connectionData utilizable no se consultan los miembros (%d consultas)", n)
 	}
+	// H-48: connectionData solo existe en preview; con api-version=7.1 el servicio responde 400.
+	for _, r := range srv.Requests() {
+		if r.Path == connectionDataRoute && r.Query.Get("api-version") != "7.1-preview" {
+			t.Errorf("connectionData debe pedirse con api-version=7.1-preview, llevó %q", r.Query.Get("api-version"))
+		}
+	}
+}
+
+// H-48: el doble responde como el servicio real a una api-version sin preview en connectionData.
+func TestAdotestRejectsConnectionDataWithoutPreviewVersion(t *testing.T) {
+	srv := identityServer(t, connectionDataOK("guid-1", "Ana", "ana"))
+	resp, err := srv.HTTPClient().Get(srv.URL() + connectionDataRoute + "?api-version=7.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 400 {
+		t.Fatalf("connectionData con api-version=7.1: estado %d, se esperaba 400", resp.StatusCode)
+	}
 }
 
 func TestResolveIdentityFallsBackToTheProviderDisplayName(t *testing.T) {

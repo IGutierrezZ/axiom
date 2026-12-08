@@ -259,6 +259,21 @@ func (st *workItemStore) wiql(req *Request) Response {
 	return Response{JSON: map[string]any{"queryType": "flat", "workItems": value}}
 }
 
+// mergeTags devuelve las etiquetas de current seguidas de las de added que no estaban, sin distinguir
+// mayúsculas, separadas por «; »: lo que hace Azure DevOps con «add» sobre System.Tags.
+func mergeTags(current, added any) string {
+	var out []string
+	for _, raw := range []any{current, added} {
+		s, _ := raw.(string)
+		for _, t := range strings.Split(s, ";") {
+			if t = strings.TrimSpace(t); t != "" && !hasTag(strings.Join(out, ";"), t) {
+				out = append(out, t)
+			}
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
 // hasTag indica si System.Tags (separado por «;») contiene tag, sin distinguir mayúsculas.
 func hasTag(raw any, tag string) bool {
 	s, _ := raw.(string)

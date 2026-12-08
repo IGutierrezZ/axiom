@@ -25,8 +25,12 @@ import (
 const (
 	// DefaultEndpoint es la URL base de Azure DevOps Services. axiom.yaml no puede cambiarla.
 	DefaultEndpoint = "https://dev.azure.com"
-	// APIVersion es la versión de la API REST que usa el cliente en toda petición.
+	// APIVersion es la versión de la API REST que usa el cliente en toda petición, salvo las que fijan
+	// la suya (request.apiVersion).
 	APIVersion = "7.1"
+	// connectionDataAPIVersion es la versión de connectionData, que Azure DevOps solo sirve en
+	// preview: con APIVersion responde 400 (H-48).
+	connectionDataAPIVersion = "7.1-preview"
 	// DefaultTimeout es el timeout de cada intento, incluida la lectura del cuerpo.
 	DefaultTimeout = 30 * time.Second
 	// DefaultMaxAttempts es el presupuesto de intentos por petición lógica (1 + 3 reintentos).
@@ -216,6 +220,7 @@ type request struct {
 	workItemID  int    // para NotFound y RevConflict
 	rev         int    // revisión enviada en test /rev
 	batchIDs    []int  // identificadores de un lote: un 404 nombra el que falta
+	apiVersion  string // versión propia del recurso; vacía usa APIVersion
 
 	// Modo binario (descarga de adjuntos): absoluteURL sustituye a segments (ya validada por
 	// validateResourceURL), bodyLimit acota el cuerpo de éxito sin depender de Content-Length y
@@ -260,7 +265,11 @@ func (c *Client) buildURL(req request) (string, error) {
 			query.Add(k, v)
 		}
 	}
-	query.Set("api-version", APIVersion)
+	version := APIVersion
+	if req.apiVersion != "" {
+		version = req.apiVersion
+	}
+	query.Set("api-version", version)
 	u.RawQuery = query.Encode()
 	return u.String(), nil
 }
