@@ -164,3 +164,31 @@ func TestArchiveAdoptScanSourceRefusesInvalidPaths(t *testing.T) {
 		}
 	}
 }
+
+// H-18: con el inventario acotado por --source, `check` pasa aunque otra área del mismo
+// repositorio esté sin migrar y tenga identificadores en conflicto, e informa del alcance.
+func TestArchiveAdoptCheckWithSourceOnlyDemandsThatOrigin(t *testing.T) {
+	ws := workspacetest.Embedded(t, ".")
+	declareAdoptPattern(t, ws, "sdd:\n  id_pattern: \"RF-<NNN>\"\n")
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "requisitos.md"), adoptCLIRequisitos)
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "otros", "requisitos-legado.md"), "# Legado\n\n## RF-100 Uno\n\n## RF-100 Dos\n\n## RNF-7 Tres\n")
+	if out, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master, "--source", "docs/requisitos.md", "--change", adoptCLIChange); err != nil {
+		t.Fatalf("scan --source --change: %v\n%s", err, out)
+	}
+	workspacetest.WriteFile(t, filepath.Join(adoptChangeRoot(ws), "specs", "proyecto", "spec.md"), adoptCLIDelta)
+	workspacetest.WriteFile(t, filepath.Join(adoptChangeRoot(ws), adoption.DiscardsFileName), adoptCLIDiscards)
+
+	text, err := runArchiveAdoptCLI(t, "check", "--path", ws.Master, "--change", adoptCLIChange)
+	if err != nil {
+		t.Fatalf("check con alcance debe pasar: %v\n%s", err, text)
+	}
+	for _, want := range []string{"Alcance: docs/requisitos.md", "superada"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("la salida de check debe contener %q:\n%s", want, text)
+		}
+	}
+	// --source no es una bandera de check: el alcance sale del inventario.
+	if _, err := runArchiveAdoptCLI(t, "check", "--path", ws.Master, "--change", adoptCLIChange, "--source", "docs/requisitos.md"); err == nil {
+		t.Fatal("check no admite --source: el alcance lo fija el inventario")
+	}
+}

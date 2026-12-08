@@ -61,7 +61,8 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 		fmt.Sprintf("        Verifica el cambio de adopción sin escribir ni registrar compuertas: solo ADDED; en cada título, un identificador del patrón declarado (sdd.id_pattern; sin declaración, (%s)) o un provisional (%s);",
 			reqid.Default().Compact(), reqid.ProvisionalText("<clave>", "<ordinal>")),
 		"        únicos por serie y número, con el ID del cliente conservado (origin_id) y el patrón declarado (pattern_undeclared); escenarios; Origen: que resuelven",
-		"        y cobertura del inventario (cada unidad migrada con Origen: o descartada con motivo en `## Descartado` de adoption.md). Lista todos los fallos y sale con 1 si hay alguno.",
+		"        y cobertura del inventario (cada unidad migrada con Origen: o descartada con motivo en `## Descartado` de adoption.md); con un inventario de `scan --source`,",
+		"        solo la de ese alcance, y un Origen: fuera del inventario es un fallo `origin`. Lista todos los fallos y sale con 1 si hay alguno.",
 		"        La fidelidad semántica de la migración la aprueba un humano en la compuerta `spec`; esta orden no la juzga.",
 		"  --path <ruta>  Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual). --cwd es un alias.",
 		"  --json         Emite el informe en JSON.",
@@ -412,6 +413,9 @@ func adoptCheckText(report adoptcheck.CheckReport) string {
 		origin = "declarado en axiom.yaml"
 	}
 	fmt.Fprintf(&b, "Patrón de identificadores: %s (%s)\n", report.IDPattern, origin)
+	if len(report.Scope) > 0 {
+		fmt.Fprintf(&b, "Alcance: %s (la cobertura solo se exige dentro de este alcance del inventario)\n", strings.Join(report.Scope, ", "))
+	}
 	if report.Passed {
 		fmt.Fprintf(&b, "Verificación de la adopción del cambio %s: superada\n", report.Change)
 		b.WriteString("Un humano debe aprobar en la compuerta `spec` la fidelidad de la migración; esta verificación solo comprueba forma y cobertura.\n")

@@ -73,7 +73,18 @@ Base `c6b9b9d69` (v4.1.0); el código coincide con el del triaje.
   **RED:** `go test ./internal/cli -run 'TestArchiveAdoptScan(Source|Excludes|Stops)'` falló antes del cambio: `flag provided but not defined: -source`; sin exclusiones salían `context/`, informes, planes y ADR como orígenes; el tope no daba error.
   **Evidencia:** `go test ./internal/adoption/...`, `./internal/cli -run TestArchiveAdopt`, `./internal/hub`, `./internal/dashboard -run 'Adopt|Detect|Init'`, `./internal/assets/...` y `./internal/components/sdd -run 'Adopt|Reference|Inject'` correctos; `gofmt` y `go vet` limpios.
   **Pruebas nuevas:** `internal/adoption/scan_source_test.go`, `internal/cli/archive_adopt_source_test.go`, `internal/hub/adoption_summary_test.go`; `TestScan_MasDe2000FicherosEsUnError` sustituye a la que exigía solo un aviso.
-- [ ] T2 · H-18: `check` limitado al alcance del inventario y `Origen:` fuera del inventario rechazado.
+  **Commit:** `d6a2d0550`.
+- [x] T2 · H-18: `check` limitado al alcance del inventario y `Origen:` fuera del inventario rechazado.
+  - `CheckReport.Scope` (aditivo) con el alcance del inventario; el texto de `check` lo muestra.
+  - `loadInventory` se lee antes de la procedencia, indexa las rutas de los orígenes y añade `--source` del alcance a las continuaciones (`inventory_missing`, `inventory_stale`, `pattern_undeclared`).
+  - Nueva comprobación de procedencia: un `Origen:` cuya ruta existe pero no es un origen del inventario falla con `origin`; con alcance, la continuación amplía `--source`; sin alcance, propone adoptar ese origen por áreas.
+  - La cobertura, `foreign_id_conflict` y `pattern_undeclared` ya se limitaban al inventario: con el de `scan --source` (T1) quedan acotados al origen elegido.
+  - Ayuda de `check`, `docs/manual-de-inicio.md` y la referencia de adopción de `sdd-spec`.
+
+  **Ruta:** inline.
+  **RED:** `go test ./internal/adoption/adoptcheck -run 'TestCheck_(ConAlcance|OrigenFuera|Continuaciones)'` falló: el informe no llevaba alcance, un `Origen:` a `otros/requisitos-legado.md` (fuera del inventario) no daba ningún fallo y `inventory_stale` no repetía `--source`; `TestArchiveAdoptCheckWithSourceOnlyDemandsThatOrigin` falló sin la línea «Alcance:».
+  **Evidencia:** `go test ./internal/adoption/...`, `./internal/cli -run TestArchiveAdopt` y `./internal/assets/...` correctos; `gofmt` y `go vet` limpios.
+  **Pruebas nuevas:** `internal/adoption/adoptcheck/check_scope_test.go` y `TestArchiveAdoptCheckWithSourceOnlyDemandsThatOrigin`.
 - [ ] T3 · H-32: la instrucción del alta propone adoptar por áreas.
 - [ ] T4 · Cierre: spec viva integrada con `axiom archive integrate --odd adopcion-por-areas`.
 
@@ -91,4 +102,4 @@ Pendiente (se completa en T4).
 
 ## Progreso
 
-- T1 hecha. Siguiente paso: T2.
+- T1 y T2 hechas. Siguiente paso: T3.
