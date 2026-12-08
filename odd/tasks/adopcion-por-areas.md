@@ -180,6 +180,8 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 ## Candidatos a hallazgo
 
 - (H-32, parte de UI) Al navegar a Ajustes, el modal «Adopción de requisitos previos» vuelve a aparecer superpuesto. Es del panel (`internal/dashboard/assets/js`), fuera del alcance de S05.
+- `docs/manual-de-inicio.md:494` dice que `axiom archive adopt check` «no lee el patrón: sigue aplicando `REQ-<n>.<m>`», pero `internal/cli/archive_adopt.go:387` sí mide con el patrón declarado (`projectIDPattern`). Documentación desfasada.
+- La tabla «Requerimientos de un vistazo» de `openspec/specs/openspec-adoption/spec.md` no recoge RF-ADP-07: `axiom archive integrate` compone los requisitos pero no mantiene esa tabla de resumen.
 
 ## Progreso
 
