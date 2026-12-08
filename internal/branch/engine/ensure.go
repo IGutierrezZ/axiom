@@ -359,7 +359,7 @@ func (e *Engine) checkPlan(ctx context.Context, operation, cwd string, plan bran
 						}
 					}
 				}
-				if refusal := checkSpecsRepository(operation, cwd, repo, facts); refusal != nil {
+				if refusal := e.checkSpecsRepository(ctx, operation, cwd, repo, facts); refusal != nil {
 					return nil, fetchReport{}, refusal
 				}
 			}

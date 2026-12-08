@@ -83,19 +83,42 @@ func ExceptionConflict(operation, change, cwd string, lane Lane, materialized, r
 // multirepo, `ensure` trabaja el repositorio de specs in situ, en su rama de integración, y nunca
 // hace checkout en él; si está en otra rama (una ajena o una rama de rol del cambio) o con HEAD
 // desacoplado (detached), no se crea nada en ningún repositorio. current es la rama actual (vacía
-// con HEAD desacoplado). La continuación cambia a la integración y repite `ensure`.
-func SpecsRepoNotOnIntegration(operation, change, cwd string, lane Lane, repo RepoPlan, current string, detached bool) *Refusal {
+// con HEAD desacoplado). La continuación cambia a la integración y repite la operación; si la rama
+// de integración no existe en el repositorio de specs (missing), dice cómo fijarla (H-30).
+func SpecsRepoNotOnIntegration(operation, change, cwd string, lane Lane, repo RepoPlan, current string, detached, missing bool) *Refusal {
 	where := "está en la rama " + current
 	if detached {
 		where = "tiene HEAD desacoplado"
 		current = ""
 	}
+	repeat := ensureInvocation(operation, change, cwd, lane, Exceptions{})
+	continuation := fmt.Sprintf("cambia el repositorio de specs a su integración con `git -C %s switch %s` y repite `%s`",
+		pathquote.Quote(repo.GitRoot), repo.IntegrationBranch, repeat)
+	if missing {
+		continuation = specsIntegrationMissingContinuation(repo, current, repeat)
+	}
 	return &Refusal{
 		Code: CodeSpecsRepoNotOnIntegration,
 		Message: fmt.Sprintf("el repositorio de specs %s (%s) %s y no está en su rama de integración %s: el repositorio de specs se trabaja in situ y no se hace checkout en él; no se ha creado ninguna rama ni worktree",
 			repo.Name, repo.GitRoot, where, repo.IntegrationBranch),
-		Continuation: fmt.Sprintf("cambia el repositorio de specs a su integración con `git -C %s switch %s` y repite `%s`",
-			pathquote.Quote(repo.GitRoot), repo.IntegrationBranch, ensureInvocation(operation, change, cwd, lane, Exceptions{})),
-		Details: map[string]string{"repository": repo.GitRoot, "branch": current, "expected": repo.IntegrationBranch},
+		Continuation: continuation,
+		Details:      map[string]string{"repository": repo.GitRoot, "branch": current, "expected": repo.IntegrationBranch},
 	}
+}
+
+// specsIntegrationMissingContinuation es la continuación cuando la rama de integración del
+// repositorio de specs no existe en él (ni local ni en origin): cambiar a ella no sirve, así que
+// indica fijar la del repositorio de specs en Ajustes del panel o en axiom.yaml. Propone la rama
+// actual como valor, o `<rama>` con HEAD desacoplado.
+func specsIntegrationMissingContinuation(repo RepoPlan, current, repeat string) string {
+	path := repo.RelPath
+	if path == "" {
+		path = repo.Name
+	}
+	value := current
+	if value == "" {
+		value = "<rama>"
+	}
+	return fmt.Sprintf("la rama de integración %s no existe en el repositorio de specs: fija la suya en Ajustes del panel (`axiom ui`, ajuste `repositories[%s].integration_branch`) o en axiom.yaml con `repositories: [{path: %s, integration_branch: %s}]`, y repite `%s`",
+		repo.IntegrationBranch, path, path, value, repeat)
 }

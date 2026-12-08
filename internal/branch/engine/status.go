@@ -49,6 +49,10 @@ func (e *Engine) Status(ctx context.Context, cwd, change string, lane branch.Lan
 	// rechazar la orden entera (design D-15).
 	facts.input.Describe = true
 	plan, _, refusal := e.planWithPromotion(ctx, &facts, promotionRequest{args: branch.EnsureArgs{Operation: operation, Change: change, CWD: cwd, Lane: lane}})
+	if refusal == nil {
+		// El repositorio de specs de un multirepo, como en `ensure` (RF-BRA-05, H-30).
+		refusal = e.checkSpecsRepositories(ctx, operation, cwd, plan, facts)
+	}
 	if refusal != nil {
 		return branch.NewResult(operation).Refused(refusal)
 	}
