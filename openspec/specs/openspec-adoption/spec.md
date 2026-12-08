@@ -379,3 +379,38 @@ Supuesto (propuesta §13, P6): `workspaceRoot` es la raíz de operación; los or
 - **DADO** un `monorepo-embedded`
 - **CUANDO** se ejecuta `adopt scan`
 - **ENTONCES** el inventario cubre el repositorio actual
+### Requirement: Adopción por Áreas con `adopt scan --source` (RF-ADP-07)
+
+`axiom archive adopt scan` DEBE admitir `--source <documento|carpeta>`, repetible y relativo al workspaceRoot (o absoluto dentro de él), para inventariar solo esos orígenes y guardar sus rutas, ordenadas y sin repetir, en el campo aditivo `scope` del inventario (el formato `axiom.openspec-adoption-inventory/v1` no sube de versión; sin `--source` el campo no aparece). Una ruta de `--source` que no existe, sale del workspace (también por un enlace simbólico), es el workspace entero, está en un directorio que el escaneo nunca recorre (`openspec/`, `odd/`, ocultos o de dependencias) o es un fichero de una extensión no admitida DEBE rechazarse nombrando `--source` y sin escribir nada. Un documento nombrado con `--source` DEBE inventariarse siempre, aunque su nombre no case con el patrón de requisitos ni traiga identificadores, hasta 32 MiB; por encima, la orden DEBE fallar pidiendo dividirlo. Al recorrer carpetas, un fichero de más de 2 MiB NO DEBE inventariarse y su aviso DEBE dar la orden `--source` que lo inventaría.
+
+Por defecto, `scan` NO DEBE recorrer los directorios `context`, `reports`, `informes`, `plans`, `planes`, `adr`, `adrs` ni `decisions` (a cualquier profundidad y sin distinguir mayúsculas), ni las rutas declaradas en `technical_context`, que siguen proponiéndose como candidatos a `technical_context`. `--no-default-excludes` DEBE desactivar esas exclusiones, `--exclude <ruta>` (repetible) DEBE añadir rutas excluidas y una ruta nombrada con `--source` NUNCA DEBE quedar excluida. Si el recorrido supera 2000 ficheros candidatos, `scan` DEBE terminar con error, sin escribir el inventario, y el error DEBE explicar cómo acotar con `--source` y `--exclude`; el informe del alta resume el inventario parcial con ese aviso.
+
+Con un inventario que lleva `scope`, `axiom archive adopt check` DEBE exigir la cobertura, los identificadores propios (`pattern_undeclared`, `foreign_id_conflict`) y la vigencia solo de los orígenes de ese inventario, DEBE mostrar el alcance en su informe (`scope` en JSON) y DEBE repetir las banderas `--source` en las continuaciones que regeneran el inventario. Con o sin alcance, un `Origen:` cuya ruta existe pero no es un origen del inventario DEBE ser un fallo `origin` cuya continuación amplía el alcance (o, sin alcance, propone adoptar ese origen con `--source`). `check` NO DEBE admitir `--source`: el alcance lo fija el inventario.
+
+#### Scenario: Un documento grande se adopta solo
+- **DADO** un proyecto con `specs/funcional.md` de más de 2 MiB y otros orígenes en `docs/`
+- **CUANDO** se ejecuta `axiom archive adopt scan --source specs/funcional.md --change adopcion-funcional`
+- **ENTONCES** el inventario escrito tiene solo `specs/funcional.md`, con todas sus unidades, y `scope: [specs/funcional.md]`
+
+#### Scenario: El contexto técnico, los informes, los planes y los ADR no son orígenes
+- **DADO** un proyecto con requisitos en `docs/requisitos.md` y documentos con identificadores en `context/`, `artifacts/reports/`, `plans/` y `docs/adr/`
+- **CUANDO** se ejecuta `adopt scan` sin `--source`
+- **ENTONCES** el único origen es `docs/requisitos.md`
+- **Y** con `--no-default-excludes` aparecen también los demás
+
+#### Scenario: Superar el tope de ficheros es un error que explica cómo acotar
+- **DADO** un proyecto con más de 2000 ficheros candidatos
+- **CUANDO** se ejecuta `adopt scan --change <cambio>`
+- **ENTONCES** la orden termina con error que nombra `--source` y `--exclude`
+- **Y** no se escribe ningún fichero
+
+#### Scenario: `check` con alcance solo exige ese origen
+- **DADO** un inventario escrito con `--source docs/requisitos.md` y otra área del repositorio sin migrar, con identificadores en conflicto
+- **CUANDO** se ejecuta `adopt check` con la delta que migra `docs/requisitos.md`
+- **ENTONCES** la verificación se supera y el informe muestra el alcance
+
+#### Scenario: Un `Origen:` fuera del inventario es un fallo
+- **DADO** un inventario con alcance `docs/requisitos.md`
+- **CUANDO** un requisito cita `Origen: otros/requisitos-legado.md#<ancla>`
+- **ENTONCES** `check` informa un fallo `origin` con la orden que añade `--source otros/requisitos-legado.md` al alcance
+

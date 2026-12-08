@@ -94,11 +94,83 @@ Base `c6b9b9d69` (v4.1.0); el código coincide con el del triaje.
   **RED:** `go test ./internal/hub -run TestInit` y `./internal/dashboard -run TestProjectsInitReturnsTheAdoption` fallaron con las expectativas nuevas (`--source docs --change adopcion-docs`, «por áreas», una entrada por área).
   **Evidencia:** `go test ./internal/hub` y `./internal/dashboard -run 'Adoption|ProjectsInit'` correctos; `gofmt` y `go vet` limpios.
   **Pruebas nuevas:** `TestInitAdoptionInstructionProposesOneChangePerArea`; ajustadas `TestInitReturnsTheAdoptionReportAndInstruction` y `TestProjectsInitReturnsTheAdoptionReportAndInstruction`.
-- [ ] T4 · Cierre: spec viva integrada con `axiom archive integrate --odd adopcion-por-areas`.
+  **Commit:** `162919415`.
+- [x] T4 · Cierre: spec viva integrada con `axiom archive integrate --odd adopcion-por-areas`.
+  - `openspec-adoption`: requisito nuevo de adopción por áreas (`prov:ADP:1`, numerado por la integración).
+  - `multi-project-hub`: RF-HUB-11 modificado (instrucción por áreas).
+
+  **Ruta:** inline.
+  **Evidencia:** `axiom archive integrate --odd adopcion-por-areas --check` compuso las dos capacidades y asignó `prov:ADP:1 → RF-ADP-07` antes de la integración real.
 
 ## Spec viva
 
-Pendiente (se completa en T4).
+### Capacidad: openspec-adoption
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Adopción por Áreas con `adopt scan --source` (RF-ADP-07)
+
+`axiom archive adopt scan` DEBE admitir `--source <documento|carpeta>`, repetible y relativo al workspaceRoot (o absoluto dentro de él), para inventariar solo esos orígenes y guardar sus rutas, ordenadas y sin repetir, en el campo aditivo `scope` del inventario (el formato `axiom.openspec-adoption-inventory/v1` no sube de versión; sin `--source` el campo no aparece). Una ruta de `--source` que no existe, sale del workspace (también por un enlace simbólico), es el workspace entero, está en un directorio que el escaneo nunca recorre (`openspec/`, `odd/`, ocultos o de dependencias) o es un fichero de una extensión no admitida DEBE rechazarse nombrando `--source` y sin escribir nada. Un documento nombrado con `--source` DEBE inventariarse siempre, aunque su nombre no case con el patrón de requisitos ni traiga identificadores, hasta 32 MiB; por encima, la orden DEBE fallar pidiendo dividirlo. Al recorrer carpetas, un fichero de más de 2 MiB NO DEBE inventariarse y su aviso DEBE dar la orden `--source` que lo inventaría.
+
+Por defecto, `scan` NO DEBE recorrer los directorios `context`, `reports`, `informes`, `plans`, `planes`, `adr`, `adrs` ni `decisions` (a cualquier profundidad y sin distinguir mayúsculas), ni las rutas declaradas en `technical_context`, que siguen proponiéndose como candidatos a `technical_context`. `--no-default-excludes` DEBE desactivar esas exclusiones, `--exclude <ruta>` (repetible) DEBE añadir rutas excluidas y una ruta nombrada con `--source` NUNCA DEBE quedar excluida. Si el recorrido supera 2000 ficheros candidatos, `scan` DEBE terminar con error, sin escribir el inventario, y el error DEBE explicar cómo acotar con `--source` y `--exclude`; el informe del alta resume el inventario parcial con ese aviso.
+
+Con un inventario que lleva `scope`, `axiom archive adopt check` DEBE exigir la cobertura, los identificadores propios (`pattern_undeclared`, `foreign_id_conflict`) y la vigencia solo de los orígenes de ese inventario, DEBE mostrar el alcance en su informe (`scope` en JSON) y DEBE repetir las banderas `--source` en las continuaciones que regeneran el inventario. Con o sin alcance, un `Origen:` cuya ruta existe pero no es un origen del inventario DEBE ser un fallo `origin` cuya continuación amplía el alcance (o, sin alcance, propone adoptar ese origen con `--source`). `check` NO DEBE admitir `--source`: el alcance lo fija el inventario.
+
+#### Scenario: Un documento grande se adopta solo
+- **DADO** un proyecto con `specs/funcional.md` de más de 2 MiB y otros orígenes en `docs/`
+- **CUANDO** se ejecuta `axiom archive adopt scan --source specs/funcional.md --change adopcion-funcional`
+- **ENTONCES** el inventario escrito tiene solo `specs/funcional.md`, con todas sus unidades, y `scope: [specs/funcional.md]`
+
+#### Scenario: El contexto técnico, los informes, los planes y los ADR no son orígenes
+- **DADO** un proyecto con requisitos en `docs/requisitos.md` y documentos con identificadores en `context/`, `artifacts/reports/`, `plans/` y `docs/adr/`
+- **CUANDO** se ejecuta `adopt scan` sin `--source`
+- **ENTONCES** el único origen es `docs/requisitos.md`
+- **Y** con `--no-default-excludes` aparecen también los demás
+
+#### Scenario: Superar el tope de ficheros es un error que explica cómo acotar
+- **DADO** un proyecto con más de 2000 ficheros candidatos
+- **CUANDO** se ejecuta `adopt scan --change <cambio>`
+- **ENTONCES** la orden termina con error que nombra `--source` y `--exclude`
+- **Y** no se escribe ningún fichero
+
+#### Scenario: `check` con alcance solo exige ese origen
+- **DADO** un inventario escrito con `--source docs/requisitos.md` y otra área del repositorio sin migrar, con identificadores en conflicto
+- **CUANDO** se ejecuta `adopt check` con la delta que migra `docs/requisitos.md`
+- **ENTONCES** la verificación se supera y el informe muestra el alcance
+
+#### Scenario: Un `Origen:` fuera del inventario es un fallo
+- **DADO** un inventario con alcance `docs/requisitos.md`
+- **CUANDO** un requisito cita `Origen: otros/requisitos-legado.md#<ancla>`
+- **ENTONCES** `check` informa un fallo `origin` con la orden que añade `--source otros/requisitos-legado.md` al alcance
+```
+
+### Capacidad: multi-project-hub
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: El Alta de Proyecto Muestra el Informe de Adopción y la Instrucción (RF-HUB-11)
+
+Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente. La instrucción DEBE proponer adoptar **por áreas**, un cambio SDD por documento o carpeta y nunca un único cambio para todo el repositorio: DEBE enumerar las áreas (la carpeta de cada origen, o el propio documento si está en la raíz), hasta ocho, con el nombre de cambio que propone para cada una, y DEBE dar la orden `axiom archive adopt scan --path <maestra> --source <área> --change <cambio>` con un ejemplo concreto, la comprobación por área con `axiom archive adopt check` y que un documento de más de 2 MiB de los avisos se adopta como área propia con `--source`. El dashboard NO DEBE ejecutar modelos ni crear ningún cambio de adopción: solo muestra el informe y la instrucción. Con un informe sin orígenes NO DEBE mostrar la instrucción de adopción.
+
+#### Scenario: Informe e instrucción por áreas tras el alta
+- **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md`
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source docs --change adopcion-docs`
+- **Y** no se crea ningún cambio de adopción ni se ejecuta ningún modelo
+
+#### Scenario: Varias áreas, un cambio por área
+- **DADO** un alta con orígenes en `specs/dominio-a/`, `specs/dominio-b/` y `prd.md` en la raíz
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** la instrucción enumera las tres áreas con su cambio propuesto
+- **Y** no propone un único cambio para todo el repositorio
+
+#### Scenario: Informe vacío
+- **DADO** un alta de proyecto sin orígenes candidatos
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** el dashboard no muestra la instrucción de adopción
+```
 
 ## Verificación en F7
 
@@ -110,4 +182,16 @@ Pendiente (se completa en T4).
 
 ## Progreso
 
-- T1, T2 y T3 hechas. Siguiente paso: T4.
+- T1 a T4 hechas. Siguiente paso: PR, CI, merge y `done`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ADP:1
+    definitive: RF-ADP-07
+    capability: openspec-adoption
+    requirement: Adopción por Áreas con `adopt scan --source` (RF-ADP-07)
+```
