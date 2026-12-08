@@ -465,12 +465,13 @@ func governanceInputs(changeRoot string, sealed kickoff.Kickoff) (kickoff.Inputs
 		roles = append(roles, multirole.RoleAssignment{Role: role.Role, GatePolicy: role.GatePolicy})
 	}
 	return kickoff.Inputs{
-		Execution:   sealed.Config.ExecutionStyle,
-		Roles:       roles,
-		Artifacts:   artifacts,
-		RolePending: rolePending,
-		VerifyFound: hasContent(filepath.Join(changeRoot, "verify-report.md")),
-		Ledger:      ledger,
+		Execution:      sealed.Config.ExecutionStyle,
+		Roles:          roles,
+		Artifacts:      artifacts,
+		RolePending:    rolePending,
+		VerifyFound:    hasContent(filepath.Join(changeRoot, "verify-report.md")),
+		VerifyRequired: sealed.IsISO(),
+		Ledger:         ledger,
 	}, nil
 }
 

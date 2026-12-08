@@ -100,3 +100,61 @@ func openGatesForTest(t *testing.T, changeRoot string, gates ...kickoff.GateKey)
 		}
 	}
 }
+
+// sealRoleDoneForGateTest sella un cambio checkpointed de un solo rol fullstack (ISO si iso), con
+// sus tareas terminadas y su role-apply aprobado.
+func sealRoleDoneForGateTest(t *testing.T, iso bool) (root, changeRoot string) {
+	t.Helper()
+	root, changeRoot = newGovernanceWorkspace(t, "inc-99-example")
+	sealed := kickoff.Kickoff{
+		Schema: kickoff.KickoffSchemaV1, Change: "inc-99-example", SealedBy: "test",
+		Config: kickoff.FlowConfig{
+			FlowMode: kickoff.FlowSDD, ExecutionStyle: kickoff.ExecutionCheckpointed, ExecutionStyleSource: "explicit",
+			HandoffPolicy: kickoff.HandoffNone,
+			Roles:         []kickoff.KickoffRole{{Role: "fullstack", GatePolicy: "blocking", TasksFile: "tasks.md", VerifyFile: "verify-report.md"}},
+		},
+		Lifecycle: kickoff.Lifecycle{DeploymentTarget: "local", PostArchivePolicy: "bug_only"},
+	}
+	if iso {
+		sealed.SDD = &kickoff.SDDSnapshot{ISO: true}
+	}
+	if _, ok, err := kickoff.Seal(changeRoot, sealed); err != nil || !ok {
+		t.Fatalf("kickoff.Seal: ok=%v err=%v", ok, err)
+	}
+	openGatesForTest(t, changeRoot, kickoff.RoleApplyGate("fullstack"))
+	if err := kickoff.AppendGate(changeRoot, kickoff.GateRecord{Gate: kickoff.RoleApplyGate("fullstack"), Decision: kickoff.DecisionApproved, Actor: "maintainer"}); err != nil {
+		t.Fatal(err)
+	}
+	return root, changeRoot
+}
+
+// prov:GAT:1 (H-54): sin verify-report.md, integration se aprueba en un cambio no ISO con su rol
+// aprobado y se niega, nombrando el verify, en un cambio ISO.
+func TestRecordGateIntegrationWithoutVerify(t *testing.T) {
+	integration := func(root string) sddgate.GateRecordInput {
+		return sddgate.GateRecordInput{
+			CWD: root, Change: "inc-99-example", Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved,
+			Reason: "validado en preproducción", EvidenceKind: kickoff.EvidenceAttestation, Evidence: "validado a mano", Actor: "maintainer",
+		}
+	}
+	t.Run("no ISO: se registra", func(t *testing.T) {
+		root, changeRoot := sealRoleDoneForGateTest(t, false)
+		if _, err := RecordGate(context.Background(), integration(root)); err != nil {
+			t.Fatalf("integration sin verify en un cambio no ISO: %v", err)
+		}
+		if records := ledgerRecords(t, changeRoot); len(records) != 2 || records[1].Gate != kickoff.GateIntegration {
+			t.Fatalf("registros = %+v", records)
+		}
+	})
+	t.Run("ISO: se niega nombrando el verify", func(t *testing.T) {
+		root, changeRoot := sealRoleDoneForGateTest(t, true)
+		_, err := RecordGate(context.Background(), integration(root))
+		coded := wantGateCode(t, err, sddgate.GateCodeNotOpen)
+		if !strings.Contains(coded.Error(), "verify-report.md") || !strings.Contains(coded.Error(), "cambio ISO") {
+			t.Fatalf("el mensaje debe nombrar el verify y el cambio ISO:\n%s", coded.Error())
+		}
+		if records := ledgerRecords(t, changeRoot); len(records) != 1 {
+			t.Fatalf("la negativa no escribe: registros = %+v", records)
+		}
+	})
+}
