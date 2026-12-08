@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -154,8 +155,7 @@ func (d *Detector) Detect(dirPath string) (*TechDetection, error) {
 	// 8. Orígenes de migración y candidatos a contexto técnico (RF-HUB-10): el inventario
 	// de `axiom archive adopt scan`, de solo lectura. Un fallo del escaneo no impide la
 	// detección: el informe queda ausente.
-	if inv, scanErr := adoption.Scan(absPath); scanErr == nil {
-		summary := adoption.Summarize(inv)
+	if summary, ok := adoptionSummary(absPath); ok {
 		result.Adoption = &summary
 	}
 
@@ -438,4 +438,19 @@ func linkedWorktreeRefusal(path string) error {
 		}
 	}
 	return fmt.Errorf("la ruta %s es un worktree git enlazado y los worktrees no se registran como proyectos en el Hub; no se pudo determinar su checkout principal: registra el checkout principal del repositorio con `axiom project add <checkout principal>`", pathquote.Quote(root))
+}
+
+// adoptionSummary resume el inventario de `axiom archive adopt scan` de root con las
+// exclusiones por defecto. Si el escaneo llega al tope de ficheros, resume el inventario
+// parcial y añade a sus avisos cómo acotarlo; con cualquier otro fallo no hay informe.
+func adoptionSummary(root string) (adoption.Summary, bool) {
+	inv, err := adoption.Scan(root, adoption.ScanOptions{})
+	var limit *adoption.LimitError
+	switch {
+	case errors.As(err, &limit):
+		inv.Warnings = append(inv.Warnings, limit.Error())
+	case err != nil:
+		return adoption.Summary{}, false
+	}
+	return adoption.Summarize(inv), true
 }

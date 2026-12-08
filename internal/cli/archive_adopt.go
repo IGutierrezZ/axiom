@@ -47,11 +47,16 @@ func RunArchiveAdopt(args []string, stdout io.Writer) error {
 func renderArchiveAdoptHelp(stdout io.Writer) error {
 	lines := []string{
 		"Uso: axiom archive adopt <scan|check> [argumentos]",
-		"  scan  [--path <ruta>] [--change <cambio>] [--json]",
+		"  scan  [--path <ruta>] [--source <documento|carpeta>]... [--exclude <ruta>]... [--no-default-excludes] [--change <cambio>] [--json]",
 		"        Inventaría los orígenes de requisitos previos (ficheros .md, .markdown, .txt, .docx, .xlsx y .pdf fuera de openspec/), sus unidades",
 		"        (encabezados H1–H3 con su ancla), los identificadores ajenos (RF-120…) y los candidatos a technical_context,",
 		"        y propone el patrón de identificadores (sdd.id_pattern), sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
 		"        Con --change escribe únicamente <cambio>/adoption-inventory.yaml, solo en la rama del cambio; sin orígenes informa y sale con 0.",
+		"        Adopción por áreas: --source (repetible, relativo al workspaceRoot) limita el inventario a ese documento o carpeta y lo guarda",
+		"        como alcance; `check` solo exige entonces la cobertura de ese origen. Un documento nombrado es siempre un origen (hasta 32 MiB);",
+		"        al recorrer carpetas, un fichero de más de 2 MiB solo se avisa. Por defecto no recorre context/, reports/, informes/, plans/,",
+		"        planes/, adr/, adrs/, decisions/ ni las rutas de technical_context; --no-default-excludes las recorre y --exclude añade rutas.",
+		"        Más de 2000 ficheros candidatos es un error que no escribe nada: acota con --source o --exclude.",
 		"  check --change <cambio> [--path <ruta>] [--json]",
 		fmt.Sprintf("        Verifica el cambio de adopción sin escribir ni registrar compuertas: solo ADDED; en cada título, un identificador del patrón declarado (sdd.id_pattern; sin declaración, (%s)) o un provisional (%s);",
 			reqid.Default().Compact(), reqid.ProvisionalText("<clave>", "<ordinal>")),
@@ -70,6 +75,10 @@ type adoptArgs struct {
 	path   string
 	change string
 	asJSON bool
+	// Solo de `scan`: el alcance y las exclusiones del escaneo.
+	sources           []string
+	excludes          []string
+	noDefaultExcludes bool
 }
 
 func adoptCommandLine(verb string) string {
@@ -86,6 +95,13 @@ func parseAdoptArgs(verb string, args []string) (adoptArgs, error) {
 	cwd := flags.String("cwd", "", "Alias de --path")
 	change := flags.String("change", "", "Nombre del cambio de adopción")
 	asJSON := flags.Bool("json", false, "Emite el informe en JSON")
+	var sources, excludes branchRepeatedFlag
+	noDefaultExcludes := new(bool)
+	if verb == "scan" {
+		flags.Var(&sources, "source", "Documento o carpeta, relativo al workspaceRoot, al que se limita el inventario (repetible)")
+		flags.Var(&excludes, "exclude", "Ruta, relativa al workspaceRoot, que no se recorre (repetible)")
+		noDefaultExcludes = flags.Bool("no-default-excludes", false, "Recorre también context/, informes, planes, ADR y las rutas de technical_context")
+	}
 	if err := flags.Parse(args); err != nil {
 		return adoptArgs{}, fmt.Errorf("archive adopt %s: %w; ejecuta `axiom archive adopt --help`", verb, err)
 	}
@@ -100,7 +116,7 @@ func parseAdoptArgs(verb string, args []string) (adoptArgs, error) {
 			return adoptArgs{}, fmt.Errorf("archive adopt %s: --change %q no es un nombre de cambio válido (sin rutas ni separadores); indica el nombre de la carpeta de <planning home>/changes y vuelve a ejecutar `%s`", verb, *change, adoptCommandLine(verb))
 		}
 	}
-	parsed := adoptArgs{path: *path, change: *change, asJSON: *asJSON}
+	parsed := adoptArgs{path: *path, change: *change, asJSON: *asJSON, sources: sources, excludes: excludes, noDefaultExcludes: *noDefaultExcludes}
 	switch {
 	case *path != "" && *cwd != "" && !sameContextPath(*path, *cwd):
 		return adoptArgs{}, fmt.Errorf("archive adopt %s: --path (%s) y --cwd (%s) apuntan a rutas distintas; --cwd es un alias de --path: usa solo --path en `%s`", verb, *path, *cwd, adoptCommandLine(verb))
@@ -183,9 +199,18 @@ func runArchiveAdoptScan(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	inv, err := adoption.Scan(loc.WorkspaceRoot)
-	if err != nil {
-		return fmt.Errorf("archive adopt scan: %w; comprueba el directorio y vuelve a ejecutar `axiom archive adopt scan --path %s`", err, pathquote.Quote(loc.WorkspaceRoot))
+	inv, err := adoption.Scan(loc.WorkspaceRoot, adoption.ScanOptions{
+		Sources:           parsed.sources,
+		Exclude:           parsed.excludes,
+		ContextPaths:      technicalContextPaths(loc.Declarations.TechnicalContext),
+		NoDefaultExcludes: parsed.noDefaultExcludes,
+	})
+	var limit *adoption.LimitError
+	switch {
+	case errors.As(err, &limit):
+		return fmt.Errorf("archive adopt scan: %w; no se ha escrito nada; vuelve a ejecutar `axiom archive adopt scan --path %s --source <documento|carpeta>%s`", err, pathquote.Quote(loc.WorkspaceRoot), adoptChangeFlag(parsed.change))
+	case err != nil:
+		return fmt.Errorf("archive adopt scan: %w; comprueba la ruta y vuelve a ejecutar `axiom archive adopt scan --path %s`", err, pathquote.Quote(loc.WorkspaceRoot))
 	}
 
 	written := ""
@@ -196,11 +221,11 @@ func runArchiveAdoptScan(args []string, stdout io.Writer) error {
 		}
 		data, err := inv.Marshal()
 		if err != nil {
-			return fmt.Errorf("archive adopt scan: %w; no se ha escrito nada; vuelve a ejecutar `axiom archive adopt scan --path %s --change %s`", err, pathquote.Quote(loc.WorkspaceRoot), pathquote.ShellWord(parsed.change))
+			return fmt.Errorf("archive adopt scan: %w; no se ha escrito nada; vuelve a ejecutar `axiom archive adopt scan --path %s%s --change %s`", err, pathquote.Quote(loc.WorkspaceRoot), adoption.SourceFlags(inv.Scope), pathquote.ShellWord(parsed.change))
 		}
 		target := filepath.Join(changeRoot, adoption.InventoryFileName)
 		if err := writeFileAtomic(target, data); err != nil {
-			return fmt.Errorf("archive adopt scan: %w; comprueba los permisos y vuelve a ejecutar `axiom archive adopt scan --path %s --change %s`", err, pathquote.Quote(loc.WorkspaceRoot), pathquote.ShellWord(parsed.change))
+			return fmt.Errorf("archive adopt scan: %w; comprueba los permisos y vuelve a ejecutar `axiom archive adopt scan --path %s%s --change %s`", err, pathquote.Quote(loc.WorkspaceRoot), adoption.SourceFlags(inv.Scope), pathquote.ShellWord(parsed.change))
 		}
 		written = target
 	}
@@ -298,6 +323,9 @@ func adoptScanText(root string, report adoptScanReport, change string) string {
 	inv, written := report.Inventory, report.Written
 	var b strings.Builder
 	fmt.Fprintf(&b, "Inventario de adopción de %s\n", root)
+	if len(inv.Scope) > 0 {
+		fmt.Fprintf(&b, "Alcance: %s (adopción por áreas: `adopt check` solo exige la cobertura de este alcance)\n", strings.Join(inv.Scope, ", "))
+	}
 	if len(inv.Sources) == 0 {
 		b.WriteString("\nNo hay orígenes candidatos de requisitos fuera de openspec/: no hay nada que migrar.\n")
 	} else {
@@ -334,10 +362,14 @@ func adoptScanText(root string, report adoptScanReport, change string) string {
 	case written != "":
 		fmt.Fprintf(&b, "\nInventario escrito: %s\n", written)
 		fmt.Fprintf(&b, "Siguiente paso: redacta la delta de adopción y comprueba el cambio con `axiom archive adopt check --path %s --change %s`\n", pathquote.Quote(root), pathquote.ShellWord(change))
+		fmt.Fprintf(&b, "Si un origen cambia, regenera el inventario con `axiom archive adopt scan --path %s%s --change %s`\n", pathquote.Quote(root), adoption.SourceFlags(inv.Scope), pathquote.ShellWord(change))
 	case change != "":
 		b.WriteString("\nNo se ha escrito ningún fichero: sin orígenes no hay inventario que guardar.\n")
 	case len(inv.Sources) > 0:
-		fmt.Fprintf(&b, "\nNo se ha escrito ningún fichero. Para guardar el inventario en un cambio: `axiom archive adopt scan --path %s --change <cambio>`\n", pathquote.Quote(root))
+		fmt.Fprintf(&b, "\nNo se ha escrito ningún fichero. Para guardar el inventario en un cambio: `axiom archive adopt scan --path %s%s --change <cambio>`\n", pathquote.Quote(root), adoption.SourceFlags(inv.Scope))
+		if len(inv.Scope) == 0 {
+			b.WriteString("Con muchos orígenes, adopta por áreas: un cambio por documento o carpeta con `--source <documento|carpeta>`.\n")
+		}
 	}
 	return b.String()
 }
@@ -390,4 +422,31 @@ func adoptCheckText(report adoptcheck.CheckReport) string {
 		fmt.Fprintf(&b, "  - [%s] %s: %s\n", f.Rule, f.Subject, f.Detail)
 	}
 	return b.String()
+}
+
+// adoptChangeFlag devuelve ` --change <cambio>` para una continuación, o "" sin cambio.
+func adoptChangeFlag(change string) string {
+	if change == "" {
+		return ""
+	}
+	return " --change " + pathquote.ShellWord(change)
+}
+
+// technicalContextPaths devuelve las rutas declaradas en technical_context (sus `paths` y
+// su `entry`), que `scan` no recorre por defecto: son contexto, no requisitos.
+func technicalContextPaths(ctx *workspace.TechnicalContextConfig) []string {
+	if ctx == nil {
+		return nil
+	}
+	var paths []string
+	for _, mode := range []*workspace.ContextMode{ctx.Maintained, ctx.Reference} {
+		if mode == nil {
+			continue
+		}
+		paths = append(paths, mode.Paths...)
+		if mode.Entry != "" {
+			paths = append(paths, mode.Entry)
+		}
+	}
+	return paths
 }

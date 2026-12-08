@@ -1,0 +1,94 @@
+# ODD: Adopción de requisitos previos por áreas (adopcion-por-areas)
+
+> **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/adopcion-por-areas.md`. Espejo Engram: `odd/adopcion-por-areas/tasks`.
+> Rama: `fix/adopcion-por-areas` · worktree `C:\repos\axiom-wt\adopcion-por-areas\axiom`.
+
+Tipo: bug
+
+## Objetivo
+
+Que un proyecto con una spec previa grande (un documento de más de 2 MiB, cientos de requisitos, miles de ficheros Markdown) pueda adoptarla en OpenSpec **por áreas**: un cambio de adopción por documento o carpeta, cuyo `adopt check` solo exige la cobertura de ese origen. Corrige H-14, H-18 y H-32 de la prueba de migración KVP25 (sesión S05 del plan de correcciones, unidad U4a).
+
+## Problema y porqué
+
+- **H-14.** `axiom archive adopt scan` recorre siempre el repositorio entero. El documento principal (2,1 MB) no se inventaría por el tope de 2 MiB; al llegar a 2000 ficheros candidatos corta con un aviso que propone `--path`, que no acota nada; y mete como orígenes el contexto técnico, informes, planes y ADR (520 orígenes, 8043 unidades de ruido).
+- **H-18.** `adopt check` exige la cobertura de todas las unidades del inventario. Adoptar un solo dominio da miles de fallos ajenos (`coverage`, `foreign_id_conflict`, `pattern_undeclared`). Además, un `Origen:` que cita un fichero fuera del inventario (el de 2,1 MB) se da por bueno sin cotejarlo con el inventario.
+- **H-32.** El alta (`axiom ui`) propone un único cambio `adopcion-openspec` para todo el repositorio, justo el enfoque que H-18 muestra inviable.
+
+## Decisiones
+
+- Del triaje (`C:\repos\kvp25-migracion\PLAN-CORRECCIONES.md`, S05): adopción por origen con `--source <documento|carpeta>`; exclusión por defecto de `context/`, informes, planes y ADR, configurable; superar el tope da un error que explica cómo acotar.
+- **`--source` es repetible** y se resuelve desde el workspaceRoot; debe existir y quedar dentro del workspace, fuera de `openspec/`, `odd/` y los demás directorios que el escaneo nunca recorre.
+- **Un documento nombrado con `--source` siempre es origen** (si su extensión es admitida), aunque su nombre no case con el patrón de requisitos ni traiga identificadores, y admite hasta 32 MiB. Una carpeta se recorre con las reglas ordinarias y el tope de 2 MiB por fichero.
+- **Exclusiones por defecto** (a cualquier profundidad, sin distinguir mayúsculas): `context`, `reports`, `informes`, `plans`, `planes`, `adr`, `adrs`, `decisions`; y las rutas declaradas en `technical_context` (`maintained` y `reference`). Siguen proponiéndose como candidatos a `technical_context`. Se configuran con `--exclude <ruta>` (repetible, añade) y `--no-default-excludes` (las desactiva). Una ruta nombrada con `--source` nunca queda excluida por ellas.
+- **El tope de 2000 ficheros es un error** (`scan` sale con 1 y no escribe inventario), porque un inventario cortado da una cobertura falsamente completa. El hub usa el inventario parcial con el aviso.
+- **El inventario guarda su alcance** en el campo aditivo `scope` (las rutas de `--source`); el formato `v1` no sube de versión. `check` limita así la cobertura, los IDs propios y la vigencia a ese alcance, repite `--source` en sus continuaciones y rechaza con `origin` un `Origen:` cuya ruta no es un origen del inventario.
+- **Spec viva:** requisito nuevo de adopción por áreas (provisional en `openspec-adoption`) y RF-HUB-11 modificado (instrucción por áreas).
+
+## Alcance autorizado
+
+- `internal/adoption/` (escaneo e inventario), `internal/adoption/adoptcheck/`, `internal/cli/archive_adopt.go`, `internal/hub/init.go` e `internal/hub/detector.go`, con sus pruebas (y las de `internal/dashboard` que fijan el texto de la instrucción).
+- Documentación: ayuda de `archive adopt`, `docs/manual-de-inicio.md`, la referencia `internal/assets/skills/sdd-spec/references/openspec-adoption.md` y la spec viva (`openspec-adoption`, `multi-project-hub`).
+
+## Modo TDD
+
+`openspec/config.yaml` declara `strict_tdd: false` y no hay configuración de sesión: comprobaciones funcionales con `go test` localizado (`-run`) en los paquetes tocados; `scripts/pre-pr-check.sh` antes de la PR; la suite entera, en la CI. Aun así, cada hallazgo se reproduce primero con una prueba que falla (RED), como pide el encargo. No se compilan binarios sueltos (Cortex).
+
+## Entrega
+
+`single-pr`, un commit por tarea. Previsión: unas 800 líneas. `axiom.yaml` no declara `delivery.split_hint_lines`.
+
+## Exploración
+
+Base `c6b9b9d69` (v4.1.0); el código coincide con el del triaje.
+
+- **H-14 confirmado.**
+  - `internal/adoption/scan.go:18-20`: `maxFiles = 2000`, `maxFileSize = 2 << 20`.
+  - `scan.go:109-113`: al superar el tope añade un aviso que sugiere `--path` y corta con `SkipAll`; el inventario parcial se devuelve sin error.
+  - `scan.go:122-126`: un fichero de más de 2 MiB solo deja un aviso («divídelo o migra sus requisitos a mano»).
+  - `scan.go:26-29`: solo excluye `openspec`, `.openspec`, `odd`, `.git`, `node_modules`, `vendor`, `testdata` y ocultos; nada de contexto, informes, planes o ADR. `technical_context` no se consulta.
+  - `internal/cli/archive_adopt.go:115-125,186`: `--path` solo resuelve el workspaceRoot y `Scan` recibe la raíz entera; no hay `--source`.
+- **H-18 confirmado.**
+  - `internal/adoption/adoptcheck/check.go:391-417`: `checkCoverage` recorre todas las unidades de `inv.Sources`.
+  - `check_ids.go:139-190`: `checkProjectIDs` (`pattern_undeclared`, `foreign_id_conflict`) también usa el inventario entero.
+  - `check.go:346-412`: `checkOrigin` valida que la ruta y el ancla existan leyendo el fichero, pero no que la ruta sea un origen del inventario; `check_ids.go:84-91` solo marca `allCited = false` y omite `origin_id`.
+  - Con el inventario escrito por un `scan --source`, la cobertura queda acotada sin tocar la regla; falta que el inventario recuerde el alcance para las continuaciones (`check.go:82`, `scanCommand` sin `--source`).
+- **H-32 confirmado.** `internal/hub/init.go:453-460`: constante `AdoptionChange = "adopcion-openspec"` y una única orden sobre todo el repositorio. La fijan `internal/hub/init_test.go:29` e `internal/dashboard/projects_adoption_test.go:63`.
+- **¿Dónde más pasa?**
+  - `internal/hub/detector.go:157` e `internal/hub/init.go:327` llaman a `adoption.Scan` sobre la raíz y descartan cualquier error: con el tope convertido en error, el hub perdería el informe; se le pasa el inventario parcial con el aviso.
+  - No hay otros recorridos con tope de ficheros en `internal/` (`SkipAll` solo en `scan.go`; `binarchive.MaxBinaryBytes` es otra cosa).
+  - `adoptcheck.checkOrigin` lee el fichero citado sin tope de tamaño: no hay asimetría que corregir con el documento de 32 MiB.
+- **La decisión del triaje sigue siendo válida.**
+
+## Tareas
+
+- [x] T1 · H-14: `scan --source`, exclusiones por defecto configurables y tope como error.
+  - `adoption.Scan(root, ScanOptions)`: `Sources` (alcance), `Exclude`, `ContextPaths` (rutas de `technical_context`) y `NoDefaultExcludes`; error `*LimitError` con el inventario parcial al pasar de 2000 ficheros; documento nombrado hasta 32 MiB; aviso de más de 2 MiB con la orden `--source`.
+  - Inventario con `scope` aditivo y `adoption.SourceFlags` para las continuaciones.
+  - CLI: `--source` y `--exclude` (repetibles) y `--no-default-excludes`, solo en `scan`; texto con «Alcance:» y continuaciones que repiten `--source`.
+  - Hub (`detector.go`, `init.go`): `adoptionSummary` resume el inventario parcial con el aviso del tope.
+  - Documentación: ayuda de `archive adopt`, `docs/manual-de-inicio.md` y la referencia de adopción de `sdd-spec`.
+
+  **Ruta:** inline (unidad acotada y ya entendida).
+  **RED:** `go test ./internal/cli -run 'TestArchiveAdoptScan(Source|Excludes|Stops)'` falló antes del cambio: `flag provided but not defined: -source`; sin exclusiones salían `context/`, informes, planes y ADR como orígenes; el tope no daba error.
+  **Evidencia:** `go test ./internal/adoption/...`, `./internal/cli -run TestArchiveAdopt`, `./internal/hub`, `./internal/dashboard -run 'Adopt|Detect|Init'`, `./internal/assets/...` y `./internal/components/sdd -run 'Adopt|Reference|Inject'` correctos; `gofmt` y `go vet` limpios.
+  **Pruebas nuevas:** `internal/adoption/scan_source_test.go`, `internal/cli/archive_adopt_source_test.go`, `internal/hub/adoption_summary_test.go`; `TestScan_MasDe2000FicherosEsUnError` sustituye a la que exigía solo un aviso.
+- [ ] T2 · H-18: `check` limitado al alcance del inventario y `Origen:` fuera del inventario rechazado.
+- [ ] T3 · H-32: la instrucción del alta propone adoptar por áreas.
+- [ ] T4 · Cierre: spec viva integrada con `axiom archive integrate --odd adopcion-por-areas`.
+
+## Spec viva
+
+Pendiente (se completa en T4).
+
+## Verificación en F7
+
+- Adoptar el área RF-DOC del documento de 2,1 MB con `axiom archive adopt scan --source <documento> --change <cambio>` y llegar a la compuerta `spec` sin fallos ajenos en `adopt check`.
+
+## Candidatos a hallazgo
+
+- (H-32, parte de UI) Al navegar a Ajustes, el modal «Adopción de requisitos previos» vuelve a aparecer superpuesto. Es del panel (`internal/dashboard/assets/js`), fuera del alcance de S05.
+
+## Progreso
+
+- T1 hecha. Siguiente paso: T2.

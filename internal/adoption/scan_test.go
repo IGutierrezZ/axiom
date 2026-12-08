@@ -1,6 +1,7 @@
 package adoption
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,7 +36,7 @@ func sourcePaths(inv Inventory) []string {
 
 func mustScan(t *testing.T, root string) Inventory {
 	t.Helper()
-	inv, err := Scan(root)
+	inv, err := Scan(root, ScanOptions{})
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
@@ -91,19 +92,26 @@ func TestScan_FicheroMayorDe2MiBVaAWarnings(t *testing.T) {
 	}
 }
 
-func TestScan_MasDe2000FicherosVaAWarnings(t *testing.T) {
+func TestScan_MasDe2000FicherosEsUnError(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{}
 	for i := 0; i < maxFiles+5; i++ {
 		files[fmt.Sprintf("docs/doc%04d.md", i)] = "# RF-001 x\n"
 	}
 	writeTree(t, root, files)
-	inv := mustScan(t, root)
-	if len(inv.Sources) != maxFiles {
-		t.Fatalf("orígenes = %d, quería %d", len(inv.Sources), maxFiles)
+	inv, err := Scan(root, ScanOptions{})
+	var limit *LimitError
+	if !errors.As(err, &limit) || limit.Limit != maxFiles {
+		t.Fatalf("err = %v, quería un *LimitError con el tope %d", err, maxFiles)
 	}
-	if len(inv.Warnings) == 0 || !strings.Contains(inv.Warnings[len(inv.Warnings)-1], "2000") {
-		t.Fatalf("avisos = %v, quería uno con el límite de 2000 ficheros", inv.Warnings)
+	for _, want := range []string{"2000", "--source", "--exclude"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("el error debe explicar cómo acotar (%q): %v", want, err)
+		}
+	}
+	// El inventario parcial acompaña al error para el informe del hub.
+	if len(inv.Sources) != maxFiles {
+		t.Fatalf("orígenes parciales = %d, quería %d", len(inv.Sources), maxFiles)
 	}
 }
 
@@ -303,7 +311,7 @@ func TestScan_NoLeeOpenspec(t *testing.T) {
 }
 
 func TestScan_RaizInexistente(t *testing.T) {
-	if _, err := Scan(filepath.Join(t.TempDir(), "no-existe")); err == nil {
+	if _, err := Scan(filepath.Join(t.TempDir(), "no-existe"), ScanOptions{}); err == nil {
 		t.Fatal("esperaba un error para una raíz inexistente")
 	}
 }

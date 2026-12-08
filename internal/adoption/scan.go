@@ -11,13 +11,17 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 const (
 	// maxFiles es el número máximo de ficheros candidatos (por extensión) que Scan examina.
 	maxFiles = 2000
-	// maxFileSize es el tamaño máximo de un fichero candidato (2 MiB).
+	// maxFileSize es el tamaño máximo de un fichero candidato al recorrer carpetas (2 MiB).
 	maxFileSize = 2 << 20
+	// maxSourceFileSize es el tamaño máximo de un documento nombrado con --source (32 MiB).
+	maxSourceFileSize = 32 << 20
 )
 
 var (
@@ -26,6 +30,14 @@ var (
 	excludedDirs = map[string]bool{
 		"openspec": true, ".openspec": true, "odd": true, ".git": true,
 		"node_modules": true, "vendor": true, "testdata": true,
+	}
+	// defaultExcludedDirs son los directorios que Scan no recorre por defecto, a cualquier
+	// profundidad: el contexto técnico, los informes, los planes y los ADR no son orígenes de
+	// requisitos. Siguen proponiéndose como candidatos a technical_context; se recorren con
+	// ScanOptions.NoDefaultExcludes o nombrándolos en ScanOptions.Sources.
+	defaultExcludedDirs = map[string]bool{
+		"context": true, "reports": true, "informes": true, "plans": true, "planes": true,
+		"adr": true, "adrs": true, "decisions": true,
 	}
 	sourceNamePattern = regexp.MustCompile(`(?i)requisit|requirement|prd|srs|especificaci|specification|historias|user-?stor|casos?-de-uso|use-?case`)
 	// toolingTextNames son ficheros .txt de herramientas (pip, CMake…) que nunca son un
@@ -36,10 +48,60 @@ var (
 	fenceLine        = regexp.MustCompile("^ {0,3}(```+|~~~+)")
 )
 
+// ScanOptions acota el escaneo para adoptar por áreas. Su valor cero recorre el workspace
+// entero con las exclusiones por defecto.
+type ScanOptions struct {
+	// Sources son los documentos o carpetas, relativos al workspaceRoot (o absolutos dentro
+	// de él), que se inventarían en lugar del árbol entero. Un documento nombrado es siempre
+	// un origen; una carpeta se recorre con las reglas ordinarias.
+	Sources []string
+	// Exclude son rutas relativas al workspaceRoot que no se recorren, además de las de por
+	// defecto.
+	Exclude []string
+	// ContextPaths son las rutas declaradas en technical_context: no se recorren salvo con
+	// NoDefaultExcludes.
+	ContextPaths []string
+	// NoDefaultExcludes desactiva las exclusiones por defecto (defaultExcludedDirs y
+	// ContextPaths).
+	NoDefaultExcludes bool
+}
+
+// LimitError dice que el recorrido llegó al tope de ficheros candidatos sin terminar: el
+// inventario quedaría incompleto y su cobertura sería falsa.
+type LimitError struct{ Limit int }
+
+func (e *LimitError) Error() string {
+	return fmt.Sprintf("se alcanzó el límite de %d ficheros candidatos sin terminar el recorrido y el inventario quedaría incompleto; acota el escaneo con --source <documento|carpeta> (repetible; un cambio de adopción por área) o excluye carpetas con --exclude <ruta>", e.Limit)
+}
+
+// scanSource es una ruta de ScanOptions.Sources ya resuelta.
+type scanSource struct {
+	rel   string // relativa al workspaceRoot, con `/`
+	abs   string
+	read  string // ruta que se lee (el destino si es un enlace simbólico)
+	isDir bool
+}
+
+// scanner acumula el inventario de un escaneo.
+type scanner struct {
+	absRoot, realRoot string
+	opts              ScanOptions
+	exclude           map[string]bool // rutas excluidas en minúsculas, con `/`
+	inv               Inventory
+	candidates        int
+	seenSources       map[string]bool
+	seenContext       map[string]bool
+	limited           bool
+}
+
 // Scan inventaría los orígenes de requisitos previos bajo root (el workspaceRoot): solo
 // lee, es determinista y no entra en openspec/, .openspec/, odd/, .git/, node_modules/,
-// vendor/, testdata/ ni en directorios ocultos. No exige que exista openspec/.
-func Scan(root string) (Inventory, error) {
+// vendor/, testdata/ ni en directorios ocultos; por defecto tampoco en los de
+// defaultExcludedDirs ni en las rutas de technical_context. Con opts.Sources inventaría
+// solo esos documentos y carpetas y guarda el alcance en el inventario. No exige que
+// exista openspec/. Si llega al tope de ficheros devuelve el inventario parcial junto con
+// un *LimitError.
+func Scan(root string, opts ScanOptions) (Inventory, error) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return Inventory{}, fmt.Errorf("la ruta %q no es válida: %w", root, err)
@@ -55,20 +117,179 @@ func Scan(root string) (Inventory, error) {
 	if err != nil {
 		return Inventory{}, fmt.Errorf("no se puede resolver el directorio %s: %w", absRoot, err)
 	}
+	sources, err := resolveSources(absRoot, realRoot, opts.Sources)
+	if err != nil {
+		return Inventory{}, err
+	}
 
-	inv := Inventory{Schema: InventorySchema, Sources: []Source{}, ContextCandidates: []ContextCandidate{}, Warnings: []string{}}
-	candidates := 0
-	walkErr := filepath.WalkDir(absRoot, func(p string, d fs.DirEntry, err error) error {
+	s := &scanner{
+		absRoot: absRoot, realRoot: realRoot, opts: opts,
+		exclude:     excludeSet(opts),
+		inv:         Inventory{Schema: InventorySchema, Sources: []Source{}, ContextCandidates: []ContextCandidate{}, Warnings: []string{}},
+		seenSources: map[string]bool{},
+		seenContext: map[string]bool{},
+	}
+	if len(sources) == 0 {
+		if err := s.walk(absRoot); err != nil {
+			return Inventory{}, err
+		}
+	}
+	for _, src := range sources {
+		s.inv.Scope = append(s.inv.Scope, src.rel)
+		if s.limited {
+			continue
+		}
+		if !src.isDir {
+			if err := s.addNamed(src); err != nil {
+				return Inventory{}, err
+			}
+			continue
+		}
+		if err := s.walk(src.abs); err != nil {
+			return Inventory{}, err
+		}
+	}
+	sort.SliceStable(s.inv.Sources, func(i, j int) bool { return s.inv.Sources[i].Path < s.inv.Sources[j].Path })
+	sort.SliceStable(s.inv.ContextCandidates, func(i, j int) bool { return s.inv.ContextCandidates[i].Path < s.inv.ContextCandidates[j].Path })
+	s.inv.ProposedIDPattern = ProposePattern(s.inv.Sources)
+	if s.limited {
+		return s.inv, &LimitError{Limit: maxFiles}
+	}
+	return s.inv, nil
+}
+
+// resolveSources valida y normaliza ScanOptions.Sources: cada ruta existe, queda dentro del
+// workspace (también tras resolver enlaces), fuera de los directorios que Scan nunca
+// recorre y, si es un documento, con una extensión admitida. Sin repetidas y ordenadas.
+func resolveSources(absRoot, realRoot string, raw []string) ([]scanSource, error) {
+	byRel := map[string]scanSource{}
+	for _, r := range raw {
+		trimmed := strings.TrimSpace(r)
+		if trimmed == "" {
+			return nil, fmt.Errorf("--source está vacío; indica un documento o una carpeta del workspace")
+		}
+		abs := trimmed
+		if !filepath.IsAbs(abs) {
+			abs = filepath.Join(absRoot, filepath.FromSlash(trimmed))
+		}
+		rel, err := filepath.Rel(absRoot, filepath.Clean(abs))
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+			return nil, fmt.Errorf("--source %s queda fuera del workspace %s; indica una ruta dentro de él", trimmed, absRoot)
+		}
+		if rel == "." {
+			return nil, fmt.Errorf("--source %s es el workspace entero; indica un documento o una carpeta concretos (sin --source se recorre todo el workspace)", trimmed)
+		}
+		rel = filepath.ToSlash(rel)
+		for _, part := range strings.Split(rel, "/") {
+			if excludedDirs[strings.ToLower(part)] || strings.HasPrefix(part, ".") {
+				return nil, fmt.Errorf("--source %s está en %s, que el escaneo nunca recorre; indica un origen fuera de openspec/, odd/ y de los directorios ocultos o de dependencias", trimmed, part)
+			}
+		}
+		info, err := os.Stat(abs)
+		if err != nil {
+			return nil, fmt.Errorf("--source %s no existe o no se puede leer (%v); indica un documento o una carpeta del workspace", trimmed, err)
+		}
+		read, ok := ResolveInside(realRoot, abs)
+		if !ok {
+			return nil, fmt.Errorf("--source %s resuelve fuera del workspace %s por un enlace simbólico; indica una ruta dentro de él", trimmed, absRoot)
+		}
+		src := scanSource{rel: rel, abs: abs, read: read, isDir: info.IsDir()}
+		if !src.isDir {
+			name := path.Base(rel)
+			ext := strings.ToLower(path.Ext(name))
+			supported := ext == ".md" || ext == ".markdown" || ext == ".txt" || ext == ".docx" || ext == ".xlsx" || ext == ".pdf"
+			if !supported || (ext == ".txt" && toolingTextNames.MatchString(name)) || !info.Mode().IsRegular() {
+				return nil, fmt.Errorf("--source %s no es un documento admitido; indica un fichero .md, .markdown, .txt, .docx, .xlsx o .pdf, o una carpeta", trimmed)
+			}
+		}
+		byRel[rel] = src
+	}
+	sources := make([]scanSource, 0, len(byRel))
+	for _, src := range byRel {
+		sources = append(sources, src)
+	}
+	sort.Slice(sources, func(i, j int) bool { return sources[i].rel < sources[j].rel })
+	return sources, nil
+}
+
+// excludeSet normaliza las rutas excluidas (las de --exclude y, salvo NoDefaultExcludes,
+// las de technical_context) a minúsculas, con `/` y sin `/` final.
+func excludeSet(opts ScanOptions) map[string]bool {
+	set := map[string]bool{}
+	add := func(p string) {
+		clean := strings.Trim(filepath.ToSlash(filepath.Clean(filepath.FromSlash(strings.TrimSpace(p)))), "/")
+		if clean != "" && clean != "." {
+			set[strings.ToLower(clean)] = true
+		}
+	}
+	for _, p := range opts.Exclude {
+		add(p)
+	}
+	if !opts.NoDefaultExcludes {
+		for _, p := range opts.ContextPaths {
+			add(p)
+		}
+	}
+	return set
+}
+
+func (s *scanner) addContext(c ContextCandidate) {
+	if !s.seenContext[c.Path] {
+		s.seenContext[c.Path] = true
+		s.inv.ContextCandidates = append(s.inv.ContextCandidates, c)
+	}
+}
+
+func (s *scanner) addSource(src Source) {
+	if !s.seenSources[src.Path] {
+		s.seenSources[src.Path] = true
+		s.inv.Sources = append(s.inv.Sources, src)
+	}
+}
+
+// addNamed inventaría un documento nombrado con --source: siempre es un origen, aunque su
+// nombre no case con el patrón de requisitos, y admite hasta maxSourceFileSize.
+func (s *scanner) addNamed(src scanSource) error {
+	stat, err := os.Stat(src.read)
+	if err != nil {
+		return fmt.Errorf("--source %s no se puede leer (%v)", src.rel, err)
+	}
+	if stat.Size() > maxSourceFileSize {
+		return fmt.Errorf("--source %s supera 32 MiB; divídelo en documentos menores y adopta cada uno en su cambio", src.rel)
+	}
+	data, err := os.ReadFile(src.read)
+	if err != nil {
+		return fmt.Errorf("--source %s no se puede leer (%v)", src.rel, err)
+	}
+	name := path.Base(src.rel)
+	sum := sha256.Sum256(data)
+	source := Source{Path: src.rel, SHA256: hex.EncodeToString(sum[:])}
+	switch strings.ToLower(path.Ext(name)) {
+	case ".docx", ".xlsx", ".pdf":
+		source.Kind = KindFile
+		source.Units = []Unit{{Anchor: "", Title: name, Line: 1}}
+	default:
+		source.Kind = KindMarkdown
+		source.Units = Units(string(data), name)
+	}
+	s.addSource(source)
+	return nil
+}
+
+// walk recorre una carpeta (el workspaceRoot o una de --source) con las reglas ordinarias.
+// La carpeta de partida nunca se excluye.
+func (s *scanner) walk(start string) error {
+	walkErr := filepath.WalkDir(start, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if d != nil && d.IsDir() {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if p == absRoot {
+		if p == start {
 			return nil
 		}
-		rel, relErr := filepath.Rel(absRoot, p)
+		rel, relErr := filepath.Rel(s.absRoot, p)
 		if relErr != nil {
 			return nil
 		}
@@ -80,21 +301,27 @@ func Scan(root string) (Inventory, error) {
 				return filepath.SkipDir
 			}
 			if c, ok := contextCandidate(rel, true); ok {
-				inv.ContextCandidates = append(inv.ContextCandidates, c)
+				s.addContext(c)
 			}
+			if s.exclude[strings.ToLower(rel)] || (!s.opts.NoDefaultExcludes && defaultExcludedDirs[strings.ToLower(name)]) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if s.exclude[strings.ToLower(rel)] {
 			return nil
 		}
 
 		readPath := p
 		if d.Type()&fs.ModeSymlink != 0 {
-			target, ok := ResolveInside(realRoot, p)
+			target, ok := ResolveInside(s.realRoot, p)
 			if !ok {
 				return nil
 			}
 			readPath = target
 		}
 		if c, ok := contextCandidate(rel, false); ok {
-			inv.ContextCandidates = append(inv.ContextCandidates, c)
+			s.addContext(c)
 		}
 
 		ext := strings.ToLower(path.Ext(name))
@@ -106,9 +333,9 @@ func Scan(root string) (Inventory, error) {
 		if ext == ".txt" && toolingTextNames.MatchString(name) {
 			return nil
 		}
-		candidates++
-		if candidates > maxFiles {
-			inv.Warnings = append(inv.Warnings, fmt.Sprintf("se alcanzó el límite de %d ficheros candidatos: el resto del árbol no se ha inventariado; acota el escaneo con --path a la carpeta de documentación", maxFiles))
+		s.candidates++
+		if s.candidates > maxFiles {
+			s.limited = true
 			return filepath.SkipAll
 		}
 		nameMatch := sourceNamePattern.MatchString(name)
@@ -121,13 +348,13 @@ func Scan(root string) (Inventory, error) {
 		}
 		if stat.Size() > maxFileSize {
 			if nameMatch || textual {
-				inv.Warnings = append(inv.Warnings, fmt.Sprintf("%s supera 2 MiB y no se inventaría; divídelo o migra sus requisitos a mano", rel))
+				s.inv.Warnings = append(s.inv.Warnings, fmt.Sprintf("%s supera 2 MiB y no se inventaría al recorrer carpetas; inventaríalo solo con --source %s (hasta 32 MiB, un cambio de adopción por documento) o divídelo", rel, pathquote.ShellWord(rel)))
 			}
 			return nil
 		}
 		data, readErr := os.ReadFile(readPath)
 		if readErr != nil {
-			inv.Warnings = append(inv.Warnings, fmt.Sprintf("%s no se pudo leer (%v) y no se inventaría", rel, readErr))
+			s.inv.Warnings = append(s.inv.Warnings, fmt.Sprintf("%s no se pudo leer (%v) y no se inventaría", rel, readErr))
 			return nil
 		}
 		sum := sha256.Sum256(data)
@@ -135,7 +362,7 @@ func Scan(root string) (Inventory, error) {
 		if binary {
 			source.Kind = KindFile
 			source.Units = []Unit{{Anchor: "", Title: name, Line: 1}}
-			inv.Sources = append(inv.Sources, source)
+			s.addSource(source)
 			return nil
 		}
 		text := string(data)
@@ -144,16 +371,13 @@ func Scan(root string) (Inventory, error) {
 		}
 		source.Kind = KindMarkdown
 		source.Units = Units(text, name)
-		inv.Sources = append(inv.Sources, source)
+		s.addSource(source)
 		return nil
 	})
 	if walkErr != nil {
-		return Inventory{}, fmt.Errorf("no se pudo recorrer %s: %w", absRoot, walkErr)
+		return fmt.Errorf("no se pudo recorrer %s: %w", start, walkErr)
 	}
-	sort.SliceStable(inv.Sources, func(i, j int) bool { return inv.Sources[i].Path < inv.Sources[j].Path })
-	sort.SliceStable(inv.ContextCandidates, func(i, j int) bool { return inv.ContextCandidates[i].Path < inv.ContextCandidates[j].Path })
-	inv.ProposedIDPattern = ProposePattern(inv.Sources)
-	return inv, nil
+	return nil
 }
 
 // ResolveInside resuelve un enlace simbólico y solo lo acepta si su destino está dentro

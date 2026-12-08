@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 const (
@@ -32,7 +35,11 @@ const (
 
 // Inventory es el inventario determinista de orígenes y unidades de un árbol.
 type Inventory struct {
-	Schema            string             `yaml:"schema" json:"schema"`
+	Schema string `yaml:"schema" json:"schema"`
+	// Scope son los documentos y carpetas de `--source` (relativos al workspaceRoot, con
+	// `/`) a los que se limitó el escaneo; vacío si recorrió el workspace entero. Es aditivo
+	// al formato v1: acota la cobertura de `adopt check` a esos orígenes.
+	Scope             []string           `yaml:"scope,omitempty" json:"scope,omitempty"`
 	Sources           []Source           `yaml:"sources" json:"sources"`
 	ContextCandidates []ContextCandidate `yaml:"context_candidates" json:"context_candidates"`
 	Warnings          []string           `yaml:"warnings" json:"warnings"`
@@ -127,4 +134,16 @@ func ReadInventory(changeRoot string) (Inventory, error) {
 		return Inventory{}, fmt.Errorf("el inventario %s declara el esquema %q y se esperaba %q", path, inv.Schema, InventorySchema)
 	}
 	return inv, nil
+}
+
+// SourceFlags devuelve las banderas `--source` que reproducen un alcance (cada una
+// precedida de un espacio y citada para el shell), o "" si el alcance es el workspace
+// entero. Sirve para las continuaciones que regeneran el inventario.
+func SourceFlags(scope []string) string {
+	var b strings.Builder
+	for _, s := range scope {
+		b.WriteString(" --source ")
+		b.WriteString(pathquote.ShellWord(s))
+	}
+	return b.String()
 }

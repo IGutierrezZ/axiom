@@ -324,8 +324,8 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	// nada ni crea el cambio de adopción. Un fallo del escaneo deja el informe ausente.
 	var adoptionReport *adoption.Summary
 	adoptionInstruction := ""
-	if inv, scanErr := adoption.Scan(workspaceRoot); scanErr == nil {
-		if summary := adoption.Summarize(inv); !summary.Empty() {
+	if summary, ok := adoptionSummary(workspaceRoot); ok {
+		if !summary.Empty() {
 			adoptionReport = &summary
 			if summary.SourceCount > 0 {
 				adoptionInstruction = adoptionInstructionFor(absPath)
