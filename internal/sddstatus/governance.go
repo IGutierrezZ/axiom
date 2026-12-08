@@ -450,7 +450,7 @@ func loadGovernance(changeRoot string) (*Governance, error) {
 // governanceInputs reads the ledger, the artifact digests and the pending
 // tasks of a sealed, gated change: the inputs kickoff.EvaluateGates judges.
 // It is the single source both for this status and for `gate record`'s
-// opening check (GateOpeningFor, prov:GAT:1), so the two never disagree.
+// opening check (GateOpeningFor, RF-GAT-35), so the two never disagree.
 func governanceInputs(changeRoot string, sealed kickoff.Kickoff) (kickoff.Inputs, error) {
 	ledger, err := kickoff.LoadGates(changeRoot)
 	if err != nil {

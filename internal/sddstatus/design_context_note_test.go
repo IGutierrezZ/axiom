@@ -10,7 +10,7 @@ import (
 
 const designContextNoteMarker = "La compuerta design juzga también el delta de contexto"
 
-// prov:GAT:2 (H-55): con contexto mantenido, la parada design sin context-impact.md avisa en
+// RF-GAT-36 (H-55): con contexto mantenido, la parada design sin context-impact.md avisa en
 // notes con la ruta del delta, sin cambiar la ruta; con el delta, o ya aprobada design, no avisa.
 func TestDesignGateWarnsAboutTheMissingContextDelta(t *testing.T) {
 	setup := func(t *testing.T) (workspacetest.Workspace, string) {

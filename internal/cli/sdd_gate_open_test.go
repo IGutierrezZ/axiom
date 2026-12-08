@@ -12,7 +12,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
 
-// prov:GAT:1 (H-44): aprobar role-apply con tareas pendientes se rechaza sin escribir, con el mismo
+// RF-GAT-35 (H-44): aprobar role-apply con tareas pendientes se rechaza sin escribir, con el mismo
 // criterio que `axiom sdd status`; un rechazo sigue admitido y, terminadas las tareas, se aprueba.
 func TestRecordGateRefusesRoleApplyWithPendingTasks(t *testing.T) {
 	root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
@@ -50,7 +50,7 @@ func TestRecordGateRefusesRoleApplyWithPendingTasks(t *testing.T) {
 	}
 }
 
-// prov:GAT:1: la CLI devuelve la misma negativa que el núcleo.
+// RF-GAT-35: la CLI devuelve la misma negativa que el núcleo.
 func TestRunSDDGateRecordRefusesAClosedGate(t *testing.T) {
 	root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
 	sealForGateTest(t, root, "inc-99-example")
@@ -65,7 +65,7 @@ func TestRunSDDGateRecordRefusesAClosedGate(t *testing.T) {
 }
 
 // openGatesForTest escribe el artefacto mínimo que abre cada compuerta dada, con el criterio de
-// `axiom sdd status` (prov:GAT:1): spec.md, design.md, los ficheros de tareas del roster con todo
+// `axiom sdd status` (RF-GAT-35): spec.md, design.md, los ficheros de tareas del roster con todo
 // marcado y verify-report.md. Lo usan las pruebas que aprueban una compuerta sin producir antes
 // su artefacto; un role-apply y tasks requieren el kickoff ya sellado.
 func openGatesForTest(t *testing.T, changeRoot string, gates ...kickoff.GateKey) {
@@ -128,7 +128,7 @@ func sealRoleDoneForGateTest(t *testing.T, iso bool) (root, changeRoot string) {
 	return root, changeRoot
 }
 
-// prov:GAT:1 (H-54): sin verify-report.md, integration se aprueba en un cambio no ISO con su rol
+// RF-GAT-35 (H-54): sin verify-report.md, integration se aprueba en un cambio no ISO con su rol
 // aprobado y se niega, nombrando el verify, en un cambio ISO.
 func TestRecordGateIntegrationWithoutVerify(t *testing.T) {
 	integration := func(root string) sddgate.GateRecordInput {
@@ -159,7 +159,7 @@ func TestRecordGateIntegrationWithoutVerify(t *testing.T) {
 	})
 }
 
-// prov:GAT:2 (H-55): aprobar design con contexto mantenido y sin context-impact.md registra la
+// RF-GAT-36 (H-55): aprobar design con contexto mantenido y sin context-impact.md registra la
 // aprobación y avisa del delta ausente; con el delta no avisa.
 func TestRecordGateDesignWarnsAboutTheMissingContextDelta(t *testing.T) {
 	setup := func(t *testing.T) (string, string) {

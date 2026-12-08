@@ -1237,3 +1237,44 @@ El dashboard local DEBE poder registrar la decisión de una puerta como canal hu
 - **DADO** la salida de `axiom sdd gate record` antes y después del cambio
 - **CUANDO** se compara con los mismos datos
 - **ENTONCES** es idéntica
+### Requirement: `gate record` Solo Aprueba una Compuerta Abierta (RF-GAT-35)
+
+En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved` DEBE aplicar a la compuerta el mismo criterio de apertura que `axiom sdd status`, con las mismas entradas: `spec`, `design` y `tasks` se abren cuando existe su artefacto; `role-apply:<rol>` se abre cuando el fichero de tareas del rol existe y no tiene tareas pendientes; `integration` se abre cuando existe `verify-report.md` o, en un cambio no ISO, cuando todos los roles `blocking` tienen su `role-apply` aprobado. En un cambio ISO, `integration` DEBE seguir exigiendo `verify-report.md`. Si la compuerta no está abierta, `gate record` DEBE rechazar la aprobación con el código `gate_not_open`, sin escribir `gates.yaml`, y el mensaje DEBE decir por qué no está abierta (tareas pendientes del rol con su fichero, artefacto ausente, roles sin aprobar o verify ausente en ISO) y cómo consultarlo con `axiom sdd status`. Un rechazo (`--decision rejected`) y los cambios sin sellar o sellados `continuous` NO cambian.
+
+#### Scenario: Aprobar un rol con tareas pendientes se rechaza
+
+- **DADO** un cambio `checkpointed` con el rol `fullstack` y una tarea sin marcar en `tasks.md`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate role-apply:fullstack --decision approved`
+- **ENTONCES** sale con el código `gate_not_open`, nombra las tareas pendientes y `tasks.md`
+- **Y** `gates.yaml` no cambia
+
+#### Scenario: `integration` se abre sin verify fuera de ISO
+
+- **DADO** un cambio `checkpointed` no ISO con el `role-apply` de su único rol `blocking` aprobado y sin `verify-report.md`
+- **CUANDO** se consulta `axiom sdd status`
+- **ENTONCES** la compuerta `integration` figura como `pending` y la ruta es `await-gate`, no `resolve-blockers`
+- **Y** `axiom sdd gate record --gate integration --decision approved` con evidencia la registra y `status` la proyecta `approved`
+
+#### Scenario: `integration` exige el verify en un cambio ISO
+
+- **DADO** un cambio ISO `checkpointed` con todos sus `role-apply` aprobados y sin `verify-report.md`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate integration --decision approved`
+- **ENTONCES** sale con el código `gate_not_open` y el mensaje nombra `verify-report.md`
+
+### Requirement: La Compuerta `design` Avisa de la Falta del Delta de Contexto (RF-GAT-36)
+
+Con `technical_context.maintained` declarado y un almacén de ficheros, mientras la compuerta abierta de un cambio `checkpointed` sea `design` y falte `context-impact.md`, `axiom sdd status` DEBE añadir a `notes` un aviso que nombre la compuerta `design` y la ruta del delta, y `axiom sdd gate record --gate design --decision approved` DEBE registrar la aprobación con un aviso equivalente. El aviso es informativo: NO DEBE cambiar `nextRecommended`, las dependencias ni el resultado de `gate record`.
+
+#### Scenario: La parada `design` sin delta lleva el aviso
+
+- **DADO** un cambio `checkpointed` con contexto mantenido, `design.md` escrito, la compuerta `design` pendiente y sin `context-impact.md`
+- **CUANDO** se consulta `axiom sdd status`
+- **ENTONCES** `notes` incluye el aviso de la compuerta `design` con la ruta de `context-impact.md`
+- **Y** la ruta sigue siendo `await-gate`
+
+#### Scenario: Aprobar `design` sin delta avisa
+
+- **DADO** el mismo cambio
+- **CUANDO** se aprueba `design` con `axiom sdd gate record`
+- **ENTONCES** la aprobación queda registrada y la salida lleva el aviso del delta ausente
+

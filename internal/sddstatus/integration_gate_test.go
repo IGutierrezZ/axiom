@@ -16,7 +16,7 @@ func approveGatesForStatusTest(t *testing.T, changeRoot string, gates ...kickoff
 	}
 }
 
-// prov:GAT:1 (H-54, H-46): sin verify-report.md, un cambio no ISO con su rol aprobado ofrece la
+// RF-GAT-35 (H-54, H-46): sin verify-report.md, un cambio no ISO con su rol aprobado ofrece la
 // compuerta integration (await-gate, no resolve-blockers) y, aprobada, deja archive listo.
 func TestResolveOpensIntegrationWithoutVerifyOnceTheRoleIsApproved(t *testing.T) {
 	t.Parallel()

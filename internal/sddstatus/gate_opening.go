@@ -10,7 +10,7 @@ import (
 )
 
 // GateOpening dice si una compuerta está abierta con las mismas entradas con que
-// `axiom sdd status` la proyecta (prov:GAT:1). Gated es falso sin kickoff sellado
+// `axiom sdd status` la proyecta (RF-GAT-35). Gated es falso sin kickoff sellado
 // o con un kickoff `continuous`: ahí no hay compuertas que abrir. Reason explica,
 // en castellano, por qué una compuerta gobernada sigue cerrada.
 type GateOpening struct {

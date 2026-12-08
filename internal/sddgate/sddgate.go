@@ -46,7 +46,7 @@ const (
 	GateCodeAlreadyResolved = "gate_already_resolved"
 	GateCodeDigestChanged   = "gate_digest_changed"
 	GateCodeEvidenceRefused = "gate_evidence_refused"
-	// GateCodeNotOpen niega aprobar una compuerta que `axiom sdd status` todavía no abre (prov:GAT:1).
+	// GateCodeNotOpen niega aprobar una compuerta que `axiom sdd status` todavía no abre (RF-GAT-35).
 	GateCodeNotOpen = "gate_not_open"
 )
 

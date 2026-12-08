@@ -30,7 +30,7 @@ func hasGate(states []GateState, key GateKey) bool {
 	return false
 }
 
-// prov:GAT:1 (H-54): fuera de ISO, integration se abre sin verify-report.md en cuanto todos los
+// RF-GAT-35 (H-54): fuera de ISO, integration se abre sin verify-report.md en cuanto todos los
 // roles blocking tienen su role-apply aprobado; en ISO sigue exigiendo el verify.
 func TestEvaluateGatesIntegrationOpensWithoutVerifyOnceBlockingRolesClose(t *testing.T) {
 	cases := []struct {

@@ -34,7 +34,7 @@ func contextDeltaMissing(changeRoot string) (string, bool) {
 	return delta, errors.Is(err, os.ErrNotExist)
 }
 
-// designGateContextNote es el aviso de prov:GAT:2: mientras la parada abierta
+// designGateContextNote es el aviso de RF-GAT-36: mientras la parada abierta
 // es `design` y falta el delta de contexto que el contexto mantenido exige,
 // notes lo nombra junto a la compuerta que lo juzga (RF-GAT-03), en lugar de
 // dejarlo solo como causa de archivo. Es informativo: no toca la ruta.

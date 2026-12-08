@@ -23,7 +23,7 @@ type Inputs struct {
 	RolePending map[string]int
 	VerifyFound bool
 	// VerifyRequired keeps the "integration" gate closed until VerifyFound: an
-	// ISO change still needs its verify report (prov:GAT:1).
+	// ISO change still needs its verify report (RF-GAT-35).
 	VerifyRequired bool
 	Ledger         GateLedger
 }
@@ -269,7 +269,7 @@ func resolveGateStatus(digest string, records []GateRecord) (status, reason stri
 }
 
 // integrationGateOpen opens "integration" with a verify report or, outside ISO,
-// once every blocking role has its role-apply gate approved (prov:GAT:1): the
+// once every blocking role has its role-apply gate approved (RF-GAT-35): the
 // verify is optional and never gates archive by itself (RF-ARC-10), so the gate
 // that does gate archive cannot depend on it. states must already hold the
 // role-apply gates.

@@ -30,7 +30,7 @@ func requireRosterGate(parsed kickoff.GateRecordArgs, sealed *kickoff.Kickoff, r
 }
 
 // requireGateOpen niega aprobar una compuerta que `axiom sdd status` todavía no proyecta
-// (prov:GAT:1): una aprobación es terminal (D-08), y registrada antes de tiempo quedaría latente y
+// (RF-GAT-35): una aprobación es terminal (D-08), y registrada antes de tiempo quedaría latente y
 // contaría sola, sobre otro artefacto, en cuanto la compuerta se abriera. El criterio es el del
 // estado (sddstatus.GateOpeningFor). Un rechazo no queda latente como aprobación y se admite; un
 // cambio sin sellar o `continuous` no tiene compuertas que abrir. Es la última lectura antes de escribir:
@@ -47,7 +47,7 @@ func requireGateOpen(parsed kickoff.GateRecordArgs, changeRoot, workspaceRoot st
 		parsed.Gate, parsed.Change, opening.Reason, pathquote.ShellWord(parsed.Change), pathquote.Quote(workspaceRoot)))
 }
 
-// gateNoticeContextDelta es la fuente del aviso de prov:GAT:2 y gateContextWarnings su sumidero.
+// gateNoticeContextDelta es la fuente del aviso de RF-GAT-36 y gateContextWarnings su sumidero.
 const gateNoticeContextDelta = "context_delta"
 
 var gateContextWarnings io.Writer = os.Stderr
@@ -61,7 +61,7 @@ func gateActor(actor, workspaceRoot string) (string, string) {
 	return defaultActor(workspaceRoot, gateActorTarget)
 }
 
-// designContextNotice es el aviso de prov:GAT:2 al aprobar design sin el delta de contexto que el
+// designContextNotice es el aviso de RF-GAT-36 al aprobar design sin el delta de contexto que el
 // contexto técnico mantenido exige (RF-GAT-03, RF-CTX-11). Es informativo: nunca impide registrar.
 func designContextNotice(parsed kickoff.GateRecordArgs, loc workspace.Location, changeRoot string) string {
 	if parsed.Gate != kickoff.GateDesign || parsed.Decision != kickoff.DecisionApproved {

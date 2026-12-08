@@ -40,7 +40,7 @@ Que `axiom sdd gate record` aplique el mismo criterio de apertura que `axiom sdd
 ```openspec
 ## ADDED Requirements
 
-### Requirement: `gate record` Solo Aprueba una Compuerta Abierta (prov:GAT:1)
+### Requirement: `gate record` Solo Aprueba una Compuerta Abierta (RF-GAT-35)
 
 En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved` DEBE aplicar a la compuerta el mismo criterio de apertura que `axiom sdd status`, con las mismas entradas: `spec`, `design` y `tasks` se abren cuando existe su artefacto; `role-apply:<rol>` se abre cuando el fichero de tareas del rol existe y no tiene tareas pendientes; `integration` se abre cuando existe `verify-report.md` o, en un cambio no ISO, cuando todos los roles `blocking` tienen su `role-apply` aprobado. En un cambio ISO, `integration` DEBE seguir exigiendo `verify-report.md`. Si la compuerta no está abierta, `gate record` DEBE rechazar la aprobación con el código `gate_not_open`, sin escribir `gates.yaml`, y el mensaje DEBE decir por qué no está abierta (tareas pendientes del rol con su fichero, artefacto ausente, roles sin aprobar o verify ausente en ISO) y cómo consultarlo con `axiom sdd status`. Un rechazo (`--decision rejected`) y los cambios sin sellar o sellados `continuous` NO cambian.
 
@@ -64,7 +64,7 @@ En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved`
 - **CUANDO** se ejecuta `axiom sdd gate record --gate integration --decision approved`
 - **ENTONCES** sale con el código `gate_not_open` y el mensaje nombra `verify-report.md`
 
-### Requirement: La Compuerta `design` Avisa de la Falta del Delta de Contexto (prov:GAT:2)
+### Requirement: La Compuerta `design` Avisa de la Falta del Delta de Contexto (RF-GAT-36)
 
 Con `technical_context.maintained` declarado y un almacén de ficheros, mientras la compuerta abierta de un cambio `checkpointed` sea `design` y falte `context-impact.md`, `axiom sdd status` DEBE añadir a `notes` un aviso que nombre la compuerta `design` y la ruta del delta, y `axiom sdd gate record --gate design --decision approved` DEBE registrar la aprobación con un aviso equivalente. El aviso es informativo: NO DEBE cambiar `nextRecommended`, las dependencias ni el resultado de `gate record`.
 
@@ -93,7 +93,7 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 - [x] **T1 (H-44).** `sddstatus.GateOpeningFor` (`internal/sddstatus/gate_opening.go`) evalúa la apertura con las entradas que `loadGovernance` comparte vía `governanceInputs`; `RecordGate` llama a `requireGateOpen` (`internal/cli/sdd_gate_open.go`) como última lectura antes de escribir y niega con `gate_not_open` la aprobación de una compuerta cerrada (las negativas de cesión, modo de revisión y evidencia conservan su precedencia). Pruebas nuevas: `TestRecordGateRefusesRoleApplyWithPendingTasks` y `TestRunSDDGateRecordRefusesAClosedGate` (`internal/cli/sdd_gate_open_test.go`), con el helper `openGatesForTest` aplicado a las 21 pruebas existentes que aprobaban compuertas sin su artefacto. Documentación en `docs/manual-de-inicio.md`. `RecordGate` baja de 177 a 173 líneas (`.size-baseline.txt`).
 - [x] **T2 (H-54, H-46).** `kickoff.Inputs.VerifyRequired` (lo rellena `governanceInputs` con `sealed.IsISO()`) e `integrationGateOpen` (`internal/kickoff/machine.go`): `integration` se abre con `verify-report.md` o, fuera de ISO, con `LastBlockingRoleClosed`. `gate_opening.go` explica la negativa (ISO sin verify, o roles `blocking` sin aprobar). Pruebas nuevas: `TestEvaluateGatesIntegrationOpensWithoutVerifyOnceBlockingRolesClose` (`internal/kickoff/machine_integration_test.go`), `TestResolveOpensIntegrationWithoutVerifyOnceTheRoleIsApproved` (`internal/sddstatus/integration_gate_test.go`) y `TestRecordGateIntegrationWithoutVerify` (`internal/cli/sdd_gate_open_test.go`). Commit de T1: `6f73ec8b4`.
 - [x] **T3 (H-55).** `sddstatus.MissingContextDelta` y `designGateContextNote` (`internal/sddstatus/design_context_note.go`): mientras la parada abierta es `design` y falta `context-impact.md` con contexto mantenido, `notes` lo nombra; `gate record --gate design --decision approved` registra con el aviso `context_delta` (`designContextNotice`, `internal/cli/sdd_gate_open.go`). `RecordGate` baja a 171 líneas (`gateActor`). Pruebas nuevas: `TestDesignGateWarnsAboutTheMissingContextDelta` (`internal/sddstatus/design_context_note_test.go`) y `TestRecordGateDesignWarnsAboutTheMissingContextDelta` (`internal/cli/sdd_gate_open_test.go`). Commit de T2: `adfe74170`.
-- [ ] **T4.** Cierre: `axiom archive integrate --odd compuertas-apertura`, `pre-pr-check`, PR, checks obligatorios, merge commit y `done`.
+- [x] **T4.** Cierre: rama rebasada sobre `origin/main` (S01, S03, S04 y S05 fusionadas, sin conflictos) con el `fixup!` de T1 absorbido; `axiom archive integrate --odd compuertas-apertura` asigna RF-GAT-35 y RF-GAT-36 en `openspec/specs/sdd-block-review-gates/spec.md`, y el código y las pruebas citan los definitivos. La PR, los checks obligatorios, el merge commit y `done` quedan fuera de este commit.
 
 ## Criterios de aceptación
 
@@ -120,7 +120,24 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 - 2026-12-08: T1. RED: las dos pruebas nuevas fallaban con `error = <nil>` (la aprobación de `role-apply:fullstack` con 2 tareas pendientes se registraba). GREEN tras el arreglo. Al aplicarlo, 23 pruebas existentes aprobaban compuertas sin artefacto (spec, design, tasks, role-apply sin fichero de tareas, integration sin verify): se les abre la compuerta con `openGatesForTest`; la negativa se movió al final de las lecturas para que `gate_artifact_missing` (cesión) y `gate_evidence_refused` sigan saliendo antes. `go test ./internal/cli -run 'Gate|HandOff|CommitReview|RoleApply|Integrations|Lifecycle|LastRole|Tracker|Time|Summary|Gateway|Publish'` → `ok`; `go test ./internal/dashboard ./internal/sddstatus ./internal/kickoff` → `ok`; `go test ./internal/sizeratchet` → `ok` tras bajar la línea base; `go vet` y `gofmt -l` limpios.
 - 2026-12-08: T2. RED: `integration` no aparecía con el rol aprobado y sin verify (kickoff), `status` recomendaba `resolve-blockers` sin pregunta de compuerta (H-46) y `gate record integration` con atestación se negaba en un cambio no ISO. GREEN tras el arreglo; el caso ISO se niega con «el cambio ISO exige su informe de verificación». `go test ./internal/kickoff ./internal/sddstatus` → `ok`; `go test ./internal/cli -run 'Gate|HandOff|CommitReview|RoleApply|Integrations|Lifecycle|LastRole|Tracker|Time|Summary|Gateway|Publish|Status|Continue|Archive'` → `ok`; `go test ./internal/dashboard -run 'Gate|Increment|Stop'` → `ok`.
 - 2026-12-08: T3. RED: en `status` solo aparecía la causa genérica de archivo («Falta el delta de contexto»), sin aviso de la parada `design`; en `cli`, con la llamada al aviso desactivada, la prueba fallaba con «avisos del delta = []». GREEN tras el arreglo. La ejecución por nombre de las 189 pruebas de `cli` que aprueban compuertas sacó tres fixtures más de T1 (`TestADOCanaryNewVerbsAndEventsNeverLeakThePAT`, `TestActorIdentityMultirepoUsesSpecsRoot`, `TestGovernanceVerbsOperateOnTheSamePlanningHomeFromEveryStart`), corregidas en un `fixup!` de T1 y en verde. `go test ./internal/sddstatus ./internal/sizeratchet` → `ok`; `go test ./cmd/axiom -run Team` → `ok`; `go test ./internal/branch/engine` con las pruebas de `intermediate_test.go` → `ok` (el paquete entero agotó 600 s al correr a la vez que `cli`; no depende del código tocado salvo `kickoff`).
+- 2026-12-08: T4. Tras el rebase sobre `origin/main` y la integración: `go test ./internal/sddstatus ./internal/kickoff ./internal/sizeratchet ./internal/components/sdd ./internal/consentenvelope` → `ok`; las 257 pruebas de `internal/cli` de los 26 ficheros que aprueban compuertas, por nombre → `ok` (339 s); `go vet` de los paquetes tocados → limpio.
 
 ## Siguiente paso
 
-T4: `axiom archive integrate --odd compuertas-apertura`, `pr`, checks obligatorios, merge y `done`.
+`scripts/axiom-worktree.ps1 pr compuertas-apertura -Lane odd`, checks obligatorios, merge commit y `done`; después, la verificación en F7.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:GAT:1
+    definitive: RF-GAT-35
+    capability: sdd-block-review-gates
+    requirement: '`gate record` Solo Aprueba una Compuerta Abierta (RF-GAT-35)'
+  - provisional: prov:GAT:2
+    definitive: RF-GAT-36
+    capability: sdd-block-review-gates
+    requirement: La Compuerta `design` Avisa de la Falta del Delta de Contexto (RF-GAT-36)
+```
