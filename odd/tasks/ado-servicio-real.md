@@ -69,7 +69,7 @@ Y que `adotest` rechace o transforme lo mismo que el servicio, para que las prue
 Ruta: directa en línea para las tres (unidades de menos de ~150 líneas cada una, sin escritor delegado).
 
 - [x] **T1 · H-48** `connectionData` con `7.1-preview`; `adotest` rechaza la versión sin preview. RED: `TestResolveIdentityFromConnectionData…` contra el simulador endurecido.
-- [ ] **T2 · H-56** `replace` de `System.Tags`; `adotest` fusiona en `add`. RED: `TestUpdateSummaryWritesOnceKeepsForeignTagsAndReportsTheDiff` con el simulador que fusiona.
+- [x] **T2 · H-56** `replace` de `System.Tags`; `adotest` fusiona en `add`. RED: `TestUpdateSummaryWritesOnceKeepsForeignTagsAndReportsTheDiff` con el simulador que fusiona.
 - [ ] **T3 · H-53** bloque «Resumen de Axiom»; `adotest` sanea la descripción (quita comentarios y atributos). RED: dos `summary push` sobre una descripción del PO.
 - [ ] **T4 · Cierre** `axiom archive integrate --odd ado-servicio-real` y registro de commits.
 
@@ -81,7 +81,7 @@ Ruta: directa en línea para las tres (unidades de menos de ~150 líneas cada un
 
 ## Spec viva
 
-RF-ADO-03 admite la versión preview de `connectionData` (H-48).
+RF-ADO-03 admite la versión preview de `connectionData` (H-48); RF-ADO-24 fija las etiquetas con `replace` (H-56).
 
 ### Capacidad: azure-devops-adapter
 
@@ -118,6 +118,52 @@ El cliente REST DEBE tener un único punto de salida HTTP que concentre autentic
 - **DADO** una organización cuyo nombre contiene `/` o `?`
 - **CUANDO** se construye la URL base
 - **ENTONCES** el nombre se escapa y la petición no sale de `dev.azure.com/{organization}`
+
+### Requirement: Etiquetas de IDs Funcionales como Conjunto Idempotente (RF-ADO-24)
+
+El adaptador DEBE sincronizar los IDs funcionales de la spec en `System.Tags` con una etiqueta por ID: el prefijo configurado (`req_tag_prefix`, por defecto `req:`) seguido del ID. Sincronizar DEBE: añadir las etiquetas con ese prefijo que falten, retirar las que tengan ese prefijo y ya no correspondan, y conservar sin tocar las demás, incluidas `axiom:<cambio>` y las marcas `axiom-task:*`. Todo DEBE ir en una sola modificación con `test /rev`, y la misma modificación PUEDE llevar la descripción. Como `add` sobre `System.Tags` añade a las etiquetas existentes y no retira ninguna, si el WI ya tiene etiquetas el conjunto final DEBE enviarse con la operación `replace`; si no tiene ninguna, PUEDE enviarse con `add`. El doble de pruebas DEBE fusionar las etiquetas en `add` y fijarlas en `replace`, como el servicio real. Una etiqueta DEBE tener como máximo 400 caracteres y no contener `,` ni `;`. Si el número de IDs supera el tope configurado (`req_tag_max`) o si el total de etiquetas del WI resultante superara 100, el adaptador NO DEBE enviar ninguna etiqueta de ID (ni siquiera parcialmente) y DEBE devolver el aviso tipado `req_tags_over_limit`, que no impide actualizar la descripción. Si el conjunto resultante es idéntico al actual, NO DEBE enviar escritura. La comparación de etiquetas es sensible a mayúsculas.
+
+#### Scenario: Primera sincronización
+- **DADO** un WI con la etiqueta `axiom:x` y los IDs funcionales `A` y `B`
+- **CUANDO** el adaptador sincroniza con el prefijo por defecto
+- **ENTONCES** las etiquetas finales son `axiom:x`, `req:A` y `req:B`
+
+#### Scenario: Se retiran las obsoletas y se conservan las ajenas
+- **DADO** un WI con las etiquetas `axiom:x`, `urgente`, `req:A` y `req:OLD`
+- **CUANDO** el adaptador sincroniza con los IDs `A` y `B`
+- **ENTONCES** las etiquetas finales son `axiom:x`, `urgente`, `req:A` y `req:B`
+
+#### Scenario: Con etiquetas previas el conjunto se fija con `replace`
+- **DADO** un doble que fusiona `add` sobre `System.Tags` y un WI con las etiquetas `equipo` y `req:prov:X:1`
+- **CUANDO** el adaptador sincroniza con el ID `A`
+- **ENTONCES** el `PATCH` lleva `replace` sobre `System.Tags` y las etiquetas finales son `equipo` y `req:A`
+
+#### Scenario: Repetir no escribe
+- **DADO** un WI cuyas etiquetas de ID ya coinciden con el conjunto
+- **CUANDO** el adaptador sincroniza de nuevo con el mismo conjunto
+- **ENTONCES** el servidor no recibe ninguna petición de escritura
+
+#### Scenario: Se supera el tope configurado
+- **DADO** `req_tag_max` igual a 2 y tres IDs funcionales
+- **CUANDO** el adaptador sincroniza
+- **ENTONCES** no se envía ninguna etiqueta de ID y devuelve el aviso `req_tags_over_limit`
+- **Y** la descripción se actualiza igualmente
+
+#### Scenario: Se superaría el límite de 100 etiquetas del WI
+- **DADO** un WI con 98 etiquetas y 5 IDs nuevos con un tope configurado mayor
+- **CUANDO** el adaptador sincroniza
+- **ENTONCES** no se envía ninguna etiqueta de ID y devuelve `req_tags_over_limit`
+
+#### Scenario: Prefijo configurado
+- **DADO** `req_tag_prefix` igual a `rf-`
+- **CUANDO** el adaptador sincroniza el ID `A`
+- **ENTONCES** la etiqueta es `rf-A` y no se retiran las etiquetas con el prefijo `req:` ajenas a la configuración
+
+#### Scenario: Conflicto de `rev` al sincronizar
+- **DADO** un servidor que rechaza el `test /rev` por una modificación concurrente
+- **CUANDO** el adaptador sincroniza
+- **ENTONCES** relee el WI y reintenta como máximo 3 veces, igual que el enlace de vuelta de RF-ADO-19
+- **Y** si el conflicto persiste devuelve `ErrRevConflict`
 ```
 
 ## Verificación en F7

@@ -2,6 +2,7 @@ package azuredevops_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -192,5 +193,55 @@ func TestUpdateSummaryMissingItemIsTaskNotFound(t *testing.T) {
 
 	if !errors.Is(err, integrations.ErrTaskNotFound) {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+// summaryTagOps devuelve las operaciones sobre System.Tags de los PATCH recibidos.
+func (e *taskEnv) summaryTagOps(t *testing.T) []string {
+	t.Helper()
+	var ops []string
+	for _, r := range e.srv.Requests() {
+		if r.Method != "PATCH" {
+			continue
+		}
+		var patch []wirePatchOp
+		if err := json.Unmarshal(r.Body, &patch); err != nil {
+			t.Fatal(err)
+		}
+		for _, op := range patch {
+			if op.Path == "/fields/System.Tags" {
+				ops = append(ops, op.Op)
+			}
+		}
+	}
+	return ops
+}
+
+// wirePatchOp es una operación JSON Patch tal como viaja.
+type wirePatchOp struct{ Op, Path string }
+
+// H-56: con etiquetas previas el conjunto se fija con «replace» («add» no retira ninguna); sin
+// etiquetas basta «add».
+func TestUpdateSummaryReplacesExistingTagsAndAddsWhenThereAreNone(t *testing.T) {
+	e := newTaskEnv(t)
+	e.seedSummaryItem("equipo; req:prov:ADO:1", "x")
+
+	if _, err := e.summary(t, "x", "req:", 50, "req:RF-A-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ops := e.summaryTagOps(t); strings.Join(ops, ",") != "replace" {
+		t.Fatalf("operaciones sobre System.Tags = %v, esperaba replace", ops)
+	}
+	if _, tags := e.summaryFields(t); strings.Join(tags, ",") != "equipo,req:RF-A-1" {
+		t.Fatalf("la etiqueta provisional debe desaparecer: %v", tags)
+	}
+
+	empty := newTaskEnv(t)
+	empty.seedSummaryItem("", "x")
+	if _, err := empty.summary(t, "x", "req:", 50, "req:RF-A-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ops := empty.summaryTagOps(t); strings.Join(ops, ",") != "add" {
+		t.Fatalf("sin etiquetas previas, operaciones = %v, esperaba add", ops)
 	}
 }

@@ -83,7 +83,13 @@ func planSummary(wi WorkItem, req integrations.SummaryRequest) (integrations.Sum
 	result.Warnings = warnings
 
 	if !sameStringSet(current, final) {
-		ops = append(ops, PatchOp{Op: "add", Path: "/fields/" + fieldTags, Value: strings.Join(final, "; ")})
+		// En System.Tags, «add» añade a las etiquetas existentes y nunca retira ninguna (H-56): con
+		// etiquetas previas el conjunto final se fija con «replace». Sin ninguna, «add» equivale a fijarlo.
+		op := "add"
+		if len(current) > 0 {
+			op = "replace"
+		}
+		ops = append(ops, PatchOp{Op: op, Path: "/fields/" + fieldTags, Value: strings.Join(final, "; ")})
 		result.TagsSent = true
 		result.Added, result.Removed = diffOwnTags(own, final, req.TagPrefix)
 	}

@@ -147,3 +147,29 @@ func TestAdotestEditAfterNextRead(t *testing.T) {
 		}
 	}
 }
+
+// H-56: «add» sobre System.Tags fusiona con las etiquetas existentes y «replace» fija el conjunto,
+// como en Azure DevOps real.
+func TestAdotestTagsAddMergesAndReplaceSets(t *testing.T) {
+	srv := NewServer(t, nil)
+	srv.SeedWorkItem(5, 1, map[string]any{"System.Tags": "viejo; Equipo"})
+	patch := func(rev int, op, value string) {
+		t.Helper()
+		body, _ := json.Marshal([]map[string]any{
+			{"op": "test", "path": "/rev", "value": rev},
+			{"op": op, "path": "/fields/System.Tags", "value": value},
+		})
+		if resp := do(t, srv.HTTPClient(), "PATCH", srv.URL()+"/o/p/_apis/wit/workitems/5", "application/json-patch+json", string(body)); resp.StatusCode != 200 {
+			t.Fatalf("PATCH %s = %d", op, resp.StatusCode)
+		}
+	}
+
+	patch(1, "add", "equipo; nuevo")
+	if got, _ := srv.WorkItem(5); got.Fields["System.Tags"] != "viejo; Equipo; nuevo" {
+		t.Fatalf("add debe fusionar sin duplicar: %q", got.Fields["System.Tags"])
+	}
+	patch(2, "replace", "nuevo")
+	if got, _ := srv.WorkItem(5); got.Fields["System.Tags"] != "nuevo" {
+		t.Fatalf("replace debe fijar el conjunto: %q", got.Fields["System.Tags"])
+	}
+}
