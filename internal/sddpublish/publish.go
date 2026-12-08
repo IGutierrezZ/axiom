@@ -230,36 +230,19 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 			map[string]any{"limit": maxUnpublishedCommits}))
 	}
 	result.UnpublishedCommits = unpublished
-	var codeCommits, codePaths []string
-	for _, sha := range unpublished {
-		touched, err := p.Git.CommitPaths(ctx, dir, sha)
-		if err != nil {
-			return gitFailed("leer las rutas del commit "+shortSHA(sha), err)
-		}
-		offending := false
-		for _, rel := range touched {
-			if !set.Contains(rel) {
-				offending = true
-				if !slices.Contains(codePaths, rel) {
-					codePaths = append(codePaths, rel)
-				}
-			}
-		}
-		if offending {
-			codeCommits = append(codeCommits, shortSHA(sha))
-		}
+	codeCommits, codePaths, err := p.codeTouching(ctx, dir, set, unpublished)
+	if err != nil {
+		return gitFailed("leer las rutas de los commits sin subir", err)
 	}
 	if len(codeCommits) > 0 {
 		return refused(codeCommitsUnpublished(dir, target.Branch, codeCommits, codePaths, result.Commit != nil))
 	}
-
 	// 8b. Ramas de código de un multirepo (H-40): su código no va en este push, pero los documentos
 	// dan su trabajo por hecho; mientras falte por subir, la publicación se niega.
-	codeRefusal, err := p.codeBranchesRefusal(ctx, target, result.Commit != nil)
-	if err != nil {
-		return gitFailed("examinar las ramas de código del cambio", err)
-	}
-	if codeRefusal != nil {
+	if codeRefusal, err := p.codeBranchesRefusal(ctx, target, result.Commit != nil); err != nil || codeRefusal != nil {
+		if err != nil {
+			return gitFailed("examinar las ramas de código del cambio", err)
+		}
 		return refused(codeRefusal)
 	}
 

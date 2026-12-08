@@ -7,8 +7,33 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
+
+// codeTouching devuelve, de los commits sin subir de la rama publicada, los que tocan alguna ruta
+// fuera de la lista cerrada de documentación (SHA cortos) y esas rutas, sin repetir.
+func (p *Publisher) codeTouching(ctx context.Context, dir string, set docpaths.Set, unpublished []string) (commits, paths []string, err error) {
+	for _, sha := range unpublished {
+		touched, err := p.Git.CommitPaths(ctx, dir, sha)
+		if err != nil {
+			return nil, nil, fmt.Errorf("commit %s: %w", shortSHA(sha), err)
+		}
+		offending := false
+		for _, rel := range touched {
+			if !set.Contains(rel) {
+				offending = true
+				if !slices.Contains(paths, rel) {
+					paths = append(paths, rel)
+				}
+			}
+		}
+		if offending {
+			commits = append(commits, shortSHA(sha))
+		}
+	}
+	return commits, paths, nil
+}
 
 // codeBranchUnpublished son los commits sin subir de una rama de código de un multirepo.
 type codeBranchUnpublished struct {
