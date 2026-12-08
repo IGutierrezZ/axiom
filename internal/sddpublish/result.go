@@ -146,12 +146,13 @@ type CommitResult struct {
 	Paths   []string `json:"paths"`
 }
 
-// PushResult es el push de la rama: la refspec que se subió, el SHA publicado y si la rama
-// remota se creó con ese push.
+// PushResult es el push de la rama: la refspec que se subió, el SHA publicado, si la rama
+// remota se creó con ese push y los commits que subió, del más antiguo al más reciente.
 type PushResult struct {
-	Refspec string `json:"refspec"`
-	SHA     string `json:"sha"`
-	Created bool   `json:"created"`
+	Refspec string   `json:"refspec"`
+	SHA     string   `json:"sha"`
+	Created bool     `json:"created"`
+	Commits []string `json:"commits,omitempty"`
 }
 
 // Result es el resultado de `Publisher.Run` y el documento `axiom.sdd-publish/v1`. Commit y Push
@@ -168,9 +169,10 @@ type Result struct {
 	InPlace    bool           `json:"inPlace"`
 	Commit     *CommitResult  `json:"commit,omitempty"`
 	Push       *PushResult    `json:"push,omitempty"`
-	// UnpublishedCommits son los commits que no estaban en el remoto antes de la publicación, del
-	// más antiguo al más reciente: los que sube el push o, con `code_commits_unpublished`, los
-	// que lo impiden.
+	// UnpublishedCommits son los commits de la rama publicada que siguen sin estar en el remoto, del
+	// más antiguo al más reciente, cuando la publicación no sube: con una negativa, los que la
+	// impiden o quedan en local. Tras un push correcto queda vacío: lo subido va en Push.Commits
+	// (H-40).
 	UnpublishedCommits []string `json:"unpublishedCommits,omitempty"`
 	// Resume es lo que ejecuta quien siga con el cambio publicado.
 	Resume []string `json:"resume,omitempty"`

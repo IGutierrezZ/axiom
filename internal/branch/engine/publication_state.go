@@ -118,6 +118,50 @@ func (e *Engine) PublicationState(ctx context.Context, req branch.PublicationReq
 			state.CodeCommits = append(state.CodeCommits, shortSHA(commits[i].SHA))
 		}
 	}
+
+	// Ramas de código de un multirepo (H-40): todo commit suyo sin subir es código.
+	for _, code := range target.CodeBranches {
+		codeState, err := e.codeBranchState(ctx, code)
+		if err != nil {
+			return branch.PublicationState{}, branch.GitFailed(operation, code.GitRoot, "listar los commits sin subir de "+code.Branch+" en "+code.Repository, err)
+		}
+		if len(codeState.Commits) > 0 || codeState.RangeUnknown || codeState.RangeTooBig {
+			state.CodeBranches = append(state.CodeBranches, codeState)
+		}
+	}
+	return state, nil
+}
+
+// codeBranchState mide lo que falta por subir de una rama de código con la regla compartida
+// (`PublicationCodeBranch.Range`), la misma que aplica `axiom sdd publish`.
+func (e *Engine) codeBranchState(ctx context.Context, code branch.PublicationCodeBranch) (branch.PublicationCodeState, error) {
+	state := branch.PublicationCodeState{Branch: code}
+	codeRange, err := code.Range(func(ref string) (bool, error) {
+		_, found, err := e.git.ResolveCommit(ctx, code.GitRoot, ref)
+		return found, err
+	})
+	if err != nil || codeRange.Absent {
+		return state, err
+	}
+	if codeRange.Unknown {
+		state.RangeUnknown = true
+		return state, nil
+	}
+	revisions := []string{codeRange.Head}
+	for _, ref := range codeRange.Exclude {
+		revisions = append(revisions, "^"+ref)
+	}
+	commits, err := e.git.CommitFiles(ctx, code.GitRoot, revisions...)
+	if err != nil {
+		return state, err
+	}
+	if len(commits) > branch.PublicationMaxUnpushed {
+		state.RangeTooBig = true
+		return state, nil
+	}
+	for i := len(commits) - 1; i >= 0; i-- {
+		state.Commits = append(state.Commits, shortSHA(commits[i].SHA))
+	}
 	return state, nil
 }
 

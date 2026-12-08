@@ -54,7 +54,7 @@ Cerrar la unidad U2 del plan de correcciones de la prueba KVP25 (sesión S01): H
 ## Tareas
 
 - [x] **T1 · H-49.** `GitCLI.Commit` añade solo las rutas publicables (enumeradas con `ls-files`), sin exclusiones en `git add`. Prueba con `.git/info/exclude` que ignora `context/`. RED: `TestCommitPublishesAChangeWhoseContextIsIgnored` falló con «paths are ignored»; GREEN junto a `TestPublishChangeWithIgnoredContext` y `TestCommitStillReportsARealAddFailure` (error real de `git add` con `index.lock`). `go test ./internal/sddpublish/` en verde.
-- [ ] **T2 · H-40.** El destino lleva las ramas de código del plan en multirepo; `publish` y el estado de publicación miden sus commits sin subir con la misma regla y se niegan / proyectan `code_unpublished`. En un push correcto, `unpublishedCommits` queda vacío y lo subido va en `push.commits`. Delta de spec RF-PUB-04.
+- [x] **T2 · H-40.** El destino lleva las ramas de código del plan en multirepo; `publish` y el estado de publicación miden sus commits sin subir con la misma regla y se niegan / proyectan `code_unpublished`. En un push correcto, `unpublishedCommits` queda vacío y lo subido va en `push.commits`. Delta de spec RF-PUB-04. RED: `TestPublishMultirepoRefusesWhileRoleCodeIsUnpublished` devolvía `published`. GREEN con `TestPublicationStateMultirepoSeesUnpublishedRoleCode` (motor), `TestPublicationStateSeesTheRoleCodePublishRefuses` (paridad), `TestPublicationCodeBranchRange` y los casos multirepo de `TestProjectPublication`. `go test` de `internal/branch`, `internal/sddpublish`, `internal/sddstatus`, `internal/cli -run Publish|Gate`, `internal/dashboard -run Gate|Publication|Publish` e `internal/branch/engine -run Publication|Published|HandOff` en verde.
 - [ ] **T3 · H-37.** `stop-exits.md` y la descripción del estilo de ejecución mandan tomar el remoto y la rama de `gateQuestion.publication` (o `publication.branch`) del status; golden actualizados.
 - [ ] **T4 · Cierre.** `axiom archive integrate --odd sddpublish-multirepo`, comprobación previa y PR.
 
@@ -70,8 +70,69 @@ Cerrar la unidad U2 del plan de correcciones de la prueba KVP25 (sesión S01): H
 
 ## Candidatos a hallazgo
 
-- (ninguno por ahora)
+- **C1 · `publish --only` en multirepo no mira las ramas de código.** La publicación acotada de `pruebas-estado.yaml` (`internal/sddpublish/only.go:103-160`) solo examina el repositorio de specs. Las marcas de aceptación no dan por hechas tareas de código, así que no se ha tocado; queda por decidir si deben advertir del código del rol sin subir.
+- **C2 · La batería completa de `internal/branch/engine` supera los 10 minutos por defecto de `go test`** en un puesto con carga (sesiones paralelas): sale con `panic: test timed out`. La CI no la ve; en local hay que pasar `-timeout` o ejecutarla por partes.
 
 ## Spec viva
 
-(se completa en T2)
+### Capacidad: sdd-docs-publication
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Negativa Informativa ante Commits de Código sin Subir (RF-PUB-04)
+
+Antes de subir, `publish` DEBE calcular los commits sin subir de la rama contra `refs/remotes/origin/<rama>` local o, si esa referencia no existe, contra la base de integración local (`origin/<integración>` si existe y si no, la rama de integración local), solo con lecturas locales. Si alguno de esos commits modifica una ruta que no pertenece a la lista de rutas de documentación, `publish` DEBE negarse sin subir y sin deshacer el commit de documentación que ya hubiera creado, con el código tipado `code_commits_unpublished`, nombrando los commits y las rutas de código, e incluir la orden de push exacta (`git push origin <rama>:<rama>`) para que la persona decida. La negativa es informativa: NO DEBE considerarse un fallo de la aprobación de una parada ni de ningún otro registro previo.
+
+En el repositorio de specs de un `multirepo`, `publish` DEBE examinar además cada rama que el plan del cambio da en los repositorios de código y que existe en local: sus commits sin subir son los que no alcanza ninguna referencia remota existente de la propia rama, de la rama de la que sale, de la base del repositorio o de su integración (y, sin ninguna, la integración local). Todos esos commits cuentan como código: con alguno, `publish` DEBE negarse con `code_commits_unpublished` antes de subir, aunque el repositorio de specs no tenga nada que subir, nombrando cada repositorio con su rama y sus commits, e incluir la orden de push de cada rama. Una rama de código sin referencia con la que comparar DEBE dar `unpublished_range_unknown`. El estado de publicación del status DEBE aplicar la misma regla y proyectar `publication.state: code_unpublished` con esos commits y esas órdenes.
+
+Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los commits que subió y NO DEBE listarlos en `unpublishedCommits`, que queda para los commits que siguen sin subir cuando la publicación se niega.
+
+#### Scenario: Un commit de código sin subir impide el push
+
+- **DADO** la rama `inc/x` con un commit local sin subir que modifica `internal/x.go` y documentación modificada
+- **CUANDO** se ejecuta `publish --change x`
+- **ENTONCES** termina con el código `code_commits_unpublished` y código de salida distinto de cero
+- **Y** nombra el commit y `internal/x.go` e incluye la orden `git push origin inc/x:inc/x`
+- **Y** `origin` no recibe ningún commit
+
+#### Scenario: El commit de documentación creado se conserva
+
+- **DADO** el escenario anterior
+- **CUANDO** `publish` se niega
+- **ENTONCES** el commit de documentación creado en esta ejecución sigue en la rama local
+- **Y** el árbol de trabajo no pierde cambios
+
+#### Scenario: Solo commits de documentación sin subir se suben
+
+- **DADO** la rama `inc/x` con dos commits sin subir que solo tocan rutas de documentación
+- **CUANDO** se ejecuta `publish --change x`
+- **ENTONCES** ambos commits se suben en el mismo push
+- **Y** la salida `--json` los lista en `push.commits` y no lleva `unpublishedCommits`
+
+#### Scenario: Sin referencia remota se compara con la base de integración
+
+- **DADO** una rama `inc/x` nueva, sin `refs/remotes/origin/inc/x`, con un commit de código desde la base de integración
+- **CUANDO** se ejecuta `publish --change x`
+- **ENTONCES** se niega con `code_commits_unpublished`
+
+#### Scenario: El código de un rol sin subir en un multirepo impide publicar
+
+- **DADO** un `multirepo` cuyo rol `backend` tiene en `repo-backend` la rama del cambio con un commit sin subir, y `tasks.backend.md` modificado en el repositorio de specs
+- **CUANDO** se ejecuta `publish --change x`
+- **ENTONCES** se niega con `code_commits_unpublished` nombrando `repo-backend`, la rama y el commit, e incluye su orden de push
+- **Y** el repositorio de specs no recibe ningún commit y el commit de documentación se conserva en local
+- **Y** `axiom sdd status` proyecta `publication.state: code_unpublished` con el mismo commit
+
+#### Scenario: La rama de un rol que aún no existe no se examina
+
+- **DADO** un `multirepo` cuyo rol `backend` aún no tiene la rama del cambio en `repo-backend`
+- **CUANDO** se ejecuta `publish --change x` con documentación modificada
+- **ENTONCES** publica los documentos
+
+#### Scenario: El cálculo no usa la red
+
+- **DADO** un observador instalado en el único punto del producto que ejecuta git
+- **CUANDO** `publish` calcula los commits sin subir
+- **ENTONCES** el observador no registra `fetch`, `pull` ni `ls-remote` antes del push
+```

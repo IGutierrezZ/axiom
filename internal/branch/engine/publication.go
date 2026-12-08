@@ -90,6 +90,7 @@ func (e *Engine) resolvePublication(ctx context.Context, req branch.PublicationR
 			return branch.PublicationTarget{}, workspace.Location{}, branch.PublicationWrongBranch(req.Change, facts.input.Master, repo, current, []string{repo.IntegrationBranch}, req.Archive, "")
 		}
 		target.InPlace = true
+		target.CodeBranches = codeBranches(plan, index)
 	} else {
 		if current == repo.IntegrationBranch {
 			return branch.PublicationTarget{}, workspace.Location{}, branch.PublicationIntegrationBranch(req.Change, facts.input.Master, repo, current)
@@ -121,6 +122,24 @@ func planningHomeRepository(plan branch.ChangePlan, planningHome string) (int, s
 		}
 	}
 	return -1, ""
+}
+
+// codeBranches son las ramas del plan en los repositorios de código de un multirepo, todos menos
+// el del planning home (specs, en la posición specs), en el orden del plan.
+func codeBranches(plan branch.ChangePlan, specs int) []branch.PublicationCodeBranch {
+	var branches []branch.PublicationCodeBranch
+	for i, repo := range plan.Repositories {
+		if i == specs {
+			continue
+		}
+		for _, planned := range repo.Branches {
+			branches = append(branches, branch.PublicationCodeBranch{
+				Repository: repo.Name, GitRoot: repo.GitRoot, Branch: planned.Name, Roles: repo.Roles,
+				From: planned.From, BaseBranch: repo.BaseBranch, IntegrationBranch: repo.IntegrationBranch,
+			})
+		}
+	}
+	return branches
 }
 
 // plannedBranch devuelve la rama planificada del repositorio que se llama current y, si no hay

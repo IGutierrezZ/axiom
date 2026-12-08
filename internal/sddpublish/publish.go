@@ -253,6 +253,16 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 		return refused(codeCommitsUnpublished(dir, target.Branch, codeCommits, codePaths, result.Commit != nil))
 	}
 
+	// 8b. Ramas de código de un multirepo (H-40): su código no va en este push, pero los documentos
+	// dan su trabajo por hecho; mientras falte por subir, la publicación se niega.
+	codeRefusal, err := p.codeBranchesRefusal(ctx, target, result.Commit != nil)
+	if err != nil {
+		return gitFailed("examinar las ramas de código del cambio", err)
+	}
+	if codeRefusal != nil {
+		return refused(codeRefusal)
+	}
+
 	// 9. Nada que subir.
 	if len(unpublished) == 0 && result.Commit == nil {
 		result.Status = StatusUpToDate
@@ -280,7 +290,8 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 		return gitFailed("resolver el commit publicado", err)
 	}
 	result.Status, result.Refusal = StatusPublished, nil
-	result.Push = &PushResult{Refspec: "refs/heads/" + target.Branch + ":refs/heads/" + target.Branch, SHA: pushed, Created: !remoteBranchExists}
+	result.Push = &PushResult{Refspec: "refs/heads/" + target.Branch + ":refs/heads/" + target.Branch, SHA: pushed, Created: !remoteBranchExists, Commits: unpublished}
+	result.UnpublishedCommits = nil
 	result.Resume = ResumeSteps(req.Change)
 	return result
 }

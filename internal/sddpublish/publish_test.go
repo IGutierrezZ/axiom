@@ -349,8 +349,9 @@ func TestPublishFirstPushCreatesRemoteBranch(t *testing.T) {
 	if result.Repository == nil || result.Repository.Name == "" || result.Branch != "feat/x" || result.InPlace {
 		t.Errorf("repositorio/rama = %+v %q inPlace=%v", result.Repository, result.Branch, result.InPlace)
 	}
-	if !reflect.DeepEqual(result.UnpublishedCommits, []string{result.Commit.SHA}) {
-		t.Errorf("unpublishedCommits = %v, se esperaba solo el commit de documentación", result.UnpublishedCommits)
+	// H-40: lo subido va en push.commits y nada queda como «sin subir».
+	if len(result.UnpublishedCommits) != 0 || !reflect.DeepEqual(result.Push.Commits, []string{result.Commit.SHA}) {
+		t.Errorf("unpublishedCommits = %v, push.commits = %v; se esperaba vacío y solo el commit de documentación", result.UnpublishedCommits, result.Push.Commits)
 	}
 }
 

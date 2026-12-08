@@ -364,3 +364,43 @@ func TestPublicationStateFailedRemoteReadIsGitFailed(t *testing.T) {
 
 	wantPublicationRefusal(t, refusal, branch.CodeGitFailed)
 }
+
+// H-40: en un multirepo, el destino lleva las ramas de código del plan y el estado lista los
+// commits sin subir de cada una, medidos con la regla compartida con `publish`. La rama que aún no
+// existe no aparece; una vez subida, tampoco.
+func TestPublicationStateMultirepoSeesUnpublishedRoleCode(t *testing.T) {
+	master, specs := newMultirepo(t, map[string][]string{"backend": {"repo-backend"}}, "repo-backend")
+	sealChangeAt(t, specs, "x", "backend")
+	remoteWithMain(t, specs)
+	runGit(t, specs, "add", "-A")
+	runGit(t, specs, "commit", "-q", "-m", "docs: kickoff")
+	runGit(t, specs, "push", "-q", "origin", "main")
+	backend := filepath.Join(master, "repo-backend")
+	remoteWithMain(t, backend)
+	request := branch.PublicationRequest{CWD: master, Change: "x"}
+
+	state := wantPublicationState(t, request)
+	if len(state.Target.CodeBranches) != 1 || state.Target.CodeBranches[0].Repository != "repo-backend" {
+		t.Fatalf("ramas de código = %+v, se esperaba la de repo-backend", state.Target.CodeBranches)
+	}
+	if len(state.CodeBranches) != 0 {
+		t.Errorf("sin la rama creada no hay código que mirar: %+v", state.CodeBranches)
+	}
+
+	name := state.Target.CodeBranches[0].Branch
+	runGit(t, backend, "switch", "-q", "-c", name)
+	writeFile(t, filepath.Join(backend, "api.go"), "package api\n")
+	runGit(t, backend, "add", "-A")
+	runGit(t, backend, "commit", "-q", "-m", "feat: api")
+	short := runGit(t, backend, "rev-parse", "--short=7", "HEAD")
+
+	state = wantPublicationState(t, request)
+	if len(state.CodeBranches) != 1 || !slices.Equal(state.CodeBranches[0].Commits, []string{short}) {
+		t.Fatalf("CodeBranches = %+v, se esperaba [%s] en %s", state.CodeBranches, short, name)
+	}
+
+	runGit(t, backend, "push", "-q", "origin", name)
+	if state := wantPublicationState(t, request); len(state.CodeBranches) != 0 {
+		t.Errorf("tras subir la rama del rol, CodeBranches = %+v", state.CodeBranches)
+	}
+}
