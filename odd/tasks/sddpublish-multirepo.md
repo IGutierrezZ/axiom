@@ -56,11 +56,12 @@ Cerrar la unidad U2 del plan de correcciones de la prueba KVP25 (sesión S01): H
 - [x] **T1 · H-49.** `GitCLI.Commit` añade solo las rutas publicables (enumeradas con `ls-files`), sin exclusiones en `git add`. Prueba con `.git/info/exclude` que ignora `context/`. RED: `TestCommitPublishesAChangeWhoseContextIsIgnored` falló con «paths are ignored»; GREEN junto a `TestPublishChangeWithIgnoredContext` y `TestCommitStillReportsARealAddFailure` (error real de `git add` con `index.lock`). `go test ./internal/sddpublish/` en verde.
 - [x] **T2 · H-40.** El destino lleva las ramas de código del plan en multirepo; `publish` y el estado de publicación miden sus commits sin subir con la misma regla y se niegan / proyectan `code_unpublished`. En un push correcto, `unpublishedCommits` queda vacío y lo subido va en `push.commits`. Delta de spec RF-PUB-04. RED: `TestPublishMultirepoRefusesWhileRoleCodeIsUnpublished` devolvía `published`. GREEN con `TestPublicationStateMultirepoSeesUnpublishedRoleCode` (motor), `TestPublicationStateSeesTheRoleCodePublishRefuses` (paridad), `TestPublicationCodeBranchRange` y los casos multirepo de `TestProjectPublication`. `go test` de `internal/branch`, `internal/sddpublish`, `internal/sddstatus`, `internal/cli -run Publish|Gate`, `internal/dashboard -run Gate|Publication|Publish` e `internal/branch/engine -run Publication|Published|HandOff` en verde.
 - [x] **T3 · H-37.** `stop-exits.md` y la descripción del estilo de ejecución mandan tomar el remoto y la rama de `gateQuestion.publication` (o `publication.branch`) del status; golden actualizados. Golden regenerados con `go test ./internal/components/ -run Golden -update`; `go test ./internal/components/... ./internal/assets/` en verde. Es una instrucción al modelo: sin prueba RED de comportamiento; la fijan los golden.
-- [ ] **T4 · Cierre.** `axiom archive integrate --odd sddpublish-multirepo`, comprobación previa y PR.
+- [x] **T4 · Cierre.** `axiom archive integrate --odd sddpublish-multirepo`, comprobación previa y PR. Integrado en `openspec/specs/sdd-docs-publication/spec.md`.
 
 ## Progreso
 
 - 2026-12-08: worktree creado; exploración hecha.
+- 2026-12-08: T1 `056eae87d`, T2 `90d7c0392`, T3 `14b941daf`; T4 en el commit de cierre.
 
 ## Verificación en F7
 
