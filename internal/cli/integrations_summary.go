@@ -24,11 +24,13 @@ import (
 
 const integrationsSummaryHelp = `Uso: axiom integrations summary push --change <cambio> [--cwd <ruta>] [--json]
 
-Escribe en el work item vinculado al cambio la descripción (el resumen de la spec como HTML simple:
-capacidades y, por cada requisito, su título y su primer párrafo) y las etiquetas de requisito
-(req_tag_prefix + ID funcional, con tope en req_tag_max), con una sola escritura (test /rev) y solo si la
-descripción o las etiquetas difieren de las que ya tiene. Las etiquetas ajenas se conservan; una
-descripción editada a mano se sustituye por diseño y la salida lo indica con description.changed.
+Escribe en el work item vinculado al cambio el resumen de la spec (HTML simple: capacidades y, por cada
+requisito, su título y su primer párrafo) y las etiquetas de requisito (req_tag_prefix + ID funcional,
+con tope en req_tag_max), con una sola escritura (test /rev) y solo si algo difiere de lo que ya tiene.
+El resumen va en un bloque «Resumen de Axiom» de la descripción, entre las marcas [axiom:resumen:inicio]
+y [axiom:resumen:fin]: solo se reescribe ese bloque y el resto de la descripción se conserva; la primera
+vez se añade debajo del texto que hubiera. Con las marcas incompletas, repetidas o desordenadas no toca la
+descripción y avisa con summary_block_damaged. Las etiquetas ajenas se conservan.
 
 Resuelve la carpeta ordinaria del cambio y, si ya no existe, la archivada más reciente: sobre esta última
 traduce los provisionales con ids.yaml y reenvía el resumen con los IDs definitivos (hazlo antes de

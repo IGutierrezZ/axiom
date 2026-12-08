@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops"
 )
 
 const summaryItem = 90
@@ -46,7 +47,7 @@ func (e *taskEnv) summaryFields(t *testing.T) (description string, tags []string
 
 func TestUpdateSummaryWithoutDifferencesDoesNotWrite(t *testing.T) {
 	e := newTaskEnv(t)
-	e.seedSummaryItem("req:RF-A-1; req:RF-A-2; equipo", "<h2>x</h2>")
+	e.seedSummaryItem("req:RF-A-1; req:RF-A-2; equipo", azuredevops.SummaryBlock("<h2>x</h2>"))
 
 	res, err := e.summary(t, "<h2>x</h2>", "req:", 50, "req:RF-A-2", "req:RF-A-1")
 
@@ -71,7 +72,7 @@ func TestUpdateSummaryWritesOnceKeepsForeignTagsAndReportsTheDiff(t *testing.T) 
 		t.Fatalf("una sola escritura, hubo %d", e.srv.AppliedPatches(summaryItem))
 	}
 	description, tags := e.summaryFields(t)
-	if description != "<h2>nuevo</h2>" {
+	if description != "viejo"+azuredevops.SummaryBlock("<h2>nuevo</h2>") {
 		t.Fatalf("descripción = %q", description)
 	}
 	want := "equipo,axiom:cambio,prov:ADO:1,req:RF-A-1,req:RF-A-2"
@@ -93,7 +94,7 @@ func TestUpdateSummaryOverTheCapRemovesEveryOwnTagAndKeepsTheDescription(t *test
 		t.Fatalf("resultado = %+v, %v", res, err)
 	}
 	description, tags := e.summaryFields(t)
-	if description != "<h2>nuevo</h2>" || strings.Join(tags, ",") != "equipo" {
+	if description != "viejo"+azuredevops.SummaryBlock("<h2>nuevo</h2>") || strings.Join(tags, ",") != "equipo" {
 		t.Fatalf("descripción = %q, etiquetas = %v", description, tags)
 	}
 }
@@ -243,5 +244,90 @@ func TestUpdateSummaryReplacesExistingTagsAndAddsWhenThereAreNone(t *testing.T) 
 	}
 	if ops := empty.summaryTagOps(t); strings.Join(ops, ",") != "add" {
 		t.Fatalf("sin etiquetas previas, operaciones = %v, esperaba add", ops)
+	}
+}
+
+// H-53: summary push escribe y reescribe solo su bloque y conserva la descripción del PO, también
+// tras el saneado de HTML del servicio (que quita comentarios y atributos).
+func TestUpdateSummaryKeepsThePODescriptionAcrossTwoPushes(t *testing.T) {
+	e := newTaskEnv(t)
+	po := "<p>Como <strong>usuario</strong> quiero entrar.</p><!-- nota del PO --><ul><li>CA-1</li></ul>"
+	e.seedSummaryItem("", po)
+
+	first, err := e.summary(t, "<h2>uno</h2>", "req:", 50)
+	if err != nil || !first.Wrote || !first.DescriptionChanged {
+		t.Fatalf("primera: %+v, %v", first, err)
+	}
+	stored, _ := e.summaryFields(t)
+	if stored != "<p>Como <strong>usuario</strong> quiero entrar.</p><ul><li>CA-1</li></ul>"+azuredevops.SummaryBlock("<h2>uno</h2>") {
+		t.Fatalf("la primera escritura conserva el texto del PO y añade el bloque debajo:\n%s", stored)
+	}
+
+	second, err := e.summary(t, "<h2>dos</h2>", "req:", 50)
+	if err != nil || !second.Wrote {
+		t.Fatalf("segunda: %+v, %v", second, err)
+	}
+	stored, _ = e.summaryFields(t)
+	if stored != "<p>Como <strong>usuario</strong> quiero entrar.</p><ul><li>CA-1</li></ul>"+azuredevops.SummaryBlock("<h2>dos</h2>") {
+		t.Fatalf("la segunda escritura solo reescribe el bloque:\n%s", stored)
+	}
+
+	third, err := e.summary(t, "<h2>dos</h2>", "req:", 50)
+	if err != nil || third.Wrote || e.srv.AppliedPatches(summaryItem) != 2 {
+		t.Fatalf("repetir no escribe: %+v, %v, %d PATCH", third, err, e.srv.AppliedPatches(summaryItem))
+	}
+}
+
+// H-53: sin descripción previa, la descripción es solo el bloque.
+func TestUpdateSummaryOnAnEmptyDescriptionWritesOnlyTheBlock(t *testing.T) {
+	e := newTaskEnv(t)
+	e.seedSummaryItem("", "")
+
+	if _, err := e.summary(t, "<h2>uno</h2>", "req:", 50); err != nil {
+		t.Fatal(err)
+	}
+	if stored, _ := e.summaryFields(t); stored != azuredevops.SummaryBlock("<h2>uno</h2>") {
+		t.Fatalf("descripción = %q", stored)
+	}
+}
+
+// H-53: si el servicio reorganiza las etiquetas del bloque, se sustituye el bloque con su envoltorio
+// y nunca el texto del PO que lo rodea.
+func TestUpdateSummaryReplacesARewrappedBlockOnly(t *testing.T) {
+	e := newTaskEnv(t)
+	e.seedSummaryItem("", `<div><p>Antes</p><div><p>[axiom:resumen:inicio] Resumen de Axiom</p><h2>viejo</h2><p>[axiom:resumen:fin]</p></div><p>Después</p></div>`)
+
+	if _, err := e.summary(t, "<h2>nuevo</h2>", "req:", 50); err != nil {
+		t.Fatal(err)
+	}
+	want := "<div><p>Antes</p>" + azuredevops.SummaryBlock("<h2>nuevo</h2>") + "<p>Después</p></div>"
+	if stored, _ := e.summaryFields(t); stored != want {
+		t.Fatalf("descripción =\n%s\nesperaba\n%s", stored, want)
+	}
+}
+
+// H-53: con las marcas dañadas no se toca la descripción, se avisa y las etiquetas se sincronizan.
+func TestUpdateSummaryWithDamagedMarkersKeepsTheDescriptionAndWarns(t *testing.T) {
+	cases := map[string]string{
+		"sin fin":       "<p>PO</p><p>[axiom:resumen:inicio]</p><h2>x</h2>",
+		"sin inicio":    "<p>PO</p><h2>x</h2><p>[axiom:resumen:fin]</p>",
+		"desordenadas":  "<p>[axiom:resumen:fin]</p><p>PO</p><p>[axiom:resumen:inicio]</p>",
+		"dos de inicio": "<p>[axiom:resumen:inicio]</p><p>[axiom:resumen:inicio]</p><p>[axiom:resumen:fin]</p>",
+	}
+	for name, description := range cases {
+		t.Run(name, func(t *testing.T) {
+			e := newTaskEnv(t)
+			e.seedSummaryItem("equipo", description)
+
+			res, err := e.summary(t, "<h2>nuevo</h2>", "req:", 50, "req:RF-A-1")
+
+			if err != nil || res.DescriptionChanged || !hasCode(res.Warnings, "summary_block_damaged") || !res.TagsSent {
+				t.Fatalf("resultado = %+v, %v", res, err)
+			}
+			stored, tags := e.summaryFields(t)
+			if stored != description || strings.Join(tags, ",") != "equipo,req:RF-A-1" {
+				t.Fatalf("descripción = %q, etiquetas = %v", stored, tags)
+			}
+		})
 	}
 }

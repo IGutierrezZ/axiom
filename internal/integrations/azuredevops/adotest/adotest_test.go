@@ -173,3 +173,20 @@ func TestAdotestTagsAddMergesAndReplaceSets(t *testing.T) {
 		t.Fatalf("replace debe fijar el conjunto: %q", got.Fields["System.Tags"])
 	}
 }
+
+// H-53: la descripción se guarda saneada, sin comentarios ni atributos id, class o data-*.
+func TestAdotestSanitizesTheDescription(t *testing.T) {
+	srv := NewServer(t, nil)
+	srv.SeedWorkItem(5, 1, map[string]any{"System.Description": ""})
+	body, _ := json.Marshal([]map[string]any{
+		{"op": "test", "path": "/rev", "value": 1},
+		{"op": "add", "path": "/fields/System.Description", "value": `<!-- axiom:inicio --><div id="a" class='b' data-axiom="x"><p>texto</p></div><!--
+fin -->`},
+	})
+	if resp := do(t, srv.HTTPClient(), "PATCH", srv.URL()+"/o/p/_apis/wit/workitems/5", "application/json-patch+json", string(body)); resp.StatusCode != 200 {
+		t.Fatalf("PATCH = %d", resp.StatusCode)
+	}
+	if got, _ := srv.WorkItem(5); got.Fields["System.Description"] != "<div><p>texto</p></div>" {
+		t.Fatalf("descripción guardada = %q", got.Fields["System.Description"])
+	}
+}

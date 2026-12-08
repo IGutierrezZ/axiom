@@ -70,7 +70,7 @@ Ruta: directa en línea para las tres (unidades de menos de ~150 líneas cada un
 
 - [x] **T1 · H-48** `connectionData` con `7.1-preview`; `adotest` rechaza la versión sin preview. RED: `TestResolveIdentityFromConnectionData…` contra el simulador endurecido.
 - [x] **T2 · H-56** `replace` de `System.Tags`; `adotest` fusiona en `add`. RED: `TestUpdateSummaryWritesOnceKeepsForeignTagsAndReportsTheDiff` con el simulador que fusiona.
-- [ ] **T3 · H-53** bloque «Resumen de Axiom»; `adotest` sanea la descripción (quita comentarios y atributos). RED: dos `summary push` sobre una descripción del PO.
+- [x] **T3 · H-53** bloque «Resumen de Axiom»; `adotest` sanea la descripción (quita comentarios y atributos). RED: dos `summary push` sobre una descripción del PO.
 - [ ] **T4 · Cierre** `axiom archive integrate --odd ado-servicio-real` y registro de commits.
 
 ## Criterios de aceptación
@@ -81,7 +81,7 @@ Ruta: directa en línea para las tres (unidades de menos de ~150 líneas cada un
 
 ## Spec viva
 
-RF-ADO-03 admite la versión preview de `connectionData` (H-48); RF-ADO-24 fija las etiquetas con `replace` (H-56).
+RF-ADO-03 admite la versión preview de `connectionData` (H-48); RF-ADO-24 fija las etiquetas con `replace` (H-56); RF-ADO-23 y RF-INT-28 escriben el resumen en un bloque delimitado y conservan la descripción del PO (H-53).
 
 ### Capacidad: azure-devops-adapter
 
@@ -118,6 +118,40 @@ El cliente REST DEBE tener un único punto de salida HTTP que concentre autentic
 - **DADO** una organización cuyo nombre contiene `/` o `?`
 - **CUANDO** se construye la URL base
 - **ENTONCES** el nombre se escapa y la petición no sale de `dev.azure.com/{organization}`
+
+### Requirement: Sustitución Idempotente de `System.Description` (RF-ADO-23)
+
+El adaptador DEBE escribir el HTML recibido en un bloque «Resumen de Axiom» de `System.Description`, mediante `PATCH` bajo RF-ADO-07, y conservar el resto de la descripción. El bloque DEBE empezar por un párrafo que contiene la marca de texto visible `[axiom:resumen:inicio]` y terminar por un párrafo con la marca `[axiom:resumen:fin]`, sin comentarios HTML ni atributos, porque Azure DevOps sanea el HTML al guardarlo. Sin marcas en la descripción, el bloque DEBE ir solo si la descripción está vacía, o detrás del texto existente, sin alterarlo, si no lo está. Con una marca de inicio y una de fin, en ese orden, DEBE sustituir lo que va de una a otra junto con las etiquetas de apertura que preceden inmediatamente a la de inicio y las de cierre que siguen inmediatamente a la de fin, emparejadas, sin tocar el texto que las rodea. Con las marcas incompletas, repetidas o desordenadas NO DEBE modificar la descripción y DEBE devolver el aviso tipado `summary_block_damaged`, que no impide sincronizar las etiquetas. Si la descripción resultante es idéntica byte a byte a la actual, y no hay etiquetas que cambiar, NO DEBE enviar ninguna petición de escritura. El adaptador NO DEBE modificar `System.Title` ni ningún otro campo del WI de origen. El doble de pruebas DEBE guardar la descripción saneada, sin comentarios ni atributos `id`, `class` o `data-*`.
+
+#### Scenario: Primera escritura sobre la descripción del PO
+- **DADO** un WI con la descripción `<p>texto del PO</p>` y sin marcas
+- **CUANDO** el adaptador escribe el resumen `<p>x</p>`
+- **ENTONCES** el `PATCH` empieza por `test /rev` y la descripción pasa a ser `<p>texto del PO</p>` seguido del bloque con `<p>x</p>`
+
+#### Scenario: Reescritura solo del bloque
+- **DADO** un WI con el texto del PO y un bloque «Resumen de Axiom» anterior
+- **CUANDO** el adaptador escribe un resumen distinto
+- **ENTONCES** el texto del PO no cambia y la descripción tiene un solo bloque, con el resumen nuevo
+
+#### Scenario: Bloque reorganizado por el saneado
+- **DADO** una descripción cuyo bloque quedó anidado en otros elementos, con texto del PO antes y después
+- **CUANDO** el adaptador escribe el resumen
+- **ENTONCES** se sustituye el bloque con su envoltorio y el texto del PO de antes y de después se conserva
+
+#### Scenario: Marcas dañadas
+- **DADO** una descripción con la marca de inicio y sin la de fin
+- **CUANDO** el adaptador escribe el resumen
+- **ENTONCES** la descripción no cambia, devuelve el aviso `summary_block_damaged` y las etiquetas se sincronizan
+
+#### Scenario: Sin cambios no hay escritura
+- **DADO** un WI cuya descripción ya tiene el bloque con exactamente el HTML recibido
+- **CUANDO** el adaptador lo escribe de nuevo
+- **ENTONCES** el servidor no recibe ninguna petición de escritura
+
+#### Scenario: Solo se toca la descripción
+- **DADO** un WI con título, estado y asignado
+- **CUANDO** el adaptador escribe el resumen
+- **ENTONCES** el `PATCH` no contiene operaciones sobre `System.Title`, `System.State` ni `System.AssignedTo`
 
 ### Requirement: Etiquetas de IDs Funcionales como Conjunto Idempotente (RF-ADO-24)
 
@@ -164,6 +198,54 @@ El adaptador DEBE sincronizar los IDs funcionales de la spec en `System.Tags` co
 - **CUANDO** el adaptador sincroniza
 - **ENTONCES** relee el WI y reintenta como máximo 3 veces, igual que el enlace de vuelta de RF-ADO-19
 - **Y** si el conflicto persiste devuelve `ErrRevConflict`
+```
+
+### Capacidad: integration-plugins
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Verbo `axiom integrations summary push` (RF-INT-28)
+
+`axiom integrations summary push --change <cambio>` DEBE escribir el resumen HTML de la spec del cambio (renderizador del requisito siguiente) en el bloque «Resumen de Axiom» de `System.Description` del WI de origen, conservando el resto de la descripción (RF-ADO-23), y sincronizar las etiquetas de IDs funcionales (etiquetas con el prefijo configurado, una por ID) en una sola escritura, sin tocar `integrations.yaml`. Los IDs funcionales DEBEN extraerse de los títulos `### Requirement:` de las deltas del cambio: con provisionales antes de archivar y definitivos tras archivar. Sobre la carpeta archivada del cambio DEBE leer los IDs definitivos de la propia carpeta (sus deltas reescritas y su `ids.yaml`) y NO DEBE emitir ningún identificador provisional; si queda alguno sin resolver DEBE rechazar con `provisional_ids_unresolved`. Si el bloque y las etiquetas no cambian respecto del tracker, DEBE terminar con código 0 sin ninguna escritura. Un tope de etiquetas superado DEBE terminar con código 0, con la descripción actualizada y el aviso tipado `req_tags_over_limit` en la salida. Unas marcas del bloque dañadas DEBEN terminar con código 0, sin cambiar la descripción y con el aviso tipado `summary_block_damaged`. Un cambio sin ninguna delta de spec DEBE rechazarse con `artifact_missing`. NO DEBE modificar ningún otro campo del WI.
+
+#### Scenario: Resumen antes de archivar
+- **DADO** un cambio con una delta que añade un requisito con el ID provisional `P1` y un WI 100 con descripción original
+- **CUANDO** se ejecuta `summary push --change x`
+- **ENTONCES** la descripción del WI conserva el texto original y lleva debajo el bloque con el HTML del resumen, y las etiquetas incluyen `req:P1`
+- **Y** `integrations.yaml` no cambia
+
+#### Scenario: Resumen sobre la carpeta archivada
+- **DADO** el cambio archivado con `ids.yaml` que asigna el definitivo `D1` al provisional `P1`
+- **CUANDO** se ejecuta `summary push --change x`
+- **ENTONCES** la descripción contiene `D1` y ningún provisional
+- **Y** las etiquetas pasan de `req:P1` a `req:D1`, con las ajenas conservadas
+
+#### Scenario: Repetición sin cambios
+- **DADO** una ejecución anterior de `summary push` con la misma spec
+- **CUANDO** se repite
+- **ENTONCES** el doble no recibe ninguna escritura y el verbo termina con código 0
+
+#### Scenario: Tope de etiquetas superado
+- **DADO** más IDs funcionales que el tope configurado
+- **CUANDO** se ejecuta `summary push --change x`
+- **ENTONCES** la descripción se actualiza, no se envía ninguna etiqueta de ID
+- **Y** la salida incluye el aviso `req_tags_over_limit` y el código de salida es 0
+
+#### Scenario: Provisional sin resolver en la carpeta archivada
+- **DADO** una carpeta archivada cuyas deltas aún contienen un provisional sin entrada en `ids.yaml`
+- **CUANDO** se ejecuta `summary push --change x`
+- **ENTONCES** se rechaza con `provisional_ids_unresolved` y no se escribe nada
+
+#### Scenario: Sin spec
+- **DADO** un cambio sin ninguna delta de spec
+- **CUANDO** se ejecuta `summary push --change x`
+- **ENTONCES** se rechaza con `artifact_missing` y no se escribe nada
+
+#### Scenario: Solo la descripción y las etiquetas
+- **DADO** un WI con título, estado y asignado
+- **CUANDO** se ejecuta `summary push --change x`
+- **ENTONCES** el título, el estado y el asignado no cambian
 ```
 
 ## Verificación en F7

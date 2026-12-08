@@ -185,8 +185,8 @@ func TestIntegrationsSummaryPushOverTheTagCapRemovesAllOwnTags(t *testing.T) {
 	}
 }
 
-// Una descripción editada a mano se sustituye y la salida lo indica.
-func TestIntegrationsSummaryPushReplacesAHandEditedDescription(t *testing.T) {
+// H-53: una descripción escrita a mano se conserva y el resumen va en su bloque, debajo.
+func TestIntegrationsSummaryPushKeepsAHandWrittenDescription(t *testing.T) {
 	e := newSummaryEnv(t, kickoff.ExecutionContinuous, "")
 	e.summaryCLI(t, "--change", "x")
 	e.srv.SeedWorkItem(tasksParentID, 9, map[string]any{
@@ -199,8 +199,10 @@ func TestIntegrationsSummaryPushReplacesAHandEditedDescription(t *testing.T) {
 	if code != 0 || !got.Wrote || !got.Description.Changed || got.Tags.Sent {
 		t.Fatalf("código %d, salida %+v, stderr %q", code, got, errOut)
 	}
-	if strings.Contains(e.workItemField(t, "System.Description"), "a mano") {
-		t.Errorf("la descripción manual se sustituye por diseño")
+	html := e.workItemField(t, "System.Description")
+	if !strings.HasPrefix(html, "<p>escrita a mano</p><p>[axiom:resumen:inicio]") || !strings.Contains(html, "<h2>alfa</h2>") ||
+		!strings.HasSuffix(html, "<p>[axiom:resumen:fin]</p>") {
+		t.Errorf("la descripción manual se conserva y el resumen va debajo, en su bloque:\n%s", html)
 	}
 }
 
