@@ -3,8 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 // RF-RCL-01: el aviso de último rol se emite al aprobarse el role-apply del último
@@ -17,6 +20,7 @@ const noticeChange = "inc-99-example"
 // noticeRecord registra una compuerta de rol aprobada y devuelve la salida.
 func noticeRecord(t *testing.T, root, role string, extra ...string) string {
 	t.Helper()
+	openGatesForTest(t, filepath.Join(root, "openspec", "changes", noticeChange), kickoff.RoleApplyGate(role))
 	var out bytes.Buffer
 	args := append([]string{
 		"record", "--cwd", root, "--change", noticeChange,

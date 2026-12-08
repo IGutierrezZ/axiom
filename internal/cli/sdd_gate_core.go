@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
@@ -105,23 +104,11 @@ func RecordGate(ctx context.Context, in sddgate.GateRecordInput) (sddgate.GateRe
 		roster = rosterFromKickoff(*sealed)
 	}
 	isRoleApply := isRoleApplyGate(parsed.Gate)
-	if isRoleApply {
-		if sealed == nil {
-			return fail(gateCoded(sddgate.GateCodeKickoffMissing, fmt.Errorf("no se puede registrar %q: el cambio %q no tiene un kickoff sellado con roster de roles; sella el kickoff primero, por ejemplo con `axiom sdd kickoff seal --cwd %s --change %s --execution-style checkpointed`",
-				parsed.Gate, parsed.Change, pathquote.Quote(workspaceRoot), pathquote.Quote(parsed.Change))))
-		}
-		if !gateKeyInRoster(parsed.Gate, roster) {
-			// refusal:by-design operator-knowledge: only the operator knows which sealed role they meant to target; the message already lists the complete valid roster, and no runnable command can pick a role for them -- the roster is fixed at kickoff time and this verb never re-seals it
-			return fail(gateCoded(sddgate.GateCodeRoleNotInRoster, fmt.Errorf("%q no pertenece al roster sellado de %q (roster: %s)", parsed.Gate, parsed.Change, strings.Join(rosterRoleNames(roster), ", "))))
-		}
+	if err := requireRosterGate(parsed, sealed, roster, workspaceRoot); err != nil {
+		return fail(err)
 	}
 
-	// Sin --actor, el actor es la identidad git de la raíz del workspace; sin identidad
-	// completa se conserva "cli" y el aviso se emite solo si el registro llega a escribirse.
-	actor, actorWarning := parsed.Actor, ""
-	if actor == "" {
-		actor, actorWarning = defaultActor(workspaceRoot, gateActorTarget)
-	}
+	actor, actorWarning := gateActor(parsed.Actor, workspaceRoot)
 	digest, err := gateArtifactDigest(changeRoot, parsed.Gate, sealed)
 	if err != nil {
 		return fail(err)
@@ -165,6 +152,9 @@ func RecordGate(ctx context.Context, in sddgate.GateRecordInput) (sddgate.GateRe
 		record.EvidenceBaseRef = evidence.BaseRef
 		record.Verified = evidence.Verified
 	}
+	if err := requireGateOpen(parsed, changeRoot, workspaceRoot); err != nil {
+		return fail(err)
+	}
 	if handOff != nil || commitReview != "" || in.ExpectedDigest != "" {
 		// The "still pending" check is repeated under the ledger lock: two recorders (exit 2 and
 		// exit 3, two approvals with a commit review mode, or the dashboard with a seen digest) racing on the same pending gate must
@@ -179,6 +169,9 @@ func RecordGate(ctx context.Context, in sddgate.GateRecordInput) (sddgate.GateRe
 	outcome.Record = record
 	if actorWarning != "" {
 		notice(gateNoticeActorIdentity)(actorWarning)
+	}
+	if text := designContextNotice(parsed, loc, changeRoot); text != "" {
+		notice(gateNoticeContextDelta)(text)
 	}
 	emitGateIntegrationEvent(loc, changeRoot, record, notice(gateNoticeIntegrationDispatch))
 

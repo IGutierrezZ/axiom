@@ -22,7 +22,10 @@ type Inputs struct {
 	Artifacts   map[string]string
 	RolePending map[string]int
 	VerifyFound bool
-	Ledger      GateLedger
+	// VerifyRequired keeps the "integration" gate closed until VerifyFound: an
+	// ISO change still needs its verify report (RF-GAT-35).
+	VerifyRequired bool
+	Ledger         GateLedger
 }
 
 // fixedGateOrder is the immutable evaluation order for the four
@@ -82,7 +85,7 @@ func EvaluateGates(in Inputs) ([]GateState, error) {
 		appendIfOpen(gate, roleApplyGateOpen(role, in), roleApplyArtifactDigest(role, in))
 	}
 
-	appendIfOpen(fixedGateOrder[3], in.VerifyFound, "")
+	appendIfOpen(fixedGateOrder[3], integrationGateOpen(in, states), "")
 
 	return states, nil
 }
@@ -263,4 +266,16 @@ func resolveGateStatus(digest string, records []GateRecord) (status, reason stri
 		return "rejected", last.Reason, false, GateRecord{}
 	}
 	return "pending", "", true, GateRecord{}
+}
+
+// integrationGateOpen opens "integration" with a verify report or, outside ISO,
+// once every blocking role has its role-apply gate approved (RF-GAT-35): the
+// verify is optional and never gates archive by itself (RF-ARC-10), so the gate
+// that does gate archive cannot depend on it. states must already hold the
+// role-apply gates.
+func integrationGateOpen(in Inputs, states []GateState) bool {
+	if in.VerifyFound {
+		return true
+	}
+	return !in.VerifyRequired && LastBlockingRoleClosed(in.Roles, states)
 }

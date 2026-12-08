@@ -421,10 +421,8 @@ func loadGovernance(changeRoot string) (*Governance, error) {
 		return nil, nil
 	}
 
-	roles := make([]multirole.RoleAssignment, 0, len(sealed.Config.Roles))
 	roleNames := make([]string, 0, len(sealed.Config.Roles))
 	for _, role := range sealed.Config.Roles {
-		roles = append(roles, multirole.RoleAssignment{Role: role.Role, GatePolicy: role.GatePolicy})
 		roleNames = append(roleNames, role.Role)
 	}
 	roster := GovernanceRoster{Source: governanceRosterSourceKickoff, Roles: roleNames}
@@ -433,24 +431,11 @@ func loadGovernance(changeRoot string) (*Governance, error) {
 		return &Governance{Kickoff: *sealed, Gates: []kickoff.GateState{}, Roster: roster}, nil
 	}
 
-	ledger, err := kickoff.LoadGates(changeRoot)
+	inputs, err := governanceInputs(changeRoot, *sealed)
 	if err != nil {
 		return nil, err
 	}
-
-	artifacts, rolePending, err := governanceArtifactInputs(changeRoot, sealed.Config.Roles)
-	if err != nil {
-		return nil, err
-	}
-
-	gates, err := kickoff.EvaluateGates(kickoff.Inputs{
-		Execution:   sealed.Config.ExecutionStyle,
-		Roles:       roles,
-		Artifacts:   artifacts,
-		RolePending: rolePending,
-		VerifyFound: hasContent(filepath.Join(changeRoot, "verify-report.md")),
-		Ledger:      ledger,
-	})
+	gates, err := kickoff.EvaluateGates(inputs)
 	if err != nil {
 		return nil, err
 	}
@@ -459,6 +444,34 @@ func loadGovernance(changeRoot string) (*Governance, error) {
 		Kickoff: *sealed,
 		Gates:   gates,
 		Roster:  roster,
+	}, nil
+}
+
+// governanceInputs reads the ledger, the artifact digests and the pending
+// tasks of a sealed, gated change: the inputs kickoff.EvaluateGates judges.
+// It is the single source both for this status and for `gate record`'s
+// opening check (GateOpeningFor, RF-GAT-35), so the two never disagree.
+func governanceInputs(changeRoot string, sealed kickoff.Kickoff) (kickoff.Inputs, error) {
+	ledger, err := kickoff.LoadGates(changeRoot)
+	if err != nil {
+		return kickoff.Inputs{}, err
+	}
+	artifacts, rolePending, err := governanceArtifactInputs(changeRoot, sealed.Config.Roles)
+	if err != nil {
+		return kickoff.Inputs{}, err
+	}
+	roles := make([]multirole.RoleAssignment, 0, len(sealed.Config.Roles))
+	for _, role := range sealed.Config.Roles {
+		roles = append(roles, multirole.RoleAssignment{Role: role.Role, GatePolicy: role.GatePolicy})
+	}
+	return kickoff.Inputs{
+		Execution:      sealed.Config.ExecutionStyle,
+		Roles:          roles,
+		Artifacts:      artifacts,
+		RolePending:    rolePending,
+		VerifyFound:    hasContent(filepath.Join(changeRoot, "verify-report.md")),
+		VerifyRequired: sealed.IsISO(),
+		Ledger:         ledger,
 	}, nil
 }
 

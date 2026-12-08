@@ -113,6 +113,8 @@ func flushGateNotices(notices []sddgate.GateNotice) {
 			emitActorIdentityWarning(n.Text)
 		case gateNoticeIntegrationDispatch:
 			_, _ = fmt.Fprintln(integrationWarnings, "Aviso: "+n.Text)
+		case gateNoticeContextDelta:
+			_, _ = fmt.Fprintln(gateContextWarnings, "Aviso: "+n.Text)
 		}
 	}
 }

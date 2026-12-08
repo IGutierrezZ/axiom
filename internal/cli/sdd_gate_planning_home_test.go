@@ -64,6 +64,7 @@ func TestSDDGateRecordPRMergedVerifiesAgainstSpecsRepositoryInCanonicalWorkspace
 	// El cambio queda sellado antes del commit S: el kickoff.yaml forma parte
 	// del contenido de repo-specs, como en un cambio real.
 	sealForGateTest(t, ws.Master, planningHomeChange)
+	openGatesForTest(t, changeRoot, kickoff.GateIntegration)
 	specsCommit := commitInGateTestRepo(t, ws.Specs, "cambio inc-99-ejemplo sellado")
 
 	workspacetest.WriteFile(t, filepath.Join(ws.Backend, "src", "servicio.txt"), "servicio de ejemplo\n")

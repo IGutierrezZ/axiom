@@ -9,6 +9,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 )
 
 const adoLifecycleTask = 77
@@ -53,6 +54,7 @@ func TestGateRecordADORoleApplyDeliversWithoutChangingOutputOrCode(t *testing.T)
 	base := newADOEnv(t, "")
 	baseRoot := base.root
 	sealForGateTest(t, baseRoot, "x")
+	openGatesForTest(t, filepath.Join(baseRoot, "openspec", "changes", "x"), kickoff.RoleApplyGate("fullstack"))
 	baseText, err := gateRecordRun(t, baseRoot, gate...)
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +69,7 @@ func TestGateRecordADORoleApplyDeliversWithoutChangingOutputOrCode(t *testing.T)
 	changeRoot := filepath.Join(e.root, "openspec", "changes", "x")
 	bindADOTask(t, e.root, changeRoot)
 	sealForGateTest(t, e.root, "x")
+	openGatesForTest(t, changeRoot, kickoff.RoleApplyGate("fullstack"))
 	var warnings bytes.Buffer
 	previous := integrationWarnings
 	integrationWarnings = &warnings
@@ -99,6 +102,7 @@ func TestGateRecordADOTrackerFailureKeepsOutputAndExitsZero(t *testing.T) {
 	base := newADOEnv(t, "")
 	baseRoot := base.root
 	sealForGateTest(t, baseRoot, "x")
+	openGatesForTest(t, filepath.Join(baseRoot, "openspec", "changes", "x"), kickoff.RoleApplyGate("fullstack"))
 	baseText, err := gateRecordRun(t, baseRoot, gate...)
 	if err != nil {
 		t.Fatal(err)
@@ -110,6 +114,7 @@ func TestGateRecordADOTrackerFailureKeepsOutputAndExitsZero(t *testing.T) {
 	bindADOTask(t, e.root, changeRoot)
 	e.srv.Reply("GET", "/contoso/Fabrikam/_apis/wit/workitems/77", adotest.Response{Status: 500, Body: "caído"})
 	sealForGateTest(t, e.root, "x")
+	openGatesForTest(t, changeRoot, kickoff.RoleApplyGate("fullstack"))
 	warnings := captureIntegrationWarnings(t)
 
 	text, err := gateRecordRun(t, e.root, gate...)

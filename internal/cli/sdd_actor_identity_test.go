@@ -436,6 +436,7 @@ func TestActorIdentityMultirepoUsesSpecsRoot(t *testing.T) {
 	if err := RunSDDKickoff(sealArgs, &bytes.Buffer{}); err != nil {
 		t.Fatalf("seal multirepo error = %v", err)
 	}
+	openGatesForTest(t, filepath.Join(ws.Home, "changes", change), kickoff.GateSpec)
 	gateArgs := []string{"record", "--cwd", ws.Master, "--change", change, "--gate", "spec", "--decision", "approved"}
 	if err := RunSDDGate(gateArgs, &bytes.Buffer{}); err != nil {
 		t.Fatalf("gate multirepo error = %v", err)

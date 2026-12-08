@@ -142,6 +142,7 @@ func TestGuardGateRecordRefusesOutsideTheChangeBranch(t *testing.T) {
 // rama del cambio y la de un rol sellado escriben la compuerta con normalidad.
 func TestGuardGateRecordWritesOnTheChangeAndRoleBranches(t *testing.T) {
 	ws := guardProject(t)
+	openGatesForTest(t, guardChangeRoot(ws), kickoff.GateSpec)
 	for _, name := range []string{"feat/x", "feat/x-core"} {
 		integrateGit(t, ws.Master, "switch", "-q", "-C", name)
 		if _, err := gateRecord(t, ws, "--gate", "spec", "--decision", "approved", "--reason", "ok en "+name); err != nil {
@@ -158,6 +159,7 @@ func TestGuardGateRecordWritesOnTheChangeAndRoleBranches(t *testing.T) {
 // esperando la rama de archivado y con la continuación `--archive`; en `feat/x-archive` procede.
 func TestGuardGateRecordIntegrationUsesTheArchiveContext(t *testing.T) {
 	ws := guardProject(t)
+	openGatesForTest(t, guardChangeRoot(ws), kickoff.GateIntegration)
 	integrateGit(t, ws.Master, "switch", "-q", "feat/x")
 	before := consentCLISnapshot(t, guardChangeRoot(ws))
 	integration := []string{"--gate", "integration", "--decision", "approved", "--evidence-kind", "attestation", "--evidence", "validado a mano"}
@@ -179,6 +181,7 @@ func TestGuardGateRecordIntegrationUsesTheArchiveContext(t *testing.T) {
 // (REQ-21.14 retirado), así que no se escribe en ningún caso.
 func TestGuardGateRecordOfTheLastRoleGuardsTheLedgerAndWritesNoHandoff(t *testing.T) {
 	ws := guardProject(t)
+	openGatesForTest(t, guardChangeRoot(ws), kickoff.RoleApplyGate("core"), kickoff.RoleApplyGate("qa"))
 	handoffPath := filepath.Join(guardChangeRoot(ws), "handoff.md")
 	firstRole := []string{"--gate", "role-apply:core", "--decision", "approved", "--reason", "ok"}
 	lastRole := []string{"--gate", "role-apply:qa", "--decision", "approved", "--reason", "ok"}

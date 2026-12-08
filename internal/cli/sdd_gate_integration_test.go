@@ -35,6 +35,7 @@ func writeDesign(t *testing.T, changeRoot, content string) {
 func TestGateRecordIntegrationApprovalsEmitEventsWithTheRecordedActor(t *testing.T) {
 	root, changeRoot, fake := integrationsWorkspace(t, fakeBlock)
 	sealForGateTest(t, root, "x")
+	openGatesForTest(t, changeRoot, kickoff.RoleApplyGate("fullstack"))
 	captureIntegrationWarnings(t)
 	writeDesign(t, changeRoot, "diseño\n")
 	if err := os.MkdirAll(filepath.Join(changeRoot, "specs", "d"), 0o755); err != nil {
@@ -76,6 +77,7 @@ func TestGateRecordIntegrationApprovalsEmitEventsWithTheRecordedActor(t *testing
 func TestGateRecordIntegrationTasksAndRejectedEmitNothingAndCreateNoFiles(t *testing.T) {
 	root, changeRoot, fake := integrationsWorkspace(t, fakeBlock)
 	sealForGateTest(t, root, "x")
+	openGatesForTest(t, changeRoot, kickoff.GateTasks)
 	captureIntegrationWarnings(t)
 
 	for _, args := range [][]string{
@@ -101,6 +103,7 @@ func TestGateRecordIntegrationFailingPluginKeepsStdoutAndExitsZero(t *testing.T)
 	// Línea base: el mismo recorrido sin bloque integrations.
 	baseRoot, baseChange, _ := integrationsWorkspace(t, "")
 	sealForGateTest(t, baseRoot, "x")
+	openGatesForTest(t, baseChange, kickoff.GateSpec)
 	writeDesign(t, baseChange, "diseño\n")
 	baseText, err := gateRecordRun(t, baseRoot, "--gate", "design", "--decision", "approved", "--reason", "ok", "--actor", "Ana")
 	if err != nil {
@@ -114,6 +117,7 @@ func TestGateRecordIntegrationFailingPluginKeepsStdoutAndExitsZero(t *testing.T)
 	root, changeRoot, fake := integrationsWorkspace(t, fakeBlock)
 	fake.FailAlways(errors.New("tracker caído"))
 	sealForGateTest(t, root, "x")
+	openGatesForTest(t, changeRoot, kickoff.GateSpec)
 	warnings := captureIntegrationWarnings(t)
 	writeDesign(t, changeRoot, "diseño\n")
 

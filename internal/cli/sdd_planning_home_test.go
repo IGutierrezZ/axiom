@@ -38,6 +38,7 @@ func assertNoOpenSpecOutsideSpecsRepository(t *testing.T, ws workspacetest.Works
 func TestGovernanceVerbsOperateOnTheSamePlanningHomeFromEveryStart(t *testing.T) {
 	ws := workspacetest.Canonical(t)
 	changeRoot := filepath.Join(ws.Home, "changes", planningHomeChange)
+	writeCLIFixture(t, filepath.Join(changeRoot, "spec.md"), "# Spec\n\nRequisito de prueba.\n")
 
 	for name, start := range canonicalStarts(ws) {
 		t.Run(name, func(t *testing.T) {

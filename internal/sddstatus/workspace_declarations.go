@@ -41,6 +41,10 @@ func decorateWorkspaceDeclarations(status *Status, location workspace.Location) 
 		status.Notes = append(status.Notes, note)
 		changed = true
 	}
+	if note, ok := designGateContextNote(status, location); ok {
+		status.Notes = append(status.Notes, note)
+		changed = true
+	}
 	archiveLine := contextPrepareLine(status, location)
 	if status.PhaseInstructions == nil || (!changed && archiveLine == "") {
 		return
@@ -170,8 +174,7 @@ func declarationCauses(status *Status, location workspace.Location) []string {
 	switch store {
 	case ArtifactStoreOpenSpec, ArtifactStoreHybrid:
 		if maintained && status.ChangeRoot != nil {
-			delta := filepath.Join(*status.ChangeRoot, contextImpactFile)
-			if _, err := os.Stat(delta); errors.Is(err, os.ErrNotExist) {
+			if delta, missing := contextDeltaMissing(*status.ChangeRoot); missing {
 				causes = append(causes, fmt.Sprintf(
 					"Falta el delta de contexto %s: registra las entradas del impacto o «Sin impacto: <motivo>».",
 					pathquote.Quote(delta)))
