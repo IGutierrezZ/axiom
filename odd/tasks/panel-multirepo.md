@@ -114,7 +114,7 @@ Git no admite dos worktrees sobre la misma rama, por lo que la integración del 
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Ajustes del repositorio de specs en multirepo (prov:WEB:1)
+### Requirement: Ajustes del repositorio de specs en multirepo (RF-WEB-60)
 
 En un proyecto `multirepo`, los ajustes por repositorio DEBEN ofrecer el repositorio de specs declarado en `workspace.specs_repository` junto a los de los roles, con sus mismos campos (`integration_branch`, `branch_prefix`, `promotion`, `branch_template`), y el parche DEBE admitir `repositories[<ruta del repositorio de specs>].<campo>`.
 
@@ -124,7 +124,7 @@ En un proyecto `multirepo`, los ajustes por repositorio DEBEN ofrecer el reposit
 - **ENTONCES** `axiom.yaml` queda con la entrada `{path: specs, integration_branch: main}`
 - **Y** no hace falta editar `axiom.yaml` a mano
 
-### Requirement: La atención del panel sigue el status nativo (prov:WEB:2)
+### Requirement: La atención del panel sigue el status nativo (RF-WEB-61)
 
 El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros.
 
@@ -133,7 +133,7 @@ El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de c
 - **CUANDO** se abre Inicio
 - **ENTONCES** el cambio aparece con «Compuerta spec pendiente» y no con «Listo para design»
 
-### Requirement: Proyecto configurado por el puntero de workspace (prov:WEB:3)
+### Requirement: Proyecto configurado por el puntero de workspace (RF-WEB-62)
 
 El selector de proyectos DEBE considerar configurado un proyecto cuya carpeta registrada tenga un `axiom.yaml` propio o un puntero `.axiom-workspace` que resuelva a uno.
 
@@ -142,7 +142,7 @@ El selector de proyectos DEBE considerar configurado un proyecto cuya carpeta re
 - **CUANDO** se listan los proyectos del hub
 - **ENTONCES** el proyecto no lleva la etiqueta «Sin configurar»
 
-### Requirement: Enlace de sesión en texto (prov:WEB:4)
+### Requirement: Enlace de sesión en texto (RF-WEB-63)
 
 `axiom ui --print-url` DEBE imprimir en la salida estándar un enlace de canje de un solo uso, ligado al puerto y con vigencia de 60 s, en lugar de abrir el navegador, tanto con el servidor ya activo como al arrancarlo. El código lo acuña la CLI en su propio proceso: nadie fuera de él lee `panel-secret`.
 
@@ -161,11 +161,11 @@ El selector de proyectos DEBE considerar configurado un proyecto cuya carpeta re
 
 Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de producción; sin disparadores de delegación). Previsión: unas 200 líneas de producción y unas 450 de pruebas; una PR (`axiom.yaml` no declara `delivery.split_hint_lines`).
 
-- [ ] **T1 (H-30a).** Ajustes ofrece el repositorio de specs de un multirepo (`internal/settings`).
-- [ ] **T2 (H-30b).** `branch status` aplica `checkSpecsRepository`; la continuación de `specs_repo_not_on_integration` dice cómo fijar la rama cuando no existe (`internal/branch`, `internal/branch/engine`).
-- [ ] **T3 (H-29).** El listado del panel proyecta `nextRecommended` y la compuerta pendiente (`internal/dashboard`).
-- [ ] **T4 (H-31).** El hub sigue `.axiom-workspace` para «configurado» (`internal/hub`).
-- [ ] **T5 (H-03).** `axiom ui --print-url` (`cmd/axiom`).
+- [x] **T1 (H-30a).** Ajustes ofrece el repositorio de specs de un multirepo (`internal/settings/document.go`, `repositoryCandidates`). Pruebas: `internal/settings/specs_repository_test.go`. Commit `083b77a2b`.
+- [x] **T2 (H-30b).** `branch status --change` aplica `checkSpecsRepository` (ahora método, `ensure_repos.go`); `SpecsRepoNotOnIntegration` recibe si la integración falta y entonces la continuación indica `repositories[<ruta>].integration_branch` en Ajustes o en `axiom.yaml`. Ayuda de `axiom branch` actualizada. Pruebas: `internal/branch/engine/status_specs_repo_test.go`. Commit `2cd118d26`.
+- [x] **T3 (H-29).** `internal/dashboard/increment_next.go` (`withNextRecommended`) proyecta `nextRecommended` y `pendingGate`; `increment.js` muestra «Compuerta <gate> pendiente» con rango 0. Pruebas: `internal/dashboard/increment_next_test.go` (Go y Node). Commit `a61dc093d`.
+- [x] **T4 (H-31).** `internal/hub/configured.go` (`isConfiguredAt`, con `workspace.LocateAt`) en las seis lecturas del hub. Pruebas: `internal/hub/configured_test.go`. Commit `d81d30df8`.
+- [x] **T5 (H-03).** `--print-url` (`cmd/axiom/ui_options.go`, `ui_launch.go`); `docs/usage.md`. Las opciones de `ui` salen de `main.go` (2094 → 2062 líneas; línea base bajada). Pruebas: `cmd/axiom/ui_print_url_test.go`. Commit `ad1852e1e`.
 - [ ] **T6.** Cierre: `axiom archive integrate --odd panel-multirepo`, `pre-pr-check`, PR, checks obligatorios, merge commit y `done`.
 
 ## Criterios de aceptación
@@ -183,12 +183,43 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 
 ## Candidatos a hallazgo
 
-(Se rellena durante la implementación.)
+- **C1 (mismo patrón que H-31, en el panel).** El servicio del dashboard lee `axiom.yaml` directamente en la carpeta registrada, sin seguir `.axiom-workspace`: `internal/dashboard/service.go:137` (alta en el hub al arrancar), `:200` (`GetWorkspace`: en una maestra multirepo devolvería «unconfigured» y la bienvenida de proyecto sin configurar), `:642`, `:697`, `:1574` (`specsRepoDir`), `backups.go:86` y `update_job.go:502`. `settings_api.go` y `service_integrations.go` ya usan `workspace.Locate`. No se corrige aquí: hay que comprobar en F7 si la copia multirepo muestra Inicio configurado (el triaje solo cita el selector).
+- **C2.** El listado del panel consulta el status nativo por cada cambio activo cuya carpeta cambió (H-29); con muchos cambios activos puede notarse en la primera carga. Sin medir.
 
 ## Progreso
 
 - 2026-12-08: worktree creado sobre `origin/main` `c6b9b9d69`; exploración y documento.
+- 2026-12-08: T1. Rojo: `TestReadOffersTheSpecsRepositoryOfAMultirepo` (falta `repositories[repo-specs].integration_branch`) y `TestPatchSetsTheIntegrationBranchOfTheSpecsRepository` (`key_not_applicable`). Verde: `go test ./internal/settings` y `go test ./internal/dashboard -run Settings` → `ok`.
+- 2026-12-08: T2. Rojo: `status` salía `not_started` con el repositorio de specs en `feat/otro`, y la continuación proponía `switch develop` con la rama inexistente. Verde: `go test ./internal/branch -run SpecsRepo`, `go test ./internal/branch/engine -run 'TestStatusMultirepo|TestEnsureMultirepo|SpecsRepo|SpecsIntegration'`, `go test ./internal/livespec` y `go test ./internal/cli -run 'Branch.*(Help|Usage|Multirepo)|TrackerFolder|BranchRole'` → `ok`. Consumidores de `Engine.Status` revisados: `branch_role.go:38` e `integrations_lifecycle.go:216` caen a `workspace.Locate` con un rechazo; `livespec/context.go:64` rechaza igual que `ensure` en ODD.
+- 2026-12-08: T3. Rojo: `ready_for_design` seguía `true` con `await-gate`, sin llamada a la pasarela; `statusFlag` daba «Esperando a roles». Verde: `go test ./internal/dashboard` (paquete tocado) → `ok`; `go test ./internal/sizeratchet` → `ok` (`service.go` sin crecer).
+- 2026-12-08: T4. Rojo: las cinco lecturas (`Register`, `List`, `SetActive`, `GetActive`, `FindWorkspace`) daban «Sin configurar». Verde: `go test ./internal/hub` y `go test ./internal/dashboard -run 'Project|Hub|Switch|Workspace'` → `ok`.
+- 2026-12-08: T5. Rojo: no compilaba (`printURL` no existía). Verde: `go test ./cmd/axiom -run 'UI|OpenUISession|DashboardAlreadyRunning|Detach'` y `go test ./internal/sizeratchet` → `ok`.
+- 2026-12-08: T6. `axiom archive integrate --odd panel-multirepo`: RF-BRA-05 modificado en `change-branch-lifecycle`; `prov:WEB:1..4` → RF-WEB-60..63 en `local-web-dashboard`.
 
 ## Siguiente paso
 
-T1: prueba en rojo de `repositoryCandidates` con el repositorio de specs y arreglo.
+T6: `scripts/axiom-worktree.ps1 pr panel-multirepo -Lane odd`, checks obligatorios, merge commit y `done`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-60
+    capability: local-web-dashboard
+    requirement: Ajustes del repositorio de specs en multirepo (RF-WEB-60)
+  - provisional: prov:WEB:2
+    definitive: RF-WEB-61
+    capability: local-web-dashboard
+    requirement: La atención del panel sigue el status nativo (RF-WEB-61)
+  - provisional: prov:WEB:3
+    definitive: RF-WEB-62
+    capability: local-web-dashboard
+    requirement: Proyecto configurado por el puntero de workspace (RF-WEB-62)
+  - provisional: prov:WEB:4
+    definitive: RF-WEB-63
+    capability: local-web-dashboard
+    requirement: Enlace de sesión en texto (RF-WEB-63)
+```

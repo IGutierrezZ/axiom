@@ -1981,3 +1981,41 @@ La tarjeta «Actualizar herramientas» de Ecosistema DEBE ofrecer, junto al cana
 - **ENTONCES** la confirmación nombra ese proyecto, su ruta y la mínima `3.11.0`
 - **Y** al confirmar la vuelta atrás continúa
 
+### Requirement: Ajustes del repositorio de specs en multirepo (RF-WEB-60)
+
+En un proyecto `multirepo`, los ajustes por repositorio DEBEN ofrecer el repositorio de specs declarado en `workspace.specs_repository` junto a los de los roles, con sus mismos campos (`integration_branch`, `branch_prefix`, `promotion`, `branch_template`), y el parche DEBE admitir `repositories[<ruta del repositorio de specs>].<campo>`.
+
+#### Scenario: Fijar la integración del repositorio de specs desde Ajustes
+- **DADO** un multirepo con `workspace.specs_repository: specs` y `git.integration_branch: develop`
+- **CUANDO** se guarda `repositories[specs].integration_branch: main` desde Ajustes
+- **ENTONCES** `axiom.yaml` queda con la entrada `{path: specs, integration_branch: main}`
+- **Y** no hace falta editar `axiom.yaml` a mano
+
+### Requirement: La atención del panel sigue el status nativo (RF-WEB-61)
+
+El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros.
+
+#### Scenario: Compuerta spec pendiente
+- **DADO** un cambio activo con spec y sin design cuyo status dice `nextRecommended: await-gate` con la compuerta `spec`
+- **CUANDO** se abre Inicio
+- **ENTONCES** el cambio aparece con «Compuerta spec pendiente» y no con «Listo para design»
+
+### Requirement: Proyecto configurado por el puntero de workspace (RF-WEB-62)
+
+El selector de proyectos DEBE considerar configurado un proyecto cuya carpeta registrada tenga un `axiom.yaml` propio o un puntero `.axiom-workspace` que resuelva a uno.
+
+#### Scenario: Multirepo con puntero
+- **DADO** un multirepo cuya carpeta maestra solo tiene `.axiom-workspace` y cuyo `axiom.yaml` vive en el repositorio de specs
+- **CUANDO** se listan los proyectos del hub
+- **ENTONCES** el proyecto no lleva la etiqueta «Sin configurar»
+
+### Requirement: Enlace de sesión en texto (RF-WEB-63)
+
+`axiom ui --print-url` DEBE imprimir en la salida estándar un enlace de canje de un solo uso, ligado al puerto y con vigencia de 60 s, en lugar de abrir el navegador, tanto con el servidor ya activo como al arrancarlo. El código lo acuña la CLI en su propio proceso: nadie fuera de él lee `panel-secret`.
+
+#### Scenario: Servidor ya activo
+- **DADO** un panel propio escuchando en el puerto 47711
+- **CUANDO** se ejecuta `axiom ui --port 47711 --print-url`
+- **ENTONCES** se imprime `http://127.0.0.1:47711/auth?code=…`
+- **Y** no se abre ningún navegador ni se escribe la página puente
+
