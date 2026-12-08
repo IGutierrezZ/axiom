@@ -2,6 +2,7 @@ package branch
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
@@ -33,6 +34,71 @@ type PublicationTarget struct {
 	PRTarget          string // BranchPlan.PRTarget de Branch, el `prTarget` de `axiom branch status`; vacío si InPlace
 	Topology          workspace.TopologyType
 	PlanningRel       string // planning home relativo a GitRoot, con «/»; vacío si es la raíz
+	// CodeBranches son las ramas que el plan da al cambio en los repositorios de código de un
+	// multirepo; solo con InPlace. Sus commits sin subir no van en el push del repositorio de specs,
+	// pero los documentos que se publican los dan por hechos (H-40), así que `publish` se niega.
+	CodeBranches []PublicationCodeBranch
+}
+
+// PublicationCodeBranch es una rama del plan en un repositorio de código de un multirepo, con las
+// ramas de las que sale, para medir qué commits suyos faltan por subir.
+type PublicationCodeBranch struct {
+	Repository        string
+	GitRoot           string
+	Branch            string
+	Roles             []string // roles del cambio que tocan el repositorio
+	From              string   // rama de seguimiento de la que sale una rama de rol; vacía en la del cambio
+	BaseBranch        string   // base del repositorio de dos etapas; vacía con una sola etapa
+	IntegrationBranch string
+}
+
+// CodeRange es el rango sin subir de una rama de código: los commits de Head que no alcanza ninguna
+// referencia de Exclude. Absent dice que la rama no existe en local (no hay código que mirar) y
+// Unknown, que no hay con qué comparar.
+type CodeRange struct {
+	Head    string
+	Exclude []string
+	Absent  bool
+	Unknown bool
+}
+
+// Range calcula el rango sin subir de la rama con exists, que dice si una referencia existe en su
+// repositorio. Es la regla de RF-PUB-04 para una rama de código, la única que comparten
+// `axiom sdd publish` y el estado de publicación del status: se excluyen las referencias remotas que
+// existen de la propia rama, de la que sale, de la base y de la integración; sin ninguna, la
+// integración local; y sin ella, el rango es desconocido. Solo lee referencias locales, sin red.
+func (b PublicationCodeBranch) Range(exists func(ref string) (bool, error)) (CodeRange, error) {
+	head := "refs/heads/" + b.Branch
+	found, err := exists(head)
+	if err != nil || !found {
+		return CodeRange{Head: head, Absent: !found}, err
+	}
+	r := CodeRange{Head: head}
+	var seen []string
+	for _, name := range []string{b.Branch, b.From, b.BaseBranch, b.IntegrationBranch} {
+		if name == "" || slices.Contains(seen, name) {
+			continue
+		}
+		seen = append(seen, name)
+		ref := "refs/remotes/origin/" + name
+		if found, err := exists(ref); err != nil {
+			return CodeRange{}, err
+		} else if found {
+			r.Exclude = append(r.Exclude, ref)
+		}
+	}
+	if len(r.Exclude) > 0 {
+		return r, nil
+	}
+	local := "refs/heads/" + b.IntegrationBranch
+	if found, err := exists(local); err != nil {
+		return CodeRange{}, err
+	} else if found {
+		r.Exclude = []string{local}
+	} else {
+		r.Unknown = true
+	}
+	return r, nil
 }
 
 // PublicationDetachedHead es el rechazo `detached_head`: el repositorio no está en ninguna rama y
@@ -125,6 +191,17 @@ type PublicationState struct {
 	Unpushed      int      // commits de HEAD fuera de las exclusiones de RF-PUB-04
 	CodeCommits   []string // SHA cortos (7) de los commits sin subir que tocan código, del más antiguo al más reciente
 	RangeTooBig   bool     // Unpushed > PublicationMaxUnpushed
+	// CodeBranches son las ramas de código de Target.CodeBranches con commits sin subir o con un
+	// rango que no se puede examinar; las demás no aparecen.
+	CodeBranches []PublicationCodeState
+}
+
+// PublicationCodeState es lo que falta por subir de una rama de código de un multirepo.
+type PublicationCodeState struct {
+	Branch       PublicationCodeBranch
+	Commits      []string // SHA cortos (7), del más antiguo al más reciente
+	RangeUnknown bool
+	RangeTooBig  bool // más de PublicationMaxUnpushed commits
 }
 
 // PublishedChangeFile es la versión publicada de un fichero de la carpeta del cambio: su contenido

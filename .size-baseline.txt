@@ -43,7 +43,7 @@ internal/openspecdoc/compose.go	Compose	162
 internal/releasepolicy/policy.go	847
 internal/releasepolicy/policy.go	validateArtifacts	177
 internal/reqid/template.go	compileTemplate	151
-internal/sddpublish/publish.go	Publisher.Run	241
+internal/sddpublish/publish.go	Publisher.Run	235
 internal/sddstatus/runtime_ledger.go	1018
 internal/sddstatus/status.go	2149
 internal/sddstatus/status.go	resolveByPreferenceOrder	263

@@ -129,9 +129,9 @@ func TestResultJSONIsStable(t *testing.T) {
 	published := Result{
 		Schema: Schema, Change: "x", Context: ContextChange, Status: StatusPublished,
 		Repository: &RepositoryRef{Name: "axiom", GitRoot: "/r"}, Remote: Remote, Branch: "inc/x",
-		Commit:             &CommitResult{SHA: "abc", Message: "docs(sdd): publicar los documentos de x", Paths: []string{"openspec/changes/x/design.md"}},
-		Push:               &PushResult{Refspec: "refs/heads/inc/x:refs/heads/inc/x", SHA: "abc", Created: true},
-		UnpublishedCommits: []string{"abc"}, Resume: ResumeSteps("x"),
+		Commit: &CommitResult{SHA: "abc", Message: "docs(sdd): publicar los documentos de x", Paths: []string{"openspec/changes/x/design.md"}},
+		Push:   &PushResult{Refspec: "refs/heads/inc/x:refs/heads/inc/x", SHA: "abc", Created: true, Commits: []string{"abc"}},
+		Resume: ResumeSteps("x"),
 	}
 	data, err := json.Marshal(published)
 	if err != nil {
@@ -139,7 +139,7 @@ func TestResultJSONIsStable(t *testing.T) {
 	}
 	const wantPublished = `{"schema":"axiom.sdd-publish/v1","change":"x","context":"change","status":"published","repository":{"name":"axiom","gitRoot":"/r"},"remote":"origin","branch":"inc/x","inPlace":false,` +
 		`"commit":{"sha":"abc","message":"docs(sdd): publicar los documentos de x","paths":["openspec/changes/x/design.md"]},` +
-		`"push":{"refspec":"refs/heads/inc/x:refs/heads/inc/x","sha":"abc","created":true},"unpublishedCommits":["abc"],` +
+		`"push":{"refspec":"refs/heads/inc/x:refs/heads/inc/x","sha":"abc","created":true,"commits":["abc"]},` +
 		`"resume":["git fetch origin","axiom branch ensure --change x --json"],"refusal":null}`
 	if string(data) != wantPublished {
 		t.Errorf("JSON publicado:\n got %s\nwant %s", data, wantPublished)

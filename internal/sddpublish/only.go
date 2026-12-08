@@ -187,7 +187,8 @@ func (p *Publisher) published(ctx context.Context, o onlyRun, result Result) Res
 		return result
 	}
 	result.Status, result.Refusal = StatusPublished, nil
-	result.Push = &PushResult{Refspec: "refs/heads/" + o.target.Branch + ":refs/heads/" + o.target.Branch, SHA: pushed, Created: !o.remoteBranchExists}
+	result.Push = &PushResult{Refspec: "refs/heads/" + o.target.Branch + ":refs/heads/" + o.target.Branch, SHA: pushed, Created: !o.remoteBranchExists, Commits: result.UnpublishedCommits}
+	result.UnpublishedCommits = nil
 	result.Resume = ResumeSteps(o.req.Change)
 	return result
 }

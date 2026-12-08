@@ -504,3 +504,53 @@ func TestCommitExcludesArchivedLocalState(t *testing.T) {
 		t.Errorf("la carpeta archivada de otro cambio no se toca:\n%s", status)
 	}
 }
+
+// H-49: `axiom change start` deja `context/` del cambio en `.git/info/exclude`. Con las exclusiones
+// del estado local como pathspec, `git add` salía con 1 («paths are ignored») y el commit nunca se
+// creaba. Commit añade solo las rutas que de verdad publica y el contexto ignorado queda fuera.
+func TestCommitPublishesAChangeWhoseContextIsIgnored(t *testing.T) {
+	t.Parallel()
+	isolateGit(t)
+	ctx := context.Background()
+	repo := newRepo(t)
+	port := NewGit()
+	set, err := docpaths.New("openspec", "x", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(repo, ".git", "info", "exclude"), "/openspec/changes/*/context/\n")
+	change := filepath.Join(repo, "openspec", "changes", "x")
+	writeFile(t, filepath.Join(change, "proposal.md"), "propuesta\n")
+	writeFile(t, filepath.Join(change, "context", "work-item.md"), "dato de un tercero\n")
+	writeFile(t, filepath.Join(change, ".gates.lock"), "")
+
+	root := "openspec/changes/x"
+	if _, err := port.Commit(ctx, repo, "docs(sdd): publicar los documentos de x", []string{root}, set.LocalStateGlobs()); err != nil {
+		t.Fatalf("Commit con context/ ignorado: %v", err)
+	}
+	touched := strings.Fields(runGit(t, repo, "diff-tree", "-r", "--no-commit-id", "--name-only", "--root", "HEAD"))
+	if want := []string{root + "/proposal.md"}; !reflect.DeepEqual(touched, want) {
+		t.Errorf("el commit tocó %q, se esperaba %q", touched, want)
+	}
+	if got := runGit(t, repo, "status", "--porcelain", "--untracked-files=all", "--ignored", "--", root); !strings.Contains(got, "!! "+root+"/context/work-item.md") {
+		t.Errorf("el contexto sigue ignorado y fuera del índice:\n%s", got)
+	}
+}
+
+// Un error real de `git add` sigue siendo un *CommandError del paso add: la enumeración de las
+// rutas publicables no lo oculta.
+func TestCommitStillReportsARealAddFailure(t *testing.T) {
+	t.Parallel()
+	isolateGit(t)
+	ctx := context.Background()
+	repo := newRepo(t)
+	writeFile(t, filepath.Join(repo, "docs", "a.md"), "a\n")
+	writeFile(t, filepath.Join(repo, ".git", "index.lock"), "")
+
+	_, err := NewGit().Commit(ctx, repo, "m", []string{"docs"}, nil)
+
+	var failure *CommandError
+	if !errors.As(err, &failure) || failure.Step != "add" || failure.ExitCode == 0 {
+		t.Fatalf("error = %v, se esperaba un *CommandError del paso add", err)
+	}
+}

@@ -188,6 +188,10 @@ La publicación admite un modo de **lista exacta de rutas** (`Request.Only`), re
 
 Antes de subir, `publish` DEBE calcular los commits sin subir de la rama contra `refs/remotes/origin/<rama>` local o, si esa referencia no existe, contra la base de integración local (`origin/<integración>` si existe y si no, la rama de integración local), solo con lecturas locales. Si alguno de esos commits modifica una ruta que no pertenece a la lista de rutas de documentación, `publish` DEBE negarse sin subir y sin deshacer el commit de documentación que ya hubiera creado, con el código tipado `code_commits_unpublished`, nombrando los commits y las rutas de código, e incluir la orden de push exacta (`git push origin <rama>:<rama>`) para que la persona decida. La negativa es informativa: NO DEBE considerarse un fallo de la aprobación de una parada ni de ningún otro registro previo.
 
+En el repositorio de specs de un `multirepo`, `publish` DEBE examinar además cada rama que el plan del cambio da en los repositorios de código y que existe en local: sus commits sin subir son los que no alcanza ninguna referencia remota existente de la propia rama, de la rama de la que sale, de la base del repositorio o de su integración (y, sin ninguna, la integración local). Todos esos commits cuentan como código: con alguno, `publish` DEBE negarse con `code_commits_unpublished` antes de subir, aunque el repositorio de specs no tenga nada que subir, nombrando cada repositorio con su rama y sus commits, e incluir la orden de push de cada rama. Una rama de código sin referencia con la que comparar DEBE dar `unpublished_range_unknown`. El estado de publicación del status DEBE aplicar la misma regla y proyectar `publication.state: code_unpublished` con esos commits y esas órdenes.
+
+Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los commits que subió y NO DEBE listarlos en `unpublishedCommits`, que queda para los commits que siguen sin subir cuando la publicación se niega.
+
 #### Scenario: Un commit de código sin subir impide el push
 
 - **DADO** la rama `inc/x` con un commit local sin subir que modifica `internal/x.go` y documentación modificada
@@ -208,6 +212,7 @@ Antes de subir, `publish` DEBE calcular los commits sin subir de la rama contra 
 - **DADO** la rama `inc/x` con dos commits sin subir que solo tocan rutas de documentación
 - **CUANDO** se ejecuta `publish --change x`
 - **ENTONCES** ambos commits se suben en el mismo push
+- **Y** la salida `--json` los lista en `push.commits` y no lleva `unpublishedCommits`
 
 #### Scenario: Sin referencia remota se compara con la base de integración
 
@@ -215,13 +220,25 @@ Antes de subir, `publish` DEBE calcular los commits sin subir de la rama contra 
 - **CUANDO** se ejecuta `publish --change x`
 - **ENTONCES** se niega con `code_commits_unpublished`
 
+#### Scenario: El código de un rol sin subir en un multirepo impide publicar
+
+- **DADO** un `multirepo` cuyo rol `backend` tiene en `repo-backend` la rama del cambio con un commit sin subir, y `tasks.backend.md` modificado en el repositorio de specs
+- **CUANDO** se ejecuta `publish --change x`
+- **ENTONCES** se niega con `code_commits_unpublished` nombrando `repo-backend`, la rama y el commit, e incluye su orden de push
+- **Y** el repositorio de specs no recibe ningún commit y el commit de documentación se conserva en local
+- **Y** `axiom sdd status` proyecta `publication.state: code_unpublished` con el mismo commit
+
+#### Scenario: La rama de un rol que aún no existe no se examina
+
+- **DADO** un `multirepo` cuyo rol `backend` aún no tiene la rama del cambio en `repo-backend`
+- **CUANDO** se ejecuta `publish --change x` con documentación modificada
+- **ENTONCES** publica los documentos
+
 #### Scenario: El cálculo no usa la red
 
 - **DADO** un observador instalado en el único punto del producto que ejecuta git
 - **CUANDO** `publish` calcula los commits sin subir
 - **ENTONCES** el observador no registra `fetch`, `pull` ni `ls-remote` antes del push
-
----
 
 ### Requirement: Negativas Tipadas sin Reintento y sin Estado a Medias (RF-PUB-05)
 

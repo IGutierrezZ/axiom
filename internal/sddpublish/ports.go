@@ -46,9 +46,10 @@ type Git interface {
 	// CommitPaths devuelve las rutas que toca un commit; en una fusión (`--cc`), solo las que la
 	// propia fusión resolvió.
 	CommitPaths(ctx context.Context, dir, sha string) ([]string, error)
-	// Commit confirma solo las rutas dadas: `git add --all -- <paths>` y
-	// `git commit --only -m <mensaje> -- <paths>`, con exclude como globs relativos a la raíz
-	// que se dejan fuera. Devuelve el SHA del commit. Un fallo es un *CommandError.
+	// Commit confirma solo las rutas dadas, con exclude como globs relativos a la raíz que se dejan
+	// fuera: prepara con `git add --all` las rutas publicables con cambios que enumera
+	// `git ls-files` (nunca las ignoradas) y confirma con `git commit --only -m <mensaje> -- <paths>`.
+	// Devuelve el SHA del commit. Un fallo es un *CommandError.
 	Commit(ctx context.Context, dir, message string, paths, exclude []string) (string, error)
 	// Push ejecuta `git push --porcelain [--set-upstream] <remote> refs/heads/<b>:refs/heads/<b>`,
 	// sin `+`, sin `--force*` y sin `--no-verify`. Un rechazo no es un error: llega en el

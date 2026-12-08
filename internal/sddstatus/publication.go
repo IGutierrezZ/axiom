@@ -3,6 +3,8 @@ package sddstatus
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
@@ -194,6 +196,7 @@ func projectPublication(state branch.PublicationState, workspaceRoot, change str
 		projection.State, projection.Unavailable = publicationUnavailable, string(branch.PublicationCodeRangeUnknown)
 		return &projection
 	}
+	role := roleCodeOf(state.CodeBranches)
 	remoteBranchMissing := func(reasons []string) []string {
 		if !state.RemoteBranch {
 			return append(reasons, publicationReasonRemoteBranch)
@@ -208,7 +211,7 @@ func projectPublication(state branch.PublicationState, workspaceRoot, change str
 			projection.Reasons = append(projection.Reasons, publicationReasonBranchAhead)
 		}
 		projection.Reasons = remoteBranchMissing(projection.Reasons)
-		if len(state.CodeCommits) > 0 {
+		if len(state.CodeCommits) > 0 || len(role.commits) > 0 {
 			projection.Reasons = append(projection.Reasons, publicationReasonCodeCommits)
 		}
 	case state.RangeTooBig:
@@ -218,8 +221,21 @@ func projectPublication(state branch.PublicationState, workspaceRoot, change str
 	case len(state.CodeCommits) > 0:
 		projection.State = publicationCodeUnpublished
 		projection.Reasons = remoteBranchMissing([]string{publicationReasonCodeCommits})
-		projection.PushCommand = publicationPushCommand(state.Target.GitRoot, state.Target.Branch)
-		projection.CodeCommits = state.CodeCommits
+		projection.PushCommand = strings.Join(append([]string{publicationPushCommand(state.Target.GitRoot, state.Target.Branch)}, role.pushes...), "; ")
+		projection.CodeCommits = append(slices.Clone(state.CodeCommits), role.commits...)
+	// The code branches of a multirepo, in the order `publish` refuses: an unknown or too big range
+	// first, then the unpushed commits (H-40).
+	case role.unknown:
+		projection.State, projection.Unavailable = publicationUnavailable, string(branch.PublicationCodeRangeUnknown)
+	case role.tooBig != nil:
+		projection.State = publicationCodeUnpublished
+		projection.Reasons = []string{publicationReasonRangeTooBig}
+		projection.PushCommand = publicationPushCommand(role.tooBig.GitRoot, role.tooBig.Branch)
+	case len(role.commits) > 0:
+		projection.State = publicationCodeUnpublished
+		projection.Reasons = []string{publicationReasonCodeCommits}
+		projection.PushCommand = strings.Join(role.pushes, "; ")
+		projection.CodeCommits = role.commits
 	case state.Unpushed > 0:
 		projection.State = publicationPending
 		projection.Reasons = remoteBranchMissing([]string{publicationReasonBranchAhead})
@@ -233,6 +249,34 @@ func projectPublication(state branch.PublicationState, workspaceRoot, change str
 		}
 	}
 	return &projection
+}
+
+// roleCode summarizes the code branches of a multirepo with something left to push (H-40): their
+// unpushed commits, the push command of each such branch, and whether a range is unknown or too big.
+type roleCode struct {
+	commits []string
+	pushes  []string
+	unknown bool
+	tooBig  *branch.PublicationCodeBranch
+}
+
+func roleCodeOf(states []branch.PublicationCodeState) roleCode {
+	var role roleCode
+	for i := range states {
+		code := states[i]
+		switch {
+		case code.RangeUnknown:
+			role.unknown = true
+		case code.RangeTooBig:
+			if role.tooBig == nil {
+				role.tooBig = &states[i].Branch
+			}
+		case len(code.Commits) > 0:
+			role.commits = append(role.commits, code.Commits...)
+			role.pushes = append(role.pushes, publicationPushCommand(code.Branch.GitRoot, code.Branch.Branch))
+		}
+	}
+	return role
 }
 
 // publicationPushCommand is the command that pushes the branch by hand, for the person: the same

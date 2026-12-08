@@ -215,6 +215,8 @@ func TestProjectPublication(t *testing.T) {
 		return facts
 	}
 	docs := []string{"openspec/changes/x/design.md"}
+	backend := branch.PublicationCodeBranch{Repository: "repo-backend", GitRoot: `C:\ws\repo-backend`, Branch: "feat/x", IntegrationBranch: "main"}
+	backendPush := "git -C " + pathquote.Quote(`C:\ws\repo-backend`) + " push origin feat/x:feat/x"
 
 	cases := []struct {
 		name  string
@@ -242,6 +244,29 @@ func TestProjectPublication(t *testing.T) {
 			&PublicationProjection{State: "pending", Reasons: []string{"branch_ahead"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", Invocation: invocation}},
 		{"documentación sin subir en una rama sin remota", state(func(s *branch.PublicationState) { s.Unpushed, s.RemoteBranch = 1, false }),
 			&PublicationProjection{State: "pending", Reasons: []string{"branch_ahead", "remote_branch_missing"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", Invocation: invocation}},
+		// H-40: las ramas de código de un multirepo con commits sin subir.
+		{"código de un rol sin subir", state(func(s *branch.PublicationState) {
+			s.CodeBranches = []branch.PublicationCodeState{{Branch: backend, Commits: []string{"bbb1111"}}}
+		}),
+			&PublicationProjection{State: "code_unpublished", Reasons: []string{"code_commits"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", PushCommand: backendPush, CodeCommits: []string{"bbb1111"}}},
+		{"código de un rol y de la rama publicada", state(func(s *branch.PublicationState) {
+			s.Unpushed, s.CodeCommits = 1, []string{"abc1234"}
+			s.CodeBranches = []branch.PublicationCodeState{{Branch: backend, Commits: []string{"bbb1111"}}}
+		}),
+			&PublicationProjection{State: "code_unpublished", Reasons: []string{"code_commits"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", PushCommand: push + "; " + backendPush, CodeCommits: []string{"abc1234", "bbb1111"}}},
+		{"documentación sin confirmar con código de un rol", state(func(s *branch.PublicationState) {
+			s.DirtyDocs = docs
+			s.CodeBranches = []branch.PublicationCodeState{{Branch: backend, Commits: []string{"bbb1111"}}}
+		}),
+			&PublicationProjection{State: "pending", Reasons: []string{"docs_uncommitted", "code_commits"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", Invocation: invocation}},
+		{"rango desconocido de un rol", state(func(s *branch.PublicationState) {
+			s.CodeBranches = []branch.PublicationCodeState{{Branch: backend, RangeUnknown: true}, {Branch: backend, Commits: []string{"bbb1111"}}}
+		}),
+			&PublicationProjection{State: "unavailable", Remote: "origin", Branch: "feat/x", PRTarget: "main", Unavailable: "unpublished_range_unknown"}},
+		{"rango demasiado grande de un rol", state(func(s *branch.PublicationState) {
+			s.CodeBranches = []branch.PublicationCodeState{{Branch: backend, RangeTooBig: true}}
+		}),
+			&PublicationProjection{State: "code_unpublished", Reasons: []string{"range_too_big"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", PushCommand: backendPush}},
 		{"nada que confirmar ni subir", state(func(*branch.PublicationState) {}), nil},
 		{"sin rama remota pero sin nada que subir", state(func(s *branch.PublicationState) { s.RemoteBranch = false }), nil},
 	}
