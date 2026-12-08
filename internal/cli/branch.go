@@ -132,7 +132,9 @@ y ensure lo avisa.
 
 En un multirepo el repositorio de specs se trabaja in situ en su rama de integración:
 ensure nunca crea en él ramas, worktrees ni checkout, y si está en otra rama (o con HEAD
-desacoplado) rechaza con specs_repo_not_on_integration. Cada repositorio de código con un
+desacoplado) rechaza con specs_repo_not_on_integration; status --change aplica la misma
+comprobación. Si esa rama no existe en el repositorio de specs, se fija en Ajustes del panel
+(repositories[<ruta>].integration_branch). Cada repositorio de código con un
 rol recibe <prefijo>/<cambio> desde su propia integración, con el worktree fuera de la
 carpeta maestra.
 

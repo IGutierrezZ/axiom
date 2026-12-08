@@ -372,7 +372,7 @@ El modelo DEBE evaluarse por repositorio: en un mismo cambio un repositorio pued
 El tratamiento de cada repositorio DEBE depender de su papel:
 
 - **`monorepo-embedded`**: el repositorio del planning home es un repositorio con rama de cambio y recibe el modelo de RF-BRA-04, con worktree según el modo de trabajo.
-- **`multirepo`, repositorio de specs**: se trabaja SIEMPRE in situ, en su rama de integración. `ensure` NO DEBE crear en él ramas del cambio, ramas de rol, ramas de archivado ni worktrees. `ensure` NO DEBE hacer checkout en él: si no está en su rama de integración, o está en una rama de rol del cambio, DEBE rechazar con `specs_repo_not_on_integration`, nombrando la rama actual y la continuación.
+- **`multirepo`, repositorio de specs**: se trabaja SIEMPRE in situ, en su rama de integración. `ensure` NO DEBE crear en él ramas del cambio, ramas de rol, ramas de archivado ni worktrees. `ensure` NO DEBE hacer checkout en él: si no está en su rama de integración, o está en una rama de rol del cambio, DEBE rechazar con `specs_repo_not_on_integration`, nombrando la rama actual y la continuación. `status` con cambio DEBE aplicar la misma comprobación y rechazar igual. Si la rama de integración no existe en el repositorio de specs (ni local ni en `origin`), la continuación DEBE indicar cómo fijarla: `repositories[<ruta>].integration_branch` en Ajustes del panel o en `axiom.yaml`.
 - **`multirepo`, repositorios de código**: cada repositorio tocado por algún rol del cambio recibe el modelo de RF-BRA-04 desde su propia rama de integración.
 
 Git no admite dos worktrees sobre la misma rama, por lo que la integración del repositorio de specs solo puede trabajarse in situ.
@@ -394,12 +394,21 @@ Git no admite dos worktrees sobre la misma rama, por lo que la integración del 
 - **CUANDO** se ejecuta `ensure --change x`
 - **ENTONCES** se rechaza con `specs_repo_not_on_integration`
 
+#### Scenario: status aplica la comprobación del repositorio de specs
+- **DADO** un multirepo cuyo repositorio de specs está en `main` y cuya integración efectiva es `develop`
+- **CUANDO** se ejecuta `status --change x`
+- **ENTONCES** se rechaza con `specs_repo_not_on_integration`, igual que `ensure`
+
+#### Scenario: La integración del repositorio de specs no existe
+- **DADO** un multirepo cuyo repositorio de specs solo tiene `main` y cuya integración efectiva es `develop`
+- **CUANDO** `ensure --change x` rechaza con `specs_repo_not_on_integration`
+- **ENTONCES** la continuación no propone `git switch develop`
+- **Y** indica fijar `repositories[<ruta>].integration_branch` en Ajustes del panel o en `axiom.yaml`
+
 #### Scenario: En monorepo embebido el repositorio del planning home recibe la rama del cambio
 - **DADO** un monorepo `monorepo-embedded` con un rol
 - **CUANDO** se ejecuta `ensure --change x`
 - **ENTONCES** el repositorio del planning home recibe la rama `feat/x` y, en modo `worktree`, un worktree
-
----
 
 ### Requirement: Raíz Git Real de Cada Repositorio (RF-BRA-06)
 

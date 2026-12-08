@@ -1093,38 +1093,6 @@ func resolveHandoffFile(workspaceRoot, change string) (string, error) {
 	return foundPaths[0], nil
 }
 
-// uiOptions son las banderas de `axiom ui`.
-type uiOptions struct {
-	port      int
-	noBrowser bool
-	detach    bool
-	path      string
-	// postUpdateSync la pone el dashboard viejo al relanzarse tras actualizarse a sí
-	// mismo: el proceso nuevo debe quedarse con el MISMO puerto y sincronizar el
-	// workspace con los assets de la versión nueva.
-	postUpdateSync bool
-	// rotateSecret regenera el secreto del panel antes de arrancar (F0-7).
-	rotateSecret bool
-}
-
-// postUpdatePortWait es lo que el proceso relanzado espera a que el viejo libere el puerto.
-const postUpdatePortWait = 10 * time.Second
-
-func parseUIFlags(args []string) (uiOptions, error) {
-	fs := flag.NewFlagSet("ui", flag.ContinueOnError)
-	var opts uiOptions
-	fs.IntVar(&opts.port, "port", dashboard.DefaultPort, fmt.Sprintf("Puerto de escucha para el servidor web (default: %d)", dashboard.DefaultPort))
-	fs.BoolVar(&opts.noBrowser, "no-browser", false, "No abrir automáticamente el navegador")
-	fs.BoolVar(&opts.detach, "detach", false, "Lanzar el servidor en segundo plano sin consola, abrir la ventana y salir")
-	fs.StringVar(&opts.path, "path", ".", "Ruta base del espacio de trabajo")
-	fs.BoolVar(&opts.postUpdateSync, "post-update-sync", false, "Uso interno: arranque tras una actualización desde el dashboard (mismo puerto y sincronización del workspace)")
-	fs.BoolVar(&opts.rotateSecret, "rotate-secret", false, "Regenerar el secreto del panel: invalida todas las sesiones abiertas y sigue arrancando con una sesión nueva")
-	if err := fs.Parse(args); err != nil {
-		return uiOptions{}, err
-	}
-	return opts, nil
-}
-
 // probeAxiomFn es la costura del sondeo del puerto; las pruebas la sustituyen.
 var probeAxiomFn = dashboard.ProbeAxiom
 
@@ -1161,7 +1129,7 @@ func runUI(args []string) {
 		fmt.Printf("Error al analizar banderas: %v\n", err)
 		os.Exit(1)
 	}
-	portFlag, noBrowserFlag, detachFlag, pathFlag := &opts.port, &opts.noBrowser, &opts.detach, &opts.path
+	portFlag, detachFlag, pathFlag := &opts.port, &opts.detach, &opts.path
 
 	baseDir, err := filepath.Abs(*pathFlag)
 	if err != nil {
@@ -1210,7 +1178,7 @@ func runUI(args []string) {
 		os.Exit(1)
 	case dashboard.ProbeOurs:
 		fmt.Printf("Axiom ya está activo en http://127.0.0.1:%d\n", *portFlag)
-		if err := openUISession(*portFlag, secret, *noBrowserFlag); err != nil {
+		if err := openUISession(*portFlag, secret, opts.open()); err != nil {
 			fmt.Printf("[ERROR] %v\n", err)
 			os.Exit(1)
 		}
@@ -1219,7 +1187,7 @@ func runUI(args []string) {
 
 	// Arranque desacoplado: el servidor vive en un proceso hijo sin consola.
 	if *detachFlag {
-		os.Exit(runUIDetached(*portFlag, baseDir, secret, *noBrowserFlag))
+		os.Exit(runUIDetached(*portFlag, baseDir, secret, opts.open()))
 	}
 
 	svc := dashboard.NewServiceWithHub(baseDir, hubMgr)
@@ -1261,16 +1229,16 @@ func runUI(args []string) {
 	fmt.Println("  Presiona Ctrl+C para detener el servidor.")
 	fmt.Println("================================================================================")
 
-	if !*noBrowserFlag {
-		// El código se acuña en el propio proceso y el navegador se abre con una página puente.
+	if mode := opts.open(); mode != uiOpenNone {
+		// El código se acuña en el propio proceso: se imprime (--print-url) o el navegador se abre con una página puente.
 		go func() {
 			time.Sleep(150 * time.Millisecond)
-			if err := openUISession(actualPort, secret, false); err != nil {
+			if err := openUISession(actualPort, secret, mode); err != nil {
 				fmt.Printf("  (Aviso: no se pudo abrir el panel con sesión: %v)\n", err)
 			}
 		}()
 	} else {
-		fmt.Println("  Para entrar desde el navegador, ejecuta `axiom ui` en otra terminal (abre un enlace de sesión de un solo uso).")
+		fmt.Println("  Para entrar, ejecuta `axiom ui` (abre el navegador) o `axiom ui --print-url` (imprime el enlace) en otra terminal: el enlace es de un solo uso.")
 	}
 
 	// Esperar señal de parada

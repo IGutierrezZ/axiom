@@ -236,7 +236,7 @@ func upsertWorkspace(cfg *HubConfig, absPath, name, topology string) int {
 
 	now := time.Now()
 	cleanPath := filepath.Clean(absPath)
-	isCfg := fileExists(filepath.Join(cleanPath, "axiom.yaml"))
+	isCfg := isConfiguredAt(cleanPath)
 
 	// Verificar si ya existe por ruta normalizada
 	for i, w := range cfg.Workspaces {
@@ -390,7 +390,7 @@ func (m *Manager) List() ([]WorkspaceRecord, error) {
 	result := make([]WorkspaceRecord, len(cfg.Workspaces))
 	for i, w := range cfg.Workspaces {
 		result[i] = w
-		result[i].IsConfigured = fileExists(filepath.Join(w.Path, "axiom.yaml"))
+		result[i].IsConfigured = isConfiguredAt(w.Path)
 	}
 
 	return result, nil
@@ -410,7 +410,7 @@ func (m *Manager) SetActive(idOrPath string) (*WorkspaceRecord, error) {
 			if w.ID == idOrPath || strings.EqualFold(filepath.Clean(w.Path), cleanTarget) {
 				cfg.ActiveWorkspace = w.ID
 				cfg.Workspaces[i].LastAccessed = time.Now()
-				cfg.Workspaces[i].IsConfigured = fileExists(filepath.Join(w.Path, "axiom.yaml"))
+				cfg.Workspaces[i].IsConfigured = isConfiguredAt(w.Path)
 
 				if err := m.saveUnlocked(cfg); err != nil {
 					return err
@@ -442,7 +442,7 @@ func (m *Manager) GetActive() (*WorkspaceRecord, error) {
 	if cfg.ActiveWorkspace != "" {
 		for _, w := range cfg.Workspaces {
 			if w.ID == cfg.ActiveWorkspace {
-				w.IsConfigured = fileExists(filepath.Join(w.Path, "axiom.yaml"))
+				w.IsConfigured = isConfiguredAt(w.Path)
 				return &w, nil
 			}
 		}
@@ -451,7 +451,7 @@ func (m *Manager) GetActive() (*WorkspaceRecord, error) {
 	// 2. Si no hay activo configurado pero hay workspaces, retornar el primero
 	if len(cfg.Workspaces) > 0 {
 		w := cfg.Workspaces[0]
-		w.IsConfigured = fileExists(filepath.Join(w.Path, "axiom.yaml"))
+		w.IsConfigured = isConfiguredAt(w.Path)
 		return &w, nil
 	}
 
@@ -471,7 +471,7 @@ func (m *Manager) FindWorkspace(idOrPath string) (*WorkspaceRecord, error) {
 	cleanTarget := filepath.Clean(idOrPath)
 	for _, w := range cfg.Workspaces {
 		if w.ID == idOrPath || strings.EqualFold(w.Name, idOrPath) || strings.EqualFold(filepath.Clean(w.Path), cleanTarget) {
-			w.IsConfigured = fileExists(filepath.Join(w.Path, "axiom.yaml"))
+			w.IsConfigured = isConfiguredAt(w.Path)
 			return &w, nil
 		}
 	}

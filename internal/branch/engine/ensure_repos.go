@@ -210,8 +210,10 @@ func pointers(repositories []branch.RepoFacts) []*branch.RepoFacts {
 // checkSpecsRepository es la comprobación del repositorio de specs de un multirepo (RF-BRA-05): se
 // trabaja in situ, en su rama de integración, y `ensure` nunca hace checkout en él. Fuera de ella
 // (otra rama, una rama de rol del cambio o HEAD desacoplado) rechaza con
-// `specs_repo_not_on_integration`. La rama actual se lee de ficheros, sin lanzar procesos.
-func checkSpecsRepository(operation, cwd string, repo branch.RepoPlan, facts changeFacts) *branch.Refusal {
+// `specs_repo_not_on_integration`; `status` aplica la misma comprobación (H-30). La rama actual se
+// lee de ficheros, sin lanzar procesos; solo al rechazar se mira si la integración existe (local o
+// en origin), para que la continuación no proponga cambiar a una rama inexistente.
+func (e *Engine) checkSpecsRepository(ctx context.Context, operation, cwd string, repo branch.RepoPlan, facts changeFacts) *branch.Refusal {
 	current, detached, err := gitcommon.ReadHead(repo.GitRoot)
 	if err != nil {
 		return branch.GitFailed(operation, cwd, "leer la rama actual del repositorio de specs "+repo.GitRoot, err)
@@ -219,5 +221,22 @@ func checkSpecsRepository(operation, cwd string, repo branch.RepoPlan, facts cha
 	if !detached && current == repo.IntegrationBranch {
 		return nil
 	}
-	return branch.SpecsRepoNotOnIntegration(operation, facts.input.Change, cwd, facts.input.Lane, repo, current, detached)
+	_, exists, err := e.resolveBase(ctx, branch.RepoPlan{GitRoot: repo.GitRoot, IntegrationBranch: repo.IntegrationBranch})
+	if err != nil {
+		return gitRefusal(operation, cwd, "resolver la rama de integración del repositorio de specs "+repo.GitRoot, err)
+	}
+	return branch.SpecsRepoNotOnIntegration(operation, facts.input.Change, cwd, facts.input.Lane, repo, current, detached, !exists)
+}
+
+// checkSpecsRepositories aplica checkSpecsRepository a los repositorios de specs in situ del plan.
+func (e *Engine) checkSpecsRepositories(ctx context.Context, operation, cwd string, plan branch.ChangePlan, facts changeFacts) *branch.Refusal {
+	for _, repo := range plan.Repositories {
+		if repo.Role != branch.RepoSpecsInPlace || len(repo.Branches) != 0 {
+			continue
+		}
+		if refusal := e.checkSpecsRepository(ctx, operation, cwd, repo, facts); refusal != nil {
+			return refusal
+		}
+	}
+	return nil
 }

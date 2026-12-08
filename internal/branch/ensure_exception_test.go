@@ -69,7 +69,7 @@ var multirepoTestSpecs = RepoPlan{
 }
 
 func TestMultirepoSpecsRepoNotOnIntegrationNamesTheBranchesAndAnExecutableContinuation(t *testing.T) {
-	refusal := SpecsRepoNotOnIntegration("ensure", "x", modeTestCWD, LaneSDD, multirepoTestSpecs, "feat/otro", false)
+	refusal := SpecsRepoNotOnIntegration("ensure", "x", modeTestCWD, LaneSDD, multirepoTestSpecs, "feat/otro", false, false)
 
 	if refusal.Code != CodeSpecsRepoNotOnIntegration {
 		t.Fatalf("código = %s, se esperaba specs_repo_not_on_integration", refusal.Code)
@@ -93,7 +93,7 @@ func TestMultirepoSpecsRepoNotOnIntegrationNamesTheBranchesAndAnExecutableContin
 }
 
 func TestMultirepoSpecsRepoNotOnIntegrationWithADetachedHeadAndTheOddLane(t *testing.T) {
-	refusal := SpecsRepoNotOnIntegration("ensure", "mi-feature", modeTestCWD, LaneODD, multirepoTestSpecs, "", true)
+	refusal := SpecsRepoNotOnIntegration("ensure", "mi-feature", modeTestCWD, LaneODD, multirepoTestSpecs, "", true, false)
 
 	if !strings.Contains(refusal.Message, "HEAD desacoplado") || refusal.Details["branch"] != "" {
 		t.Errorf("mensaje %q, details %v; se esperaba HEAD desacoplado sin rama", refusal.Message, refusal.Details)
