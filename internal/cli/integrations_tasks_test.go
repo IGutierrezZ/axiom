@@ -76,6 +76,9 @@ func newTasksEnvWith(t *testing.T, block string, style kickoff.ExecutionStyle, d
 	e.srv.SeedTypeFields("Task", hoursOriginalField, hoursRemainingField, hoursCompletedField)
 
 	if style == kickoff.ExecutionCheckpointed {
+		if design == "" {
+			openGatesForTest(t, changeRoot, kickoff.GateDesign)
+		}
 		var out bytes.Buffer
 		if err := RunSDDGate([]string{"record", "--cwd", e.root, "--change", "x", "--gate", "design", "--decision", "approved", "--reason", "ok", "--actor", "Ana"}, &out); err != nil {
 			t.Fatalf("aprobar la compuerta design: %v", err)

@@ -29,6 +29,7 @@ func sealForGateTest(t *testing.T, root, change string, extra ...string) {
 func TestRunSDDGateRecordApprovedAppendsRecord(t *testing.T) {
 	root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
 	sealForGateTest(t, root, "inc-99-example")
+	openGatesForTest(t, changeRoot, kickoff.GateSpec)
 
 	var out bytes.Buffer
 	err := RunSDDGate([]string{
@@ -193,6 +194,7 @@ func TestRunSDDGateShowOnEmptyLedger(t *testing.T) {
 func TestRunSDDGateRecordEmitsLastRoleNoticeExactlyOnceForSingleFullstackRole(t *testing.T) {
 	root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
 	sealForGateTest(t, root, "inc-99-example")
+	openGatesForTest(t, changeRoot, kickoff.RoleApplyGate("fullstack"))
 
 	var out bytes.Buffer
 	err := RunSDDGate([]string{
@@ -221,6 +223,7 @@ func TestRunSDDGateRecordEmitsLastRoleNoticeExactlyOnceForSingleFullstackRole(t 
 func TestRunSDDGateRecordLastRoleOfSeveralEmitsNoticeWithoutHandoffFile(t *testing.T) {
 	root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
 	sealForGateTest(t, root, "inc-99-example", "--role", "core", "--role", "web")
+	openGatesForTest(t, changeRoot, kickoff.RoleApplyGate("core"), kickoff.RoleApplyGate("web"))
 
 	var first bytes.Buffer
 	if err := RunSDDGate([]string{
@@ -254,6 +257,7 @@ func TestRunSDDGateRecordLastRoleOfSeveralEmitsNoticeWithoutHandoffFile(t *testi
 func TestRunSDDGateRecordNoNoticeWithRolesStillPending(t *testing.T) {
 	root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
 	sealForGateTest(t, root, "inc-99-example", "--role", "core", "--role", "web")
+	openGatesForTest(t, changeRoot, kickoff.RoleApplyGate("core"))
 
 	var out bytes.Buffer
 	err := RunSDDGate([]string{

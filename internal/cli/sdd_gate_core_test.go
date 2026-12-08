@@ -32,8 +32,10 @@ func readLedgerWithoutTimestamps(t *testing.T, changeRoot string) string {
 func TestRecordGateMatchesCLI(t *testing.T) {
 	cliRoot, cliChange := newGovernanceWorkspace(t, "inc-99-example")
 	sealForGateTest(t, cliRoot, "inc-99-example")
+	openGatesForTest(t, cliChange, kickoff.GateSpec)
 	coreRoot, coreChange := newGovernanceWorkspace(t, "inc-99-example")
 	sealForGateTest(t, coreRoot, "inc-99-example")
+	openGatesForTest(t, coreChange, kickoff.GateSpec)
 
 	var out bytes.Buffer
 	if err := RunSDDGate([]string{"record", "--cwd", cliRoot, "--change", "inc-99-example", "--gate", "spec", "--decision", "approved", "--reason", "ok", "--actor", "maintainer"}, &out); err != nil {

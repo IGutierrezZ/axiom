@@ -307,6 +307,7 @@ func canaryVerbs() []canaryVerb {
 			seedADOTaskProcess(e, "Active")
 			bindADOTask(t, e.root, filepath.Join(e.root, "openspec", "changes", "x"))
 			sealForGateTest(t, e.root, "x")
+			openGatesForTest(t, filepath.Join(e.root, "openspec", "changes", "x"), kickoff.RoleApplyGate("fullstack"))
 			t.Setenv(adoPATEnv, adoCanary)
 			return e, func(t *testing.T, asJSON bool) []string {
 				var warnings bytes.Buffer
