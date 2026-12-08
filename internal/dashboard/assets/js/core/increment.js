@@ -66,10 +66,15 @@ export function typeChip(inc) {
 
 // ---- Bandera de estado (una sola, por prioridad) -----------------------------------
 
-// Prioridad: ready_for_global_verify > waiting_roles > ready_for_archive >
-// pending_spec > ready_for_design.
+// Prioridad: compuerta pendiente (nextRecommended del status nativo) >
+// ready_for_global_verify > waiting_roles > ready_for_archive > pending_spec >
+// ready_for_design. Con una compuerta esperando decisión, el servidor ya apaga las
+// banderas que proponen avanzar (H-29).
 export function statusFlag(inc) {
   if (!inc || isArchived(inc)) return null;
+  if (inc.nextRecommended === 'await-gate') {
+    return { id: 'gate', label: inc.pendingGate ? `Compuerta ${inc.pendingGate} pendiente` : 'Compuerta pendiente', tone: 'warn', iconName: 'clock' };
+  }
   if (inc.ready_for_global_verify) return { id: 'gverify', label: 'Verificación global pendiente', tone: 'accent', iconName: 'shield' };
   if (inc.waiting_roles) {
     const roles = (inc.pending_roles || []).join(', ');
@@ -209,9 +214,9 @@ export function needsAttention(inc) {
   return statusFlag(inc) !== null;
 }
 
-// Orden de la lista: verificación global, roles, archivado y, por último, spec
-// y design (mismo rango). A igual rango, por nombre.
-const ATTENTION_RANK = { gverify: 0, waiting: 1, archive: 2, spec: 3, design: 3 };
+// Orden de la lista: compuerta pendiente y verificación global, roles, archivado
+// y, por último, spec y design (mismo rango). A igual rango, por nombre.
+const ATTENTION_RANK = { gate: 0, gverify: 0, waiting: 1, archive: 2, spec: 3, design: 3 };
 
 // attentionItems devuelve [{inc, flag}] de los activos que necesitan atención, ya ordenados.
 export function attentionItems(increments) {

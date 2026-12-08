@@ -41,10 +41,11 @@ func TestHomeAttentionRuleIsDefinedOnce(t *testing.T) {
 	if !strings.Contains(shared, "statusFlag(inc) !== null") {
 		t.Errorf("needsAttention debe derivarse de statusFlag para no duplicar las banderas")
 	}
-	// Prioridad de la lista: verificación global, roles, archivado, y spec/design al final.
-	rank := regexp.MustCompile(`ATTENTION_RANK = \{ gverify: 0, waiting: 1, archive: 2, spec: 3, design: 3 \}`)
+	// Prioridad de la lista: compuerta pendiente y verificación global, roles, archivado, y
+	// spec/design al final.
+	rank := regexp.MustCompile(`ATTENTION_RANK = \{ gate: 0, gverify: 0, waiting: 1, archive: 2, spec: 3, design: 3 \}`)
 	if !rank.MatchString(shared) {
-		t.Errorf("increment.js no declara la prioridad gverify > waiting > archive > spec/design")
+		t.Errorf("increment.js no declara la prioridad gate/gverify > waiting > archive > spec/design")
 	}
 
 	home := readAsset(t, "js/screens/inicio.js")

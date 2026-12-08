@@ -30,4 +30,9 @@ type IncrementSummaryDTO struct {
 	// PendingArchive marca un cambio activo ya presente en la rama de integración que aún no se
 	// ha archivado (RF-BRA-21). Es informativo: no bloquea nada.
 	PendingArchive bool `json:"pendingArchive,omitempty"`
+	// NextRecommended es el `nextRecommended` del status nativo de un cambio activo, y PendingGate la
+	// compuerta que espera con `await-gate` (H-29). Vacíos si el status no se pudo leer: entonces las
+	// banderas salen de los ficheros.
+	NextRecommended string `json:"nextRecommended,omitempty"`
+	PendingGate     string `json:"pendingGate,omitempty"`
 }
