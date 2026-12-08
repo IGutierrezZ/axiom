@@ -87,10 +87,11 @@ func (p *Plugin) ResolveIdentity(ctx context.Context, req integrations.IdentityR
 func (c *Client) connectionData(ctx context.Context) (integrations.TrackerIdentity, string, error) {
 	var resp connectionDataResponse
 	err := c.do(ctx, request{
-		method:    "GET",
-		segments:  []string{"_apis", "connectionData"},
-		operation: "leer connectionData",
-		retryable: true,
+		method:     "GET",
+		segments:   []string{"_apis", "connectionData"},
+		apiVersion: connectionDataAPIVersion,
+		operation:  "leer connectionData",
+		retryable:  true,
 	}, &resp)
 	if err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

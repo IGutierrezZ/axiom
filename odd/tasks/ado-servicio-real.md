@@ -1,0 +1,142 @@
+# ODD: plugin de Azure DevOps frente al servicio real (ado-servicio-real)
+
+> **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/ado-servicio-real.md`. Espejo Engram: `odd/ado-servicio-real/tasks`.
+> Rama: `fix/ado-servicio-real` · worktree `C:\repos\axiom-wt\ado-servicio-real\axiom` · base `origin/main` `c6b9b9d69` (v4.1.0).
+
+Tipo: bug
+
+## Objetivo
+
+Que el plugin `azure-devops` se comporte igual contra Azure DevOps real que contra el simulador `adotest`, en los tres puntos que destapó la prueba de migración (F6, unidad U3 del triaje):
+
+- **H-48.** `integrations connect` sin `--user` resuelve la identidad: `connectionData` se pide con la versión preview que exige el servicio.
+- **H-53.** `summary push` deja de sustituir la descripción que escribió el PO: escribe y reescribe solo un bloque delimitado «Resumen de Axiom» y conserva el resto.
+- **H-56.** `summary push` quita de verdad las etiquetas `req:` que ya no corresponden.
+
+Y que `adotest` rechace o transforme lo mismo que el servicio, para que las pruebas detecten estos fallos.
+
+## Exploración (en `c6b9b9d69`)
+
+### H-48 · `connectionData` y `api-version`
+
+- Causa confirmada: `internal/integrations/azuredevops/client.go:29` fija `APIVersion = "7.1"` y `client.go:263` (`buildURL`) la pone en toda petición, sin excepción por endpoint; `client.go:276` (`withAPIVersion`) hace lo mismo con las URL absolutas. `identity.go:87-93` pide `GET {org}/_apis/connectionData` por ese mismo camino.
+- El servicio real respondió HTTP 400 y pide `7.1-preview` (HALLAZGOS.md, H-48, F6 sobre el work item 6780). El simulador no mira `api-version` (`adotest/server.go:184-215`, `find` solo compara método y ruta), por eso `identity_test.go` pasa.
+- Documentación oficial (Microsoft Learn, REST 7.1), comprobada página a página:
+  - GA en `7.1` (sin preview): Teams `get-team-members-with-extended-properties`, `wit/work-item-types/list`, `wit/work-item-type-states/list`, `work/iterations/list`, `git/repositories/list`, `wit/work-items/update`.
+  - `connectionData` no tiene página oficial (no aparece en el índice de Core). La versión preview sale de la respuesta del servicio real, no de la documentación.
+  - No comprobados en la documentación (página no encontrada o no leída): `workitemtypes/{tipo}/fields`, `workitems` (lectura y alta), `workitemsbatch`, `wiql` y `attachments`. En F6 funcionaron contra el servicio real con `7.1` (lectura del WI, `summary push`, `tasks create`, `change start` con adjuntos), así que no se tocan.
+  - `rest-api-versioning`: «API version must be specified with every request»; las versiones preview se indican con `-preview` o `-preview.N`. El texto literal del error de una petición sin `-preview` a un recurso en preview no está en la documentación: el simulador usa el de `VssInvalidPreviewVersionException` tal como lo devuelve el servicio (reconstruido; se contrasta en F7).
+- ¿Dónde más? Todos los endpoints del plugin (`discovery.go:100-199`, `repos.go:35`, `workitems.go:54-323`, `workitem_port.go:193`, `download.go:72`) pasan por `buildURL`/`withAPIVersion`; solo `connectionData` está en preview. Ningún otro paquete construye URL de Azure DevOps (`internal/integrations/azuredevops` es el único cliente).
+- Decisión del triaje (corregir en P1): sigue siendo válida. Se añade una versión por petición, `7.1-preview` solo para `connectionData`.
+
+### H-53 · `summary push` sustituye la descripción
+
+- Causa confirmada: `summary.go:67-70` compara la descripción entera con el HTML del resumen y, si difiere, la sustituye con `add /fields/System.Description`. La spec lo manda así: RF-ADO-23 («sustituir `System.Description` completo», `openspec/specs/azure-devops-adapter/spec.md:732-750`) y RF-INT-28 (`openspec/specs/integration-plugins/spec.md:866-871`); la ayuda del verbo también (`internal/cli/integrations_summary.go:27-31`) y el manual (`docs/manual-de-inicio.md:561`).
+- ¿Dónde más? `System.Description` solo se escribe en `summary.go`; `tasks.go` la pone al crear una Task nueva (sin texto previo que perder).
+- Saneado de HTML de Azure DevOps: no hay documentación oficial; se da por hecho que quita los comentarios HTML (`<!-- -->`) y atributos como `id`, `class` o `data-*`. Por eso el delimitador es texto visible con dos marcas ASCII, `[axiom:resumen:inicio]` y `[axiom:resumen:fin]`, en párrafos propios sin atributos (las etiquetas `p` y `strong` que ya admite RF-INT-29).
+- Decisión del triaje (sección delimitada, conservar el resto): válida.
+
+### H-56 · etiquetas `req:` que no se quitan
+
+- Causa confirmada en el código: `summary.go:84-87` envía el conjunto final con `op: add` sobre `/fields/System.Tags`.
+- Documentación oficial (`wit/work-items/update`): el ejemplo «Add a tag» envía `add` con `Tag1; Tag2` y la respuesta trae `Tag0; Tag1; Tag2`, es decir, `add` añade a las existentes; el ejemplo «Update a tag» envía `replace` y la respuesta trae solo las enviadas. Con lo observado en F6 (la etiqueta `req:prov:PRB:1` sigue puesta tras `removed`), la hipótesis queda confirmada: `add` fusiona y no retira.
+- El simulador sustituye siempre el campo (`adotest/workitems.go:291-311`, `add` y `replace` iguales), por eso la prueba «se retiran las obsoletas» (RF-ADO-24) pasa.
+- ¿Dónde más? `linkback.go:56` también usa `add` con el conjunto completo, pero solo añade una etiqueta: con fusión el resultado es el mismo. `tasks.go:380` pone la marca al crear una Task nueva. Ningún otro sitio retira etiquetas.
+- Decisión del triaje (corregir en P3, reproducir antes): confirmada por la documentación y F6. Se corrige con `replace` cuando el work item ya tiene etiquetas; sin etiquetas se mantiene `add`, que en ese caso equivale a fijar.
+
+## Decisiones
+
+- **H-48.** `request.apiVersion` opcional; `connectionData` usa `connectionDataAPIVersion = "7.1-preview"`. El resto sigue en `APIVersion = "7.1"`. `adotest` rechaza con HTTP 400 (`VssInvalidPreviewVersionException`) cualquier `api-version` sin `-preview` en las rutas en preview (hoy, `_apis/connectionData`).
+- **H-53.** Bloque: `<p>[axiom:resumen:inicio] <strong>Resumen de Axiom</strong>: Axiom reescribe este bloque en cada resumen; escribe fuera de él.</p>` + resumen + `<p>[axiom:resumen:fin]</p>`.
+  - Sin marcas: descripción vacía → solo el bloque; descripción con texto → el texto original intacto y el bloque debajo.
+  - Con una marca de inicio y una de fin, en orden: se sustituye lo que hay entre ellas, más las etiquetas de apertura que preceden a la de inicio y las de cierre que siguen a la de fin, emparejadas (no se come texto del PO aunque el saneado reordene las etiquetas).
+  - Marcas incompletas, repetidas o desordenadas: no se toca la descripción y se avisa con `summary_block_damaged`; las etiquetas se sincronizan igualmente.
+  - Idempotencia: si la descripción resultante es idéntica a la actual, no hay escritura.
+- **H-56.** `replace /fields/System.Tags` si el work item ya tiene etiquetas; `add` si no tiene ninguna. `adotest` fusiona en `add` (sin duplicados, sin distinguir mayúsculas) y sustituye en `replace`.
+
+## Alcance autorizado
+
+- `internal/integrations/azuredevops` (`client.go`, `identity.go`, `summary.go`) y `internal/integrations/azuredevops/adotest` (`server.go`, `workitems.go`), con sus pruebas.
+- `internal/cli/integrations_summary.go` (ayuda) y sus pruebas, `docs/manual-de-inicio.md`.
+- Spec viva por `axiom archive integrate --odd ado-servicio-real`: `azure-devops-adapter` (RF-ADO-03, RF-ADO-23, RF-ADO-24) e `integration-plugins` (RF-INT-28).
+
+## Modo TDD
+
+`openspec/config.yaml` declara `strict_tdd: false`, sin configuración de sesión: comprobaciones funcionales, con la prueba en RED observada antes de cada corrección porque lo pide el plan. Ejecutor: `go test ./internal/integrations/azuredevops/... -run '<pruebas>'` y, en `internal/cli`, `-run` con las pruebas de `summary push`. La suite completa la pasa la CI. No se compilan binarios (Cortex).
+
+## Tareas
+
+Ruta: directa en línea para las tres (unidades de menos de ~150 líneas cada una, sin escritor delegado).
+
+- [x] **T1 · H-48** `connectionData` con `7.1-preview`; `adotest` rechaza la versión sin preview. RED: `TestResolveIdentityFromConnectionData…` contra el simulador endurecido.
+- [ ] **T2 · H-56** `replace` de `System.Tags`; `adotest` fusiona en `add`. RED: `TestUpdateSummaryWritesOnceKeepsForeignTagsAndReportsTheDiff` con el simulador que fusiona.
+- [ ] **T3 · H-53** bloque «Resumen de Axiom»; `adotest` sanea la descripción (quita comentarios y atributos). RED: dos `summary push` sobre una descripción del PO.
+- [ ] **T4 · Cierre** `axiom archive integrate --odd ado-servicio-real` y registro de commits.
+
+## Criterios de aceptación
+
+- `connect` sin `--user` contra `adotest` resuelve por `connectionData` y la petición lleva `api-version=7.1-preview`; con `7.1` el simulador responde 400.
+- Dos `summary push` seguidos sobre un WI con descripción del PO dejan el texto del PO intacto y un solo bloque «Resumen de Axiom» con el último resumen.
+- Una etiqueta `req:` retirada desaparece del WI en el simulador que fusiona `add`.
+
+## Spec viva
+
+RF-ADO-03 admite la versión preview de `connectionData` (H-48).
+
+### Capacidad: azure-devops-adapter
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Cliente REST con Autenticación, Versión y Timeout (RF-ADO-03)
+
+El cliente REST DEBE tener un único punto de salida HTTP que concentre autenticación, timeout, espera, reintentos y saneado de errores. Toda petición DEBE llevar `api-version=7.1`, salvo `GET _apis/connectionData`, que Azure DevOps solo sirve en preview y DEBE llevar `api-version=7.1-preview`; además DEBE llevar autenticación `Basic` con `:{PAT}` en base64 y un timeout propio por petición. El cliente DEBE respetar la cancelación del `ctx` en cualquier espera, incluida la de reintentos. La URL base y el `*http.Client` DEBEN poder inyectarse para las pruebas. El doble de pruebas DEBE responder HTTP 400 a una petición a `connectionData` cuya `api-version` no sea preview, como el servicio real.
+
+#### Scenario: Versión y autenticación en toda petición
+- **DADO** un servidor `httptest` que registra las peticiones y un PAT conocido
+- **CUANDO** el cliente realiza una lectura
+- **ENTONCES** la petición lleva el parámetro `api-version=7.1`
+- **Y** lleva la cabecera `Authorization: Basic` con el base64 de `:{PAT}`
+
+#### Scenario: `connectionData` en preview
+- **DADO** un doble que rechaza con 400 `connectionData` pedido con `api-version=7.1`
+- **CUANDO** se resuelve la identidad sin `--user`
+- **ENTONCES** la petición lleva `api-version=7.1-preview` y la identidad sale de `connectionData`
+
+#### Scenario: Timeout por petición
+- **DADO** un servidor que no responde dentro del timeout configurado
+- **CUANDO** el cliente realiza una lectura
+- **ENTONCES** la petición termina con un error de red tipado tras vencer el timeout
+- **Y** el error no contiene el PAT
+
+#### Scenario: Cancelación durante una espera
+- **DADO** un servidor que responde 429 con `Retry-After` de 30 segundos y un reloj sustituible
+- **CUANDO** se cancela el `ctx` durante la espera
+- **ENTONCES** el cliente devuelve el error de cancelación sin enviar más peticiones
+
+#### Scenario: Organización con caracteres reservados
+- **DADO** una organización cuyo nombre contiene `/` o `?`
+- **CUANDO** se construye la URL base
+- **ENTONCES** el nombre se escapa y la petición no sale de `dev.azure.com/{organization}`
+```
+
+## Verificación en F7
+
+Con el usuario, en Azure DevOps real:
+
+1. `axiom integrations connect` sin `--user`: resuelve la identidad por `connectionData` (origen `connection_data`).
+2. `summary push` dos veces sobre un work item con descripción del PO: el texto del PO sigue arriba y hay un solo bloque «Resumen de Axiom»; la segunda vez, si nada cambió, `wrote: false` (si el servicio reescribe el HTML del bloque, cada push escribe de nuevo: anotarlo).
+3. Un `req:` retirado desaparece de las etiquetas, y retirar la última etiqueta del WI (`replace` con valor vacío) la deja sin etiquetas.
+4. Comprobar el texto real del 400 de `connectionData` con `api-version=7.1` y qué quita el saneado de la descripción (comentarios, atributos).
+
+## Candidatos a hallazgo
+
+Ninguno por ahora.
+
+## Progreso
+
+- Exploración hecha; worktree creado.
+
+## Siguiente paso
+
+T1.

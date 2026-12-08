@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -199,7 +200,34 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	handler := s.find(req)
 	s.mu.Unlock()
 
+	if resp, rejected := previewVersionRejection(req); rejected {
+		s.write(w, r, resp)
+		return
+	}
 	s.write(w, r, handler(req))
+}
+
+// previewRouteSuffixes son las rutas que Azure DevOps solo sirve en preview: una petición con
+// api-version sin «-preview» recibe un 400, como en el servicio real (H-48). connectionData no tiene
+// versión GA en la API 7.1.
+var previewRouteSuffixes = []string{"/_apis/connectionData"}
+
+// previewVersionRejection devuelve el 400 del servicio real cuando una ruta en preview llega con una
+// api-version que no lo es. Sin api-version no rechaza: las pruebas del propio doble la omiten.
+func previewVersionRejection(req *Request) (Response, bool) {
+	version := req.Query.Get("api-version")
+	if version == "" || strings.Contains(version, "-preview") {
+		return Response{}, false
+	}
+	for _, suffix := range previewRouteSuffixes {
+		if strings.HasSuffix(req.Path, suffix) {
+			return Response{Status: http.StatusBadRequest, JSON: map[string]any{
+				"message": fmt.Sprintf("The requested version %q of the resource is under preview. The -preview flag must be supplied in the api-version for such requests. For example: %q", version, version+"-preview"),
+				"typeKey": "VssInvalidPreviewVersionException",
+			}}, true
+		}
+	}
+	return Response{}, false
 }
 
 // find devuelve el manejador de una petición. Se llama con s.mu tomado.
