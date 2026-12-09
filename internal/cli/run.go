@@ -281,6 +281,7 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	result.Execution.ManualActions = append(result.Execution.ManualActions, engramSetupSkippedNote(input.Scope, resolved.OrderedComponents, resolved.Agents)...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, optInFootprintNotes(input.Scope, homeDir, resolved.OrderedComponents, resolved.Agents, input.Selection)...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, workspaceTrustNotes(input.Scope, resolved.Agents)...)
+	result.Execution.ManualActions = append(result.Execution.ManualActions, gitIdentityNotes(input.Scope, workspaceDir)...)
 	result.Verify = runPostApplyVerification(postApplyVerificationInput{
 		HomeDir:      homeDir,
 		WorkspaceDir: runtime.workspaceDir,

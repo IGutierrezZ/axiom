@@ -54,7 +54,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T2 (H-47): `sdd-verify` con `Write`, con prueba que fija su lista. Ruta: inline.
 - [x] T3 (H-12): `doctor` avisa de todos los MCP de `.mcp.json` sin aprobar (`project:mcp_approval`). Ruta: inline.
 - [x] T4 (H-19): multirepo fija el proyecto Engram (`.engram/config.json` y `--project`). Ruta: inline.
-- [ ] T5 (H-25): `doctor` (`project:git_identity`) y `setup` avisan de repos sin identidad git. Ruta: inline.
+- [x] T5 (H-25): `doctor` (`project:git_identity`) y `setup` avisan de repos sin identidad git. Ruta: inline.
 - [ ] T6 (H-13): aviso de `setup` para VS Code en multirepo y `doctor` (`project:code_workspace`). Ruta: inline.
 - [ ] T7: integrar la spec viva y cerrar la feature.
 
@@ -77,11 +77,12 @@ Rutas: todas inline (unidades de menos de ~200 líneas, sin paralelismo útil: c
 
 ## Progreso
 
-T1 a T4 hechos; T5 en curso.
+T1 a T5 hechos; T6 en curso.
 
 ## Commits
 
 - `48bc82b8b` T1 (H-36): additionalDirectories en `.claude/settings.local.json`. Pruebas: `TestInstallInWorkspaceDeclaresWorktreeRootAsClaudeAdditionalDirectory`, `TestClaudeAdditionalDirectoriesFollowTheHubPrefsAndKeepUserEntries`.
 - `31a2e652a` T2 (H-47): `sdd-verify` con `Write` y la indicación de ejecutar las pruebas en el worktree. Prueba: `TestSDDVerifyAgentToolGrantWritesItsReport`; dorado regenerado.
 - `1276b5729` T3 (H-12): `project:mcp_approval` lista los servidores de `.mcp.json` sin aprobar en Claude Code; el aviso de Engram reutiliza la misma lectura. Prueba: `TestDoctorWarnsAboutEveryUnapprovedProjectMCPServer`; `TestCheckEngramReachable_ProjectMCPApproval` sigue verde.
-- T4 (H-19): en multirepo, `<maestra>/.engram/config.json` (si no existe) y `--project` en la entrada MCP de Engram del proyecto (Claude, VS Code, OpenCode, Gemini, Codex…). Prueba: `TestInstallInWorkspaceFixesTheEngramProjectInMultirepo`.
+- `7fc26fee3` T4 (H-19): en multirepo, `<maestra>/.engram/config.json` (si no existe) y `--project` en la entrada MCP de Engram del proyecto (Claude, VS Code, OpenCode, Gemini, Codex…). Prueba: `TestInstallInWorkspaceFixesTheEngramProjectInMultirepo`.
+- T5 (H-25): `project:git_identity` y aviso de `setup` con `gitidentity.Resolve` sobre la maestra, specs y roles. Pruebas: `TestDoctorWarnsAboutProjectReposWithoutGitIdentity`, `TestInstallInWorkspaceNotesReposWithoutGitIdentity`.
