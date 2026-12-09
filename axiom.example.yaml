@@ -252,7 +252,10 @@ workspace:
 #   maintained: la mantiene el archivado con un delta por cambio (context-impact.md)
 #               y la integración de ODD; 'entry' es el documento de entrada.
 #   reference:  solo lectura; ninguna fase de Axiom la modifica.
-# Las rutas son relativas a la carpeta maestra y no pueden salir de ella. Con
+# Las rutas son relativas a la carpeta de este axiom.yaml (workspaceRoot: en un
+# multirepo con repositorio de specs propio, ese repositorio, no la carpeta
+# maestra) y no pueden salir de la carpeta maestra. Una ruta que solo existe
+# relativa a la carpeta maestra es un error de validación. Con
 # 'maintained' el almacén de artefactos debe ser openspec o hybrid. Se valida con
 # 'axiom workspace validate' y se comprueba con 'axiom archive context check'.
 # technical_context:

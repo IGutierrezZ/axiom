@@ -50,7 +50,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T1 (H-01): `axiom init` acepta `--specs-repo`, `--integration-branch`, `--role` y `--role-tech`; la rama escribe `git.integration_branch`. Manual actualizado. Ruta: inline.
 - [x] T2 (H-02a): `init` avisa de la spec fuera de git; `validate` avisa en multirepo de spec sin versionar y de rol que no es git. Ruta: inline.
 - [x] T3 (H-02b): `init` multirepo lista los repositorios git bajo la maestra y propone la orden completa. Ruta: inline.
-- [ ] T4 (H-08): ejemplo y manual con `workspaceRoot`; el aviso nombra la base; error si la ruta solo existe bajo la maestra. Ruta: inline.
+- [x] T4 (H-08): ejemplo y manual con `workspaceRoot`; el aviso nombra la base; error si la ruta solo existe bajo la maestra. Ruta: inline.
 - [ ] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
 - [ ] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
 - [ ] T7 (H-22b): `axiom sdd status` (nota) y `axiom doctor` avisan de `axiom.yaml` sin versionar. Ruta: inline.
@@ -135,6 +135,41 @@ En `multirepo`, `axiom workspace validate` DEBE añadir a sus advertencias, sin 
 - **DADO** un multirepo cuyo repositorio de specs y cuyos repositorios de rol son repositorios git
 - **CUANDO** se ejecuta `axiom workspace validate`
 - **ENTONCES** no hay advertencias de versionado
+```
+
+### Capacidad: project-technical-context
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Validación del Contexto Técnico (RF-CTX-02)
+
+La sintaxis (modos admitidos, claves desconocidas, `paths` no vacío, rutas relativas y contenidas, `entry` contenida en `paths` y solapes entre modos) DEBE validarse al cargar `axiom.yaml`. Una ruta declarada que no existe relativa a `workspaceRoot` NO DEBE ser un error: DEBE reportarse como advertencia sin alterar el código de salida, nombrando `workspaceRoot` como la base de la ruta, porque un documento mantenido puede crearse en archive (RF-ARC-04). La excepción es una ruta que no existe relativa a `workspaceRoot`, distinto de la carpeta maestra, pero sí relativa a la carpeta maestra y dentro de `workspaceRoot`: se escribió con la base equivocada y DEBE reportarse como error que nombra la ruta, la base `workspaceRoot`, la carpeta maestra y la ruta corregida relativa a `workspaceRoot`. Toda violación DEBE reportarse en español nombrando la ruta y la regla, y `axiom workspace validate` DEBE finalizar con código de salida `1` si hay alguna. Con `maintained` declarado, `axiom workspace validate` DEBE reportar además como error la incompatibilidad con un almacén de artefactos sin ficheros (`engram` o `none`), según RF-CTX-17.
+(Previously: una ruta inexistente era siempre una advertencia, que no nombraba la base, aunque existiera relativa a la carpeta maestra; validaba también los solapes con `baseline.documents` y citaba REQ-24.62 de `spec-baseline-declaration`)
+
+#### Scenario: Ruta inexistente solo avisa
+- **DADO** un modo `maintained` con `paths: [context/arquitectura.md]` y ese fichero inexistente en las dos bases
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta una advertencia que nombra la ruta y `workspaceRoot` como su base
+- **Y** el resultado es `COMPLIANT` y el código de salida es `0`
+
+#### Scenario: Ruta escrita con la base de la carpeta maestra
+- **DADO** un multirepo con repositorio de specs propio `repo-specs`, el directorio `repo-specs/context/` y un modo con `paths: [repo-specs/context]`
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta un error que nombra `repo-specs/context`, la base `<maestra>/repo-specs` y la ruta corregida `context`
+- **Y** el código de salida es `1`
+
+#### Scenario: Lista de rutas vacía
+- **DADO** un modo con `paths: []`
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta en español que el modo requiere al menos una ruta
+- **Y** el código de salida es `1`
+
+#### Scenario: Modo desconocido
+- **DADO** un bloque `technical_context:` con una clave `readonly:` en lugar de `reference:`
+- **CUANDO** se carga `axiom.yaml`
+- **ENTONCES** la carga falla nombrando la clave desconocida y los modos admitidos
+- **Y** `axiom workspace validate` finaliza con código `1`
 ```
 
 ## Verificación en F7

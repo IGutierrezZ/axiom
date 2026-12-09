@@ -238,7 +238,11 @@ func checkContextPaths(context *TechnicalContextConfig, workspaceRoot, master st
 			full := filepath.Join(workspaceRoot, filepath.FromSlash(clean))
 			if _, err := os.Stat(full); err != nil {
 				if os.IsNotExist(err) {
-					warnings = append(warnings, fmt.Sprintf("la ruta '%s' de '%s.%s' no existe todavía (ruta: '%s'); un documento mantenido puede crearse al archivar", raw, entry.label, field, full))
+					if fix, ok := masterBasedContextPath(clean, workspaceRoot, master); ok {
+						errs = append(errs, fmt.Sprintf("la ruta '%s' de '%s.%s' no existe relativa a '%s', que es la base de technical_context (la carpeta del axiom.yaml), pero sí relativa a la carpeta maestra '%s': escríbela como '%s'", raw, entry.label, field, workspaceRoot, master, fix))
+					} else {
+						warnings = append(warnings, fmt.Sprintf("la ruta '%s' de '%s.%s' no existe todavía relativa a '%s' (ruta: '%s'); un documento mantenido puede crearse al archivar", raw, entry.label, field, workspaceRoot, full))
+					}
 				} else {
 					errs = append(errs, fmt.Sprintf("no se pudo acceder a la ruta '%s' de '%s.%s': %v", raw, entry.label, field, err))
 				}
@@ -341,4 +345,23 @@ func ObsoleteKeyWarnings(cfg *WorkspaceConfig) []string {
 		warnings = append(warnings, "la clave 'governance.semantic_analysis' de axiom.yaml ya no tiene efecto y se ignora: Axiom retiró su análisis semántico propio y los agentes usan CodeGraph directamente; puedes borrarla")
 	}
 	return warnings
+}
+
+// masterBasedContextPath detecta una ruta de technical_context escrita con la base equivocada
+// (H-08): no existe bajo workspaceRoot pero sí bajo la carpeta maestra, y lo que señala queda
+// dentro de workspaceRoot. Devuelve entonces la ruta corregida, relativa a workspaceRoot y con
+// `/`. Con workspaceRoot igual a la maestra no hay ambigüedad posible.
+func masterBasedContextPath(clean, workspaceRoot, master string) (string, bool) {
+	if pathidentity.SameDirectory(workspaceRoot, master) {
+		return "", false
+	}
+	candidate := filepath.Join(master, filepath.FromSlash(clean))
+	if _, err := os.Stat(candidate); err != nil {
+		return "", false
+	}
+	rel, err := filepath.Rel(workspaceRoot, candidate)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return filepath.ToSlash(rel), true
 }
