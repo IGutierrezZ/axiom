@@ -21,6 +21,7 @@ const (
 	CheckProjectSkills          CheckID = "project:skills"
 	CheckProjectMCPApproval     CheckID = "project:mcp_approval"
 	CheckProjectGitIdentity     CheckID = "project:git_identity"
+	CheckProjectCodeWorkspace   CheckID = "project:code_workspace"
 )
 
 // ToolCheckID returns the stable check identifier for a tool binary.

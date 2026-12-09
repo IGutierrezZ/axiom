@@ -137,6 +137,7 @@ func buildDoctorChecks(opts doctor.Options) ([]doctor.Check, state.InstallState)
 	checks = append(checks, workspaceDoctorChecks(opts)...)
 	checks = append(checks, skillsDoctorChecks(opts, installedAgents)...)
 	checks = append(checks, mcpApprovalDoctorChecks(homeDir, workspaceDir, installedAgents)...)
+	checks = append(checks, codeWorkspaceDoctorChecks(workspaceDir, installedAgents)...)
 	return checks, installedState
 }
 
