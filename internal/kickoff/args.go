@@ -231,50 +231,12 @@ func ParseSealArgs(args []string) (SealArgs, error) {
 			}
 			parsed.Roles = append(parsed.Roles, roleFlag)
 			i = next
-		case "--docs-publication":
-			value, next, err := requireFlagValue(args, i, "--docs-publication")
-			if err != nil {
-				return SealArgs{}, err
-			}
-			publication := DocsPublication(value)
-			if !validDocsPublications[publication] {
-				return SealArgs{}, fmt.Errorf("--docs-publication desconocido %q; opciones: auto", value)
-			}
-			parsed.DocsPublication = publication
-			i = next
-		case "--explainer-html":
-			value, next, err := requireFlagValue(args, i, "--explainer-html")
-			if err != nil {
-				return SealArgs{}, err
-			}
-			explainer := ExplainerHTML(value)
-			if !validExplainerHTMLs[explainer] {
-				return SealArgs{}, fmt.Errorf("--explainer-html desconocido %q; opciones: yes, no", value)
-			}
-			parsed.ExplainerHTML = explainer
-			i = next
-		case "--legacy-ref":
-			value, next, err := requireFlagValue(args, i, "--legacy-ref")
-			if err != nil {
-				return SealArgs{}, err
-			}
-			if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
-				return SealArgs{}, fmt.Errorf("--legacy-ref %q no es válido: indica una referencia de una sola línea al original legado, por ejemplo `--legacy-ref legacy:US-1234`", value)
-			}
-			parsed.LegacyRef = strings.TrimSpace(value)
-			i = next
-		case "--deployment-target":
-			value, next, err := requireFlagValue(args, i, "--deployment-target")
-			if err != nil {
-				return SealArgs{}, err
-			}
-			if !validDeploymentTargets[value] {
-				return SealArgs{}, fmt.Errorf("--deployment-target desconocido %q", value)
-			}
-			parsed.DeploymentTarget = value
-			i = next
 		default:
-			return SealArgs{}, fmt.Errorf("bandera desconocida %q para kickoff seal", arg)
+			next, err := parseSealValueFlag(&parsed, args, i)
+			if err != nil {
+				return SealArgs{}, err
+			}
+			i = next
 		}
 	}
 
@@ -717,4 +679,43 @@ func (a *SealArgs) checkSpecOnly(topology workspace.TopologyType) error {
 		return fmt.Errorf("kickoff seal: `spec-only` solo se admite en la topología `multirepo` (%w); sin repositorios de código separados, sella con `fullstack`", ErrSpecOnlyRoster)
 	}
 	return nil
+}
+
+// parseSealValueFlag analiza en args[i] una bandera de valor de `seal` sin regla de
+// combinación propia en el bucle (publicación, HTML explicativo, origen legado y destino de
+// despliegue) y devuelve el índice del valor consumido; cualquier otra es desconocida.
+func parseSealValueFlag(parsed *SealArgs, args []string, i int) (int, error) {
+	arg := args[i]
+	switch arg {
+	case "--docs-publication", "--explainer-html", "--legacy-ref", "--deployment-target":
+	default:
+		return i, fmt.Errorf("bandera desconocida %q para kickoff seal", arg)
+	}
+	value, next, err := requireFlagValue(args, i, arg)
+	if err != nil {
+		return i, err
+	}
+	switch arg {
+	case "--docs-publication":
+		if !validDocsPublications[DocsPublication(value)] {
+			return i, fmt.Errorf("--docs-publication desconocido %q; opciones: auto", value)
+		}
+		parsed.DocsPublication = DocsPublication(value)
+	case "--explainer-html":
+		if !validExplainerHTMLs[ExplainerHTML(value)] {
+			return i, fmt.Errorf("--explainer-html desconocido %q; opciones: yes, no", value)
+		}
+		parsed.ExplainerHTML = ExplainerHTML(value)
+	case "--legacy-ref":
+		if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
+			return i, fmt.Errorf("--legacy-ref %q no es válido: indica una referencia de una sola línea al original legado, por ejemplo `--legacy-ref legacy:US-1234`", value)
+		}
+		parsed.LegacyRef = strings.TrimSpace(value)
+	case "--deployment-target":
+		if !validDeploymentTargets[value] {
+			return i, fmt.Errorf("--deployment-target desconocido %q", value)
+		}
+		parsed.DeploymentTarget = value
+	}
+	return next, nil
 }
