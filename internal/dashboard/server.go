@@ -780,9 +780,8 @@ func (s *Server) handleRoles(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	change := r.URL.Query().Get("change")
-	if change == "" {
-		http.Error(w, "Parámetro 'change' es requerido", http.StatusBadRequest)
+	change, ok := s.panelName(w, r.URL.Query().Get("change"), "Parámetro 'change' es requerido")
+	if !ok {
 		return
 	}
 
@@ -1167,8 +1166,9 @@ func (s *Server) handleExplainer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	change, kind := query.Get("change"), explainer.Kind(query.Get("kind"))
-	if pathsafe.Component(change) != nil || !explainer.ValidKind(kind) {
+	change, nameErr := pathsafe.Name(query.Get("change"))
+	kind := explainer.Kind(query.Get("kind"))
+	if nameErr != nil || !explainer.ValidKind(kind) {
 		http.Error(w, "Cambio o tipo de resumen inválidos", http.StatusBadRequest)
 		return
 	}

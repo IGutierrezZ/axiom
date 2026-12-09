@@ -39,3 +39,20 @@ func TestPanelName(t *testing.T) {
 		}
 	}
 }
+
+// TestPanelRoutesRejectUnsafeNames comprueba que /api/roles y el explicador recogen el
+// cambio con la barrera de pathsafe antes de llegar al servicio.
+func TestPanelRoutesRejectUnsafeNames(t *testing.T) {
+	router := NewServer(&Service{}).Router()
+	for _, target := range []string{
+		"/api/roles?change=..%2Fx",
+		"/api/roles?change=",
+		"/api/explainer?change=..%2Fx&kind=spec",
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("GET %s = %d; quería 400: %s", target, rec.Code, rec.Body.String())
+		}
+	}
+}
