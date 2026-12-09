@@ -50,8 +50,8 @@ Al archivar un cambio con un work item de origen, el work item pasa a su estado 
 
 Ruta: directa en línea para todas (unidades entendidas, sin escritor delegado ni explorador: la exploración cupo en el presupuesto). Previsión: ~700 líneas.
 
-- [ ] **T1 · Puerto y adaptador** `TransitionItem` en el puerto de Tasks (ADO y fakes), clave `task_state_archive` en el manifiesto, `Deliver` de `archive` sin red con el aviso `archive_close_manual`. Pruebas con `adotest`.
-- [ ] **T2 · Verbo** `axiom integrations archive close` con `--dry-run`, salida JSON y texto, rechazos y `not_applicable`. Pruebas con el plugin en memoria y `adotest`.
+- [x] **T1 · Puerto y adaptador** `TransitionItem` en el puerto de Tasks (ADO y fakes), clave `task_state_archive` en el manifiesto, `Deliver` de `archive` sin red con el aviso `archive_close_manual`. `go test ./internal/integrations/azuredevops/ -run 'TestDeliver|TestTransitionItem|TestLifecycleConfig'`, `./internal/integrations/manifest/`, `./internal/integrations/`, `./internal/workspace/` (con `-run`) y `./internal/sizeratchet/`: ok. Commit `a11359ee5`.
+- [x] **T2 · Verbo** `axiom integrations archive close` con `--dry-run`, salida JSON y texto, rechazos y `not_applicable`. `go test ./internal/cli/ -run 'TestIntegrations|TestEveryProductionRefusalNamesResolutionOrDeclaresByDesign|TestRepositorySpecIDsAreUnique'`: ok (la prueba de la lista de subcomandos de `integrations` incluye ahora `archive`). Commit en esta tarea.
 - [ ] **T3 · Doctrina y documentación** pregunta del orquestador al terminar `archive`, `sdd-archive`, goldens, manual, ejemplo y ayuda de `summary push`.
 - [ ] **T4 · Cierre** `axiom archive integrate --odd archivo-cierra-tasks`.
 

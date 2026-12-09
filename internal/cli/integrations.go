@@ -48,6 +48,7 @@ Subcomandos:
   tasks     Crea (create) o vincula a mano (bind) la Task hija del work item de origen de cada rol (--change, --estimate, --replace)
   summary   Escribe (push) el resumen de la spec y las etiquetas de requisito en el work item de origen del cambio (--change)
   time      Propone (propose) e imputa (record) las horas del rol en su Task, con diario pendiente (--change, --role, --hours)
+  archive   Cierra (close) en el tracker un cambio archivado: work item y Tasks de rol a sus estados de archivo, con aprobación previa (--change, --dry-run)
 
 Ejecuta ` + "`axiom integrations <subcomando> --help`" + ` para ver las banderas de cada subcomando.
 `
@@ -159,6 +160,8 @@ func RunIntegrations(args []string, stdin io.Reader, stdout, stderr io.Writer) i
 		return runIntegrationsConnect(rest, stdout, stderr)
 	case "discover":
 		return runIntegrationsDiscover(rest, stdout, stderr)
+	case "archive":
+		return runIntegrationsArchive(rest, stdout, stderr)
 	case "summary":
 		return runIntegrationsSummary(rest, stdout, stderr)
 	case "tasks":
@@ -166,7 +169,7 @@ func RunIntegrations(args []string, stdin io.Reader, stdout, stderr io.Writer) i
 	case "time":
 		return runIntegrationsTime(rest, stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "Error: subcomando '%s' no reconocido para integrations; los disponibles son sync, emit, secret, connect, discover, tasks, summary y time.\n", subcommand)
+		fmt.Fprintf(stderr, "Error: subcomando '%s' no reconocido para integrations; los disponibles son sync, emit, secret, connect, discover, tasks, summary, time y archive.\n", subcommand)
 		fmt.Fprint(stdout, integrationsHelp)
 		return integrationsExitUsage
 	}
