@@ -149,8 +149,20 @@ El motor de detección heurística de Axiom identificará automáticamente el le
 #### 2. Para un Multirepo
 Sitúate en la **carpeta contenedora maestra** (la carpeta que contiene los subdirectorios de cada repositorio de código y el repositorio de specs) y ejecuta:
 ```bash
-axiom init --name "MiProyecto" --topology multirepo
+axiom init --name "MiProyecto" --topology multirepo \
+  --specs-repo repo-specs --integration-branch develop \
+  --role backend=repo-backend --role frontend=repo-frontend,design-system \
+  --role-tech backend=dotnet --role-tech frontend=angular
 ```
+
+El CLI es la vía oficial del alta multirepo y no pregunta nada:
+
+* `--specs-repo <ruta>`: repositorio de especificaciones propio, relativo a la carpeta maestra. El alta escribe en él `axiom.yaml` y `openspec/`, y deja en la maestra el puntero `.axiom-workspace` (véase [Espacio Canónico Multirepo](#espacio-canónico-multirepo-montaje-manual)).
+* `--role <clave>=<repo>[,<repo>...]`, repetible: cada rol con sus repositorios, relativos a la carpeta maestra.
+* `--role-tech <clave>=<tech>[,<tech>...]`, repetible: la tecnología de un rol declarado con `--role`.
+* `--integration-branch <rama>`: escribe `git.integration_branch`; sin ella rige `main`.
+
+`--specs-repo`, `--role` y `--role-tech` solo se admiten con `--topology multirepo`. Una opción mal escrita, una clave repetida o una ruta inadmisible se rechazan antes de escribir ni registrar nada, con las mismas reglas que el formulario de `axiom ui`.
 
 ---
 
@@ -173,7 +185,7 @@ Si prefieres una experiencia visual:
 
 ### Espacio Canónico Multirepo (Montaje Manual)
 
-Para un multirepo con carpeta maestra no versionada, Axiom no genera la estructura: se monta a mano. La carpeta maestra contiene un puntero `.axiom-workspace` que apunta a `<specs_repository>/axiom.yaml`, el repositorio de especificaciones y los repositorios de código hermanos:
+Para un multirepo con carpeta maestra no versionada, `axiom init --topology multirepo --specs-repo <repo>` (o el formulario de `axiom ui`) genera esta estructura; también se puede montar a mano. La carpeta maestra contiene un puntero `.axiom-workspace` que apunta a `<specs_repository>/axiom.yaml`, el repositorio de especificaciones y los repositorios de código hermanos:
 
 ```text
 <maestra>/                  carpeta maestra, no versionada

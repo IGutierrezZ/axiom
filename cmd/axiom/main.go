@@ -1703,10 +1703,24 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 	specOnlyFlag := fs.Bool("spec-only", false, "Alias para --profile=knowledge")
 	worktreeModeFlag := fs.String("worktree-mode", "", "Modo de trabajo personal del proyecto (worktree, in_place, ask); sin él se pregunta en una terminal interactiva")
 	worktreeRootFlag := fs.String("worktree-root", "", "Raíz absoluta de los worktrees del proyecto; sin ella se pregunta en una terminal interactiva")
+	specsRepoFlag := fs.String("specs-repo", "", "Solo multirepo: ruta, relativa a --path, del repositorio de especificaciones propio (lleva axiom.yaml y openspec/)")
+	integrationBranchFlag := fs.String("integration-branch", "", "Rama de integración del proyecto (git.integration_branch); sin ella rige main")
+	var roleFlags, roleTechFlags repeatedFlag
+	fs.Var(&roleFlags, "role", "Solo multirepo, repetible: rol y sus repositorios, relativos a --path (<clave>=<repo>[,<repo>...])")
+	fs.Var(&roleTechFlags, "role-tech", "Solo multirepo, repetible: tecnología de un rol declarado con --role (<clave>=<tech>[,<tech>...])")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+
+	roles, err := initRoles(roleFlags, roleTechFlags)
+	if err == nil {
+		err = multirepoOnlyOptions(*topologyFlag, *specsRepoFlag, roles)
+	}
+	if err != nil {
+		fmt.Fprintf(stdout, "[ERROR] %v\n", err)
 		return 2
 	}
 
@@ -1747,12 +1761,15 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 	ini := hub.NewInitializer(hubMgr, det)
 
 	res, err := ini.Init(hub.InitOptions{
-		Path:          absPath,
-		Name:          *nameFlag,
-		Topology:      *topologyFlag,
-		Force:         *forceFlag,
-		Profile:       effectiveProfile,
-		WorktreePrefs: prefs,
+		Path:              absPath,
+		Name:              *nameFlag,
+		Topology:          *topologyFlag,
+		Force:             *forceFlag,
+		Profile:           effectiveProfile,
+		WorktreePrefs:     prefs,
+		SpecsRepository:   *specsRepoFlag,
+		Roles:             roles,
+		IntegrationBranch: *integrationBranchFlag,
 	})
 	if err != nil {
 		fmt.Fprintf(stdout, "[ERROR] Fallo al inicializar el proyecto: %v\n", err)

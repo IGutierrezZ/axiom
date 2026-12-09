@@ -42,11 +42,17 @@ type configPlan struct {
 	DomainContext string
 	Roles         []RoleInput
 	AdoptedSkills int
+	// IntegrationBranch, si no está vacía, añade el bloque `git:` con esa rama.
+	IntegrationBranch string
 }
 
 // render genera el contenido del axiom.yaml del plan.
 func (p configPlan) render() string {
-	return buildAxiomYamlWithRoles(p.Name, p.Topology, p.SpecsRepo, p.Root, p.DomainContext, p.Roles)
+	content := buildAxiomYamlWithRoles(p.Name, p.Topology, p.SpecsRepo, p.Root, p.DomainContext, p.Roles)
+	if branch := strings.TrimSpace(p.IntegrationBranch); branch != "" {
+		content += fmt.Sprintf("\ngit:\n  integration_branch: %q\n", branch)
+	}
+	return content
 }
 
 // ValidateInit comprueba, sin escribir nada, que la configuración que Init
@@ -217,14 +223,15 @@ func (ini *Initializer) planConfig(absPath string, opts InitOptions) configPlan 
 		specsRepo, root = layout.rel, ""
 	}
 	return configPlan{
-		Name:          opts.Name,
-		Topology:      opts.Topology,
-		SpecsRepo:     specsRepo,
-		Root:          root,
-		Layout:        layout,
-		DomainContext: tech.DomainContext,
-		Roles:         effectiveRoles,
-		AdoptedSkills: len(tech.AdoptedSkills),
+		Name:              opts.Name,
+		Topology:          opts.Topology,
+		SpecsRepo:         specsRepo,
+		Root:              root,
+		Layout:            layout,
+		DomainContext:     tech.DomainContext,
+		Roles:             effectiveRoles,
+		AdoptedSkills:     len(tech.AdoptedSkills),
+		IntegrationBranch: opts.IntegrationBranch,
 	}
 }
 
