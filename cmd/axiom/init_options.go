@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/hub"
@@ -87,4 +88,33 @@ func multirepoOnlyOptions(topology, specsRepo string, roles []hub.RoleInput) err
 		return fmt.Errorf("--role y --role-tech solo se admiten con --topology multirepo: en %s el único rol es fullstack", topology)
 	}
 	return nil
+}
+
+// activeHubProject devuelve el proyecto activo del hub antes del alta, o nil si no hay hub,
+// no hay proyecto activo o no se puede leer el registro.
+func activeHubProject(manager *hub.Manager) *hub.WorkspaceRecord {
+	if manager == nil {
+		return nil
+	}
+	cfg, err := manager.Load()
+	if err != nil || cfg.ActiveWorkspace == "" {
+		return nil
+	}
+	for i, w := range cfg.Workspaces {
+		if w.ID == cfg.ActiveWorkspace || w.Path == cfg.ActiveWorkspace {
+			return &cfg.Workspaces[i]
+		}
+	}
+	return nil
+}
+
+// printActiveProject explica que el alta deja record como proyecto activo del hub (H-11): qué
+// abre `axiom ui` sin --path y, si había otro proyecto activo, cuál era y cómo volver a él.
+func printActiveProject(stdout io.Writer, record hub.WorkspaceRecord, previous *hub.WorkspaceRecord) {
+	if previous == nil || previous.ID == record.ID {
+		fmt.Fprintf(stdout, "  - Proyecto activo del hub: %s. `axiom ui` sin --path abrirá este proyecto.\n", record.Name)
+		return
+	}
+	fmt.Fprintf(stdout, "  - Proyecto activo del hub: %s (antes: %s). `axiom ui` sin --path abrirá este proyecto; para volver al anterior: `axiom project switch %s`.\n",
+		record.Name, previous.Name, previous.ID)
 }

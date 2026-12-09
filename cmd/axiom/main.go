@@ -1763,6 +1763,9 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 	det := hub.NewDetector()
 	ini := hub.NewInitializer(hubMgr, det)
 
+	// El alta deja el proyecto como activo del hub: se recuerda el anterior para decirlo (H-11).
+	previousActive := activeHubProject(hubMgr)
+
 	res, err := ini.Init(hub.InitOptions{
 		Path:              absPath,
 		Name:              *nameFlag,
@@ -1807,7 +1810,8 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "  - Estructura creada:   openspec/specs/, openspec/changes/, .axiom/inbox/skills/")
 	}
 	if hubMgr != nil {
-		fmt.Fprintf(stdout, "  - Registro global:     %s [ACTIVO]\n", hubMgr.GetConfigPath())
+		fmt.Fprintf(stdout, "  - Registro global:     %s\n", hubMgr.GetConfigPath())
+		printActiveProject(stdout, res.Record, previousActive)
 	}
 	printWorktreePrefs(stdout, res.Record)
 	// Avisos de la inicialización: la omisión de openspec/specs/, la conservación del

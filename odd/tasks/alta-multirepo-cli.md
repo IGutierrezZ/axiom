@@ -51,7 +51,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T2 (H-02a): `init` avisa de la spec fuera de git; `validate` avisa en multirepo de spec sin versionar y de rol que no es git. Ruta: inline.
 - [x] T3 (H-02b): `init` multirepo lista los repositorios git bajo la maestra y propone la orden completa. Ruta: inline.
 - [x] T4 (H-08): ejemplo y manual con `workspaceRoot`; el aviso nombra la base; error si la ruta solo existe bajo la maestra. Ruta: inline.
-- [ ] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
+- [x] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
 - [ ] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
 - [ ] T7 (H-22b): `axiom sdd status` (nota) y `axiom doctor` avisan de `axiom.yaml` sin versionar. Ruta: inline.
 - [ ] T8 (H-22c): `.gates.lock` excluido en `.git/info/exclude` al registrar una compuerta. Ruta: inline.
@@ -114,6 +114,20 @@ Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a 
 - **CUANDO** termina el alta
 - **ENTONCES** la nota propone `axiom init … --specs-repo repo-specs --force --role <clave>=<repo>`
 - **Y** esa orden, ejecutada con los roles, regenera el `axiom.yaml` del repositorio de specs con ellos
+
+### Requirement: `axiom init` Dice qué Proyecto Queda Activo en el Hub (prov:HUB:3)
+
+Cuando `axiom init` registra el proyecto y lo marca como activo (RF-HUB-04, punto 3), su salida DEBE decir con texto explícito qué proyecto queda activo y que `axiom ui` sin `--path` lo abrirá. Si había otro proyecto activo, DEBE nombrarlo y dar la orden para volver a él (`axiom project switch <id>`). La salida NO DEBE limitarse a una marca junto a la ruta del registro.
+
+#### Scenario: Había otro proyecto activo
+- **DADO** el hub con el proyecto `anterior` activo
+- **CUANDO** se ejecuta `axiom init --name nuevo`
+- **ENTONCES** la salida dice `Proyecto activo del hub: nuevo (antes: anterior)`, que `axiom ui` sin `--path` abrirá este proyecto y `axiom project switch <id de anterior>`
+
+#### Scenario: No había proyecto activo
+- **DADO** un hub sin proyecto activo
+- **CUANDO** se ejecuta `axiom init --name nuevo`
+- **ENTONCES** la salida dice `Proyecto activo del hub: nuevo` sin ofrecer volver a ninguno
 ```
 
 ### Capacidad: workspace-topology
