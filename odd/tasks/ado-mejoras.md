@@ -61,11 +61,88 @@ TDD: activo por instrucción del coordinador (RED antes de corregir), ejecutor `
 - [x] **T2 · H-57a** `attestation` exige `--evidence`. Ruta: inline. Comprobación: `go test ./internal/kickoff/` y `go test ./internal/cli/ -run 'Gate'`.
 - [x] **T3 · H-52** Ayuda de `secret status` con los códigos de salida; manual con códigos y autoría del PAT. Ruta: inline. Comprobación: `go test ./internal/cli/ -run 'Integrations'`.
 - [x] **T4 · H-06** `--dry-run` en `summary push`, `tasks create` y `time record`. Ruta: inline. Comprobación: `go test ./internal/integrations/... ` y `go test ./internal/cli/ -run 'Integrations'`.
-- [ ] **T5 · cierre** Spec viva e `axiom archive integrate --odd ado-mejoras`.
+- [x] **T5 · cierre** Spec viva e `axiom archive integrate --odd ado-mejoras`.
 
 ## Spec viva
 
-(Se completa en T5.)
+### Capacidad: azure-devops-adapter
+
+```openspec
+## ADDED Requirements
+
+### Requirement: El Aviso de Asignación Omitida Nombra su Causa Real (RF-ADO-28)
+
+Cuando `Deliver` omite la asignación de la Task en `role.start` porque el evento no lleva una identidad git como actor (actor vacío o `cli`, por faltar `user.name` o `user.email`), el aviso tipado `assignment_skipped` DEBE decir que falta la identidad git y nombrar `git config user.name` y `git config user.email`, y NO DEBE remitir a `axiom integrations connect`, que no lo resuelve. Cuando la omite porque el actor no es quien entrega, el aviso DEBE nombrar a los dos además de `axiom integrations connect` (RF-ADO-25).
+
+#### Scenario: Evento sin identidad git
+
+- **DADO** un `role.start` cuyo actor es `cli` y una identidad guardada en la organización
+- **CUANDO** se entrega
+- **ENTONCES** la Task pasa a `Active` sin asignar
+- **Y** el aviso `assignment_skipped` nombra `user.name`, `user.email` y `git config`, y no nombra `axiom integrations connect`
+
+#### Scenario: Evento de otra persona
+
+- **DADO** un `role.start` con el actor `Ana Gil` entregado por `Berto Ruiz`
+- **CUANDO** se entrega
+- **ENTONCES** el aviso nombra a `Ana Gil`, a `Berto Ruiz` y `axiom integrations connect`
+```
+
+### Capacidad: integration-plugins
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
+
+`axiom integrations summary push`, `axiom integrations tasks create` y `axiom integrations time record --hours` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push` y `time record` salen con `status: dry_run` y `tasks create` marca `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`. `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`).
+
+#### Scenario: `summary push --dry-run`
+
+- **DADO** un cambio con deltas de spec y su work item vinculado
+- **CUANDO** se ejecuta `axiom integrations summary push --change x --dry-run --json`
+- **ENTONCES** sale con `0`, `status: dry_run` y un `PATCH` previsto sobre el work item con la descripción
+- **Y** el servidor no recibe ningún `PATCH` y no se escribe `.tracker-notes.yaml`
+
+#### Scenario: `tasks create --dry-run`
+
+- **DADO** un cambio con estimación en `design.md` y sin Task vinculada
+- **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
+- **ENTONCES** el rol sale `dry_run` con un `POST` previsto de una Task
+- **Y** no se crea la Task ni el vínculo
+
+#### Scenario: `time record --dry-run`
+
+- **DADO** el rol con su Task vinculada e iniciada
+- **CUANDO** se ejecuta `axiom integrations time record --change x --role fullstack --hours 2 --dry-run --json`
+- **ENTONCES** sale con `status: dry_run` y un `PATCH` previsto de la Task
+- **Y** no se escriben horas, imputación ni intención
+
+### Requirement: Códigos de Salida de `secret status` y Autoría de las Escrituras (RF-INT-36)
+
+La ayuda de `axiom integrations secret status` DEBE nombrar sus códigos de salida: `0` cuando informa, también con un secreto `missing` o `keyring_unavailable`; `1` si el plugin no está en el catálogo o `--name` no es un secreto de su manifiesto; `2` por un error de uso. La ayuda de `axiom integrations secret set` y el manual DEBEN explicar que el tracker atribuye las escrituras del plugin al dueño del PAT y que solo las etiquetas de Axiom las distinguen.
+
+#### Scenario: La ayuda nombra los códigos
+
+- **CUANDO** se ejecuta `axiom integrations secret status --help`
+- **ENTONCES** la ayuda dice que sale con `0` aunque el secreto esté `missing`, y cuándo sale con `1` y con `2`
+```
+
+### Capacidad: sdd-archive-lifecycle
+
+```openspec
+## ADDED Requirements
+
+### Requirement: La Evidencia `attestation` Exige un Texto (RF-ARC-19)
+
+`axiom sdd gate record --gate integration --evidence-kind attestation` DEBE exigir `--evidence "<texto>"` no vacío con lo que se comprobó, porque Axiom no puede verificar una atestación y el texto es la única evidencia registrada. Sin él, DEBE rechazar con un error de uso que nombra `--evidence` sin escribir `gates.yaml`. El panel aplica la misma validación.
+
+#### Scenario: Atestación sin texto
+
+- **CUANDO** se ejecuta `axiom sdd gate record --change x --gate integration --decision approved --evidence-kind attestation` sin `--evidence`
+- **ENTONCES** se rechaza nombrando `--evidence`
+- **Y** `gates.yaml` no cambia
+```
 
 ## Candidatos a hallazgo
 
@@ -80,3 +157,33 @@ TDD: activo por instrucción del coordinador (RED antes de corregir), ejecutor `
 ## Progreso
 
 - 2026-12-09: exploración hecha; RED observado en T1 y T2.
+- T1 `bdb629899` (H-50): RED `TestDeliverRoleStartWithoutGitIdentityNamesGitConfigNotConnect` y `TestDeliverRoleStartFromAnotherActorExplainsWhoDelivers`; GREEN `go test ./internal/integrations/azuredevops/` ok.
+- T2 `be98dbccd` (H-57a): RED `TestValidateGateRecordArgs/attestation_sin_evidencia`; GREEN `go test ./internal/kickoff/` y `go test ./internal/cli/ -run 'TestRunSDDGate|Gate|WriterGuard'` ok.
+- T3 `0f61e4d4e` (H-52): RED `TestIntegrationsSecretHelpDocumentsExitCodesAndAuthorship`; GREEN `go test ./internal/cli/ -run TestIntegrationsSecret` ok.
+- T4 `887743531` (H-06): RED por símbolos ausentes en `internal/cli/integrations_dryrun_test.go`; GREEN `go test ./internal/cli/ -run 'DryRun|TestIntegrations(Summary|Tasks|Time)'` y `go test ./internal/integrations/...` ok.
+- T5: `axiom archive integrate --odd ado-mejoras --check` compone las tres capacidades.
+- Quedan sin implementar, a la espera de decisión: H-52 (worktree sin código) y H-57 (Task al archivar). `.gates.lock` en el ignore queda para S06.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ADO:1
+    definitive: RF-ADO-28
+    capability: azure-devops-adapter
+    requirement: El Aviso de Asignación Omitida Nombra su Causa Real (RF-ADO-28)
+  - provisional: prov:INT:1
+    definitive: RF-INT-35
+    capability: integration-plugins
+    requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
+  - provisional: prov:INT:2
+    definitive: RF-INT-36
+    capability: integration-plugins
+    requirement: Códigos de Salida de `secret status` y Autoría de las Escrituras (RF-INT-36)
+  - provisional: prov:ARC:1
+    definitive: RF-ARC-19
+    capability: sdd-archive-lifecycle
+    requirement: La Evidencia `attestation` Exige un Texto (RF-ARC-19)
+```
