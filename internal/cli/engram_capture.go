@@ -1,6 +1,15 @@
 package cli
 
-import "github.com/IGutierrezZ/axiom/v4/internal/workspace"
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
+)
 
 // engramPromptCaptureDisabled dice si el axiom.yaml del proyecto apaga la captura de
 // prompts de Engram (`engram.capture_prompts: false`). Solo rige en el ámbito de
@@ -16,4 +25,48 @@ func engramPromptCaptureDisabled(scope InstallScope, workspaceDir string) bool {
 		return false
 	}
 	return !loc.Config.PromptCaptureEnabled()
+}
+
+// engramProjectConfigPath es el fichero con el que Engram fija el proyecto de una
+// carpeta (`engram init`): `project_name` manda sobre la detección por carpeta.
+var engramProjectConfigPath = filepath.Join(".engram", "config.json")
+
+// ensureEngramWorkspaceProject fija el proyecto de Engram de un multirepo (H-19) y lo
+// devuelve para la entrada MCP del proyecto (`--project`). La maestra contiene varios
+// repositorios y Engram la ve ambigua; desde un repositorio o un worktree resolvería
+// el nombre de su remoto. El nombre es el `project_name` que ya declare
+// `<maestra>/.engram/config.json`, que nunca se reescribe; si no existe, se crea con
+// el nombre de la carpeta maestra en minúsculas y created es su ruta.
+//
+// Fuera del ámbito workspace, sin axiom.yaml o en otra topología no hace nada. Un
+// fichero ilegible tampoco se toca: Engram ya informa de él, y sin nombre fiable la
+// entrada MCP queda como siempre.
+func ensureEngramWorkspaceProject(scope InstallScope, workspaceDir string) (project, created string, err error) {
+	if scope != ScopeWorkspace || workspaceDir == "" {
+		return "", "", nil
+	}
+	loc, locErr := workspace.Locate(workspaceDir)
+	if locErr != nil || loc.Config == nil || loc.Config.Workspace.Topology != workspace.TopologyMultirepo {
+		return "", "", nil
+	}
+	path := filepath.Join(loc.Master, engramProjectConfigPath)
+	raw, readErr := os.ReadFile(path)
+	switch {
+	case readErr == nil:
+		var cfg struct {
+			ProjectName string `json:"project_name"`
+		}
+		if json.Unmarshal(raw, &cfg) != nil {
+			return "", "", nil
+		}
+		return strings.TrimSpace(cfg.ProjectName), "", nil
+	case !os.IsNotExist(readErr):
+		return "", "", fmt.Errorf("leer %s: %w", path, readErr)
+	}
+	project = strings.ToLower(filepath.Base(filepath.Clean(loc.Master)))
+	content, _ := json.MarshalIndent(map[string]string{"project_name": project}, "", "  ")
+	if _, err := filemerge.WriteFileAtomic(path, append(content, '\n'), 0o644); err != nil {
+		return "", "", fmt.Errorf("fijar el proyecto de Engram en %s: %w", path, err)
+	}
+	return project, path, nil
 }

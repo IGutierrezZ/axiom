@@ -8,6 +8,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 // CodexWorkspaceNoticeWriter recibe los avisos de la instalación de Codex en un
@@ -92,7 +93,7 @@ func injectCodexWorkspaceConfig(root string, adapter agents.Adapter, opts Inject
 		content = filemerge.UpsertTopLevelTOMLValue(content, "model", filemerge.FormatTOMLString(opts.CodexOrchestratorAssignment.Model))
 		content = filemerge.UpsertTopLevelTOMLValue(content, "model_reasoning_effort", filemerge.FormatTOMLString(string(opts.CodexOrchestratorAssignment.Effort)))
 	}
-	content = filemerge.UpsertCodexEngramBlock(content, stableEngramCommandForMergedConfig(configPath, adapter.Agent()))
+	content = filemerge.UpsertCodexEngramBlock(content, stableEngramCommandForMergedConfig(configPath, adapter.Agent()), engramMCPArgs(model.AgentCodex, opts.Project)...)
 
 	tomlWrite, err := filemerge.WriteFileAtomic(configPath, []byte(content), 0o644)
 	if err != nil {

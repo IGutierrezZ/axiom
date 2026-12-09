@@ -1526,7 +1526,11 @@ func (s componentApplyStep) Run() error {
 				Version:                     engramVersion,
 				DisablePromptCapture:        engramPromptCaptureDisabled(s.scope, s.workspaceDir),
 			}
-			var err error
+			project, _, err := ensureEngramWorkspaceProject(s.scope, s.workspaceDir)
+			if err != nil {
+				return err
+			}
+			engramOpts.Project = project
 			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)
 			if s.scope == ScopeWorkspace {
 				_, err = engram.InjectWorkspaceWithOptions(targetDir, adapter, engramOpts)

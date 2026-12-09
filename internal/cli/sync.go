@@ -1234,6 +1234,14 @@ func (s componentSyncStep) Run() error {
 			Version:                     engramVersion,
 			DisablePromptCapture:        engramPromptCaptureDisabled(s.scope, s.workspaceDir),
 		}
+		project, created, err := ensureEngramWorkspaceProject(s.scope, s.workspaceDir)
+		if err != nil {
+			return err
+		}
+		if created != "" {
+			s.countChanged(1, created)
+		}
+		engramOpts.Project = project
 		for _, adapter := range adapters {
 			var res engram.InjectionResult
 			var err error
