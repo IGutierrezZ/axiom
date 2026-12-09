@@ -13,6 +13,13 @@
                              Antes de subir la rama ejecuta con Git Bash el scripts/pre-pr-check.sh
                              del worktree (gofmt, guardas transversales y deadcode); si falla, no sube
                              la rama ni crea la PR
+    wait <slug> [-Lane l]           espera a que GitHub deje fusionar la PR de la rama del cambio
+                             (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS). Termina con error si la PR
+                             tiene conflictos, está desfasada o es borrador, si falla un check obligatorio o
+                             si se agotan las consultas (una cada AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto;
+                             AXIOM_WORKTREE_WAIT_LIMIT consultas, 180 por defecto). `gh pr checks --required
+                             --watch` no basta: un check obligatorio agregado (`Unit Tests`) no existe hasta
+                             que terminan los jobs de los que depende
     done <slug> [-Lane l] [-Force]  axiom branch done --cwd <checkout principal> --change <slug> --lane l --fetch y,
                              después, el avance rápido de main. `--fetch` trae origin antes de confirmar
                              la fusión: sin él, un squash recién fusionado no se ve y da merge_not_confirmed. La rama sale del registro local que escribe
@@ -21,8 +28,8 @@
 
     El registro local de ramas es por carril (`<git common dir>/axiom/branch/v1/<carril>/<cambio>.json`)
     y la guarda `axiom branch guard` clasifica `odd/tasks/*.md` como carril `odd`. Por eso un cambio ODD
-    (su documento es `odd/tasks/<slug>.md`) debe usar `-Lane odd` en los tres verbos (`new`, `pr` y
-    `done`); sin él, el registro cae en `sdd` y la guarda esperaría el prefijo de `axiom.yaml`. `-Prefix`
+    (su documento es `odd/tasks/<slug>.md`) debe usar `-Lane odd` en los cuatro verbos (`new`, `pr`,
+    `wait` y `done`); sin él, el registro cae en `sdd` y la guarda esperaría el prefijo de `axiom.yaml`. `-Prefix`
     se registra por carril. Sin -Lane rige `sdd`, el carril por defecto del producto.
 
     Los worktrees viven en <carpeta del proyecto>-wt/<slug>/<repositorio> (p. ej. axiom-wt\<slug>\axiom).
@@ -31,11 +38,12 @@
 .USAGE
     scripts/axiom-worktree.ps1 new <slug> [-Lane sdd|odd] [-Prefix feat|inc|fix|refactor]
     scripts/axiom-worktree.ps1 pr <slug> [-Lane sdd|odd]
+    scripts/axiom-worktree.ps1 wait <slug> [-Lane sdd|odd]
     scripts/axiom-worktree.ps1 done <slug> [-Lane sdd|odd] [-Force]
 #>
 param(
     [Parameter(Position = 0, Mandatory = $true)]
-    [ValidateSet('new', 'pr', 'done')]
+    [ValidateSet('new', 'pr', 'wait', 'done')]
     [string]$Verb,
 
     [Parameter(Position = 1, Mandatory = $true)]
@@ -98,6 +106,36 @@ function Find-GitBash {
     return $null
 }
 
+# Rama del cambio según el plan del producto (`axiom branch status`): nombre, worktree y base
+# del PR (`prTarget`).
+function Get-ChangeBranch {
+    $lines = & axiom branch status --cwd $mainRoot --change $Slug --lane $Lane --json 2>&1
+    $exitCode = $LASTEXITCODE
+    $text = ($lines | ForEach-Object { "$_" }) -join "`n"
+    if ($exitCode -ne 0) {
+        Write-Host $text
+        Fail "axiom branch status falló para el cambio '$Slug'."
+    }
+    try {
+        $status = $text | ConvertFrom-Json
+    } catch {
+        Fail "axiom branch status no devolvió un JSON legible: $text"
+    }
+    foreach ($repository in @($status.repositories)) {
+        foreach ($b in @($repository.branches)) {
+            if ($b.kind -eq 'change') { return $b }
+        }
+    }
+    Fail "axiom branch status no encontró la rama del cambio '$Slug'. Créala con: scripts/axiom-worktree.ps1 new $Slug -Lane $Lane"
+}
+
+# HOST/OWNER/REPO de origin (https o ssh) para no depender de 'gh repo set-default'.
+function Get-GhRepo {
+    param([string]$Dir)
+    $url = ([string](git -C $Dir remote get-url origin 2>$null)).Trim() -replace '\.git$', ''
+    return $url -replace '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:[^@/]+@)?([^/:]+)[:/]', '$1/'
+}
+
 # --- Validaciones comunes ---
 if ($Slug -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') {
     Fail "Slug inválido '$Slug'. Usa kebab-case en minúsculas (ej. worktree-and-pr-governance)."
@@ -152,29 +190,7 @@ switch ($Verb) {
     }
 
     'pr' {
-        $lines =& axiom branch status --cwd $mainRoot --change $Slug --lane $Lane --json 2>&1
-        $exitCode = $LASTEXITCODE
-        $text = ($lines | ForEach-Object { "$_" }) -join "`n"
-        if ($exitCode -ne 0) {
-            Write-Host $text
-            Fail "axiom branch status falló para el cambio '$Slug'."
-        }
-        try {
-            $status = $text | ConvertFrom-Json
-        } catch {
-            Fail "axiom branch status no devolvió un JSON legible: $text"
-        }
-
-        # Rama del cambio, su worktree y la base del PR (`prTarget`) salen del plan del producto.
-        $changeBranch = $null
-        foreach ($repository in @($status.repositories)) {
-            foreach ($b in @($repository.branches)) {
-                if ($null -eq $changeBranch -and $b.kind -eq 'change') { $changeBranch = $b }
-            }
-        }
-        if ($null -eq $changeBranch) {
-            Fail "axiom branch status no encontró la rama del cambio '$Slug'. Créala con: scripts/axiom-worktree.ps1 new $Slug -Lane $Lane"
-        }
+        $changeBranch = Get-ChangeBranch
         $branch   = [string]$changeBranch.name
         $wtPath   = [string]$changeBranch.worktree
         $prTarget = [string]$changeBranch.prTarget
@@ -217,8 +233,7 @@ switch ($Verb) {
         $remoteUrl = (git -C $wtPath remote get-url origin 2>$null).Trim()
         $remoteUrl = $remoteUrl -replace '\.git$', ''
         $compareUrl = "$remoteUrl/compare/$prTarget...$branch" + '?expand=1'
-        # HOST/OWNER/REPO de origin (https o ssh) para no depender de 'gh repo set-default'.
-        $ghRepo = $remoteUrl -replace '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:[^@/]+@)?([^/:]+)[:/]', '$1/'
+        $ghRepo = Get-GhRepo $wtPath
 
         $gh = Get-Command gh -ErrorAction SilentlyContinue
         if ($gh) {
@@ -230,7 +245,7 @@ switch ($Verb) {
                     & gh pr create --repo $ghRepo --base $prTarget --head $branch --fill
                     if ($LASTEXITCODE -eq 0) {
                         Ok "Pull Request creado exitosamente."
-                        Info "Estará lista cuando pasen los checks obligatorios (el resto es informativo): gh pr checks $branch --repo $ghRepo --required --watch"
+                        Info "Para esperar a que se pueda fusionar: scripts/axiom-worktree.ps1 wait $Slug -Lane $Lane"
                         return
                     }
                 }
@@ -246,6 +261,43 @@ switch ($Verb) {
             Warn "gh CLI no está disponible. Abre el PR manualmente en GitHub:"
         }
         Info $compareUrl
+    }
+
+    'wait' {
+        # La PR está lista cuando GitHub la deja fusionar (`mergeStateStatus`), no cuando pasan
+        # los checks obligatorios que ya existen: un job agregado como `Unit Tests` no existe
+        # hasta que terminan los jobs de los que depende, y `gh pr checks --required --watch`
+        # puede terminar antes.
+        $branch = [string](Get-ChangeBranch).name
+        $ghRepo = Get-GhRepo $mainRoot
+        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+            Fail "gh CLI no está disponible: no puedo consultar el estado de la PR de $branch."
+        }
+        $poll  = if ($env:AXIOM_WORKTREE_POLL_SECONDS) { [int]$env:AXIOM_WORKTREE_POLL_SECONDS } else { 30 }
+        $limit = if ($env:AXIOM_WORKTREE_WAIT_LIMIT) { [int]$env:AXIOM_WORKTREE_WAIT_LIMIT } else { 180 }
+        Info "Esperando a que la PR de $branch se pueda fusionar (consulta cada $poll s)..."
+        for ($i = 1; $i -le $limit; $i++) {
+            $state = ([string](& gh pr view $branch --repo $ghRepo --json mergeStateStatus --jq .mergeStateStatus 2>$null)).Trim()
+            if ($LASTEXITCODE -ne 0) {
+                Fail "gh no encontró la PR de $branch en $ghRepo. Créala con: scripts/axiom-worktree.ps1 pr $Slug -Lane $Lane"
+            }
+            switch ($state) {
+                { $_ -in 'CLEAN', 'UNSTABLE', 'HAS_HOOKS' } {
+                    Ok "La PR de $branch se puede fusionar (mergeStateStatus: $state). Un check informativo fallido no la bloquea."
+                    exit 0
+                }
+                'DIRTY'  { Fail "La PR de $branch tiene conflictos con su base: resuélvelos y vuelve a esperar." }
+                'BEHIND' { Fail "La PR de $branch está desfasada de su base y la política exige actualizarla." }
+                'DRAFT'  { Fail "La PR de $branch es un borrador: márcala como lista para revisión." }
+            }
+            $failed = @(@(& gh pr checks $branch --repo $ghRepo --required --json name,bucket --jq '.[] | select(.bucket == "fail" or .bucket == "cancel") | .name' 2>$null) |
+                Where-Object { "$_".Trim() })
+            if ($failed.Count -gt 0) {
+                Fail "Falló un check obligatorio de la PR de $branch`: $($failed -join ', ')."
+            }
+            if ($i -lt $limit) { Start-Sleep -Seconds $poll }
+        }
+        Fail "La PR de $branch sigue sin poder fusionarse tras $limit consultas (mergeStateStatus: $state)."
     }
 
     'done' {

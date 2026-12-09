@@ -47,7 +47,7 @@ Corregir los dos candidatos que dejó `kind-bug-sin-work-item` (PR #473):
 Ruta: directa en línea para las dos (unidades pequeñas, independientes y entendidas; sin escritor delegado). Previsión: ~250 líneas.
 
 - [x] **T1 · Separador** MODIFIED conserva la cola de separación del requisito sustituido (`keepSeparatorTail`, `compose.go`), y `NormalizeBody` la ignora al comparar, para que una segunda integración vea `already` y un ADDED repetido no diverja (este segundo fallo ya existía). RED observado: `TestComposeModifiedKeepsTheSeparator*` y `TestClassifyInIgnoresTheSeparatorThatClosesARequirement`. GREEN: `go test ./internal/openspecdoc/ ./internal/livespec/ ./internal/sddstatus/` y `./internal/cli/ -run 'Archive|Compose|Integrat'` en verde. Commit: ver Progreso.
-- [ ] **T2 · Espera** verbo `wait` en los dos envoltorios, `pr` remite a él, y `CLAUDE.md` y `AGENTS.md` cambian la regla. RED: `wait demo` con un `gh` que responde `BLOCKED` y luego `CLEAN`.
+- [x] **T2 · Espera** verbo `wait` en los dos envoltorios (`Get-ChangeBranch` y `change_branch` comparten con `pr` la lectura de la rama), `pr` remite a él, y `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` cambian la regla y añaden `wait` a los verbos con `-Lane odd`. RED observado ejecutando `TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged` y `TestScriptsAxiomWorktreePrPointsToWait` contra los envoltorios de `HEAD` (los nuevos se escribieron antes que la prueba; se copiaron aparte y se restauraron). GREEN: `go test ./internal/workspace/ -run TestScriptsAxiomWorktree` en verde (sh y ps1). Commit: ver Progreso.
 - [ ] **T3 · Cierre** `axiom archive integrate --odd integrate-separador-y-espera-pr` y registro de commits.
 
 ## Criterios de aceptación
