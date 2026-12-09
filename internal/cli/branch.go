@@ -68,7 +68,7 @@ Banderas:
   --json              Imprime el resultado como axiom.branch-result/v1
 `
 
-const branchEnsureHelp = `Uso: axiom branch ensure --change <nombre> [--lane sdd|odd] [--mode worktree|in_place] [--prefix <prefijo>] [--branch <rama>] [--base <ref>] [--repo <ruta>]... [--promotion <modo>]... [--archive] [--role <rol>] [--fetch] [--cwd <ruta>] [--json]
+const branchEnsureHelp = `Uso: axiom branch ensure --change <nombre> [--lane sdd|odd] [--mode worktree|in_place] [--prefix <prefijo>] [--branch <rama>] [--base <ref>] [--kind feature|fix] [--repo <ruta>]... [--promotion <modo>]... [--archive] [--role <rol>] [--fetch] [--cwd <ruta>] [--json]
 
 Crea lo que falta de las ramas de un cambio y de sus worktrees. En cada repositorio del
 plan crea la rama del cambio (<prefijo>/<cambio>; con dos o más roles sobre el mismo
@@ -124,6 +124,13 @@ contradice lo ya materializado es plan_conflict sin tocar nada y un --prefix, --
 --base inválidos son invalid_name sin efectos. --repo <ruta> (repetible) acota a los
 indicados los repositorios de código del plan en el carril sdd y, en el carril odd, los
 incluye.
+
+--kind feature|fix es otra excepción por cambio: da el valor de {kind} de branch_template
+cuando el cambio no tiene work item de origen (sin él, {kind} vale feature, también para un
+bug). Pásala en el primer ensure, antes de sellar el kickoff: se registra con el cambio y la
+instantánea la congela. Con work item, {kind} sale de su tipo (fix si es un bug) y un --kind
+que lo contradice es plan_conflict sin tocar nada. Sin plantilla con {kind}, no cambia
+ningún nombre. Otro valor es un error de uso.
 
 Con git.main_branch declarada y distinta de la rama de integración, el repositorio tiene dos
 etapas y el modo de promoción decide de dónde sale la rama del cambio: branch, desde
@@ -255,6 +262,7 @@ func runBranchEnsure(args []string, stdout, stderr io.Writer) int {
 	prefix := flags.String("prefix", "", "prefijo de la rama del cambio, solo para este cambio")
 	branchName := flags.String("branch", "", "nombre de la rama del cambio, solo para este cambio")
 	base := flags.String("base", "", "referencia de la que salen las ramas del cambio, solo para este cambio")
+	kind := flags.String("kind", "", "valor de {kind} de la plantilla sin work item: feature o fix, solo para este cambio")
 	var repos branchRepeatedFlag
 	flags.Var(&repos, "repo", "repositorio que se incluye (ODD) o al que se acota el plan (SDD); repetible")
 	var promotionValues branchRepeatedFlag
@@ -285,14 +293,19 @@ func runBranchEnsure(args []string, stdout, stderr io.Writer) int {
 	}
 	// Una bandera presente pero en blanco (casi siempre una variable de entorno vacía) no se
 	// confunde con su ausencia: ask no es una respuesta y vacío tampoco.
-	modeGiven := false
+	modeGiven, kindGiven := false, false
 	flags.Visit(func(given *flag.Flag) {
-		if given.Name == "mode" {
-			modeGiven = true
-		}
+		modeGiven = modeGiven || given.Name == "mode"
+		kindGiven = kindGiven || given.Name == "kind"
 	})
 	if modeGiven && *mode != string(branch.ModeWorktree) && *mode != string(branch.ModeInPlace) {
 		fmt.Fprintf(stderr, "Error: --mode '%s' no es válido: usa worktree o in_place (ask es una preferencia del hub, no una respuesta). Ejecuta `axiom branch ensure --help`.\n", *mode)
+		return branch.ExitUsage
+	}
+	// `{kind}` solo admite los dos valores que conoce la plantilla (RF-BRA-42); `bug` es el perfil
+	// del work item, no un valor de `{kind}`.
+	if kindGiven && *kind != "feature" && *kind != "fix" {
+		fmt.Fprintf(stderr, "Error: --kind '%s' no es válido: usa feature o fix (un bug es fix). Ejecuta `axiom branch ensure --help`.\n", *kind)
 		return branch.ExitUsage
 	}
 	if blank := branchBlankFlag(flags, "prefix", "branch", "base", "repo", "role"); blank != "" {
@@ -331,7 +344,7 @@ func runBranchEnsure(args []string, stdout, stderr io.Writer) int {
 	}
 	result := engine.Default().Ensure(context.Background(), engine.EnsureRequest{
 		CWD: dir, Change: *change, Lane: branch.Lane(*lane), Fetch: *fetch, Mode: branch.Mode(*mode),
-		Exceptions: branch.Exceptions{Prefix: *prefix, Branch: *branchName, Base: *base}, Repos: repos, Archive: *archive,
+		Exceptions: branch.Exceptions{Prefix: *prefix, Branch: *branchName, Base: *base, Kind: *kind}, Repos: repos, Archive: *archive,
 		Promotions: promotions, Role: *role,
 	})
 	code := writeBranchResult(result, *asJSON, stdout, stderr)

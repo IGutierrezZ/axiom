@@ -258,6 +258,9 @@ func (e *Engine) gatherWith(ctx context.Context, operation, cwd, change string, 
 	}
 	// Los valores de las variables de plantilla solo se leen si alguna plantilla interviene (D-13).
 	facts.input.TemplateValues = resolveTemplateValues(facts.input, location)
+	if refusal := kindConflict(operation, cwd, facts.input); refusal != nil {
+		return changeFacts{}, refusal
+	}
 	return facts, nil
 }
 

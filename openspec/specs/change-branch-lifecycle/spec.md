@@ -747,8 +747,8 @@ La ruta del worktree de cada rama DEBE ser `<raíz de worktrees>/<cambio>[-<rol>
 ---
 ### Requirement: Excepciones por Cambio `--prefix`, `--branch` y `--base` (RF-BRA-12)
 
-`ensure` DEBE admitir `--prefix`, `--branch` y `--base` como excepciones por cambio a la política del proyecto. `--prefix` sustituye el prefijo; `--branch` sustituye el nombre completo de la rama del cambio (la rama de seguimiento si hay ramas de rol, y las ramas de rol derivan como `<--branch>-<rol>`) y se aplica a todos los repositorios del plan, que `--repo` PUEDE acotar; `--base` sustituye la base de todos los repositorios del plan. Las excepciones DEBEN registrarse en el registro local y, cuando el cambio se selle, reflejarse en la instantánea del `kickoff.yaml` (RF-KOF-06) para que ejecuciones posteriores y las guardas usen los mismos nombres. Una invocación posterior cuyas excepciones contradigan las ya materializadas DEBE rechazarse con `plan_conflict`. Con `--archive` (RF-BRA-13) solo se admite `--prefix`, que fija el prefijo de la rama de archivado sin contradecir el del cambio; `--branch` y `--base` se rechazan con `plan_conflict` (supuesto S-16). Sin `--prefix`, la rama de archivado deriva de la rama del cambio registrada como `<rama del cambio>-archive`.
-(Previously: las excepciones no contemplaban la rama de archivado)
+`ensure` DEBE admitir `--prefix`, `--branch` y `--base` como excepciones por cambio a la política del proyecto. `--prefix` sustituye el prefijo; `--branch` sustituye el nombre completo de la rama del cambio (la rama de seguimiento si hay ramas de rol, y las ramas de rol derivan como `<--branch>-<rol>`) y se aplica a todos los repositorios del plan, que `--repo` PUEDE acotar; `--base` sustituye la base de todos los repositorios del plan. `--kind`, que solo admite `feature` o `fix` (otro valor es un error de uso), fija el valor de `{kind}` de la plantilla (RF-BRA-42) cuando el cambio no tiene work item de origen; con work item manda su tipo y un `--kind` que lo contradice se rechaza con `plan_conflict` (RF-BRA-43). Las excepciones DEBEN registrarse en el registro local y, cuando el cambio se selle, reflejarse en la instantánea del `kickoff.yaml` (RF-KOF-06) para que ejecuciones posteriores y las guardas usen los mismos nombres. Una invocación posterior cuyas excepciones contradigan las ya materializadas DEBE rechazarse con `plan_conflict`. Con `--archive` (RF-BRA-13) solo se admite `--prefix`, que fija el prefijo de la rama de archivado sin contradecir el del cambio; `--branch`, `--base` y `--kind` se rechazan con `plan_conflict` (supuesto S-16). Sin `--prefix`, la rama de archivado deriva de la rama del cambio registrada como `<rama del cambio>-archive`.
+(Previously: no había `--kind`, y sin work item `{kind}` valía siempre `feature`)
 
 #### Scenario: `--branch` fija el nombre de la rama del cambio
 - **DADO** un monorepo con un rol
@@ -793,7 +793,22 @@ La ruta del worktree de cada rama DEBE ser `<raíz de worktrees>/<cambio>[-<rol>
 - **ENTONCES** se rechaza con `plan_conflict`
 - **Y** no se crea ninguna rama ni worktree
 
----
+#### Scenario: `--kind fix` nombra un bug sin work item
+- **DADO** `git.branch_template: "{kind}/{change}"` y un cambio `x` sin work item de origen
+- **CUANDO** se ejecuta `ensure --change x --kind fix`
+- **ENTONCES** la rama del cambio es `fix/x`
+- **Y** el registro guarda `kind: fix` entre las excepciones y, al sellar, la instantánea congela `exceptions.kind: fix` y `template_values.kind: fix`
+
+#### Scenario: Un `--kind` posterior distinto se rechaza
+- **DADO** un cambio materializado con `--kind fix`
+- **CUANDO** se ejecuta `ensure --change x --kind feature`
+- **ENTONCES** se rechaza con `plan_conflict` que nombra `--kind`
+- **Y** no se crea ninguna rama nueva
+
+#### Scenario: `--kind` admite solo `feature` o `fix`
+- **DADO** cualquier cambio
+- **CUANDO** se ejecuta `ensure --change x --kind bug`
+- **ENTONCES** la orden termina con código `2` y un error que nombra `--kind` y sus valores, sin efectos
 
 ### Requirement: Rama de Archivado y `ensure --archive` (RF-BRA-13)
 
@@ -883,8 +898,8 @@ Si la base resuelta no contiene ya el cambio fusionado, es decir, si su árbol n
 - **Y** no se devuelve `change_not_integrated`
 ### Requirement: Carril ODD con la Misma Política (RF-BRA-14)
 
-`ensure --lane odd --change <feature>` DEBE aplicar la misma política que SDD, incluida la plantilla de nombre de rama: la rama de la feature se nombra con la plantilla efectiva (`git.branch_template`, o `repositories[].branch_template` en un repositorio de código incluido con `--repo`) y su nombre se congela en el registro local (RF-BRA-15) en el primer `ensure`. El carril ODD no tiene roles ni Tasks, por lo que `{role}` y `{task_ref}` NO resuelven y su uso se rechaza con el código tipado de RF-BRA-45; `roles.<id>.branch_template` no se aplica nunca. Como no hay `kickoff.yaml`, los valores salen así: `{ref}` del vínculo `work_item` de `integrations.yaml` (que ODD también escribe al adoptar) o, si aún no existe, del staging de `change start`; `{kind}` del perfil del staging o del documento adoptado y, si no hay, `feature`; `{slug}` según RF-BRA-42. Una plantilla con `{ref}` y sin work item en ODD se rechaza con el código de variable sin valor de RF-BRA-45. Con estas particularidades: el documento ODD es `<workspaceRoot>/odd/tasks/<feature>.md`, en el repositorio del planning home. En `monorepo-embedded`, la rama es `<prefijo>/<feature>` con worktree según el modo; en `multirepo`, el repositorio de specs se trabaja in situ en su rama de integración (RF-BRA-05) y los repositorios de código se incluyen solo bajo demanda con `--repo <ruta>`, porque ODD no divide en roles y cada repositorio incluido recibe solo la rama `<prefijo>/<feature>`. En el carril ODD no existe `kickoff.yaml` ni instantánea ni rama de archivado: las únicas protecciones que se aplican son la propia política de `ensure` y la guarda D (RF-BRA-22), que bloquea las escrituras del agente en `odd/tasks/` fuera de la rama que corresponde, porque no hay escritor Go del documento ODD.
-(Previously: la rama de la feature era siempre `<prefijo>/<feature>`)
+`ensure --lane odd --change <feature>` DEBE aplicar la misma política que SDD, incluida la plantilla de nombre de rama: la rama de la feature se nombra con la plantilla efectiva (`git.branch_template`, o `repositories[].branch_template` en un repositorio de código incluido con `--repo`) y su nombre se congela en el registro local (RF-BRA-15) en el primer `ensure`. El carril ODD no tiene roles ni Tasks, por lo que `{role}` y `{task_ref}` NO resuelven y su uso se rechaza con el código tipado de RF-BRA-45; `roles.<id>.branch_template` no se aplica nunca. Como no hay `kickoff.yaml`, los valores salen así: `{ref}` del vínculo `work_item` de `integrations.yaml` (que ODD también escribe al adoptar) o, si aún no existe, del staging de `change start`; `{kind}` del perfil del staging o del documento adoptado y, si no hay work item, del `--kind` de la invocación (RF-BRA-12) o, sin él, `feature`; `{slug}` según RF-BRA-42. Una plantilla con `{ref}` y sin work item en ODD se rechaza con el código de variable sin valor de RF-BRA-45. Con estas particularidades: el documento ODD es `<workspaceRoot>/odd/tasks/<feature>.md`, en el repositorio del planning home. En `monorepo-embedded`, la rama es `<prefijo>/<feature>` con worktree según el modo; en `multirepo`, el repositorio de specs se trabaja in situ en su rama de integración (RF-BRA-05) y los repositorios de código se incluyen solo bajo demanda con `--repo <ruta>`, porque ODD no divide en roles y cada repositorio incluido recibe solo la rama `<prefijo>/<feature>`. En el carril ODD no existe `kickoff.yaml` ni instantánea ni rama de archivado: las únicas protecciones que se aplican son la propia política de `ensure` y la guarda D (RF-BRA-22), que bloquea las escrituras del agente en `odd/tasks/` fuera de la rama que corresponde, porque no hay escritor Go del documento ODD.
+(Previously: sin work item, `{kind}` de la feature valía siempre `feature`)
 
 #### Scenario: ODD en monorepo prepara rama y worktree
 - **DADO** un monorepo `monorepo-embedded` en modo `worktree`
@@ -947,6 +962,12 @@ Si la base resuelta no contiene ya el cambio fusionado, es decir, si su árbol n
 - **CUANDO** se ejecuta `ensure --lane odd --change mi-feature`
 - **ENTONCES** se rechaza con el código tipado de RF-BRA-45 que nombra `{task_ref}`
 - **Y** no se crea ninguna rama ni worktree
+
+#### Scenario: ODD con `--kind fix` sin work item
+- **DADO** `git.branch_template: "{kind}/{change}"` y un cambio ODD sin staging ni work item adoptado
+- **CUANDO** se ejecuta `ensure --lane odd --change mi-bug --kind fix`
+- **ENTONCES** la rama es `fix/mi-bug`
+- **Y** el registro congela ese nombre
 
 ### Requirement: Registro Local en el Git Common Dir (RF-BRA-15)
 
@@ -2786,7 +2807,7 @@ Cada valor sustituido, salvo `{prefix}`, DEBE ser un componente de rama válido 
 `ensure` y el cálculo de la instantánea (RF-KOF-06 de `sdd-lane-kickoff`) DEBEN compartir el mismo cálculo de valores y obtener cada uno de su fuente, con este orden de precedencia:
 
 - `{ref}`: el valor congelado en la instantánea del kickoff si existe (RF-KOF-26 de `sdd-lane-kickoff`); si no, el `id` del vínculo `kind: work_item` de `integrations.yaml`; si el vínculo aún no existe, el `id` del work item del staging de `change start`, que se lee del git common dir y que la fase de adopción retira después del seal.
-- `{kind}`: el valor congelado en la instantánea si existe; si no hay instantánea (el cambio se está creando), `fix` si el staging o el vínculo de `change start` indican el perfil bug y, si no, `feature`; en un cambio sellado con plantilla pero sin `kind` en la instantánea, `feature` (RF-KOF-26).
+- `{kind}`: el valor congelado en la instantánea si existe; si no hay instantánea (el cambio se está creando), el tipo del work item de origen (`fix` si el staging o el vínculo de `change start` indican el perfil bug y `feature` en otro caso); sin work item, el `--kind` registrado con el cambio (RF-BRA-12) y, sin él, `feature`; en un cambio sellado con plantilla pero sin `kind` en la instantánea, `feature` (RF-KOF-26). Un `--kind` que contradice el tipo del work item DEBE rechazarse con `plan_conflict`, nombrando el work item, su tipo y el valor pedido, sin crear ninguna rama ni worktree ni escribir el registro; un `--kind` igual al tipo del work item se acepta.
 - `{task_ref}`: el `id` del vínculo `kind: task` del rol al que se atribuye la rama.
 - `{change}`, `{slug}`, `{prefix}` y `{role}` salen del nombre del cambio, del `id` del work item, de la política y del rol atribuido.
 
@@ -2835,6 +2856,22 @@ Cuando hay un plugin de work items activo y `integrations.yaml` no se puede leer
 - **DADO** la plantilla `feature/TASK-{task_ref}` para el rol `backend` y ese rol sin vínculo `kind: task`
 - **CUANDO** se intenta resolver el nombre de su rama
 - **ENTONCES** se rechaza con el código tipado de variable sin valor que nombra `task_ref` y el rol `backend`
+
+#### Scenario: `{kind}` de `--kind` sin work item
+- **DADO** la plantilla `{kind}/{change}` y un cambio sin staging ni vínculo de `change start`
+- **CUANDO** se ejecuta `ensure --change x --kind fix`
+- **ENTONCES** la rama del cambio es `fix/x`
+
+#### Scenario: `--kind` que contradice el work item se rechaza
+- **DADO** la plantilla `{kind}/{ref}-{slug}` y el staging de `change start` del cambio `us-88-alta` con `id` `88` y perfil incremento
+- **CUANDO** se ejecuta `ensure --change us-88-alta --kind fix`
+- **ENTONCES** se rechaza con `plan_conflict` que nombra el work item `88` y `--kind`, con una continuación que repite la orden sin `--kind`
+- **Y** no se crea ninguna rama ni worktree ni se escribe el registro
+
+#### Scenario: `--kind` igual al tipo del work item se acepta
+- **DADO** la plantilla `{kind}/{ref}-{slug}` y el staging del cambio `us-88-alta` con `id` `88` y perfil bug
+- **CUANDO** se ejecuta `ensure --change us-88-alta --kind fix`
+- **ENTONCES** la rama del cambio es `fix/88-alta`
 
 ### Requirement: Plantilla Efectiva por Rol, Repositorio y Proyecto, y Precedencia de Nombres (RF-BRA-44)
 

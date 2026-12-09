@@ -52,7 +52,7 @@ func mergeExceptions(operation, cwd, change string, lane branch.Lane, record *br
 		effective *string
 		requested string
 	}{
-		{&effective.Prefix, requested.Prefix}, {&effective.Branch, requested.Branch}, {&effective.Base, requested.Base},
+		{&effective.Prefix, requested.Prefix}, {&effective.Branch, requested.Branch}, {&effective.Base, requested.Base}, {&effective.Kind, requested.Kind},
 	} {
 		switch {
 		case field.requested == "" || field.requested == *field.effective:

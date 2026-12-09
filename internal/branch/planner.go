@@ -69,6 +69,10 @@ type TemplateValues struct {
 	RefFrozen  bool              // Ref sale de la instantánea del kickoff
 	TaskRefs   map[string]string // rol en minúsculas -> id de su Task
 	LinksErr   error             // integrations.yaml ilegible con un plugin activo
+	// WorkItemID y WorkItemKind son el work item de origen y el `{kind}` que da, en un cambio sin
+	// instantánea; vacíos sin work item. Contra ellos se contrasta `--kind` (hallazgo C4).
+	WorkItemID   string
+	WorkItemKind string
 }
 
 // SkippedPath es una ruta declarada por un rol que se omite del plan sin abortarlo:

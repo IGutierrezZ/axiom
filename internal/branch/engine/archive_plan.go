@@ -18,7 +18,7 @@ import (
 // los hechos del cambio, con la rama del cambio registrada de la que deriva el nombre, la de
 // archivado que el registro ya guarda y las excepciones de la invocación. requested.Prefix es el
 // prefijo de la rama de archivado; sin él rige la rama de archivado registrada y, si no hay
-// ninguna, el prefijo de archivado que guarda el registro. Branch y Base se pasan tal cual para
+// ninguna, el prefijo de archivado que guarda el registro. Branch, Base y Kind se pasan tal cual para
 // que el planificador las rechace (`plan_conflict`, S-16).
 func archivePlanInput(facts changeFacts, requested branch.Exceptions) branch.PlanInput {
 	in := facts.input
@@ -34,7 +34,7 @@ func archivePlanInput(facts changeFacts, requested branch.Exceptions) branch.Pla
 	if prefix == "" && !isRecorded && facts.record != nil {
 		prefix = facts.record.ArchivePrefix
 	}
-	in.Exceptions = branch.Exceptions{Prefix: prefix, Branch: requested.Branch, Base: requested.Base}
+	in.Exceptions = branch.Exceptions{Prefix: prefix, Branch: requested.Branch, Base: requested.Base, Kind: requested.Kind}
 	// El archivado solo planifica el repositorio del planning home.
 	in.CodeRepos, in.IncludedRepos = nil, nil
 	return in
