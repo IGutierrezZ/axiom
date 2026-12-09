@@ -140,3 +140,12 @@ func jsonStringListContains(value any, want string) bool {
 	}
 	return false
 }
+
+// agentProjectDoctorChecks reúne las comprobaciones de doctor que dependen de los
+// agentes instalados en el proyecto: los skills, la aprobación de sus servidores MCP y
+// el `.code-workspace` de VS Code.
+func agentProjectDoctorChecks(opts doctor.Options, homeDir, workspaceDir string, installedAgents []string) []doctor.Check {
+	checks := skillsDoctorChecks(opts, installedAgents)
+	checks = append(checks, mcpApprovalDoctorChecks(homeDir, workspaceDir, installedAgents)...)
+	return append(checks, codeWorkspaceDoctorChecks(workspaceDir, installedAgents)...)
+}

@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
@@ -69,4 +71,23 @@ func ensureEngramWorkspaceProject(scope InstallScope, workspaceDir string) (proj
 		return "", "", fmt.Errorf("fijar el proyecto de Engram en %s: %w", path, err)
 	}
 	return project, path, nil
+}
+
+// engramInjectOptions reúne las opciones de inyección de Engram que comparten setup y
+// sync: las asignaciones de modelos de Codex, la versión instalada, la captura de
+// prompts del proyecto y, en un multirepo, su proyecto de Engram, que crea si falta
+// (created es entonces la ruta de `.engram/config.json`).
+func engramInjectOptions(selection model.Selection, version string, scope InstallScope, workspaceDir string) (opts engram.InjectOptions, created string, err error) {
+	project, created, err := ensureEngramWorkspaceProject(scope, workspaceDir)
+	if err != nil {
+		return engram.InjectOptions{}, "", err
+	}
+	return engram.InjectOptions{
+		CodexOrchestratorAssignment: selection.CodexOrchestratorAssignment,
+		CodexCarrilModelAssignments: selection.CodexCarrilModelAssignments,
+		CodexModelAssignments:       selection.CodexModelAssignments,
+		Version:                     version,
+		DisablePromptCapture:        engramPromptCaptureDisabled(scope, workspaceDir),
+		Project:                     project,
+	}, created, nil
 }

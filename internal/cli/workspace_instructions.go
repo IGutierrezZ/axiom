@@ -489,3 +489,12 @@ func noteStaleWorkspaceConfig(workspaceDir string, agentIDs []model.AgentID) {
 		fmt.Fprintf(workspaceInstructionsNoticeWriter, "Aviso: %s contiene restos de una instalación anterior de Axiom que ningún agente lee; ahora se instala en la raíz del proyecto y en su carpeta de recursos. Axiom no la borra porque puede mezclar ficheros tuyos: revísala y bórrala si ya no la necesitas.\n", dir)
 	}
 }
+
+// workspaceProjectNotes reúne los avisos de setup de una instalación de proyecto: la
+// confianza que piden los agentes, los repositorios sin identidad git y la carpeta que
+// debe abrir VS Code en un multirepo.
+func workspaceProjectNotes(scope InstallScope, workspaceDir string, agentIDs []model.AgentID) []string {
+	notes := workspaceTrustNotes(scope, agentIDs)
+	notes = append(notes, gitIdentityNotes(scope, workspaceDir)...)
+	return append(notes, vscodeMultirepoNotes(scope, workspaceDir, agentIDs)...)
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pipeline"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
@@ -64,13 +65,22 @@ func (s claudeAdditionalDirsStep) Run() error {
 	return nil
 }
 
-// claudeAdditionalDirsSteps devuelve el paso cuando la instalación es de proyecto e
-// incluye Claude Code; en otro caso, ninguno.
-func claudeAdditionalDirsSteps(id, homeDir, workspaceDir string, scope InstallScope, agentIDs []model.AgentID, changedFiles *[]string) []claudeAdditionalDirsStep {
-	if scope != ScopeWorkspace || strings.TrimSpace(workspaceDir) == "" || !containsAgent(agentIDs, model.AgentClaudeCode) {
+// workspaceSettingsSteps devuelve los pasos que ajustan la configuración de proyecto
+// de los agentes en una instalación de proyecto: el registro del fichero de
+// instrucciones (OpenCode y Gemini solo lo cargan si está en su configuración) y, con
+// Claude Code, sus directorios adicionales. idPrefix distingue los de sync.
+func workspaceSettingsSteps(idPrefix, homeDir, workspaceDir string, scope InstallScope, agentIDs []model.AgentID, changedFiles *[]string) []pipeline.Step {
+	if scope != ScopeWorkspace {
 		return nil
 	}
-	return []claudeAdditionalDirsStep{{id: id, homeDir: homeDir, workspaceDir: workspaceDir, changedFiles: changedFiles}}
+	var steps []pipeline.Step
+	if registersWorkspaceInstructions(agentIDs) {
+		steps = append(steps, workspaceInstructionsStep{id: idPrefix + "workspace-instructions", workspaceDir: workspaceDir, agents: agentIDs, changedFiles: changedFiles})
+	}
+	if strings.TrimSpace(workspaceDir) != "" && containsAgent(agentIDs, model.AgentClaudeCode) {
+		steps = append(steps, claudeAdditionalDirsStep{id: idPrefix + "workspace-additional-dirs", homeDir: homeDir, workspaceDir: workspaceDir, changedFiles: changedFiles})
+	}
+	return steps
 }
 
 // claudeAdditionalDirectories devuelve, en orden y sin repetir, las carpetas del
