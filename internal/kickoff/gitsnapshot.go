@@ -48,11 +48,13 @@ type GitTemplateValues struct {
 	Ref  string `yaml:"ref,omitempty"`
 }
 
-// GitExceptions son las excepciones por cambio de `ensure` (`--prefix`, `--branch`, `--base`).
+// GitExceptions son las excepciones por cambio de `ensure` (`--prefix`, `--branch`, `--base` y
+// `--kind`).
 type GitExceptions struct {
 	Prefix string `yaml:"prefix,omitempty"`
 	Branch string `yaml:"branch,omitempty"`
 	Base   string `yaml:"base,omitempty"`
+	Kind   string `yaml:"kind,omitempty"`
 }
 
 // GitSnapshotRepo es la política de un repositorio del cambio.

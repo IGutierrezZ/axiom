@@ -172,11 +172,15 @@ const (
 const PendingReasonAwaitingRole = "awaiting_role"
 
 // Exceptions son las excepciones por cambio de `ensure` (`--prefix`, `--branch`,
-// `--base`, RF-BRA-12). Se registran en el registro local (Record).
+// `--base` y `--kind`, RF-BRA-12). Se registran en el registro local (Record).
 type Exceptions struct {
 	Prefix string `json:"prefix"`
 	Branch string `json:"branch"`
 	Base   string `json:"base"`
+	// Kind es `--kind`: el valor de `{kind}` (`feature` o `fix`) cuando no lo da un work item.
+	// Vacío, `{kind}` sale del work item o vale `feature`. Se omite vacío para no cambiar los
+	// registros de antes.
+	Kind string `json:"kind,omitempty"`
 }
 
 // WorktreeEntry es un worktree que git conoce (`git worktree list --porcelain`).

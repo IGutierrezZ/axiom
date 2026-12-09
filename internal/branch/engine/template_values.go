@@ -88,8 +88,18 @@ func resolveTemplateValues(in branch.PlanInput, location workspace.Location) bra
 				values.Ref, values.RefFrozen = frozen.Ref, true
 			}
 		}
-	} else if hasOrigin && origin.Profile == string(changestart.ProfileBug) {
-		values.Kind = "fix"
+	} else {
+		// Sin instantánea, `{kind}` sale del work item de origen y, sin él, de `--kind` (hallazgo
+		// C4); la contradicción entre ambos la rechaza gatherWith con kindConflict.
+		if hasOrigin {
+			values.WorkItemID, values.WorkItemKind = origin.ID, "feature"
+			if origin.Profile == string(changestart.ProfileBug) {
+				values.WorkItemKind = "fix"
+			}
+			values.Kind = values.WorkItemKind
+		} else if in.Exceptions.Kind != "" {
+			values.Kind = in.Exceptions.Kind
+		}
 	}
 
 	needsLinks := needs.ref && !values.RefFrozen || needs.kind && !values.KindFrozen || needs.taskRef
@@ -108,6 +118,17 @@ func resolveTemplateValues(in branch.PlanInput, location workspace.Location) bra
 		values.Ref = origin.ID
 	}
 	return values
+}
+
+// kindConflict rechaza con `plan_conflict` un `--kind` que contradice el `{kind}` del work item de
+// origen (hallazgo C4): el work item manda y la excepción no lo cambia en silencio, como
+// ExceptionConflict con lo ya materializado. Un `--kind` igual al del work item no es conflicto.
+func kindConflict(operation, cwd string, in branch.PlanInput) *branch.Refusal {
+	values := in.TemplateValues
+	if in.Exceptions.Kind == "" || values.WorkItemKind == "" || in.Exceptions.Kind == values.WorkItemKind {
+		return nil
+	}
+	return branch.KindConflict(operation, in.Change, cwd, in.Lane, in.Exceptions, values.WorkItemID, values.WorkItemKind)
 }
 
 // activePlugins son los identificadores de los plugins de integraciones activos, en orden de

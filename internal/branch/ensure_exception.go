@@ -21,7 +21,7 @@ func ensureInvocation(operation, change, cwd string, lane Lane, exceptions Excep
 		builder.WriteString(" --lane " + string(lane))
 	}
 	for _, flag := range []struct{ name, value string }{
-		{"--prefix", exceptions.Prefix}, {"--branch", exceptions.Branch}, {"--base", exceptions.Base},
+		{"--prefix", exceptions.Prefix}, {"--branch", exceptions.Branch}, {"--base", exceptions.Base}, {"--kind", exceptions.Kind},
 	} {
 		if flag.value != "" {
 			builder.WriteString(" " + flag.name + " " + flag.value)
@@ -59,6 +59,7 @@ func ExceptionConflict(operation, change, cwd string, lane Lane, materialized, r
 		{"prefix", "--prefix", materialized.Prefix, requested.Prefix},
 		{"branch", "--branch", materialized.Branch, requested.Branch},
 		{"base", "--base", materialized.Base, requested.Base},
+		{"kind", "--kind", materialized.Kind, requested.Kind},
 	} {
 		if field.asked == "" || field.asked == field.registered {
 			continue
@@ -76,6 +77,22 @@ func ExceptionConflict(operation, change, cwd string, lane Lane, materialized, r
 			change, strings.Join(parts, "; ")),
 		Continuation: fmt.Sprintf("repite con las excepciones registradas, `%s`, o sin excepciones", ensureInvocation(operation, change, cwd, lane, materialized)),
 		Details:      map[string]string{"change": change, "fields": strings.Join(fields, ",")},
+	}
+}
+
+// KindConflict es el rechazo `plan_conflict` de un `--kind` que contradice el tipo del work item de
+// origen (hallazgo C4): el work item ya fija `{kind}` (`fix` si su perfil es bug, `feature` en otro
+// caso) y `--kind` solo da el tipo cuando no hay work item. No se ha tocado nada; la continuación
+// repite `ensure` sin `--kind`.
+func KindConflict(operation, change, cwd string, lane Lane, exceptions Exceptions, workItemID, workItemKind string) *Refusal {
+	without := exceptions
+	without.Kind = ""
+	return &Refusal{
+		Code: CodePlanConflict,
+		Message: fmt.Sprintf("--kind %s contradice el work item de origen %s del cambio %s, cuyo tipo da {kind} = %s: --kind solo fija el tipo de la rama cuando no hay work item; no se ha creado ninguna rama ni worktree",
+			exceptions.Kind, workItemID, change, workItemKind),
+		Continuation: fmt.Sprintf("repite sin --kind, `%s`, para usar el tipo del work item", ensureInvocation(operation, change, cwd, lane, without)),
+		Details:      map[string]string{"change": change, "fields": "kind", "workItem": workItemID, "workItemKind": workItemKind, "requested": exceptions.Kind},
 	}
 }
 

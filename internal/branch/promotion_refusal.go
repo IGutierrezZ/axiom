@@ -28,7 +28,7 @@ type EnsureArgs struct {
 }
 
 // Invocation compone la orden: `axiom branch <op> --change c [--lane odd] [--mode m] [--prefix p]
-// [--branch b] [--base r] [--repo q]… [--promotion x]… --cwd q`. Sin banderas opcionales produce
+// [--branch b] [--base r] [--kind k] [--repo q]… [--promotion x]… --cwd q`. Sin banderas opcionales produce
 // exactamente la cadena de modeInvocation; el carril `sdd`, el de por defecto, no se repite.
 func (a EnsureArgs) Invocation() string {
 	var command strings.Builder
@@ -40,7 +40,7 @@ func (a EnsureArgs) Invocation() string {
 		command.WriteString(" --mode " + string(a.Mode))
 	}
 	for _, flag := range []struct{ name, value string }{
-		{"--prefix", a.Exceptions.Prefix}, {"--branch", a.Exceptions.Branch}, {"--base", a.Exceptions.Base},
+		{"--prefix", a.Exceptions.Prefix}, {"--branch", a.Exceptions.Branch}, {"--base", a.Exceptions.Base}, {"--kind", a.Exceptions.Kind},
 	} {
 		if flag.value != "" {
 			command.WriteString(" " + flag.name + " " + flagValue(flag.value))

@@ -30,7 +30,7 @@ func ArchiveBranchNotApplicable(in PlanInput, reason string) *Refusal {
 	}
 }
 
-// ArchiveOptionsConflict es el rechazo `plan_conflict` de `--branch` o `--base` con `--archive`
+// ArchiveOptionsConflict es el rechazo `plan_conflict` de `--branch`, `--base` o `--kind` con `--archive`
 // (RF-BRA-12, supuesto S-16): con `--archive` solo se admite `--prefix`, porque la rama de
 // archivado sale siempre de la rama de integración y su nombre deriva de la rama del cambio
 // registrada o del prefijo. Nombra las banderas que sobran; no se ha tocado nada y la
@@ -42,6 +42,9 @@ func ArchiveOptionsConflict(in PlanInput) *Refusal {
 	}
 	if in.Exceptions.Base != "" {
 		flags = append(flags, "--base")
+	}
+	if in.Exceptions.Kind != "" {
+		flags = append(flags, "--kind")
 	}
 	return &Refusal{
 		Code: CodePlanConflict,
