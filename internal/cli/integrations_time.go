@@ -57,7 +57,7 @@ Banderas:
 Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.
 `
 
-const integrationsTimeRecordHelp = `Uso: axiom integrations time record --change <cambio> --role <rol> (--hours <horas> | --resolve-pending applied|discarded | --close-only) [--cwd <ruta>] [--json]
+const integrationsTimeRecordHelp = `Uso: axiom integrations time record --change <cambio> --role <rol> (--hours <horas> | --resolve-pending applied|discarded | --close-only) [--cwd <ruta>] [--dry-run] [--json]
 
 Imputa las horas a la Task del rol: lee su rev, suma las horas a CompletedWork, fija RemainingWork en
 max(0, RemainingWork - horas) y escribe con test /rev. Solo tras una escritura con éxito registra en
@@ -81,6 +81,7 @@ Banderas:
   --close-only                  Solo en continuous: pasa la Task a task_state_close sin imputar horas.
                                 Incompatible con --hours y --resolve-pending
   --cwd <ruta>                  Directorio de partida (por defecto, el directorio de trabajo)
+  --dry-run                     Solo con --hours: muestra el PATCH previsto (plannedWrites) sin escribir horas ni intención; status dry_run
   --json                        Imprime el resultado como ` + integrationsTimeSchema + `
 
 Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.
@@ -170,6 +171,9 @@ type timeJSON struct {
 	Pending  string           `json:"pending"`
 	Refusal  *trackerRefusal  `json:"refusal"`
 	Warnings []trackerWarning `json:"warnings"`
+	// DryRun y PlannedWrites solo aparecen con `time record --hours --dry-run` (H-06).
+	DryRun        bool                        `json:"dryRun,omitempty"`
+	PlannedWrites []integrations.PlannedWrite `json:"plannedWrites,omitempty"`
 }
 
 func newTimeJSON(verb, change, role string) *timeJSON {
@@ -232,6 +236,9 @@ func (r *timeRun) classify(err error, retry string) *trackerRefusal {
 
 // finish anota el diario de continuous, imprime y devuelve el código de salida.
 func (r *timeRun) finish(asJSON bool, stdout, stderr io.Writer) int {
+	if r.ctx.DryRun != nil {
+		r.out.DryRun, r.out.PlannedWrites = true, r.ctx.plannedWrites()
+	}
 	verb := "time " + r.verb
 	if r.out.Refusal != nil {
 		r.ctx.noteRefusal(verb, r.role, r.out.Refusal)
@@ -522,6 +529,7 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 	hoursFlag := flags.String("hours", "", "horas a imputar")
 	resolveFlag := flags.String("resolve-pending", "", "applied o discarded")
 	closeOnly := flags.Bool("close-only", false, "cierra la Task sin imputar horas")
+	dryRun := flags.Bool("dry-run", false, dryRunFlagUsage)
 	asJSON := flags.Bool("json", false, "imprime el resultado como JSON")
 	if code, done := parseIntegrationsFlags(flags, args, integrationsTimeRecordHelp, stdout, stderr); done {
 		return code
@@ -545,6 +553,8 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 		return trackerUsage(stderr, verbHelp, "--resolve-pending es incompatible con --hours")
 	case *closeOnly && (hoursSet || resolveSet):
 		return trackerUsage(stderr, verbHelp, "--close-only es incompatible con --hours y con --resolve-pending")
+	case *dryRun && !hoursSet:
+		return trackerUsage(stderr, verbHelp, "--dry-run solo acompaña a --hours")
 	}
 	var (
 		hours   float64
@@ -584,7 +594,10 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx := resolution.Ctx
 	out.Plugin = ctx.PluginID
-	run, cancel := trackerRunContext()
+	if *dryRun {
+		ctx.DryRun = &integrations.DryRun{}
+	}
+	run, cancel := ctx.runContext()
 	defer cancel()
 	r := &timeRun{ctx: ctx, verb: "record", role: role, run: run, out: out, loc: trackerLocation(), stderr: stderr}
 
@@ -592,6 +605,9 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		out.Refusal = r.pendingInvalid(err)
 		return r.finish(*asJSON, stdout, stderr)
+	}
+	if hasPending && ctx.DryRun != nil {
+		return trackerUsage(stderr, verbHelp, "--dry-run no admite la intención pendiente del rol %s: reconcíliala con `time record` sin --dry-run", role)
 	}
 	switch {
 	case resolveSet:
@@ -785,16 +801,23 @@ func (r *timeRun) recordHours(hours float64, minutes int) {
 		ExpectedCompleted: roundHours2(base.Hours.Completed + hours),
 		ExpectedRemaining: roundHours2(math.Max(0, base.Hours.Remaining-hours)),
 	}
-	if err := integrations.PutPendingTime(ctx.Folder, intent); err != nil {
-		r.out.Refusal = newTrackerRefusal("write_failed",
-			fmt.Sprintf("no se ha podido escribir la intención en %s antes de tocar el tracker: %v.", integrations.PendingTimeFile, err), retry)
-		return
+	// En dry-run no hay escritura real ni, por tanto, intención que guardar.
+	if ctx.DryRun == nil {
+		if err := integrations.PutPendingTime(ctx.Folder, intent); err != nil {
+			r.out.Refusal = newTrackerRefusal("write_failed",
+				fmt.Sprintf("no se ha podido escribir la intención en %s antes de tocar el tracker: %v.", integrations.PendingTimeFile, err), retry)
+			return
+		}
 	}
 
 	result, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.HoursResult, error) {
 		return t.RecordHours(r.run, integrations.HoursRequest{PortRequest: req, Base: base, Hours: hours})
 	})
 	if err != nil {
+		if errors.Is(err, integrations.ErrDryRun) {
+			r.out.Status = trackerStatusDryRun
+			return
+		}
 		r.writeFailed(err, retry)
 		return
 	}
@@ -863,11 +886,14 @@ func printTimeOutput(out *timeJSON, asJSON bool, stdout, stderr io.Writer) int {
 		writeIntegrationsJSON(stdout, out)
 	} else {
 		printTimeText(out, stdout)
+		if out.DryRun {
+			printPlannedWrites(stdout, out.PlannedWrites)
+		}
 	}
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable {
+	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

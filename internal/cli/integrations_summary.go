@@ -22,7 +22,7 @@ import (
 // requisitos, en una sola escritura y solo si algo difiere. Es el único verbo de tracker que admite la
 // carpeta archivada del cambio: tras archivar, reenvía el resumen con los IDs definitivos.
 
-const integrationsSummaryHelp = `Uso: axiom integrations summary push --change <cambio> [--cwd <ruta>] [--json]
+const integrationsSummaryHelp = `Uso: axiom integrations summary push --change <cambio> [--cwd <ruta>] [--dry-run] [--json]
 
 Escribe en el work item vinculado al cambio el resumen de la spec (HTML simple: capacidades y, por cada
 requisito, su título y su primer párrafo) y las etiquetas de requisito (req_tag_prefix + ID funcional,
@@ -42,6 +42,7 @@ specs/. El carril ODD no está admitido.
 Banderas:
   --change <cambio>  Cambio SDD (obligatorio)
   --cwd <ruta>       Directorio de partida (por defecto, el directorio de trabajo)
+  --dry-run          Muestra el PATCH previsto (plannedWrites) sin escribir en el work item; status dry_run
   --json             Imprime el resultado como ` + integrationsSummarySchema + `
 
 Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.
@@ -91,6 +92,9 @@ type summaryJSON struct {
 	Wrote       bool                    `json:"wrote"`
 	Refusal     *trackerRefusal         `json:"refusal"`
 	Warnings    []trackerWarning        `json:"warnings"`
+	// DryRun y PlannedWrites solo aparecen con `--dry-run` (H-06).
+	DryRun        bool                        `json:"dryRun,omitempty"`
+	PlannedWrites []integrations.PlannedWrite `json:"plannedWrites,omitempty"`
 }
 
 func newSummaryJSON(change string) *summaryJSON {
@@ -151,6 +155,7 @@ func runIntegrationsSummaryPush(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("integrations summary push", flag.ContinueOnError)
 	cwd := flags.String("cwd", ".", "directorio de partida")
 	change := flags.String("change", "", "cambio")
+	dryRun := flags.Bool("dry-run", false, dryRunFlagUsage)
 	asJSON := flags.Bool("json", false, "imprime el resultado como JSON")
 	if code, done := parseIntegrationsFlags(flags, args, integrationsSummaryHelp, stdout, stderr); done {
 		return code
@@ -187,6 +192,9 @@ func runIntegrationsSummaryPush(args []string, stdout, stderr io.Writer) int {
 		return printSummaryOutput(out, *asJSON, stdout, stderr)
 	}
 	ctx := resolution.Ctx
+	if *dryRun {
+		ctx.DryRun = &integrations.DryRun{}
+	}
 	out.Plugin = ctx.PluginID
 	out.WorkItem = taskRef(ctx.WorkItem.ID, ctx.WorkItem.URL)
 	out.Folder = summaryFolderOrdinary
@@ -201,6 +209,9 @@ func pushSummary(ctx *trackerContext, out *summaryJSON, idPattern func() (reqid.
 	const verb = "summary push"
 	retry := fmt.Sprintf("axiom integrations summary push --change %s", ctx.Change)
 	finish := func() int {
+		if ctx.DryRun != nil {
+			out.DryRun, out.PlannedWrites = true, ctx.plannedWrites()
+		}
 		if out.Refusal != nil {
 			ctx.noteRefusal(verb, "", out.Refusal)
 		} else {
@@ -239,7 +250,7 @@ func pushSummary(ctx *trackerContext, out *summaryJSON, idPattern func() (reqid.
 	}
 	digest := sha256.Sum256([]byte(html))
 
-	run, cancel := trackerRunContext()
+	run, cancel := ctx.runContext()
 	defer cancel()
 	result, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.SummaryResult, error) {
 		return t.UpdateSummary(run, integrations.SummaryRequest{
@@ -247,6 +258,10 @@ func pushSummary(ctx *trackerContext, out *summaryJSON, idPattern func() (reqid.
 		})
 	})
 	if err != nil {
+		if errors.Is(err, integrations.ErrDryRun) {
+			out.Status = trackerStatusDryRun
+			return finish()
+		}
 		out.Refusal = classifyTrackerError(ctx, err, retry)
 		return finish()
 	}
@@ -299,12 +314,15 @@ func printSummaryOutput(out *summaryJSON, asJSON bool, stdout, stderr io.Writer)
 				fmt.Fprintln(stdout, "  Sin cambios: no se ha escrito nada.")
 			}
 		}
+		if out.DryRun {
+			printPlannedWrites(stdout, out.PlannedWrites)
+		}
 		printTrackerWarnings(stdout, out.Warnings)
 	}
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable {
+	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

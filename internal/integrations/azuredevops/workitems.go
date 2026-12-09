@@ -8,7 +8,19 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 )
+
+// holdIfDryRun anota la escritura en el dry-run del contexto y devuelve integrations.ErrDryRun sin
+// enviarla (H-06). Sin dry-run devuelve nil y la escritura sigue. Es la única puerta de las escrituras
+// del adaptador: UpdateWorkItem y CreateWorkItem la cruzan antes de llamar al servicio.
+func holdIfDryRun(ctx context.Context, method, operation string, body []byte) error {
+	if d := integrations.DryRunFrom(ctx); d != nil {
+		return d.Hold(integrations.PlannedWrite{Method: method, Operation: operation, Body: body})
+	}
+	return nil
+}
 
 // maxBatchSize es el máximo de identificadores que admite workitemsbatch.
 const maxBatchSize = 200
@@ -172,6 +184,10 @@ func (c *Client) UpdateWorkItem(ctx context.Context, id, rev int, ops []PatchOp)
 	if err != nil {
 		return WorkItem{}, err
 	}
+	operation := fmt.Sprintf("modificar el work item %d", id)
+	if err := holdIfDryRun(ctx, "PATCH", operation, body); err != nil {
+		return WorkItem{}, err
+	}
 	var item WorkItem
 	err = c.do(ctx, request{
 		method:      "PATCH",
@@ -179,7 +195,7 @@ func (c *Client) UpdateWorkItem(ctx context.Context, id, rev int, ops []PatchOp)
 		segments:    []string{c.target.Project, "_apis", "wit", "workitems", strconv.Itoa(id)},
 		body:        body,
 		scope:       scopeWorkWrite,
-		operation:   fmt.Sprintf("modificar el work item %d", id),
+		operation:   operation,
 		retryable:   true,
 		revPatch:    true,
 		workItemID:  id,
@@ -217,6 +233,10 @@ func (c *Client) CreateWorkItem(ctx context.Context, itemType string, ops []Patc
 	if err != nil {
 		return WorkItem{}, fmt.Errorf("serializar la creación del work item: %w", err)
 	}
+	operation := fmt.Sprintf("crear un work item de tipo %s", itemType)
+	if err := holdIfDryRun(ctx, "POST", operation, body); err != nil {
+		return WorkItem{}, err
+	}
 	var item WorkItem
 	err = c.do(ctx, request{
 		method:      "POST",
@@ -224,7 +244,7 @@ func (c *Client) CreateWorkItem(ctx context.Context, itemType string, ops []Patc
 		segments:    []string{c.target.Project, "_apis", "wit", "workitems", "$" + itemType},
 		body:        body,
 		scope:       scopeWorkWrite,
-		operation:   fmt.Sprintf("crear un work item de tipo %s", itemType),
+		operation:   operation,
 		retryable:   false,
 	}, &item)
 	if err != nil {
