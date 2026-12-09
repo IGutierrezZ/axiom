@@ -40,7 +40,7 @@ Activo por el encargo de la sesión (RED observado antes del arreglo). Runner: `
 
 - [x] **T1 · Prueba RED y arreglo** (ruta: inline; unidad < 100 líneas). RED: prueba en proceso en `internal/hub/init_multirepo_test.go` con una maestra sin puntero y un `repo-specs/axiom.yaml` existente; comprueba que el fichero no cambia, `AlreadyExisted`, el puntero y la nota. GREEN: el tercer marcador en `inspectOwnMarkers` y `layoutViolations`, la nota de adopción y, al adoptar, sin la nota que propone repetir el alta con `--force --role` (perdería los roles del equipo). Evidencia: `TestInitMultirepoAdoptsTheSpecsRepoConfigWithoutPointer` en RED (fichero sobrescrito, `AlreadyExisted=false`, commit nuevo en el repositorio de specs) y en GREEN; `go vet ./internal/hub` limpio; `go test ./internal/hub -run TestInit` correcto.
 - [x] **T2 · Documentación** (ruta: inline). Guía de migración (alta de la segunda persona: `init` adopta, o puntero a mano con versiones anteriores) y manual de inicio (`--specs-repo` sobre un repositorio que ya trae `axiom.yaml`). «Límites conocidos» de la guía no mencionaba el defecto: sin cambios. Evidencia: `go test ./internal/workspace -run Doc` correcto.
-- [ ] **T3 · Cierre**: `axiom archive integrate --odd init-multirepo-no-sobrescribe` y progreso.
+- [x] **T3 · Cierre**: `axiom archive integrate --odd init-multirepo-no-sobrescribe` y progreso.
 
 ## Spec viva
 
@@ -85,12 +85,14 @@ Cuando la carpeta maestra no tiene puntero `.axiom-workspace` propio ni `axiom.y
 
 ## Candidatos a hallazgo
 
-(ninguno por ahora)
+- **Re-alta con puntero propio y sin roles.** Repetir `axiom init --specs-repo <X>` sobre una maestra que ya tiene puntero sigue proponiendo en las notas `--force --role`, que regeneraría el `axiom.yaml` del equipo sin sus roles (`declares()` no cuenta `roles:`). Este cambio solo lo suprime al adoptar sin puntero.
 
 ## Progreso
 
-T1 y T2 hechas. Siguiente: T3 (cierre).
+T1, T2 y T3 hechas. Siguiente: PR, checks obligatorios, merge y `done`.
 
 ## Commits
 
-(ninguno todavía)
+- `df40e2ded` T1: `inspectOwnMarkers` adopta `<specs-repo>/axiom.yaml` sin puntero (`specsConfig`), `layoutViolations` no lo rechaza, nota de adopción y sin la propuesta `--force --role`. Prueba `TestInitMultirepoAdoptsTheSpecsRepoConfigWithoutPointer` (RED observado).
+- `35f4a9b79` T2: guía de migración y manual de inicio.
+- (este commit) T3: integración de RF-HUB-14 en `openspec/specs/multi-project-hub/spec.md` y cierre.
