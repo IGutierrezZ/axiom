@@ -79,8 +79,9 @@ func jsonParentAt(root map[string]any, path []string) (map[string]any, bool) {
 }
 
 func unionValues(first, second []any) []any {
-	union := make([]any, 0, len(first)+len(second))
-	union = append(union, first...)
+	// Sin reservar len(first)+len(second): la suma de dos longitudes que vienen de un
+	// fichero del usuario podría desbordar (CodeQL go/allocation-size-overflow).
+	union := append([]any(nil), first...)
 	for _, candidate := range second {
 		present := false
 		for _, existing := range union {
