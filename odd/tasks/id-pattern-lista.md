@@ -54,7 +54,10 @@ Que un proyecto con varias series de identificadores vivas (por ejemplo `RF-<DOM
   - Documentación: `docs/manual-de-inicio.md` (lista, canónica, errores; corrige de paso que `adopt check` ya mide con el patrón declarado) y `axiom.example.yaml`. Spec viva: MODIFIED RF-RID-01.
   **RED:** `go test ./internal/workspace -run 'TestDecodeSDDIDPattern|TestDeclarationsIDPattern'` falló en `lista_de_una`, `lista_de_varias`, `lista_vacía`, `lista_con_un_mapa`, `lista_con_una_inválida` y `lista_con_una_repetida`; `go test ./internal/adoption/adoptcheck -run TestCheck_PatternUndeclared_ProponeAnadirLaPlantillaALaLista` falló (proponía copiar `id_pattern: "RF-<NNN>"` en lugar de añadirla); `go test ./internal/cli -run TestArchiveAdoptScanShowsTheDeclaredPattern/lista` falló (mostraba solo la canónica).
   **GREEN:** `go test ./internal/workspace ./internal/adoption/...` → `ok`; `go test ./internal/cli -run 'TestArchiveAdopt|IDPattern|TestSddKickoff'` → `ok`; `axiom archive integrate --odd id-pattern-lista --check` compone `requirement-identifiers`.
-- [ ] T3 · H-15: Ajustes edita `sdd.id_pattern` como lista (una plantilla por línea) y conserva el escalar con una sola. Ruta: inline.
+- [x] T3 · H-15: Ajustes edita `sdd.id_pattern` como lista (una plantilla por línea) y conserva el escalar con una sola. Ruta: inline.
+  - `internal/settings`: `sdd.id_pattern` pasa a `TypeStringList` con la marca `oneAsText`; un texto se lee como lista de uno (`document.go`), el parche admite lista o texto y una lista de un elemento se escribe como texto (`patch.go`, `convertValue` y `buildValue`). La pantalla (`settings.js`) ya trata `stringList` con una plantilla por línea; la validación del motor rechaza repetidas e inválidas. `docs/usage.md` lo explica.
+  **RED:** `go test ./internal/settings -run TestIDPatternIsAListOfTemplates` falló: `un texto se muestra como lista de una: tipo string`.
+  **GREEN:** `go test ./internal/settings` → `ok` (ajustada `TestReadTypedValuesRevisionAndMetadata`, que fijaba el valor como texto); `go test ./internal/dashboard -run Settings` → `ok`.
 - [ ] T4 · H-24: `sdd.legacy_sources`; sus IDs ocupan números al integrar (ODD y SDD). Documentación y spec viva. Ruta: inline.
 - [ ] T5 · Cierre: `axiom archive integrate --odd id-pattern-lista`, PR, CI, merge y `done`.
 
