@@ -43,7 +43,7 @@ Activo por el brief de la sesión (RED observado antes del arreglo). Runner: `go
 
 - [x] **T1 · Todos los repositorios** (ruta: inline; unidad < 100 líneas). RED: `TestSetupOffersSkillRootsFromEveryProjectRepository` con una entrada de `repositories:` y un repositorio git no declarado bajo la maestra, ambos con skills. GREEN: lista de repositorios ampliada y `skills/` para los no indexados. Comprobación: `go test ./internal/cli -run 'TestSetup.*SkillRoots'`.
 - [x] **T2 · Nivel de categoría** (ruta: inline; unidad < 100 líneas). RED: `TestSetupOffersSkillRootsPerCategory` con `.github/skills/back/<skill>/SKILL.md` y `.github/skills/front/<skill>/SKILL.md`. GREEN: propuesta por categoría. Comprobación: la misma.
-- [ ] **T3 · Documentación y cierre** (ruta: inline). Guía de migración (retirar el límite conocido) y manual; `axiom archive integrate --odd skill-roots-sugerencia`.
+- [x] **T3 · Documentación y cierre** (ruta: inline). Guía de migración (retirar el límite conocido), manual y `docs/skill-registry.md`; `axiom archive integrate --odd skill-roots-sugerencia`.
 
 ## Spec viva
 
@@ -86,5 +86,15 @@ En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una l
 ## Progreso
 
 - Exploración y documento creados.
+- T1 y T2: RED observado (falta `Tools/skills`; falta `Back/.github/skills/back`) y GREEN con `go test ./internal/cli -run 'TestSetup.*SkillRoots'` (4 pruebas en verde).
+- T3: documentación actualizada y spec viva RF-SKI-08 integrada (`axiom archive integrate --odd`).
 
 ## Commits
+
+- T1: `835d5c4e3` fix(cli): proponer skill_roots en todos los repositorios del proyecto
+- T2: `cd694c861` fix(cli): proponer skill_roots por categoría de skills
+- T3: commit de documentación y cierre (este)
+
+## Fuera de alcance
+
+- Las carpetas de agente de la propia maestra con skills agrupadas por categorías: el registro las lee en un nivel y la nota no las examina.
