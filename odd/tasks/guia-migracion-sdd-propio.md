@@ -46,16 +46,23 @@ Escribir en `docs/` una guía para migrar a Axiom un proyecto que ya tiene su pr
 
 Ruta: inline en todas (documentación, sin disparador de delegación: lectura dentro del presupuesto y unidades pequeñas).
 
-- [ ] T1. Guía: alta, versionado tras `sync`, MCP y skills (H-04, H-07, H-12, H-16).
-- [ ] T2. Guía: ramas, adopción por áreas, conversión al retomar, alias y tareas diferidas (H-17, H-58, H-05, H-59, H-26).
-- [ ] T3. Enlaces desde `README.md` y `docs/manual-de-inicio.md` y corrección de lo que contradiga.
-- [ ] T4. Cierre: pruebas localizadas, `archive integrate --odd`, PR.
+- [x] T1. Guía: alta, versionado tras `sync`, MCP y skills (H-04, H-07, H-12, H-16). Commit `e49996ff7`.
+  - Durante la redacción se corrigió con el código: `project:code_workspace` avisa si la maestra no está entre las raíces (no si no es la primera) (`internal/cli/vscode_code_workspace.go:41-72`).
+- [x] T2. Guía: ramas, adopción por áreas, conversión al retomar, alias y tareas diferidas (H-17, H-58, H-05, H-59, H-26). Commit `fba533e19`.
+  - Corregido con el código: sin work item `{kind}` vale `feature` y no falla (`internal/branch/engine/template_values.go:71-92`); solo `{ref}` y `{task_ref}` se niegan (`internal/branch/template_refusal.go:20-48`). La propuesta de áreas la devuelve el alta en `adoption_instruction` (panel), no la salida de texto de `init` (`internal/hub/init.go:332`, `internal/hub/types.go:120-122`).
+- [x] T3. Enlaces desde `README.md` y `docs/manual-de-inicio.md` y corrección de lo que contradiga. Commit `4dc11b7dc` (incluye el cambio de nombres de ejemplo que recordaban a la prueba).
+  - `docs/manual-de-inicio.md` («Compatibilidad Directa») decía que Axiom lee de forma nativa cualquier spec en Markdown: solo la de formato OpenSpec. Corregido.
+  - Alta multirepo del manual: añadido cómo se incorpora la segunda persona (puntero a mano, no `init`).
+  - H-64 ya estaba corregido en `main` (`docs/manual-de-inicio.md:527`); `docs/usage.md` no contradice la guía (`:280-282` coincide con `doctor`).
+- [x] T4. Cierre: pruebas localizadas, `archive integrate --odd`, PR.
 
 ## Comprobaciones
 
-- Revisión de enlaces relativos de la guía (que cada ancla exista en el fichero destino).
-- Búsqueda de datos reales de la prueba en lo escrito (nombres, IDs, correos).
-- `scripts/pre-pr-check.sh` (lo ejecuta `pr`).
+- Enlaces y anclas de `docs/migracion-sdd-propio.md` con un comprobador en proceso (node, fuera del repositorio, validado con un ancla rota): sin fallos. Los nuevos enlaces del manual y del README apuntan a anclas existentes.
+- Búsqueda de `kvp`, `5693`, `5978`, `6780`, nombres de área y títulos reales en la guía: sin resultados.
+- `go test ./internal/workspace -run 'TestDocs|Manual|TestExample'` (pines del manual): ok. `go test ./internal/catalog -run TestReadme` (README): ok.
+- `axiom archive integrate --odd guia-migracion-sdd-propio --check`: «No había nada que integrar: la spec viva no cambia».
+- `scripts/pre-pr-check.sh`: lo ejecuta `pr`.
 
 TDD: desactivado (sin configuración en `axiom.yaml`); trabajo solo de documentación.
 
@@ -66,8 +73,18 @@ Motivo: solo documentación; describe comportamiento ya especificado por S05–S
 
 ## Progreso
 
-- Exploración hecha. Siguiente: T1.
+- T1–T4 hechas. Siguiente: PR, CI, merge y `done`.
 
 ## Candidatos a hallazgo
 
+- **C1. `axiom init` de la segunda persona sobrescribe el `axiom.yaml` versionado.** Sin puntero en la maestra, `inspectOwnMarkers` solo mira `.axiom-workspace` y `<maestra>/axiom.yaml` (`internal/hub/init.go:99-119`); con `--specs-repo repo-specs` y el `repo-specs/axiom.yaml` ya clonado, `willWriteConfig` da `true` (`internal/hub/init_validate.go:164-168`) y `Init` escribe un `axiom.yaml` regenerado en el repositorio de specs, sin `--force` (`init.go:248-253`). La guía lo esquiva con el puntero a mano; lo correcto sería que `init` detecte el `axiom.yaml` del repositorio de specs y solo escriba el puntero. Reproducido con una prueba en proceso temporal (no versionada) en `internal/hub`: con un `repo-specs/axiom.yaml` previo y sin puntero, `Init` devuelve `AlreadyExisted=false`, lo lista en `CreatedFiles` y el contenido del equipo desaparece. Git lo recupera si estaba commiteado, pero el alta no avisa.
+- **C2. La adopción por áreas no baja de un documento.** `--source` acepta documento o carpeta; un documento grande con varios dominios (el caso de F4) se adopta entero o se parte antes a mano. F7 prevé adoptar solo el área RF-DOC de ese documento: con `--source <documento>`, `adopt check` exigirá la cobertura de todo el documento o su `## Descartado`.
+- **C3. La nota de `skill_roots` no ve el repositorio del SDD previo.** Solo busca en el repositorio de specs y en los de rol (`internal/cli/project_skill_hints.go:73-78`) y un nivel por carpeta (`holdsSkills`, `:108-122`): las skills por categorías (`skills/back/<skill>`) de un repositorio que no es de rol nunca se proponen.
+- **C4. `{kind}` sin work item vale siempre `feature`.** Con el plugin desactivado, un bug convertido no puede dar `fix/…` por plantilla; solo con `--branch`.
+
 ## Verificación en F7
+
+- Segunda persona: clonar, escribir el puntero, `axiom project add`, `axiom setup` y `axiom doctor` sin avisos de proyecto, sin ejecutar `init`.
+- Seguir la guía de punta a punta en la copia (pasos 1–9) y anotar cada paso que no coincida con lo que hace Axiom.
+- BUG en vuelo: adopción del área antes de convertir, `ensure --branch` antes de sellar, `--legacy-ref` y marca del original.
+- Alias del contexto técnico reescritos (H-26) y QA diferida con la marca.
