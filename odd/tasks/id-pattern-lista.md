@@ -61,9 +61,10 @@ Que un proyecto con varias series de identificadores vivas (por ejemplo `RF-<DOM
 - [x] T4 · H-24: `sdd.legacy_sources`; sus IDs ocupan números al integrar (ODD y SDD). Documentación y spec viva. Ruta: inline.
   - `internal/workspace/sdd_legacy.go`: la clave `sdd.legacy_sources` (lista no vacía de rutas sin repetir). `internal/adoption/legacy.go`: `LegacyIDs` recorre los orígenes con `Scan(ScanOptions{Sources})` y reconoce con el patrón del proyecto los IDs de los orígenes de texto. `internal/livespec/registry.go`: `RegistryOptions.Legacy` ocupa números en el asignador sin crear apariciones. `internal/cli/legacy_ids.go`: `archive integrate --odd` y `sdd archive-integrate` los pasan al registro y se niegan sin escribir si un origen no se puede leer.
   - Ajustes: entrada `sdd.legacy_sources` (lista). Documentación: `docs/manual-de-inicio.md`, `docs/usage.md`, `axiom.example.yaml`. Spec viva: ADDED `prov:RID:1` (el `--check` la numera `RF-RID-18`).
-  **RED:** `go test ./internal/cli -run 'TestArchiveIntegrate(SkipsTheNumbersOfTheDeclaredLegacy|RefusesAMissingLegacySource)'` falló: `clave desconocida 'legacy_sources' en 'sdd'`; con la clave decodificada y sin cablear, el provisional salía `REQ-31.2` (repetía el legado) y el origen inexistente no daba error.
+  **RED:** `go test ./internal/cli -run 'TestArchiveIntegrate(SkipsTheNumbersOfTheDeclaredLegacy|RefusesAMissingLegacySource)'` falló: `clave desconocida 'legacy_sources' en 'sdd'`; con la clave decodificada y sin cablear, el provisional repetía el primer número del legado y el origen inexistente no daba error.
   **GREEN:** `go test ./internal/cli -run 'TestArchiveIntegrate|TestSDDArchiveIntegrate|TestEveryProductionRefusalNamesResolutionOrDeclaresByDesign'` → `ok`; `go test ./internal/adoption ./internal/livespec ./internal/settings ./internal/workspace` → `ok`. `TestSDDArchiveIntegrateSkipsTheNumbersOfTheDeclaredLegacy` se escribió tras el arreglo (comparte el código de la ODD, cuya RED sí se observó).
 - [ ] T5 · Cierre: `axiom archive integrate --odd id-pattern-lista`, PR, CI, merge y `done`.
+  - Integración hecha en el commit de cierre: `prov:RID:1 → RF-RID-18` en `openspec/specs/requirement-identifiers/spec.md` (con la MODIFIED de RF-RID-01). Pendiente: PR, CI, merge y `done`.
 
 ## Spec viva
 
@@ -164,7 +165,7 @@ El patrón se lee **en vivo** de `axiom.yaml` en cada uso y NUNCA de `kickoff.ya
 
 ## ADDED Requirements
 
-### Requirement: Los Identificadores del Legado Aún no Adoptado Ocupan Números al Integrar (`sdd.legacy_sources`) (prov:RID:1)
+### Requirement: Los Identificadores del Legado Aún no Adoptado Ocupan Números al Integrar (`sdd.legacy_sources`) (RF-RID-18)
 
 El bloque `sdd:` de `axiom.yaml` PUEDE declarar la clave `legacy_sources`: una lista no vacía de rutas sin repetir, cada una un documento o una carpeta relativos al workspaceRoot con requisitos del sistema anterior aún no adoptados. Un valor que no sea una lista no vacía de textos no vacíos, o una ruta repetida, DEBE ser un error de `axiom workspace validate` que nombre `sdd.legacy_sources` y la línea.
 
@@ -172,15 +173,15 @@ Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-int
 
 #### Scenario: Un provisional salta los números del legado
 
-- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, un `docs/legado.md` que usa `REQ-31.2` y `REQ-31.3` y una spec viva con `REQ-31.1`
-- **CUANDO** se integra un documento ODD con el provisional `prov:31:1`
-- **ENTONCES** el provisional se numera `REQ-31.4`
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, el patrón `RF-<DOM>-<NNN>`, un `docs/legado.md` que usa `RF-TIM-002` y `RF-TIM-003` y una spec viva con `RF-TIM-001`
+- **CUANDO** se integra un documento ODD con el provisional `prov:TIM:1`
+- **ENTONCES** el provisional se numera `RF-TIM-004`
 
 #### Scenario: El carril SDD también salta los números del legado
 
-- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}` y un `docs/legado.md` que usa `REQ-30.3` y `REQ-30.4`
-- **CUANDO** se ejecuta `axiom sdd archive-integrate` sobre un cambio con el provisional `prov:30:1`
-- **ENTONCES** el provisional se numera `REQ-30.5`
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, el patrón `RF-<DOM>-<NNN>` y un `docs/legado.md` que usa `RF-PAG-001` a `RF-PAG-004`
+- **CUANDO** se ejecuta `axiom sdd archive-integrate` sobre un cambio con el provisional `prov:PAG:1`
+- **ENTONCES** el provisional se numera `RF-PAG-005`
 
 #### Scenario: Un origen del legado que no existe niega la integración
 
@@ -198,7 +199,10 @@ Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-int
 
 ## Candidatos a hallazgo
 
-(ninguno todavía)
+- **`adopt scan` sigue proponiendo una sola plantilla.** `ProposePattern` (`internal/adoption/pattern.go:120`) declara «mezcla de esquemas» y no propone nada cuando un mismo origen trae varias series (`RF-IDT-001` y `RF-5008-01`); con `sdd.id_pattern` como lista podría proponer una plantilla por serie, la mayoritaria primero.
+- **El legado no protege de un ADDED definitivo.** Con `sdd.legacy_sources`, un cambio que no es de adopción y añade a mano `(RF-TIM-002)`, ya usado por el legado, no se rechaza: los IDs del legado solo ocupan números (decisión de este cambio, para no romper la adopción). Distinguir el cambio de adopción permitiría avisar en los demás.
+- **Mensajes con `--source` fuera de `adopt scan`.** `resolveSources` (`internal/adoption/scan.go:164-210`) nombra `--source` en sus errores; vistos desde `sdd.legacy_sources` (envueltos por `legacyRequirementIDs`) la palabra confunde.
+- **Orígenes binarios sin identificadores.** `.docx`, `.xlsx` y `.pdf` no aportan IDs ni al inventario ni al legado (`scan.go:363-367`): un legado solo en Word no protege la numeración.
 
 ## Verificación en F7
 
@@ -208,3 +212,15 @@ Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-int
 ## Commits con cambios pedidos
 
 (ninguno)
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:RID:1
+    definitive: RF-RID-18
+    capability: requirement-identifiers
+    requirement: Los Identificadores del Legado Aún no Adoptado Ocupan Números al Integrar (`sdd.legacy_sources`) (RF-RID-18)
+```
