@@ -319,7 +319,8 @@ func (s *Service) openGateSession(ctx context.Context, change string) (*gateSess
 
 // GateStop devuelve la parada del cambio, o su ausencia con el motivo (D11).
 func (s *Service) GateStop(ctx context.Context, change string) (*GateStopResponse, *MarksRefusal) {
-	if pathsafe.Component(change) != nil {
+	change, nameErr := pathsafe.Name(change)
+	if nameErr != nil {
 		return nil, jsonBodyInvalid(codeGateBodyInvalid, "el nombre del cambio no es válido")
 	}
 	gw := s.gatesGateway()
