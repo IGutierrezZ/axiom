@@ -162,7 +162,7 @@ El CLI es la vía oficial del alta multirepo y no pregunta nada:
 * `--role-tech <clave>=<tech>[,<tech>...]`, repetible: la tecnología de un rol declarado con `--role`.
 * `--integration-branch <rama>`: escribe `git.integration_branch`; sin ella rige `main`.
 
-Si la carpeta maestra no tiene puntero y el repositorio indicado con `--specs-repo` ya trae su `axiom.yaml` (por ejemplo, el de specs del equipo recién clonado), el alta lo adopta como el `axiom.yaml` existente: sin `--force` no lo sobrescribe ni lo confirma, escribe solo el puntero en la maestra y lo indica en sus notas. Así se da de alta una segunda persona en un multirepo ya montado.
+Si la carpeta maestra no tiene puntero y el repositorio indicado con `--specs-repo` ya trae su `axiom.yaml` (por ejemplo, el de specs del equipo recién clonado), el alta lo adopta como el `axiom.yaml` existente: sin `--force` no lo sobrescribe ni lo confirma, escribe solo el puntero en la maestra y lo indica en sus notas. Así se da de alta una segunda persona en un multirepo ya montado. Un alta que conserva un `axiom.yaml` existente no aplica `--role` ni `--integration-branch`: lo avisa en sus notas y te pide editar los bloques `roles:` o `git:` de ese fichero.
 
 `--specs-repo`, `--role` y `--role-tech` solo se admiten con `--topology multirepo`. Una opción mal escrita, una clave repetida o una ruta inadmisible se rechazan antes de escribir ni registrar nada, con las mismas reglas que el formulario de `axiom ui`.
 

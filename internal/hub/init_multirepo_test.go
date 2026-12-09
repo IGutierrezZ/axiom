@@ -229,3 +229,50 @@ func TestInitMultirepoAdoptsTheSpecsRepoConfigWithoutPointer(t *testing.T) {
 		t.Errorf("una nota debía decir que se adopta el axiom.yaml existente: %q", res.Notes)
 	}
 }
+
+// Una re-alta que conserva el axiom.yaml no aplica --role ni --integration-branch: el fichero no
+// cambia y una nota lo dice, con los bloques que hay que editar, en lugar de descartarlos en silencio.
+func TestInitKeepingTheConfigWarnsAboutRolesItDoesNotApply(t *testing.T) {
+	master := filepath.Join(t.TempDir(), "maestra")
+	ini := NewInitializer(nil, nil)
+	first, err := ini.Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs"})
+	if err != nil {
+		t.Fatalf("primer alta: %v", err)
+	}
+	before, err := os.ReadFile(first.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := ini.Init(InitOptions{
+		Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs",
+		Roles: multirepoRoles(), IntegrationBranch: "develop",
+	})
+	if err != nil {
+		t.Fatalf("re-alta: %v", err)
+	}
+	after, _ := os.ReadFile(again.ConfigPath)
+	if string(after) != string(before) {
+		t.Errorf("la re-alta sin --force no debía cambiar el axiom.yaml:\n%s", after)
+	}
+	if !notesContain(again.Notes, "--role") || !notesContain(again.Notes, "--integration-branch") ||
+		!notesContain(again.Notes, "roles:") || !notesContain(again.Notes, "git:") {
+		t.Errorf("una nota debía nombrar las opciones no aplicadas y los bloques a editar: %q", again.Notes)
+	}
+	if notesContain(again.Notes, "--force --role") {
+		t.Errorf("la nota no debía proponer --force: %q", again.Notes)
+	}
+
+	// En monorepo los roles del formulario se ignoran siempre (RF-HUB-04): no hay nota por ellos.
+	mono := t.TempDir()
+	if _, err := ini.Init(InitOptions{Path: mono, Name: "Mono"}); err != nil {
+		t.Fatalf("alta monorepo: %v", err)
+	}
+	monoAgain, err := ini.Init(InitOptions{Path: mono, Name: "Mono", Roles: multirepoRoles()})
+	if err != nil {
+		t.Fatalf("re-alta monorepo: %v", err)
+	}
+	if notesContain(monoAgain.Notes, "--role") {
+		t.Errorf("en monorepo no debía avisarse de los roles: %q", monoAgain.Notes)
+	}
+}

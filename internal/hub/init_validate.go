@@ -176,16 +176,46 @@ func (m ownMarkers) adoptsSpecsConfig(opts InitOptions) bool {
 
 // existingConfigNotes son las notas sobre el axiom.yaml existente que el alta no sobrescribe: el que
 // se conserva pese a --force porque regenerarlo perdería sus declaraciones (m13) y el del repositorio
-// de specs que se adopta sin puntero.
+// de specs que se adopta sin puntero. Si el alta lo conserva, también nombra las opciones que solo
+// viajan en el fichero generado y no se aplican (ignoredConfigOptionsNote).
 func existingConfigNotes(markers ownMarkers, opts InitOptions, configPath string) []string {
+	var notes []string
 	switch {
 	case markers.configPath != "" && opts.Force && markers.declares():
-		return []string{fmt.Sprintf("Se conserva %s sin sobrescribirlo aunque se pidió --force: declara `technical_context:`, `git:`, `workflow:`, `sdd:`, `delivery:` o `repositories:`, o no se puede leer, y regenerarlo perdería esa declaración. Edítalo a mano o retira esos bloques antes de volver a ejecutar `axiom init --force`.", pathquote.Quote(configPath))}
+		notes = append(notes, fmt.Sprintf("Se conserva %s sin sobrescribirlo aunque se pidió --force: declara `technical_context:`, `git:`, `workflow:`, `sdd:`, `delivery:` o `repositories:`, o no se puede leer, y regenerarlo perdería esa declaración. Edítalo a mano o retira esos bloques antes de volver a ejecutar `axiom init --force`.", pathquote.Quote(configPath)))
 	case markers.adoptsSpecsConfig(opts):
-		return []string{fmt.Sprintf("Se adopta el axiom.yaml existente %s del repositorio de especificaciones: no se sobrescribe y solo se escribe el puntero %s en la carpeta maestra. Para regenerarlo, repite el alta con --force.",
-			pathquote.Quote(configPath), workspace.WorkspacePointerFilename)}
+		notes = append(notes, fmt.Sprintf("Se adopta el axiom.yaml existente %s del repositorio de especificaciones: no se sobrescribe y solo se escribe el puntero %s en la carpeta maestra. Para regenerarlo, repite el alta con --force.",
+			pathquote.Quote(configPath), workspace.WorkspacePointerFilename))
 	}
-	return nil
+	if markers.configPath != "" && !willWriteConfig(markers, opts) {
+		if note := ignoredConfigOptionsNote(opts, configPath); note != "" {
+			notes = append(notes, note)
+		}
+	}
+	return notes
+}
+
+// ignoredConfigOptionsNote es la nota del alta que conserva el axiom.yaml de configPath y recibió
+// opciones que solo se escriben en el fichero generado: --role (solo en multirepo; en monorepo los
+// roles del formulario se ignoran siempre) e --integration-branch. No propone --force: regenerar el
+// fichero perdería lo que declara. Sin esas opciones no hay nota.
+func ignoredConfigOptionsNote(opts InitOptions, configPath string) string {
+	var options, blocks []string
+	if len(opts.Roles) > 0 && opts.Topology == string(workspace.TopologyMultirepo) {
+		options, blocks = append(options, "--role"), append(blocks, "`roles:`")
+	}
+	if strings.TrimSpace(opts.IntegrationBranch) != "" {
+		options, blocks = append(options, "--integration-branch"), append(blocks, "`git:`")
+	}
+	if len(options) == 0 {
+		return ""
+	}
+	edit := "decláralo editando el bloque"
+	if len(blocks) > 1 {
+		edit = "decláralos editando los bloques"
+	}
+	return fmt.Sprintf("El alta conserva %s y no aplica %s: %s %s de ese fichero. No repitas el alta con --force: regeneraría el fichero y perdería lo que declara.",
+		pathquote.Quote(configPath), strings.Join(options, " ni "), edit, strings.Join(blocks, " y "))
 }
 
 // planConfig decide los roles, la topología y el repositorio de specs del
