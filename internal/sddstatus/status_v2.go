@@ -90,10 +90,12 @@ type artifactPathsV2 struct {
 }
 
 type taskProgressV2 struct {
-	Total       int  `json:"total"`
-	Completed   int  `json:"completed"`
-	Pending     int  `json:"pending"`
-	AllComplete bool `json:"allComplete"`
+	Total         int            `json:"total"`
+	Completed     int            `json:"completed"`
+	Pending       int            `json:"pending"`
+	Deferred      int            `json:"deferred,omitempty"`
+	AllComplete   bool           `json:"allComplete"`
+	DeferredTasks []DeferredTask `json:"deferredTasks,omitempty"`
 }
 
 type dependenciesV2 struct {
@@ -257,7 +259,7 @@ func ProjectStatusV2(status Status) (StatusV2Projection, error) {
 		ArtifactPaths:    projectArtifactPathsV2(status.ArtifactPaths),
 		ContextFiles:     projectArtifactPathsV2(status.ContextFiles),
 		Artifacts:        artifacts,
-		TaskProgress:     projectTaskProgressV2(status.TaskProgress),
+		TaskProgress:     projectTaskProgressV2(status.TaskProgress, status.DeferredTasks),
 		Dependencies:     projectDependenciesV2(status.Dependencies),
 		ApplyState:       status.ApplyState,
 		ActionContext:    projectActionContextV2(status.ActionContext),
@@ -319,8 +321,11 @@ func projectArtifactPathsV2(value ArtifactPaths) artifactPathsV2 {
 	}
 }
 
-func projectTaskProgressV2(value TaskProgress) taskProgressV2 {
-	return taskProgressV2{Total: value.Total, Completed: value.Completed, Pending: value.Pending, AllComplete: value.AllComplete}
+func projectTaskProgressV2(value TaskProgress, deferred []DeferredTask) taskProgressV2 {
+	return taskProgressV2{
+		Total: value.Total, Completed: value.Completed, Pending: value.Pending, Deferred: value.Deferred,
+		AllComplete: value.AllComplete, DeferredTasks: deferred,
+	}
 }
 
 func projectDependenciesV2(value Dependencies) dependenciesV2 {

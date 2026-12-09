@@ -15,18 +15,20 @@ var (
 // CountTasks analiza el contenido de un archivo de tareas markdown y calcula el total, completadas y pendientes.
 func CountTasks(content string) RoleTaskProgress {
 	lines := strings.Split(content, "\n")
-	var completed, pending int
+	var completed, pending, deferred int
 
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "- [x]") || strings.HasPrefix(trimmed, "- [X]") {
 			completed++
+		} else if _, ok := DeferredReason(trimmed); ok {
+			deferred++
 		} else if strings.HasPrefix(trimmed, "- [ ]") {
 			pending++
 		}
 	}
 
-	total := completed + pending
+	total := completed + pending + deferred
 	var percent float64
 	if total > 0 {
 		percent = (float64(completed) / float64(total)) * 100.0
@@ -36,6 +38,7 @@ func CountTasks(content string) RoleTaskProgress {
 		Total:     total,
 		Completed: completed,
 		Pending:   pending,
+		Deferred:  deferred,
 		Percent:   percent,
 	}
 }

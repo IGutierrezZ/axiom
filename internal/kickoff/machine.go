@@ -13,8 +13,10 @@ import (
 // computed by the caller (ArtifactDigest) for each governed artifact,
 // keyed "spec" | "design" | "tasks" | "tasks.<role>" (role lowercased); an
 // absent or empty digest means that artifact has not reached "done" yet.
-// RolePending carries each role's current pending task count from
-// multirole.CountTasks; a role absent from this map is treated as unknown,
+// RolePending carries each role's current pending task count, as
+// sddstatus counts it from the role's tasks file: a deferred task
+// ([diferida: <motivo>], multirole.DeferredReason) is never pending
+// there. A role absent from this map is treated as unknown,
 // never as "0 pending".
 type Inputs struct {
 	Execution   ExecutionStyle

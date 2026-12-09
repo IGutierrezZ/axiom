@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
@@ -95,11 +96,35 @@ type PlanningHome struct {
 	Path string     `json:"path"`
 }
 
+// TaskProgress counts the task checkboxes of the plan. A deferred task (H-42/H-45,
+// multirole.DeferredReason) stays in Total, never in Pending, and Status.DeferredTasks lists it: it
+// waits for a deployed environment, so it neither keeps role-apply closed nor blocks verify and
+// archive, and it is never confused with loose text.
 type TaskProgress struct {
 	Total       int  `json:"total"`
 	Completed   int  `json:"completed"`
 	Pending     int  `json:"pending"`
+	Deferred    int  `json:"deferred,omitempty"`
 	AllComplete bool `json:"allComplete"`
+}
+
+// DeferredState is the state of a deferred task: pending until the integration gate is approved
+// with deployment evidence, closed afterwards.
+type DeferredState string
+
+const (
+	DeferredPending DeferredState = "pending"
+	DeferredClosed  DeferredState = "closed"
+)
+
+// DeferredTask is one deferred task of the plan: its tasks file, its 1-based line, the text after
+// the checkbox, the reason of its marker and its state.
+type DeferredTask struct {
+	File   string        `json:"file"`
+	Line   int           `json:"line"`
+	Text   string        `json:"text"`
+	Reason string        `json:"reason"`
+	State  DeferredState `json:"state"`
 }
 
 type blockerReasons struct {
@@ -227,6 +252,10 @@ type Status struct {
 	// Dependencies, BlockedReasons, ISO or a gate. Structural absence (nil, omitempty) unless axiom.yaml
 	// has an `sdd:` block or the selected change is sealed with explainer_html yes.
 	Explainer *ExplainerProjection `json:"explainer,omitempty"`
+	// DeferredTasks lists the deferred tasks of the plan with their state (H-42/H-45): pending
+	// until `integration` is approved with deployment evidence (decorateDeferredTasks). The v2
+	// projection carries it inside taskProgress; omitempty keeps a plan without them unchanged.
+	DeferredTasks []DeferredTask `json:"deferredTasks,omitempty"`
 	// AcceptanceTests es la proyección aditiva de acceptance_tests y de pruebas.md (decorateAcceptanceTests,
 	// RF-KOF-22). Informativa: nunca cambia NextRecommended, Dependencies, BlockedReasons, las puertas ni sus
 	// digests. Se omite salvo que axiom.yaml declare el bloque o el cambio seleccionado, no archivado, tenga pruebas.md.
@@ -802,6 +831,7 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
+	status.DeferredTasks = deferredTasksOf(editPlans)
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	status.consentPreparationRoots = append([]string{}, unauthorizedRoots...)
@@ -900,6 +930,7 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
+	status.DeferredTasks = deferredTasksOf([]planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}})
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	if _, archived := artifactsByType["archive-report"]; archived {
@@ -1205,7 +1236,7 @@ func RenderMarkdown(status Status) string {
 		fmt.Sprintf("- apply: %s", status.Dependencies.Apply),
 		fmt.Sprintf("- verify: %s", status.Dependencies.Verify),
 		fmt.Sprintf("- archive: %s", status.Dependencies.Archive),
-		fmt.Sprintf("- tasks: %d/%d complete", status.TaskProgress.Completed, status.TaskProgress.Total),
+		"- tasks: " + taskProgressSummary(status.TaskProgress),
 	}
 	if len(status.BlockedReasons) > 0 {
 		lines = append(lines, "", "### Blocked Reasons")
@@ -1249,7 +1280,7 @@ func RenderDispatcherMarkdown(status Status) string {
 		fmt.Sprintf("- apply: %s", status.Dependencies.Apply),
 		fmt.Sprintf("- verify: %s", status.Dependencies.Verify),
 		fmt.Sprintf("- archive: %s", status.Dependencies.Archive),
-		fmt.Sprintf("- task_progress: %d/%d complete", status.TaskProgress.Completed, status.TaskProgress.Total),
+		"- task_progress: " + taskProgressSummary(status.TaskProgress),
 	}
 
 	if len(status.BlockedReasons) > 0 {
@@ -1594,9 +1625,17 @@ func countTaskProgress(tasksPath string) (TaskProgress, error) {
 }
 
 func countTaskProgressText(content string) TaskProgress {
+	progress, _ := scanTaskPlan(content)
+	return progress
+}
+
+// scanTaskPlan counts the checkboxes of one task plan and returns its deferred tasks (H-42/H-45),
+// in file order, with their line, text and reason; File is left to the caller.
+func scanTaskPlan(content string) (TaskProgress, []DeferredTask) {
 	var progress TaskProgress
+	var deferred []DeferredTask
 	fence := ""
-	for _, line := range strings.Split(content, "\n") {
+	for index, line := range strings.Split(content, "\n") {
 		// #2480: a checkbox row inside a ``` or ~~~ fence is an example. A fence
 		// closes on a same-character run at least as long as the opener, alone.
 		if run := fencedCodeRun(line); run != "" {
@@ -1618,12 +1657,17 @@ func countTaskProgressText(content string) TaskProgress {
 		progress.Total++
 		if matches[1] == "x" || matches[1] == "X" {
 			progress.Completed++
+		} else if reason, ok := multirole.DeferredReason(line); ok {
+			progress.Deferred++
+			deferred = append(deferred, DeferredTask{
+				Line: index + 1, Text: strings.TrimSpace(line[len(matches[0]):]), Reason: reason, State: DeferredPending,
+			})
 		} else {
 			progress.Pending++
 		}
 	}
 	progress.AllComplete = progress.Total > 0 && progress.Pending == 0
-	return progress
+	return progress, deferred
 }
 
 // fencedCodeRun returns the leading run of three or more backticks or tildes
