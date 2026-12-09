@@ -26,7 +26,7 @@ Que lo que el plugin `azure-devops` y el cierre de un cambio cuentan a la person
 
 - **Código de salida de `secret status`.** `internal/cli/integrations.go:607-642`: sale con 0 aunque el secreto falte (`missing`, `:628`), 1 si el plugin o el `--name` no existen (`:617-621`) y 2 solo en errores de uso: sin `--plugin` (`:613-616`), opción desconocida (`:168-181`). Lo observado en F6 («2 cuando falta el secreto») era un error de uso; la ayuda (`:114-118`) no nombra los códigos. Se documentan en la ayuda y en el manual.
 - **Autoría.** Ni `docs/` ni la ayuda de `secret set`/`connect` dicen que las escrituras figuran en el historial como hechas por el dueño del PAT (búsqueda de «PAT», «dueño», «en nombre» en `docs/manual-de-inicio.md:534-567`, `internal/cli/integrations.go:93-124`). Se documenta.
-- **Worktree de código en un cambio sin código.** `axiom branch ensure --role` crea el worktree del repositorio del rol en `internal/branch/engine/ensure.go:535-562` a partir del plan (`internal/branch/planner.go:437-526`, `:496-516`). Ni el planificador ni `ensure` leen `tasks.<rol>.md` ni un perfil; la única señal es «rol sellado que no toca repositorios» (`planner.go:401-416`, aviso). Un cambio sin código se sella hoy con un rol de código (en F6, `frontend`), así que Axiom no puede distinguirlo sin una señal nueva. La señal natural es el rol o perfil `spec-only` de H-20, que lleva S08. **Parada:** decisión de producto pendiente (véase «Decisiones pendientes»).
+- **Worktree de código en un cambio sin código.** `axiom branch ensure --role` crea el worktree del repositorio del rol en `internal/branch/engine/ensure.go:535-562` a partir del plan (`internal/branch/planner.go:437-526`, `:496-516`). Ni el planificador ni `ensure` leen `tasks.<rol>.md` ni un perfil; la única señal es «rol sellado que no toca repositorios» (`planner.go:401-416`, aviso). Un cambio sin código se sella hoy con un rol de código (en F6, `frontend`), así que Axiom no puede distinguirlo sin una señal nueva. La señal natural es el rol o perfil `spec-only` de H-20, que lleva S08. **Resuelto por S08:** `b61b633af` (en `main`, fusionado en esta rama con `dafd0f81a`) añade el rol reservado `spec-only`; un cambio sellado con él solo planifica el repositorio de specs y `ensure` no crea worktree de código (`internal/branch/planner_spec_only_test.go`). Aquí no se toca nada más.
 
 ### H-06 · `--dry-run`
 
@@ -45,7 +45,7 @@ Que lo que el plugin `azure-devops` y el cierre de un cambio cuentan a la person
 
 ## Decisiones pendientes (para el coordinador)
 
-1. **H-52, worktree sin código.** ¿Se resuelve con el rol o perfil `spec-only` de H-20 (S08), o `ensure --role` debe omitir el worktree con otra señal (p. ej. `tasks.<rol>.md` sin tareas)?
+1. **H-52, worktree sin código:** resuelto por el rol `spec-only` de S08. Solo queda abierto si también se quiere detectar un cambio sellado con un rol de código que no llega a tener código (p. ej. `tasks.<rol>.md` sin tareas).
 2. **H-57, Task al archivar.** ¿El evento `archive` pasa las Tasks de los roles a `task_state_close` (cambia RF-ADO-26), o se mantiene y se documenta?
 
 ## Alcance autorizado
@@ -162,7 +162,7 @@ La ayuda de `axiom integrations secret status` DEBE nombrar sus códigos de sali
 - T3 `0f61e4d4e` (H-52): RED `TestIntegrationsSecretHelpDocumentsExitCodesAndAuthorship`; GREEN `go test ./internal/cli/ -run TestIntegrationsSecret` ok.
 - T4 `887743531` (H-06): RED por símbolos ausentes en `internal/cli/integrations_dryrun_test.go`; GREEN `go test ./internal/cli/ -run 'DryRun|TestIntegrations(Summary|Tasks|Time)'` y `go test ./internal/integrations/...` ok.
 - T5: `axiom archive integrate --odd ado-mejoras --check` compone las tres capacidades.
-- Quedan sin implementar, a la espera de decisión: H-52 (worktree sin código) y H-57 (Task al archivar). `.gates.lock` en el ignore queda para S06.
+- Queda sin implementar, a la espera de decisión: H-57 (Task al archivar). H-52 (worktree sin código) lo cubre el rol `spec-only` de S08. `.gates.lock` en el ignore queda para S06.
 
 ## Identificadores asignados
 
