@@ -39,7 +39,7 @@ Activo (RED observado antes del arreglo). Runner: `go test ./internal/hub -run <
 ## Tareas
 
 - [x] **T1 · Prueba RED y arreglo** (ruta: inline; unidad < 100 líneas). RED: re-alta sin roles sobre una maestra con puntero y un `axiom.yaml` sin roles de código (nota sin `--force` y con `roles:`) y con roles ya declarados (sin nota). GREEN: `multirepoVersioningNotes` y `gitRepositoriesNote` reciben el `axiom.yaml` conservado (`keptConfigPath`) y `declaresCodeRoles` lo carga con `workspace.LoadConfig`. Evidencia: `TestInitMultirepoReRunKeepingTheConfigDoesNotProposeForce` en RED (las dos subpruebas) y en GREEN; `go vet ./internal/hub` limpio; `go test ./internal/hub -run TestInit` y `go test ./internal/sizeratchet` correctos.
-- [ ] **T2 · Cierre**: `axiom archive integrate --odd init-realta-sin-force` y progreso.
+- [x] **T2 · Cierre**: `axiom archive integrate --odd init-realta-sin-force` y progreso.
 
 ## Spec viva
 
@@ -89,12 +89,13 @@ Cuando el alta tiene repositorio de specs y conserva un `axiom.yaml` existente (
 
 ## Candidatos a hallazgo
 
-(ninguno por ahora)
+- **Roles de `--role` ignorados en silencio.** Una re-alta que conserva el `axiom.yaml` (sin `--force`) y recibe `--role` no los escribe ni lo avisa.
 
 ## Progreso
 
-T1 hecha. Siguiente: T2 (cierre).
+T1 y T2 hechas. Ninguna guía cita la nota con `--force`: sin cambios de documentación. Siguiente: PR, CI, merge y `done`.
 
 ## Commits
 
-(ninguno todavía)
+- `0298053fb` T1: nota de roles sin `--force` sobre un `axiom.yaml` conservado; prueba `TestInitMultirepoReRunKeepingTheConfigDoesNotProposeForce` (RED observado).
+- (este commit) T2: integración de RF-HUB-15 y cierre.

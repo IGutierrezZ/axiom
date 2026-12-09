@@ -511,6 +511,10 @@ Cuando la carpeta maestra no tiene puntero `.axiom-workspace` propio ni `axiom.y
 
 Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a ningún repositorio git DEBE avisarlo en las notas del resultado, nombrando el planning home y la continuación (`axiom init --specs-repo <repo>` o versionar la carpeta). Un alta `multirepo` sin `--specs-repo` o sin roles DEBE listar en las notas los repositorios git que cuelgan directamente de la carpeta maestra y proponer la orden `axiom init` que los declara. Ninguno de los dos avisos cambia el resultado del alta.
 
+Cuando el alta tiene repositorio de specs y conserva un `axiom.yaml` existente (no lo escribe), la nota NO DEBE proponer repetir el alta con `--force`, porque la regeneración perdería lo que ese fichero declara: si el fichero ya declara algún rol con un repositorio distinto de `.`, no hay nota; si no, la nota lista los repositorios git y propone declarar sus roles editando el bloque `roles:` de ese `axiom.yaml`.
+
+(Previously: la nota proponía repetir el alta con `--force --role` también cuando el alta conservaba un `axiom.yaml` existente.)
+
 #### Scenario: Spec en una carpeta maestra sin versionar
 - **DADO** una carpeta maestra que no está en ningún repositorio git
 - **CUANDO** se ejecuta `axiom init --topology multirepo` sin `--specs-repo`
@@ -533,6 +537,13 @@ Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a 
 - **CUANDO** termina el alta
 - **ENTONCES** la nota propone `axiom init … --specs-repo repo-specs --force --role <clave>=<repo>`
 - **Y** esa orden, ejecutada con los roles, regenera el `axiom.yaml` del repositorio de specs con ellos
+
+#### Scenario: La re-alta que conserva el `axiom.yaml` no propone `--force`
+- **DADO** una carpeta maestra con puntero, repositorios git y un `repo-specs/axiom.yaml` existente
+- **CUANDO** se ejecuta `axiom init --topology multirepo --specs-repo repo-specs` sin roles ni `--force`
+- **ENTONCES** ninguna nota propone `--force`
+- **Y** si ese `axiom.yaml` no declara roles con repositorios de código, la nota propone editar su bloque `roles:`
+- **Y** si ya los declara, no hay nota de repositorios git
 
 ### Requirement: `axiom init` Dice qué Proyecto Queda Activo en el Hub (RF-HUB-16)
 
