@@ -1186,3 +1186,37 @@ Los verbos `tasks create`, `tasks bind`, `summary push`, `time propose` y `time 
 - **CUANDO** se ejecutan los cinco verbos con y sin `--json`
 - **ENTONCES** el valor del PAT no aparece en stdout, en stderr ni en `integrations.yaml`
 
+### Requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
+
+`axiom integrations summary push`, `axiom integrations tasks create` y `axiom integrations time record --hours` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push` y `time record` salen con `status: dry_run` y `tasks create` marca `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`. `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`).
+
+#### Scenario: `summary push --dry-run`
+
+- **DADO** un cambio con deltas de spec y su work item vinculado
+- **CUANDO** se ejecuta `axiom integrations summary push --change x --dry-run --json`
+- **ENTONCES** sale con `0`, `status: dry_run` y un `PATCH` previsto sobre el work item con la descripción
+- **Y** el servidor no recibe ningún `PATCH` y no se escribe `.tracker-notes.yaml`
+
+#### Scenario: `tasks create --dry-run`
+
+- **DADO** un cambio con estimación en `design.md` y sin Task vinculada
+- **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
+- **ENTONCES** el rol sale `dry_run` con un `POST` previsto de una Task
+- **Y** no se crea la Task ni el vínculo
+
+#### Scenario: `time record --dry-run`
+
+- **DADO** el rol con su Task vinculada e iniciada
+- **CUANDO** se ejecuta `axiom integrations time record --change x --role fullstack --hours 2 --dry-run --json`
+- **ENTONCES** sale con `status: dry_run` y un `PATCH` previsto de la Task
+- **Y** no se escriben horas, imputación ni intención
+
+### Requirement: Códigos de Salida de `secret status` y Autoría de las Escrituras (RF-INT-36)
+
+La ayuda de `axiom integrations secret status` DEBE nombrar sus códigos de salida: `0` cuando informa, también con un secreto `missing` o `keyring_unavailable`; `1` si el plugin no está en el catálogo o `--name` no es un secreto de su manifiesto; `2` por un error de uso. La ayuda de `axiom integrations secret set` y el manual DEBEN explicar que el tracker atribuye las escrituras del plugin al dueño del PAT y que solo las etiquetas de Axiom las distinguen.
+
+#### Scenario: La ayuda nombra los códigos
+
+- **CUANDO** se ejecuta `axiom integrations secret status --help`
+- **ENTONCES** la ayuda dice que sale con `0` aunque el secreto esté `missing`, y cuándo sale con `1` y con `2`
+

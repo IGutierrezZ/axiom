@@ -893,3 +893,20 @@ Toda escritura nueva del adaptador (creación, lectura de hijos y de Task, horas
 - **CUANDO** falla cada operación de escritura nueva
 - **ENTONCES** el valor del PAT no aparece en ningún error, mensaje ni salida
 
+### Requirement: El Aviso de Asignación Omitida Nombra su Causa Real (RF-ADO-28)
+
+Cuando `Deliver` omite la asignación de la Task en `role.start` porque el evento no lleva una identidad git como actor (actor vacío o `cli`, por faltar `user.name` o `user.email`), el aviso tipado `assignment_skipped` DEBE decir que falta la identidad git y nombrar `git config user.name` y `git config user.email`, y NO DEBE remitir a `axiom integrations connect`, que no lo resuelve. Cuando la omite porque el actor no es quien entrega, el aviso DEBE nombrar a los dos además de `axiom integrations connect` (RF-ADO-25).
+
+#### Scenario: Evento sin identidad git
+
+- **DADO** un `role.start` cuyo actor es `cli` y una identidad guardada en la organización
+- **CUANDO** se entrega
+- **ENTONCES** la Task pasa a `Active` sin asignar
+- **Y** el aviso `assignment_skipped` nombra `user.name`, `user.email` y `git config`, y no nombra `axiom integrations connect`
+
+#### Scenario: Evento de otra persona
+
+- **DADO** un `role.start` con el actor `Ana Gil` entregado por `Berto Ruiz`
+- **CUANDO** se entrega
+- **ENTONCES** el aviso nombra a `Ana Gil`, a `Berto Ruiz` y `axiom integrations connect`
+

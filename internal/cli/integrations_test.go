@@ -431,3 +431,21 @@ func TestIntegrationsSecretDeleteIsIdempotent(t *testing.T) {
 		t.Fatalf("secreto no declarado: %d", code)
 	}
 }
+
+// H-52: la ayuda de secret status nombra sus códigos de salida (un secreto ausente sale con 0) y la
+// de secret set explica que lo que escribe el plugin figura como hecho por el dueño del secreto.
+func TestIntegrationsSecretHelpDocumentsExitCodesAndAuthorship(t *testing.T) {
+	code, out, _ := runIntegrationsCLI(t, "", "secret", "status", "--help")
+	if code != 0 {
+		t.Fatalf("--help: %d", code)
+	}
+	for _, want := range []string{"Sale con 0", "missing", "1 si", "2 si"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("la ayuda de secret status no nombra %q:\n%s", want, out)
+		}
+	}
+	_, out, _ = runIntegrationsCLI(t, "", "secret", "set", "--help")
+	if !strings.Contains(out, "dueño del PAT") {
+		t.Fatalf("la ayuda de secret set no explica la autoría:\n%s", out)
+	}
+}

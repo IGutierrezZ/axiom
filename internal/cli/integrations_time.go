@@ -22,70 +22,6 @@ import (
 // `test /rev`, deja una intención en el diario local `.time-pending.yaml` antes de tocar el tracker
 // (D9) y solo registra la imputación en integrations.yaml tras una escritura con éxito.
 
-const integrationsTimeHelp = `Uso: axiom integrations time <propose|record> --change <cambio> --role <rol> [banderas]
-
-  propose   Propone las horas imputables del rol (solo lectura)
-  record    Imputa horas a la Task del rol y, en continuous, la pasa al estado de cierre
-
-Ejecuta ` + "`axiom integrations time <propose|record> --help`" + ` para ver las banderas de cada verbo.
-Todos aceptan --cwd y --json (` + integrationsTimeSchema + `).
-`
-
-const integrationsTimeProposeHelp = `Uso: axiom integrations time propose --change <cambio> --role <rol> [--cwd <ruta>] [--json]
-
-Propone las horas que el rol puede imputar. Es de solo lectura: no escribe en el tracker, en
-integrations.yaml ni en .time-pending.yaml. Exige el vínculo de Task del rol (task_not_bound) con su
-started_at registrado (role_not_started). Muestra el reloj desde el inicio (o desde la última
-imputación de cierre del rol) hasta ahora, recortado a la jornada, la zona horaria usada, la
-estimación del vínculo y OriginalEstimate, RemainingWork y CompletedWork leídos del tracker.
-
-El recorte suma, por cada jornada (workday_hours, anclada a la hora local del inicio del rol), solo los
-días de workdays; los minutos se truncan y las horas se redondean al cuarto de hora más próximo. La
-propuesta no es vinculante: time record toma las horas de su propio --hours. Con una intención
-pendiente del rol avisa time_pending sin tocarla.
-
-Exige el plugin activo con el puerto de Tasks (sin él responde not_applicable con código 0 y sin red),
-el vínculo del work item y, en checkpointed, la compuerta role-apply:<rol> aprobada con su digest
-vigente. El carril ODD no está admitido.
-
-Banderas:
-  --change <cambio>  Cambio SDD (obligatorio)
-  --role <rol>       Rol del roster sellado (obligatorio)
-  --cwd <ruta>       Directorio de partida (por defecto, el directorio de trabajo)
-  --json             Imprime el resultado como ` + integrationsTimeSchema + `
-
-Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.
-`
-
-const integrationsTimeRecordHelp = `Uso: axiom integrations time record --change <cambio> --role <rol> (--hours <horas> | --resolve-pending applied|discarded | --close-only) [--cwd <ruta>] [--json]
-
-Imputa las horas a la Task del rol: lee su rev, suma las horas a CompletedWork, fija RemainingWork en
-max(0, RemainingWork - horas) y escribe con test /rev. Solo tras una escritura con éxito registra en
-integrations.yaml una imputación con actor (la identidad git), minutos, fecha, rol, item_id y un source
-único por cierre (role.close/<rol>/<n>). Un conflicto de rev termina con rev_conflict, sin reaplicar.
-En continuous, además, pasa la Task al estado task_state_close (un fallo de esa transición es un aviso);
-en checkpointed no toca el estado, que aplica role.apply.approved.
-
-Antes de escribir deja la intención en .time-pending.yaml (estado local, nunca publicado). Si el
-resultado es incierto (red, tiempo agotado, 5xx, conflicto tras reintento no verificado) la conserva y
-avisa time_pending; el siguiente time record del rol la reconcilia releyendo la Task de la intención:
-sin aplicar, la borra y sigue; aplicada, registra la imputación y avisa time_record_recovered (esa
-ejecución no aplica sus --hours); en otro caso rechaza con time_pending_ambiguous.
-
-Banderas:
-  --change <cambio>             Cambio SDD (obligatorio)
-  --role <rol>                  Rol del roster sellado (obligatorio)
-  --hours <horas>               Horas a imputar: decimal con punto, de dos decimales como mucho, 0 < h <= 1000
-  --resolve-pending <decisión>  applied registra la imputación de la intención sin tocar el tracker;
-                                discarded la borra. Incompatible con --hours y --close-only
-  --close-only                  Solo en continuous: pasa la Task a task_state_close sin imputar horas.
-                                Incompatible con --hours y --resolve-pending
-  --cwd <ruta>                  Directorio de partida (por defecto, el directorio de trabajo)
-  --json                        Imprime el resultado como ` + integrationsTimeSchema + `
-
-Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.
-`
-
 // Costuras de prueba del reloj: el instante actual y la zona horaria local (D7).
 var (
 	trackerNow      = time.Now
@@ -170,6 +106,9 @@ type timeJSON struct {
 	Pending  string           `json:"pending"`
 	Refusal  *trackerRefusal  `json:"refusal"`
 	Warnings []trackerWarning `json:"warnings"`
+	// DryRun y PlannedWrites solo aparecen con `time record --hours --dry-run` (H-06).
+	DryRun        bool                        `json:"dryRun,omitempty"`
+	PlannedWrites []integrations.PlannedWrite `json:"plannedWrites,omitempty"`
 }
 
 func newTimeJSON(verb, change, role string) *timeJSON {
@@ -232,6 +171,9 @@ func (r *timeRun) classify(err error, retry string) *trackerRefusal {
 
 // finish anota el diario de continuous, imprime y devuelve el código de salida.
 func (r *timeRun) finish(asJSON bool, stdout, stderr io.Writer) int {
+	if r.ctx.DryRun != nil {
+		r.out.DryRun, r.out.PlannedWrites = true, r.ctx.plannedWrites()
+	}
 	verb := "time " + r.verb
 	if r.out.Refusal != nil {
 		r.ctx.noteRefusal(verb, r.role, r.out.Refusal)
@@ -522,6 +464,7 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 	hoursFlag := flags.String("hours", "", "horas a imputar")
 	resolveFlag := flags.String("resolve-pending", "", "applied o discarded")
 	closeOnly := flags.Bool("close-only", false, "cierra la Task sin imputar horas")
+	dryRun := flags.Bool("dry-run", false, dryRunFlagUsage)
 	asJSON := flags.Bool("json", false, "imprime el resultado como JSON")
 	if code, done := parseIntegrationsFlags(flags, args, integrationsTimeRecordHelp, stdout, stderr); done {
 		return code
@@ -545,6 +488,8 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 		return trackerUsage(stderr, verbHelp, "--resolve-pending es incompatible con --hours")
 	case *closeOnly && (hoursSet || resolveSet):
 		return trackerUsage(stderr, verbHelp, "--close-only es incompatible con --hours y con --resolve-pending")
+	case *dryRun && !hoursSet:
+		return trackerUsage(stderr, verbHelp, "--dry-run solo acompaña a --hours")
 	}
 	var (
 		hours   float64
@@ -584,7 +529,10 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx := resolution.Ctx
 	out.Plugin = ctx.PluginID
-	run, cancel := trackerRunContext()
+	if *dryRun {
+		ctx.DryRun = &integrations.DryRun{}
+	}
+	run, cancel := ctx.runContext()
 	defer cancel()
 	r := &timeRun{ctx: ctx, verb: "record", role: role, run: run, out: out, loc: trackerLocation(), stderr: stderr}
 
@@ -592,6 +540,9 @@ func runIntegrationsTimeRecord(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		out.Refusal = r.pendingInvalid(err)
 		return r.finish(*asJSON, stdout, stderr)
+	}
+	if hasPending && ctx.DryRun != nil {
+		return trackerUsage(stderr, verbHelp, "--dry-run no admite la intención pendiente del rol %s: reconcíliala con `time record` sin --dry-run", role)
 	}
 	switch {
 	case resolveSet:
@@ -785,16 +736,23 @@ func (r *timeRun) recordHours(hours float64, minutes int) {
 		ExpectedCompleted: roundHours2(base.Hours.Completed + hours),
 		ExpectedRemaining: roundHours2(math.Max(0, base.Hours.Remaining-hours)),
 	}
-	if err := integrations.PutPendingTime(ctx.Folder, intent); err != nil {
-		r.out.Refusal = newTrackerRefusal("write_failed",
-			fmt.Sprintf("no se ha podido escribir la intención en %s antes de tocar el tracker: %v.", integrations.PendingTimeFile, err), retry)
-		return
+	// En dry-run no hay escritura real ni, por tanto, intención que guardar.
+	if ctx.DryRun == nil {
+		if err := integrations.PutPendingTime(ctx.Folder, intent); err != nil {
+			r.out.Refusal = newTrackerRefusal("write_failed",
+				fmt.Sprintf("no se ha podido escribir la intención en %s antes de tocar el tracker: %v.", integrations.PendingTimeFile, err), retry)
+			return
+		}
 	}
 
 	result, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.HoursResult, error) {
 		return t.RecordHours(r.run, integrations.HoursRequest{PortRequest: req, Base: base, Hours: hours})
 	})
 	if err != nil {
+		if errors.Is(err, integrations.ErrDryRun) {
+			r.out.Status = trackerStatusDryRun
+			return
+		}
 		r.writeFailed(err, retry)
 		return
 	}
@@ -863,11 +821,14 @@ func printTimeOutput(out *timeJSON, asJSON bool, stdout, stderr io.Writer) int {
 		writeIntegrationsJSON(stdout, out)
 	} else {
 		printTimeText(out, stdout)
+		if out.DryRun {
+			printPlannedWrites(stdout, out.PlannedWrites)
+		}
 	}
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable {
+	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

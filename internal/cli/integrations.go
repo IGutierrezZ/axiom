@@ -109,12 +109,20 @@ el valor vacío). No existe --value: un argumento sería visible en la lista de 
 terminal se niega: canaliza el valor, por ejemplo
   Read-Host -MaskInput | axiom integrations secret set --plugin <id> --name <secreto>
   printf '%s' "$VALOR" | axiom integrations secret set --plugin <id> --name <secreto>
+
+Autoría: el tracker atribuye lo que escribe el plugin a quien es dueño del PAT. En azure-devops, el
+historial de cada work item muestra al dueño del PAT como autor; lo que hizo Axiom solo se distingue
+por sus etiquetas (axiom:<cambio>, axiom-task:<cambio>:<rol>, req:<id>).
 `
 
 const integrationsSecretStatusHelp = `Uso: axiom integrations secret status --plugin <id> [--name <secreto>] [--json]
 
 Por cada secreto del manifiesto del plugin informa de su origen (source): env, keyring, missing o
 keyring_unavailable. Nunca imprime el valor ni su longitud. Con --json imprime ` + integrationsSecretStatusSchema + `.
+
+Sale con 0 si ha informado, aunque algún secreto esté missing o keyring_unavailable (consulta el
+origen, no el código); con 1 si el plugin no está en el catálogo o --name no es un secreto de su
+manifiesto; con 2 si el uso es incorrecto (falta --plugin, opción desconocida o argumento de más).
 `
 
 const integrationsSecretDeleteHelp = `Uso: axiom integrations secret delete --plugin <id> --name <secreto>

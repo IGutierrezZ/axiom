@@ -80,9 +80,54 @@ func TestDeliverRoleStartUsesTheConfiguredState(t *testing.T) {
 	}
 }
 
+// H-50: sin identidad git el aviso nombra user.name y user.email, no `connect`, que no lo arregla.
+func TestDeliverRoleStartWithoutGitIdentityNamesGitConfigNotConnect(t *testing.T) {
+	for _, actor := range []string{"cli", "", "  "} {
+		t.Run("actor «"+actor+"»", func(t *testing.T) {
+			e := newTaskEnv(t)
+			e.seedLifecycleTask("To Do", nil)
+			d := e.delivery(roleEvent(manifest.EventRoleStart, actor), nil, taskLink())
+			d.Identities = identityFake{identity: *ana(), ok: true}
+
+			out, err := e.deliver(d)
+
+			if err != nil || len(out.Warnings) != 1 || !strings.HasPrefix(out.Warnings[0], "assignment_skipped: ") {
+				t.Fatalf("resultado = %+v, %v", out, err)
+			}
+			w := out.Warnings[0]
+			for _, want := range []string{"user.name", "user.email", "git config"} {
+				if !strings.Contains(w, want) {
+					t.Fatalf("el aviso no nombra %q: %s", want, w)
+				}
+			}
+			if strings.Contains(w, "integrations connect") {
+				t.Fatalf("el aviso manda a connect, que no arregla la identidad git: %s", w)
+			}
+		})
+	}
+}
+
+// H-50: si el actor no es quien entrega, el aviso nombra a ambos además de `connect` (RF-ADO-25).
+func TestDeliverRoleStartFromAnotherActorExplainsWhoDelivers(t *testing.T) {
+	e := newTaskEnv(t)
+	e.seedLifecycleTask("To Do", nil)
+	d := e.delivery(roleEvent(manifest.EventRoleStart, "Ana Gil"), nil, taskLink())
+	d.Deliverer = "Berto Ruiz"
+	d.Identities = identityFake{identity: *ana(), ok: true}
+
+	out, err := e.deliver(d)
+
+	if err != nil || len(out.Warnings) != 1 || !strings.HasPrefix(out.Warnings[0], "assignment_skipped: ") {
+		t.Fatalf("resultado = %+v, %v", out, err)
+	}
+	w := out.Warnings[0]
+	if !strings.Contains(w, "Ana Gil") || !strings.Contains(w, "Berto Ruiz") || !strings.Contains(w, "integrations connect") {
+		t.Fatalf("aviso = %s", w)
+	}
+}
+
 func TestDeliverRoleStartSkipsAssignmentWithAWarningNamingConnect(t *testing.T) {
 	cases := map[string]func(*integrations.Delivery){
-		"actor cli":        func(d *integrations.Delivery) { d.Event.Actor = "cli" },
 		"actor distinto":   func(d *integrations.Delivery) { d.Deliverer = "Berto Ruiz" },
 		"sin consulta":     func(d *integrations.Delivery) { d.Identities = nil },
 		"sin identidad":    func(d *integrations.Delivery) { d.Identities = identityFake{} },

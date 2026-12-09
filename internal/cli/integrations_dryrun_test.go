@@ -1,0 +1,109 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+)
+
+// H-06: `--dry-run` muestra lo que se escribiría en el tracker sin enviarlo ni tocar ficheros locales.
+
+func assertPlannedWrite(t *testing.T, writes []integrations.PlannedWrite, method, operation string) {
+	t.Helper()
+	for _, w := range writes {
+		if w.Method == method && strings.Contains(w.Operation, operation) && len(w.Body) > 0 {
+			return
+		}
+	}
+	t.Fatalf("falta la escritura prevista %s «%s» en %+v", method, operation, writes)
+}
+
+func TestIntegrationsSummaryPushDryRunShowsThePatchWithoutWriting(t *testing.T) {
+	e := newSummaryEnv(t, kickoff.ExecutionContinuous, "")
+	before := e.workItemField(t, "System.Description")
+
+	code, got, out, errOut := e.summaryCLI(t, "--change", "x", "--dry-run")
+
+	if code != 0 || got.Status != trackerStatusDryRun || !got.DryRun || got.Wrote {
+		t.Fatalf("código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	assertPlannedWrite(t, got.PlannedWrites, "PATCH", "modificar el work item 100")
+	if !strings.Contains(string(got.PlannedWrites[0].Body), "System.Description") {
+		t.Errorf("el cuerpo previsto lleva la descripción: %s", got.PlannedWrites[0].Body)
+	}
+	if e.requests("PATCH") != 0 || e.workItemField(t, "System.Description") != before {
+		t.Errorf("el dry-run no escribe: %d PATCH", e.requests("PATCH"))
+	}
+	if _, err := os.Stat(filepath.Join(e.changeRoot, integrations.TrackerNotesFile)); !os.IsNotExist(err) {
+		t.Errorf("el dry-run no anota en el diario local: %v", err)
+	}
+}
+
+func TestIntegrationsSummaryPushDryRunTextNamesTheWrites(t *testing.T) {
+	e := newSummaryEnv(t, kickoff.ExecutionContinuous, "")
+
+	code, out, errOut := runIntegrationsCLI(t, "", "summary", "push", "--change", "x", "--dry-run", "--cwd", e.root)
+
+	if code != 0 || !strings.Contains(out, "dry-run") || !strings.Contains(out, "PATCH") || !strings.Contains(out, "no se ha escrito nada") {
+		t.Fatalf("código %d, salida %q, stderr %q", code, out, errOut)
+	}
+}
+
+func TestIntegrationsTasksCreateDryRunShowsTheTaskWithoutCreatingOrLinking(t *testing.T) {
+	e := newTasksEnv(t, kickoff.ExecutionContinuous, tasksDesign)
+
+	code, got, _, errOut := e.tasksCLI(t, "create", "--change", "x", "--dry-run")
+
+	if code != 0 || !got.DryRun {
+		t.Fatalf("código %d, salida %+v, stderr %q", code, got, errOut)
+	}
+	if role := roleResult(t, got, "fullstack"); role.Result != tasksResultDryRun || role.Refusal != nil {
+		t.Fatalf("resultado del rol: %+v", role)
+	}
+	assertPlannedWrite(t, got.PlannedWrites, "POST", "crear un work item de tipo Task")
+	if e.requests("POST") != countWIQL(e) || len(e.links(t)) != 0 {
+		t.Errorf("el dry-run no crea la Task ni el vínculo: %d POST, vínculos %+v", e.requests("POST"), e.links(t))
+	}
+}
+
+func TestIntegrationsTimeRecordDryRunShowsThePatchWithoutRegistering(t *testing.T) {
+	e := newTimeEnv(t, kickoff.ExecutionCheckpointed, "")
+
+	code, got, out, errOut := e.record(t, "--hours", "2", "--dry-run")
+
+	if code != 0 || got.Status != trackerStatusDryRun || !got.DryRun || got.Recorded != nil {
+		t.Fatalf("código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	assertPlannedWrite(t, got.PlannedWrites, "PATCH", "modificar el work item 205")
+	if e.requests("PATCH") != 0 || len(e.entries(t)) != 0 {
+		t.Errorf("el dry-run no escribe horas ni las registra: %d PATCH", e.requests("PATCH"))
+	}
+	if _, ok := e.pending(t); ok {
+		t.Errorf("el dry-run no deja intención en %s", integrations.PendingTimeFile)
+	}
+}
+
+func TestIntegrationsTimeRecordDryRunOnlyWithHours(t *testing.T) {
+	e := newTimeEnv(t, kickoff.ExecutionContinuous, "")
+
+	code, _, _, errOut := e.record(t, "--close-only", "--dry-run")
+
+	if code != integrationsExitUsage || !strings.Contains(errOut, "--dry-run") {
+		t.Fatalf("código %d, stderr %q", code, errOut)
+	}
+}
+
+// countWIQL cuenta los POST de consulta WIQL, que son lecturas.
+func countWIQL(e *tasksEnv) int {
+	n := 0
+	for _, r := range e.srv.Requests() {
+		if r.Method == "POST" && strings.Contains(r.Path, "/wiql") {
+			n++
+		}
+	}
+	return n
+}

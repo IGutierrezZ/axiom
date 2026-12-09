@@ -33,7 +33,7 @@ Ejecuta ` + "`axiom integrations tasks <create|bind> --help`" + ` para ver las b
 Todos aceptan --cwd y --json (` + integrationsTasksSchema + `).
 `
 
-const integrationsTasksCreateHelp = `Uso: axiom integrations tasks create --change <cambio> [--estimate <rol>=<horas>]... [--cwd <ruta>] [--json]
+const integrationsTasksCreateHelp = `Uso: axiom integrations tasks create --change <cambio> [--estimate <rol>=<horas>]... [--cwd <ruta>] [--dry-run] [--json]
 
 Crea, por cada rol del roster sellado, la Task hija del work item vinculado al cambio, o reutiliza la
 que ya existe: primero el vínculo kind task de integrations.yaml y, sin él, la Task que lleva la marca
@@ -51,6 +51,7 @@ Banderas:
   --estimate <rol>=<horas>   Estimación del rol: decimal con punto, positiva, de dos decimales como mucho y
                              de 1000 como máximo (repetible, un rol una sola vez)
   --cwd <ruta>               Directorio de partida (por defecto, el directorio de trabajo)
+  --dry-run                  Muestra las escrituras previstas (plannedWrites) sin crear Tasks ni vínculos; el rol sale dry_run
   --json                     Imprime el resultado como ` + integrationsTasksSchema + `
 
 Sale con 0 si todo quedó hecho o no aplica; con 1 si algún rol se rechazó (status partial o refused);
@@ -120,6 +121,9 @@ type tasksJSON struct {
 	Roles    []tasksRoleJSON  `json:"roles"`
 	Refusal  *trackerRefusal  `json:"refusal"`
 	Warnings []trackerWarning `json:"warnings"`
+	// DryRun y PlannedWrites solo aparecen con `tasks create --dry-run` (H-06).
+	DryRun        bool                        `json:"dryRun,omitempty"`
+	PlannedWrites []integrations.PlannedWrite `json:"plannedWrites,omitempty"`
 }
 
 func newTasksJSON(verb, change string) *tasksJSON {
@@ -232,6 +236,9 @@ func printTasksOutput(out *tasksJSON, asJSON bool, stdout, stderr io.Writer) int
 				fmt.Fprintf(stdout, "    %s\n", role.Refusal)
 			}
 		}
+		if out.DryRun {
+			printPlannedWrites(stdout, out.PlannedWrites)
+		}
 		printTrackerWarnings(stdout, out.Warnings)
 	}
 	if out.Refusal != nil {
@@ -281,6 +288,9 @@ func (r *tasksRun) estimateInvalid(err error) *trackerRefusal {
 
 // finish anota el diario de continuous, imprime y devuelve el código de salida.
 func (r *tasksRun) finish(asJSON bool, stdout, stderr io.Writer) int {
+	if r.ctx.DryRun != nil {
+		r.out.DryRun, r.out.PlannedWrites = true, r.ctx.plannedWrites()
+	}
 	r.out.finalizeStatus()
 	if r.out.Refusal != nil {
 		r.ctx.noteRefusal("tasks "+r.verb, "", r.out.Refusal)
@@ -312,6 +322,7 @@ func runIntegrationsTasksCreate(args []string, stdout, stderr io.Writer) int {
 	var estimates branchRepeatedFlag
 	flags.Var(&estimates, "estimate", "estimación <rol>=<horas>; repetible")
 	asJSON := flags.Bool("json", false, "imprime el resultado como JSON")
+	dryRun := flags.Bool("dry-run", false, dryRunFlagUsage)
 	if code, done := parseIntegrationsFlags(flags, args, integrationsTasksCreateHelp, stdout, stderr); done {
 		return code
 	}
@@ -355,7 +366,10 @@ func runIntegrationsTasksCreate(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	run, cancel := trackerRunContext()
+	if *dryRun {
+		ctx.DryRun = &integrations.DryRun{}
+	}
+	run, cancel := ctx.runContext()
 	defer cancel()
 	t := newTasksRun(ctx, "create", run, estFlag)
 	return t.create(*asJSON, stdout, stderr)
@@ -443,6 +457,10 @@ func (r *tasksRun) createRole(role string, link *integrations.Link, design map[s
 		})
 	})
 	if err != nil {
+		if errors.Is(err, integrations.ErrDryRun) {
+			result.Result, result.Refusal = tasksResultDryRun, nil
+			return result, nil
+		}
 		result.Refusal = classifyTrackerError(ctx, err, bindHint)
 		return result, nil
 	}
@@ -491,6 +509,10 @@ func (r *tasksRun) reuseLink(role string, link *integrations.Link, estimate floa
 	if _, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.EstimateResult, error) {
 		return t.SetEstimate(r.run, integrations.EstimateRequest{PortRequest: req, TaskID: link.ID, Hours: estimate, Mode: integrations.EstimateReplace, Base: base})
 	}); err != nil {
+		if errors.Is(err, integrations.ErrDryRun) {
+			result.Result = tasksResultDryRun
+			return result, nil
+		}
 		result.Result, result.Refusal = tasksResultRefused, classifyTrackerError(ctx, err, retry)
 		return result, nil
 	}
