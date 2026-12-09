@@ -35,18 +35,27 @@ Inactivo: `axiom.yaml` no lo configura y no se pidió. Comprobaciones funcionale
 
 ## Tareas
 
-- [ ] T1 — Piloto: `pathsafe.Name` y `pathsafe.LocalPath` con pruebas, paquete de modelos en `.github/codeql/extensions/axiom-pathsafe/`, y `handleIncrementDetail` usando `Name`. Ruta: inline.
-- [ ] T2 — Confirmar en la CI de la PR que los 25 resultados de `server.go` (detalle de incremento) desaparecen.
-- [ ] T3 — Manejadores de nombres: verificación y migración de incrementos, handoff, skills, dominio de archivo, integraciones del cambio y parada de compuerta. Ruta: inline.
-- [ ] T4 — Cuerpos JSON con cambio: marcas, compuertas, handoff, worktree obsoleto, cuerpo de integraciones. Ruta: inline.
-- [ ] T5 — Rutas que elige la persona: cambio de proyecto, alta, init, explorador y selector nativo, con `LocalPath`. Ruta: inline.
-- [ ] T6 — Nota en `AGENTS.md`, comprobar el recuento final en la CI y cerrar.
+- [x] T1 — Piloto: `pathsafe.Name` con prueba, paquete de modelos en `.github/codeql/extensions/axiom-pathsafe/` (`Name` y `Join`), `Server.panelName` y `handleIncrementDetail` usándolo. Ruta: inline. (`LocalPath` pasó a T5 para entrar con su llamante, por la regla de código muerto.)
+- [x] T2 — Comprobar el piloto en la CI de la PR: el análisis Go de la PR cargó el paquete (`generated/extension-pack`, `isCodeQLModelPack: true`, ausente en el de `main`) y no dio resultados. El análisis de PR es incremental (solo las líneas cambiadas), así que no mide la bajada; la medición real es el análisis completo de `main` tras la fusión.
+- [x] T3 — Manejadores de nombres con `panelName`: verificación y migración de incrementos, handoff (GET), skills (aprobar y descartar, movidos a `server_skills.go` por el trinquete de tamaños) y dominio de archivo; `pathsafe.Name` en servicio para la parada de compuerta y las integraciones del cambio, que responden con rechazos tipados. Ruta: inline.
+- [x] T4 — Cuerpos JSON con cambio: marcas, registro y publicación de compuertas, worktree obsoleto, alta y descarte desde work item (`validWorkItemChange` devuelve el nombre) y handoff (POST). Ruta: inline.
+- [x] T5 — Carpetas que elige la persona: `pathsafe.LocalPath` (con prueba y en el modelo) y `panelDir` en el cambio de proyecto, el alta, el init, el explorador y el selector nativo. `ensureHubManager` sustituye el arranque del hub duplicado en `GetProjects` y `AddProject`. Ruta: inline.
+- [ ] T6 — Nota en `AGENTS.md`, PR verde, fusión, `done` y recuento en el análisis de `main`.
+
+## Fuera de alcance (residuo previsto)
+
+Entradas que siguen sin barrera y pueden mantener alguna alerta: `SpecsRepository`, las rutas de `Roles` y `WorktreeRoot` del alta y del init (relativas a la carpeta maestra o vacías por defecto; las valida `hub.ValidateWorktreePrefs` y la validación del plan de `hub.Init`), y los campos de `ResolveStaleWorktree` distintos del cambio.
 
 ## Progreso
 
 - 2026-12-09: documento creado.
+- 2026-12-09: T1–T5 hechos. Pruebas focalizadas de `internal/pathsafe` e `internal/dashboard` en verde; trinquete de tamaños: `server.go` 1292 → 1246 y `service.go` 1742 → 1736.
 
 ## Commits
 
 | Tarea | Commit |
 |---|---|
+| T1 | 3cac0e2aa |
+| T3 | 5c3c0d7f2 |
+| T4 | 5094fdc55, 28557536d |
+| T5 | 9b9ab56de |
