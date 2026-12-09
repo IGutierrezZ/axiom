@@ -1278,3 +1278,27 @@ Con `technical_context.maintained` declarado y un almacén de ficheros, mientras
 - **CUANDO** se aprueba `design` con `axiom sdd gate record`
 - **ENTONCES** la aprobación queda registrada y la salida lleva el aviso del delta ausente
 
+### Requirement: Una Tarea Diferida No Mantiene Cerrada `role-apply` y la Cierra `integration` con Evidencia `deployment` (RF-GAT-37)
+
+Una tarea que solo se puede hacer con un entorno desplegado DEBE poder marcarse como diferida: una casilla sin marcar de un fichero de tareas que lleva la etiqueta `[diferida: <motivo>]` (o `[deferred: <motivo>]`) con un motivo no vacío. La tarea diferida DEBE seguir contando en el total del plan y NO DEBE contar como pendiente, de modo que NO mantiene cerrada la compuerta `role-apply` del rol (RF-GAT-35) ni impide que `apply` llegue a `all_done` ni que verify y archive queden habilitados. Vale igual para los roles de plan compartido (`fullstack` y `spec-only`, que usan `tasks.md`) y para los ficheros `tasks.<rol>.md`. Una casilla marcada con la etiqueta es una tarea completada. Una etiqueta sin motivo, o sin casilla, NO es una tarea diferida. La tarea diferida está `pending` hasta que la compuerta `integration` se aprueba con evidencia `deployment`, y DEBE quedar `closed` a partir de entonces; aprobada con `pr_merged` o `attestation`, sigue `pending`. El motivo de cierre de `role-apply` con tareas pendientes DEBE enseñar la marca y NO DEBE invitar a sacar la tarea del plan: quitar la casilla nunca es la vía para diferir una tarea.
+
+#### Scenario: Solo queda una tarea diferida y `role-apply` se abre
+
+- **DADO** un cambio `checkpointed` con el rol `fullstack` y un `tasks.md` con una tarea hecha y `- [ ] QA-08 E2E contra pre [diferida: despliegue]`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate role-apply:fullstack --decision approved`
+- **ENTONCES** la compuerta está abierta y la aprobación se registra
+- **Y** `axiom sdd status` proyecta `apply: all_done` con `taskProgress.deferred: 1`
+
+#### Scenario: Con tareas pendientes el motivo de cierre enseña la marca
+
+- **DADO** el mismo cambio con una tarea pendiente además de la diferida
+- **CUANDO** se intenta aprobar `role-apply:fullstack`
+- **ENTONCES** sale con `gate_not_open`, cuenta 1 tarea pendiente y nombra `[diferida: <motivo>]` en lugar de sugerir sacarla del plan
+
+#### Scenario: `integration` con evidencia `deployment` cierra la tarea diferida
+
+- **DADO** el cambio con `role-apply` aprobado y la tarea diferida pendiente
+- **CUANDO** se aprueba `integration` con `--evidence-kind deployment`
+- **ENTONCES** `axiom sdd status` proyecta la tarea diferida `closed` y la compuerta `integration` con `evidenceKind: deployment`
+- **Y** aprobada con `--evidence-kind pr_merged`, la tarea diferida sigue `pending`
+

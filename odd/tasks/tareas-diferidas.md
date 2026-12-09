@@ -37,13 +37,69 @@ TDD: desactivado (sin configuración en `axiom.yaml`); se exige igualmente prueb
 - [x] **T1 · H-45 — reconocedor y recuento.** Ruta: inline. `multirole.DeferredReason`; `CountTasks` y `countTaskProgressText` cuentan `Deferred`; `TaskProgress.Deferred` y `Status.DeferredTasks` (fuera de `TaskProgress`, que se compara con `==`); proyección v2 dentro de `taskProgress` y texto; `role-apply` se abre con solo diferidas pendientes; motivo de cierre corregido. Comprobación: `go test ./internal/multirole ./internal/kickoff` y `./internal/sddstatus -run` y `./internal/cli -run Gate` focalizados.
 - [x] **T2 · H-42 — cierre con evidencia `deployment`.** Ruta: inline. `GateState.EvidenceKind`; `status` proyecta `closed` con `integration` aprobada con `deployment`, y la v2 lleva `evidenceKind` en la `integration` aprobada. Comprobación: `go test ./internal/kickoff ./internal/sddstatus -run` focalizado.
 - [x] **T3 · Doctrina y documentación.** Ruta: inline. `sdd-tasks`, `sdd-apply`, `sdd-verify` (+ `report-format.md`), `sdd-archive`, `sdd-status-contract.md`, `docs/usage.md`. Comprobación: `go test ./internal/assets` focalizado.
-- [ ] **T4 · Cierre.** `axiom archive integrate --odd tareas-diferidas` con la spec viva.
+- [x] **T4 · Cierre.** `axiom archive integrate --odd tareas-diferidas` con la spec viva.
 
 Previsión: unas 400 líneas de autor (sin `delivery.split_hint_lines` en `axiom.yaml`): una PR.
 
 ## Spec viva
 
-(pendiente de T4)
+### Capacidad: sdd-block-review-gates
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Una Tarea Diferida No Mantiene Cerrada `role-apply` y la Cierra `integration` con Evidencia `deployment` (RF-GAT-37)
+
+Una tarea que solo se puede hacer con un entorno desplegado DEBE poder marcarse como diferida: una casilla sin marcar de un fichero de tareas que lleva la etiqueta `[diferida: <motivo>]` (o `[deferred: <motivo>]`) con un motivo no vacío. La tarea diferida DEBE seguir contando en el total del plan y NO DEBE contar como pendiente, de modo que NO mantiene cerrada la compuerta `role-apply` del rol (RF-GAT-35) ni impide que `apply` llegue a `all_done` ni que verify y archive queden habilitados. Vale igual para los roles de plan compartido (`fullstack` y `spec-only`, que usan `tasks.md`) y para los ficheros `tasks.<rol>.md`. Una casilla marcada con la etiqueta es una tarea completada. Una etiqueta sin motivo, o sin casilla, NO es una tarea diferida. La tarea diferida está `pending` hasta que la compuerta `integration` se aprueba con evidencia `deployment`, y DEBE quedar `closed` a partir de entonces; aprobada con `pr_merged` o `attestation`, sigue `pending`. El motivo de cierre de `role-apply` con tareas pendientes DEBE enseñar la marca y NO DEBE invitar a sacar la tarea del plan: quitar la casilla nunca es la vía para diferir una tarea.
+
+#### Scenario: Solo queda una tarea diferida y `role-apply` se abre
+
+- **DADO** un cambio `checkpointed` con el rol `fullstack` y un `tasks.md` con una tarea hecha y `- [ ] QA-08 E2E contra pre [diferida: despliegue]`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate role-apply:fullstack --decision approved`
+- **ENTONCES** la compuerta está abierta y la aprobación se registra
+- **Y** `axiom sdd status` proyecta `apply: all_done` con `taskProgress.deferred: 1`
+
+#### Scenario: Con tareas pendientes el motivo de cierre enseña la marca
+
+- **DADO** el mismo cambio con una tarea pendiente además de la diferida
+- **CUANDO** se intenta aprobar `role-apply:fullstack`
+- **ENTONCES** sale con `gate_not_open`, cuenta 1 tarea pendiente y nombra `[diferida: <motivo>]` en lugar de sugerir sacarla del plan
+
+#### Scenario: `integration` con evidencia `deployment` cierra la tarea diferida
+
+- **DADO** el cambio con `role-apply` aprobado y la tarea diferida pendiente
+- **CUANDO** se aprueba `integration` con `--evidence-kind deployment`
+- **ENTONCES** `axiom sdd status` proyecta la tarea diferida `closed` y la compuerta `integration` con `evidenceKind: deployment`
+- **Y** aprobada con `--evidence-kind pr_merged`, la tarea diferida sigue `pending`
+```
+
+### Capacidad: sdd-archive-lifecycle
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Status, Verify y el Informe de Archivo Listan las Tareas Diferidas (RF-ARC-20)
+
+`axiom sdd status` DEBE proyectar en `taskProgress.deferred` el número de tareas diferidas y en `taskProgress.deferredTasks` cada una con su fichero de tareas, su línea, su texto, su motivo y su estado (`pending` o `closed`); ambos campos se omiten cuando no hay tareas diferidas, de modo que un plan sin ellas proyecta lo mismo que antes. La salida de texto DEBE añadir al progreso el número de diferidas cuando las hay. El informe de verify DEBE listar las tareas diferidas aparte, como pendientes y nunca como verificadas. El informe de archivo DEBE llevar la sección `## Tareas Diferidas` con cada una y su estado: una tarea `pending` queda pendiente tras archivar y NUNCA se describe como completada; `closed` solo cuando `integration` se aprobó con evidencia `deployment`. La doctrina de `sdd-tasks` y `sdd-apply` DEBE fijar que diferir es marcar y nunca quitar la casilla.
+
+#### Scenario: Status lista la tarea diferida pendiente
+
+- **DADO** un cambio con `- [ ] QA-08 E2E [diferida: despliegue]` en `tasks.md`
+- **CUANDO** se ejecuta `axiom sdd status --json`
+- **ENTONCES** `taskProgress.deferredTasks` lleva `tasks.md`, la línea, el texto, el motivo `despliegue` y el estado `pending`
+
+#### Scenario: Un plan sin tareas diferidas no cambia
+
+- **DADO** un cambio sin ninguna etiqueta `[diferida: …]`
+- **CUANDO** se ejecuta `axiom sdd status --json`
+- **ENTONCES** `taskProgress` no lleva `deferred` ni `deferredTasks`
+
+#### Scenario: El informe de archivo conserva la tarea diferida pendiente
+
+- **DADO** un cambio archivado con `integration` aprobada con `pr_merged` y una tarea diferida
+- **CUANDO** `sdd-archive` escribe el informe
+- **ENTONCES** la sección `## Tareas Diferidas` lista la tarea como pendiente y no la describe como completada
+```
 
 ## Para S13 (guía)
 
@@ -51,11 +107,31 @@ Previsión: unas 400 líneas de autor (sin `delivery.split_hint_lines` en `axiom
 
 ## Candidatos a hallazgo
 
-- (por completar)
+- **C1 · migración a acumulativo.** `multirole.ExtractPendingTasks` (`internal/multirole/barrier.go:~48`) y la migración del dashboard (`internal/dashboard/service.go:1070`) barren toda `- [ ]`, también una diferida, y la marcan `- [x] ~~(migrada…)~~`: una tarea diferida pasaría al incremento acumulativo como pendiente corriente y perdería su estado. Decidir si la diferida se excluye o se migra con su marca.
+- **C2 · dos analizadores de casillas.** `multirole.CountTasks` solo reconoce `- [ ]`/`- [x]` y no salta bloques de código, mientras `sddstatus.countTaskProgressText` admite `*` y numeradas y salta bloques (`status.go:~1608`): la barrera multirol y el dashboard pueden contar distinto que `status`. Esta sesión comparte solo el reconocedor de la marca.
+- **C3 · el comentario de `kickoff.Inputs` citaba `multirole.CountTasks`** como origen de `RolePending`, que sale de `sddstatus` (`governance.go:527-541`): corregido aquí; conviene revisar otros comentarios que atribuyan recuentos a `CountTasks`.
+- **C4 · `deployment` sin validación.** `gate record --evidence-kind deployment` acepta `--evidence` vacío (`internal/kickoff/args.go:562-590`), a diferencia de `attestation` (RF-ARC-19); ahora esa evidencia cierra tareas diferidas, así que un registro sin referencia del entorno las cierra sin rastro.
 
 ## Progreso
 
 - Exploración hecha; documento creado.
 - T1 (`9c9a2b09a`): RED observado (compilación en `multirole`/`sddstatus`; en `internal/cli` el mensaje decía «las saca de su plan» y la compuerta seguía cerrada con solo la diferida). GREEN: `go test ./internal/sddstatus ./internal/multirole ./internal/dashboard` ok; `./internal/kickoff -run "Gate|Role"` ok; `./internal/cli -run "TestRecordGate|TestRunSDDGateRecord|SDDStatus"` ok.
 - T2 (`e6b52644a`): RED observado (`GateState.EvidenceKind` inexistente; sin la proyección, la v2 no llevaba `evidenceKind`). GREEN: `go test ./internal/kickoff ./internal/sddstatus` ok; `./internal/cli -run "Gate|SDDStatus|Status"` ok.
-- T3: RED observado (`TestDeferredTaskDoctrine`: 19 textos ausentes en `sdd-tasks`, `sdd-apply`, `sdd-verify`, `report-format.md`, `sdd-archive` y `sdd-status-contract.md`). GREEN: `go test ./internal/assets` ok. Los envoltorios por agente (`claude|copilot|cursor|kiro/agents/sdd-*.md`) remiten al skill canónico y no cambian.
+- T3 (`3bef89270`): RED observado (`TestDeferredTaskDoctrine`: 19 textos ausentes en `sdd-tasks`, `sdd-apply`, `sdd-verify`, `report-format.md`, `sdd-archive` y `sdd-status-contract.md`). GREEN: `go test ./internal/assets` ok. Los envoltorios por agente (`claude|copilot|cursor|kiro/agents/sdd-*.md`) remiten al skill canónico y no cambian.
+- T4: `axiom archive integrate --odd tareas-diferidas` asigna RF-GAT-37 (sdd-block-review-gates) y RF-ARC-20 (sdd-archive-lifecycle); `--check` previo sin rechazos.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:GAT:1
+    definitive: RF-GAT-37
+    capability: sdd-block-review-gates
+    requirement: Una Tarea Diferida No Mantiene Cerrada `role-apply` y la Cierra `integration` con Evidencia `deployment` (RF-GAT-37)
+  - provisional: prov:ARC:1
+    definitive: RF-ARC-20
+    capability: sdd-archive-lifecycle
+    requirement: Status, Verify y el Informe de Archivo Listan las Tareas Diferidas (RF-ARC-20)
+```
