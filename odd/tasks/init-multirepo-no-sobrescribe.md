@@ -95,4 +95,5 @@ T1, T2 y T3 hechas. Siguiente: PR, checks obligatorios, merge y `done`.
 
 - `df40e2ded` T1: `inspectOwnMarkers` adopta `<specs-repo>/axiom.yaml` sin puntero (`specsConfig`), `layoutViolations` no lo rechaza, nota de adopción y sin la propuesta `--force --role`. Prueba `TestInitMultirepoAdoptsTheSpecsRepoConfigWithoutPointer` (RED observado).
 - `35f4a9b79` T2: guía de migración y manual de inicio.
-- (este commit) T3: integración de RF-HUB-14 en `openspec/specs/multi-project-hub/spec.md` y cierre.
+- `f97f620b2` T3: integración de RF-HUB-14 en `openspec/specs/multi-project-hub/spec.md` y cierre.
+- `4709001e4` T1b: las notas del `axiom.yaml` existente salen de `Initializer.Init` a `existingConfigNotes` (trinquete de tamaños); línea base bajada a 191.
