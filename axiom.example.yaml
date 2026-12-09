@@ -226,7 +226,8 @@ workspace:
 #     task_state_start: Active                # estado de la Task del rol al arrancar el rol
 #     task_state_apply_approved: Tech Review  # estado al aprobarse el apply del rol
 #     # task_state_close: Tech Review         # sin valor, el efectivo de task_state_apply_approved
-#     # work_item_state_archive: Closed       # sin valor, el work item no cambia de estado al archivar
+#     task_state_archive: Closed              # estado de las Tasks al cerrar el archivo (axiom integrations archive close, con aprobación previa)
+#     # work_item_state_archive: Resolved     # estado del work item al cerrar el archivo; sin valor, el work item no cambia
 #     req_tag_prefix: "req:"                  # 1 a 100 caracteres, sin ',' ni ';', sin empezar por axiom: ni axiom-task:
 #     req_tag_max: 50                         # etiquetas de requisito por work item, de 1 a 100
 #     workday_hours: 8                        # horas de una jornada, de 1 a 24
