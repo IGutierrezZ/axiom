@@ -287,8 +287,9 @@ func registersWorkspaceInstructions(agentIDs []model.AgentID) bool {
 }
 
 // workspaceInstructionsSettingsPaths devuelve los ficheros de configuración que
-// registerWorkspaceInstructions puede reescribir: son objetivo de copia de
-// seguridad aunque ningún componente seleccionado los toque.
+// registerWorkspaceInstructions puede reescribir, y el settings.local.json de Claude
+// Code donde claudeAdditionalDirsStep declara los directorios adicionales: son
+// objetivo de copia de seguridad aunque ningún componente seleccionado los toque.
 func workspaceInstructionsSettingsPaths(workspaceDir string, scope InstallScope, adapters []agents.Adapter) []string {
 	if scope != ScopeWorkspace {
 		return nil
@@ -297,6 +298,9 @@ func workspaceInstructionsSettingsPaths(workspaceDir string, scope InstallScope,
 	for _, adapter := range adapters {
 		if settingsPath := workspaceInstructionsSettingsFile(adapter, workspaceDir); settingsPath != "" {
 			paths = append(paths, settingsPath)
+		}
+		if adapter != nil && adapter.Agent() == model.AgentClaudeCode && strings.TrimSpace(workspaceDir) != "" {
+			paths = append(paths, filepath.Join(workspaceDir, claudeAdditionalDirsPath))
 		}
 	}
 	return paths

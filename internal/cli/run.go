@@ -824,6 +824,9 @@ func (r *installRuntime) stagePlan() pipeline.StagePlan {
 	if r.scope == ScopeWorkspace && registersWorkspaceInstructions(r.resolved.Agents) {
 		apply = append(apply, workspaceInstructionsStep{id: "workspace-instructions", workspaceDir: r.workspaceDir, agents: r.resolved.Agents})
 	}
+	for _, step := range claudeAdditionalDirsSteps("workspace-additional-dirs", r.homeDir, r.workspaceDir, r.scope, r.resolved.Agents, nil) {
+		apply = append(apply, step)
+	}
 
 	// La copia de skills de compatibilidad vive en ~/.agents/skills: con el ámbito
 	// workspace no se toca (los skills ya quedan en el proyecto).

@@ -642,6 +642,9 @@ func (r *syncRuntime) stagePlan() pipeline.StagePlan {
 	if r.scope == ScopeWorkspace && registersWorkspaceInstructions(r.agentIDs) {
 		apply = append(apply, workspaceInstructionsStep{id: "sync:workspace-instructions", workspaceDir: r.workspaceDir, agents: r.agentIDs, changedFiles: &r.changedFiles})
 	}
+	for _, step := range claudeAdditionalDirsSteps("sync:workspace-additional-dirs", r.homeDir, r.workspaceDir, r.scope, r.agentIDs, &r.changedFiles) {
+		apply = append(apply, step)
+	}
 
 	// Managed OpenCode-compatible plugins are versioned runtime artifacts tied
 	// to the installed binary (OpenCode receive them). When the
