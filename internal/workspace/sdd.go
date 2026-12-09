@@ -15,11 +15,16 @@ import (
 type SDDConfig struct {
 	ISO bool
 	// IDPattern es la plantilla de identificadores de requisito declarada en
-	// `sdd.id_pattern`, ya compilada; nil si no se declara (rige el defecto).
+	// `sdd.id_pattern`, ya compilada (compuesta si se declara una lista, con la primera
+	// como canónica); nil si no se declara (rige el defecto).
 	IDPattern *reqid.Pattern
 	// ExplainerHTML es lo declarado en `sdd.explainer_html`; vacío si la clave no
 	// está (rige ask).
 	ExplainerHTML ExplainerHTMLMode
+	// LegacySources son los documentos o carpetas de `sdd.legacy_sources` (relativos al
+	// workspaceRoot, tal cual) con requisitos del legado aún no adoptados, cuyos
+	// identificadores ocupan números al integrar; nil si no se declaran.
+	LegacySources []string
 }
 
 // ExplainerHTMLMode es `sdd.explainer_html`: si los cambios SDD del proyecto
@@ -33,7 +38,7 @@ const (
 )
 
 // sddKeys es la lista cerrada de claves del bloque `sdd:`.
-var sddKeys = []string{"iso", "id_pattern", "explainer_html"}
+var sddKeys = []string{"iso", "id_pattern", "explainer_html", "legacy_sources"}
 
 // idPatternExample es la plantilla de ejemplo que citan los mensajes de error de
 // `sdd.id_pattern`.
@@ -47,11 +52,12 @@ var ErrISOWorkflowContradiction = errors.New("sdd.iso: true es incompatible con 
 // decodeSDD decodifica y valida el bloque `sdd:`. Rechaza un nodo que no es un
 // mapeo (incluido el nulo), las claves fuera de sddKeys o repetidas, un `iso`
 // que no sea un escalar booleano (`true` o `false` sin comillas) y un `id_pattern`
-// que no sea un texto no vacío o no compile como plantilla (reqid.Parse).
+// que no sea un texto no vacío o una lista no vacía de ellos que compilen como plantillas
+// (reqid.Parse, reqid.ParseList).
 func decodeSDD(node *yaml.Node) (*SDDConfig, error) {
 	node = resolveAlias(node)
 	if node == nil || node.Kind != yaml.MappingNode {
-		return nil, errors.New("el bloque 'sdd' debe ser un mapeo con las claves opcionales 'iso' (true o false), 'id_pattern' (una plantilla de texto) y 'explainer_html' (ask, always o never); para no declararlo, elimina el bloque")
+		return nil, errors.New("el bloque 'sdd' debe ser un mapeo con las claves opcionales 'iso' (true o false), 'id_pattern' (una plantilla de texto o una lista de ellas), 'explainer_html' (ask, always o never) y 'legacy_sources' (una lista de rutas); para no declararlo, elimina el bloque")
 	}
 
 	errs := unknownKeys(node, "sdd", sddKeys)
@@ -88,6 +94,16 @@ func decodeSDD(node *yaml.Node) (*SDDConfig, error) {
 			continue
 		}
 
+		if key.Value == "legacy_sources" {
+			sources, err := sddLegacySources(key.Line, node.Content[i+1])
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			config.LegacySources = sources
+			continue
+		}
+
 		value, err := sddBool("sdd."+key.Value, node.Content[i+1])
 		if err != nil {
 			errs = append(errs, err)
@@ -102,18 +118,53 @@ func decodeSDD(node *yaml.Node) (*SDDConfig, error) {
 }
 
 // sddPattern lee `sdd.id_pattern`: un escalar de texto no vacío que compila con
-// reqid.Parse. El error de plantilla cita el valor, el motivo, un ejemplo válido y
-// cómo volver al patrón por defecto.
+// reqid.Parse, o una lista no vacía de ellos sin repetidos, que compila con
+// reqid.ParseList (la primera es la canónica). El error de plantilla cita la línea del
+// elemento, el valor, el motivo, un ejemplo válido y cómo volver al patrón por defecto.
 func sddPattern(line int, node *yaml.Node) (reqid.Pattern, error) {
 	node = resolveAlias(node)
-	if isNull(node) || node.Kind != yaml.ScalarNode || node.Tag != "!!str" || strings.TrimSpace(node.Value) == "" {
-		return reqid.Pattern{}, fmt.Errorf("sdd.id_pattern (línea %d) debe ser un texto no vacío con la plantilla del identificador, por ejemplo %q; para el patrón por defecto (%s) retira la clave", line, idPatternExample, reqid.Default().Template())
+	if node != nil && node.Kind == yaml.SequenceNode {
+		return sddPatternList(line, node)
 	}
-	pattern, err := reqid.Parse(node.Value)
+	template, err := sddTemplate(line, node)
 	if err != nil {
-		return reqid.Pattern{}, fmt.Errorf("sdd.id_pattern (línea %d): %w; un ejemplo válido es %q; para el patrón por defecto (%s) retira la clave", line, err, idPatternExample, reqid.Default().Template())
+		return reqid.Pattern{}, err
 	}
-	return pattern, nil
+	return reqid.Parse(template)
+}
+
+// sddPatternList lee la forma de lista de `sdd.id_pattern`.
+func sddPatternList(line int, node *yaml.Node) (reqid.Pattern, error) {
+	if len(node.Content) == 0 {
+		return reqid.Pattern{}, fmt.Errorf("sdd.id_pattern (línea %d) es una lista vacía: declara al menos una plantilla, por ejemplo %q, o retira la clave para el patrón por defecto (%s)", line, idPatternExample, reqid.Default().Template())
+	}
+	templates := make([]string, 0, len(node.Content))
+	seen := map[string]bool{}
+	for _, item := range node.Content {
+		template, err := sddTemplate(item.Line, item)
+		if err != nil {
+			return reqid.Pattern{}, err
+		}
+		if seen[template] {
+			return reqid.Pattern{}, fmt.Errorf("sdd.id_pattern (línea %d): la plantilla %q está repetida en la lista; deja una sola", item.Line, template)
+		}
+		seen[template] = true
+		templates = append(templates, template)
+	}
+	return reqid.ParseList(templates)
+}
+
+// sddTemplate valida una plantilla de `sdd.id_pattern` (el escalar o un elemento de la
+// lista) y la devuelve tal cual.
+func sddTemplate(line int, node *yaml.Node) (string, error) {
+	node = resolveAlias(node)
+	if isNull(node) || node.Kind != yaml.ScalarNode || node.Tag != "!!str" || strings.TrimSpace(node.Value) == "" {
+		return "", fmt.Errorf("sdd.id_pattern (línea %d) debe ser un texto no vacío con la plantilla del identificador, o una lista de ellas con la canónica primero, por ejemplo %q; para el patrón por defecto (%s) retira la clave", line, idPatternExample, reqid.Default().Template())
+	}
+	if _, err := reqid.Parse(node.Value); err != nil {
+		return "", fmt.Errorf("sdd.id_pattern (línea %d): %w; un ejemplo válido es %q; para el patrón por defecto (%s) retira la clave", line, err, idPatternExample, reqid.Default().Template())
+	}
+	return node.Value, nil
 }
 
 // ExplainerHTMLModes devuelve el vocabulario cerrado de `sdd.explainer_html`

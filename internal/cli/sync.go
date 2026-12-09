@@ -1898,7 +1898,7 @@ func RunSyncFrom(args []string, startDir string) (SyncResult, error) {
 		workspaceDir, rootNotice = resolveWorkspaceDirFrom(startDir, scope, homeDir)
 	}
 	noteWorkspaceRoot(rootNotice)
-	return runSyncResolved(flags, scope, homeDir, workspaceDir, nil)
+	return runProjectSync(flags, scope, homeDir, workspaceDir)
 }
 
 // runSyncResolved es el núcleo de RunSync: recibe el ámbito, el HOME y la raíz del
@@ -1947,7 +1947,7 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 	if err != nil {
 		return SyncResult{Agents: agentIDs, Selection: selection}, err
 	}
-	RestorePersistedSelection(&selection, persistedState, flags)
+	restoreProjectSelection(&selection, persistedState, flags, scope, workspaceDir)
 	restorePersistedCommunityTools(homeDir, &selection, persistedState)
 
 	// Load persisted model assignments from state when not provided via flags.

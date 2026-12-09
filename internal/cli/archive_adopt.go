@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
@@ -155,7 +156,9 @@ type adoptScanReport struct {
 
 // adoptDeclaredPattern compara el patrón declarado con la propuesta del escaneo.
 type adoptDeclaredPattern struct {
+	// Template es la plantilla canónica; Templates, todas las de la lista, la canónica primero.
 	Template        string   `json:"template"`
+	Templates       []string `json:"templates"`
 	MatchesProposal bool     `json:"matches_proposal"`
 	Uncovered       []string `json:"uncovered"`
 }
@@ -176,7 +179,8 @@ func declaredPatternReport(loc workspace.Location, inv adoption.Inventory) (*ado
 	}
 	declared := &adoptDeclaredPattern{
 		Template:        pattern.Template(),
-		MatchesProposal: inv.ProposedIDPattern != nil && inv.ProposedIDPattern.Template == pattern.Template(),
+		Templates:       pattern.Templates(),
+		MatchesProposal: inv.ProposedIDPattern != nil && slices.Contains(pattern.Templates(), inv.ProposedIDPattern.Template),
 		Uncovered:       []string{},
 	}
 	for _, src := range inv.Sources {
@@ -313,7 +317,7 @@ func adoptPatternBlock(b *strings.Builder, report adoptScanReport) {
 		case declared.MatchesProposal:
 			state = "coincide con la propuesta"
 		}
-		fmt.Fprintf(b, "Patrón declarado en axiom.yaml: %s (%s)\n", declared.Template, state)
+		fmt.Fprintf(b, "Patrón declarado en axiom.yaml: %s (%s)\n", strings.Join(declared.Templates, ", "), state)
 	}
 	if report.DeclaredIDPatternError != "" {
 		fmt.Fprintf(b, "Patrón declarado en axiom.yaml: no accesible (%s)\n", report.DeclaredIDPatternError)

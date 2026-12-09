@@ -480,7 +480,7 @@ func (s *Service) inspectIncrement(path, name, kind string) IncrementSummaryDTO 
 		for _, role := range assignedRoles {
 			rolePending := false
 			tFile, hasTFile := roleTaskFiles[role]
-			if !hasTFile && role == "fullstack" && fileExists(filepath.Join(path, "tasks.md")) {
+			if !hasTFile && multirole.UsesSharedTaskFiles(role) && fileExists(filepath.Join(path, "tasks.md")) {
 				tFile = filepath.Join(path, "tasks.md")
 				hasTFile = true
 			}
@@ -495,7 +495,7 @@ func (s *Service) inspectIncrement(path, name, kind string) IncrementSummaryDTO 
 			}
 
 			// Verificación de reporte por rol en entornos multi-rol
-			if len(assignedRoles) > 1 || (len(assignedRoles) == 1 && assignedRoles[0] != "fullstack") {
+			if len(assignedRoles) > 1 || (len(assignedRoles) == 1 && !multirole.UsesSharedTaskFiles(assignedRoles[0])) {
 				vFile := filepath.Join(path, fmt.Sprintf("verify-report.%s.md", role))
 				if !fileExists(vFile) {
 					rolePending = true

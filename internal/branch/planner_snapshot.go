@@ -1,6 +1,7 @@
 package branch
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
@@ -79,4 +80,21 @@ func snapshotPending(repo kickoff.GitSnapshotRepo, kind BranchKind, role string)
 		}
 	}
 	return kickoff.GitSnapshotPendingBranch{}, false
+}
+
+// snapshotOverrideWarning avisa cuando `--branch` sustituye en un repositorio a la rama del cambio
+// que fija la instantánea del kickoff (H-59): `--branch` gana en el plan de este checkout, pero la
+// instantánea no cambia, así que quien retome el cambio en otro checkout, sin este registro local,
+// calcularía la rama de la instantánea. Vacío sin `--branch`, sin instantánea o si coinciden.
+func snapshotOverrideWarning(in PlanInput, facts RepoFacts, repository string) string {
+	exception := in.Exceptions.Branch
+	if exception == "" {
+		return ""
+	}
+	sealed := SnapshotChangeBranch(in, facts)
+	if sealed == "" || sealed == exception {
+		return ""
+	}
+	return fmt.Sprintf("La rama %s (--branch) sustituye en el repositorio %s a %s, la rama que fija la instantánea del kickoff, solo en este checkout: la instantánea no cambia, y quien retome el cambio en otro checkout debe repetir `axiom branch ensure --change %s --branch %s`. Para que la instantánea la lleve, pasa --branch en el primer ensure, antes de sellar.",
+		exception, repository, sealed, in.Change, exception)
 }

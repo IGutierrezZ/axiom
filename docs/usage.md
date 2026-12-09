@@ -458,10 +458,10 @@ La pantalla **Ajustes** (`#/ajustes`, también desde el selector de proyecto) ed
 
 **Claves editables**
 
-- Siempre: `workspace.name`, `git.integration_branch`, `git.branch_prefix`, `git.main_branch`, `git.promotion`, `git.branch_template`, `workflow.lane`, `delivery.split_hint_lines`, `sdd.iso`, `sdd.id_pattern` y `sdd.explainer_html`.
+- Siempre: `workspace.name`, `git.integration_branch`, `git.branch_prefix`, `git.main_branch`, `git.promotion`, `git.branch_template`, `workflow.lane`, `delivery.split_hint_lines`, `sdd.iso`, `sdd.id_pattern`, `sdd.legacy_sources` y `sdd.explainer_html`.
 - Solo en `multirepo`: `repositories[<ruta>].integration_branch`, `.branch_prefix`, `.promotion` y `.branch_template`, `roles[<id>].branch_template`, `acceptance_tests.enabled`, `acceptance_tests.environments` y `roles[<id>].gate_policy` (`blocking`, `deferred` u `optional`).
 - Los vocabularios cerrados (`promotion`, `lane`, `explainer_html`, `gate_policy`) salen de las constantes del esquema: una opción nueva aparece sin tocar la pantalla. En un proyecto ISO (`sdd.iso: true`), `workflow.lane` no ofrece `odd`.
-- `sdd.iso` hace que todo el trabajo pase por SDD y que `verify` sea obligatorio antes de archivar. `sdd.id_pattern` solo lo usan los requisitos nuevos: los existentes no se renombran.
+- `sdd.iso` hace que todo el trabajo pase por SDD y que `verify` sea obligatorio antes de archivar. `sdd.id_pattern` se edita como lista, una plantilla por línea: se reconocen todas y la primera es la canónica, la que siguen los requisitos nuevos (los existentes no se renombran). Con una sola plantilla se guarda como texto.
 
 **Claves de solo lectura**, con el enlace «Abrir en el editor» (VS Code, en la línea de la clave si está declarada) y el botón «Copiar ruta»: `workspace.topology`, `workspace.specs_repository`, `workspace.root`, `workspace.skill_roots`, `axiom.min_version`, `engram.capture_prompts`, `technical_context` y las claves de `governance`. `artifact_store` y los controles de RDD no se ofrecen. El bloque `integrations` no aparece en esta pantalla: se edita en [Integraciones](#integraciones-desde-el-dashboard), donde las claves `integrations[<plugin>].<clave>` se derivan del manifiesto de cada plugin (los secretos nunca son claves editables).
 

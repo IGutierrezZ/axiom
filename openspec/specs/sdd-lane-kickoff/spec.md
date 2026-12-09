@@ -1231,3 +1231,15 @@ Un cambio ya sellado con plantilla pero sin esos campos (sin `template_values`) 
 - **CUANDO** lo lee un binario anterior a esta capacidad
 - **ENTONCES** carga el resto de la configuración sellada sin error
 
+### Requirement: Origen Legado de un Cambio Convertido (RF-KOF-27)
+
+`axiom sdd kickoff seal` DEBE admitir `--legacy-ref <ref>`, una referencia libre de una línea al incremento, bug o documento legado del que sale el cambio convertido al retomarlo (sin importador por lotes). El valor DEBE guardarse como `legacy_ref` en `kickoff.yaml`, en la misma escritura del sellado, también con `--infer`; un valor vacío o con saltos de línea DEBE rechazarse sin escribir. Al sellar con `legacy_ref`, la salida DEBE avisar de que el original se marque como migrado a `openspec/changes/<cambio>` para no mantener dos fuentes de estado. `axiom sdd kickoff show` y `axiom sdd status` DEBEN proyectar el valor como `legacyRef` (JSON) y la salida de texto de `kickoff show` lo DEBE nombrar. El campo es opcional y aditivo: un kickoff sin él no cambia y un binario anterior lo ignora.
+
+#### Scenario: Sellar un cambio convertido registra su origen y avisa
+
+- **DADO** un cambio sin sellar convertido desde el incremento legado `US-1234`
+- **CUANDO** se ejecuta `axiom sdd kickoff seal --change c --execution-style checkpointed --legacy-ref "legacy:US-1234"`
+- **ENTONCES** `kickoff.yaml` contiene `legacy_ref: legacy:US-1234`
+- **Y** la salida avisa de marcar `legacy:US-1234` como migrado a `openspec/changes/c`
+- **Y** `axiom sdd status c --json` proyecta `governance.kickoff.legacyRef`
+

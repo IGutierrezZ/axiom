@@ -3099,6 +3099,22 @@ En el carril SDD y fuera de la topología `multirepo`, `axiom branch done --chan
 - **CUANDO** se ejecuta `axiom branch done --change y-archive`
 - **ENTONCES** `done` procesa sus ramas como las de cualquier otro cambio
 
+### Requirement: Adopción de una Rama de Código Existente con `--branch` (RF-BRA-48)
+
+Una rama de código que ya existe (en local o como `origin/<rama>` traída) DEBE poder adoptarse como rama del cambio de su repositorio con `axiom branch ensure --change <c> --branch <rama>`, también junto a `--role <rol>`, cuando el repositorio tiene un único rol del cambio: la rama se reutiliza o se adopta desde el remoto (RF-BRA-27) sin moverla, sin sufijo de rol y sin aplicar `--base`. Cuando `--branch` sustituye en un repositorio a la rama del cambio que fija la instantánea del kickoff, `ensure` DEBE avisarlo (texto y `warnings` del JSON), nombrando ambas ramas y diciendo que la instantánea no cambia, de modo que quien retome el cambio en otro checkout debe repetir `--branch`; la ruta recomendada es pasar `--branch` en el primer `ensure`, antes de sellar, para que la instantánea la lleve.
+
+#### Scenario: Adoptar `fix/<n>` como rama del rol
+
+- **DADO** un cambio `multirepo` sellado con el rol único `backend` y `origin/fix/9` traída en su repositorio de código
+- **CUANDO** se ejecuta `axiom branch ensure --change c --role backend --branch fix/9`
+- **ENTONCES** la rama del repositorio de código es `fix/9`, adoptada desde `origin/fix/9`, sin sufijo `-backend`
+
+#### Scenario: `--branch` tras sellar avisa de la instantánea
+
+- **DADO** un cambio sellado cuya instantánea fija `feat/c` en un repositorio
+- **CUANDO** se ejecuta `axiom branch ensure --change c --branch fix/9`
+- **ENTONCES** el resultado incluye un aviso que nombra `fix/9` y `feat/c`
+
 ## Supuestos confirmados en la compuerta de spec (2026-10-15)
 
 Los supuestos son decisiones mínimas tomadas para que los requerimientos sean comprobables. El usuario los confirmó en la compuerta de spec del 2026-10-15; S-6 se corrigió según D3. Q1, Q2 y Q6 de la propuesta pertenecen a `sdd-design` y se citan como dependencias.

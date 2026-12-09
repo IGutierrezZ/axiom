@@ -3,6 +3,7 @@ package settings
 import (
 	"errors"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -54,7 +55,7 @@ func TestReadTypedValuesRevisionAndMetadata(t *testing.T) {
 	if got := mustEntry(t, snap, "sdd.iso").Value; got != true {
 		t.Errorf("iso = %#v", got)
 	}
-	if got := mustEntry(t, snap, "sdd.id_pattern").Value; got != "RF-<DOM>-<NN>" {
+	if got := mustEntry(t, snap, "sdd.id_pattern").Value; !reflect.DeepEqual(got, []string{"RF-<DOM>-<NN>"}) {
 		t.Errorf("id_pattern = %#v", got)
 	}
 	multi := readSnapshot(t, multiDoc+"acceptance_tests:\n  enabled: true\n  environments: [dev, pro]\n")

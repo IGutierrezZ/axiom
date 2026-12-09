@@ -167,6 +167,28 @@ func TestCheck_PatternUndeclared_PatronDeclaradoQueNoCubre(t *testing.T) {
 	requireFailure(t, f.check(t), RulePatternUndeclared, "HU-<NNN>", "declarado en axiom.yaml", `"RF-<NNN>"`)
 }
 
+// H-15: con un patrón declarado que no cubre el origen, la continuación propone añadir la
+// plantilla del origen a la lista, detrás de la canónica, en vez de sustituirla.
+func TestCheck_PatternUndeclared_ProponeAnadirLaPlantillaALaLista(t *testing.T) {
+	f := newCheckFixture(t)
+	withDeclaredPattern(t, f, "HU-<NNN>", "NFR-<NNN>")
+	requireFailure(t, f.check(t), RulePatternUndeclared, "`HU-<NNN>`, `NFR-<NNN>`", "añade",
+		`id_pattern: ["HU-<NNN>", "NFR-<NNN>", "RF-<NNN>"]`, "la primera sigue siendo la canónica")
+}
+
+// H-15: una lista declarada reconoce todas sus series al adoptar.
+func TestCheck_ListaDeclaradaReconoceTodasLasSeries(t *testing.T) {
+	f := newCheckFixture(t)
+	withDeclaredPattern(t, f, "HU-<NNN>", "RF-<NNN>")
+	report := f.check(t)
+	if got := failuresOf(report, RulePatternUndeclared); len(got) != 0 {
+		t.Fatalf("la segunda plantilla de la lista cubre los RF-NNN del origen: %+v", got)
+	}
+	if got := failuresOf(report, RuleFormat); len(got) != 0 {
+		t.Fatalf("los (RF-001) de la delta son válidos con la lista: %+v", got)
+	}
+}
+
 func TestCheck_PatternUndeclared_ConInventarioV1(t *testing.T) {
 	f := newCheckFixture(t)
 	withoutDeclaredPattern(f)
