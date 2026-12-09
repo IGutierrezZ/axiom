@@ -36,7 +36,7 @@ TDD: desactivado (sin configuración en `axiom.yaml`); se exige igualmente prueb
 
 - [x] **T1 · H-45 — reconocedor y recuento.** Ruta: inline. `multirole.DeferredReason`; `CountTasks` y `countTaskProgressText` cuentan `Deferred`; `TaskProgress.Deferred` y `Status.DeferredTasks` (fuera de `TaskProgress`, que se compara con `==`); proyección v2 dentro de `taskProgress` y texto; `role-apply` se abre con solo diferidas pendientes; motivo de cierre corregido. Comprobación: `go test ./internal/multirole ./internal/kickoff` y `./internal/sddstatus -run` y `./internal/cli -run Gate` focalizados.
 - [x] **T2 · H-42 — cierre con evidencia `deployment`.** Ruta: inline. `GateState.EvidenceKind`; `status` proyecta `closed` con `integration` aprobada con `deployment`, y la v2 lleva `evidenceKind` en la `integration` aprobada. Comprobación: `go test ./internal/kickoff ./internal/sddstatus -run` focalizado.
-- [ ] **T3 · Doctrina y documentación.** Ruta: inline. `sdd-tasks`, `sdd-apply`, `sdd-verify` (+ `report-format.md`), `sdd-archive`, `sdd-status-contract.md`, `docs/usage.md`. Comprobación: `go test ./internal/assets` focalizado.
+- [x] **T3 · Doctrina y documentación.** Ruta: inline. `sdd-tasks`, `sdd-apply`, `sdd-verify` (+ `report-format.md`), `sdd-archive`, `sdd-status-contract.md`, `docs/usage.md`. Comprobación: `go test ./internal/assets` focalizado.
 - [ ] **T4 · Cierre.** `axiom archive integrate --odd tareas-diferidas` con la spec viva.
 
 Previsión: unas 400 líneas de autor (sin `delivery.split_hint_lines` en `axiom.yaml`): una PR.
@@ -57,4 +57,5 @@ Previsión: unas 400 líneas de autor (sin `delivery.split_hint_lines` en `axiom
 
 - Exploración hecha; documento creado.
 - T1 (`9c9a2b09a`): RED observado (compilación en `multirole`/`sddstatus`; en `internal/cli` el mensaje decía «las saca de su plan» y la compuerta seguía cerrada con solo la diferida). GREEN: `go test ./internal/sddstatus ./internal/multirole ./internal/dashboard` ok; `./internal/kickoff -run "Gate|Role"` ok; `./internal/cli -run "TestRecordGate|TestRunSDDGateRecord|SDDStatus"` ok.
-- T2: RED observado (`GateState.EvidenceKind` inexistente; sin la proyección, la v2 no llevaba `evidenceKind`). GREEN: `go test ./internal/kickoff ./internal/sddstatus` ok; `./internal/cli -run "Gate|SDDStatus|Status"` ok.
+- T2 (`e6b52644a`): RED observado (`GateState.EvidenceKind` inexistente; sin la proyección, la v2 no llevaba `evidenceKind`). GREEN: `go test ./internal/kickoff ./internal/sddstatus` ok; `./internal/cli -run "Gate|SDDStatus|Status"` ok.
+- T3: RED observado (`TestDeferredTaskDoctrine`: 19 textos ausentes en `sdd-tasks`, `sdd-apply`, `sdd-verify`, `report-format.md`, `sdd-archive` y `sdd-status-contract.md`). GREEN: `go test ./internal/assets` ok. Los envoltorios por agente (`claude|copilot|cursor|kiro/agents/sdd-*.md`) remiten al skill canónico y no cambian.

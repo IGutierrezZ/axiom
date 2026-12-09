@@ -724,6 +724,16 @@ reporting unresolved findings without inventing PASS or completing checkboxes.
 Edit permissions, mechanical copy/move and collision checks, and native delta-spec
 composition still apply. Ordinary delivery policy remains.
 
+A task that needs a deployed environment (an E2E run against pre-production) is
+deferred, not removed: keep its checkbox unchecked and add `[diferida: <motivo>]`
+(or `[deferred: <motivo>]`) to the line. It stays in the plan's total but not in
+the pending count, so `role-apply`, verify and archive are not held back by it.
+`axiom sdd status` lists it in `taskProgress.deferredTasks` as `pending` until the
+`integration` gate is approved with `--evidence-kind deployment`, and as `closed`
+afterwards; verify and the archive report list it with its state. Removing the
+checkbox is never the way to defer a task: the line becomes loose text that no
+count, report or archive remembers.
+
 ```mermaid
 flowchart LR
   A[Implement with configured TDD] --> B{Tasks complete?}
