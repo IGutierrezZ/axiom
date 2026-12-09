@@ -59,7 +59,7 @@ TDD: activo por instrucción del coordinador (RED antes de corregir), ejecutor `
 
 - [x] **T1 · H-50** Aviso `assignment_skipped` sin identidad git nombra `git config user.name/user.email` y no `connect`; con otro actor nombra a ambos. Ruta: inline. Comprobación: `go test ./internal/integrations/azuredevops/`.
 - [x] **T2 · H-57a** `attestation` exige `--evidence`. Ruta: inline. Comprobación: `go test ./internal/kickoff/` y `go test ./internal/cli/ -run 'Gate'`.
-- [ ] **T3 · H-52** Ayuda de `secret status` con los códigos de salida; manual con códigos y autoría del PAT. Ruta: inline. Comprobación: `go test ./internal/cli/ -run 'Integrations'`.
+- [x] **T3 · H-52** Ayuda de `secret status` con los códigos de salida; manual con códigos y autoría del PAT. Ruta: inline. Comprobación: `go test ./internal/cli/ -run 'Integrations'`.
 - [ ] **T4 · H-06** `--dry-run` en `summary push`, `tasks create` y `time record`. Ruta: inline. Comprobación: `go test ./internal/integrations/... ` y `go test ./internal/cli/ -run 'Integrations'`.
 - [ ] **T5 · cierre** Spec viva e `axiom archive integrate --odd ado-mejoras`.
 
