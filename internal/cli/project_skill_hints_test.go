@@ -146,6 +146,35 @@ func TestSetupOffersSkillRootsPerCategory(t *testing.T) {
 	}
 }
 
+// El registro lee las carpetas de skills de la maestra a un solo nivel: la nota
+// propone sus categorías, pero no la carpeta, cuyas skills directas ya se indexan
+// (ni las que instala el propio setup en .claude/skills).
+func TestSetupOffersSkillRootsForMasterCategories(t *testing.T) {
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	_, workspace, _ := footprintEnv(t)
+	seedStackProject(t, workspace, "")
+	skill := []byte("---\nname: demo\n---\n")
+	mustWriteFile(t, filepath.Join(workspace, ".github", "skills", "back", "api", "SKILL.md"), skill)
+	mustWriteFile(t, filepath.Join(workspace, "skills", "dominio", "reglas", "SKILL.md"), skill)
+	mustWriteFile(t, filepath.Join(workspace, ".claude", "skills", "doc", "SKILL.md"), skill)
+
+	result, err := RunInstall([]string{"--scope", "workspace", "--agent", "claude-code"}, macOSDetectionResult())
+	if err != nil {
+		t.Fatalf("RunInstall() error = %v", err)
+	}
+	note := strings.Join(result.Execution.ManualActions, "\n")
+	for _, want := range []string{".github/skills/back", "skills/dominio"} {
+		if !strings.Contains(note, `"`+want+`"`) {
+			t.Fatalf("falta %s en la nota de skill_roots:\n%s", want, note)
+		}
+	}
+	for _, unwanted := range []string{`".github/skills"`, `"skills"`, `".claude/skills`} {
+		if strings.Contains(note, unwanted) {
+			t.Fatalf("la nota no debe proponer %s:\n%s", unwanted, note)
+		}
+	}
+}
+
 // Con la carpeta ya declarada en skill_roots no hay nota.
 func TestSetupDoesNotOfferDeclaredSkillRoots(t *testing.T) {
 	t.Setenv("AXIOM_STATE_DIR", t.TempDir())

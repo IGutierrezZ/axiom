@@ -110,7 +110,8 @@ func projectSkillRepos(cfg *workspace.WorkspaceConfig, workspaceDir string) []sk
 }
 
 // projectSkillRootsNotes propone declarar en workspace.skill_roots las carpetas de
-// skills de los repositorios del proyecto que el registro no indexa (H-09, RF-SKI-08).
+// skills de los repositorios del proyecto y las categorías de la maestra que el
+// registro no indexa (H-09, RF-SKI-08).
 // Solo informa: nunca escribe axiom.yaml.
 func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string) []string {
 	if cfg == nil {
@@ -120,30 +121,40 @@ func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string)
 	for _, root := range cfg.Workspace.ValidSkillRoots() {
 		declared[strings.ToLower(filepath.ToSlash(root))] = struct{}{}
 	}
-	found := map[string]struct{}{}
+	// direct indica si la base se propone por sus skills directas: no en las
+	// carpetas de skills de la maestra, que el registro ya lee a un nivel.
+	type skillBase struct {
+		rel    string
+		direct bool
+	}
+	var bases []skillBase
 	for _, repo := range projectSkillRepos(cfg, workspaceDir) {
-		bases := make([]string, 0, len(agentSkillDirs)+1)
 		if !repo.indexed {
-			bases = append(bases, filepath.Join(repo.rel, "skills"))
+			bases = append(bases, skillBase{rel: filepath.Join(repo.rel, "skills"), direct: true})
 		}
 		for _, agentDir := range agentSkillDirs {
-			bases = append(bases, filepath.Join(repo.rel, agentDir, "skills"))
+			bases = append(bases, skillBase{rel: filepath.Join(repo.rel, agentDir, "skills"), direct: true})
 		}
-		for _, base := range bases {
-			// El registro lee un solo nivel: la base se propone por sus skills
-			// directas, y cada categoría (<base>/<categoría>/<skill>/SKILL.md) aparte.
-			candidates := []string{}
-			if holdsSkills(filepath.Join(workspaceDir, base)) {
-				candidates = append(candidates, base)
-			}
-			for _, category := range skillCategories(filepath.Join(workspaceDir, base)) {
-				candidates = append(candidates, filepath.Join(base, category))
-			}
-			for _, candidate := range candidates {
-				rel := filepath.ToSlash(candidate)
-				if _, done := declared[strings.ToLower(rel)]; !done {
-					found[rel] = struct{}{}
-				}
+	}
+	bases = append(bases, skillBase{rel: "skills"})
+	for _, agentDir := range agentSkillDirs {
+		bases = append(bases, skillBase{rel: filepath.Join(agentDir, "skills")})
+	}
+	found := map[string]struct{}{}
+	for _, base := range bases {
+		// El registro lee un solo nivel: la base se propone por sus skills
+		// directas, y cada categoría (<base>/<categoría>/<skill>/SKILL.md) aparte.
+		var candidates []string
+		if base.direct && holdsSkills(filepath.Join(workspaceDir, base.rel)) {
+			candidates = append(candidates, base.rel)
+		}
+		for _, category := range skillCategories(filepath.Join(workspaceDir, base.rel)) {
+			candidates = append(candidates, filepath.Join(base.rel, category))
+		}
+		for _, candidate := range candidates {
+			rel := filepath.ToSlash(candidate)
+			if _, done := declared[strings.ToLower(rel)]; !done {
+				found[rel] = struct{}{}
 			}
 		}
 	}
