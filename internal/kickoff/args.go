@@ -135,7 +135,10 @@ type SealArgs struct {
 	DocsPublication DocsPublication
 	// ExplainerHTML es el valor de --explainer-html: yes o no; nunca con --infer.
 	ExplainerHTML ExplainerHTML
-	JSON          bool
+	// LegacyRef es el valor de --legacy-ref: el origen legado de un cambio convertido; también
+	// con --infer, porque es un dato y no una decisión.
+	LegacyRef string
+	JSON      bool
 }
 
 // ParseSealArgs parses and validates `axiom sdd kickoff seal` arguments
@@ -249,6 +252,16 @@ func ParseSealArgs(args []string) (SealArgs, error) {
 				return SealArgs{}, fmt.Errorf("--explainer-html desconocido %q; opciones: yes, no", value)
 			}
 			parsed.ExplainerHTML = explainer
+			i = next
+		case "--legacy-ref":
+			value, next, err := requireFlagValue(args, i, "--legacy-ref")
+			if err != nil {
+				return SealArgs{}, err
+			}
+			if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
+				return SealArgs{}, fmt.Errorf("--legacy-ref %q no es válido: indica una referencia de una sola línea al original legado, por ejemplo `--legacy-ref legacy:US-1234`", value)
+			}
+			parsed.LegacyRef = strings.TrimSpace(value)
 			i = next
 		case "--deployment-target":
 			value, next, err := requireFlagValue(args, i, "--deployment-target")
@@ -404,6 +417,7 @@ func (a SealArgs) ToKickoff(change string) Kickoff {
 			ExplainerHTML:        a.ExplainerHTML,
 		},
 		Lifecycle: Lifecycle{DeploymentTarget: a.DeploymentTarget, PostArchivePolicy: "bug_only"},
+		LegacyRef: a.LegacyRef,
 	}
 }
 

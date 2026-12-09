@@ -153,6 +153,8 @@ type kickoffV2 struct {
 	// ExplainerHTML es la decision sellada del HTML explicativo (yes o no); ausente cuando el kickoff
 	// no la lleva, que equivale a no.
 	ExplainerHTML string `json:"explainerHtml,omitempty"`
+	// LegacyRef es el origen legado sellado de un cambio convertido (H-05, H-23); ausente si no lo lleva.
+	LegacyRef string `json:"legacyRef,omitempty"`
 }
 
 type gateV2 struct {
@@ -215,6 +217,7 @@ func projectGovernanceV2(governance *Governance) *governanceV2 {
 			HandoffPolicy:   string(governance.Kickoff.Config.HandoffPolicy),
 			DocsPublication: string(governance.Kickoff.Config.DocsPublication),
 			ExplainerHTML:   string(governance.Kickoff.Config.ExplainerHTML),
+			LegacyRef:       governance.Kickoff.LegacyRef,
 			SealedAt:        sealedAt,
 			SealedBy:        governance.Kickoff.SealedBy,
 		},

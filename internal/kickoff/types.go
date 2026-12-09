@@ -206,6 +206,9 @@ type Kickoff struct {
 	SealedBy  string     `yaml:"sealed_by"`
 	Config    FlowConfig `yaml:"kickoff"`
 	Lifecycle Lifecycle  `yaml:"lifecycle"`
+	// LegacyRef es la referencia libre, de una línea, al incremento, bug o documento legado del
+	// que sale un cambio convertido al retomarlo (H-05, H-23); vacía en un cambio nuevo.
+	LegacyRef string `yaml:"legacy_ref,omitempty"`
 	// Git es la instantánea de política git que escribe `seal` (RF-KOF-06); nil en un kickoff
 	// preexistente o retro-sellado (gitsnapshot.go).
 	Git *GitSnapshot `yaml:"git,omitempty"`
