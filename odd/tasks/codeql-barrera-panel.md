@@ -40,16 +40,18 @@ Inactivo: `axiom.yaml` no lo configura y no se pidió. Comprobaciones funcionale
 - [x] T3 — Manejadores de nombres con `panelName`: verificación y migración de incrementos, handoff (GET), skills (aprobar y descartar, movidos a `server_skills.go` por el trinquete de tamaños) y dominio de archivo; `pathsafe.Name` en servicio para la parada de compuerta y las integraciones del cambio, que responden con rechazos tipados. Ruta: inline.
 - [x] T4 — Cuerpos JSON con cambio: marcas, registro y publicación de compuertas, worktree obsoleto, alta y descarte desde work item (`validWorkItemChange` devuelve el nombre) y handoff (POST). Ruta: inline.
 - [x] T5 — Carpetas que elige la persona: `pathsafe.LocalPath` (con prueba y en el modelo) y `panelDir` en el cambio de proyecto, el alta, el init, el explorador y el selector nativo. `ensureHubManager` sustituye el arranque del hub duplicado en `GetProjects` y `AddProject`. Ruta: inline.
-- [ ] T6 — Nota en `AGENTS.md`, PR verde, fusión, `done` y recuento en el análisis de `main`.
+- [x] T6 — Nota en `AGENTS.md`, PR verde (#464), fusión (66437bdcf), `done` y recuento en el análisis completo de `main`: resultados Go 153 → 35, `go/path-injection` unos 154 → 30; alertas 199 y 201 cerradas como corregidas, la 200 (`internal/hub/init_repositories.go`) sigue abierta.
+- [x] T7 — Residuo trivial que dejó T3: `handleRoles` recoge el cambio con `panelName` y el explicador con `pathsafe.Name` (antes `Component(...) != nil`, guarda que CodeQL no reconoce). Prueba `TestPanelRoutesRejectUnsafeNames`. Ruta: inline.
 
 ## Fuera de alcance (residuo previsto)
 
-Entradas que siguen sin barrera y pueden mantener alguna alerta: `SpecsRepository`, las rutas de `Roles` y `WorktreeRoot` del alta y del init (relativas a la carpeta maestra o vacías por defecto; las valida `hub.ValidateWorktreePrefs` y la validación del plan de `hub.Init`), y los campos de `ResolveStaleWorktree` distintos del cambio.
+Entradas que siguen sin barrera y pueden mantener alguna alerta (unos 20 resultados esperados en `main` tras T7, uno de ellos en el cambio de proyecto): `SpecsRepository`, las rutas de `Roles` y `WorktreeRoot` del alta y del init (relativas a la carpeta maestra o vacías por defecto; las valida `hub.ValidateWorktreePrefs` y la validación del plan de `hub.Init`), y los campos de `ResolveStaleWorktree` distintos del cambio.
 
 ## Progreso
 
 - 2026-12-09: documento creado.
 - 2026-12-09: T1–T5 hechos. Pruebas focalizadas de `internal/pathsafe` e `internal/dashboard` en verde; trinquete de tamaños: `server.go` 1292 → 1246 y `service.go` 1742 → 1736.
+- 2026-12-09: T6 cerrado con la medición en `main`. T7 abierto y hecho en una PR de seguimiento (los 10 resultados de `handleRoles` y del explicador).
 
 ## Commits
 
@@ -59,3 +61,5 @@ Entradas que siguen sin barrera y pueden mantener alguna alerta: `SpecsRepositor
 | T3 | 5c3c0d7f2 |
 | T4 | 5094fdc55, 28557536d |
 | T5 | 9b9ab56de |
+| T6 | 21b946431 |
+| T7 | 57784fdaf |
