@@ -148,6 +148,9 @@ workspace:
 # juntar dos marcadores. Ejemplos: RF-<DOM>-<NN> (RF-USU-01), RF-<m> (RF-121),
 # HU-<NNN> (HU-007). Una plantilla inválida es un error de 'axiom workspace
 # validate' y los comandos que la necesitan se niegan con ese motivo.
+# Con varias series vivas, 'id_pattern' es una lista de plantillas: se reconocen
+# todas y los identificadores nuevos siguen la primera, la canónica:
+#   id_pattern: ["RF-<DOM>-<NNN>", "RF-<n>-<NN>", "NFR-<NNN>"]
 #
 # El HTML explicativo (un resumen con diagramas de la spec y del diseño para
 # lectores no técnicos, 'resumen-spec.html' y 'resumen-design.html', que se ve en

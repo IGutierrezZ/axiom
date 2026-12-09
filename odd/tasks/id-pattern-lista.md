@@ -48,10 +48,113 @@ Que un proyecto con varias series de identificadores vivas (por ejemplo `RF-<DOM
   - `Valid`, `Series` y `Number` usan la primera plantilla que encaja; `InTitle` toma el último `(ID)` válido de cualquiera; `Scan` reúne los candidatos de todas (en una posición gana el válido, y un candidato dentro de otro no cuenta); `TrailingCandidate` prueba cada una; `Format` usa el relleno de la primera plantilla cuyo identificador pertenece a la serie.
   **RED:** `go test ./internal/reqid -run TestParseList` no compilaba (`undefined: reqid.ParseList`, `p.Templates undefined`).
   **GREEN:** `go test ./internal/reqid` → `ok` (incluidas las pruebas de arquitectura del paquete).
-- [ ] T2 · H-15: `sdd.id_pattern` acepta una lista de plantillas (decodificador, errores por elemento y repetidas, mensajes que citan todas), documentación y spec viva (RF-RID-01). Ruta: inline.
+- [x] T2 · H-15: `sdd.id_pattern` acepta una lista de plantillas (decodificador, errores por elemento y repetidas, mensajes que citan todas), documentación y spec viva (RF-RID-01). Ruta: inline.
+  - `internal/workspace/sdd.go`: `sddPattern` acepta el escalar o una lista (`sddPatternList`, `sddTemplate`); lista vacía, elemento que no es texto, plantilla inválida (con la línea del elemento) y repetida son errores.
+  - `adopt check` (`check_ids.go`, `failPatternUndeclared`): cita todas las plantillas y, con un patrón ya declarado, propone añadir la del origen a la lista detrás de la canónica en vez de sustituirla. `adopt scan`: `declared_id_pattern.templates` y «coincide con la propuesta» si alguna plantilla de la lista lo es.
+  - Documentación: `docs/manual-de-inicio.md` (lista, canónica, errores; corrige de paso que `adopt check` ya mide con el patrón declarado) y `axiom.example.yaml`. Spec viva: MODIFIED RF-RID-01.
+  **RED:** `go test ./internal/workspace -run 'TestDecodeSDDIDPattern|TestDeclarationsIDPattern'` falló en `lista_de_una`, `lista_de_varias`, `lista_vacía`, `lista_con_un_mapa`, `lista_con_una_inválida` y `lista_con_una_repetida`; `go test ./internal/adoption/adoptcheck -run TestCheck_PatternUndeclared_ProponeAnadirLaPlantillaALaLista` falló (proponía copiar `id_pattern: "RF-<NNN>"` en lugar de añadirla); `go test ./internal/cli -run TestArchiveAdoptScanShowsTheDeclaredPattern/lista` falló (mostraba solo la canónica).
+  **GREEN:** `go test ./internal/workspace ./internal/adoption/...` → `ok`; `go test ./internal/cli -run 'TestArchiveAdopt|IDPattern|TestSddKickoff'` → `ok`; `axiom archive integrate --odd id-pattern-lista --check` compone `requirement-identifiers`.
 - [ ] T3 · H-15: Ajustes edita `sdd.id_pattern` como lista (una plantilla por línea) y conserva el escalar con una sola. Ruta: inline.
 - [ ] T4 · H-24: `sdd.legacy_sources`; sus IDs ocupan números al integrar (ODD y SDD). Documentación y spec viva. Ruta: inline.
 - [ ] T5 · Cierre: `axiom archive integrate --odd id-pattern-lista`, PR, CI, merge y `done`.
+
+## Spec viva
+
+### Capacidad: requirement-identifiers
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Declaración del Patrón de Identificador en el Bloque `sdd:` con Decodificador Estricto y Lectura en Vivo (RF-RID-01)
+
+`axiom.yaml` PUEDE declarar el patrón de los identificadores de requisito del proyecto en el bloque de primer nivel `sdd:`, con la clave `id_pattern` (`sdd.id_pattern`), junto a `iso` y sin alterarla. Su valor es una plantilla de texto o una lista no vacía de plantillas de texto; en la lista, la primera es la **canónica**. La declaración es válida en toda topología y no depende de `sdd.iso`: un proyecto que no declara ISO también puede declararla. El bloque `sdd:` sigue decodificándose de forma estricta por lista cerrada de claves (RF-ISO-01 de `sdd-iso-evidence`): una clave desconocida, un valor de `id_pattern` que no sea un escalar de texto ni una lista no vacía de escalares de texto (mapa, nulo, cadena vacía, lista vacía o lista con un elemento que no es un texto no vacío), una plantilla repetida en la lista y un patrón que no cumpla la gramática de RF-RID-03 DEBEN reportarse como error accionable, tanto al cargar la configuración como en `axiom workspace validate`, con código de salida `1`. El mensaje, en español, DEBE nombrar la clave y la línea (la del elemento, en una lista), el valor recibido, el motivo de la regla incumplida, un ejemplo de patrón válido y la salida para volver al patrón por defecto (retirar la clave), con la forma `sdd.id_pattern (línea N): la plantilla "<valor>" no es válida: <motivo>; un ejemplo válido es "RF-<DOM>-<NN>"; para el patrón por defecto (REQ-<n>.<m>) retira la clave`. Un patrón inválido NUNCA DEBE degradarse en silencio al valor por defecto ni ignorarse: la declaración inválida falla cerrada, también al sellar (`axiom sdd kickoff seal`) y en `axiom sdd status`.
+
+Con una lista, un identificador DEBE ser válido si encaja con alguna de sus plantillas, y la primera con la que encaja DEBE fijar su serie, su número y el relleno de su siguiente número libre (`RF-5008-01` con `RF-<n>-<NN>` da `RF-5008-02`), de modo que la adopción, la integración, la búsqueda de repetidos y la trazabilidad reconocen todas las series. Los identificadores nuevos (los provisionales que numera la integración y las series que abre) DEBEN seguir la canónica, y la canónica es la plantilla que citan los mensajes y la que guarda la traza de archivado. Una lista de una sola plantilla DEBE equivaler a declararla como texto.
+
+El patrón se lee **en vivo** de `axiom.yaml` en cada uso y NUNCA de `kickoff.yaml`: el esquema de `kickoff.yaml` no cambia y el sellado no copia el patrón. `sdd.iso` sigue congelándose en la instantánea del cambio (RF-KOF-12 de `sdd-lane-kickoff`) porque decide el proceso del cambio; el patrón define el vocabulario de la spec viva compartida y debe coincidir con el de la canónica contra la que se archiva. Un cambio en curso cuyo proyecto cambia de patrón se revalida contra el patrón vigente. Un `axiom.yaml` sin la clave se valida exactamente como antes de este cambio. El patrón se toma del `axiom.yaml` del workspace del comando.
+
+#### Scenario: Un patrón válido se acepta
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: "RF-<DOM>-<NN>"}`
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** no se reporta ningún error por el bloque `sdd:`
+- **Y** el patrón efectivo del proyecto es `RF-<DOM>-<NN>`
+
+#### Scenario: El patrón es independiente de la declaración ISO
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: "RF-<DOM>-<NN>"}` y sin `iso`, y otro con `sdd: {iso: true, id_pattern: "RF-<DOM>-<NN>"}`
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** ninguno de los dos reporta error por la combinación de claves
+
+#### Scenario: Una lista declara varias series con la primera como canónica
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: ["RF-<DOM>-<NNN>", "RF-<n>-<NN>", "NFR-<NNN>"]}`
+- **CUANDO** se ejecuta `axiom workspace validate` y se integra una delta con `RF-IDT-001`, `RF-5008-01`, `NFR-002` y el provisional `prov:TIM:1`
+- **ENTONCES** no se reporta ningún error y los tres identificadores son válidos
+- **Y** el provisional se numera con la canónica (`RF-TIM-001`)
+
+#### Scenario: Una lista con una plantilla repetida se rechaza
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: [RF-<m>, HU-<m>, RF-<m>]}`
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta `sdd.id_pattern` con la línea y la plantilla repetida
+- **Y** el código de salida es `1`
+
+#### Scenario: Un patrón inválido es un error accionable y no se ignora
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: "RF-<DOM>-"}` (sin número)
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta en español la clave `sdd.id_pattern` con su línea, el valor recibido y el motivo de la regla incumplida
+- **Y** el mensaje incluye un ejemplo de patrón válido y la indicación de retirar la clave para usar el patrón por defecto
+- **Y** el código de salida es `1`
+
+#### Scenario: El patrón inválido se reporta también al cargar la configuración
+
+- **DADO** el mismo `axiom.yaml` con el patrón inválido
+- **CUANDO** se carga la configuración (por ejemplo, con `axiom sdd status`)
+- **ENTONCES** la carga reporta el mismo error accionable
+- **Y** no se asume el patrón por defecto
+
+#### Scenario: Un patrón inválido falla cerrado al sellar
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: "<m><m>"}`
+- **CUANDO** se ejecuta `axiom sdd kickoff seal` sobre un cambio de ese proyecto
+- **ENTONCES** el sellado se rechaza con el error del patrón
+- **Y** NO se escribe `kickoff.yaml`
+
+#### Scenario: Un valor que no es texto ni lista de textos se rechaza
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: {a: b}}`, con `sdd: {id_pattern: }` (nulo), con `sdd: {id_pattern: ""}`, con `sdd: {id_pattern: []}` o con una lista que contiene un mapa
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta que `sdd.id_pattern` debe ser un texto no vacío o una lista no vacía de ellos
+- **Y** el código de salida es `1`
+
+#### Scenario: Una clave desconocida sigue rechazándose
+
+- **DADO** un `axiom.yaml` con `sdd: {id_patern: "RF-<DOM>-<NN>"}` (clave mal escrita)
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta en español la clave desconocida y las admitidas, entre las que figura `id_pattern`
+- **Y** el código de salida es `1`
+
+#### Scenario: Sin declaración la validación no cambia
+
+- **DADO** un `axiom.yaml` sin la clave del patrón
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** el resultado es idéntico al anterior a este cambio
+
+#### Scenario: El patrón se lee en vivo y el sellado no lo copia
+
+- **DADO** un proyecto con `sdd: {id_pattern: "RF-<DOM>-<NN>"}`
+- **CUANDO** se sella un cambio con `axiom sdd kickoff seal`
+- **ENTONCES** el `kickoff.yaml` resultante no contiene el patrón ni ningún campo nuevo respecto de antes de este cambio
+
+#### Scenario: Un cambio en curso se revalida contra el patrón vigente
+
+- **DADO** un cambio ISO ya sellado cuya delta nombra `Alta de usuario (RF-USU-01)` con el patrón `RF-<DOM>-<NN>`
+- **CUANDO** el proyecto cambia `axiom.yaml` a `sdd: {iso: true, id_pattern: "HU-<NNN>"}` y se ejecuta `axiom sdd status <cambio> --json`
+- **ENTONCES** el nombre se evalúa con el patrón `HU-<NNN>`, no con el vigente al sellar
+- **Y** se proyecta el motivo tipado de identificador nombrando el patrón `HU-<NNN>`
+```
 
 ## Candidatos a hallazgo
 
