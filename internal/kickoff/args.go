@@ -601,6 +601,10 @@ func ValidateGateRecordArgs(parsed GateRecordArgs) error {
 	if parsed.Decision == DecisionRejected && strings.TrimSpace(parsed.Reason) == "" {
 		return fmt.Errorf("gate record --decision rejected requiere --reason (RF-GAT-06 exige registrar el motivo)")
 	}
+	if parsed.EvidenceKind == EvidenceAttestation && strings.TrimSpace(parsed.Evidence) == "" {
+		// Axiom no comprueba una atestación (VerifyIntegrationEvidence): sin texto no queda evidencia (H-57).
+		return fmt.Errorf("gate record --evidence-kind attestation requiere --evidence \"<texto>\" con lo que se comprobó: Axiom no puede verificar una atestación y el texto es la única evidencia que queda registrada")
+	}
 	if parsed.EvidenceKind == EvidencePRMerged {
 		if strings.TrimSpace(parsed.Commit) == "" {
 			return fmt.Errorf("gate record --evidence-kind pr_merged requiere --commit")

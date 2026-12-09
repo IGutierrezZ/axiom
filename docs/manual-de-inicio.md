@@ -196,7 +196,7 @@ La autoridad de edición de un cambio parte del repositorio de especificaciones:
 
 Las rutas con espacios (`Repos EMT/api/x.go`) cuentan como destinos de edición en `tasks.md` solo si van ancladas: absolutas, con `./`, `../` o `~/`, con el primer segmento existente bajo la raíz del workspace, o bajo una declaración `Files:`/`Edit:`/`Touch:`. Un texto con espacios que lleva una opción (`--update`), un operador de shell (`&&`, `||`, `;`, `|`, `>`, `<`, `$(`) o una URL se sigue leyendo como comando. Las continuaciones que imprime Axiom entrecomillan esas rutas (`--cwd "C:\Repos EMT\maestra"`); el patrón `--cwd \S+` del schema publicado `contracts/sdd-integration/v1/schemas/consent.schema.json` no cubre una ruta entrecomillada con espacios, así que un validador estricto de ese schema la rechazaría (el schema está fijado por digest y no cambia).
 
-**Evidencia `pr_merged`.** `axiom sdd gate record --evidence-kind pr_merged` se verifica contra el grafo git del repositorio de especificaciones (`workspaceRoot`), no contra el de un repositorio de código. La integración de un repositorio de código se acredita con las evidencias `deployment` o `attestation`.
+**Evidencia `pr_merged`.** `axiom sdd gate record --evidence-kind pr_merged` se verifica contra el grafo git del repositorio de especificaciones (`workspaceRoot`), no contra el de un repositorio de código. La integración de un repositorio de código se acredita con las evidencias `deployment` o `attestation`. Axiom no puede comprobar una atestación, así que `--evidence-kind attestation` exige `--evidence "<texto>"` con lo que se comprobó; sin texto, `gate record` (y el panel) rechaza la aprobación sin escribir `gates.yaml`.
 
 **Cambio de resolución respecto a versiones anteriores.** Antes, los verbos SDD lanzados desde un subdirectorio sin marcadores propios resolvían `<subdirectorio>/openspec`. Ahora resuelven el planning home del marcador más cercano. Lo mismo ocurre con un `axiom.yaml` directo de `multirepo` cuyo `specs_repository` no termina en `openspec`: el planning home pasa a ser `<repositorio de especificaciones>/openspec` y, si `<maestra>/openspec` existe y es otro directorio, `axiom sdd status` lo avisa en `notes`. Un binario anterior ignora el puntero en los verbos SDD, así que todo el equipo debe usar el binario nuevo.
 
@@ -821,8 +821,9 @@ Para cambios estructurales profundos, refactorizaciones de arquitectura o requer
   1. `verify` valida el código mediante tests automatizados y genera `verify-report.md`. En un cambio ISO es obligatorio: escribe la `## Matriz de verificación` y el archivado se bloquea hasta que sea válida y con éxito (véase «Modo ISO y Perfil de Bug»).
   2. **`archive` no procede inmediatamente tras verificar:** exige registrar previamente evidencia formal de integración o despliegue en la compuerta de integración:
      ```bash
-     axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged|deployment|attestation [--commit <sha>]
+     axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged|deployment|attestation [--commit <sha>] [--evidence "<texto>"]
      ```
+     `pr_merged` lleva `--commit`; `attestation` lleva `--evidence` con lo que se comprobó.
   3. Cumplida la compuerta, `axiom sdd archive-integrate` asigna los números de los provisionales y consolida las especificaciones en `openspec/specs/` y el cambio se congela en `openspec/changes/archive/`.
 * **Filtro Dinámico de Roles en Web UI:** En `axiom ui` (pestaña Tareas / SDD), un selector dinámico permite filtrar las tareas activas según el rol asignado (`core`, `frontend`, `qa`, `fullstack`).
 
