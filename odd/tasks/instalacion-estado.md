@@ -28,6 +28,35 @@ Que `setup` deje en el estado del proyecto la versión del binario que lo ejecut
 - H-10: `persistInstallState` sella la versión del estado nuevo tras la fusión, igual que el digest. Sin cambio en `MergeAgents`.
 - H-43: `--change <c>` y `--change=<c>` equivalen al posicional; los dos a la vez con valores distintos es un error. El JSON v2 de `select-change` añade `candidateChanges` con los nombres; los motivos no cambian.
 
+## Spec viva
+
+### Capacidad: axiom-sdd-cli-integration
+
+```openspec
+## ADDED Requirements
+
+### Requirement: `sdd status` y `sdd continue` Aceptan `--change` y Proyectan los Candidatos (prov:CLI:1)
+
+`axiom sdd status` y `axiom sdd continue` DEBEN aceptar el cambio como argumento posicional, como `--change <cambio>` o como `--change=<cambio>`, con el mismo efecto, igual que `gate record`, `publish`, `kickoff seal` y `branch ensure`. `--change` sin valor, con un valor vacío o seguido de otra opción DEBE rechazarse con un error que lo diga. Dos selectores con valores distintos DEBEN rechazarse sin resolver nada. Cuando no se indica cambio y hay varios candidatos, `status` NO DEBE elegir ninguno: además de los motivos de `select-change`, con un comando por candidato, el JSON v2 DEBE proyectar el campo aditivo `candidateChanges` con sus nombres. El campo NO DEBE aparecer cuando hay un cambio seleccionado.
+
+#### Scenario: `--change` equivale al posicional
+
+- **DADO** un workspace con el cambio `mi-cambio` activo
+- **CUANDO** se ejecuta `axiom sdd status --change mi-cambio --json`
+- **ENTONCES** la salida es la misma que con `axiom sdd status mi-cambio --json`
+
+#### Scenario: Dos cambios activos se listan sin elegir
+
+- **DADO** un workspace con los cambios activos `first` y `second`
+- **CUANDO** se ejecuta `axiom sdd status --json` sin cambio
+- **ENTONCES** `nextRecommended` es `select-change` y `candidateChanges` es `["first", "second"]`
+
+#### Scenario: Selectores contradictorios
+
+- **CUANDO** se ejecuta `axiom sdd status uno --change otro`
+- **ENTONCES** el comando falla nombrando los dos selectores y no resuelve el estado
+```
+
 ## Modo TDD
 
 `openspec/config.yaml` declara `strict_tdd: false`, sin configuración de sesión: comprobaciones funcionales, con cada prueba nueva vista en rojo antes del arreglo (requisito del plan coordinado). Ejecutor: `go test` de los paquetes tocados y, en `internal/cli`, `-run` con las pruebas afectadas; `scripts/pre-pr-check.sh` antes de la PR. La suite completa la pasa la CI. No se compilan binarios (Cortex).
@@ -37,7 +66,7 @@ Que `setup` deje en el estado del proyecto la versión del binario que lo ejecut
 Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de producción, sin disparadores de escritura delegada). La exploración de H-09 se delegó a un explorador de solo lectura (disparador de mapeo: el camino de selección de skills supera el presupuesto en línea).
 
 - [x] **T1 (H-10).** `persistInstallState` (movida a `internal/cli/install_state_persist.go` para no crecer `run.go`, que baja de 3016 a 2994 líneas en `.size-baseline.txt`) sella `InstalledBinaryVersion` del estado nuevo tras la fusión, igual que el digest. Prueba nueva: `TestPersistInstallStateStampsTheInstallingBinaryVersion` (`internal/cli/install_state_version_test.go`), con estado global v3.9.0 como semilla de un proyecto nuevo, en instalación completa y con `--agent`.
-- [ ] **T2 (H-43).** `sdd status` y `sdd continue` aceptan `--change`; `select-change` proyecta `candidateChanges`.
+- [x] **T2 (H-43).** `ParseCommandArgs` (movido con `CommandArgs` y `validateStatusContract` a `internal/sddstatus/command_args.go`; `status.go` baja en `.size-baseline.txt`) acepta `--change <c>` y `--change=<c>`, rechaza `--change` sin valor y dos selectores distintos (`conflicting change selectors`). `select-change` (OpenSpec y Engram) proyecta `candidateChanges` vía `withCandidateChanges`, en `Status` y en el JSON v2. Ayuda de `sdd-status` y `sdd-continue` actualizada (`internal/app/help.go`). Pruebas nuevas: `TestParseCommandArgsAcceptsTheChangeFlag`, `TestParseCommandArgsRejectsAmbiguousChangeSelectors` y `TestAmbiguousSelectionProjectsTheCandidateChanges` (`internal/sddstatus/change_flag_test.go`). Commit de T1: `f3b4d98d8`.
 - [ ] **T3 (H-09).** Skills de stack filtradas por `roles.*.tech` y aviso de `skill_roots`.
 - [ ] **T4.** Cierre: spec viva integrada con `axiom archive integrate --odd instalacion-estado`.
 
@@ -60,3 +89,4 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 
 - 2026-12-09: worktree creado sobre `origin/main` `881ed7e2e`; exploración de H-10 y H-43 hecha; documento creado.
 - 2026-12-09: T1. RED: los dos subcasos fallaban con `installed_binary_version = "v3.9.0"`. GREEN tras el arreglo. `go test ./internal/cli -run 'TestPersistInstallState|InstallState|Background.*State'` → `ok`; `go test ./internal/state ./internal/sizeratchet` → `ok`; `go vet ./internal/cli` limpio.
+- 2026-12-09: T2. RED: `--change` y `--change=` fallaban con `unknown sdd-status argument`, y `candidateChanges` salía vacío con dos cambios activos. GREEN tras el arreglo. `go test ./internal/sddstatus ./internal/app ./internal/sizeratchet` → `ok`; `go test ./internal/cli -run 'SDDStatus|SDDContinue|Help'` → `ok`. Los textos de los assets (`axiom sdd status [change] --cwd ...`) siguen siendo válidos: el posicional no cambia.

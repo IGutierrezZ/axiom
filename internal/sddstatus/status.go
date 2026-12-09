@@ -233,7 +233,9 @@ type Status struct {
 	AcceptanceTests   *AcceptanceTestsProjection `json:"acceptanceTests,omitempty"`
 	PhaseInstructions *PhaseInstructions         `json:"phaseInstructions,omitempty"`
 	NextRecommended   string                     `json:"nextRecommended"`
-	BlockedReasons    []string                   `json:"blockedReasons"`
+	// CandidateChanges lista los cambios entre los que elegir cuando NextRecommended es select-change (H-43).
+	CandidateChanges []string `json:"candidateChanges,omitempty"`
+	BlockedReasons   []string `json:"blockedReasons"`
 	// Notes carries non-blocking diagnostics for a consumer to report, never to
 	// gate on: a non-empty Notes never withholds apply, sync, archive, or a
 	// terminal route. Always serialized as an array — `[]` when there is nothing
@@ -312,14 +314,6 @@ func resolvedMaster(options ResolveOptions, workspaceRoot string) string {
 	return workspaceRoot
 }
 
-type CommandArgs struct {
-	ChangeName          string
-	CWD                 string
-	JSON                bool
-	IncludeInstructions bool
-	Contract            string
-}
-
 type engramObservation struct {
 	Title   string `json:"title"`
 	Content string `json:"content"`
@@ -328,58 +322,6 @@ type engramObservation struct {
 }
 
 var engramExport = exportEngramObservations
-
-func ParseCommandArgs(args []string) (CommandArgs, error) {
-	parsed := CommandArgs{Contract: StatusContractV2}
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		switch arg {
-		case "--json":
-			parsed.JSON = true
-		case "--instructions":
-			parsed.IncludeInstructions = true
-		case "--cwd":
-			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				return CommandArgs{}, fmt.Errorf("--cwd requires a value")
-			}
-			parsed.CWD = args[i+1]
-			i++
-		case "--contract":
-			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				return CommandArgs{}, fmt.Errorf("--contract requires a value")
-			}
-			parsed.Contract = args[i+1]
-			i++
-			if err := validateStatusContract(parsed.Contract); err != nil {
-				return CommandArgs{}, err
-			}
-		default:
-			if strings.HasPrefix(arg, "--contract=") {
-				parsed.Contract = strings.TrimPrefix(arg, "--contract=")
-				if err := validateStatusContract(parsed.Contract); err != nil {
-					return CommandArgs{}, err
-				}
-				continue
-			}
-			if strings.HasPrefix(arg, "-") {
-				return CommandArgs{}, fmt.Errorf("unknown sdd-status argument %q", arg)
-			}
-			if parsed.ChangeName == "" {
-				parsed.ChangeName = arg
-			} else {
-				return CommandArgs{}, fmt.Errorf("unexpected sdd-status argument %q", arg)
-			}
-		}
-	}
-	return parsed, nil
-}
-
-func validateStatusContract(contract string) error {
-	if contract == StatusContractV2 || contract == AxiomStatusContractV2 || contract == AxiomStatusContractV1 {
-		return nil
-	}
-	return fmt.Errorf("unsupported sdd-status contract %q. Start a fresh implementation state and rerun `axiom sdd status --contract axiom.sdd-status/v2`.", contract)
-}
 
 func listActiveOpenSpecChanges(workspaceRoot string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(workspaceRoot, "openspec", "changes"))
@@ -653,7 +595,7 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 		case 1:
 			changeName = candidates[0]
 		default:
-			return blockedStatus(ArtifactStoreOpenSpec, workspaceRoot, nil, nil, "select-change", ambiguousChangeSelectionReasons("Change", workspaceRoot, candidates), options.IncludeInstructions), nil
+			return withCandidateChanges(blockedStatus(ArtifactStoreOpenSpec, workspaceRoot, nil, nil, "select-change", ambiguousChangeSelectionReasons("Change", workspaceRoot, candidates), options.IncludeInstructions), candidates), nil
 		}
 	}
 
@@ -912,7 +854,7 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 		case 1:
 			changeName = changes[0]
 		default:
-			return blockedEngramStatus(workspaceRoot, nil, "select-change", ambiguousChangeSelectionReasons("Engram change", workspaceRoot, changes), includeInstructions), true, nil
+			return withCandidateChanges(blockedEngramStatus(workspaceRoot, nil, "select-change", ambiguousChangeSelectionReasons("Engram change", workspaceRoot, changes), includeInstructions), changes), true, nil
 		}
 	}
 

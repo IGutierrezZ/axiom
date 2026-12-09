@@ -21,9 +21,9 @@ COMMANDS
   sdd          Spec-Driven Development orchestration (kickoff, gate, status, continue, archive-compose)
   skill-registry refresh
                Refresh .atl/skill-registry.md with cache-hit fast path
-  sdd-status [change]
+  sdd-status [<change> | --change <change>]
                Print native SDD phase status for orchestrators
-  sdd-continue [change]
+  sdd-continue [<change> | --change <change>]
                Print native SDD dispatcher routing output
   sdd-attempt grant --cwd <repo> --change <change>
                Record explicitly authorized edit roots for one change instance
