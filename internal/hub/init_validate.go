@@ -169,7 +169,7 @@ func willWriteConfig(markers ownMarkers, opts InitOptions) bool {
 }
 
 // adoptsSpecsConfig dice si el alta conserva el axiom.yaml del repositorio de specs que encontró
-// sin puntero. Sobre él no se propone repetir el alta con --force: perdería sus roles.
+// sin puntero.
 func (m ownMarkers) adoptsSpecsConfig(opts InitOptions) bool {
 	return m.specsConfig && !willWriteConfig(m, opts)
 }

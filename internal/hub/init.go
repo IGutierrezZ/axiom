@@ -286,7 +286,7 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	}
 
 	// Un alta multirepo que deja la spec fuera de git o sin roles declarados lo avisa (H-02).
-	notes = append(notes, multirepoVersioningNotes(opts, absPath, home, !markers.adoptsSpecsConfig(opts))...)
+	notes = append(notes, multirepoVersioningNotes(opts, absPath, home, keptConfigPath(writeConfig, configPath))...)
 
 	// El alta multirepo se comprueba con el mismo localizador que usan los demás
 	// verbos: un fallo aquí es un defecto del alta y se informa, no se ignora.

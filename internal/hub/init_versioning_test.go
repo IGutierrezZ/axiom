@@ -143,3 +143,49 @@ func TestInitMultirepoSuggestedCommandDeclaresTheRoles(t *testing.T) {
 		t.Errorf("el axiom.yaml regenerado no declara los roles:\n%s", data)
 	}
 }
+
+// La re-alta sin roles sobre una maestra con puntero conserva el axiom.yaml: la nota no propone
+// repetirla con --force (regeneraría el fichero y perdería sus roles). Si el fichero no declara roles
+// de código, pide editar su bloque roles:; si ya los declara, no hay nota de repositorios.
+func TestInitMultirepoReRunKeepingTheConfigDoesNotProposeForce(t *testing.T) {
+	newMaster := func(t *testing.T) string {
+		master := filepath.Join(t.TempDir(), "maestra")
+		for _, dir := range []string{"repo-backend/.git", "repo-frontend/.git", "repo-specs/.git"} {
+			if err := os.MkdirAll(filepath.Join(master, filepath.FromSlash(dir)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return master
+	}
+	t.Run("sin roles de código", func(t *testing.T) {
+		master := newMaster(t)
+		ini := NewInitializer(nil, nil)
+		if _, err := ini.Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs"}); err != nil {
+			t.Fatalf("primer alta: %v", err)
+		}
+		again, err := ini.Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs"})
+		if err != nil {
+			t.Fatalf("re-alta: %v", err)
+		}
+		if notesContain(again.Notes, "--force --role") {
+			t.Errorf("la re-alta que conserva el axiom.yaml no debía proponer --force: %q", again.Notes)
+		}
+		if !notesContain(again.Notes, "repositorios git encontrados") || !notesContain(again.Notes, "roles:") {
+			t.Errorf("la nota debía listar los repositorios y pedir editar roles: %q", again.Notes)
+		}
+	})
+	t.Run("con roles de código", func(t *testing.T) {
+		master := newMaster(t)
+		ini := NewInitializer(nil, nil)
+		if _, err := ini.Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs", Roles: multirepoRoles()}); err != nil {
+			t.Fatalf("primer alta: %v", err)
+		}
+		again, err := ini.Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs"})
+		if err != nil {
+			t.Fatalf("re-alta: %v", err)
+		}
+		if notesContain(again.Notes, "repositorios git encontrados") {
+			t.Errorf("con roles ya declarados no debía haber nota de repositorios: %q", again.Notes)
+		}
+	})
+}
