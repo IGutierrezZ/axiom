@@ -122,7 +122,7 @@ Tres detalles que evitan sorpresas:
 
 - **Un solo nivel.** El registro lee `<raíz>/<skill>/SKILL.md`. Si las skills están agrupadas por categorías (`skills/back/<skill>/`), declara cada categoría, no la carpeta `skills/`.
 - **Sin duplicados.** Si el SDD previo repite las mismas skills en `.github/skills` y en `.agents/skills`, declara solo una de las dos: con ambas, cada skill se indexa dos veces.
-- **La sugerencia automática no llega al SDD previo.** `setup` y `sync` proponen `skill_roots` para las carpetas de skills de los repositorios de specs y de rol que no estén declaradas, pero el repositorio del SDD previo no es de rol: decláralo a mano.
+- **La propuesta automática incluye el SDD previo.** `setup` y `sync` proponen las rutas sin declarar de todos los repositorios del proyecto, también de los repositorios git de la carpeta maestra que no son de rol, como `repo-sdd-previo/`, y lo hacen categoría a categoría. Es solo una nota: revisa la lista, quita las carpetas de proceso y los duplicados, y copia el resto a `axiom.yaml`.
 
 `setup` y `sync` filtran además las skills genéricas por `roles.*.tech`: `go-testing` solo se instala si algún rol declara `go`. Detalle en [El Archivo de Configuración Maestro](manual-de-inicio.md#6-el-archivo-de-configuración-maestro-axiomyaml).
 

@@ -75,6 +75,77 @@ func TestSetupSkipsStackSkillsAndOffersSkillRoots(t *testing.T) {
 	}
 }
 
+// C3: la nota también mira las entradas de repositories: y, en multirepo, los
+// repositorios git de la maestra que no se declaran (el SDD previo de una
+// migración). En esos repositorios skills/ no la indexa el registro.
+func TestSetupOffersSkillRootsFromEveryProjectRepository(t *testing.T) {
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	_, workspace, _ := footprintEnv(t)
+	seedStackProject(t, workspace, "")
+	config, err := os.ReadFile(filepath.Join(workspace, "axiom.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustWriteFile(t, filepath.Join(workspace, "axiom.yaml"), append(config, []byte("repositories:\n  - path: \"Tools\"\n")...))
+	skill := []byte("---\nname: demo\n---\n")
+	mustWriteFile(t, filepath.Join(workspace, "Tools", "skills", "lint", "SKILL.md"), skill)
+	mustWriteFile(t, filepath.Join(workspace, "Legacy", ".agents", "skills", "dominio", "SKILL.md"), skill)
+	if err := os.MkdirAll(filepath.Join(workspace, "Legacy", ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Una carpeta sin .git no es un repositorio: no se propone.
+	mustWriteFile(t, filepath.Join(workspace, "Notas", ".agents", "skills", "borrador", "SKILL.md"), skill)
+	// skills/ de un repositorio de rol ya lo indexa el registro: no se propone.
+	mustWriteFile(t, filepath.Join(workspace, "Back", "skills", "api", "SKILL.md"), skill)
+
+	result, err := RunInstall([]string{"--scope", "workspace", "--agent", "claude-code"}, macOSDetectionResult())
+	if err != nil {
+		t.Fatalf("RunInstall() error = %v", err)
+	}
+	note := strings.Join(result.Execution.ManualActions, "\n")
+	for _, want := range []string{"Front/.github/skills", "Tools/skills", "Legacy/.agents/skills"} {
+		if !strings.Contains(note, `"`+want+`"`) {
+			t.Fatalf("falta %s en la nota de skill_roots:\n%s", want, note)
+		}
+	}
+	for _, unwanted := range []string{"Notas/", "Back/skills"} {
+		if strings.Contains(note, unwanted) {
+			t.Fatalf("la nota no debe proponer %s:\n%s", unwanted, note)
+		}
+	}
+}
+
+// C3: el registro lee un solo nivel, así que las skills agrupadas por categorías
+// se proponen categoría a categoría, y no la carpeta que las agrupa.
+func TestSetupOffersSkillRootsPerCategory(t *testing.T) {
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	_, workspace, _ := footprintEnv(t)
+	seedStackProject(t, workspace, "  skill_roots: [\"Back/.github/skills/front\"]\n")
+	skill := []byte("---\nname: demo\n---\n")
+	mustWriteFile(t, filepath.Join(workspace, "Back", ".github", "skills", "back", "api", "SKILL.md"), skill)
+	mustWriteFile(t, filepath.Join(workspace, "Back", ".github", "skills", "shared", "estilo", "SKILL.md"), skill)
+	mustWriteFile(t, filepath.Join(workspace, "Back", ".github", "skills", "front", "ui", "SKILL.md"), skill)
+	// Una skill directa con ejemplos anidados no es una categoría.
+	mustWriteFile(t, filepath.Join(workspace, "Back", ".claude", "skills", "doc", "SKILL.md"), skill)
+	mustWriteFile(t, filepath.Join(workspace, "Back", ".claude", "skills", "doc", "ejemplo", "SKILL.md"), skill)
+
+	result, err := RunInstall([]string{"--scope", "workspace", "--agent", "claude-code"}, macOSDetectionResult())
+	if err != nil {
+		t.Fatalf("RunInstall() error = %v", err)
+	}
+	note := strings.Join(result.Execution.ManualActions, "\n")
+	for _, want := range []string{"Back/.github/skills/back", "Back/.github/skills/shared", "Back/.claude/skills"} {
+		if !strings.Contains(note, `"`+want+`"`) {
+			t.Fatalf("falta %s en la nota de skill_roots:\n%s", want, note)
+		}
+	}
+	for _, unwanted := range []string{`"Back/.github/skills"`, "Back/.github/skills/front", "Back/.claude/skills/doc"} {
+		if strings.Contains(note, unwanted) {
+			t.Fatalf("la nota no debe proponer %s:\n%s", unwanted, note)
+		}
+	}
+}
+
 // Con la carpeta ya declarada en skill_roots no hay nota.
 func TestSetupDoesNotOfferDeclaredSkillRoots(t *testing.T) {
 	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
