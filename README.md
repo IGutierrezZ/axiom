@@ -168,6 +168,7 @@ Después, usa el agente con normalidad. Axiom crea respaldos antes de modificar 
 | **[Intended Usage](docs/intended-usage.md)** | The mental model. If you read one page, read this one. |
 | **[Inicio rápido](docs/quickstart.md)** | Instalación desde el repositorio, configuración inicial, sincronización y diagnóstico. |
 | **[Uso y comandos](docs/usage.md)** | Guía de comandos y flujos operativos del CLI de Axiom; las opciones heredadas se identifican como tales. |
+| **[Migrar desde un SDD propio](docs/migracion-sdd-propio.md)** | Cómo pasar a Axiom un proyecto con su propio SDD: alta multirepo, qué se versiona, adopción de la spec por áreas y conversión del trabajo en vuelo al retomarlo. |
 | **[Agents](docs/agents.md)** | Feature matrix and per-agent notes for all 11 |
 | **[Routing](docs/trigger-rules.md)** | How the agent picks direct, delegated or SDD |
 | **[Versionado](docs/versionado.md)** | Qué rompe una versión mayor, cómo se agrupan las notas de cada release, cómo se retira algo y qué versiones reciben correcciones. |
