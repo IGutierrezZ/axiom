@@ -42,6 +42,9 @@ type compiled struct {
 	candidate     *regexp.Regexp
 	trailing      *regexp.Regexp
 	groupOf       map[int]int // índice de segmento -> índice de grupo de captura
+	// alts son las plantillas de un patrón compuesto (ParseList), la canónica primero; nil
+	// en una plantilla sola. Los demás campos son los de la canónica.
+	alts []*compiled
 }
 
 var (
