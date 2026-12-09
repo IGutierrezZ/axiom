@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
@@ -106,25 +105,6 @@ type TaskProgress struct {
 	Pending     int  `json:"pending"`
 	Deferred    int  `json:"deferred,omitempty"`
 	AllComplete bool `json:"allComplete"`
-}
-
-// DeferredState is the state of a deferred task: pending until the integration gate is approved
-// with deployment evidence, closed afterwards.
-type DeferredState string
-
-const (
-	DeferredPending DeferredState = "pending"
-	DeferredClosed  DeferredState = "closed"
-)
-
-// DeferredTask is one deferred task of the plan: its tasks file, its 1-based line, the text after
-// the checkbox, the reason of its marker and its state.
-type DeferredTask struct {
-	File   string        `json:"file"`
-	Line   int           `json:"line"`
-	Text   string        `json:"text"`
-	Reason string        `json:"reason"`
-	State  DeferredState `json:"state"`
 }
 
 type blockerReasons struct {
@@ -533,6 +513,7 @@ func Resolve(options ResolveOptions) (Status, error) {
 	decoratePublication(&status, location)
 	decorateExplainer(&status, location)
 	decorateAcceptanceTests(&status, location)
+	decorateDeferredTasks(&status)
 	return status, nil
 }
 
@@ -831,7 +812,6 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
-	status.DeferredTasks = deferredTasksOf(editPlans, governance)
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	status.consentPreparationRoots = append([]string{}, unauthorizedRoots...)
@@ -930,7 +910,6 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
-	status.DeferredTasks = deferredTasksOf([]planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}}, nil)
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	if _, archived := artifactsByType["archive-report"]; archived {
@@ -1622,52 +1601,6 @@ func countTaskProgress(tasksPath string) (TaskProgress, error) {
 		return TaskProgress{}, err
 	}
 	return countTaskProgressText(string(content)), nil
-}
-
-func countTaskProgressText(content string) TaskProgress {
-	progress, _ := scanTaskPlan(content)
-	return progress
-}
-
-// scanTaskPlan counts the checkboxes of one task plan and returns its deferred tasks (H-42/H-45),
-// in file order, with their line, text and reason; File is left to the caller.
-func scanTaskPlan(content string) (TaskProgress, []DeferredTask) {
-	var progress TaskProgress
-	var deferred []DeferredTask
-	fence := ""
-	for index, line := range strings.Split(content, "\n") {
-		// #2480: a checkbox row inside a ``` or ~~~ fence is an example. A fence
-		// closes on a same-character run at least as long as the opener, alone.
-		if run := fencedCodeRun(line); run != "" {
-			switch {
-			case fence == "":
-				fence = run
-			case run[0] == fence[0] && len(run) >= len(fence) && strings.TrimSpace(line) == run:
-				fence = ""
-			}
-			continue
-		}
-		if fence != "" {
-			continue
-		}
-		matches := taskCheckbox.FindStringSubmatch(line)
-		if len(matches) == 0 {
-			continue
-		}
-		progress.Total++
-		if matches[1] == "x" || matches[1] == "X" {
-			progress.Completed++
-		} else if reason, ok := multirole.DeferredReason(line); ok {
-			progress.Deferred++
-			deferred = append(deferred, DeferredTask{
-				Line: index + 1, Text: strings.TrimSpace(line[len(matches[0]):]), Reason: reason, State: DeferredPending,
-			})
-		} else {
-			progress.Pending++
-		}
-	}
-	progress.AllComplete = progress.Total > 0 && progress.Pending == 0
-	return progress, deferred
 }
 
 // fencedCodeRun returns the leading run of three or more backticks or tildes
