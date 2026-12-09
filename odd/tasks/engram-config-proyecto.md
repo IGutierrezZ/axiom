@@ -85,6 +85,8 @@ T1 hecha; T2 en el commit de cierre. Siguiente: PR, CI y merge.
 ## Commits
 
 - `fd4de5b45` T1: `workspace.LocateEngramProjectConfig` y `EngramProjectName`; `inferEngramProject`, `resolveEngramProject` y `ensureEngramWorkspaceProject` leen por él. Pruebas: `TestInferEngramProjectMultirepoReadsTheMasterConfig` (specs y worktree de rol, RED observado), `TestInferEngramProjectMultirepoWithoutUsableConfigKeepsTheRemote`, `TestResolveEngramProjectMultirepoReadsTheMasterConfig` (RED observado), `TestResolveEngramProjectWithoutMasterConfigKeepsTheFolderName`; siguen verdes `TestInferEngramProject*` y `TestInstallInWorkspaceFixesTheEngramProjectInMultirepo`.
+- `63f7a2f77` T2: cierre e integración de RF-ENG-09.
+- (este commit) T1b: la inferencia del proyecto de Engram pasa de `internal/sddstatus/status.go` a `engram_project.go` para no hacer crecer el fichero (trinquete de tamaños); línea base bajada a 1996.
 
 ## Identificadores asignados
 
