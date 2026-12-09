@@ -35,7 +35,7 @@ Activo (RED observado antes del arreglo). Runner: `go test ./internal/hub -run <
 ## Tareas
 
 - [x] **T1 · Prueba RED y arreglo** (ruta: inline; unidad < 100 líneas). RED: re-alta multirepo con `--role` e `--integration-branch` sobre un `axiom.yaml` conservado; el fichero no cambia y una nota nombra las dos opciones y los bloques a editar. GREEN: `existingConfigNotes` añade la nota de `ignoredConfigOptionsNote`; el manual de inicio lo menciona junto al alta de la segunda persona. Evidencia: `TestInitKeepingTheConfigWarnsAboutRolesItDoesNotApply` en RED y en GREEN; `go vet ./internal/hub` limpio; `go test ./internal/hub -run TestInit`, `go test ./internal/dashboard -run Init`, `go test ./internal/workspace -run Doc` y `go test ./internal/sizeratchet` correctos.
-- [ ] **T2 · Cierre**: `axiom archive integrate --odd init-roles-ignorados` y progreso.
+- [x] **T2 · Cierre**: `axiom archive integrate --odd init-roles-ignorados` y progreso.
 
 ## Spec viva
 
@@ -92,8 +92,9 @@ Cuando el alta conserva un `axiom.yaml` existente (no lo escribe), `axiom init` 
 
 ## Progreso
 
-T1 hecha. Siguiente: T2 (cierre).
+T1 y T2 hechas. Siguiente: PR, CI, merge y `done`.
 
 ## Commits
 
-(ninguno todavía)
+- `f4c560a96` T1: nota de opciones no aplicadas al conservar el `axiom.yaml` y manual de inicio; prueba `TestInitKeepingTheConfigWarnsAboutRolesItDoesNotApply` (RED observado).
+- (este commit) T2: integración de RF-HUB-14 y cierre.

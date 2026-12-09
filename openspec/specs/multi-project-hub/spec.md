@@ -480,7 +480,9 @@ Encender el interruptor MUST ser la autorización explícita y persistente del `
 
 Cuando la carpeta maestra no tiene puntero `.axiom-workspace` propio ni `axiom.yaml` y el repositorio indicado con `--specs-repo` ya contiene un `axiom.yaml` (por ejemplo, porque una segunda persona clonó el repositorio de specs del equipo), `axiom init` DEBE tratarlo como el `axiom.yaml` existente del alta (RF-HUB-04, punto 4): sin `--force` NO DEBE sobrescribirlo ni confirmar nada en git, DEBE escribir solo el puntero `config: <specs-repo>/axiom.yaml` en la maestra e informar en el resultado que el `axiom.yaml` ya existía. Con `--force` DEBE seguir las mismas reglas que un `axiom.yaml` existente en la maestra, incluida la conservación de un fichero que declara bloques que la regeneración perdería.
 
-(Previously: sin el puntero, el alta no veía el `axiom.yaml` del repositorio de specs y lo sobrescribía con uno generado.)
+Cuando el alta conserva un `axiom.yaml` existente (no lo escribe), `axiom init` NO DEBE descartar en silencio las opciones que solo viajan en el fichero generado: DEBE terminar como hasta ahora y añadir una nota que nombre las no aplicadas (`--role` en `multirepo`, `--integration-branch` en cualquier topología) y proponga declararlas editando los bloques `roles:` y `git:` de ese fichero, sin proponer `--force`.
+
+(Previously: sin el puntero, el alta no veía el `axiom.yaml` del repositorio de specs y lo sobrescribía con uno generado; y con un `axiom.yaml` conservado descartaba `--role` e `--integration-branch` sin avisar.)
 
 #### Scenario: Alta multirepo completa por opciones
 - **DADO** una carpeta maestra vacía
@@ -506,6 +508,12 @@ Cuando la carpeta maestra no tiene puntero `.axiom-workspace` propio ni `axiom.y
 - **ENTONCES** `repo-specs/axiom.yaml` no cambia y el resultado informa que ya existía
 - **Y** la maestra contiene el puntero `.axiom-workspace` con `config: repo-specs/axiom.yaml`
 - **Y** no se crea ningún commit en el repositorio de specs
+
+#### Scenario: La re-alta que conserva el `axiom.yaml` avisa de los roles que no aplica
+- **DADO** una carpeta maestra multirepo con puntero y un `repo-specs/axiom.yaml` existente
+- **CUANDO** se ejecuta `axiom init --topology multirepo --specs-repo repo-specs --role backend=repo-api --integration-branch develop` sin `--force`
+- **ENTONCES** el alta termina con éxito y `repo-specs/axiom.yaml` no cambia
+- **Y** una nota dice que no se aplican `--role` ni `--integration-branch` y propone editar los bloques `roles:` y `git:` de ese fichero
 
 ### Requirement: El Alta Multirepo Avisa de la Spec sin Versionar y Lista los Repositorios Git (RF-HUB-15)
 
