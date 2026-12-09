@@ -1,0 +1,10 @@
+# barrierModel(package, type, subtypes, name, signature, ext, output, kind, provenance)
+# - Name: nombre validado como un único componente de ruta (pathsafe.Component).
+# - Join: ruta unida que queda dentro de su base (pathsafe.Within).
+extensions:
+  - addsTo:
+      pack: codeql/go-all
+      extensible: barrierModel
+    data:
+      - ["github.com/IGutierrezZ/axiom/v4/internal/pathsafe", "", false, "Name", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      - ["github.com/IGutierrezZ/axiom/v4/internal/pathsafe", "", false, "Join", "", "", "ReturnValue[0]", "path-injection", "manual"]

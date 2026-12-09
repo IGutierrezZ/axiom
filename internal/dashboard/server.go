@@ -718,10 +718,8 @@ func (s *Server) handleIncrementDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	name := strings.TrimPrefix(r.URL.Path, "/api/increments/")
-	name = strings.TrimSpace(name)
-	if name == "" {
-		http.Error(w, "Nombre de incremento requerido", http.StatusBadRequest)
+	name, ok := s.panelName(w, strings.TrimPrefix(r.URL.Path, "/api/increments/"), "Nombre de incremento requerido")
+	if !ok {
 		return
 	}
 

@@ -43,6 +43,18 @@ func TestJoin(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got, err := Name("inc-01"); err != nil || got != "inc-01" {
+		t.Fatalf("Name válido = %q, %v", got, err)
+	}
+	for _, name := range []string{"", "..", "a/b", `a\b`, "con"} {
+		got, err := Name(name)
+		if err == nil || got != "" || !errors.Is(err, ErrInvalidComponent) {
+			t.Errorf("Name(%q) = %q, %v; quería rechazo con ErrInvalidComponent", name, got, err)
+		}
+	}
+}
+
 func TestWithin(t *testing.T) {
 	base := filepath.Join(t.TempDir(), "specs")
 	cases := []struct {

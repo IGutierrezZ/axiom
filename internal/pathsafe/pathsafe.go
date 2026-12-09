@@ -70,6 +70,18 @@ func componentProblem(name string) string {
 	return ""
 }
 
+// Name valida name con Component y lo devuelve. Es la forma de recoger un nombre
+// que llega de fuera (una petición del panel) cuando después se usa para formar
+// una ruta: el análisis de CodeQL trata su resultado como saneado
+// (.github/codeql/extensions/axiom-pathsafe), cosa que no puede hacer con la
+// guarda `Component(name) != nil`. Usa siempre el valor devuelto, no el original.
+func Name(name string) (string, error) {
+	if err := Component(name); err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
 // Join valida name con Component, lo une a base y comprueba que el resultado queda
 // dentro de base. Devuelve la ruta unida.
 func Join(base, name string) (string, error) {
