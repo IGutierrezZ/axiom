@@ -50,8 +50,8 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 
 ## Tareas
 
-- [ ] T1 (H-36): `setup`/`sync` declaran la raíz de worktrees y los repos fuera de la maestra en `additionalDirectories` de `.claude/settings.local.json`. Ruta: inline.
-- [ ] T2 (H-47): `sdd-verify` con `Write`, con prueba que fija su lista. Ruta: inline.
+- [x] T1 (H-36): `setup`/`sync` declaran la raíz de worktrees y los repos fuera de la maestra en `additionalDirectories` de `.claude/settings.local.json`. Ruta: inline.
+- [x] T2 (H-47): `sdd-verify` con `Write`, con prueba que fija su lista. Ruta: inline.
 - [ ] T3 (H-12): `doctor` avisa de todos los MCP de `.mcp.json` sin aprobar (`project:mcp_approval`). Ruta: inline.
 - [ ] T4 (H-19): multirepo fija el proyecto Engram (`.engram/config.json` y `--project`). Ruta: inline.
 - [ ] T5 (H-25): `doctor` (`project:git_identity`) y `setup` avisan de repos sin identidad git. Ruta: inline.
@@ -77,6 +77,9 @@ Rutas: todas inline (unidades de menos de ~200 líneas, sin paralelismo útil: c
 
 ## Progreso
 
-Exploración hecha; T1 en curso.
+T1 y T2 hechos; T3 en curso.
 
 ## Commits
+
+- `48bc82b8b` T1 (H-36): additionalDirectories en `.claude/settings.local.json`. Pruebas: `TestInstallInWorkspaceDeclaresWorktreeRootAsClaudeAdditionalDirectory`, `TestClaudeAdditionalDirectoriesFollowTheHubPrefsAndKeepUserEntries`.
+- T2 (H-47): `sdd-verify` con `Write` y la indicación de ejecutar las pruebas en el worktree. Prueba: `TestSDDVerifyAgentToolGrantWritesItsReport`; dorado regenerado.
