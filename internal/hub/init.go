@@ -52,6 +52,7 @@ func (e *ForeignPlanningHomeError) Error() string {
 type ownMarkers struct {
 	configPath   string                 // axiom.yaml existente que Init considera suyo; "" si no hay
 	pointer      bool                   // el destino tiene un .axiom-workspace propio
+	specsConfig  bool                   // configPath es el axiom.yaml del repositorio de specs propio, sin puntero
 	declarations workspace.Declarations // declaraciones de ese axiom.yaml
 	violations   []string               // violaciones de la validación de carga, una por línea
 }
@@ -116,6 +117,14 @@ func inspectOwnMarkers(absPath, expectedHome string) (ownMarkers, error) {
 	} else if configPath := filepath.Join(absPath, workspace.DefaultConfigFilename); fileExists(configPath) {
 		markers.configPath = configPath
 		markers.declarations = workspace.ReadDeclarations(configPath)
+	} else if root := filepath.Dir(expectedHome); filepath.Clean(root) != filepath.Clean(absPath) {
+		// Alta multirepo sin puntero sobre un repositorio de specs que ya trae su axiom.yaml
+		// (una segunda persona que lo clonó): ese fichero es el axiom.yaml existente del alta.
+		if specsConfig := filepath.Join(root, workspace.DefaultConfigFilename); fileExists(specsConfig) {
+			markers.configPath = specsConfig
+			markers.declarations = workspace.ReadDeclarations(specsConfig)
+			markers.specsConfig = true
+		}
 	}
 	if markers.configPath != "" {
 		_, loadErr := workspace.LoadConfig(markers.configPath)
@@ -201,9 +210,7 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	// git: o repositories: (o que no se puede leer): la regeneración perdería la
 	// declaración (m13).
 	preserveConfig := alreadyExisted && opts.Force && markers.declares()
-	if preserveConfig {
-		notes = append(notes, fmt.Sprintf("Se conserva %s sin sobrescribirlo aunque se pidió --force: declara `technical_context:`, `git:`, `workflow:`, `sdd:`, `delivery:` o `repositories:`, o no se puede leer, y regenerarlo perdería esa declaración. Edítalo a mano o retira esos bloques antes de volver a ejecutar `axiom init --force`.", pathquote.Quote(configPath)))
-	}
+	notes = append(notes, existingConfigNotes(markers, opts, configPath)...)
 
 	// Con un axiom.yaml que no se puede leer no se crea openspec/specs/: no hay
 	// forma de saber qué declara el proyecto.
@@ -279,7 +286,7 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	}
 
 	// Un alta multirepo que deja la spec fuera de git o sin roles declarados lo avisa (H-02).
-	notes = append(notes, multirepoVersioningNotes(opts, absPath, home)...)
+	notes = append(notes, multirepoVersioningNotes(opts, absPath, home, !markers.adoptsSpecsConfig(opts))...)
 
 	// El alta multirepo se comprueba con el mismo localizador que usan los demás
 	// verbos: un fallo aquí es un defecto del alta y se informa, no se ignora.

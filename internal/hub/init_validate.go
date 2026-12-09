@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
@@ -153,7 +154,7 @@ func layoutViolations(opts InitOptions, markers ownMarkers) []string {
 	if opts.Topology != "multirepo" {
 		return []string{"el repositorio de especificaciones propio solo se admite en la topología multirepo"}
 	}
-	if layoutFor(opts).separate && markers.configPath != "" && !markers.pointer {
+	if layoutFor(opts).separate && markers.configPath != "" && !markers.pointer && !markers.specsConfig {
 		return []string{fmt.Sprintf("la carpeta ya tiene un axiom.yaml propio (%s): el repositorio de especificaciones solo se puede indicar en un alta nueva", filepath.Base(markers.configPath))}
 	}
 	return nil
@@ -165,6 +166,26 @@ func willWriteConfig(markers ownMarkers, opts InitOptions) bool {
 	alreadyExisted := markers.configPath != ""
 	preserveConfig := alreadyExisted && opts.Force && markers.declares()
 	return !alreadyExisted || (opts.Force && !preserveConfig)
+}
+
+// adoptsSpecsConfig dice si el alta conserva el axiom.yaml del repositorio de specs que encontró
+// sin puntero. Sobre él no se propone repetir el alta con --force: perdería sus roles.
+func (m ownMarkers) adoptsSpecsConfig(opts InitOptions) bool {
+	return m.specsConfig && !willWriteConfig(m, opts)
+}
+
+// existingConfigNotes son las notas sobre el axiom.yaml existente que el alta no sobrescribe: el que
+// se conserva pese a --force porque regenerarlo perdería sus declaraciones (m13) y el del repositorio
+// de specs que se adopta sin puntero.
+func existingConfigNotes(markers ownMarkers, opts InitOptions, configPath string) []string {
+	switch {
+	case markers.configPath != "" && opts.Force && markers.declares():
+		return []string{fmt.Sprintf("Se conserva %s sin sobrescribirlo aunque se pidió --force: declara `technical_context:`, `git:`, `workflow:`, `sdd:`, `delivery:` o `repositories:`, o no se puede leer, y regenerarlo perdería esa declaración. Edítalo a mano o retira esos bloques antes de volver a ejecutar `axiom init --force`.", pathquote.Quote(configPath))}
+	case markers.adoptsSpecsConfig(opts):
+		return []string{fmt.Sprintf("Se adopta el axiom.yaml existente %s del repositorio de especificaciones: no se sobrescribe y solo se escribe el puntero %s en la carpeta maestra. Para regenerarlo, repite el alta con --force.",
+			pathquote.Quote(configPath), workspace.WorkspacePointerFilename)}
+	}
+	return nil
 }
 
 // planConfig decide los roles, la topología y el repositorio de specs del
