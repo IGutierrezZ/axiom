@@ -905,3 +905,13 @@ Cuando el cambio tiene `pruebas-estado.yaml` con entradas, el `archive-report` D
 - **DADO** un `pruebas-estado.yaml` con entradas
 - **CUANDO** se archiva
 - **ENTONCES** la carpeta archivada contiene el mismo fichero byte a byte
+### Requirement: La Evidencia `attestation` Exige un Texto (RF-ARC-19)
+
+`axiom sdd gate record --gate integration --evidence-kind attestation` DEBE exigir `--evidence "<texto>"` no vacío con lo que se comprobó, porque Axiom no puede verificar una atestación y el texto es la única evidencia registrada. Sin él, DEBE rechazar con un error de uso que nombra `--evidence` sin escribir `gates.yaml`. El panel aplica la misma validación.
+
+#### Scenario: Atestación sin texto
+
+- **CUANDO** se ejecuta `axiom sdd gate record --change x --gate integration --decision approved --evidence-kind attestation` sin `--evidence`
+- **ENTONCES** se rechaza nombrando `--evidence`
+- **Y** `gates.yaml` no cambia
+

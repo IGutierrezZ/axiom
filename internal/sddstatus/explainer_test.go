@@ -449,3 +449,29 @@ func TestExplainerISO(t *testing.T) {
 		}
 	}
 }
+
+// H-05 / H-23: el origen legado sellado se proyecta como governance.kickoff.legacyRef.
+func TestLegacyRefProjectionInV2(t *testing.T) {
+	t.Parallel()
+	ws := embeddedWithDeclaration(t, "")
+	changeRoot := filepath.Join(ws.Master, "openspec", "changes", "demo")
+	_, ok, err := kickoff.Seal(changeRoot, kickoff.Kickoff{
+		Schema: kickoff.KickoffSchemaV1, Change: "demo", SealedBy: "test", LegacyRef: "legacy:US-1",
+		Config: kickoff.FlowConfig{
+			FlowMode: kickoff.FlowSDD, ExecutionStyle: kickoff.ExecutionContinuous, ExecutionStyleSource: "explicit",
+			HandoffPolicy: kickoff.HandoffNone,
+			Roles:         []kickoff.KickoffRole{{Role: "fullstack", GatePolicy: "blocking", TasksFile: "tasks.md", VerifyFile: "verify-report.md"}},
+		},
+		Lifecycle: kickoff.Lifecycle{DeploymentTarget: "local", PostArchivePolicy: "bug_only"},
+	})
+	if err != nil || !ok {
+		t.Fatalf("kickoff.Seal() = (ok=%v, err=%v)", ok, err)
+	}
+	projected, err := ProjectStatusV2(resolveFrom(t, ws.Master, "demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if projected.Governance == nil || projected.Governance.Kickoff.LegacyRef != "legacy:US-1" {
+		t.Fatalf("governance.kickoff.legacyRef = %+v", projected.Governance)
+	}
+}

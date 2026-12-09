@@ -96,6 +96,8 @@ type trackerContext struct {
 	Sealed   *kickoff.Kickoff
 	Roster   []string
 	Stderr   io.Writer
+	// DryRun, si no es nil, anota las escrituras del plugin en vez de enviarlas (`--dry-run`, H-06).
+	DryRun *integrations.DryRun
 }
 
 // Continuous indica un cambio sellado `continuous`: el único estilo con diario de avisos (D20).
@@ -104,9 +106,9 @@ func (c *trackerContext) Continuous() bool {
 }
 
 // note añade un suceso al diario `.tracker-notes.yaml` solo en `continuous` (D20). Un fallo al
-// escribirlo se avisa por stderr y nunca cambia el resultado del verbo.
+// escribirlo se avisa por stderr y nunca cambia el resultado del verbo. Un dry-run no anota nada.
 func (c *trackerContext) note(verb, role, code, text, next string) {
-	if !c.Continuous() {
+	if !c.Continuous() || c.DryRun != nil {
 		return
 	}
 	err := integrations.AppendTrackerNote(c.Folder, integrations.TrackerNote{Verb: verb, Role: role, Code: code, Message: text, Continuation: next})

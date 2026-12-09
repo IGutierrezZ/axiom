@@ -73,13 +73,23 @@ func (p Pattern) SeriesCompact() string { return p.get().seriesCompact }
 
 // Valid dice si id encaja entero con la plantilla y su número cabe en int.
 func (p Pattern) Valid(id string) bool {
-	_, ok := p.match(id)
+	_, _, ok := p.match(id)
 	return ok
 }
 
-// match devuelve los límites de submatches de un identificador válido.
-func (p Pattern) match(id string) ([]int, bool) {
-	c := p.get()
+// match devuelve la plantilla con la que encaja un identificador válido (la primera que
+// encaja en un patrón compuesto) y los límites de sus submatches.
+func (p Pattern) match(id string) (*compiled, []int, bool) {
+	for _, c := range p.get().alternatives() {
+		if loc, ok := c.match(id); ok {
+			return c, loc, true
+		}
+	}
+	return nil, nil, false
+}
+
+// match devuelve los límites de submatches de un identificador válido para esta plantilla.
+func (c *compiled) match(id string) ([]int, bool) {
 	loc := c.valid.FindStringSubmatchIndex(id)
 	if loc == nil {
 		return nil, false
@@ -93,10 +103,12 @@ func (p Pattern) match(id string) ([]int, bool) {
 
 // InTitle devuelve el último `(ID)` válido del título, o "".
 func (p Pattern) InTitle(title string) string {
-	id := ""
-	for _, m := range p.get().inTitle.FindAllStringSubmatch(title, -1) {
-		if p.Valid(m[1]) {
-			id = m[1]
+	id, at := "", -1
+	for _, c := range p.get().alternatives() {
+		for _, m := range c.inTitle.FindAllStringSubmatchIndex(title, -1) {
+			if candidate := title[m[2]:m[3]]; m[0] >= at && p.Valid(candidate) {
+				id, at = candidate, m[0]
+			}
 		}
 	}
 	return id
@@ -110,7 +122,7 @@ func (p Pattern) Scan(text string) (valid, malformed []string) {
 	seenMalformed := map[string]bool{}
 	// Los tokens provisionales son otra clase de token: se enmascaran para que ni su clave
 	// (`prov:RF-3:1` con `RF-<DOM>-<n>.<m>`) ni nada de su forma sea un candidato (RF-RID-09).
-	for _, token := range p.get().candidate.FindAllString(maskProvisionals(text), -1) {
+	for _, token := range p.candidates(maskProvisionals(text)) {
 		if p.Valid(token) {
 			if !seenValid[token] {
 				seenValid[token] = true
@@ -130,8 +142,10 @@ func (p Pattern) Scan(text string) (valid, malformed []string) {
 // `(<literal inicial>…)` final sin validarlo. Si no lo hay devuelve el título sin
 // espacios en los extremos y ok = false.
 func (p Pattern) TrailingCandidate(title string) (rest, id string, ok bool) {
-	if m := p.get().trailing.FindStringSubmatch(title); m != nil {
-		return m[1], m[2], true
+	for _, c := range p.get().alternatives() {
+		if m := c.trailing.FindStringSubmatch(title); m != nil {
+			return m[1], m[2], true
+		}
 	}
 	return strings.TrimSpace(title), "", false
 }
@@ -141,11 +155,10 @@ func (p Pattern) TrailingCandidate(title string) (rest, id string, ok bool) {
 // `REQ-09.1` y `REQ-9.2` son la serie `REQ-9.*`, y un `<n>` que desborda int no forma
 // serie. `<DOM>` se conserva tal cual.
 func (p Pattern) Series(id string) (Series, bool) {
-	loc, ok := p.match(id)
+	c, loc, ok := p.match(id)
 	if !ok {
 		return Series{}, false
 	}
-	c := p.get()
 	var canon strings.Builder
 	var key []string
 	last, numStart, numEnd := 0, 0, 0
@@ -181,21 +194,34 @@ func (p Pattern) Series(id string) (Series, bool) {
 
 // Number devuelve el valor entero del segmento de número del identificador.
 func (p Pattern) Number(id string) (int, bool) {
-	loc, ok := p.match(id)
+	c, loc, ok := p.match(id)
 	if !ok {
 		return 0, false
 	}
-	g := p.get().groupOf[p.get().numSeg]
+	g := c.groupOf[c.numSeg]
 	n, err := strconv.Atoi(id[loc[2*g]:loc[2*g+1]])
 	return n, err == nil
 }
 
 // Format compone el identificador de número n (n >= 0) en una serie obtenida de este
-// patrón, con el relleno que declara la plantilla y sin truncar.
+// patrón, con el relleno que declara la plantilla y sin truncar. En un patrón compuesto
+// usa el relleno de la primera plantilla cuyo identificador pertenece a la serie.
 func (p Pattern) Format(s Series, n int) string {
+	if alts := p.get().alternatives(); len(alts) > 1 {
+		for _, c := range alts {
+			if id := c.format(s, n); p.inSeries(id, s) {
+				return id
+			}
+		}
+	}
+	return p.get().format(s, n)
+}
+
+// format compone el identificador con el relleno de esta plantilla.
+func (c *compiled) format(s Series, n int) string {
 	number := strconv.Itoa(n)
-	if w := p.get().numWidth; w > 0 {
-		number = fmt.Sprintf("%0*d", w, n)
+	if c.numWidth > 0 {
+		number = fmt.Sprintf("%0*d", c.numWidth, n)
 	}
 	return s.prefix + number + s.suffix
 }

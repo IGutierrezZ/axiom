@@ -616,3 +616,24 @@ Un elemento NO DEBE aparecer en las dos listas. El campo DEBE omitirse, y solo e
 - **DADO** el contrato de status de las skills (`sdd-status-contract.md`)
 - **CUANDO** se inspecciona su texto
 - **ENTONCES** describe `requirements.modifies` y `requirements.creates`, los campos de cada elemento, cuándo falta `id` y los tres casos de omisión
+### Requirement: `sdd status` y `sdd continue` Aceptan `--change` y Proyectan los Candidatos (RF-CLI-15)
+
+`axiom sdd status` y `axiom sdd continue` DEBEN aceptar el cambio como argumento posicional, como `--change <cambio>` o como `--change=<cambio>`, con el mismo efecto, igual que `gate record`, `publish`, `kickoff seal` y `branch ensure`. `--change` sin valor, con un valor vacío o seguido de otra opción DEBE rechazarse con un error que lo diga. Dos selectores con valores distintos DEBEN rechazarse sin resolver nada. Cuando no se indica cambio y hay varios candidatos, `status` NO DEBE elegir ninguno: además de los motivos de `select-change`, con un comando por candidato, el JSON v2 DEBE proyectar el campo aditivo `candidateChanges` con sus nombres. El campo NO DEBE aparecer cuando hay un cambio seleccionado.
+
+#### Scenario: `--change` equivale al posicional
+
+- **DADO** un workspace con el cambio `mi-cambio` activo
+- **CUANDO** se ejecuta `axiom sdd status --change mi-cambio --json`
+- **ENTONCES** la salida es la misma que con `axiom sdd status mi-cambio --json`
+
+#### Scenario: Dos cambios activos se listan sin elegir
+
+- **DADO** un workspace con los cambios activos `first` y `second`
+- **CUANDO** se ejecuta `axiom sdd status --json` sin cambio
+- **ENTONCES** `nextRecommended` es `select-change` y `candidateChanges` es `["first", "second"]`
+
+#### Scenario: Selectores contradictorios
+
+- **CUANDO** se ejecuta `axiom sdd status uno --change otro`
+- **ENTONCES** el comando falla nombrando los dos selectores y no resuelve el estado
+

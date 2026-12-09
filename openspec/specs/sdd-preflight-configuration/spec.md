@@ -931,3 +931,20 @@ La pregunta NO DEBE formularse: con `always` o `never` (se sella `yes` o `no` si
 - **CUANDO** se validan los grupos del pre-vuelo
 - **ENTONCES** los grupos exigidos y su validación son idénticos a los de antes de este cambio
 - **Y** la pregunta del HTML explicativo nunca se presenta como cuarto grupo
+### Requirement: Rol Reservado `spec-only` para Cambios sin Código en `multirepo` (RF-PRE-17)
+
+`axiom sdd kickoff seal --role spec-only` DEBE sellar un cambio que solo modifica la spec (por ejemplo, una adopción de spec por áreas) sin rol de código. `spec-only` es una identidad reservada, válida sin declararla en `axiom.yaml`, y DEBE ser el único rol del roster: combinarla con cualquier otro rol, `fullstack` incluido, DEBE rechazarse sin escribir nada. Solo se admite en la topología `multirepo`; en `monorepo-embedded` el sellado DEBE seguir admitiendo solo `fullstack` (RF-PRE-11). El rol no toca ningún repositorio de código: el plan de ramas y la instantánea de política git del kickoff DEBEN contener solo el repositorio de specs, sin ramas de código y sin aviso de rol sin repositorios. Como `fullstack`, su plan es `tasks.md` y su informe `verify-report.md`, y su compuerta es `role-apply:spec-only`.
+
+#### Scenario: Un cambio de adopción en multirepo no planifica ramas de código
+
+- **DADO** un workspace `multirepo` con tres repositorios de código declarados por roles
+- **CUANDO** se sella el cambio con `axiom sdd kickoff seal --role spec-only`
+- **ENTONCES** el kickoff lleva el rol único `spec-only` con `tasks.md` y `verify-report.md`
+- **Y** ni el plan de `axiom branch ensure` ni la instantánea del kickoff incluyen repositorios de código
+
+#### Scenario: `spec-only` combinado o fuera de multirepo se rechaza
+
+- **DADO** un workspace `multirepo`, o uno `monorepo-embedded`
+- **CUANDO** se sella con `--role spec-only --role backend`, o con `--role spec-only` en `monorepo-embedded`
+- **ENTONCES** el sellado falla con un mensaje que nombra la regla y no escribe `kickoff.yaml`
+

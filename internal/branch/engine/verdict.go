@@ -308,7 +308,7 @@ func rolesTouching(loc workspace.Location, root string, sealed []string) []strin
 	var touching []string
 	for _, role := range sealed {
 		key := strings.ToLower(role)
-		if role == "" || seen[key] || !(multirole.IsReservedRole(role) || declared[key]) {
+		if role == "" || seen[key] || !(multirole.TouchesEveryRepository(role) || declared[key]) {
 			continue
 		}
 		seen[key] = true

@@ -28,6 +28,17 @@ func TestValidateGateRecordArgs(t *testing.T) {
 		{"rejected con motivo", with(func(a *GateRecordArgs) { a.Decision = DecisionRejected; a.Reason = "falta" }), ""},
 		{"pr_merged sin commit", with(func(a *GateRecordArgs) { a.Gate = GateIntegration; a.EvidenceKind = EvidencePRMerged }), "gate record --evidence-kind pr_merged requiere --commit"},
 		{"pr_merged con commit", with(func(a *GateRecordArgs) { a.Gate = GateIntegration; a.EvidenceKind = EvidencePRMerged; a.Commit = "abc" }), ""},
+		{"attestation sin evidencia", with(func(a *GateRecordArgs) { a.Gate = GateIntegration; a.EvidenceKind = EvidenceAttestation }), attestationNeedsEvidence},
+		{"attestation con evidencia en blanco", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceAttestation
+			a.Evidence = "  "
+		}), attestationNeedsEvidence},
+		{"attestation con evidencia", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceAttestation
+			a.Evidence = "probado a mano en preproducción"
+		}), ""},
 		{"hand-off con rejected", with(func(a *GateRecordArgs) { a.HandOff = true; a.Decision = DecisionRejected; a.Reason = "x" }), "`--hand-off` solo acompaña a `--decision approved`; para iterar usa `axiom sdd gate record --change inc-99-example --gate spec --decision rejected --reason <motivo>` sin `--hand-off`"},
 		{"hand-off en integration", with(func(a *GateRecordArgs) { a.HandOff = true; a.Gate = GateIntegration }), ""},
 		{"hand-off válido", with(func(a *GateRecordArgs) { a.HandOff = true }), ""},
@@ -53,3 +64,7 @@ func TestValidateGateRecordArgs(t *testing.T) {
 		})
 	}
 }
+
+// attestationNeedsEvidence es el rechazo de una atestación sin texto (H-57): Axiom no la puede
+// comprobar, así que el texto es lo único que queda registrado como evidencia.
+const attestationNeedsEvidence = "gate record --evidence-kind attestation requiere --evidence \"<texto>\" con lo que se comprobó: Axiom no puede verificar una atestación y el texto es la única evidencia que queda registrada"

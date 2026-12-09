@@ -148,6 +148,9 @@ workspace:
 # juntar dos marcadores. Ejemplos: RF-<DOM>-<NN> (RF-USU-01), RF-<m> (RF-121),
 # HU-<NNN> (HU-007). Una plantilla inválida es un error de 'axiom workspace
 # validate' y los comandos que la necesitan se niegan con ese motivo.
+# Con varias series vivas, 'id_pattern' es una lista de plantillas: se reconocen
+# todas y los identificadores nuevos siguen la primera, la canónica:
+#   id_pattern: ["RF-<DOM>-<NNN>", "RF-<n>-<NN>", "NFR-<NNN>"]
 #
 # El HTML explicativo (un resumen con diagramas de la spec y del diseño para
 # lectores no técnicos, 'resumen-spec.html' y 'resumen-design.html', que se ve en
@@ -157,10 +160,15 @@ workspace:
 #   never   ningún cambio nuevo lo genera, sin preguntar.
 # Cada cambio sella su decisión en 'kickoff.yaml'; lo que se aprueba sigue siendo
 # el md. Un valor distinto de ask, always o never es un error de validación.
+#
+# 'legacy_sources' lista los documentos o carpetas (relativos al workspace) con
+# requisitos del sistema anterior aún no adoptados: al integrar, la numeración de
+# los requisitos nuevos salta sus identificadores. Retira cada ruta al adoptarla.
 # sdd:
 #   iso: true
 #   id_pattern: "RF-<DOM>-<NN>"
 #   explainer_html: ask
+#   legacy_sources: ["docs/requisitos.md"]   # legado aún no adoptado
 
 # ------------------------------------------------------------------------------
 # Batería de Pruebas de Aceptación (opcional, solo multirepo)

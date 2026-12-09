@@ -135,7 +135,10 @@ type SealArgs struct {
 	DocsPublication DocsPublication
 	// ExplainerHTML es el valor de --explainer-html: yes o no; nunca con --infer.
 	ExplainerHTML ExplainerHTML
-	JSON          bool
+	// LegacyRef es el valor de --legacy-ref: el origen legado de un cambio convertido; también
+	// con --infer, porque es un dato y no una decisión.
+	LegacyRef string
+	JSON      bool
 }
 
 // ParseSealArgs parses and validates `axiom sdd kickoff seal` arguments
@@ -228,40 +231,12 @@ func ParseSealArgs(args []string) (SealArgs, error) {
 			}
 			parsed.Roles = append(parsed.Roles, roleFlag)
 			i = next
-		case "--docs-publication":
-			value, next, err := requireFlagValue(args, i, "--docs-publication")
-			if err != nil {
-				return SealArgs{}, err
-			}
-			publication := DocsPublication(value)
-			if !validDocsPublications[publication] {
-				return SealArgs{}, fmt.Errorf("--docs-publication desconocido %q; opciones: auto", value)
-			}
-			parsed.DocsPublication = publication
-			i = next
-		case "--explainer-html":
-			value, next, err := requireFlagValue(args, i, "--explainer-html")
-			if err != nil {
-				return SealArgs{}, err
-			}
-			explainer := ExplainerHTML(value)
-			if !validExplainerHTMLs[explainer] {
-				return SealArgs{}, fmt.Errorf("--explainer-html desconocido %q; opciones: yes, no", value)
-			}
-			parsed.ExplainerHTML = explainer
-			i = next
-		case "--deployment-target":
-			value, next, err := requireFlagValue(args, i, "--deployment-target")
-			if err != nil {
-				return SealArgs{}, err
-			}
-			if !validDeploymentTargets[value] {
-				return SealArgs{}, fmt.Errorf("--deployment-target desconocido %q", value)
-			}
-			parsed.DeploymentTarget = value
-			i = next
 		default:
-			return SealArgs{}, fmt.Errorf("bandera desconocida %q para kickoff seal", arg)
+			next, err := parseSealValueFlag(&parsed, args, i)
+			if err != nil {
+				return SealArgs{}, err
+			}
+			i = next
 		}
 	}
 
@@ -326,6 +301,9 @@ var ErrTopologyRequiresFullstack = errors.New("la topología monorepo-embedded s
 //   - monorepo-embedded: cualquier rol distinto de fullstack se rechaza; la
 //     política de compuerta de fullstack no se comprueba.
 func (a *SealArgs) ApplyTopology(topology workspace.TopologyType) error {
+	if err := a.checkSpecOnly(topology); err != nil {
+		return err
+	}
 	switch topology {
 	case workspace.TopologyMultirepo:
 		if a.ExecutionStyle == ExecutionContinuous {
@@ -401,6 +379,7 @@ func (a SealArgs) ToKickoff(change string) Kickoff {
 			ExplainerHTML:        a.ExplainerHTML,
 		},
 		Lifecycle: Lifecycle{DeploymentTarget: a.DeploymentTarget, PostArchivePolicy: "bug_only"},
+		LegacyRef: a.LegacyRef,
 	}
 }
 
@@ -601,6 +580,10 @@ func ValidateGateRecordArgs(parsed GateRecordArgs) error {
 	if parsed.Decision == DecisionRejected && strings.TrimSpace(parsed.Reason) == "" {
 		return fmt.Errorf("gate record --decision rejected requiere --reason (RF-GAT-06 exige registrar el motivo)")
 	}
+	if parsed.EvidenceKind == EvidenceAttestation && strings.TrimSpace(parsed.Evidence) == "" {
+		// Axiom no comprueba una atestación (VerifyIntegrationEvidence): sin texto no queda evidencia (H-57).
+		return fmt.Errorf("gate record --evidence-kind attestation requiere --evidence \"<texto>\" con lo que se comprobó: Axiom no puede verificar una atestación y el texto es la única evidencia que queda registrada")
+	}
 	if parsed.EvidenceKind == EvidencePRMerged {
 		if strings.TrimSpace(parsed.Commit) == "" {
 			return fmt.Errorf("gate record --evidence-kind pr_merged requiere --commit")
@@ -670,4 +653,73 @@ func ParseShowArgs(args []string) (ShowArgs, error) {
 		return ShowArgs{}, fmt.Errorf("show requiere --change")
 	}
 	return parsed, nil
+}
+
+// ErrSpecOnlyRoster identifica el rechazo de un roster con el rol reservado `spec-only`
+// combinado con otro rol o fuera de la topología multirepo (H-20).
+var ErrSpecOnlyRoster = errors.New("el rol spec-only solo se sella como único rol y en multirepo")
+
+// checkSpecOnly aplica la regla del rol reservado `spec-only`: único rol del roster y solo en
+// multirepo, donde el repositorio de specs se trabaja in situ y el cambio no toca código. En
+// monorepo-embedded el repositorio de specs es el de código, y la regla de topología ya
+// admite solo `fullstack`.
+func (a *SealArgs) checkSpecOnly(topology workspace.TopologyType) error {
+	specOnly := false
+	for _, r := range a.Roles {
+		if strings.EqualFold(r.Role, multirole.RoleSpecOnly) {
+			specOnly = true
+		}
+	}
+	if !specOnly {
+		return nil
+	}
+	if len(a.Roles) > 1 {
+		return fmt.Errorf("kickoff seal: `spec-only` debe ser el único rol del cambio (%w); quita las demás banderas `--role` o sella sin `spec-only` si el cambio toca código", ErrSpecOnlyRoster)
+	}
+	if topology == workspace.TopologyMonorepoEmbedded {
+		return nil
+	}
+	if topology != workspace.TopologyMultirepo {
+		return fmt.Errorf("kickoff seal: `spec-only` solo se admite en la topología `multirepo` (%w); sin repositorios de código separados, sella con `fullstack`", ErrSpecOnlyRoster)
+	}
+	return nil
+}
+
+// parseSealValueFlag analiza en args[i] una bandera de valor de `seal` sin regla de
+// combinación propia en el bucle (publicación, HTML explicativo, origen legado y destino de
+// despliegue) y devuelve el índice del valor consumido; cualquier otra es desconocida.
+func parseSealValueFlag(parsed *SealArgs, args []string, i int) (int, error) {
+	arg := args[i]
+	switch arg {
+	case "--docs-publication", "--explainer-html", "--legacy-ref", "--deployment-target":
+	default:
+		return i, fmt.Errorf("bandera desconocida %q para kickoff seal", arg)
+	}
+	value, next, err := requireFlagValue(args, i, arg)
+	if err != nil {
+		return i, err
+	}
+	switch arg {
+	case "--docs-publication":
+		if !validDocsPublications[DocsPublication(value)] {
+			return i, fmt.Errorf("--docs-publication desconocido %q; opciones: auto", value)
+		}
+		parsed.DocsPublication = DocsPublication(value)
+	case "--explainer-html":
+		if !validExplainerHTMLs[ExplainerHTML(value)] {
+			return i, fmt.Errorf("--explainer-html desconocido %q; opciones: yes, no", value)
+		}
+		parsed.ExplainerHTML = ExplainerHTML(value)
+	case "--legacy-ref":
+		if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
+			return i, fmt.Errorf("--legacy-ref %q no es válido: indica una referencia de una sola línea al original legado, por ejemplo `--legacy-ref legacy:US-1234`", value)
+		}
+		parsed.LegacyRef = strings.TrimSpace(value)
+	case "--deployment-target":
+		if !validDeploymentTargets[value] {
+			return i, fmt.Errorf("--deployment-target desconocido %q", value)
+		}
+		parsed.DeploymentTarget = value
+	}
+	return next, nil
 }

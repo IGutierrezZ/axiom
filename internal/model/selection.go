@@ -20,6 +20,9 @@ type Selection struct {
 	Profiles                         []Profile                         // named SDD profiles to generate/update during sync
 	OpenCodePlugins                  []OpenCodeCommunityPluginID       // optional community OpenCode TUI plugins
 	CommunityTools                   []CommunityToolID                 // optional cross-agent community tools/plugins
+	// StackTech son las tecnologías de roles.*.tech del proyecto (solo --scope workspace).
+	// No se persiste: filtra las skills de stack del conjunto por defecto (H-09, RF-SKI-08).
+	StackTech []string
 }
 
 func (s Selection) HasCommunityTool(tool CommunityToolID) bool {

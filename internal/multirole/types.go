@@ -10,14 +10,32 @@ import "strings"
 // axiom.yaml was never edited to list it (design.md D-07).
 const RoleFullstack = "fullstack"
 
+// RoleSpecOnly es la identidad reservada de un cambio que solo modifica la spec (por ejemplo,
+// una adopción por áreas en multirepo, H-20): no toca ningún repositorio de código, de modo
+// que el plan de ramas y la instantánea del kickoff solo llevan el repositorio de specs. Solo
+// se sella sola y en multirepo (kickoff.ApplyTopology).
+const RoleSpecOnly = "spec-only"
+
 // IsReservedRole reports whether role names an identity the engine
 // recognises on its own, independent of any workspace's declared roles
-// (currently only RoleFullstack). It is the single, shared predicate both
+// (RoleFullstack and RoleSpecOnly). It is the single, shared predicate both
 // copies of roleExists (this package's detector.go and
 // internal/handoff/validator.go) consult, so the reserved set can never
 // silently diverge between the two (design.md D-07).
 func IsReservedRole(role string) bool {
+	return strings.EqualFold(role, RoleFullstack) || strings.EqualFold(role, RoleSpecOnly)
+}
+
+// TouchesEveryRepository dice si el rol toca todos los repositorios declarados sin
+// declararlos: solo `fullstack` (RF-BRA-04). `spec-only` es reservado pero no toca ninguno.
+func TouchesEveryRepository(role string) bool {
 	return strings.EqualFold(role, RoleFullstack)
+}
+
+// UsesSharedTaskFiles dice si el rol trabaja con el par sin sufijo tasks.md y
+// verify-report.md: los roles reservados, que nunca comparten el cambio con otro rol.
+func UsesSharedTaskFiles(role string) bool {
+	return role == RoleFullstack || role == RoleSpecOnly
 }
 
 // GatePolicy define la política de compuerta y el nivel de exigencia de un rol frente a la barrera de sincronización.

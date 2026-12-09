@@ -287,6 +287,9 @@ func Plan(in PlanInput) (ChangePlan, *Refusal) {
 		if tracking := trackingBranch(repo); tracking != "" {
 			plan.Warnings = append(plan.Warnings, fmt.Sprintf("Publica la rama de seguimiento %s del repositorio %s en el remoto antes del primer PR de rol; axiom branch nunca ejecuta push.", tracking, repo.Name))
 		}
+		if warning := snapshotOverrideWarning(in, selection.facts, repo.Name); warning != "" {
+			plan.Warnings = append(plan.Warnings, warning)
+		}
 	}
 	if refusal := checkPlacement(in, plan.Repositories); refusal != nil {
 		return ChangePlan{}, refusal
@@ -384,7 +387,7 @@ func sealedRoles(in PlanInput) []string {
 func touchingRoles(facts RepoFacts, sealed []string) []string {
 	var roles []string
 	for _, role := range sealed {
-		if multirole.IsReservedRole(role) || declaresRole(facts.Roles, role) {
+		if multirole.TouchesEveryRepository(role) || declaresRole(facts.Roles, role) {
 			roles = append(roles, role)
 		}
 	}

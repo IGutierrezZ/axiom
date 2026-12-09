@@ -93,6 +93,12 @@ y la orden es idempotente: repetirla con el mismo estado da el mismo resultado b
 byte y no cambia ni ramas ni worktrees. Si git falla a medias (git_failed), repetir la
 orden completa lo que falte.
 
+--branch <rama> adopta una rama de código que ya existe: si no está en local pero sí
+origin/<rama>, se crea con seguimiento desde ella, sin aplicar --base. Con un único rol en
+el repositorio no lleva sufijo de rol, también junto a --role. Pásala antes de sellar el
+kickoff para que su instantánea la lleve; después, ensure avisa de que solo cambia en este
+checkout.
+
 El modo de trabajo sale de tus preferencias personales del hub (~/.axiom/workspaces.json,
 nunca de axiom.yaml) y, sin ellas, es worktree; la raíz de worktrees también puede venir de
 ahí. --mode worktree|in_place lo fija para el cambio y se registra con su origen. El registro

@@ -541,12 +541,14 @@ func TestArchiveAdoptScanShowsTheDeclaredPattern(t *testing.T) {
 		{"coincide", "RF-<NNN>", "Patrón declarado en axiom.yaml: RF-<NNN> (coincide con la propuesta)", true, 0},
 		{"difiere", "RF-<m>", "Patrón declarado en axiom.yaml: RF-<m> (difiere de la propuesta)", false, 0},
 		{"no reconoce", "HU-<NNN>", "Patrón declarado en axiom.yaml: HU-<NNN> (no reconoce 2 identificador(es): RF-001, RF-002)", false, 2},
+		// H-15: una lista coincide si alguna de sus plantillas es la propuesta.
+		{"lista", `HU-<NNN>", "RF-<NNN>`, "Patrón declarado en axiom.yaml: HU-<NNN>, RF-<NNN> (coincide con la propuesta)", true, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ws := workspacetest.Embedded(t, ".")
 			workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "requisitos.md"), adoptCLIRequisitos)
-			declareAdoptPattern(t, ws, "sdd:\n  id_pattern: \""+tc.template+"\"\n")
+			declareAdoptPattern(t, ws, "sdd:\n  id_pattern: [\""+tc.template+"\"]\n")
 			text, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master)
 			if err != nil || !strings.Contains(text, tc.wantText) {
 				t.Fatalf("falta %q (err %v):\n%s", tc.wantText, err, text)
@@ -560,7 +562,7 @@ func TestArchiveAdoptScanShowsTheDeclaredPattern(t *testing.T) {
 				t.Fatal(err)
 			}
 			declared := report.DeclaredIDPattern
-			if declared == nil || declared.Template != tc.template || declared.MatchesProposal != tc.matches || len(declared.Uncovered) != tc.uncovered {
+			if declared == nil || !strings.HasPrefix(tc.template, declared.Template) || declared.MatchesProposal != tc.matches || len(declared.Uncovered) != tc.uncovered {
 				t.Fatalf("declared_id_pattern = %+v", declared)
 			}
 		})

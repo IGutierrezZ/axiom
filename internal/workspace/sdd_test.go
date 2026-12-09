@@ -211,6 +211,8 @@ func TestDecodeSDDIDPattern(t *testing.T) {
 		"antes de iso":         "sdd:\n  id_pattern: \"RF-<DOM>-<NN>\"\n  iso: false\n",
 		"sin comillas":         "sdd:\n  id_pattern: HU-<NNN>\n",
 		"el defecto explícito": "sdd:\n  id_pattern: \"REQ-<n>.<m>\"\n",
+		"lista de una":         "sdd:\n  id_pattern: [RF-<m>]\n",
+		"lista de varias":      "sdd:\n  id_pattern:\n    - \"RF-<DOM>-<NNN>\"\n    - \"RF-<n>-<NN>\"\n    - NFR-<NNN>\n",
 	}
 	for name, source := range valid {
 		t.Run("valido/"+name, func(t *testing.T) {
@@ -228,7 +230,11 @@ func TestDecodeSDDIDPattern(t *testing.T) {
 		{"plantilla inválida", "sdd:\n  id_pattern: \"RF-<DOM><NN>\"\n", []string{
 			"sdd.id_pattern (línea 2)", `la plantilla "RF-<DOM><NN>" no es válida:`, "seguidos",
 			`un ejemplo válido es "RF-<DOM>-<NN>"`, "para el patrón por defecto (REQ-<n>.<m>) retira la clave"}},
-		{"lista", "sdd:\n  id_pattern: [RF-<m>]\n", []string{"sdd.id_pattern", "debe ser un texto no vacío"}},
+		{"lista vacía", "sdd:\n  id_pattern: []\n", []string{"sdd.id_pattern (línea 2)", "lista vacía"}},
+		{"lista con un mapa", "sdd:\n  id_pattern:\n    - RF-<m>\n    - {a: b}\n", []string{"sdd.id_pattern (línea 4)", "debe ser un texto no vacío"}},
+		{"lista con una inválida", "sdd:\n  id_pattern:\n    - RF-<m>\n    - \"RF-<DOM><NN>\"\n", []string{
+			"sdd.id_pattern (línea 4)", `la plantilla "RF-<DOM><NN>" no es válida:`, `un ejemplo válido es "RF-<DOM>-<NN>"`}},
+		{"lista con una repetida", "sdd:\n  id_pattern: [RF-<m>, HU-<m>, RF-<m>]\n", []string{"sdd.id_pattern (línea 2)", `"RF-<m>"`, "repetida"}},
 		{"mapa", "sdd:\n  id_pattern: {a: b}\n", []string{"sdd.id_pattern", "debe ser un texto no vacío"}},
 		{"nulo", "sdd:\n  id_pattern:\n", []string{"sdd.id_pattern", "debe ser un texto no vacío"}},
 		{"cadena vacía", "sdd:\n  id_pattern: \"\"\n", []string{"sdd.id_pattern", "debe ser un texto no vacío"}},
@@ -268,6 +274,10 @@ func TestDeclarationsIDPattern(t *testing.T) {
 	}
 	if got := template(t, "sdd:\n  id_pattern: \"RF-<DOM>-<NN>\"\n"); got != "RF-<DOM>-<NN>" {
 		t.Errorf("declarado: %q", got)
+	}
+	_, _, list := parseDeclarations(t, "sdd:\n  id_pattern: [\"RF-<DOM>-<NNN>\", \"RF-<n>-<NN>\"]\n")
+	if p, err := list.IDPattern(); err != nil || p.Template() != "RF-<DOM>-<NNN>" || !p.Valid("RF-5008-01") || !p.Valid("RF-IDT-001") {
+		t.Errorf("lista: la primera es la canónica y se reconocen las dos series: %v, %v", p.Templates(), err)
 	}
 
 	_, _, bad := parseDeclarations(t, "sdd:\n  id_pattern: nope\n")

@@ -409,7 +409,7 @@ func declaredPaths(cfg *workspace.WorkspaceConfig, sealed []string) []declaredRe
 	if cfg == nil || len(sealed) == 0 {
 		return nil
 	}
-	fullstack := slices.ContainsFunc(sealed, multirole.IsReservedRole)
+	fullstack := slices.ContainsFunc(sealed, multirole.TouchesEveryRepository)
 	var declared []declaredRepository
 	for _, role := range slices.Sorted(maps.Keys(cfg.Roles)) {
 		if !fullstack && !slices.ContainsFunc(sealed, func(candidate string) bool { return strings.EqualFold(candidate, role) }) {

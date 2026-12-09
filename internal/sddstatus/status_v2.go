@@ -69,8 +69,10 @@ type StatusV2Projection struct {
 	Publication       *PublicationProjection `json:"publication,omitempty"`
 	PhaseInstructions *phaseInstructionsV2   `json:"phaseInstructions,omitempty"`
 	NextRecommended   string                 `json:"nextRecommended"`
-	BlockedReasons    []string               `json:"blockedReasons"`
-	Notes             []string               `json:"notes"`
+	// CandidateChanges projects Status.CandidateChanges: additive, only with select-change (H-43, RF-CLI-15).
+	CandidateChanges []string `json:"candidateChanges,omitempty"`
+	BlockedReasons   []string `json:"blockedReasons"`
+	Notes            []string `json:"notes"`
 }
 
 type planningHomeV2 struct {
@@ -151,6 +153,8 @@ type kickoffV2 struct {
 	// ExplainerHTML es la decision sellada del HTML explicativo (yes o no); ausente cuando el kickoff
 	// no la lleva, que equivale a no.
 	ExplainerHTML string `json:"explainerHtml,omitempty"`
+	// LegacyRef es el origen legado sellado de un cambio convertido (H-05, H-23); ausente si no lo lleva.
+	LegacyRef string `json:"legacyRef,omitempty"`
 }
 
 type gateV2 struct {
@@ -213,6 +217,7 @@ func projectGovernanceV2(governance *Governance) *governanceV2 {
 			HandoffPolicy:   string(governance.Kickoff.Config.HandoffPolicy),
 			DocsPublication: string(governance.Kickoff.Config.DocsPublication),
 			ExplainerHTML:   string(governance.Kickoff.Config.ExplainerHTML),
+			LegacyRef:       governance.Kickoff.LegacyRef,
 			SealedAt:        sealedAt,
 			SealedBy:        governance.Kickoff.SealedBy,
 		},
@@ -243,28 +248,29 @@ func ProjectStatusV2(status Status) (StatusV2Projection, error) {
 	}
 
 	projected := StatusV2Projection{
-		SchemaName:      status.SchemaName,
-		SchemaVersion:   status.SchemaVersion,
-		ChangeName:      status.ChangeName,
-		ArtifactStore:   status.ArtifactStore,
-		PlanningHome:    projectPlanningHomeV2(status.PlanningHome),
-		ChangeRoot:      status.ChangeRoot,
-		ArtifactPaths:   projectArtifactPathsV2(status.ArtifactPaths),
-		ContextFiles:    projectArtifactPathsV2(status.ContextFiles),
-		Artifacts:       artifacts,
-		TaskProgress:    projectTaskProgressV2(status.TaskProgress),
-		Dependencies:    projectDependenciesV2(status.Dependencies),
-		ApplyState:      status.ApplyState,
-		ActionContext:   projectActionContextV2(status.ActionContext),
-		Relationships:   projectRelationshipsV2(status.Relationships),
-		Consent:         status.Consent,
-		Archived:        status.Archived,
-		Governance:      projectGovernanceV2(status.Governance),
-		GateQuestion:    status.GateQuestion,
-		Publication:     status.Publication,
-		NextRecommended: status.NextRecommended,
-		BlockedReasons:  status.BlockedReasons,
-		Notes:           status.Notes,
+		SchemaName:       status.SchemaName,
+		SchemaVersion:    status.SchemaVersion,
+		ChangeName:       status.ChangeName,
+		ArtifactStore:    status.ArtifactStore,
+		PlanningHome:     projectPlanningHomeV2(status.PlanningHome),
+		ChangeRoot:       status.ChangeRoot,
+		ArtifactPaths:    projectArtifactPathsV2(status.ArtifactPaths),
+		ContextFiles:     projectArtifactPathsV2(status.ContextFiles),
+		Artifacts:        artifacts,
+		TaskProgress:     projectTaskProgressV2(status.TaskProgress),
+		Dependencies:     projectDependenciesV2(status.Dependencies),
+		ApplyState:       status.ApplyState,
+		ActionContext:    projectActionContextV2(status.ActionContext),
+		Relationships:    projectRelationshipsV2(status.Relationships),
+		Consent:          status.Consent,
+		Archived:         status.Archived,
+		Governance:       projectGovernanceV2(status.Governance),
+		GateQuestion:     status.GateQuestion,
+		Publication:      status.Publication,
+		NextRecommended:  status.NextRecommended,
+		CandidateChanges: status.CandidateChanges,
+		BlockedReasons:   status.BlockedReasons,
+		Notes:            status.Notes,
 	}
 	projected.TechnicalContext = status.TechnicalContext
 	projected.Workflow = status.Workflow

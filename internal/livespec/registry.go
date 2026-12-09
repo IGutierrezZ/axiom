@@ -47,6 +47,11 @@ type RegistryOptions struct {
 	ExcludeChange string
 	SpecsOnly     bool
 	Pattern       reqid.Pattern
+	// Legacy son los identificadores del legado aún no adoptado (`sdd.legacy_sources`):
+	// solo ocupan números en el asignador, de modo que NextFree y la numeración de los
+	// provisionales los saltan; no son apariciones (ni identidad ni repetidos), porque
+	// adoptar un requisito con su mismo ID es legítimo. Los no válidos para Pattern se ignoran.
+	Legacy []string
 }
 
 // Registry es el índice único de identificadores de requisito (D6) de las
@@ -74,6 +79,9 @@ func (r *Registry) Pattern() reqid.Pattern { return r.pattern }
 // es un error: el registro queda vacío en esa parte.
 func LoadRegistry(planningHome string, opts RegistryOptions) (*Registry, error) {
 	reg := &Registry{pattern: opts.Pattern, byID: map[string][]IDRef{}, byKey: map[identityKey][]IDRef{}, alloc: reqid.NewAllocator(opts.Pattern)}
+	for _, id := range opts.Legacy {
+		_ = reg.alloc.Occupy(id) // un ID no válido para el patrón no ocupa nada
+	}
 
 	specsDir := filepath.Join(planningHome, "specs")
 	capabilities, err := subdirectories(specsDir)

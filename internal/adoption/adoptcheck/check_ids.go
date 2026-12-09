@@ -228,14 +228,26 @@ func (c *checker) checkProjectIDs(discards []adoption.Discard) {
 
 func (c *checker) failPatternUndeclared(proposal *adoption.PatternProposal, count int, examples []string) {
 	origin := "por defecto"
-	if c.loc.Declarations.SDD != nil && c.loc.Declarations.SDD.IDPattern != nil {
+	declared := c.loc.Declarations.SDD != nil && c.loc.Declarations.SDD.IDPattern != nil
+	if declared {
 		origin = "declarado en axiom.yaml"
 	}
-	head := fmt.Sprintf("el patrón efectivo `%s` (%s) no reconoce %d identificador(es) del origen", c.pattern.Template(), origin, count)
+	head := fmt.Sprintf("el patrón efectivo `%s` (%s) no reconoce %d identificador(es) del origen", strings.Join(c.pattern.Templates(), "`, `"), origin, count)
 	if len(examples) > 0 {
 		head += " (por ejemplo " + quoteList(examples) + ")"
 	}
 	scheme := proposal.SchemeConflicts()
+	if len(scheme) == 0 && proposal.Template != "" && declared {
+		// H-15: el patrón declarado se conserva; la plantilla del origen se añade a la lista.
+		var items []string
+		for _, template := range append(c.pattern.Templates(), proposal.Template) {
+			items = append(items, fmt.Sprintf("%q", template))
+		}
+		c.fail(RulePatternUndeclared, "sdd.id_pattern",
+			"%s; el origen propone `%s`: añade esa plantilla a `sdd.id_pattern` en axiom.yaml, que pasa a ser la lista `id_pattern: [%s]` (la primera sigue siendo la canónica de los identificadores nuevos), en la rama de trabajo de la adopción (la del cambio, o la de integración del repositorio de specs en multirepo) y vuelve a ejecutar `adopt check`",
+			head, proposal.Template, strings.Join(items, ", "))
+		return
+	}
 	if len(scheme) == 0 && proposal.Template != "" {
 		c.fail(RulePatternUndeclared, "sdd.id_pattern",
 			"%s; el origen propone `%s`: copia en axiom.yaml las líneas `sdd:` e `  id_pattern: \"%s\"` (si ya existe el bloque `sdd:`, añade solo `id_pattern`) en la rama de trabajo de la adopción (la del cambio, o la de integración del repositorio de specs en multirepo) y vuelve a ejecutar `adopt check`",
