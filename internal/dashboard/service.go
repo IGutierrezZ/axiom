@@ -1202,9 +1202,9 @@ func (s *Service) VerifyIncrement(name string) (*IncrementActionResponse, error)
 
 // CreateHandoff serializa y guarda un relevo formal estructurado en el cambio indicado.
 func (s *Service) CreateHandoff(req CreateHandoffRequest) (*CreateHandoffResponse, error) {
-	change := strings.TrimSpace(req.Change)
-	if change == "" {
-		return nil, fmt.Errorf("el nombre del cambio es obligatorio")
+	change, err := pathsafe.Name(strings.TrimSpace(req.Change))
+	if err != nil {
+		return nil, fmt.Errorf("el nombre del cambio es obligatorio y debe ser válido: %w", err)
 	}
 
 	targetPath, err := s.requireActiveIncrement(change)

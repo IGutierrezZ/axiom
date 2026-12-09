@@ -13,6 +13,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 	"github.com/IGutierrezZ/axiom/v4/internal/changestart"
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathsafe"
 )
 
 // Alta de un cambio desde un work item (D-08, prov:WEB:9). Secuencia: validación, fase 1 (o el
@@ -74,7 +75,7 @@ func validateStartRequest(req WorkItemStartRequest) (ref string, bad *workItemFa
 			return "", invalidWorkItemRequest("la referencia del work item debe tener entre 1 y 512 caracteres, sin saltos de línea ni caracteres de control")
 		}
 	default:
-		if bad := validWorkItemChange(req.Change); bad != nil {
+		if _, bad := validWorkItemChange(req.Change); bad != nil {
 			return "", bad
 		}
 	}
@@ -100,11 +101,16 @@ func validPlainText(text string) bool {
 }
 
 // validWorkItemChange acepta solo un nombre de cambio válido (un componente de rama, nunca una ruta).
-func validWorkItemChange(change string) *workItemFailure {
+// Lo devuelve: quien forma una ruta con él usa ese valor (pathsafe.Name), no el de la petición.
+func validWorkItemChange(change string) (string, *workItemFailure) {
 	if err := changestart.ValidChangeName(change); err != nil {
-		return invalidWorkItemRequest("el nombre del cambio no es válido: " + err.Error())
+		return "", invalidWorkItemRequest("el nombre del cambio no es válido: " + err.Error())
 	}
-	return nil
+	name, err := pathsafe.Name(change)
+	if err != nil {
+		return "", invalidWorkItemRequest("el nombre del cambio no es válido: " + err.Error())
+	}
+	return name, nil
 }
 
 // StartFromWorkItem ejecuta el alta (D-08). Un fallo posterior a la fase 1 lleva `change` y las
@@ -147,15 +153,19 @@ func (s *Service) StartFromWorkItem(ctx context.Context, req WorkItemStartReques
 		if err != nil {
 			return nil, fail(stageStart, "", err)
 		}
-		change, externalRef, warnings = out.Change, out.ExternalRef, append(warnings, out.Warnings...)
-		if bad := validWorkItemChange(change); bad != nil {
+		externalRef, warnings = out.ExternalRef, append(warnings, out.Warnings...)
+		var bad *workItemFailure
+		if change, bad = validWorkItemChange(out.Change); bad != nil {
 			// La fase 1 devolvió un nombre que no puede llegar a una ruta: no se usa para nada más.
 			return nil, workItemFail(http.StatusUnprocessableEntity, "invalid_change_name",
 				"el nombre de cambio que derivó el work item no es válido: revisa el título y el tipo del work item")
 		}
 		fresh = out.Status == "staged"
 	} else {
-		change = req.Change
+		var bad *workItemFailure
+		if change, bad = validWorkItemChange(req.Change); bad != nil {
+			return nil, bad
+		}
 		out, err := gw.WorkItemStaged(cwd, change)
 		if err != nil {
 			return nil, fail(stageStart, "", err)
@@ -199,7 +209,8 @@ func (s *Service) StartFromWorkItem(ctx context.Context, req WorkItemStartReques
 
 // DiscardWorkItemStart retira solo el staging de un alta fallida (como `axiom change start --discard`).
 func (s *Service) DiscardWorkItemStart(ctx context.Context, req WorkItemDiscardRequest) (*WorkItemDiscardResponse, *workItemFailure) {
-	if bad := validWorkItemChange(req.Change); bad != nil {
+	change, bad := validWorkItemChange(req.Change)
+	if bad != nil {
 		return nil, bad
 	}
 	gw := s.integrationsGateway()
@@ -216,7 +227,7 @@ func (s *Service) DiscardWorkItemStart(ctx context.Context, req WorkItemDiscardR
 			"el alta desde un work item no aplica: "+app.Reason)
 	}
 	m, _ := manifest.Lookup(app.Plugin)
-	out, err := gw.DiscardWorkItem(cwd, req.Change)
+	out, err := gw.DiscardWorkItem(cwd, change)
 	if err != nil {
 		return nil, s.workItemGatewayFailure(ctx, m, err, "", "")
 	}
