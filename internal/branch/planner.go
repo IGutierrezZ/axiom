@@ -384,7 +384,7 @@ func sealedRoles(in PlanInput) []string {
 func touchingRoles(facts RepoFacts, sealed []string) []string {
 	var roles []string
 	for _, role := range sealed {
-		if multirole.IsReservedRole(role) || declaresRole(facts.Roles, role) {
+		if multirole.TouchesEveryRepository(role) || declaresRole(facts.Roles, role) {
 			roles = append(roles, role)
 		}
 	}

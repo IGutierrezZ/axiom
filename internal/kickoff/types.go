@@ -308,7 +308,7 @@ type GateState struct {
 // through this single function, so the two paths can never silently
 // diverge on which file a role's gate is judged against.
 func defaultRoleArtifactFiles(role string) (tasksFile, verifyFile string) {
-	if role == "fullstack" {
+	if multirole.UsesSharedTaskFiles(role) {
 		return "tasks.md", "verify-report.md"
 	}
 	return fmt.Sprintf("tasks.%s.md", role), fmt.Sprintf("verify-report.%s.md", role)

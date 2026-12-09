@@ -326,6 +326,9 @@ var ErrTopologyRequiresFullstack = errors.New("la topología monorepo-embedded s
 //   - monorepo-embedded: cualquier rol distinto de fullstack se rechaza; la
 //     política de compuerta de fullstack no se comprueba.
 func (a *SealArgs) ApplyTopology(topology workspace.TopologyType) error {
+	if err := a.checkSpecOnly(topology); err != nil {
+		return err
+	}
 	switch topology {
 	case workspace.TopologyMultirepo:
 		if a.ExecutionStyle == ExecutionContinuous {
@@ -670,4 +673,34 @@ func ParseShowArgs(args []string) (ShowArgs, error) {
 		return ShowArgs{}, fmt.Errorf("show requiere --change")
 	}
 	return parsed, nil
+}
+
+// ErrSpecOnlyRoster identifica el rechazo de un roster con el rol reservado `spec-only`
+// combinado con otro rol o fuera de la topología multirepo (H-20).
+var ErrSpecOnlyRoster = errors.New("el rol spec-only solo se sella como único rol y en multirepo")
+
+// checkSpecOnly aplica la regla del rol reservado `spec-only`: único rol del roster y solo en
+// multirepo, donde el repositorio de specs se trabaja in situ y el cambio no toca código. En
+// monorepo-embedded el repositorio de specs es el de código, y la regla de topología ya
+// admite solo `fullstack`.
+func (a *SealArgs) checkSpecOnly(topology workspace.TopologyType) error {
+	specOnly := false
+	for _, r := range a.Roles {
+		if strings.EqualFold(r.Role, multirole.RoleSpecOnly) {
+			specOnly = true
+		}
+	}
+	if !specOnly {
+		return nil
+	}
+	if len(a.Roles) > 1 {
+		return fmt.Errorf("kickoff seal: `spec-only` debe ser el único rol del cambio (%w); quita las demás banderas `--role` o sella sin `spec-only` si el cambio toca código", ErrSpecOnlyRoster)
+	}
+	if topology == workspace.TopologyMonorepoEmbedded {
+		return nil
+	}
+	if topology != workspace.TopologyMultirepo {
+		return fmt.Errorf("kickoff seal: `spec-only` solo se admite en la topología `multirepo` (%w); sin repositorios de código separados, sella con `fullstack`", ErrSpecOnlyRoster)
+	}
+	return nil
 }
