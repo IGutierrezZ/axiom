@@ -130,11 +130,21 @@ func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string)
 			bases = append(bases, filepath.Join(repo.rel, agentDir, "skills"))
 		}
 		for _, base := range bases {
-			rel := filepath.ToSlash(base)
-			if _, done := declared[strings.ToLower(rel)]; done || !holdsSkills(filepath.Join(workspaceDir, base)) {
-				continue
+			// El registro lee un solo nivel: la base se propone por sus skills
+			// directas, y cada categoría (<base>/<categoría>/<skill>/SKILL.md) aparte.
+			candidates := []string{}
+			if holdsSkills(filepath.Join(workspaceDir, base)) {
+				candidates = append(candidates, base)
 			}
-			found[rel] = struct{}{}
+			for _, category := range skillCategories(filepath.Join(workspaceDir, base)) {
+				candidates = append(candidates, filepath.Join(base, category))
+			}
+			for _, candidate := range candidates {
+				rel := filepath.ToSlash(candidate)
+				if _, done := declared[strings.ToLower(rel)]; !done {
+					found[rel] = struct{}{}
+				}
+			}
 		}
 	}
 	if len(found) == 0 {
@@ -166,6 +176,30 @@ func holdsSkills(dir string) bool {
 		}
 	}
 	return false
+}
+
+// skillCategories devuelve, ordenadas, las subcarpetas de dir que agrupan skills: sin
+// SKILL.md propio (una skill con ejemplos anidados no es una categoría) y con al
+// menos una skill directa. Baja un solo nivel de categoría.
+func skillCategories(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var categories []string
+	for _, entry := range entries {
+		sub := filepath.Join(dir, entry.Name())
+		if info, err := os.Stat(sub); err != nil || !info.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(sub, "SKILL.md")); err == nil {
+			continue
+		}
+		if holdsSkills(sub) {
+			categories = append(categories, entry.Name())
+		}
+	}
+	return categories
 }
 
 // runProjectInstall ajusta la instalación al proyecto: filtra las skills de stack

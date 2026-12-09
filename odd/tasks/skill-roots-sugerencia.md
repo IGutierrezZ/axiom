@@ -42,7 +42,7 @@ Activo por el brief de la sesión (RED observado antes del arreglo). Runner: `go
 ## Tareas
 
 - [x] **T1 · Todos los repositorios** (ruta: inline; unidad < 100 líneas). RED: `TestSetupOffersSkillRootsFromEveryProjectRepository` con una entrada de `repositories:` y un repositorio git no declarado bajo la maestra, ambos con skills. GREEN: lista de repositorios ampliada y `skills/` para los no indexados. Comprobación: `go test ./internal/cli -run 'TestSetup.*SkillRoots'`.
-- [ ] **T2 · Nivel de categoría** (ruta: inline; unidad < 100 líneas). RED: `TestSetupOffersSkillRootsPerCategory` con `.github/skills/back/<skill>/SKILL.md` y `.github/skills/front/<skill>/SKILL.md`. GREEN: propuesta por categoría. Comprobación: la misma.
+- [x] **T2 · Nivel de categoría** (ruta: inline; unidad < 100 líneas). RED: `TestSetupOffersSkillRootsPerCategory` con `.github/skills/back/<skill>/SKILL.md` y `.github/skills/front/<skill>/SKILL.md`. GREEN: propuesta por categoría. Comprobación: la misma.
 - [ ] **T3 · Documentación y cierre** (ruta: inline). Guía de migración (retirar el límite conocido) y manual; `axiom archive integrate --odd skill-roots-sugerencia`.
 
 ## Spec viva
