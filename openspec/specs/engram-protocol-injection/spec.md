@@ -153,3 +153,20 @@ En un proyecto `multirepo` de ámbito workspace, `axiom setup` y `axiom sync` DE
 - **CUANDO** se ejecuta `axiom setup`
 - **ENTONCES** el fichero no cambia y la entrada MCP lleva `--project equipo-x`
 
+### Requirement: Axiom Resuelve el Proyecto de Engram Fijado en la Maestra (RF-ENG-09)
+
+En un proyecto `multirepo`, cuando `<maestra>/.engram/config.json` declara un `project_name` no vacío, el estado SDD con almacén `engram` y el espejo del índice de skills DEBEN usar ese proyecto, el mismo que recibe la entrada MCP de Engram con `--project` (RF-ENG-08), también desde un repositorio o un worktree con remoto git. `ENGRAM_PROJECT` DEBE seguir mandando en el estado SDD. Sin ese fichero, con un fichero ilegible, con `project_name` vacío o en otra topología, el proyecto resuelto NO DEBE cambiar.
+
+#### Scenario: Repositorio de specs con remoto
+
+- **DADO** un multirepo cuya maestra declara `project_name: equipo-x` en `.engram/config.json`
+- **Y** un repositorio de specs con remoto `origin` llamado `specs-repo`
+- **CUANDO** se resuelve el proyecto de Engram desde el repositorio de specs
+- **ENTONCES** el proyecto es `equipo-x`
+
+#### Scenario: Monorepo sin cambios
+
+- **DADO** un monorepo con remoto `origin` llamado `example-repo`
+- **CUANDO** el estado SDD resuelve el proyecto de Engram desde su raíz
+- **ENTONCES** el proyecto es `example-repo`, como antes
+

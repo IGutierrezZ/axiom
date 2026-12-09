@@ -12,6 +12,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
 	"github.com/IGutierrezZ/axiom/v4/internal/skillregistry"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 func init() {
@@ -346,11 +347,14 @@ func productionMirror(cwd, home string) skillregistry.MirrorFunc {
 	}
 }
 
-// resolveEngramProject returns the Engram project scope of a workspace. Open
-// decision O-5 (not resolved here): the exact project-name rule for a
-// workspace. The workspace directory name is the current resolution and this
-// function is the single parameter point (D-11).
+// resolveEngramProject returns the Engram project scope of a workspace, the
+// single parameter point (D-11). In a multirepo it is the project fixed in
+// `<master>/.engram/config.json`, the same one the Engram MCP entry receives
+// as `--project` (RF-ENG-08); otherwise the workspace directory name.
 func resolveEngramProject(cwd string) string {
+	if project := workspace.EngramProjectName(cwd); project != "" {
+		return project
+	}
 	return filepath.Base(cwd)
 }
 

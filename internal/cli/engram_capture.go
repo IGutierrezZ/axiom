@@ -3,7 +3,6 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -29,10 +28,6 @@ func engramPromptCaptureDisabled(scope InstallScope, workspaceDir string) bool {
 	return !loc.Config.PromptCaptureEnabled()
 }
 
-// engramProjectConfigPath es el fichero con el que Engram fija el proyecto de una
-// carpeta (`engram init`): `project_name` manda sobre la detección por carpeta.
-var engramProjectConfigPath = filepath.Join(".engram", "config.json")
-
 // ensureEngramWorkspaceProject fija el proyecto de Engram de un multirepo (H-19) y lo
 // devuelve para la entrada MCP del proyecto (`--project`). La maestra contiene varios
 // repositorios y Engram la ve ambigua; desde un repositorio o un worktree resolvería
@@ -47,25 +42,17 @@ func ensureEngramWorkspaceProject(scope InstallScope, workspaceDir string) (proj
 	if scope != ScopeWorkspace || workspaceDir == "" {
 		return "", "", nil
 	}
-	loc, locErr := workspace.Locate(workspaceDir)
-	if locErr != nil || loc.Config == nil || loc.Config.Workspace.Topology != workspace.TopologyMultirepo {
-		return "", "", nil
-	}
-	path := filepath.Join(loc.Master, engramProjectConfigPath)
-	raw, readErr := os.ReadFile(path)
+	cfg, ok, readErr := workspace.LocateEngramProjectConfig(workspaceDir)
 	switch {
-	case readErr == nil:
-		var cfg struct {
-			ProjectName string `json:"project_name"`
-		}
-		if json.Unmarshal(raw, &cfg) != nil {
-			return "", "", nil
-		}
-		return strings.TrimSpace(cfg.ProjectName), "", nil
-	case !os.IsNotExist(readErr):
-		return "", "", fmt.Errorf("leer %s: %w", path, readErr)
+	case !ok:
+		return "", "", nil
+	case readErr != nil:
+		return "", "", readErr
+	case cfg.Exists:
+		return cfg.Name, "", nil
 	}
-	project = strings.ToLower(filepath.Base(filepath.Clean(loc.Master)))
+	path := cfg.Path
+	project = strings.ToLower(filepath.Base(filepath.Clean(cfg.Master)))
 	content, _ := json.MarshalIndent(map[string]string{"project_name": project}, "", "  ")
 	if _, err := filemerge.WriteFileAtomic(path, append(content, '\n'), 0o644); err != nil {
 		return "", "", fmt.Errorf("fijar el proyecto de Engram en %s: %w", path, err)
