@@ -416,7 +416,8 @@ func gatePublicationDTO(p *sddstatus.PublicationProjection) *GatePublicationDTO 
 // RecordGate registra la decisión de la puerta proyectada (D8). Cada paso responde y para; ninguno
 // escribe antes del último, que delega en el núcleo con el digest que la persona vio.
 func (s *Service) RecordGate(ctx context.Context, req GateRecordRequest) (*GateRecorded, *MarksRefusal) {
-	if pathsafe.Component(req.Change) != nil {
+	change, nameErr := pathsafe.Name(req.Change)
+	if nameErr != nil {
 		return nil, jsonBodyInvalid(codeGateBodyInvalid, "el nombre del cambio no es válido")
 	}
 	if !req.Confirm {
@@ -425,11 +426,11 @@ func (s *Service) RecordGate(ctx context.Context, req GateRecordRequest) (*GateR
 	if req.Digest == "" {
 		return nil, gateArgsInvalid("la decisión exige el digest del artefacto que se ha visto; no se ha escrito nada")
 	}
-	input, refusal := gateRecordInput(req)
+	input, refusal := gateRecordInput(change, req)
 	if refusal != nil {
 		return nil, refusal
 	}
-	session, refusal := s.openGateSession(ctx, req.Change)
+	session, refusal := s.openGateSession(ctx, change)
 	if refusal != nil {
 		return nil, refusal
 	}
@@ -449,7 +450,7 @@ func (s *Service) RecordGate(ctx context.Context, req GateRecordRequest) (*GateR
 	input.CWD = session.stop.RecordRoot
 	outcome, err := session.gw.Record(ctx, input)
 	if err != nil {
-		return nil, gateRecordRefusal(err, req.Change, session.stop.RecordRoot)
+		return nil, gateRecordRefusal(err, change, session.stop.RecordRoot)
 	}
 	return &GateRecorded{Record: gateRecordDTO(outcome), Notices: gateNotices(outcome.Notices)}, nil
 }
@@ -457,9 +458,9 @@ func (s *Service) RecordGate(ctx context.Context, req GateRecordRequest) (*GateR
 // gateRecordInput traduce el cuerpo a la orden del núcleo y valida su forma con las mismas reglas que
 // la CLI, antes de leer nada. La evidencia `{kind, commit, baseRef, text}` se mapea a los campos
 // `EvidenceKind`, `Commit`, `BaseRef` y `Evidence`; un `commitReview` ausente queda vacío (notify).
-func gateRecordInput(req GateRecordRequest) (sddgate.GateRecordInput, *MarksRefusal) {
+func gateRecordInput(change string, req GateRecordRequest) (sddgate.GateRecordInput, *MarksRefusal) {
 	in := sddgate.GateRecordInput{
-		Change: req.Change, Gate: kickoff.GateKey(req.Gate), Decision: kickoff.GateDecision(req.Decision),
+		Change: change, Gate: kickoff.GateKey(req.Gate), Decision: kickoff.GateDecision(req.Decision),
 		Reason: req.Reason, HandOff: req.HandOff, CommitReview: kickoff.CommitReviewMode(req.CommitReview),
 		ExpectedDigest: req.Digest,
 	}
@@ -559,13 +560,14 @@ func gateNotices(notices []sddgate.GateNotice) []GateNoticeDTO {
 // aprobación sin publicar y la publicación tras una cesión usan la misma ruta. Nunca ejecuta
 // `pushCommand`.
 func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*GatePublished, *MarksRefusal) {
-	if pathsafe.Component(req.Change) != nil {
+	change, nameErr := pathsafe.Name(req.Change)
+	if nameErr != nil {
 		return nil, jsonBodyInvalid(codeGateBodyInvalid, "el nombre del cambio no es válido")
 	}
 	if !req.Confirm {
 		return nil, gateConfirmMissing()
 	}
-	session, refusal := s.openGateSession(ctx, req.Change)
+	session, refusal := s.openGateSession(ctx, change)
 	if refusal != nil {
 		return nil, refusal
 	}
@@ -575,7 +577,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 	if stop.ExecutionStyle != string(kickoff.ExecutionCheckpointed) {
 		return nil, marksRefuse(http.StatusConflict, codeGateNotCheckpointed,
 			"la publicación desde el detalle solo existe en cambios con paradas de revisión (checkpointed)",
-			"publica con `axiom sdd publish --change "+req.Change+" --cwd "+stop.WorkspaceRoot+"` cuando corresponda")
+			"publica con `axiom sdd publish --change "+change+" --cwd "+stop.WorkspaceRoot+"` cuando corresponda")
 	}
 	if stop.ArtifactStore == string(sddstatus.ArtifactStoreEngram) || stop.ArtifactStore == string(sddstatus.ArtifactStoreNone) {
 		refusal := marksRefuse(http.StatusConflict, codePublishUnavailable,
@@ -599,7 +601,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 	default:
 		refusal := marksRefuse(http.StatusConflict, codePublicationNA,
 			"la publicación no se puede calcular ahora ("+publication.Unavailable+"); no se ha tocado nada",
-			"corrige el motivo con `axiom sdd status --change "+req.Change+" --cwd "+stop.WorkspaceRoot+"` y recarga el detalle")
+			"corrige el motivo con `axiom sdd status --change "+change+" --cwd "+stop.WorkspaceRoot+"` y recarga el detalle")
 		refusal.Details = map[string]any{"unavailable": publication.Unavailable}
 		return nil, refusal
 	}
@@ -611,7 +613,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 		return nil, refusal
 	}
 
-	result, err := session.gw.Publish(ctx, sddgate.ChangePublishRequest{CWD: stop.WorkspaceRoot, Change: req.Change, Branch: publication.Branch})
+	result, err := session.gw.Publish(ctx, sddgate.ChangePublishRequest{CWD: stop.WorkspaceRoot, Change: change, Branch: publication.Branch})
 	if err != nil {
 		var refused *branch.RefusalError
 		if errors.As(err, &refused) {
@@ -619,7 +621,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 		}
 		return nil, marksInternal(codeGatePublishFailed,
 			"no se pudo publicar", err,
-			"comprueba el remoto y repite la publicación, o publica con `axiom sdd publish --change "+req.Change+" --cwd "+stop.WorkspaceRoot+"`")
+			"comprueba el remoto y repite la publicación, o publica con `axiom sdd publish --change "+change+" --cwd "+stop.WorkspaceRoot+"`")
 	}
 	if r := result.Refusal; r != nil {
 		return nil, &MarksRefusal{HTTPStatus: http.StatusConflict, Status: marksStatusRefused, Code: r.Code, Label: r.Label,

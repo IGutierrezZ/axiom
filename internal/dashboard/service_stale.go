@@ -48,7 +48,8 @@ func (s *Service) GetStaleWorktrees() ([]StaleWorktreeDTO, error) {
 // rechazo del motor sale como *branch.RefusalError (409 tipado); una entrada que ya no es obsoleta, como
 // errStaleNotFound.
 func (s *Service) ResolveStaleWorktree(ctx context.Context, req ResolveStaleRequest) (*ResolveStaleResponse, error) {
-	if err := pathsafe.Component(req.Change); err != nil {
+	change, err := pathsafe.Name(req.Change)
+	if err != nil {
 		return nil, err
 	}
 	lane := branch.Lane(req.Lane)
@@ -71,7 +72,7 @@ func (s *Service) ResolveStaleWorktree(ctx context.Context, req ResolveStaleRequ
 	}
 	var entry *engine.StaleWorktree
 	for i := range stale {
-		if stale[i].Change == req.Change && stale[i].Lane == lane && stale[i].Kind == kind {
+		if stale[i].Change == change && stale[i].Lane == lane && stale[i].Kind == kind {
 			entry = &stale[i]
 			break
 		}
