@@ -37,13 +37,24 @@ func childGitRepositories(master string) []string {
 // lista los repositorios git que cuelgan de la carpeta maestra y propone la orden que los declara.
 // Con repositorio de specs basta repetir el alta con --force y los roles; sin él, el axiom.yaml de
 // la carpeta maestra impide indicarlo y hay que retirarlo antes. Sin repositorios git no hay nota.
-func gitRepositoriesNote(master, specsRepo string) string {
+// keptConfig es el axiom.yaml existente que el alta conserva ("" si lo escribió): con repositorio de
+// specs, repetir el alta con --force lo regeneraría y perdería lo que declara, así que la nota pide
+// editar su bloque roles: y desaparece si ya declara roles de código.
+func gitRepositoriesNote(master, specsRepo, keptConfig string) string {
+	specsRepo = strings.TrimSpace(specsRepo)
+	if specsRepo != "" && keptConfig != "" && declaresCodeRoles(keptConfig) {
+		return ""
+	}
 	repos := childGitRepositories(master)
 	if len(repos) == 0 {
 		return ""
 	}
 	found := fmt.Sprintf("Hay %d repositorios git encontrados bajo %s: %s.", len(repos), pathquote.Quote(master), strings.Join(repos, ", "))
-	if specsRepo = strings.TrimSpace(specsRepo); specsRepo != "" {
+	if specsRepo != "" && keptConfig != "" {
+		return fmt.Sprintf("%s Declara los roles de los repositorios de código editando el bloque `roles:` de %s. No repitas el alta con --force: regeneraría ese axiom.yaml y perdería lo que declara.",
+			found, pathquote.Quote(keptConfig))
+	}
+	if specsRepo != "" {
 		return fmt.Sprintf("%s Declara los roles de los repositorios de código repitiendo el alta: `axiom init --path %s --topology multirepo --specs-repo %s --force --role <clave>=<repo>[,<repo>...]`.",
 			found, pathquote.Quote(master), specsRepo)
 	}
@@ -54,9 +65,9 @@ func gitRepositoriesNote(master, specsRepo string) string {
 // multirepoVersioningNotes son los avisos de un alta multirepo (H-02): la spec en una carpeta que no
 // está en ningún repositorio git (la persona creería que ha terminado y la spec no viajaría por git) y,
 // si faltan el repositorio de specs o los roles, los repositorios git de la carpeta maestra con la
-// orden que los declara. Fuera de multirepo no hay avisos. proposeRoles es falso cuando el alta
-// adopta un axiom.yaml existente: repetirla con --force lo regeneraría sin sus roles.
-func multirepoVersioningNotes(opts InitOptions, master, home string, proposeRoles bool) []string {
+// orden que los declara (con keptConfig, el axiom.yaml existente que el alta conserva; véase
+// gitRepositoriesNote). Fuera de multirepo no hay avisos.
+func multirepoVersioningNotes(opts InitOptions, master, home, keptConfig string) []string {
 	if opts.Topology != string(workspace.TopologyMultirepo) {
 		return nil
 	}
@@ -64,12 +75,38 @@ func multirepoVersioningNotes(opts InitOptions, master, home string, proposeRole
 	if _, versioned := gitcommon.GitRootFromFiles(home); !versioned {
 		notes = append(notes, workspace.UnversionedSpecWarning(home))
 	}
-	if proposeRoles && (strings.TrimSpace(opts.SpecsRepository) == "" || len(opts.Roles) == 0) {
-		if note := gitRepositoriesNote(master, opts.SpecsRepository); note != "" {
+	if strings.TrimSpace(opts.SpecsRepository) == "" || len(opts.Roles) == 0 {
+		if note := gitRepositoriesNote(master, opts.SpecsRepository, keptConfig); note != "" {
 			notes = append(notes, note)
 		}
 	}
 	return notes
+}
+
+// keptConfigPath es el axiom.yaml existente que el alta conserva: configPath si no lo escribe, "" si sí.
+func keptConfigPath(writeConfig bool, configPath string) string {
+	if writeConfig {
+		return ""
+	}
+	return configPath
+}
+
+// declaresCodeRoles dice si el axiom.yaml de configPath declara algún rol con un repositorio distinto
+// de ".". Un fichero que no se puede cargar cuenta como declarado: sus violaciones ya se informan y no
+// se propone nada sobre él.
+func declaresCodeRoles(configPath string) bool {
+	cfg, err := workspace.LoadConfig(configPath)
+	if err != nil || cfg == nil {
+		return true
+	}
+	for _, role := range cfg.Roles {
+		for _, repo := range role.Repositories {
+			if p := strings.TrimSpace(repo.Path); p != "" && p != "." {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // createStandardDirs crea las carpetas canónicas del arnés SDD del perfil. Con un axiom.yaml ilegible
