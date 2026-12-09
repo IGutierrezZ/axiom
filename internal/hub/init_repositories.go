@@ -54,8 +54,9 @@ func gitRepositoriesNote(master, specsRepo string) string {
 // multirepoVersioningNotes son los avisos de un alta multirepo (H-02): la spec en una carpeta que no
 // está en ningún repositorio git (la persona creería que ha terminado y la spec no viajaría por git) y,
 // si faltan el repositorio de specs o los roles, los repositorios git de la carpeta maestra con la
-// orden que los declara. Fuera de multirepo no hay avisos.
-func multirepoVersioningNotes(opts InitOptions, master, home string) []string {
+// orden que los declara. Fuera de multirepo no hay avisos. proposeRoles es falso cuando el alta
+// adopta un axiom.yaml existente: repetirla con --force lo regeneraría sin sus roles.
+func multirepoVersioningNotes(opts InitOptions, master, home string, proposeRoles bool) []string {
 	if opts.Topology != string(workspace.TopologyMultirepo) {
 		return nil
 	}
@@ -63,7 +64,7 @@ func multirepoVersioningNotes(opts InitOptions, master, home string) []string {
 	if _, versioned := gitcommon.GitRootFromFiles(home); !versioned {
 		notes = append(notes, workspace.UnversionedSpecWarning(home))
 	}
-	if strings.TrimSpace(opts.SpecsRepository) == "" || len(opts.Roles) == 0 {
+	if proposeRoles && (strings.TrimSpace(opts.SpecsRepository) == "" || len(opts.Roles) == 0) {
 		if note := gitRepositoriesNote(master, opts.SpecsRepository); note != "" {
 			notes = append(notes, note)
 		}

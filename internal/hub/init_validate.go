@@ -153,7 +153,7 @@ func layoutViolations(opts InitOptions, markers ownMarkers) []string {
 	if opts.Topology != "multirepo" {
 		return []string{"el repositorio de especificaciones propio solo se admite en la topología multirepo"}
 	}
-	if layoutFor(opts).separate && markers.configPath != "" && !markers.pointer {
+	if layoutFor(opts).separate && markers.configPath != "" && !markers.pointer && !markers.specsConfig {
 		return []string{fmt.Sprintf("la carpeta ya tiene un axiom.yaml propio (%s): el repositorio de especificaciones solo se puede indicar en un alta nueva", filepath.Base(markers.configPath))}
 	}
 	return nil

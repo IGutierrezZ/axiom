@@ -174,3 +174,58 @@ func TestInitMultirepoStillRejectsAForeignPlanningHome(t *testing.T) {
 		t.Fatalf("se esperaba *ForeignPlanningHomeError sin SpecsRepository, se obtuvo %v", err)
 	}
 }
+
+// C1 (S13): una segunda persona clona el repositorio de specs, que ya trae axiom.yaml, y ejecuta
+// el alta en su maestra sin puntero. El alta adopta ese axiom.yaml como el existente (RF-HUB-04,
+// punto 4): no lo sobrescribe ni lo confirma, escribe solo el puntero e informa AlreadyExisted.
+func TestInitMultirepoAdoptsTheSpecsRepoConfigWithoutPointer(t *testing.T) {
+	requireGit(t)
+	master := filepath.Join(t.TempDir(), "maestra")
+	specs := newGitRepository(t, filepath.Join(master, "repo-specs"))
+	if _, err := NewInitializer(nil, nil).Init(InitOptions{
+		Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs", Roles: multirepoRoles(),
+	}); err != nil {
+		t.Fatalf("alta inicial: %v", err)
+	}
+	// La segunda persona tiene el repositorio clonado, pero no el puntero, que no se versiona.
+	pointerPath := filepath.Join(master, workspace.WorkspacePointerFilename)
+	if err := os.Remove(pointerPath); err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(specs, "axiom.yaml")
+	before, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := gitOutput(t, specs, "rev-parse", "HEAD")
+
+	res, err := NewInitializer(nil, nil).Init(InitOptions{
+		Path: master, Name: "Otra", Topology: "multirepo", SpecsRepository: "repo-specs",
+	})
+	if err != nil {
+		t.Fatalf("el alta sobre un repositorio de specs con axiom.yaml debía adoptarlo: %v", err)
+	}
+	after, _ := os.ReadFile(configPath)
+	if string(after) != string(before) {
+		t.Errorf("el axiom.yaml del repositorio de specs se sobrescribió:\nantes:\n%s\ndespués:\n%s", before, after)
+	}
+	if !res.AlreadyExisted {
+		t.Error("AlreadyExisted debía ser true: el axiom.yaml ya existía")
+	}
+	if res.ConfigPath != configPath {
+		t.Errorf("ConfigPath = %s, quiero %s", res.ConfigPath, configPath)
+	}
+	if got := gitOutput(t, specs, "rev-parse", "HEAD"); got != head {
+		t.Errorf("el alta no debía confirmar nada en el repositorio de specs: HEAD %s → %s", head, got)
+	}
+	pointer, err := os.ReadFile(pointerPath)
+	if err != nil || strings.TrimSpace(string(pointer)) != "config: repo-specs/axiom.yaml" {
+		t.Errorf("puntero = %q (err=%v)", pointer, err)
+	}
+	if notesContain(res.Notes, "--force --role") {
+		t.Errorf("sobre un axiom.yaml adoptado no se propone repetir el alta con --force: %q", res.Notes)
+	}
+	if !notesContain(res.Notes, "Se adopta") {
+		t.Errorf("una nota debía decir que se adopta el axiom.yaml existente: %q", res.Notes)
+	}
+}
