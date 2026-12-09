@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -898,7 +899,7 @@ func (s *Service) GetLivingSpecDetail(domain string) (*livingdoc.LivingSpecEntry
 
 // SwitchWorkspace conmuta en tiempo de ejecución el proyecto gestionado por el servicio.
 func (s *Service) SwitchWorkspace(targetPath string) (*WorkspaceDTO, error) {
-	absPath, err := filepath.Abs(targetPath)
+	absPath, err := panelDir(targetPath, "")
 	if err != nil {
 		return nil, fmt.Errorf("ruta de workspace inválida: %w", err)
 	}
@@ -923,12 +924,8 @@ func (s *Service) SwitchWorkspace(targetPath string) (*WorkspaceDTO, error) {
 
 // GetProjects obtiene la lista de proyectos registrados en el Hub global y el activo.
 func (s *Service) GetProjects() (*ProjectListDTO, error) {
-	if s.hubManager == nil {
-		mgr, err := hub.NewManager("")
-		if err != nil {
-			return nil, err
-		}
-		s.hubManager = mgr
+	if err := s.ensureHubManager(); err != nil {
+		return nil, err
 	}
 
 	projects, err := s.hubManager.List()
@@ -955,27 +952,24 @@ func (s *Service) GetProjects() (*ProjectListDTO, error) {
 
 // AddProject registra un proyecto existente en el Hub.
 func (s *Service) AddProject(req ProjectAddRequest) (*hub.WorkspaceRecord, error) {
-	if s.hubManager == nil {
-		mgr, err := hub.NewManager("")
-		if err != nil {
-			return nil, err
-		}
-		s.hubManager = mgr
+	if err := s.ensureHubManager(); err != nil {
+		return nil, err
 	}
 
-	if req.Path == "" {
-		return nil, errors.New("debes especificar la ruta del proyecto ('path')")
+	path, err := panelDir(req.Path, "debes especificar la ruta del proyecto ('path')")
+	if err != nil {
+		return nil, err
 	}
 
 	// El hub rechaza los worktrees enlazados con un mensaje que nombra su checkout principal.
-	return s.hubManager.RegisterWithWorktreePrefs(req.Path, req.Name, req.Topology, hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot})
+	return s.hubManager.RegisterWithWorktreePrefs(path, req.Name, req.Topology, hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot})
 }
 
 // InitProject inicializa un proyecto con axiom.yaml y lo registra.
 func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, error) {
-	targetPath := req.Path
-	if targetPath == "" {
-		targetPath = s.getRootPath()
+	targetPath, err := panelDir(cmp.Or(req.Path, s.getRootPath()), "")
+	if err != nil {
+		return nil, err
 	}
 
 	ini := hub.NewInitializer(s.hubManager, s.hubDetector)
@@ -1202,9 +1196,9 @@ func (s *Service) VerifyIncrement(name string) (*IncrementActionResponse, error)
 
 // CreateHandoff serializa y guarda un relevo formal estructurado en el cambio indicado.
 func (s *Service) CreateHandoff(req CreateHandoffRequest) (*CreateHandoffResponse, error) {
-	change := strings.TrimSpace(req.Change)
-	if change == "" {
-		return nil, fmt.Errorf("el nombre del cambio es obligatorio")
+	change, err := pathsafe.Name(strings.TrimSpace(req.Change))
+	if err != nil {
+		return nil, fmt.Errorf("el nombre del cambio es obligatorio y debe ser válido: %w", err)
 	}
 
 	targetPath, err := s.requireActiveIncrement(change)

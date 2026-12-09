@@ -66,7 +66,8 @@ func changeFolderFor(changeRoot string) (integrations.Folder, bool) {
 // GetChangeIntegrations arma la pestaña del cambio. Un nombre inválido o un cambio inexistente son
 // fallos tipados; cualquier lectura que falle es un error parcial en la propia respuesta.
 func (s *Service) GetChangeIntegrations(name string) (*ChangeIntegrationsDTO, *integrationsError) {
-	if pathsafe.Component(name) != nil {
+	name, nameErr := pathsafe.Name(name)
+	if nameErr != nil {
 		return nil, integrationsFail(400, "invalid_change_name", "el nombre del cambio no es válido")
 	}
 	location, err := s.locateIncrement(name)

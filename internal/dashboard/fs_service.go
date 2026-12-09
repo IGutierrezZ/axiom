@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/pathsafe"
 )
 
 // BrowseDirectories explora y lista los subdirectorios locales de una ruta dada,
@@ -17,7 +19,14 @@ func (s *Service) BrowseDirectories(targetPath string) (*FileSystemBrowseResult,
 	workspaceDir := s.getRootPath()
 	sep := string(filepath.Separator)
 
-	resolved := strings.TrimSpace(targetPath)
+	resolved := ""
+	if strings.TrimSpace(targetPath) != "" {
+		clean, err := panelDir(targetPath, "")
+		if err != nil {
+			return nil, err
+		}
+		resolved = clean
+	}
 	if resolved == "" {
 		if workspaceDir != "" && isDir(workspaceDir) {
 			resolved = workspaceDir
@@ -121,11 +130,8 @@ func (s *Service) PickFolderNative(ctx context.Context, initialPath string) (str
 
 // nativePickerInitial devuelve initialPath limpio si es una carpeta absoluta que existe, o "".
 func nativePickerInitial(initialPath string) string {
-	if initialPath == "" || !filepath.IsAbs(initialPath) {
-		return ""
-	}
-	clean := filepath.Clean(initialPath)
-	if !isDir(clean) {
+	clean, err := pathsafe.LocalPath(initialPath)
+	if err != nil || !isDir(clean) {
 		return ""
 	}
 	return clean

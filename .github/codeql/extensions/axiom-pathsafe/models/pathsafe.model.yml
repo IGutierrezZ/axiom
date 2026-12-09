@@ -1,0 +1,14 @@
+# barrierModel(package, type, subtypes, name, signature, ext, output, kind, provenance)
+# - Name: nombre validado como un único componente de ruta (pathsafe.Component).
+# - Join: ruta unida que queda dentro de su base (pathsafe.Within).
+# - LocalPath: ruta absoluta que elige la persona en el panel local, limpia y sin
+#   caracteres nulos; el acceso de páginas ajenas lo impide la comprobación de
+#   Host y Origin del servidor del panel.
+extensions:
+  - addsTo:
+      pack: codeql/go-all
+      extensible: barrierModel
+    data:
+      - ["github.com/IGutierrezZ/axiom/v4/internal/pathsafe", "", false, "Name", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      - ["github.com/IGutierrezZ/axiom/v4/internal/pathsafe", "", false, "Join", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      - ["github.com/IGutierrezZ/axiom/v4/internal/pathsafe", "", false, "LocalPath", "", "", "ReturnValue[0]", "path-injection", "manual"]

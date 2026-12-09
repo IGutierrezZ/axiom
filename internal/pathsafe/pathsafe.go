@@ -70,6 +70,40 @@ func componentProblem(name string) string {
 	return ""
 }
 
+// Name valida name con Component y lo devuelve. Es la forma de recoger un nombre
+// que llega de fuera (una petición del panel) cuando después se usa para formar
+// una ruta: el análisis de CodeQL trata su resultado como saneado
+// (.github/codeql/extensions/axiom-pathsafe), cosa que no puede hacer con la
+// guarda `Component(name) != nil`. Usa siempre el valor devuelto, no el original.
+func Name(name string) (string, error) {
+	if err := Component(name); err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
+// ErrInvalidLocalPath es la causa de todo rechazo de LocalPath.
+var ErrInvalidLocalPath = errors.New("ruta no válida")
+
+// LocalPath valida una ruta de carpeta que elige la persona en el panel local (un
+// proyecto, la carpeta del explorador, la carpeta inicial del selector) y la
+// devuelve normalizada con filepath.Clean: absoluta y sin caracteres nulos. No
+// restringe a qué carpeta apunta, porque elegir cualquier carpeta propia es la
+// función del panel; lo que impide que una página ajena llegue aquí es la
+// comprobación de Host y Origin del servidor. CodeQL trata su resultado como
+// saneado.
+func LocalPath(p string) (string, error) {
+	switch {
+	case strings.TrimSpace(p) == "":
+		return "", fmt.Errorf("%w: está vacía", ErrInvalidLocalPath)
+	case strings.ContainsRune(p, 0):
+		return "", fmt.Errorf("%w %q: contiene caracteres nulos", ErrInvalidLocalPath, p)
+	case !filepath.IsAbs(p):
+		return "", fmt.Errorf("%w %q: no es absoluta", ErrInvalidLocalPath, p)
+	}
+	return filepath.Clean(p), nil
+}
+
 // Join valida name con Component, lo une a base y comprueba que el resultado queda
 // dentro de base. Devuelve la ruta unida.
 func Join(base, name string) (string, error) {

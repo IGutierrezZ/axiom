@@ -705,7 +705,11 @@ func (s *Server) handleIncrementVerify(w http.ResponseWriter, r *http.Request) {
 		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido: " + err.Error()})
 		return
 	}
-	res, err := s.service.VerifyIncrement(req.Name)
+	name, ok := s.panelName(w, req.Name, "el nombre del incremento es obligatorio")
+	if !ok {
+		return
+	}
+	res, err := s.service.VerifyIncrement(name)
 	if err != nil {
 		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
 		return
@@ -718,10 +722,8 @@ func (s *Server) handleIncrementDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	name := strings.TrimPrefix(r.URL.Path, "/api/increments/")
-	name = strings.TrimSpace(name)
-	if name == "" {
-		http.Error(w, "Nombre de incremento requerido", http.StatusBadRequest)
+	name, ok := s.panelName(w, strings.TrimPrefix(r.URL.Path, "/api/increments/"), "Nombre de incremento requerido")
+	if !ok {
 		return
 	}
 
@@ -743,12 +745,17 @@ func (s *Server) handleMigrateCumulative(w http.ResponseWriter, r *http.Request)
 		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido"})
 		return
 	}
-	if strings.TrimSpace(req.Change) == "" || strings.TrimSpace(req.Role) == "" {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Campos 'change' y 'role' son requeridos"})
+	const missing = "Campos 'change' y 'role' son requeridos"
+	change, ok := s.panelName(w, req.Change, missing)
+	if !ok {
+		return
+	}
+	role, ok := s.panelName(w, req.Role, missing)
+	if !ok {
 		return
 	}
 
-	count, err := s.service.MigrateIncompleteTasksToCumulative(req.Change, req.Role)
+	count, err := s.service.MigrateIncompleteTasksToCumulative(change, role)
 	if err != nil {
 		// Un rechazo tipado de la guarda A es un 409 con su código y su continuación, como en el alta
 		// de un cambio (RF-WEB-09); solo lo inesperado es un error interno.
@@ -790,9 +797,8 @@ func (s *Server) handleRoles(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleHandoffs(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		change := r.URL.Query().Get("change")
-		if change == "" {
-			http.Error(w, "Parámetro 'change' es requerido", http.StatusBadRequest)
+		change, ok := s.panelName(w, r.URL.Query().Get("change"), "Parámetro 'change' es requerido")
+		if !ok {
 			return
 		}
 
@@ -864,56 +870,6 @@ func (s *Server) handleSkillsScan(w http.ResponseWriter, r *http.Request) {
 	s.respondJSON(w, http.StatusOK, report)
 }
 
-func (s *Server) handleSkillsApprove(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-
-	var req SkillActionDTO
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		http.Error(w, "Campo 'name' es requerido en el cuerpo JSON", http.StatusBadRequest)
-		return
-	}
-
-	warning, err := s.service.ApproveSkill(req.Name)
-	if err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	message := fmt.Sprintf("Skill '%s' aprobada e instalada con éxito", req.Name)
-	if warning != "" {
-		// Warning, never an error: the promotion stands (RF-SKI-04).
-		message += " (aviso: " + warning + ")"
-	}
-	s.respondJSON(w, http.StatusOK, map[string]string{
-		"status":  "approved",
-		"message": message,
-	})
-}
-
-func (s *Server) handleSkillsReject(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-
-	var req SkillActionDTO
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		http.Error(w, "Campo 'name' es requerido en el cuerpo JSON", http.StatusBadRequest)
-		return
-	}
-
-	if err := s.service.RejectSkill(req.Name); err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	s.respondJSON(w, http.StatusOK, map[string]string{
-		"status":  "rejected",
-		"message": fmt.Sprintf("Propuesta '%s' descartada del buzón", req.Name),
-	})
-}
-
 func (s *Server) handleArchiveSpecs(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
@@ -932,10 +888,8 @@ func (s *Server) handleArchiveSpecDetail(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	domain := strings.TrimPrefix(r.URL.Path, "/api/archive/specs/")
-	domain = strings.TrimSpace(domain)
-	if domain == "" {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "Dominio de especificación requerido"})
+	domain, ok := s.panelName(w, strings.TrimPrefix(r.URL.Path, "/api/archive/specs/"), "Dominio de especificación requerido")
+	if !ok {
 		return
 	}
 	entry, content, err := s.service.GetLivingSpecDetail(domain)

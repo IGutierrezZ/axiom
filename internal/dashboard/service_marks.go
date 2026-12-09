@@ -207,7 +207,8 @@ func (s *Service) marksAvailability(change string) (marksContext, *MarksRefusal)
 // marksAvailabilityAt evalúa D14 con el motivo de topología antes que `marks_publisher_missing`:
 // topología, publicador, tipo de cambio (ODD, archivado), función activa y batería.
 func (s *Service) marksAvailabilityAt(loc workspace.Location, change string) (marksContext, *MarksRefusal) {
-	if pathsafe.Component(change) != nil {
+	change, nameErr := pathsafe.Name(change)
+	if nameErr != nil {
 		return marksContext{}, marksBodyInvalid("el nombre del cambio no es válido")
 	}
 	if topology, _ := loc.GoverningTopology(); topology != workspace.TopologyMultirepo {
@@ -386,10 +387,11 @@ func (s *Service) incrementAcceptanceMarks(loc workspace.Location, change string
 // RecordMark valida y añade una marca a `pruebas-estado.yaml` del cambio (D5, D6, D7). Solo añade:
 // el contenido previo del fichero es prefijo exacto del nuevo.
 func (s *Service) RecordMark(ctx context.Context, req MarkRequest) (*MarkRecorded, *MarksRefusal) {
-	if pathsafe.Component(req.Change) != nil {
+	change, nameErr := pathsafe.Name(req.Change)
+	if nameErr != nil {
 		return nil, marksBodyInvalid("el nombre del cambio no es válido")
 	}
-	mc, refusal := s.marksAvailability(req.Change)
+	mc, refusal := s.marksAvailability(change)
 	if refusal != nil {
 		return nil, refusal
 	}
@@ -490,7 +492,8 @@ func writeFileAtomic(dir, dest string, data []byte) error {
 // confirmación se comprueba antes de leer nada de git; sin pendientes responde
 // `nothing_to_publish` sin llamar al publicador.
 func (s *Service) PublishMarks(ctx context.Context, req PublishMarksRequest) (*MarksPublished, *MarksRefusal) {
-	if pathsafe.Component(req.Change) != nil {
+	change, nameErr := pathsafe.Name(req.Change)
+	if nameErr != nil {
 		return nil, marksBodyInvalid("el nombre del cambio no es válido")
 	}
 	if !req.Confirm {
@@ -498,7 +501,7 @@ func (s *Service) PublishMarks(ctx context.Context, req PublishMarksRequest) (*M
 			"la publicación de marcas exige confirmación explícita; no se ha tocado nada",
 			"confirma la publicación en el diálogo de la pestaña Pruebas")
 	}
-	mc, refusal := s.marksAvailability(req.Change)
+	mc, refusal := s.marksAvailability(change)
 	if refusal != nil {
 		return nil, refusal
 	}
@@ -528,7 +531,7 @@ func (s *Service) PublishMarks(ctx context.Context, req PublishMarksRequest) (*M
 			Message: refusal.Message, Continuation: refusal.Continuation}
 	}
 
-	result := s.marksPublisher().PublishMarks(ctx, marks.MarksPublishRequest{CWD: mc.loc.WorkspaceRoot, Change: req.Change, Branch: req.Branch})
+	result := s.marksPublisher().PublishMarks(ctx, marks.MarksPublishRequest{CWD: mc.loc.WorkspaceRoot, Change: change, Branch: req.Branch})
 	if result.Refusal != nil {
 		return nil, &MarksRefusal{HTTPStatus: http.StatusConflict, Status: marksStatusRefused, Code: result.Refusal.Code,
 			Label: result.Refusal.Label, Message: result.Refusal.Message, Continuation: result.Refusal.Continuation,

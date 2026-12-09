@@ -31,8 +31,8 @@ internal/components/sdd/profiles.go	GenerateProfileOverlay	158
 internal/components/uninstall/service.go	2007
 internal/components/uninstall/service.go	Service.componentOperations	311
 internal/components/uninstall/workspace.go	986
-internal/dashboard/server.go	1292
-internal/dashboard/service.go	1742
+internal/dashboard/server.go	1246
+internal/dashboard/service.go	1736
 internal/dashboard/service.go	Service.inspectIncrement	196
 internal/dashboard/types.go	1021
 internal/hub/init.go	Initializer.Init	193
