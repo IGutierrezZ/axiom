@@ -543,6 +543,9 @@ func runWorkspaceValidate(args []string) {
 	// Una plantilla de rol no tiene efecto en monorepo-embedded: se avisa (C-07-f).
 	report.Warnings = append(report.Warnings, workspace.BranchTemplateWarnings(cfg)...)
 
+	// Un multirepo con la spec o un rol fuera de git no viaja por git: se avisa (H-02).
+	report.Warnings = append(report.Warnings, workspace.VersioningWarnings(cfg, baseDir)...)
+
 	if !report.Valid {
 		fmt.Printf("[ERROR] Espacio de trabajo NO CONFORME (Topología: %s)\n", report.Topology)
 		fmt.Printf("Directorio evaluado: %s\n\n", report.WorkspaceRoot)

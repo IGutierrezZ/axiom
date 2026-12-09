@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
@@ -288,6 +289,14 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 			return nil, fmt.Errorf("inyectar servidores MCP en .mcp.json: %w", err)
 		}
 		createdFiles = append(createdFiles, filepath.Join(absPath, ".mcp.json"))
+	}
+
+	// Un alta multirepo que deja la spec fuera de todo repositorio git lo avisa (H-02): la
+	// persona creería que ha terminado y la spec no viajaría por git.
+	if opts.Topology == string(workspace.TopologyMultirepo) {
+		if _, versioned := gitcommon.GitRootFromFiles(home); !versioned {
+			notes = append(notes, workspace.UnversionedSpecWarning(home))
+		}
 	}
 
 	// El alta multirepo se comprueba con el mismo localizador que usan los demás

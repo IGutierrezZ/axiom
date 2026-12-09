@@ -200,7 +200,7 @@ Para un multirepo con carpeta maestra no versionada, `axiom init --topology mult
 1. Crea la carpeta maestra y, dentro, los repositorios de especificaciones y de código.
 2. Escribe `.axiom-workspace` en la carpeta maestra con `config: repo-specs/axiom.yaml`.
 3. Escribe `repo-specs/axiom.yaml` con `workspace.topology: "multirepo"`, `workspace.specs_repository: "repo-specs"` y los roles de cada repositorio de código (sus rutas son relativas a la carpeta maestra).
-4. Comprueba la estructura con `axiom workspace validate --path <maestra>`.
+4. Comprueba la estructura con `axiom workspace validate --path <maestra>`. En `multirepo` avisa (sin cambiar el resultado) si la spec o un repositorio de rol no están en ningún repositorio git: lo que no está versionado no lo ve nadie más. `axiom init` da el mismo aviso al terminar.
 
 Desde la carpeta maestra, desde `repo-specs` o desde un repositorio de código (por ejemplo `repo-backend/src`), todos los verbos SDD (`sdd status`, `sdd continue`, `sdd kickoff`, `sdd gate`, `sdd-attempt grant`, `handoff` y `role`) resuelven el mismo planning home: `<maestra>/repo-specs/openspec`. El primitivo de resolución asciende desde el directorio de partida y gana el marcador más cercano (`.axiom-workspace`, `axiom.yaml` u `openspec/`). Un directorio `openspec/` propio en la carpeta maestra, junto al puntero, se rechaza por ambiguo: consolida sus cambios en el planning home o retira el puntero.
 

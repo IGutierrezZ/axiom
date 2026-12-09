@@ -48,7 +48,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 ## Tareas
 
 - [x] T1 (H-01): `axiom init` acepta `--specs-repo`, `--integration-branch`, `--role` y `--role-tech`; la rama escribe `git.integration_branch`. Manual actualizado. Ruta: inline.
-- [ ] T2 (H-02a): `init` avisa de la spec fuera de git; `validate` avisa en multirepo de spec sin versionar y de rol que no es git. Ruta: inline.
+- [x] T2 (H-02a): `init` avisa de la spec fuera de git; `validate` avisa en multirepo de spec sin versionar y de rol que no es git. Ruta: inline.
 - [ ] T3 (H-02b): `init` multirepo lista los repositorios git bajo la maestra y propone la orden completa. Ruta: inline.
 - [ ] T4 (H-08): ejemplo y manual con `workspaceRoot`; el aviso nombra la base; error si la ruta solo existe bajo la maestra. Ruta: inline.
 - [ ] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
@@ -87,6 +87,42 @@ Rutas: todas inline (unidades de menos de ~150 líneas cada una, sin paralelismo
 - **DADO** `--topology monorepo-embedded`
 - **CUANDO** se pasa `--specs-repo` o `--role`
 - **ENTONCES** el comando termina con código distinto de cero sin escribir ni registrar nada
+
+### Requirement: El Alta Multirepo Avisa de la Spec sin Versionar y Lista los Repositorios Git (prov:HUB:2)
+
+Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a ningún repositorio git DEBE avisarlo en las notas del resultado, nombrando el planning home y la continuación (`axiom init --specs-repo <repo>` o versionar la carpeta). Un alta `multirepo` sin `--specs-repo` o sin roles DEBE listar en las notas los repositorios git que cuelgan directamente de la carpeta maestra y proponer la orden `axiom init` que los declara. Ninguno de los dos avisos cambia el resultado del alta.
+
+#### Scenario: Spec en una carpeta maestra sin versionar
+- **DADO** una carpeta maestra que no está en ningún repositorio git
+- **CUANDO** se ejecuta `axiom init --topology multirepo` sin `--specs-repo`
+- **ENTONCES** el alta termina con éxito
+- **Y** una nota dice que la spec no está en ningún repositorio git y nombra `--specs-repo`
+
+#### Scenario: Repositorio de specs versionado
+- **DADO** una carpeta maestra con `repo-specs/.git`
+- **CUANDO** se ejecuta `axiom init --topology multirepo --specs-repo repo-specs` con roles
+- **ENTONCES** no hay aviso de spec sin versionar
+```
+
+### Capacidad: workspace-topology
+
+```openspec
+## ADDED Requirements
+
+### Requirement: `axiom workspace validate` Avisa de un Multirepo sin Versionar (prov:TOP:1)
+
+En `multirepo`, `axiom workspace validate` DEBE añadir a sus advertencias, sin alterar el resultado ni el código de salida, un aviso cuando el planning home no pertenece a ningún repositorio git y uno por cada repositorio de rol que existe pero no pertenece a ninguno, nombrando el rol, la ruta declarada y la resuelta. Un repositorio de rol inexistente sigue siendo el error que ya reporta la validación. En `monorepo-embedded` no hay estos avisos.
+
+#### Scenario: Multirepo con la spec y el rol en una maestra sin versionar
+- **DADO** un `axiom.yaml` `multirepo` con `specs_repository: openspec` y el rol `fullstack` en `.`, en una carpeta que no está en ningún repositorio git
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** el resultado es `COMPLIANT` con código 0
+- **Y** las advertencias nombran la spec sin versionar y el repositorio `.` del rol `fullstack`
+
+#### Scenario: Multirepo versionado
+- **DADO** un multirepo cuyo repositorio de specs y cuyos repositorios de rol son repositorios git
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** no hay advertencias de versionado
 ```
 
 ## Verificación en F7
