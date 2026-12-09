@@ -82,6 +82,7 @@ func resolveRoleTasks(files []string) (roleTasks, error) {
 		resolved.progress.Total += progress.Total
 		resolved.progress.Completed += progress.Completed
 		resolved.progress.Pending += progress.Pending
+		resolved.progress.Deferred += progress.Deferred
 		if progress.Total == 0 {
 			allHaveCheckboxes = false
 			resolved.noCheckboxes = append(resolved.noCheckboxes, name)
@@ -158,4 +159,14 @@ func uniqueSorted(values []string) []string {
 // missingTasksReason is the planning blocker for an incomplete role task set.
 func missingTasksReason(names []string) string {
 	return fmt.Sprintf("%s %s missing or partial.", fileList(names), isAre(names))
+}
+
+// taskProgressSummary renders the progress of the text output: "3/5 complete", plus the deferred
+// tasks still pending when there are any ("3/5 complete, 1 deferred").
+func taskProgressSummary(progress TaskProgress) string {
+	summary := fmt.Sprintf("%d/%d complete", progress.Completed, progress.Total)
+	if progress.Deferred > 0 {
+		summary += fmt.Sprintf(", %d deferred", progress.Deferred)
+	}
+	return summary
 }

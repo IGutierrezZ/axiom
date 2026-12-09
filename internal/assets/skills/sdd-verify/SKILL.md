@@ -66,7 +66,7 @@ Classify by path only: never run a file or interpret its content as a command. W
 ## Execution Steps
 
 1. Load relevant skills and retrieve available artifacts through shared Sections A/B, using the supplied locators and active store.
-2. Compare implemented behavior with available requirements and design. Record task completion as observed; do not rewrite checkboxes.
+2. Compare implemented behavior with available requirements and design. Record task completion as observed; do not rewrite checkboxes. List each deferred task (`[diferida: <motivo>]`, `deferredTasks` of the status) with its reason and state as still pending, never as verified: it waits for a deployed environment.
 3. Run applicable tests, build/type-check, and other practical project checks within the authorized scope. Adapt depth to the change; do not force exhaustive scenario searches or a fixed evidence matrix.
 4. Record commands, exit codes, useful output, findings, and unavailable or unrun checks. Distinguish verified behavior from assumptions and static observations.
 5. Persist the diagnostic report through shared Section C when the selected store permits it; preserve prior historical findings and identify what changed. Do not rewrite old user reports merely to satisfy a format. Return shared Section D.

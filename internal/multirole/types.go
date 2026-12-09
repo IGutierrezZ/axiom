@@ -67,11 +67,13 @@ type RoleAssignment struct {
 	Deliverables []string   `yaml:"deliverables,omitempty"`
 }
 
-// RoleTaskProgress almacena el desglose numérico y porcentual de tareas de un rol.
+// RoleTaskProgress almacena el desglose numérico y porcentual de tareas de un rol. Deferred cuenta
+// las tareas diferidas (DeferredReason): están en Total y nunca en Pending.
 type RoleTaskProgress struct {
 	Total     int
 	Completed int
 	Pending   int
+	Deferred  int
 	Percent   float64
 }
 

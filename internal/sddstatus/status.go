@@ -95,10 +95,15 @@ type PlanningHome struct {
 	Path string     `json:"path"`
 }
 
+// TaskProgress counts the task checkboxes of the plan. A deferred task (H-42/H-45,
+// multirole.DeferredReason) stays in Total, never in Pending, and Status.DeferredTasks lists it: it
+// waits for a deployed environment, so it neither keeps role-apply closed nor blocks verify and
+// archive, and it is never confused with loose text.
 type TaskProgress struct {
 	Total       int  `json:"total"`
 	Completed   int  `json:"completed"`
 	Pending     int  `json:"pending"`
+	Deferred    int  `json:"deferred,omitempty"`
 	AllComplete bool `json:"allComplete"`
 }
 
@@ -227,6 +232,10 @@ type Status struct {
 	// Dependencies, BlockedReasons, ISO or a gate. Structural absence (nil, omitempty) unless axiom.yaml
 	// has an `sdd:` block or the selected change is sealed with explainer_html yes.
 	Explainer *ExplainerProjection `json:"explainer,omitempty"`
+	// DeferredTasks lists the deferred tasks of the plan with their state (H-42/H-45): pending
+	// until `integration` is approved with deployment evidence (decorateDeferredTasks). The v2
+	// projection carries it inside taskProgress; omitempty keeps a plan without them unchanged.
+	DeferredTasks []DeferredTask `json:"deferredTasks,omitempty"`
 	// AcceptanceTests es la proyección aditiva de acceptance_tests y de pruebas.md (decorateAcceptanceTests,
 	// RF-KOF-22). Informativa: nunca cambia NextRecommended, Dependencies, BlockedReasons, las puertas ni sus
 	// digests. Se omite salvo que axiom.yaml declare el bloque o el cambio seleccionado, no archivado, tenga pruebas.md.
@@ -504,6 +513,7 @@ func Resolve(options ResolveOptions) (Status, error) {
 	decoratePublication(&status, location)
 	decorateExplainer(&status, location)
 	decorateAcceptanceTests(&status, location)
+	decorateDeferredTasks(&status)
 	return status, nil
 }
 
@@ -1205,7 +1215,7 @@ func RenderMarkdown(status Status) string {
 		fmt.Sprintf("- apply: %s", status.Dependencies.Apply),
 		fmt.Sprintf("- verify: %s", status.Dependencies.Verify),
 		fmt.Sprintf("- archive: %s", status.Dependencies.Archive),
-		fmt.Sprintf("- tasks: %d/%d complete", status.TaskProgress.Completed, status.TaskProgress.Total),
+		"- tasks: " + taskProgressSummary(status.TaskProgress),
 	}
 	if len(status.BlockedReasons) > 0 {
 		lines = append(lines, "", "### Blocked Reasons")
@@ -1249,7 +1259,7 @@ func RenderDispatcherMarkdown(status Status) string {
 		fmt.Sprintf("- apply: %s", status.Dependencies.Apply),
 		fmt.Sprintf("- verify: %s", status.Dependencies.Verify),
 		fmt.Sprintf("- archive: %s", status.Dependencies.Archive),
-		fmt.Sprintf("- task_progress: %d/%d complete", status.TaskProgress.Completed, status.TaskProgress.Total),
+		"- task_progress: " + taskProgressSummary(status.TaskProgress),
 	}
 
 	if len(status.BlockedReasons) > 0 {
@@ -1591,39 +1601,6 @@ func countTaskProgress(tasksPath string) (TaskProgress, error) {
 		return TaskProgress{}, err
 	}
 	return countTaskProgressText(string(content)), nil
-}
-
-func countTaskProgressText(content string) TaskProgress {
-	var progress TaskProgress
-	fence := ""
-	for _, line := range strings.Split(content, "\n") {
-		// #2480: a checkbox row inside a ``` or ~~~ fence is an example. A fence
-		// closes on a same-character run at least as long as the opener, alone.
-		if run := fencedCodeRun(line); run != "" {
-			switch {
-			case fence == "":
-				fence = run
-			case run[0] == fence[0] && len(run) >= len(fence) && strings.TrimSpace(line) == run:
-				fence = ""
-			}
-			continue
-		}
-		if fence != "" {
-			continue
-		}
-		matches := taskCheckbox.FindStringSubmatch(line)
-		if len(matches) == 0 {
-			continue
-		}
-		progress.Total++
-		if matches[1] == "x" || matches[1] == "X" {
-			progress.Completed++
-		} else {
-			progress.Pending++
-		}
-	}
-	progress.AllComplete = progress.Total > 0 && progress.Pending == 0
-	return progress
 }
 
 // fencedCodeRun returns the leading run of three or more backticks or tildes

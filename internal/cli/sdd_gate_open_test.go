@@ -206,3 +206,32 @@ func TestRecordGateDesignWarnsAboutTheMissingContextDelta(t *testing.T) {
 		}
 	})
 }
+
+// H-42/H-45: una tarea diferida no mantiene cerrada role-apply, y el motivo de cierre enseña la
+// marca en lugar de invitar a sacar la tarea del plan.
+func TestRecordGateOpensRoleApplyWithOnlyDeferredTasksLeft(t *testing.T) {
+	root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
+	sealForGateTest(t, root, "inc-99-example")
+	tasksPath := filepath.Join(changeRoot, "tasks.md")
+	writeCLIFixture(t, tasksPath, "- [x] 1.1 Hecha\n- [ ] 1.2 Pendiente\n- [ ] QA-08 E2E contra pre [diferida: despliegue]\n")
+	approve := sddgate.GateRecordInput{
+		CWD: root, Change: "inc-99-example", Gate: kickoff.RoleApplyGate("fullstack"),
+		Decision: kickoff.DecisionApproved, Actor: "maintainer",
+	}
+
+	_, err := RecordGate(context.Background(), approve)
+	coded := wantGateCode(t, err, sddgate.GateCodeNotOpen)
+	for _, want := range []string{"1 tareas pendientes", "[diferida: <motivo>]"} {
+		if !strings.Contains(coded.Error(), want) {
+			t.Errorf("el mensaje no nombra %q:\n%s", want, coded.Error())
+		}
+	}
+	if strings.Contains(coded.Error(), "saca de su plan") {
+		t.Errorf("el mensaje no debe invitar a sacar la tarea del plan:\n%s", coded.Error())
+	}
+
+	writeCLIFixture(t, tasksPath, "- [x] 1.1 Hecha\n- [x] 1.2 Hecha\n- [ ] QA-08 E2E contra pre [diferida: despliegue]\n")
+	if _, err := RecordGate(context.Background(), approve); err != nil {
+		t.Fatalf("con solo la diferida por hacer la compuerta está abierta: %v", err)
+	}
+}

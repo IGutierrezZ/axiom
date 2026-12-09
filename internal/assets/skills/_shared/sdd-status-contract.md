@@ -63,7 +63,9 @@ taskProgress:
   total: 0
   completed: 0
   pending: 0
+  deferred: 0 # omitted when 0
   allComplete: false
+  deferredTasks: [{ file, line, text, reason, state: pending | closed }] # omitted when there is none
 dependencies:
   proposal: blocked | ready | all_done
   specs: blocked | ready | all_done
@@ -191,8 +193,10 @@ In an ISO change `verify` is mandatory before archive. When apply is finished an
 governance:
   kickoff: { schema, flowMode, executionStyle: continuous | checkpointed, docsPublication?, explainerHtml?, sealedAt, sealedBy } # handoffPolicy? appears only when an older kickoff.yaml carries it; it is deprecated and changes nothing; docsPublication? is `auto` only when the person authorized it at sealing
   roster: { source: kickoff, roles: [<role>, ...] } # in the order the kickoff names them
-  gates: [{ key, status, blocks, reason?, reopened?, handedOff?, handedOffTo?, commitReview? }]
+  gates: [{ key, status, blocks, reason?, reopened?, handedOff?, handedOffTo?, commitReview?, evidenceKind? }]
 ```
+
+- `taskProgress.deferred` counts the deferred tasks: unchecked checkboxes that carry `[diferida: <motivo>]` (or `[deferred: <motivo>]`) with a non-empty reason. They stay in `total`, never count in `pending`, so they neither keep `role-apply` closed nor block verify and archive (`allComplete` is `total > 0` and `pending == 0`). `taskProgress.deferredTasks` lists each one with its tasks file, 1-based line, text, reason and `state`: `pending` until the `integration` gate is approved with `deployment` evidence, `closed` afterwards. `evidenceKind` appears only on the approved `integration` gate. Removing a checkbox is never the way to defer a task.
 
 - `roster` is present for every sealed change, in both execution styles, so a multi-role change (for example `backend` and `frontend`) is visible even when it runs `continuous`. Task progress per role is not a separate field: `taskProgress` is the aggregate over every role's `tasks.<role>.md`, and `artifactPaths.tasks` lists those files in roster order.
 - `kickoff.docsPublication` is `auto` only in a `continuous` change whose kickoff was sealed with `--docs-publication auto`: the orchestrator then runs `axiom sdd publish` without asking when `spec`, `design` and `tasks` close and after archive. It is absent otherwise, and a kickoff sealed before this field never publishes automatically.

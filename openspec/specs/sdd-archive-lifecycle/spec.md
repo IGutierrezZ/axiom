@@ -915,3 +915,25 @@ Cuando el cambio tiene `pruebas-estado.yaml` con entradas, el `archive-report` D
 - **ENTONCES** se rechaza nombrando `--evidence`
 - **Y** `gates.yaml` no cambia
 
+### Requirement: Status, Verify y el Informe de Archivo Listan las Tareas Diferidas (RF-ARC-20)
+
+`axiom sdd status` DEBE proyectar en `taskProgress.deferred` el número de tareas diferidas y en `taskProgress.deferredTasks` cada una con su fichero de tareas, su línea, su texto, su motivo y su estado (`pending` o `closed`); ambos campos se omiten cuando no hay tareas diferidas, de modo que un plan sin ellas proyecta lo mismo que antes. La salida de texto DEBE añadir al progreso el número de diferidas cuando las hay. El informe de verify DEBE listar las tareas diferidas aparte, como pendientes y nunca como verificadas. El informe de archivo DEBE llevar la sección `## Tareas Diferidas` con cada una y su estado: una tarea `pending` queda pendiente tras archivar y NUNCA se describe como completada; `closed` solo cuando `integration` se aprobó con evidencia `deployment`. La doctrina de `sdd-tasks` y `sdd-apply` DEBE fijar que diferir es marcar y nunca quitar la casilla.
+
+#### Scenario: Status lista la tarea diferida pendiente
+
+- **DADO** un cambio con `- [ ] QA-08 E2E [diferida: despliegue]` en `tasks.md`
+- **CUANDO** se ejecuta `axiom sdd status --json`
+- **ENTONCES** `taskProgress.deferredTasks` lleva `tasks.md`, la línea, el texto, el motivo `despliegue` y el estado `pending`
+
+#### Scenario: Un plan sin tareas diferidas no cambia
+
+- **DADO** un cambio sin ninguna etiqueta `[diferida: …]`
+- **CUANDO** se ejecuta `axiom sdd status --json`
+- **ENTONCES** `taskProgress` no lleva `deferred` ni `deferredTasks`
+
+#### Scenario: El informe de archivo conserva la tarea diferida pendiente
+
+- **DADO** un cambio archivado con `integration` aprobada con `pr_merged` y una tarea diferida
+- **CUANDO** `sdd-archive` escribe el informe
+- **ENTONCES** la sección `## Tareas Diferidas` lista la tarea como pendiente y no la describe como completada
+

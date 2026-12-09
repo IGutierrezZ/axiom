@@ -81,7 +81,7 @@ Archive records actual progress and findings; ordinary repository policy decides
 
 ### Honest Partial Archive
 
-Read the available tasks and reports before closure. Record completed and unfinished tasks, missing artifacts, unresolved findings, and unrun checks. Do not repair checkboxes or rewrite historical reports during archive. Archive may close incomplete work; it must never describe that work as fully implemented or verified. No additional waiver or verification verdict is required.
+Read the available tasks and reports before closure. Record completed and unfinished tasks, missing artifacts, unresolved findings, and unrun checks. Do not repair checkboxes or rewrite historical reports during archive. List every deferred task (`[diferida: <motivo>]`, `deferredTasks` of the status) in the `## Tareas Diferidas` section of the report with its file, reason and state: `pending` stays pending after archive, never as completed, and `closed` only when the `integration` gate was approved with `deployment` evidence. Archive may close incomplete work; it must never describe that work as fully implemented or verified. No additional waiver or verification verdict is required.
 
 ### Action Context Guard
 
@@ -355,6 +355,12 @@ En proyectos gobernados por Axiom, el informe `archive-report.md` (o en Engram) 
 - Fecha de Archivado: {YYYY-MM-DD}
 - Estado de Verificación: {Aprobado (PASS) con evidencias formales}
 - Destino en Archivo: `openspec/changes/archive/{YYYY-MM-DD}-{change-name}/`
+
+## Tareas Diferidas
+| Fichero | Tarea | Motivo | Estado |
+|---------|-------|--------|--------|
+| {tasks.md} | {texto de la tarea} | {motivo} | {pendiente / cerrada con evidencia deployment} |
+*(Se copia de `deferredTasks` del status. Si no hay tareas diferidas, indicar explícitamente: "Ninguna.")*
 
 ## Especificaciones Históricas Superadas (ODD-4.2)
 | Dominio | Requisito Previo | Estado | Razón de la Poda / Superación | Nueva Referencia |

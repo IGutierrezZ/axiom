@@ -57,7 +57,7 @@ func gateClosedReason(changeRoot string, gate kickoff.GateKey, sealed kickoff.Ki
 		if !tracked {
 			return fmt.Sprintf("no existe el fichero de tareas del rol %q, %s", role.Role, tasksFile)
 		}
-		return fmt.Sprintf("el rol %q tiene %d tareas pendientes en %s; la compuerta se abre cuando el rol las termina o las saca de su plan", role.Role, pending, tasksFile)
+		return fmt.Sprintf("el rol %q tiene %d tareas pendientes en %s; la compuerta se abre cuando el rol las termina o marca las que esperan a un entorno desplegado con `[diferida: <motivo>]` (nunca quitando la casilla)", role.Role, pending, tasksFile)
 	}
 	return "su artefacto todavía no existe o está vacío"
 }

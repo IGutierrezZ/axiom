@@ -207,6 +207,8 @@ Update `tasks.md` — change `- [ ]` to `- [x]` for completed tasks:
 - [ ] 1.3 Add auth routes to `internal/server/server.go`  ← still pending
 ```
 
+A task marked `[diferida: <motivo>]` waits for a deployed environment: do not implement it in this pass, leave it unchecked and never remove its checkbox or its marker. When a task turns out to need a deployed environment and the plan does not mark it, report it under Issues Found so the plan adds the marker; do not mark it `[x]` and do not delete it.
+
 ### Step 6: Persist Progress
 
 **This step is MANDATORY — do NOT skip it.**

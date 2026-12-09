@@ -3,7 +3,7 @@
 Use only sections useful for the requested checks. This outline is not a schema or an archive certificate.
 
 - **Scope:** change, implementation inspected, available artifacts, and TDD mode.
-- **Observed progress:** completed and unfinished tasks; do not alter their recorded state.
+- **Observed progress:** completed and unfinished tasks, and the deferred tasks apart (file, task, reason and state from the status), listed as pending; do not alter their recorded state.
 - **Checks:** exact commands, exit codes, relevant output, and skipped/unavailable checks with reasons.
 - **Findings:** concrete behavior, requirement or design discrepancies, severity, and supporting evidence. Separate runtime proof from static observations and assumptions.
 - **Historical context:** identify prior report claims and their dates/sources; preserve unresolved findings and explain any changed conclusion. When a new verify replaces a report that holds a verification matrix, move the earlier matrix here and lower its heading to level 3 with the date, `### Matriz de verificación (histórica, AAAA-MM-DD)`, so the report never has two level-2 matrix sections.

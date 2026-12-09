@@ -90,10 +90,12 @@ type artifactPathsV2 struct {
 }
 
 type taskProgressV2 struct {
-	Total       int  `json:"total"`
-	Completed   int  `json:"completed"`
-	Pending     int  `json:"pending"`
-	AllComplete bool `json:"allComplete"`
+	Total         int            `json:"total"`
+	Completed     int            `json:"completed"`
+	Pending       int            `json:"pending"`
+	Deferred      int            `json:"deferred,omitempty"`
+	AllComplete   bool           `json:"allComplete"`
+	DeferredTasks []DeferredTask `json:"deferredTasks,omitempty"`
 }
 
 type dependenciesV2 struct {
@@ -173,6 +175,10 @@ type gateV2 struct {
 	// pending tasks gate and in continuous, where there are no gates. Informative: it never
 	// changes nextRecommended or the dependencies.
 	CommitReview string `json:"commitReview,omitempty"`
+	// EvidenceKind is the evidence of the approved integration gate (pr_merged, deployment or
+	// attestation). With deployment the deferred tasks of the plan are closed (H-42). Absent on any
+	// other gate and while integration is not approved.
+	EvidenceKind string `json:"evidenceKind,omitempty"`
 }
 
 // rosterV2 projects GovernanceRoster. Conflict stays nil (omitempty) in
@@ -199,6 +205,9 @@ func projectGovernanceV2(governance *Governance) *governanceV2 {
 			Key: string(gate.Key), Status: gate.Status, Blocks: gate.Blocks,
 			Reason: gate.Reason, Reopened: gate.Reopened,
 			HandedOff: gate.HandedOff, HandedOffTo: governanceHandedOffTo(governance, gate),
+		}
+		if gate.Key == kickoff.GateIntegration && gate.Status == "approved" {
+			projected.EvidenceKind = string(gate.EvidenceKind)
 		}
 		if gate.Key == kickoff.GateTasks && gate.Status == "approved" {
 			projected.CommitReview = string(kickoff.EffectiveCommitReview(gate.CommitReview))
@@ -257,7 +266,7 @@ func ProjectStatusV2(status Status) (StatusV2Projection, error) {
 		ArtifactPaths:    projectArtifactPathsV2(status.ArtifactPaths),
 		ContextFiles:     projectArtifactPathsV2(status.ContextFiles),
 		Artifacts:        artifacts,
-		TaskProgress:     projectTaskProgressV2(status.TaskProgress),
+		TaskProgress:     projectTaskProgressV2(status.TaskProgress, status.DeferredTasks),
 		Dependencies:     projectDependenciesV2(status.Dependencies),
 		ApplyState:       status.ApplyState,
 		ActionContext:    projectActionContextV2(status.ActionContext),
@@ -319,8 +328,11 @@ func projectArtifactPathsV2(value ArtifactPaths) artifactPathsV2 {
 	}
 }
 
-func projectTaskProgressV2(value TaskProgress) taskProgressV2 {
-	return taskProgressV2{Total: value.Total, Completed: value.Completed, Pending: value.Pending, AllComplete: value.AllComplete}
+func projectTaskProgressV2(value TaskProgress, deferred []DeferredTask) taskProgressV2 {
+	return taskProgressV2{
+		Total: value.Total, Completed: value.Completed, Pending: value.Pending, Deferred: value.Deferred,
+		AllComplete: value.AllComplete, DeferredTasks: deferred,
+	}
 }
 
 func projectDependenciesV2(value Dependencies) dependenciesV2 {
