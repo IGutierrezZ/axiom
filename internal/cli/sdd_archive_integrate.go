@@ -106,7 +106,11 @@ func RunSDDArchiveIntegrate(args []string, stdout io.Writer) error {
 		}
 	}
 
-	registry, err := livespec.LoadRegistry(loc.PlanningHome, livespec.RegistryOptions{Pattern: pattern, ExcludeChange: *change})
+	legacy, err := legacyRequirementIDs(loc, pattern)
+	if err != nil {
+		return fmt.Errorf("sdd archive-integrate: %w y vuelve a ejecutar `%s`; no se ha escrito nada", err, retry)
+	}
+	registry, err := livespec.LoadRegistry(loc.PlanningHome, livespec.RegistryOptions{Pattern: pattern, ExcludeChange: *change, Legacy: legacy})
 	if err != nil {
 		return fmt.Errorf("sdd archive-integrate: %w; vuelve a ejecutar `%s` cuando se pueda leer; no se ha escrito nada", err, retry)
 	}

@@ -59,3 +59,15 @@ func TestIDPatternIsAListOfTemplates(t *testing.T) {
 	p.rejects(t, Patch{"sdd.id_pattern": []string{"RF-<m>", "RF-<m>"}}, CodeValidationFailed)
 	p.rejects(t, Patch{"sdd.id_pattern": []string{"RF-<m>", "sin-marcadores"}}, CodeValidationFailed)
 }
+
+// H-24: Ajustes edita `sdd.legacy_sources` como lista de rutas.
+func TestLegacySourcesIsAnEditableList(t *testing.T) {
+	p := newProject(t, monoDoc)
+	if _, err := p.write(t, Patch{"sdd.legacy_sources": []string{"docs/requisitos.md", "legado/"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(p.bytes(t)); !strings.Contains(got, "legacy_sources:\n    - \"docs/requisitos.md\"\n    - \"legado/\"\n") {
+		t.Fatalf("la lista se escribe como secuencia:\n%s", got)
+	}
+	p.rejects(t, Patch{"sdd.legacy_sources": []string{"docs/a.md", "docs/a.md"}}, CodeValidationFailed)
+}

@@ -21,6 +21,10 @@ type SDDConfig struct {
 	// ExplainerHTML es lo declarado en `sdd.explainer_html`; vacío si la clave no
 	// está (rige ask).
 	ExplainerHTML ExplainerHTMLMode
+	// LegacySources son los documentos o carpetas de `sdd.legacy_sources` (relativos al
+	// workspaceRoot, tal cual) con requisitos del legado aún no adoptados, cuyos
+	// identificadores ocupan números al integrar; nil si no se declaran.
+	LegacySources []string
 }
 
 // ExplainerHTMLMode es `sdd.explainer_html`: si los cambios SDD del proyecto
@@ -34,7 +38,7 @@ const (
 )
 
 // sddKeys es la lista cerrada de claves del bloque `sdd:`.
-var sddKeys = []string{"iso", "id_pattern", "explainer_html"}
+var sddKeys = []string{"iso", "id_pattern", "explainer_html", "legacy_sources"}
 
 // idPatternExample es la plantilla de ejemplo que citan los mensajes de error de
 // `sdd.id_pattern`.
@@ -53,7 +57,7 @@ var ErrISOWorkflowContradiction = errors.New("sdd.iso: true es incompatible con 
 func decodeSDD(node *yaml.Node) (*SDDConfig, error) {
 	node = resolveAlias(node)
 	if node == nil || node.Kind != yaml.MappingNode {
-		return nil, errors.New("el bloque 'sdd' debe ser un mapeo con las claves opcionales 'iso' (true o false), 'id_pattern' (una plantilla de texto o una lista de ellas) y 'explainer_html' (ask, always o never); para no declararlo, elimina el bloque")
+		return nil, errors.New("el bloque 'sdd' debe ser un mapeo con las claves opcionales 'iso' (true o false), 'id_pattern' (una plantilla de texto o una lista de ellas), 'explainer_html' (ask, always o never) y 'legacy_sources' (una lista de rutas); para no declararlo, elimina el bloque")
 	}
 
 	errs := unknownKeys(node, "sdd", sddKeys)
@@ -87,6 +91,16 @@ func decodeSDD(node *yaml.Node) (*SDDConfig, error) {
 				continue
 			}
 			config.ExplainerHTML = mode
+			continue
+		}
+
+		if key.Value == "legacy_sources" {
+			sources, err := sddLegacySources(key.Line, node.Content[i+1])
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			config.LegacySources = sources
 			continue
 		}
 

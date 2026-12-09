@@ -160,10 +160,15 @@ workspace:
 #   never   ningún cambio nuevo lo genera, sin preguntar.
 # Cada cambio sella su decisión en 'kickoff.yaml'; lo que se aprueba sigue siendo
 # el md. Un valor distinto de ask, always o never es un error de validación.
+#
+# 'legacy_sources' lista los documentos o carpetas (relativos al workspace) con
+# requisitos del sistema anterior aún no adoptados: al integrar, la numeración de
+# los requisitos nuevos salta sus identificadores. Retira cada ruta al adoptarla.
 # sdd:
 #   iso: true
 #   id_pattern: "RF-<DOM>-<NN>"
 #   explainer_html: ask
+#   legacy_sources: ["docs/requisitos.md"]   # legado aún no adoptado
 
 # ------------------------------------------------------------------------------
 # Batería de Pruebas de Aceptación (opcional, solo multirepo)

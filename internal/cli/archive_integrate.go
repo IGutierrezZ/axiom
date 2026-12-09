@@ -89,7 +89,11 @@ func RunArchiveIntegrate(args []string, stdout io.Writer) error {
 		return fmt.Errorf("archive integrate: %w; corrige el documento y vuelve a ejecutar `%s`; no se ha escrito nada", err, command)
 	}
 
-	registry, err := livespec.LoadRegistry(loc.PlanningHome, livespec.RegistryOptions{Pattern: pattern})
+	legacy, err := legacyRequirementIDs(loc, pattern)
+	if err != nil {
+		return fmt.Errorf("archive integrate: %w y vuelve a ejecutar `%s`; no se ha escrito nada", err, command)
+	}
+	registry, err := livespec.LoadRegistry(loc.PlanningHome, livespec.RegistryOptions{Pattern: pattern, Legacy: legacy})
 	if err != nil {
 		return fmt.Errorf("archive integrate: %w; vuelve a ejecutar `axiom archive integrate --odd %s` cuando se pueda leer; no se ha escrito nada", err, pathquote.ShellWord(parsed.feature))
 	}

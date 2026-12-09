@@ -58,7 +58,11 @@ Que un proyecto con varias series de identificadores vivas (por ejemplo `RF-<DOM
   - `internal/settings`: `sdd.id_pattern` pasa a `TypeStringList` con la marca `oneAsText`; un texto se lee como lista de uno (`document.go`), el parche admite lista o texto y una lista de un elemento se escribe como texto (`patch.go`, `convertValue` y `buildValue`). La pantalla (`settings.js`) ya trata `stringList` con una plantilla por línea; la validación del motor rechaza repetidas e inválidas. `docs/usage.md` lo explica.
   **RED:** `go test ./internal/settings -run TestIDPatternIsAListOfTemplates` falló: `un texto se muestra como lista de una: tipo string`.
   **GREEN:** `go test ./internal/settings` → `ok` (ajustada `TestReadTypedValuesRevisionAndMetadata`, que fijaba el valor como texto); `go test ./internal/dashboard -run Settings` → `ok`.
-- [ ] T4 · H-24: `sdd.legacy_sources`; sus IDs ocupan números al integrar (ODD y SDD). Documentación y spec viva. Ruta: inline.
+- [x] T4 · H-24: `sdd.legacy_sources`; sus IDs ocupan números al integrar (ODD y SDD). Documentación y spec viva. Ruta: inline.
+  - `internal/workspace/sdd_legacy.go`: la clave `sdd.legacy_sources` (lista no vacía de rutas sin repetir). `internal/adoption/legacy.go`: `LegacyIDs` recorre los orígenes con `Scan(ScanOptions{Sources})` y reconoce con el patrón del proyecto los IDs de los orígenes de texto. `internal/livespec/registry.go`: `RegistryOptions.Legacy` ocupa números en el asignador sin crear apariciones. `internal/cli/legacy_ids.go`: `archive integrate --odd` y `sdd archive-integrate` los pasan al registro y se niegan sin escribir si un origen no se puede leer.
+  - Ajustes: entrada `sdd.legacy_sources` (lista). Documentación: `docs/manual-de-inicio.md`, `docs/usage.md`, `axiom.example.yaml`. Spec viva: ADDED `prov:RID:1` (el `--check` la numera `RF-RID-18`).
+  **RED:** `go test ./internal/cli -run 'TestArchiveIntegrate(SkipsTheNumbersOfTheDeclaredLegacy|RefusesAMissingLegacySource)'` falló: `clave desconocida 'legacy_sources' en 'sdd'`; con la clave decodificada y sin cablear, el provisional salía `REQ-31.2` (repetía el legado) y el origen inexistente no daba error.
+  **GREEN:** `go test ./internal/cli -run 'TestArchiveIntegrate|TestSDDArchiveIntegrate|TestEveryProductionRefusalNamesResolutionOrDeclaresByDesign'` → `ok`; `go test ./internal/adoption ./internal/livespec ./internal/settings ./internal/workspace` → `ok`. `TestSDDArchiveIntegrateSkipsTheNumbersOfTheDeclaredLegacy` se escribió tras el arreglo (comparte el código de la ODD, cuya RED sí se observó).
 - [ ] T5 · Cierre: `axiom archive integrate --odd id-pattern-lista`, PR, CI, merge y `done`.
 
 ## Spec viva
@@ -157,6 +161,39 @@ El patrón se lee **en vivo** de `axiom.yaml` en cada uso y NUNCA de `kickoff.ya
 - **CUANDO** el proyecto cambia `axiom.yaml` a `sdd: {iso: true, id_pattern: "HU-<NNN>"}` y se ejecuta `axiom sdd status <cambio> --json`
 - **ENTONCES** el nombre se evalúa con el patrón `HU-<NNN>`, no con el vigente al sellar
 - **Y** se proyecta el motivo tipado de identificador nombrando el patrón `HU-<NNN>`
+
+## ADDED Requirements
+
+### Requirement: Los Identificadores del Legado Aún no Adoptado Ocupan Números al Integrar (`sdd.legacy_sources`) (prov:RID:1)
+
+El bloque `sdd:` de `axiom.yaml` PUEDE declarar la clave `legacy_sources`: una lista no vacía de rutas sin repetir, cada una un documento o una carpeta relativos al workspaceRoot con requisitos del sistema anterior aún no adoptados. Un valor que no sea una lista no vacía de textos no vacíos, o una ruta repetida, DEBE ser un error de `axiom workspace validate` que nombre `sdd.legacy_sources` y la línea.
+
+Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-integrate` DEBEN recorrer esos orígenes con las reglas de `axiom archive adopt scan --source` (mismas exclusiones por defecto, tope y extensiones), reconocer en sus orígenes de texto los identificadores válidos para el patrón del proyecto (todas las plantillas de `sdd.id_pattern`) y darlos por ocupados en la numeración: el siguiente número libre de una serie y la numeración de los provisionales DEBEN saltarlos. Esos identificadores NO DEBEN contar como apariciones de la spec viva: ni rechazan un ADDED que reutiliza el mismo identificador (adoptar un requisito del legado con su identificador es legítimo) ni son repetidos. Los orígenes `.docx`, `.xlsx` y `.pdf` no aportan identificadores. Una ruta que no existe, sale del workspace o hace superar el tope de ficheros DEBE hacer que la integración se niegue sin escribir nada, nombrando `sdd.legacy_sources` y la ruta, con la continuación de corregirla o retirarla si esa área ya se adoptó. Sin la clave, la integración no cambia.
+
+#### Scenario: Un provisional salta los números del legado
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, un `docs/legado.md` que usa `REQ-31.2` y `REQ-31.3` y una spec viva con `REQ-31.1`
+- **CUANDO** se integra un documento ODD con el provisional `prov:31:1`
+- **ENTONCES** el provisional se numera `REQ-31.4`
+
+#### Scenario: El carril SDD también salta los números del legado
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}` y un `docs/legado.md` que usa `REQ-30.3` y `REQ-30.4`
+- **CUANDO** se ejecuta `axiom sdd archive-integrate` sobre un cambio con el provisional `prov:30:1`
+- **ENTONCES** el provisional se numera `REQ-30.5`
+
+#### Scenario: Un origen del legado que no existe niega la integración
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/no-existe.md]}`
+- **CUANDO** se ejecuta `axiom archive integrate --odd <feature>`
+- **ENTONCES** la orden termina con error que nombra `sdd.legacy_sources` y `docs/no-existe.md`
+- **Y** no se escribe nada
+
+#### Scenario: Los identificadores del legado no son repetidos
+
+- **DADO** un legado declarado que usa `RF-TIM-001`
+- **CUANDO** se integra la adopción de ese requisito con su mismo identificador
+- **ENTONCES** no se rechaza por repetido ni por colisión con el legado
 ```
 
 ## Candidatos a hallazgo
