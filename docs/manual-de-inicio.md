@@ -324,6 +324,8 @@ governance:
 
 `workspace.skill_roots` es opcional. Sirve para proyectos que guardan sus skills canónicas fuera de `skills/`: cada ruta debe ser relativa a la carpeta maestra y quedar dentro de ella (no se admiten rutas absolutas, `..` ni `.`). Esas raíces se escanean justo después de `skills/` y antes de los directorios de cada agente (`.claude/skills`, `.gemini/skills`, etc.), de modo que el índice de skills de `AGENTS.md` apunta a la copia versionada y no a una copia local.
 
+`setup` y `sync` en ámbito workspace leen `roles.*.tech`. Sin `--skills` explícito, el conjunto de skills por defecto omite las skills de stack que ninguna tecnología declarada pide: `go-testing` solo se instala si algún rol declara `go` (o `golang`). Sin `tech` en ningún rol se instala el conjunto completo. Además, si un repositorio de rol o el de specs tiene skills propias en una carpeta de agente (por ejemplo, `Front/.github/skills`) que `skill_roots` no declara, la salida propone las rutas que añadir. Es solo una nota: `axiom.yaml` no se modifica.
+
 Para validar en cualquier momento que la estructura de repositorios y roles cumple con las reglas:
 ```bash
 axiom workspace validate

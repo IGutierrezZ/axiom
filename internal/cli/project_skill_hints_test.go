@@ -1,0 +1,91 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// seedStackProject deja en workspace un axiom.yaml multirepo cuyos roles declaran
+// un stack sin Go, y un repositorio de rol con skills propias sin declarar.
+func seedStackProject(t *testing.T, workspace, skillRoots string) {
+	t.Helper()
+	config := `workspace:
+  name: "Sintetico"
+  topology: "multirepo"
+  specs_repository: "Specs"
+` + skillRoots + `roles:
+  frontend:
+    name: "Front"
+    repositories:
+      - path: "Front"
+    tech: ["angular", "typescript"]
+  backend:
+    name: "Back"
+    repositories:
+      - path: "Back"
+    tech: ["dotnet"]
+`
+	mustWriteFile(t, filepath.Join(workspace, "axiom.yaml"), []byte(config))
+	for _, dir := range []string{"Specs", "Back"} {
+		if err := os.MkdirAll(filepath.Join(workspace, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWriteFile(t, filepath.Join(workspace, "Front", ".github", "skills", "front-tests", "SKILL.md"), []byte("---\nname: front-tests\n---\n"))
+}
+
+// H-09: setup en un proyecto cuyos roles no declaran Go no instala go-testing y
+// ofrece declarar en skill_roots las skills que el proyecto ya tiene.
+func TestSetupSkipsStackSkillsAndOffersSkillRoots(t *testing.T) {
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	_, workspace, _ := footprintEnv(t)
+	seedStackProject(t, workspace, "")
+
+	result, err := RunInstall([]string{"--scope", "workspace", "--agent", "claude-code"}, macOSDetectionResult())
+	if err != nil {
+		t.Fatalf("RunInstall() error = %v", err)
+	}
+
+	skillsDir := filepath.Join(workspace, ".claude", "skills")
+	if _, err := os.Stat(filepath.Join(skillsDir, "skill-creator", "SKILL.md")); err != nil {
+		t.Fatalf("las skills que no son de stack se siguen instalando: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(skillsDir, "go-testing")); !os.IsNotExist(err) {
+		t.Fatalf("go-testing no debe instalarse en un stack sin Go (stat err = %v)", err)
+	}
+	note := strings.Join(result.Execution.ManualActions, "\n")
+	want := filepath.ToSlash(filepath.Join("Front", ".github", "skills"))
+	if !strings.Contains(note, "skill_roots") || !strings.Contains(note, want) {
+		t.Fatalf("falta la nota de skill_roots con %s en ManualActions:\n%s", want, note)
+	}
+
+	// Un sync posterior conserva el filtro (la selección persistida no lleva skills
+	// explícitas) y repite la nota.
+	sync, err := RunSync([]string{"--scope", "workspace"})
+	if err != nil {
+		t.Fatalf("RunSync() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(skillsDir, "go-testing")); !os.IsNotExist(err) {
+		t.Fatalf("sync no debe instalar go-testing en un stack sin Go (stat err = %v)", err)
+	}
+	if !strings.Contains(strings.Join(sync.Execution.ManualActions, "\n"), want) {
+		t.Fatalf("sync debe repetir la nota de skill_roots:\n%v", sync.Execution.ManualActions)
+	}
+}
+
+// Con la carpeta ya declarada en skill_roots no hay nota.
+func TestSetupDoesNotOfferDeclaredSkillRoots(t *testing.T) {
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	_, workspace, _ := footprintEnv(t)
+	seedStackProject(t, workspace, "  skill_roots: [\"Front/.github/skills\"]\n")
+
+	result, err := RunInstall([]string{"--scope", "workspace", "--agent", "claude-code"}, macOSDetectionResult())
+	if err != nil {
+		t.Fatalf("RunInstall() error = %v", err)
+	}
+	if note := strings.Join(result.Execution.ManualActions, "\n"); strings.Contains(note, "skill_roots") {
+		t.Fatalf("la carpeta ya está declarada; no debe haber nota:\n%s", note)
+	}
+}

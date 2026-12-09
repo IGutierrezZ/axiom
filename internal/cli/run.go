@@ -126,7 +126,7 @@ func RunInstall(args []string, detection system.DetectionResult) (InstallResult,
 	// La carpeta actual se resuelve una sola vez, aquí; el resto de la instalación
 	// recibe la raíz ya decidida y no vuelve a mirar el directorio del proceso.
 	workspaceDir, rootNotice := resolveWorkspaceDir(input.Scope, homeDir)
-	return runInstall(flags, input, detection, homeDir, workspaceDir, rootNotice)
+	return runProjectInstall(flags, input, detection, homeDir, workspaceDir, rootNotice)
 }
 
 // InstallInWorkspace instala con --scope workspace en projectDir, que es la raíz
@@ -164,7 +164,7 @@ func InstallInWorkspace(projectDir string, args []string, detection system.Detec
 	if err != nil {
 		return InstallResult{}, fmt.Errorf("resolve user home directory: %w", err)
 	}
-	return runInstall(flags, input, detection, homeDir, filepath.Clean(root), "")
+	return runProjectInstall(flags, input, detection, homeDir, filepath.Clean(root), "")
 }
 
 // runInstall es el núcleo de la instalación: recibe la raíz del workspace ya
@@ -1884,20 +1884,6 @@ func executeCommand(name string, args ...string) error {
 	}
 
 	return nil
-}
-
-// selectedSkillIDs returns the skill IDs to install. If the selection
-// has explicit skills, those are used; otherwise the default skill set applies.
-func selectedSkillIDs(selection model.Selection) []model.SkillID {
-	if len(selection.Skills) > 0 {
-		// Retired skills (#70) and any id without an embedded asset are never
-		// written by injection, so verification must not require them.
-		// Filtering after the length check keeps an explicit list made only of
-		// such IDs empty instead of falling back to the default set.
-		return skills.Installable(selection.Skills)
-	}
-
-	return skills.DefaultSkills()
 }
 
 func backupTargets(homeDir, workspaceDir string, scope InstallScope, selection model.Selection, resolved planner.ResolvedPlan) ([]string, error) {
