@@ -46,8 +46,8 @@ Activo por el brief de la sesión (RED observado antes del arreglo). Runner: `go
 
 ## Tareas
 
-- [ ] **T1 · Ayudante compartido y los dos sitios** (ruta: inline; unidad < 100 líneas). RED: `TestInferEngramProjectMultirepoReadsTheMasterConfig` (`internal/sddstatus`) y `TestResolveEngramProjectMultirepoReadsTheMasterConfig` (`internal/app`) con una maestra multirepo sintética, `.engram/config.json` y un repositorio de specs con remoto. GREEN: `workspace.LocateEngramProjectConfig`, usado por las dos funciones y por `ensureEngramWorkspaceProject`. Comprobación: esas pruebas, `TestInferEngramProject*` y `TestInstallInWorkspaceFixesTheEngramProjectInMultirepo`.
-- [ ] **T2 · Cierre**: `axiom archive integrate --odd engram-config-proyecto` y progreso.
+- [x] **T1 · Ayudante compartido y los dos sitios** (ruta: inline; unidad < 100 líneas). RED: `TestInferEngramProjectMultirepoReadsTheMasterConfig` (`internal/sddstatus`) y `TestResolveEngramProjectMultirepoReadsTheMasterConfig` (`internal/app`) con una maestra multirepo sintética, `.engram/config.json` y un repositorio de specs con remoto. GREEN: `workspace.LocateEngramProjectConfig`, usado por las dos funciones y por `ensureEngramWorkspaceProject`. Comprobación: esas pruebas, `TestInferEngramProject*` y `TestInstallInWorkspaceFixesTheEngramProjectInMultirepo`.
+- [x] **T2 · Cierre**: `axiom archive integrate --odd engram-config-proyecto` y progreso.
 
 ## Spec viva
 
@@ -56,7 +56,7 @@ Activo por el brief de la sesión (RED observado antes del arreglo). Runner: `go
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Axiom Resuelve el Proyecto de Engram Fijado en la Maestra (prov:ENG:1)
+### Requirement: Axiom Resuelve el Proyecto de Engram Fijado en la Maestra (RF-ENG-09)
 
 En un proyecto `multirepo`, cuando `<maestra>/.engram/config.json` declara un `project_name` no vacío, el estado SDD con almacén `engram` y el espejo del índice de skills DEBEN usar ese proyecto, el mismo que recibe la entrada MCP de Engram con `--project` (RF-ENG-08), también desde un repositorio o un worktree con remoto git. `ENGRAM_PROJECT` DEBE seguir mandando en el estado SDD. Sin ese fichero, con un fichero ilegible, con `project_name` vacío o en otra topología, el proyecto resuelto NO DEBE cambiar.
 
@@ -80,8 +80,20 @@ En un proyecto `multirepo`, cuando `<maestra>/.engram/config.json` declara un `p
 
 ## Progreso
 
-Documento creado. Siguiente: T1.
+T1 hecha; T2 en el commit de cierre. Siguiente: PR, CI y merge.
 
 ## Commits
 
-(pendiente)
+- `fd4de5b45` T1: `workspace.LocateEngramProjectConfig` y `EngramProjectName`; `inferEngramProject`, `resolveEngramProject` y `ensureEngramWorkspaceProject` leen por él. Pruebas: `TestInferEngramProjectMultirepoReadsTheMasterConfig` (specs y worktree de rol, RED observado), `TestInferEngramProjectMultirepoWithoutUsableConfigKeepsTheRemote`, `TestResolveEngramProjectMultirepoReadsTheMasterConfig` (RED observado), `TestResolveEngramProjectWithoutMasterConfigKeepsTheFolderName`; siguen verdes `TestInferEngramProject*` y `TestInstallInWorkspaceFixesTheEngramProjectInMultirepo`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ENG:1
+    definitive: RF-ENG-09
+    capability: engram-protocol-injection
+    requirement: Axiom Resuelve el Proyecto de Engram Fijado en la Maestra (RF-ENG-09)
+```
