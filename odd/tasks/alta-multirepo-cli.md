@@ -52,7 +52,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T3 (H-02b): `init` multirepo lista los repositorios git bajo la maestra y propone la orden completa. Ruta: inline.
 - [x] T4 (H-08): ejemplo y manual con `workspaceRoot`; el aviso nombra la base; error si la ruta solo existe bajo la maestra. Ruta: inline.
 - [x] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
-- [ ] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
+- [x] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
 - [ ] T7 (H-22b): `axiom sdd status` (nota) y `axiom doctor` avisan de `axiom.yaml` sin versionar. Ruta: inline.
 - [ ] T8 (H-22c): `.gates.lock` excluido en `.git/info/exclude` al registrar una compuerta. Ruta: inline.
 - [ ] T9: integrar la spec viva y cerrar la feature.
@@ -128,6 +128,27 @@ Cuando `axiom init` registra el proyecto y lo marca como activo (RF-HUB-04, punt
 - **DADO** un hub sin proyecto activo
 - **CUANDO** se ejecuta `axiom init --name nuevo`
 - **ENTONCES** la salida dice `Proyecto activo del hub: nuevo` sin ofrecer volver a ninguno
+
+### Requirement: El Alta Confirma `axiom.yaml` en Local y se Avisa Mientras no Esté Versionado (prov:HUB:4)
+
+Cuando el alta (por `axiom init` o por el dashboard) escribe un `axiom.yaml` dentro de un repositorio git (el de especificaciones en `multirepo`, el del proyecto en `monorepo-embedded`), DEBE confirmarlo en local con un commit que solo lleve ese fichero (lo que la persona tuviera preparado sigue preparado) y NUNCA DEBE hacer push: una nota del resultado DEBE nombrar el repositorio, la rama, el commit y la orden `git -C <repositorio> push`. Si el commit falla, el alta NO DEBE fallar: una nota DEBE dar las órdenes para confirmarlo y subirlo a mano. Fuera de git, o con el fichero ya versionado y sin cambios, no hay commit ni nota. Mientras `axiom.yaml` siga sin seguimiento en su repositorio git, `axiom sdd status` DEBE avisarlo en `notes` y `axiom doctor` DEBE avisarlo (estado de aviso, no de fallo), nombrando el fichero y la continuación; ninguno de los dos avisos bloquea.
+
+#### Scenario: Alta multirepo con repositorio de specs git
+- **DADO** una carpeta maestra con el repositorio git `repo-specs`
+- **CUANDO** se ejecuta el alta multirepo con `--specs-repo repo-specs` y roles
+- **ENTONCES** `repo-specs` tiene un commit que añade `axiom.yaml`, que queda limpio
+- **Y** una nota da la orden `git -C <repo-specs> push` y no se ha hecho push
+
+#### Scenario: El commit solo lleva `axiom.yaml`
+- **DADO** un repositorio git con `otro.txt` preparado
+- **CUANDO** se ejecuta el alta en él
+- **ENTONCES** el commit del alta solo contiene `axiom.yaml`
+- **Y** `otro.txt` sigue preparado
+
+#### Scenario: Fuera de git no hay commit
+- **DADO** una carpeta que no está en ningún repositorio git
+- **CUANDO** se ejecuta el alta
+- **ENTONCES** no hay commit ni nota de commit
 ```
 
 ### Capacidad: workspace-topology

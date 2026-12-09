@@ -316,6 +316,14 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		}
 	}
 
+	// El axiom.yaml que escribe el alta se confirma en local en su repositorio (H-22): lo
+	// publicado después depende de él. El push queda a la persona.
+	if writeConfig {
+		if note := commitConfig(configPath); note != "" {
+			notes = append(notes, note)
+		}
+	}
+
 	// 3. Registrar en el catálogo global si el gestor está provisto
 	var record WorkspaceRecord
 	if ini.manager != nil {
