@@ -357,28 +357,6 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	return result, nil
 }
 
-func persistInstallState(store state.Store, newState state.InstallState, agentIDs []string, flags InstallFlags, writer string) error {
-	return withStateStoreLock(store, func() error {
-		if len(flags.Agents) > 0 {
-			merged, mergeErr := mergeExplicitAgentInstallState(store, newState, agentIDs, flags)
-			if mergeErr != nil {
-				return fmt.Errorf("merge explicit agent install state: %w", mergeErr)
-			}
-			newState = merged
-		} else {
-			existing, err := store.Read()
-			if errors.Is(err, os.ErrNotExist) {
-				existing = state.InstallState{}
-			} else if err != nil {
-				return err
-			}
-			newState = mergeFullInstallState(existing, newState)
-		}
-		newState.ManagedAssetDigest = writer
-		return store.WriteReconciled(newState)
-	})
-}
-
 func mergeFullInstallState(existing, fresh state.InstallState) state.InstallState {
 	merged := existing
 	merged.InstalledAgents = fresh.InstalledAgents
