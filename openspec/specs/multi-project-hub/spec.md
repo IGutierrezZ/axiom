@@ -474,3 +474,99 @@ Encender el interruptor MUST ser la autorización explícita y persistente del `
 - **ENTONCES** el estado es `disabled` y la salida lleva un aviso sobre el hub ilegible
 - **Y** `axiom autofetch enable` se rechaza sin modificar el fichero
 
+### Requirement: Alta Multirepo Completa con Opciones de `axiom init` (RF-HUB-14)
+
+`axiom init` DEBE aceptar, sin preguntar nada, las opciones del alta multirepo: `--specs-repo <ruta>` (repositorio de especificaciones propio, relativo a la carpeta maestra, con la misma disposición que el formulario del dashboard: `axiom.yaml` y `openspec/` en ese repositorio y el puntero `.axiom-workspace` en la maestra), `--role <clave>=<repo>[,<repo>...]` repetible (un rol y sus repositorios, relativos a la carpeta maestra), `--role-tech <clave>=<tech>[,<tech>...]` repetible (la tecnología de un rol declarado con `--role`) y `--integration-branch <rama>` (escribe `git.integration_branch` en el `axiom.yaml` generado). `--specs-repo`, `--role` y `--role-tech` DEBEN rechazarse fuera de `--topology multirepo`. Una opción sin clave o sin valores, un rol repetido, una tecnología de un rol no declarado, una ruta inadmisible o una rama que no es un nombre de referencia válido DEBEN rechazarse con código distinto de cero antes de escribir ni registrar nada, y las rutas y claves DEBEN validarse con las mismas reglas que el alta del dashboard.
+
+#### Scenario: Alta multirepo completa por opciones
+- **DADO** una carpeta maestra vacía
+- **CUANDO** se ejecuta `axiom init --topology multirepo --specs-repo repo-specs --integration-branch develop --role backend=repo-api --role frontend=repo-web,repo-ds --role-tech backend=dotnet`
+- **ENTONCES** el comando termina con código 0 sin preguntar nada
+- **Y** `repo-specs/axiom.yaml` declara `specs_repository: repo-specs`, los roles `backend` (`repo-api`, tecnología `dotnet`) y `frontend` (`repo-web` y `repo-ds`) y `git.integration_branch: develop`
+- **Y** la carpeta maestra contiene el puntero `.axiom-workspace`
+
+#### Scenario: Una opción de rol mal escrita no escribe nada
+- **DADO** una carpeta maestra vacía
+- **CUANDO** se ejecuta `axiom init --topology multirepo --role backend` (sin repositorio), o con un rol repetido, o con `--role-tech` de un rol no declarado
+- **ENTONCES** el comando termina con código distinto de cero
+- **Y** no se escribe ningún fichero y el proyecto no se registra en el hub
+
+#### Scenario: Las opciones multirepo se rechazan en monorepo
+- **DADO** `--topology monorepo-embedded`
+- **CUANDO** se pasa `--specs-repo` o `--role`
+- **ENTONCES** el comando termina con código distinto de cero sin escribir ni registrar nada
+
+### Requirement: El Alta Multirepo Avisa de la Spec sin Versionar y Lista los Repositorios Git (RF-HUB-15)
+
+Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a ningún repositorio git DEBE avisarlo en las notas del resultado, nombrando el planning home y la continuación (`axiom init --specs-repo <repo>` o versionar la carpeta). Un alta `multirepo` sin `--specs-repo` o sin roles DEBE listar en las notas los repositorios git que cuelgan directamente de la carpeta maestra y proponer la orden `axiom init` que los declara. Ninguno de los dos avisos cambia el resultado del alta.
+
+#### Scenario: Spec en una carpeta maestra sin versionar
+- **DADO** una carpeta maestra que no está en ningún repositorio git
+- **CUANDO** se ejecuta `axiom init --topology multirepo` sin `--specs-repo`
+- **ENTONCES** el alta termina con éxito
+- **Y** una nota dice que la spec no está en ningún repositorio git y nombra `--specs-repo`
+
+#### Scenario: Repositorio de specs versionado
+- **DADO** una carpeta maestra con `repo-specs/.git`
+- **CUANDO** se ejecuta `axiom init --topology multirepo --specs-repo repo-specs` con roles
+- **ENTONCES** no hay aviso de spec sin versionar
+
+#### Scenario: Alta multirepo sin specs ni roles con repositorios git bajo la maestra
+- **DADO** una carpeta maestra con los repositorios git `repo-api`, `repo-web` y `repo-specs`, una carpeta `documentos` sin git y una carpeta oculta con git
+- **CUANDO** se ejecuta `axiom init --topology multirepo` sin `--specs-repo` ni `--role`
+- **ENTONCES** una nota lista `repo-api`, `repo-specs` y `repo-web`, y no `documentos` ni la carpeta oculta
+- **Y** propone la orden `axiom init` con `--specs-repo` y `--role`
+
+#### Scenario: Con repositorio de specs y sin roles la nota propone repetir el alta con `--force`
+- **DADO** una carpeta maestra con repositorios git y un alta con `--specs-repo repo-specs` y sin roles
+- **CUANDO** termina el alta
+- **ENTONCES** la nota propone `axiom init … --specs-repo repo-specs --force --role <clave>=<repo>`
+- **Y** esa orden, ejecutada con los roles, regenera el `axiom.yaml` del repositorio de specs con ellos
+
+### Requirement: `axiom init` Dice qué Proyecto Queda Activo en el Hub (RF-HUB-16)
+
+Cuando `axiom init` registra el proyecto y lo marca como activo (RF-HUB-04, punto 3), su salida DEBE decir con texto explícito qué proyecto queda activo y que `axiom ui` sin `--path` lo abrirá. Si había otro proyecto activo, DEBE nombrarlo y dar la orden para volver a él (`axiom project switch <id>`). La salida NO DEBE limitarse a una marca junto a la ruta del registro.
+
+#### Scenario: Había otro proyecto activo
+- **DADO** el hub con el proyecto `anterior` activo
+- **CUANDO** se ejecuta `axiom init --name nuevo`
+- **ENTONCES** la salida dice `Proyecto activo del hub: nuevo (antes: anterior)`, que `axiom ui` sin `--path` abrirá este proyecto y `axiom project switch <id de anterior>`
+
+#### Scenario: No había proyecto activo
+- **DADO** un hub sin proyecto activo
+- **CUANDO** se ejecuta `axiom init --name nuevo`
+- **ENTONCES** la salida dice `Proyecto activo del hub: nuevo` sin ofrecer volver a ninguno
+
+### Requirement: El Alta Confirma `axiom.yaml` en Local y se Avisa Mientras no Esté Versionado (RF-HUB-17)
+
+Cuando el alta (por `axiom init` o por el dashboard) escribe un `axiom.yaml` dentro de un repositorio git (el de especificaciones en `multirepo`, el del proyecto en `monorepo-embedded`), DEBE confirmarlo en local con un commit que solo lleve ese fichero (lo que la persona tuviera preparado sigue preparado) y NUNCA DEBE hacer push: una nota del resultado DEBE nombrar el repositorio, la rama, el commit y la orden `git -C <repositorio> push`. Si el commit falla, el alta NO DEBE fallar: una nota DEBE dar las órdenes para confirmarlo y subirlo a mano. Fuera de git, o con el fichero ya versionado y sin cambios, no hay commit ni nota. Mientras `axiom.yaml` siga sin seguimiento en su repositorio git, `axiom sdd status` DEBE avisarlo en `notes` y `axiom doctor` DEBE avisarlo (estado de aviso, no de fallo), nombrando el fichero y la continuación; ninguno de los dos avisos bloquea.
+
+#### Scenario: Alta multirepo con repositorio de specs git
+- **DADO** una carpeta maestra con el repositorio git `repo-specs`
+- **CUANDO** se ejecuta el alta multirepo con `--specs-repo repo-specs` y roles
+- **ENTONCES** `repo-specs` tiene un commit que añade `axiom.yaml`, que queda limpio
+- **Y** una nota da la orden `git -C <repo-specs> push` y no se ha hecho push
+
+#### Scenario: El commit solo lleva `axiom.yaml`
+- **DADO** un repositorio git con `otro.txt` preparado
+- **CUANDO** se ejecuta el alta en él
+- **ENTONCES** el commit del alta solo contiene `axiom.yaml`
+- **Y** `otro.txt` sigue preparado
+
+#### Scenario: Fuera de git no hay commit
+- **DADO** una carpeta que no está en ningún repositorio git
+- **CUANDO** se ejecuta el alta
+- **ENTONCES** no hay commit ni nota de commit
+
+#### Scenario: `status` y `doctor` avisan de un `axiom.yaml` sin versionar
+- **DADO** un repositorio git con historia cuyo `axiom.yaml` está sin seguimiento
+- **CUANDO** se ejecutan `axiom sdd status` y `axiom doctor`
+- **ENTONCES** `notes` del status incluye un aviso que nombra `axiom.yaml`, el repositorio y las órdenes para confirmarlo y subirlo
+- **Y** `doctor` da un aviso con remedio en la comprobación `project:config_versioned`
+- **Y** ninguno de los dos bloquea ni cambia la ruta recomendada
+
+#### Scenario: El status no lanza git para saberlo
+- **DADO** el mismo repositorio
+- **CUANDO** se ejecuta `axiom sdd status`
+- **ENTONCES** el seguimiento se lee del índice de git sin lanzar procesos; un índice que no se puede interpretar (dividido, SHA-256) o inexistente no produce aviso
+

@@ -1233,3 +1233,18 @@ Una plantilla inválida DEBE reportarse como error de configuración (`config_in
 - **ENTONCES** el aviso muestra la versión exigida y ofrece «Actualizar»
 - **Y** una petición que escribe se rechaza con `409` y `axiom_too_old`
 
+### Requirement: `axiom workspace validate` Avisa de un Multirepo sin Versionar (RF-TOP-26)
+
+En `multirepo`, `axiom workspace validate` DEBE añadir a sus advertencias, sin alterar el resultado ni el código de salida, un aviso cuando el planning home no pertenece a ningún repositorio git y uno por cada repositorio de rol que existe pero no pertenece a ninguno, nombrando el rol, la ruta declarada y la resuelta. Un repositorio de rol inexistente sigue siendo el error que ya reporta la validación. En `monorepo-embedded` no hay estos avisos.
+
+#### Scenario: Multirepo con la spec y el rol en una maestra sin versionar
+- **DADO** un `axiom.yaml` `multirepo` con `specs_repository: openspec` y el rol `fullstack` en `.`, en una carpeta que no está en ningún repositorio git
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** el resultado es `COMPLIANT` con código 0
+- **Y** las advertencias nombran la spec sin versionar y el repositorio `.` del rol `fullstack`
+
+#### Scenario: Multirepo versionado
+- **DADO** un multirepo cuyo repositorio de specs y cuyos repositorios de rol son repositorios git
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** no hay advertencias de versionado
+

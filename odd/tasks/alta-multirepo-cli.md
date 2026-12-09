@@ -55,7 +55,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
 - [x] T7 (H-22b): `axiom sdd status` (nota) y `axiom doctor` avisan de `axiom.yaml` sin versionar. Ruta: inline.
 - [x] T8 (H-22c): `.gates.lock` excluido en `.git/info/exclude` al registrar una compuerta. Ruta: inline.
-- [ ] T9: integrar la spec viva y cerrar la feature.
+- [x] T9: integrar la spec viva y cerrar la feature.
 
 Rutas: todas inline (unidades de menos de ~150 líneas cada una, sin paralelismo útil: comparten `init`).
 
@@ -66,7 +66,7 @@ Rutas: todas inline (unidades de menos de ~150 líneas cada una, sin paralelismo
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Alta Multirepo Completa con Opciones de `axiom init` (prov:HUB:1)
+### Requirement: Alta Multirepo Completa con Opciones de `axiom init` (RF-HUB-14)
 
 `axiom init` DEBE aceptar, sin preguntar nada, las opciones del alta multirepo: `--specs-repo <ruta>` (repositorio de especificaciones propio, relativo a la carpeta maestra, con la misma disposición que el formulario del dashboard: `axiom.yaml` y `openspec/` en ese repositorio y el puntero `.axiom-workspace` en la maestra), `--role <clave>=<repo>[,<repo>...]` repetible (un rol y sus repositorios, relativos a la carpeta maestra), `--role-tech <clave>=<tech>[,<tech>...]` repetible (la tecnología de un rol declarado con `--role`) y `--integration-branch <rama>` (escribe `git.integration_branch` en el `axiom.yaml` generado). `--specs-repo`, `--role` y `--role-tech` DEBEN rechazarse fuera de `--topology multirepo`. Una opción sin clave o sin valores, un rol repetido, una tecnología de un rol no declarado, una ruta inadmisible o una rama que no es un nombre de referencia válido DEBEN rechazarse con código distinto de cero antes de escribir ni registrar nada, y las rutas y claves DEBEN validarse con las mismas reglas que el alta del dashboard.
 
@@ -88,7 +88,7 @@ Rutas: todas inline (unidades de menos de ~150 líneas cada una, sin paralelismo
 - **CUANDO** se pasa `--specs-repo` o `--role`
 - **ENTONCES** el comando termina con código distinto de cero sin escribir ni registrar nada
 
-### Requirement: El Alta Multirepo Avisa de la Spec sin Versionar y Lista los Repositorios Git (prov:HUB:2)
+### Requirement: El Alta Multirepo Avisa de la Spec sin Versionar y Lista los Repositorios Git (RF-HUB-15)
 
 Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a ningún repositorio git DEBE avisarlo en las notas del resultado, nombrando el planning home y la continuación (`axiom init --specs-repo <repo>` o versionar la carpeta). Un alta `multirepo` sin `--specs-repo` o sin roles DEBE listar en las notas los repositorios git que cuelgan directamente de la carpeta maestra y proponer la orden `axiom init` que los declara. Ninguno de los dos avisos cambia el resultado del alta.
 
@@ -115,7 +115,7 @@ Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a 
 - **ENTONCES** la nota propone `axiom init … --specs-repo repo-specs --force --role <clave>=<repo>`
 - **Y** esa orden, ejecutada con los roles, regenera el `axiom.yaml` del repositorio de specs con ellos
 
-### Requirement: `axiom init` Dice qué Proyecto Queda Activo en el Hub (prov:HUB:3)
+### Requirement: `axiom init` Dice qué Proyecto Queda Activo en el Hub (RF-HUB-16)
 
 Cuando `axiom init` registra el proyecto y lo marca como activo (RF-HUB-04, punto 3), su salida DEBE decir con texto explícito qué proyecto queda activo y que `axiom ui` sin `--path` lo abrirá. Si había otro proyecto activo, DEBE nombrarlo y dar la orden para volver a él (`axiom project switch <id>`). La salida NO DEBE limitarse a una marca junto a la ruta del registro.
 
@@ -129,7 +129,7 @@ Cuando `axiom init` registra el proyecto y lo marca como activo (RF-HUB-04, punt
 - **CUANDO** se ejecuta `axiom init --name nuevo`
 - **ENTONCES** la salida dice `Proyecto activo del hub: nuevo` sin ofrecer volver a ninguno
 
-### Requirement: El Alta Confirma `axiom.yaml` en Local y se Avisa Mientras no Esté Versionado (prov:HUB:4)
+### Requirement: El Alta Confirma `axiom.yaml` en Local y se Avisa Mientras no Esté Versionado (RF-HUB-17)
 
 Cuando el alta (por `axiom init` o por el dashboard) escribe un `axiom.yaml` dentro de un repositorio git (el de especificaciones en `multirepo`, el del proyecto en `monorepo-embedded`), DEBE confirmarlo en local con un commit que solo lleve ese fichero (lo que la persona tuviera preparado sigue preparado) y NUNCA DEBE hacer push: una nota del resultado DEBE nombrar el repositorio, la rama, el commit y la orden `git -C <repositorio> push`. Si el commit falla, el alta NO DEBE fallar: una nota DEBE dar las órdenes para confirmarlo y subirlo a mano. Fuera de git, o con el fichero ya versionado y sin cambios, no hay commit ni nota. Mientras `axiom.yaml` siga sin seguimiento en su repositorio git, `axiom sdd status` DEBE avisarlo en `notes` y `axiom doctor` DEBE avisarlo (estado de aviso, no de fallo), nombrando el fichero y la continuación; ninguno de los dos avisos bloquea.
 
@@ -168,7 +168,7 @@ Cuando el alta (por `axiom init` o por el dashboard) escribe un `axiom.yaml` den
 ```openspec
 ## ADDED Requirements
 
-### Requirement: `axiom workspace validate` Avisa de un Multirepo sin Versionar (prov:TOP:1)
+### Requirement: `axiom workspace validate` Avisa de un Multirepo sin Versionar (RF-TOP-26)
 
 En `multirepo`, `axiom workspace validate` DEBE añadir a sus advertencias, sin alterar el resultado ni el código de salida, un aviso cuando el planning home no pertenece a ningún repositorio git y uno por cada repositorio de rol que existe pero no pertenece a ninguno, nombrando el rol, la ruta declarada y la resuelta. Un repositorio de rol inexistente sigue siendo el error que ya reporta la validación. En `monorepo-embedded` no hay estos avisos.
 
@@ -224,7 +224,7 @@ La sintaxis (modos admitidos, claves desconocidas, `paths` no vacío, rutas rela
 ```openspec
 ## ADDED Requirements
 
-### Requirement: El Cerrojo de Compuertas Queda Fuera de Git (prov:PUB:1)
+### Requirement: El Cerrojo de Compuertas Queda Fuera de Git (RF-PUB-15)
 
 Al registrar una compuerta en un cambio que está dentro de un repositorio git, Axiom DEBE añadir el patrón sin anclar `.gates.lock` al `info/exclude` del repositorio común (el que leen todos sus worktrees), bajo su propio encabezado, de forma idempotente y conservando las líneas ajenas, para que el cerrojo de `gates.yaml` de cualquier cambio, activo o archivado, no aparezca en `git status`. Un fallo al escribir `info/exclude` NO DEBE impedir el registro de la decisión. Fuera de git no hay nada que excluir. Esta exclusión no cambia cómo `publish`, el status y `done` ya tratan el cerrojo.
 
@@ -246,13 +246,56 @@ Al registrar una compuerta en un cambio que está dentro de un repositorio git, 
 
 ## Candidatos a hallazgo
 
-(Ninguno por ahora.)
+- `axiom uninstall` retira las líneas de estado de proyecto que Axiom añadió a `info/exclude` (`RemoveProjectStateIgnored`), pero no las del contexto importado ni la nueva de `.gates.lock`. Inocuo (son exclusiones locales), pero asimétrico con lo que documenta `docs/usage.md:159`.
+- La batería completa de `internal/branch/engine` supera los 10 min por defecto de `go test` en Windows local; las pruebas focalizadas pasan en 33 s. Solo afecta a quien la lance entera en local.
 
 ## Progreso
 
 - 2026-12-09: exploración y documento.
+- 2026-12-09: T1–T8 implementadas con RED→GREEN y pruebas focalizadas en verde (`internal/hub`, `internal/workspace`, `internal/gitcommon`, `internal/sddstatus`, `internal/kickoff`, `internal/state`, `internal/sddpublish`, `internal/changestart`, `internal/dashboard`, `internal/settings`; `internal/cli`, `cmd/axiom` e `internal/branch/engine` con `-run`). T9: spec viva integrada con `axiom archive integrate --odd`.
 
 ## Commits
 
 | Tarea | Commit |
 |---|---|
+| T1 (H-01) | 6717d1a2d feat(init): alta multirepo completa por opciones del CLI |
+| T2 (H-02a) | 50dd0913e fix(init): avisar de un multirepo con la spec o los roles fuera de git |
+| T3 (H-02b) | c7f2367e8 feat(init): listar los repositorios git de la carpeta maestra en el alta multirepo |
+| T4 (H-08) | db71ad453 fix(workspace): una sola base para las rutas de technical_context |
+| T5 (H-11) | 7992f4bbe fix(init): decir qué proyecto queda activo en el hub |
+| T6 (H-22a) | 5122a8d6c feat(init): confirmar en local el axiom.yaml del alta |
+| T7 (H-22b) | cc9a4946a feat(status): avisar en status y doctor de un axiom.yaml sin versionar |
+| T8 (H-22c) | 6d0f4c5ed fix(kickoff): excluir .gates.lock de git al registrar una compuerta |
+| T9 | docs(odd): integrar la spec viva de alta-multirepo-cli y cerrar la feature |
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:HUB:1
+    definitive: RF-HUB-14
+    capability: multi-project-hub
+    requirement: Alta Multirepo Completa con Opciones de `axiom init` (RF-HUB-14)
+  - provisional: prov:HUB:2
+    definitive: RF-HUB-15
+    capability: multi-project-hub
+    requirement: El Alta Multirepo Avisa de la Spec sin Versionar y Lista los Repositorios Git (RF-HUB-15)
+  - provisional: prov:HUB:3
+    definitive: RF-HUB-16
+    capability: multi-project-hub
+    requirement: '`axiom init` Dice qué Proyecto Queda Activo en el Hub (RF-HUB-16)'
+  - provisional: prov:HUB:4
+    definitive: RF-HUB-17
+    capability: multi-project-hub
+    requirement: El Alta Confirma `axiom.yaml` en Local y se Avisa Mientras no Esté Versionado (RF-HUB-17)
+  - provisional: prov:TOP:1
+    definitive: RF-TOP-26
+    capability: workspace-topology
+    requirement: '`axiom workspace validate` Avisa de un Multirepo sin Versionar (RF-TOP-26)'
+  - provisional: prov:PUB:1
+    definitive: RF-PUB-15
+    capability: sdd-docs-publication
+    requirement: El Cerrojo de Compuertas Queda Fuera de Git (RF-PUB-15)
+```
