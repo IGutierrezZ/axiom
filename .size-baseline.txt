@@ -10,7 +10,7 @@ internal/app/app.go	RunArgsFrom	219
 internal/branch/engine/ensure.go	Engine.Ensure	167
 internal/cli/doctor.go	834
 internal/cli/integrations_time.go	913
-internal/cli/run.go	3016
+internal/cli/run.go	2980
 internal/cli/run.go	componentApplyStep.Run	277
 internal/cli/run.go	componentPathsWithWorkspaceScoped	218
 internal/cli/run.go	runInstall	186
@@ -45,6 +45,6 @@ internal/releasepolicy/policy.go	validateArtifacts	177
 internal/reqid/template.go	compileTemplate	151
 internal/sddpublish/publish.go	Publisher.Run	235
 internal/sddstatus/runtime_ledger.go	1018
-internal/sddstatus/status.go	2149
+internal/sddstatus/status.go	2091
 internal/sddstatus/status.go	resolveByPreferenceOrder	263
 internal/update/upgrade/strategy.go	870
