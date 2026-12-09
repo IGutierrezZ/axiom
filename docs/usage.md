@@ -551,7 +551,7 @@ roles:
 | Variable | Valor |
 |----------|-------|
 | `{prefix}` | El prefijo efectivo: el de la entrada de `repositories` o, si no la hay, `git.branch_prefix` (o el de `--prefix`). |
-| `{kind}` | `feature` o `fix`; `fix` si el work item de origen se arrancó con el perfil `bug`. |
+| `{kind}` | `feature` o `fix`; `fix` si el work item de origen se arrancó con el perfil `bug`. Sin work item vale `feature`, salvo que el primer `axiom branch ensure` lleve `--kind fix` (o `--kind feature`): se registra con el cambio, el kickoff la congela, y un `--kind` que contradice el tipo del work item es `plan_conflict`. |
 | `{change}` | El nombre del cambio. |
 | `{slug}` | El nombre del cambio sin el prefijo `<tipo>-<ref>-` (`us-2525-login` con `ref` `2525` da `login`); si no casa, el propio nombre. |
 | `{role}` | El rol que entra; solo en la plantilla de un rol. |

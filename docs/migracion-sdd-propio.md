@@ -160,10 +160,12 @@ Para reproducir nombres como `feature/TASK-3003` o `fix/2002`, usa `branch_templ
 |---|---|---|
 | `{task_ref}` | la Task del rol (`axiom integrations tasks create` o `bind`) | no se resuelve: la rama del rol queda pendiente |
 | `{ref}` | el work item de origen (`axiom change start --from`) | no se resuelve: `ensure` se niega sin crear nada |
-| `{kind}` | el perfil del work item de origen (`fix` si es un bug) | siempre vale `feature`: un bug no da `fix/…` |
+| `{kind}` | el perfil del work item de origen (`fix` si es un bug) | `feature`, salvo que el primer `ensure` lleve `--kind fix` |
 | `{change}`, `{slug}`, `{prefix}` | el nombre del cambio y la política | funcionan siempre |
 
 `integrations tasks create` y `bind` exigen el plugin activo; con `enabled: false` responden `not_applicable`. Mientras el plugin esté desactivado (por ejemplo, mientras se prueba la migración), usa una plantilla con `{change}` o `{slug}`, o fija el nombre en el primer `ensure` con `axiom branch ensure --change <cambio> --branch feature/TASK-3003`, antes de sellar. `--branch` vale para todos los repositorios de código del plan: con dos repositorios de rol, los dos reciben ese nombre.
+
+Sin work item, un bug se declara en el primer `ensure`, antes de sellar: `axiom branch ensure --change <cambio> --kind fix` da `{kind}` = `fix` y el kickoff lo congela. Con work item manda su tipo, y un `--kind` que lo contradice se rechaza con `plan_conflict` sin crear nada.
 
 ## 6. Adoptar la spec por áreas
 
@@ -223,7 +225,7 @@ No hay importador por lotes. Cada incremento o bug se convierte en un cambio de 
 Ejemplo: `BUG-2002`, «En Desarrollo», con el arreglo en la rama `fix/2002` de `repo-api`, sin fusionar.
 
 1. **Comprueba que su área está adoptada** ([paso 6](#el-área-antes-que-sus-bugs)). Si no, adóptala antes.
-2. **Abre el cambio.** Con el plugin de work items activo, desde el work item: `axiom change start --from <id>`. Sin él, con un nombre propio (`bug-2002-calculo-de-turnos`).
+2. **Abre el cambio.** Con el plugin de work items activo, desde el work item: `axiom change start --from <id>`. Sin él, con un nombre propio (`bug-2002-calculo-de-turnos`). Sin work item y con una plantilla que use `{kind}`, pasa `--kind fix` en el primer `ensure` para que la rama sea `fix/…`.
 3. **Si ya hay rama de código, adóptala en el primer `ensure`, antes de sellar:**
 
    ```bash
