@@ -210,14 +210,7 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	// git: o repositories: (o que no se puede leer): la regeneración perdería la
 	// declaración (m13).
 	preserveConfig := alreadyExisted && opts.Force && markers.declares()
-	if preserveConfig {
-		notes = append(notes, fmt.Sprintf("Se conserva %s sin sobrescribirlo aunque se pidió --force: declara `technical_context:`, `git:`, `workflow:`, `sdd:`, `delivery:` o `repositories:`, o no se puede leer, y regenerarlo perdería esa declaración. Edítalo a mano o retira esos bloques antes de volver a ejecutar `axiom init --force`.", pathquote.Quote(configPath)))
-	}
-	adoptsSpecsConfig := markers.specsConfig && !willWriteConfig(markers, opts)
-	if adoptsSpecsConfig && !preserveConfig {
-		notes = append(notes, fmt.Sprintf("Se adopta el axiom.yaml existente %s del repositorio de especificaciones: no se sobrescribe y solo se escribe el puntero %s en la carpeta maestra. Para regenerarlo, repite el alta con --force.",
-			pathquote.Quote(configPath), workspace.WorkspacePointerFilename))
-	}
+	notes = append(notes, existingConfigNotes(markers, opts, configPath)...)
 
 	// Con un axiom.yaml que no se puede leer no se crea openspec/specs/: no hay
 	// forma de saber qué declara el proyecto.
@@ -293,8 +286,7 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	}
 
 	// Un alta multirepo que deja la spec fuera de git o sin roles declarados lo avisa (H-02).
-	// Sobre un axiom.yaml adoptado no se propone repetir el alta con --force: perdería sus roles.
-	notes = append(notes, multirepoVersioningNotes(opts, absPath, home, !adoptsSpecsConfig)...)
+	notes = append(notes, multirepoVersioningNotes(opts, absPath, home, !markers.adoptsSpecsConfig(opts))...)
 
 	// El alta multirepo se comprueba con el mismo localizador que usan los demás
 	// verbos: un fallo aquí es un defecto del alta y se informa, no se ignora.
