@@ -639,9 +639,7 @@ func (r *syncRuntime) stagePlan() pipeline.StagePlan {
 			changedFiles: &r.changedFiles,
 		})
 	}
-	if r.scope == ScopeWorkspace && registersWorkspaceInstructions(r.agentIDs) {
-		apply = append(apply, workspaceInstructionsStep{id: "sync:workspace-instructions", workspaceDir: r.workspaceDir, agents: r.agentIDs, changedFiles: &r.changedFiles})
-	}
+	apply = append(apply, workspaceSettingsSteps("sync:", r.homeDir, r.workspaceDir, r.scope, r.agentIDs, &r.changedFiles)...)
 
 	// Managed OpenCode-compatible plugins are versioned runtime artifacts tied
 	// to the installed binary (OpenCode receive them). When the
@@ -1224,12 +1222,12 @@ func (s componentSyncStep) Run() error {
 		// a version but the bare probe does not (or the reverse) flipped the
 		// Claude Code section between slim and full on every sync.
 		engramVersion, _ := resolveEngramVersion(resolveSyncEngramCommand())
-		engramOpts := engram.InjectOptions{
-			CodexOrchestratorAssignment: s.selection.CodexOrchestratorAssignment,
-			CodexCarrilModelAssignments: s.selection.CodexCarrilModelAssignments,
-			CodexModelAssignments:       s.selection.CodexModelAssignments,
-			Version:                     engramVersion,
-			DisablePromptCapture:        engramPromptCaptureDisabled(s.scope, s.workspaceDir),
+		engramOpts, created, err := engramInjectOptions(s.selection, engramVersion, s.scope, s.workspaceDir)
+		if err != nil {
+			return err
+		}
+		if created != "" {
+			s.countChanged(1, created)
 		}
 		for _, adapter := range adapters {
 			var res engram.InjectionResult

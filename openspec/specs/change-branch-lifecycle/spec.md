@@ -3115,6 +3115,24 @@ Una rama de código que ya existe (en local o como `origin/<rama>` traída) DEBE
 - **CUANDO** se ejecuta `axiom branch ensure --change c --branch fix/9`
 - **ENTONCES** el resultado incluye un aviso que nombra `fix/9` y `feat/c`
 
+### Requirement: Los Worktrees y los Repositorios Externos son Directorios Adicionales de Claude Code (RF-BRA-49)
+
+En una instalación de ámbito workspace que incluye Claude Code, en un proyecto con `axiom.yaml`, `axiom setup` y `axiom sync` DEBEN añadir a `permissions.additionalDirectories` de `<maestra>/.claude/settings.local.json` la raíz de worktrees efectiva del proyecto (la que guarde el hub o, si no, `<padre>/<maestra>-wt`) salvo con el modo de trabajo `in_place`, y, en `multirepo`, cada repositorio de specs o de rol declarado fuera de la carpeta maestra. La fusión DEBE ser por unión: las entradas del usuario y el resto del fichero se conservan, y repetir la orden no duplica nada. Un `settings.local.json` que existe y no es JSON NO DEBE sobrescribirse.
+
+#### Scenario: Multirepo con un repositorio de rol hermano
+
+- **DADO** un multirepo con el repositorio de specs dentro de la maestra y un repositorio de rol en `../repo-externo`
+- **CUANDO** se ejecuta `axiom setup` con Claude Code
+- **ENTONCES** `additionalDirectories` contiene `<padre>/<maestra>-wt` y `repo-externo`
+- **Y** no contiene el repositorio que está dentro de la maestra
+
+#### Scenario: Preferencias del hub
+
+- **DADO** un hub que guarda otra raíz de worktrees para el proyecto
+- **CUANDO** se ejecuta `axiom setup` dos veces
+- **ENTONCES** se declara esa raíz, una sola vez, junto a las entradas que ya tenía el usuario
+- **Y** con el modo `in_place` no se declara ninguna raíz de worktrees
+
 ## Supuestos confirmados en la compuerta de spec (2026-10-15)
 
 Los supuestos son decisiones mínimas tomadas para que los requerimientos sean comprobables. El usuario los confirmó en la compuerta de spec del 2026-10-15; S-6 se corrigió según D3. Q1, Q2 y Q6 de la propuesta pertenecen a `sdd-design` y se citan como dependencias.

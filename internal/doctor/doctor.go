@@ -19,6 +19,9 @@ const (
 	CheckProjectSpecsRepo       CheckID = "project:specs_repo"
 	CheckProjectConfigVersioned CheckID = "project:config_versioned"
 	CheckProjectSkills          CheckID = "project:skills"
+	CheckProjectMCPApproval     CheckID = "project:mcp_approval"
+	CheckProjectGitIdentity     CheckID = "project:git_identity"
+	CheckProjectCodeWorkspace   CheckID = "project:code_workspace"
 )
 
 // ToolCheckID returns the stable check identifier for a tool binary.
@@ -49,6 +52,8 @@ const (
 	RemedyFreeDiskSpace    RemedyID = "free-disk-space"
 	RemedyFixWorkspace     RemedyID = "fix-workspace"
 	RemedyFixSkills        RemedyID = "fix-skills"
+	RemedyApproveMCP       RemedyID = "approve-mcp"
+	RemedySetGitIdentity   RemedyID = "set-git-identity"
 )
 
 // RemedyCategory groups remedies by the resource they concern.
@@ -109,6 +114,10 @@ func NewRemedy(id RemedyID, description string) *Remedy {
 		r.EligibilityReason = "requires managed state and existing sync safeguards"
 	case RemedyStartEngram, RemedyInspectEngram:
 		r.Category, r.EligibilityReason = RemedyCategoryService, "external process and log ownership is unknown"
+	case RemedySetGitIdentity:
+		r.Category, r.EligibilityReason = RemedyCategoryEnvironment, "the git identity is user-owned"
+	case RemedyApproveMCP:
+		r.Category, r.EligibilityReason = RemedyCategoryConfiguration, "approving a server belongs to the person, in the agent"
 	case RemedyFixSkills:
 		r.Category, r.EligibilityReason = RemedyCategoryConfiguration, "skill content is user-owned"
 	case RemedyFixWorkspace:

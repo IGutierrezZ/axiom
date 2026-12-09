@@ -1121,6 +1121,26 @@ func TestSDDResearchAgentToolGrantIsExact(t *testing.T) {
 	}
 }
 
+// H-47: el agente de verify escribe su informe (verify-report.md) con Write, no con
+// `cat >` por Bash; no recibe Edit, porque no corrige código.
+func TestSDDVerifyAgentToolGrantWritesItsReport(t *testing.T) {
+	const want = "tools: Read, Grep, Glob, Bash, Write, {{ENGRAM_TOOL_PREFIX}}mem_search, {{ENGRAM_TOOL_PREFIX}}mem_get_observation, {{ENGRAM_TOOL_PREFIX}}mem_save"
+	raw, err := FS.ReadFile("claude/agents/sdd-verify.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tools string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "tools:") {
+			tools = strings.TrimSpace(line)
+			break
+		}
+	}
+	if tools != want {
+		t.Fatalf("claude/agents/sdd-verify.md tools = %q, want %q", tools, want)
+	}
+}
+
 // RF-PUB-12 (C-05-c): la doctrina ordena ejecutar `publication.invocation` una sola vez antes de
 // lanzar la fase siguiente y otra al reanudar, presenta sin ejecutar la orden de push de
 // `code_unpublished`, trata `unavailable` como información y no deja que el campo cambie la ruta;

@@ -136,3 +136,20 @@ The Engram MCP integration protocol and guidelines MUST document and provide for
 - **CUANDO** se carga la configuración
 - **ENTONCES** la carga falla con un error que nombra `engram.capture_prompts`
 
+### Requirement: Proyecto de Engram Fijo en un Multirepo (RF-ENG-08)
+
+En un proyecto `multirepo` de ámbito workspace, `axiom setup` y `axiom sync` DEBEN crear `<maestra>/.engram/config.json` con `project_name` igual al nombre de la carpeta maestra en minúsculas cuando no existe, y NO DEBEN reescribirlo cuando existe. La entrada MCP de Engram de la configuración del proyecto de cada agente DEBE llevar `--project <project_name>`, de modo que Engram resuelva el mismo proyecto desde la maestra, los repositorios y los worktrees. La configuración de usuario y los proyectos de otra topología NO DEBEN cambiar.
+
+#### Scenario: Multirepo sin configuración previa
+
+- **DADO** un multirepo sin `.engram/config.json` en la maestra `maestra`
+- **CUANDO** se ejecuta `axiom setup` con Claude Code y Codex
+- **ENTONCES** `.engram/config.json` declara `project_name: maestra`
+- **Y** la entrada de Engram de `.mcp.json` y de `.codex/config.toml` lleva `--project maestra`
+
+#### Scenario: Nombre fijado por el equipo
+
+- **DADO** un `.engram/config.json` en la maestra con `project_name: equipo-x`
+- **CUANDO** se ejecuta `axiom setup`
+- **ENTONCES** el fichero no cambia y la entrada MCP lleva `--project equipo-x`
+

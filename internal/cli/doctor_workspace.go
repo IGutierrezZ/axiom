@@ -57,6 +57,7 @@ func workspaceDoctorChecks(opts doctor.Options) []doctor.Check {
 		project(doctor.CheckProjectRoleRepos, func() doctor.Result { return checkRoleRepos(loc) }),
 		project(doctor.CheckProjectSpecsRepo, func() doctor.Result { return checkSpecsRepo(loc) }),
 		project(doctor.CheckProjectConfigVersioned, func() doctor.Result { return checkConfigVersioned(loc) }),
+		project(doctor.CheckProjectGitIdentity, func() doctor.Result { return checkGitIdentity(loc) }),
 	}
 }
 

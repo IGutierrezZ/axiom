@@ -23,7 +23,7 @@ func TestNativeEngramOverlayPreservesUserSettings(t *testing.T) {
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	overlay, err := nativeOpenCodeEngramOverlay(path, engramOverlayJSON(model.AgentOpenCode, "/custom/engram"))
+	overlay, err := nativeOpenCodeEngramOverlay(path, engramOverlayJSON(model.AgentOpenCode, "/custom/engram", ""))
 	if err != nil {
 		t.Fatal(err)
 	}

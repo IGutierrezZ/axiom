@@ -142,6 +142,36 @@ La pantalla Ecosistema del dashboard DEBE mostrar una franja fija con la salud d
 - **CUANDO** se pide `GET /api/ecosystem/doctor/bundle` sin sesión, o con un `Origin` que no es el del panel
 - **ENTONCES** la respuesta es `401` o `403` y no lleva ningún paquete
 
+### Requirement: `axiom doctor` Avisa de los Servidores MCP de Proyecto sin Aprobar (RF-UIP-08)
+
+Con Claude Code instalado en el proyecto, `axiom doctor` DEBE incluir la comprobación `project:mcp_approval`, que avisa (sin fallar) de cada servidor declarado en `<raíz>/.mcp.json` que Claude Code no arranca: sin `enableAllProjectMcpServers: true` ni su nombre en `enabledMcpjsonServers`, o con su nombre en `disabledMcpjsonServers`, en `.claude/settings.local.json`, `.claude/settings.json` o `~/.claude/settings.json`. El detalle DEBE nombrar cada servidor pendiente y el remedio, la aprobación en Claude Code. El doctor NUNCA aprueba nada.
+
+#### Scenario: Solo Engram aprobado
+
+- **DADO** un `.mcp.json` con `context7`, `engram` e `interno` y solo `engram` en `enabledMcpjsonServers`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:mcp_approval` avisa nombrando `context7, interno`
+
+### Requirement: `axiom doctor` y `setup` Avisan de los Repositorios sin Identidad Git (RF-UIP-09)
+
+En un proyecto con `axiom.yaml`, `axiom doctor` DEBE incluir la comprobación `project:git_identity`, que avisa de cada repositorio git del proyecto (la carpeta maestra si lo es, el de specs y los de rol) sin `user.name` o `user.email` en su configuración efectiva, nombrando las claves que faltan y que compuertas y kickoff registrarían el actor `cli`. `axiom setup` DEBE dar el mismo aviso entre sus acciones manuales.
+
+#### Scenario: Repositorio de rol sin email
+
+- **DADO** un repositorio de rol con `user.name` y sin `user.email`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:git_identity` avisa con `<repo> (user.email)`
+
+### Requirement: `axiom doctor` y `setup` Señalan la Carpeta que Debe Abrir VS Code (RF-UIP-10)
+
+Con VS Code Copilot instalado en un proyecto con `axiom.yaml`, `axiom doctor` DEBE incluir la comprobación `project:code_workspace`, que avisa de cada `.code-workspace` de la carpeta maestra o de su carpeta padre que no incluye la maestra entre sus raíces (`folders[].path`, relativas al fichero o absolutas, con comentarios admitidos). En un `multirepo`, `axiom setup` DEBE indicar entre sus acciones manuales que se abra la carpeta maestra o se incluya como primera raíz del `.code-workspace`. Axiom NO DEBE crear ni modificar ficheros `.code-workspace`.
+
+#### Scenario: Espacio multi-root sin la maestra
+
+- **DADO** un `equipo.code-workspace` junto a la maestra con solo los repositorios como raíces
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:code_workspace` avisa nombrando `equipo.code-workspace`
+
 ## 2. Capacidad: `tui-hub-and-sdd-governance`
 
 Permite a los desarrolladores operar la gobernanza Spec-Driven Development y la gestión multi-proyecto directamente desde la interfaz interactiva de terminal Bubbletea.

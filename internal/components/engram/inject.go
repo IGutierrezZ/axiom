@@ -89,73 +89,6 @@ func engramServerJSONWithCmd(cmd string) []byte {
 	return append(b, '\n')
 }
 
-// engramOverlayJSON returns the settings overlay JSON (used for merge-into-settings
-// and MCPConfigFile strategies), with the resolved engram command.
-func engramOverlayJSON(agentID model.AgentID, cmd string) []byte {
-	var cfg map[string]any
-	if agentID == model.AgentOpenCode {
-		// OpenCode 1.3.3+ requires command as an array for type:local servers.
-		// The separate "args" field is not accepted; all args must be in the
-		// command array itself.
-		//
-		// Use the __replace__ sentinel so that MergeJSONObjects replaces the
-		// entire mcp.engram object atomically instead of deep-merging into it.
-		// Without this, users upgrading from v1.11.3 (which had a separate
-		// "args" key) would end up with both "args" and the new array "command"
-		// in their config, which is invalid for OpenCode 1.3.3.
-		cfg = map[string]any{
-			"mcp": map[string]any{
-				"engram": map[string]any{
-					"__replace__": map[string]any{
-						"command": []string{cmd, "mcp", "--tools=agent"},
-						"type":    "local",
-					},
-				},
-			},
-		}
-	} else {
-		args := []string{"mcp", "--tools=agent"}
-		if agentID == model.AgentAntigravity {
-			// Antigravity should launch the default Engram MCP server without
-			// narrowing the exposed tool set.
-			args = []string{"mcp"}
-		}
-		cfg = map[string]any{
-			"mcpServers": map[string]any{
-				"engram": map[string]any{
-					"command": cmd,
-					"args":    args,
-				},
-			},
-		}
-	}
-	b, _ := json.MarshalIndent(cfg, "", "  ")
-	return append(b, '\n')
-}
-
-// copilotEngramOverlayJSON es la entrada de Engram del arnés de Copilot, la misma en
-// todos sus ficheros: <COPILOT_HOME|~/.copilot>/mcp-config.json, que comparten VS Code
-// Copilot y Copilot CLI, y <proyecto>/.mcp.json, que VS Code Copilot comparte con
-// Claude Code. Lleva la raíz `mcpServers`, la orden y los argumentos del resto de
-// agentes, `type: "stdio"` y `tools: ["*"]`. `stdio` es el único valor que documentan
-// a la vez VS Code (code.visualstudio.com/docs/agents/reference/mcp-configuration) y
-// Copilot CLI (`copilot mcp add --transport stdio`); `local` solo sale en los ejemplos
-// de GitHub. Claude Code acepta las dos claves.
-func copilotEngramOverlayJSON(cmd string) []byte {
-	cfg := map[string]any{
-		"mcpServers": map[string]any{
-			"engram": map[string]any{
-				"type":    "stdio",
-				"command": cmd,
-				"args":    []string{"mcp", "--tools=agent"},
-				"tools":   []string{"*"},
-			},
-		},
-	}
-	b, _ := json.MarshalIndent(cfg, "", "  ")
-	return append(b, '\n')
-}
-
 // InjectOptions carries optional configuration for an Inject call.
 // Zero value is always safe — all fields have documented defaults.
 type InjectOptions struct {
@@ -193,6 +126,12 @@ type InjectOptions struct {
 	// false` on every save and no `mem_save_prompt`. The zero value keeps capture
 	// on, exactly as before the setting existed.
 	DisablePromptCapture bool
+
+	// Project fija el proyecto de Engram en la entrada MCP de la configuración del
+	// proyecto (`--project <Project>`), por encima de la detección por carpeta. Lo
+	// usa el ámbito workspace de un multirepo (H-19); la configuración de usuario lo
+	// ignora. Vacío, la entrada es la de siempre.
+	Project string
 }
 
 func Inject(homeDir string, adapter agents.Adapter) (InjectionResult, error) {
@@ -203,6 +142,9 @@ func Inject(homeDir string, adapter agents.Adapter) (InjectionResult, error) {
 // Codex multi-agent opt-in flag. Use this when the caller has a model.Selection
 // and needs to forward user-chosen configuration into the injection pass.
 func InjectWithOptions(homeDir string, adapter agents.Adapter, opts InjectOptions) (InjectionResult, error) {
+	// El proyecto de Engram solo se fija en la configuración de un proyecto: la de
+	// usuario la comparten todos.
+	opts.Project = ""
 	return injectWithOptions(homeDir, homeDir, adapter, opts, true)
 }
 
@@ -298,7 +240,7 @@ func installAntigravityEngramPlugin(homeDir, engramCommand string, capture bool)
 	files = append(files, pluginPath)
 
 	pluginMCPPath := filepath.Join(pluginDir, "mcp_config.json")
-	mcpWrite, err := filemerge.WriteFileAtomic(pluginMCPPath, engramOverlayJSON(model.AgentAntigravity, engramCommand), 0o644)
+	mcpWrite, err := filemerge.WriteFileAtomic(pluginMCPPath, engramOverlayJSON(model.AgentAntigravity, engramCommand, ""), 0o644)
 	if err != nil {
 		return false, nil, fmt.Errorf("write Antigravity Engram plugin MCP config: %w", err)
 	}
@@ -338,11 +280,7 @@ func injectWithOptions(configHomeDir, promptDir string, adapter agents.Adapter, 
 		if adapter.Agent() == model.AgentClaudeCode {
 			// Claude Code no lee .claude/mcp/<servidor>.json en un proyecto: los
 			// servidores MCP de proyecto se declaran en <proyecto>/.mcp.json.
-			inject := injectClaudeWorkspaceMCPJSON
-			if userScope {
-				inject = injectClaudeUserConfig
-			}
-			result, err := inject(configHomeDir, adapter)
+			result, err := injectClaudeMCP(configHomeDir, adapter, opts.Project, userScope)
 			// Lo que ya se escribió o borró se informa también junto al error.
 			changed = changed || result.Changed
 			files = append(files, result.Files...)
@@ -371,7 +309,7 @@ func injectWithOptions(configHomeDir, promptDir string, adapter agents.Adapter, 
 		if settingsPath == "" {
 			break
 		}
-		overlay := engramOverlayJSON(adapter.Agent(), stableEngramCommandForMergedConfig(settingsPath, adapter.Agent()))
+		overlay := engramOverlayJSON(adapter.Agent(), stableEngramCommandForMergedConfig(settingsPath, adapter.Agent()), opts.Project)
 		if adapter.Agent() == model.AgentOpenCode {
 			var err error
 			overlay, err = nativeOpenCodeEngramOverlay(settingsPath, overlay)
@@ -400,9 +338,9 @@ func injectWithOptions(configHomeDir, promptDir string, adapter agents.Adapter, 
 		if adapter.Agent() == model.AgentVSCodeCopilot || adapter.Agent() == model.AgentGitHubCopilotCLI {
 			// VS Code comparte <proyecto>/.mcp.json con Claude Code y
 			// <COPILOT_HOME|~/.copilot>/mcp-config.json con Copilot CLI.
-			overlay = copilotEngramOverlayJSON(engramCommand)
+			overlay = copilotEngramOverlayJSON(engramCommand, opts.Project)
 		} else {
-			overlay = engramOverlayJSON(adapter.Agent(), engramCommand)
+			overlay = engramOverlayJSON(adapter.Agent(), engramCommand, opts.Project)
 		}
 
 		mcpWrite, err := mergeJSONFile(mcpPath, overlay)
@@ -640,7 +578,7 @@ func injectClaudeUserConfig(homeDir string, adapter agents.Adapter) (InjectionRe
 		return InjectionResult{}, fmt.Errorf("read legacy Claude Engram config %q: %w", legacyPath, err)
 	}
 
-	writeResult, registryPath, err := claude.MergeUserConfig(homeDir, engramOverlayJSON(model.AgentClaudeCode, command))
+	writeResult, registryPath, err := claude.MergeUserConfig(homeDir, engramOverlayJSON(model.AgentClaudeCode, command, ""))
 	if err != nil {
 		return InjectionResult{}, err
 	}
@@ -671,7 +609,7 @@ func retireManagedLegacyClaudeConfig(result InjectionResult, legacyPath string) 
 // anterior dejó el fichero independiente <proyecto>/.claude/mcp/engram.json con
 // la forma exacta que genera Axiom, lo retira una vez escrita la entrada nueva:
 // Claude Code nunca lo leyó. Un fichero con contenido ajeno no se toca.
-func injectClaudeWorkspaceMCPJSON(workspaceDir string, adapter agents.Adapter) (InjectionResult, error) {
+func injectClaudeWorkspaceMCPJSON(workspaceDir string, adapter agents.Adapter, project string) (InjectionResult, error) {
 	mcpPath := filepath.Join(workspaceDir, ".mcp.json")
 	legacyPath := adapter.MCPConfigPath(workspaceDir, "engram")
 
@@ -703,7 +641,7 @@ func injectClaudeWorkspaceMCPJSON(workspaceDir string, adapter agents.Adapter) (
 		return InjectionResult{}, fmt.Errorf("read legacy Claude Engram config %q: %w", legacyPath, err)
 	}
 
-	write, err := mergeJSONFile(mcpPath, engramOverlayJSON(model.AgentClaudeCode, command))
+	write, err := mergeJSONFile(mcpPath, engramOverlayJSON(model.AgentClaudeCode, command, project))
 	if err != nil {
 		return InjectionResult{}, fmt.Errorf("merge engram into %q: %w", mcpPath, err)
 	}

@@ -11,18 +11,27 @@ import (
 //
 // engramCmd is the command string to use (e.g. an absolute path like
 // "/usr/local/bin/engram"). If engramCmd is empty, it falls back to "engram".
+// args replaces the canonical arguments (mcp --tools=agent) when given, for
+// example to add `--project <nombre>` in a multirepo project.
 //
 // This is a string-based helper (no TOML parser dependency) ported from
 // engram/internal/setup/setup.go. It handles the limited TOML subset that
 // Codex uses.
-func UpsertCodexEngramBlock(content, engramCmd string) string {
+func UpsertCodexEngramBlock(content, engramCmd string, args ...string) string {
 	if engramCmd == "" {
 		engramCmd = "engram"
 	}
 	// Escape backslashes for TOML double-quoted strings (Windows paths).
 	// e.g. C:\Users\foo → C:\\Users\\foo — prevents TOML unicode escape errors (\U).
 	escapedCmd := strings.ReplaceAll(engramCmd, `\`, `\\`)
-	codexEngramBlock := "[mcp_servers.engram]\ncommand = \"" + escapedCmd + "\"\nargs = [\"mcp\", \"--tools=agent\"]"
+	if len(args) == 0 {
+		args = []string{"mcp", "--tools=agent"}
+	}
+	quoted := make([]string, 0, len(args))
+	for _, arg := range args {
+		quoted = append(quoted, FormatTOMLString(arg))
+	}
+	codexEngramBlock := "[mcp_servers.engram]\ncommand = \"" + escapedCmd + "\"\nargs = [" + strings.Join(quoted, ", ") + "]"
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 	lines := strings.Split(content, "\n")
 	inside := tomlContinuationLines(lines)

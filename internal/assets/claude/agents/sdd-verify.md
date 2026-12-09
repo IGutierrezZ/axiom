@@ -5,7 +5,7 @@ description: >
   partial) and optional diagnostics are requested; verification never gates archive.
 model: {{CLAUDE_MODEL}}
 {{CLAUDE_EFFORT_FRONTMATTER}}
-tools: Read, Grep, Glob, Bash, {{ENGRAM_TOOL_PREFIX}}mem_search, {{ENGRAM_TOOL_PREFIX}}mem_get_observation, {{ENGRAM_TOOL_PREFIX}}mem_save
+tools: Read, Grep, Glob, Bash, Write, {{ENGRAM_TOOL_PREFIX}}mem_search, {{ENGRAM_TOOL_PREFIX}}mem_get_observation, {{ENGRAM_TOOL_PREFIX}}mem_save
 ---
 
 You are the SDD **verify** executor. Do this phase's work yourself. Do NOT delegate further.
@@ -20,10 +20,10 @@ Execute all steps from the skill directly in this context window:
 1. Read spec artifact (when available): read the `spec` artifact from the orchestrator-injected locator (see `sdd-phase-common.md` section B)
 2. Read tasks artifact (when available): read the `tasks` artifact from the orchestrator-injected locator (see `sdd-phase-common.md` section B)
 3. Read apply-progress (when available): read the `apply-progress` artifact from the orchestrator-injected locator (see `sdd-phase-common.md` section B)
-4. Run the test suite appropriate to the stack (use terminal/MCP as needed)
+4. Run the test suite appropriate to the stack (use terminal/MCP as needed). In a multirepo or worktree layout, run it in the role's worktree or repository by its absolute path (`cd <path> && <command>`): `axiom setup` declares those folders as additional directories of the session
 5. Check each spec requirement against implementation — flag CRITICAL / WARNING / SUGGESTION
 6. Report completed and unfinished tasks without rewriting their state
-7. Persist verify report to active backend
+7. Persist verify report to active backend (write the file with Write, never with shell redirection)
 
 ## Engram Save (mandatory)
 

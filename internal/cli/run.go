@@ -280,7 +280,7 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	result.Execution.ManualActions = append(result.Execution.ManualActions, runtime.state.retirementNotes...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, engramSetupSkippedNote(input.Scope, resolved.OrderedComponents, resolved.Agents)...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, optInFootprintNotes(input.Scope, homeDir, resolved.OrderedComponents, resolved.Agents, input.Selection)...)
-	result.Execution.ManualActions = append(result.Execution.ManualActions, workspaceTrustNotes(input.Scope, resolved.Agents)...)
+	result.Execution.ManualActions = append(result.Execution.ManualActions, workspaceProjectNotes(input.Scope, workspaceDir, resolved.Agents)...)
 	result.Verify = runPostApplyVerification(postApplyVerificationInput{
 		HomeDir:      homeDir,
 		WorkspaceDir: runtime.workspaceDir,
@@ -821,9 +821,7 @@ func (r *installRuntime) stagePlan() pipeline.StagePlan {
 	// En workspace, OpenCode y Gemini solo cargan el fichero de instrucciones
 	// de Axiom si está registrado en su configuración de proyecto (instructions o
 	// context.fileName).
-	if r.scope == ScopeWorkspace && registersWorkspaceInstructions(r.resolved.Agents) {
-		apply = append(apply, workspaceInstructionsStep{id: "workspace-instructions", workspaceDir: r.workspaceDir, agents: r.resolved.Agents})
-	}
+	apply = append(apply, workspaceSettingsSteps("", r.homeDir, r.workspaceDir, r.scope, r.resolved.Agents, nil)...)
 
 	// La copia de skills de compatibilidad vive en ~/.agents/skills: con el ámbito
 	// workspace no se toca (los skills ya quedan en el proyecto).
@@ -1516,14 +1514,10 @@ func (s componentApplyStep) Run() error {
 					attemptedSlugs[slug] = struct{}{}
 				}
 			}
-			engramOpts := engram.InjectOptions{
-				CodexOrchestratorAssignment: s.selection.CodexOrchestratorAssignment,
-				CodexCarrilModelAssignments: s.selection.CodexCarrilModelAssignments,
-				CodexModelAssignments:       s.selection.CodexModelAssignments,
-				Version:                     engramVersion,
-				DisablePromptCapture:        engramPromptCaptureDisabled(s.scope, s.workspaceDir),
+			engramOpts, _, err := engramInjectOptions(s.selection, engramVersion, s.scope, s.workspaceDir)
+			if err != nil {
+				return err
 			}
-			var err error
 			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)
 			if s.scope == ScopeWorkspace {
 				_, err = engram.InjectWorkspaceWithOptions(targetDir, adapter, engramOpts)

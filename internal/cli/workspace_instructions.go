@@ -287,8 +287,9 @@ func registersWorkspaceInstructions(agentIDs []model.AgentID) bool {
 }
 
 // workspaceInstructionsSettingsPaths devuelve los ficheros de configuración que
-// registerWorkspaceInstructions puede reescribir: son objetivo de copia de
-// seguridad aunque ningún componente seleccionado los toque.
+// registerWorkspaceInstructions puede reescribir, y el settings.local.json de Claude
+// Code donde claudeAdditionalDirsStep declara los directorios adicionales: son
+// objetivo de copia de seguridad aunque ningún componente seleccionado los toque.
 func workspaceInstructionsSettingsPaths(workspaceDir string, scope InstallScope, adapters []agents.Adapter) []string {
 	if scope != ScopeWorkspace {
 		return nil
@@ -297,6 +298,9 @@ func workspaceInstructionsSettingsPaths(workspaceDir string, scope InstallScope,
 	for _, adapter := range adapters {
 		if settingsPath := workspaceInstructionsSettingsFile(adapter, workspaceDir); settingsPath != "" {
 			paths = append(paths, settingsPath)
+		}
+		if adapter != nil && adapter.Agent() == model.AgentClaudeCode && strings.TrimSpace(workspaceDir) != "" {
+			paths = append(paths, filepath.Join(workspaceDir, claudeAdditionalDirsPath))
 		}
 	}
 	return paths
@@ -484,4 +488,13 @@ func noteStaleWorkspaceConfig(workspaceDir string, agentIDs []model.AgentID) {
 	for _, dir := range staleWorkspaceConfigDirs(workspaceDir, agentIDs) {
 		fmt.Fprintf(workspaceInstructionsNoticeWriter, "Aviso: %s contiene restos de una instalación anterior de Axiom que ningún agente lee; ahora se instala en la raíz del proyecto y en su carpeta de recursos. Axiom no la borra porque puede mezclar ficheros tuyos: revísala y bórrala si ya no la necesitas.\n", dir)
 	}
+}
+
+// workspaceProjectNotes reúne los avisos de setup de una instalación de proyecto: la
+// confianza que piden los agentes, los repositorios sin identidad git y la carpeta que
+// debe abrir VS Code en un multirepo.
+func workspaceProjectNotes(scope InstallScope, workspaceDir string, agentIDs []model.AgentID) []string {
+	notes := workspaceTrustNotes(scope, agentIDs)
+	notes = append(notes, gitIdentityNotes(scope, workspaceDir)...)
+	return append(notes, vscodeMultirepoNotes(scope, workspaceDir, agentIDs)...)
 }
