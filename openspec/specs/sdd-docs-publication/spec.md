@@ -780,3 +780,18 @@ Cuando el push del publicador de marcas es rechazado por `push_non_fast_forward`
 - **CUANDO** se ejecuta `axiom sdd publish --change x`
 - **ENTONCES** termina con *non-fast-forward* sin `fetch` ni segundo push
 
+### Requirement: El Cerrojo de Compuertas Queda Fuera de Git (RF-PUB-15)
+
+Al registrar una compuerta en un cambio que está dentro de un repositorio git, Axiom DEBE añadir el patrón sin anclar `.gates.lock` al `info/exclude` del repositorio común (el que leen todos sus worktrees), bajo su propio encabezado, de forma idempotente y conservando las líneas ajenas, para que el cerrojo de `gates.yaml` de cualquier cambio, activo o archivado, no aparezca en `git status`. Un fallo al escribir `info/exclude` NO DEBE impedir el registro de la decisión. Fuera de git no hay nada que excluir. Esta exclusión no cambia cómo `publish`, el status y `done` ya tratan el cerrojo.
+
+#### Scenario: Registrar una compuerta excluye el cerrojo
+- **DADO** un cambio dentro de un repositorio git sin `.gates.lock` en `info/exclude`
+- **CUANDO** se registra una compuerta
+- **ENTONCES** `info/exclude` contiene la línea `.gates.lock`
+- **Y** `git status --untracked-files=all` no lista el cerrojo
+
+#### Scenario: Un segundo registro no duplica la entrada
+- **DADO** el mismo cambio con la entrada ya escrita
+- **CUANDO** se registra otra compuerta
+- **ENTONCES** `info/exclude` contiene la línea `.gates.lock` una sola vez
+

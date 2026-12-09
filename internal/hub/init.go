@@ -265,21 +265,9 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		createdFiles = append(createdFiles, pointerPath)
 	}
 
-	// 2. Crear carpetas canónicas del arnés SDD. Con un axiom.yaml ilegible se omite
-	// openspec/specs/ y se conserva el resto del andamiaje del perfil.
-	var standardDirs []string
-	if opts.Profile != "knowledge" && opts.Profile != "spec-only" {
-		standardDirs = append(standardDirs, filepath.Join(workspaceRoot, ".axiom", "inbox", "skills"))
-	}
-	if writeSpecs {
-		standardDirs = append(standardDirs, filepath.Join(home, "specs"))
-	}
-	standardDirs = append(standardDirs, filepath.Join(home, "changes"))
-
-	for _, d := range standardDirs {
-		if err := os.MkdirAll(d, 0755); err != nil {
-			return nil, fmt.Errorf("error creando directorio estándar %s: %w", d, err)
-		}
+	// 2. Crear carpetas canónicas del arnés SDD.
+	if err := createStandardDirs(opts.Profile, workspaceRoot, home, writeSpecs); err != nil {
+		return nil, err
 	}
 
 	// 2.1 En perfil knowledge, inyectar .mcp.json
@@ -290,6 +278,9 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		createdFiles = append(createdFiles, filepath.Join(absPath, ".mcp.json"))
 	}
 
+	// Un alta multirepo que deja la spec fuera de git o sin roles declarados lo avisa (H-02).
+	notes = append(notes, multirepoVersioningNotes(opts, absPath, home)...)
+
 	// El alta multirepo se comprueba con el mismo localizador que usan los demás
 	// verbos: un fallo aquí es un defecto del alta y se informa, no se ignora.
 	if layout.valid() {
@@ -299,6 +290,14 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		}
 		if !workspace.SamePlanningHome(loc.PlanningHome, home) {
 			return nil, fmt.Errorf("el alta multirepo esperaba el planning home %s y workspace.LocateAt resuelve %s", home, loc.PlanningHome)
+		}
+	}
+
+	// El axiom.yaml que escribe el alta se confirma en local en su repositorio (H-22): lo
+	// publicado después depende de él. El push queda a la persona.
+	if writeConfig {
+		if note := commitConfig(configPath); note != "" {
+			notes = append(notes, note)
 		}
 	}
 

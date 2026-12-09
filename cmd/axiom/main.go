@@ -543,6 +543,9 @@ func runWorkspaceValidate(args []string) {
 	// Una plantilla de rol no tiene efecto en monorepo-embedded: se avisa (C-07-f).
 	report.Warnings = append(report.Warnings, workspace.BranchTemplateWarnings(cfg)...)
 
+	// Un multirepo con la spec o un rol fuera de git no viaja por git: se avisa (H-02).
+	report.Warnings = append(report.Warnings, workspace.VersioningWarnings(cfg, baseDir)...)
+
 	if !report.Valid {
 		fmt.Printf("[ERROR] Espacio de trabajo NO CONFORME (Topología: %s)\n", report.Topology)
 		fmt.Printf("Directorio evaluado: %s\n\n", report.WorkspaceRoot)
@@ -1703,10 +1706,24 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 	specOnlyFlag := fs.Bool("spec-only", false, "Alias para --profile=knowledge")
 	worktreeModeFlag := fs.String("worktree-mode", "", "Modo de trabajo personal del proyecto (worktree, in_place, ask); sin él se pregunta en una terminal interactiva")
 	worktreeRootFlag := fs.String("worktree-root", "", "Raíz absoluta de los worktrees del proyecto; sin ella se pregunta en una terminal interactiva")
+	specsRepoFlag := fs.String("specs-repo", "", "Solo multirepo: ruta, relativa a --path, del repositorio de especificaciones propio (lleva axiom.yaml y openspec/)")
+	integrationBranchFlag := fs.String("integration-branch", "", "Rama de integración del proyecto (git.integration_branch); sin ella rige main")
+	var roleFlags, roleTechFlags repeatedFlag
+	fs.Var(&roleFlags, "role", "Solo multirepo, repetible: rol y sus repositorios, relativos a --path (<clave>=<repo>[,<repo>...])")
+	fs.Var(&roleTechFlags, "role-tech", "Solo multirepo, repetible: tecnología de un rol declarado con --role (<clave>=<tech>[,<tech>...])")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+
+	roles, err := initRoles(roleFlags, roleTechFlags)
+	if err == nil {
+		err = multirepoOnlyOptions(*topologyFlag, *specsRepoFlag, roles)
+	}
+	if err != nil {
+		fmt.Fprintf(stdout, "[ERROR] %v\n", err)
 		return 2
 	}
 
@@ -1746,57 +1763,26 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 	det := hub.NewDetector()
 	ini := hub.NewInitializer(hubMgr, det)
 
+	// El alta deja el proyecto como activo del hub: se recuerda el anterior para decirlo (H-11).
+	previousActive := activeHubProject(hubMgr)
+
 	res, err := ini.Init(hub.InitOptions{
-		Path:          absPath,
-		Name:          *nameFlag,
-		Topology:      *topologyFlag,
-		Force:         *forceFlag,
-		Profile:       effectiveProfile,
-		WorktreePrefs: prefs,
+		Path:              absPath,
+		Name:              *nameFlag,
+		Topology:          *topologyFlag,
+		Force:             *forceFlag,
+		Profile:           effectiveProfile,
+		WorktreePrefs:     prefs,
+		SpecsRepository:   *specsRepoFlag,
+		Roles:             roles,
+		IntegrationBranch: *integrationBranchFlag,
 	})
 	if err != nil {
 		fmt.Fprintf(stdout, "[ERROR] Fallo al inicializar el proyecto: %v\n", err)
 		return 1
 	}
 
-	fmt.Fprintln(stdout, "================================================================================")
-	if res.AlreadyExisted {
-		fmt.Fprintln(stdout, "             Axiom — Proyecto Vinculado al Hub Global")
-	} else {
-		fmt.Fprintln(stdout, "             Axiom — Proyecto Inicializado Exitosamente")
-	}
-	fmt.Fprintln(stdout, "================================================================================")
-	fmt.Fprintf(stdout, "  - Proyecto:            %s (ID: %s)\n", res.Record.Name, res.Record.ID)
-	fmt.Fprintf(stdout, "  - Directorio:          %s\n", res.Record.Path)
-	fmt.Fprintf(stdout, "  - Topología:           %s\n", res.Record.Topology)
-	fmt.Fprintf(stdout, "  - Archivo Config:      %s\n", res.ConfigPath)
-	// Con un axiom.yaml ilegible no se crea openspec/specs/.
-	specsSkipped := res.SpecsSkipped
-	if res.AlreadyExisted {
-		fmt.Fprintln(stdout, "  - Estado:              Ya contenía axiom.yaml (registrado y marcado como activo)")
-	} else if effectiveProfile == "knowledge" {
-		if specsSkipped {
-			fmt.Fprintln(stdout, "  - Estructura creada:   openspec/changes/, .mcp.json")
-		} else {
-			fmt.Fprintln(stdout, "  - Estructura creada:   openspec/specs/, openspec/changes/, .mcp.json")
-		}
-		fmt.Fprintln(stdout, "  - Perfil activo:       knowledge (multirepo, documentación viva, sin arneses de testeo)")
-	} else if specsSkipped {
-		fmt.Fprintln(stdout, "  - Estructura creada:   openspec/changes/, .axiom/inbox/skills/")
-	} else {
-		fmt.Fprintln(stdout, "  - Estructura creada:   openspec/specs/, openspec/changes/, .axiom/inbox/skills/")
-	}
-	if hubMgr != nil {
-		fmt.Fprintf(stdout, "  - Registro global:     %s [ACTIVO]\n", hubMgr.GetConfigPath())
-	}
-	printWorktreePrefs(stdout, res.Record)
-	// Avisos de la inicialización: la omisión de openspec/specs/, la conservación del
-	// axiom.yaml con --force y las violaciones de sus declaraciones.
-	for _, note := range res.Notes {
-		fmt.Fprintf(stdout, "  - [AVISO] %s\n", note)
-	}
-	fmt.Fprintln(stdout, "================================================================================")
-	fmt.Fprintln(stdout, "¡Listo! Ejecuta 'axiom ui' para abrir el panel de control interactivo.")
+	printInitSummary(stdout, res, effectiveProfile, hubMgr, previousActive)
 	return 0
 }
 

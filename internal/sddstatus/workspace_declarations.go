@@ -41,6 +41,13 @@ func decorateWorkspaceDeclarations(status *Status, location workspace.Location) 
 		status.Notes = append(status.Notes, note)
 		changed = true
 	}
+	// Un axiom.yaml sin seguimiento en su repositorio git se avisa (H-22): lo publicado depende de él.
+	if location.ConfigPath != "" && location.ConfigErr == nil {
+		if tracking, ok := workspace.TrackConfig(location.ConfigPath); ok && tracking.Untracked {
+			status.Notes = append(status.Notes, workspace.UntrackedConfigWarning(tracking))
+			changed = true
+		}
+	}
 	if note, ok := designGateContextNote(status, location); ok {
 		status.Notes = append(status.Notes, note)
 		changed = true

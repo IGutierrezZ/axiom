@@ -1,0 +1,91 @@
+package hub
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
+)
+
+// childGitRepositories devuelve, ordenados, los subdirectorios directos de master que son la
+// raíz de un repositorio git (tienen una entrada `.git`, directorio o fichero de worktree). Omite
+// los ocultos. Solo lee ficheros.
+func childGitRepositories(master string) []string {
+	entries, err := os.ReadDir(master)
+	if err != nil {
+		return nil
+	}
+	var repos []string
+	for _, entry := range entries {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(master, entry.Name(), ".git")); err == nil {
+			repos = append(repos, entry.Name())
+		}
+	}
+	sort.Strings(repos)
+	return repos
+}
+
+// gitRepositoriesNote es la nota del alta multirepo sin repositorio de specs o sin roles (H-02):
+// lista los repositorios git que cuelgan de la carpeta maestra y propone la orden que los declara.
+// Con repositorio de specs basta repetir el alta con --force y los roles; sin él, el axiom.yaml de
+// la carpeta maestra impide indicarlo y hay que retirarlo antes. Sin repositorios git no hay nota.
+func gitRepositoriesNote(master, specsRepo string) string {
+	repos := childGitRepositories(master)
+	if len(repos) == 0 {
+		return ""
+	}
+	found := fmt.Sprintf("Hay %d repositorios git encontrados bajo %s: %s.", len(repos), pathquote.Quote(master), strings.Join(repos, ", "))
+	if specsRepo = strings.TrimSpace(specsRepo); specsRepo != "" {
+		return fmt.Sprintf("%s Declara los roles de los repositorios de código repitiendo el alta: `axiom init --path %s --topology multirepo --specs-repo %s --force --role <clave>=<repo>[,<repo>...]`.",
+			found, pathquote.Quote(master), specsRepo)
+	}
+	return fmt.Sprintf("%s Si la spec debe vivir en uno de ellos y el resto son repositorios de rol, retira el axiom.yaml y openspec/ de la carpeta maestra y repite el alta declarándolos: `axiom init --path %s --topology multirepo --specs-repo <repo> --role <clave>=<repo>[,<repo>...]`.",
+		found, pathquote.Quote(master))
+}
+
+// multirepoVersioningNotes son los avisos de un alta multirepo (H-02): la spec en una carpeta que no
+// está en ningún repositorio git (la persona creería que ha terminado y la spec no viajaría por git) y,
+// si faltan el repositorio de specs o los roles, los repositorios git de la carpeta maestra con la
+// orden que los declara. Fuera de multirepo no hay avisos.
+func multirepoVersioningNotes(opts InitOptions, master, home string) []string {
+	if opts.Topology != string(workspace.TopologyMultirepo) {
+		return nil
+	}
+	var notes []string
+	if _, versioned := gitcommon.GitRootFromFiles(home); !versioned {
+		notes = append(notes, workspace.UnversionedSpecWarning(home))
+	}
+	if strings.TrimSpace(opts.SpecsRepository) == "" || len(opts.Roles) == 0 {
+		if note := gitRepositoriesNote(master, opts.SpecsRepository); note != "" {
+			notes = append(notes, note)
+		}
+	}
+	return notes
+}
+
+// createStandardDirs crea las carpetas canónicas del arnés SDD del perfil. Con un axiom.yaml ilegible
+// (writeSpecs falso) se omite openspec/specs/ y se conserva el resto del andamiaje.
+func createStandardDirs(profile, workspaceRoot, home string, writeSpecs bool) error {
+	var dirs []string
+	if profile != "knowledge" && profile != "spec-only" {
+		dirs = append(dirs, filepath.Join(workspaceRoot, ".axiom", "inbox", "skills"))
+	}
+	if writeSpecs {
+		dirs = append(dirs, filepath.Join(home, "specs"))
+	}
+	dirs = append(dirs, filepath.Join(home, "changes"))
+	for _, d := range dirs {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			return fmt.Errorf("error creando directorio estándar %s: %w", d, err)
+		}
+	}
+	return nil
+}

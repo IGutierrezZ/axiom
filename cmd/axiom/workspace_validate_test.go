@@ -167,9 +167,11 @@ func TestWorkspaceValidateRejectsAFileDeclarationWithAFilelessStore(t *testing.T
 }
 
 // El espacio canónico: --path es la carpeta maestra y las rutas se resuelven
-// contra el repositorio de especificaciones que apunta el puntero.
+// contra el repositorio de especificaciones que apunta el puntero. Los repositorios
+// están versionados, como en un multirepo real, para que el único aviso posible sea
+// el de la ruta de contexto (H-02 avisa de los que no lo están).
 func TestWorkspaceValidateResolvesDeclarationsAgainstTheSpecsRepository(t *testing.T) {
-	ws := workspacetest.Canonical(t)
+	ws := workspacetest.Canonical(t, workspacetest.WithGit())
 	workspacetest.WriteFile(t, filepath.Join(ws.Specs, "axiom.yaml"),
 		"workspace:\n  name: ejemplo-canonico\n  topology: multirepo\n  specs_repository: repo-specs\nroles:\n  backend:\n    name: Backend\n    repositories:\n      - path: repo-backend\n"+
 			"technical_context:\n  maintained:\n    paths: [../repo-backend/docs/]\n")

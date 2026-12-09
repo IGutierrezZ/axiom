@@ -91,6 +91,10 @@ type InitOptions struct {
 	// el axiom.yaml y deja en la carpeta maestra el puntero .axiom-workspace. Vacío, el
 	// alta es la de siempre: axiom.yaml en la carpeta maestra y specs en openspec/.
 	SpecsRepository string
+	// IntegrationBranch es la rama de integración del proyecto: se escribe en el bloque
+	// `git:` del axiom.yaml generado (`git.integration_branch`). Vacía, no se escribe el
+	// bloque y rige la rama por defecto.
+	IntegrationBranch string
 	// WorktreePrefs son las preferencias personales de worktree que se guardan en la entrada
 	// del hub al registrar el proyecto (RF-HUB-08); vacías, no se guarda ninguna.
 	WorktreePrefs WorktreePrefs

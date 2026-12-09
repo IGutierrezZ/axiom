@@ -114,14 +114,20 @@ El contexto técnico se declara una vez en `axiom.yaml`, se proyecta como locali
 
 ### Requirement: Validación del Contexto Técnico (RF-CTX-02)
 
-La sintaxis (modos admitidos, claves desconocidas, `paths` no vacío, rutas relativas y contenidas, `entry` contenida en `paths` y solapes entre modos) DEBE validarse al cargar `axiom.yaml`. Una ruta declarada que no existe NO DEBE ser un error: DEBE reportarse como advertencia sin alterar el código de salida, porque un documento mantenido puede crearse en archive (RF-ARC-04). Toda violación DEBE reportarse en español nombrando la ruta y la regla, y `axiom workspace validate` DEBE finalizar con código de salida `1` si hay alguna. Con `maintained` declarado, `axiom workspace validate` DEBE reportar además como error la incompatibilidad con un almacén de artefactos sin ficheros (`engram` o `none`), según RF-CTX-17.
-(Previously: validaba también los solapes con `baseline.documents` y citaba REQ-24.62 de `spec-baseline-declaration`)
+La sintaxis (modos admitidos, claves desconocidas, `paths` no vacío, rutas relativas y contenidas, `entry` contenida en `paths` y solapes entre modos) DEBE validarse al cargar `axiom.yaml`. Una ruta declarada que no existe relativa a `workspaceRoot` NO DEBE ser un error: DEBE reportarse como advertencia sin alterar el código de salida, nombrando `workspaceRoot` como la base de la ruta, porque un documento mantenido puede crearse en archive (RF-ARC-04). La excepción es una ruta que no existe relativa a `workspaceRoot`, distinto de la carpeta maestra, pero sí relativa a la carpeta maestra y dentro de `workspaceRoot`: se escribió con la base equivocada y DEBE reportarse como error que nombra la ruta, la base `workspaceRoot`, la carpeta maestra y la ruta corregida relativa a `workspaceRoot`. Toda violación DEBE reportarse en español nombrando la ruta y la regla, y `axiom workspace validate` DEBE finalizar con código de salida `1` si hay alguna. Con `maintained` declarado, `axiom workspace validate` DEBE reportar además como error la incompatibilidad con un almacén de artefactos sin ficheros (`engram` o `none`), según RF-CTX-17.
+(Previously: una ruta inexistente era siempre una advertencia, que no nombraba la base, aunque existiera relativa a la carpeta maestra; validaba también los solapes con `baseline.documents` y citaba REQ-24.62 de `spec-baseline-declaration`)
 
 #### Scenario: Ruta inexistente solo avisa
-- **DADO** un modo `maintained` con `paths: [context/arquitectura.md]` y ese fichero inexistente
+- **DADO** un modo `maintained` con `paths: [context/arquitectura.md]` y ese fichero inexistente en las dos bases
 - **CUANDO** se ejecuta `axiom workspace validate`
-- **ENTONCES** se reporta una advertencia que nombra la ruta
+- **ENTONCES** se reporta una advertencia que nombra la ruta y `workspaceRoot` como su base
 - **Y** el resultado es `COMPLIANT` y el código de salida es `0`
+
+#### Scenario: Ruta escrita con la base de la carpeta maestra
+- **DADO** un multirepo con repositorio de specs propio `repo-specs`, el directorio `repo-specs/context/` y un modo con `paths: [repo-specs/context]`
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta un error que nombra `repo-specs/context`, la base `<maestra>/repo-specs` y la ruta corregida `context`
+- **Y** el código de salida es `1`
 
 #### Scenario: Lista de rutas vacía
 - **DADO** un modo con `paths: []`
@@ -134,8 +140,6 @@ La sintaxis (modos admitidos, claves desconocidas, `paths` no vacío, rutas rela
 - **CUANDO** se carga `axiom.yaml`
 - **ENTONCES** la carga falla nombrando la clave desconocida y los modos admitidos
 - **Y** `axiom workspace validate` finaliza con código `1`
-
----
 
 ### Requirement: Proyección Aditiva de `technicalContext` en el Status v2 (RF-CTX-03)
 

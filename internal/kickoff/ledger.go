@@ -11,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
 // GatesFileName is the append-only gate ledger's file name inside a change root.
@@ -97,6 +98,9 @@ func AppendGateChecked(changeRoot string, rec GateRecord, check func(GateLedger)
 		return err
 	}
 
+	// Best-effort (H-22): el cerrojo queda fuera de git; un fallo al escribir info/exclude no impide
+	// registrar la decisión.
+	_ = state.EnsureGatesLockIgnored(changeRoot, GatesLockFileName)
 	lockPath := filepath.Join(changeRoot, GatesLockFileName)
 	lock, err := acquireGateLedgerLockWithRetry(lockPath)
 	if err != nil {

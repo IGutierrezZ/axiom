@@ -149,8 +149,22 @@ El motor de detección heurística de Axiom identificará automáticamente el le
 #### 2. Para un Multirepo
 Sitúate en la **carpeta contenedora maestra** (la carpeta que contiene los subdirectorios de cada repositorio de código y el repositorio de specs) y ejecuta:
 ```bash
-axiom init --name "MiProyecto" --topology multirepo
+axiom init --name "MiProyecto" --topology multirepo \
+  --specs-repo repo-specs --integration-branch develop \
+  --role backend=repo-backend --role frontend=repo-frontend,design-system \
+  --role-tech backend=dotnet --role-tech frontend=angular
 ```
+
+El CLI es la vía oficial del alta multirepo y no pregunta nada:
+
+* `--specs-repo <ruta>`: repositorio de especificaciones propio, relativo a la carpeta maestra. El alta escribe en él `axiom.yaml` y `openspec/`, y deja en la maestra el puntero `.axiom-workspace` (véase [Espacio Canónico Multirepo](#espacio-canónico-multirepo-montaje-manual)).
+* `--role <clave>=<repo>[,<repo>...]`, repetible: cada rol con sus repositorios, relativos a la carpeta maestra.
+* `--role-tech <clave>=<tech>[,<tech>...]`, repetible: la tecnología de un rol declarado con `--role`.
+* `--integration-branch <rama>`: escribe `git.integration_branch`; sin ella rige `main`.
+
+`--specs-repo`, `--role` y `--role-tech` solo se admiten con `--topology multirepo`. Una opción mal escrita, una clave repetida o una ruta inadmisible se rechazan antes de escribir ni registrar nada, con las mismas reglas que el formulario de `axiom ui`.
+
+Si el `axiom.yaml` que escribe el alta (por CLI o por `axiom ui`) queda dentro de un repositorio git (el de specs en `multirepo`, el del proyecto en monorepo), el alta lo confirma en local con un commit que solo lleva ese fichero y te deja el push: lo que publique después `axiom sdd publish` depende de él. Si el commit falla (sin identidad de git, un hook), el alta termina igual y te da las órdenes para hacerlo a mano. Mientras siga sin versionar, `axiom sdd status` lo avisa en `notes` y `axiom doctor` con un aviso.
 
 ---
 
@@ -173,7 +187,7 @@ Si prefieres una experiencia visual:
 
 ### Espacio Canónico Multirepo (Montaje Manual)
 
-Para un multirepo con carpeta maestra no versionada, Axiom no genera la estructura: se monta a mano. La carpeta maestra contiene un puntero `.axiom-workspace` que apunta a `<specs_repository>/axiom.yaml`, el repositorio de especificaciones y los repositorios de código hermanos:
+Para un multirepo con carpeta maestra no versionada, `axiom init --topology multirepo --specs-repo <repo>` (o el formulario de `axiom ui`) genera esta estructura; también se puede montar a mano. La carpeta maestra contiene un puntero `.axiom-workspace` que apunta a `<specs_repository>/axiom.yaml`, el repositorio de especificaciones y los repositorios de código hermanos:
 
 ```text
 <maestra>/                  carpeta maestra, no versionada
@@ -188,7 +202,7 @@ Para un multirepo con carpeta maestra no versionada, Axiom no genera la estructu
 1. Crea la carpeta maestra y, dentro, los repositorios de especificaciones y de código.
 2. Escribe `.axiom-workspace` en la carpeta maestra con `config: repo-specs/axiom.yaml`.
 3. Escribe `repo-specs/axiom.yaml` con `workspace.topology: "multirepo"`, `workspace.specs_repository: "repo-specs"` y los roles de cada repositorio de código (sus rutas son relativas a la carpeta maestra).
-4. Comprueba la estructura con `axiom workspace validate --path <maestra>`.
+4. Comprueba la estructura con `axiom workspace validate --path <maestra>`. En `multirepo` avisa (sin cambiar el resultado) si la spec o un repositorio de rol no están en ningún repositorio git: lo que no está versionado no lo ve nadie más. `axiom init` da el mismo aviso al terminar.
 
 Desde la carpeta maestra, desde `repo-specs` o desde un repositorio de código (por ejemplo `repo-backend/src`), todos los verbos SDD (`sdd status`, `sdd continue`, `sdd kickoff`, `sdd gate`, `sdd-attempt grant`, `handoff` y `role`) resuelven el mismo planning home: `<maestra>/repo-specs/openspec`. El primitivo de resolución asciende desde el directorio de partida y gana el marcador más cercano (`.axiom-workspace`, `axiom.yaml` u `openspec/`). Un directorio `openspec/` propio en la carpeta maestra, junto al puntero, se rechaza por ambiguo: consolida sus cambios en el planning home o retira el puntero.
 
@@ -740,7 +754,7 @@ Los documentos de origen no se modifican. La propuesta de `technical_context` qu
 
 ### Contexto Técnico (`technical_context:`)
 
-El contexto técnico es la documentación del proyecto que acompaña al código y se declara solo en `axiom.yaml` con dos modos: `maintained` (lo mantiene el archivado con un delta por cambio, `context-impact.md`) y `reference` (solo lectura: ninguna fase lo modifica). La plantilla `axiom.example.yaml` lo documenta. Con un contexto `maintained` el almacén de artefactos debe ser `openspec` o `hybrid`; `axiom workspace validate --path <maestra>` valida la declaración. `axiom workspace context --cwd <repo> --json` proyecta el `entry` y las rutas absolutas de cada modo sin seleccionar ningún cambio SDD (sin declaración devuelve `technicalContext: null`; con una declaración inválida falla cerrado con código `1`); es lo que lee ODD al explorar y al cerrar.
+El contexto técnico es la documentación del proyecto que acompaña al código y se declara solo en `axiom.yaml` con dos modos: `maintained` (lo mantiene el archivado con un delta por cambio, `context-impact.md`) y `reference` (solo lectura: ninguna fase lo modifica). La plantilla `axiom.example.yaml` lo documenta. Con un contexto `maintained` el almacén de artefactos debe ser `openspec` o `hybrid`; `axiom workspace validate --path <maestra>` valida la declaración. Las rutas de `technical_context` son relativas a `workspaceRoot`, la carpeta del `axiom.yaml` (en un `multirepo` con repositorio de specs propio, ese repositorio), y no pueden salir de la carpeta maestra; las de `roles` y `repositories` son relativas a la carpeta maestra. Una ruta inexistente es una advertencia (un documento mantenido puede crearse al archivar), salvo si solo existe relativa a la carpeta maestra: entonces se escribió con la base equivocada y es un error que propone la ruta corregida. `axiom workspace context --cwd <repo> --json` proyecta el `entry` y las rutas absolutas de cada modo sin seleccionar ningún cambio SDD (sin declaración devuelve `technicalContext: null`; con una declaración inválida falla cerrado con código `1`); es lo que lee ODD al explorar y al cerrar.
 
 Sus comprobaciones y su integración tienen un verbo propio, en la rama de archivado para los que escriben:
 
