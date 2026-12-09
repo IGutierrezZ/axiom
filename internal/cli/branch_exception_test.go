@@ -19,7 +19,7 @@ func TestBranchEnsureHelpDocumentsTheExceptionFlagsTheMultirepoAndTheOddLane(t *
 		t.Fatalf("código %d, stderr %q; se esperaba 0 y stderr vacío", code, stderr)
 	}
 	for _, want := range []string{
-		"--prefix <prefijo>", "--branch <rama>", "--base <ref>", "--repo <ruta>", "repetible",
+		"--prefix <prefijo>", "--branch <rama>", "--base <ref>", "--kind feature|fix", "--repo <ruta>", "repetible",
 		"invalid_name", "plan_conflict", "specs_repo_not_on_integration", "--lane odd", "odd/tasks/<cambio>.md", "kickoff",
 	} {
 		if !strings.Contains(stdout, want) {
@@ -135,5 +135,37 @@ func TestBranchEnsureOddLaneRepoFlagSkipsAPathThatIsNotARepository(t *testing.T)
 	}
 	if got := branchGitOutput(t, repo, "branch", "--show-current"); got != "feat/mi-feature" {
 		t.Errorf("el repositorio está en %q, se esperaba feat/mi-feature", got)
+	}
+}
+
+// Hallazgo C4: `--kind` solo admite `feature` o `fix`; otro valor, o vacío, es error de uso con
+// código 2 y sin efectos.
+func TestBranchEnsureKindUsageErrorsExitWithCode2(t *testing.T) {
+	for _, args := range [][]string{
+		{"ensure", "--change", "x", "--kind", "bug"},
+		{"ensure", "--change", "x", "--kind", ""},
+	} {
+		code, stdout, stderr := runBranchCLI(t, args...)
+
+		if code != 2 || stdout != "" || !strings.Contains(stderr, "--kind") || !strings.Contains(stderr, "feature o fix") {
+			t.Errorf("%v: código %d, stdout %q, stderr %q; se esperaba 2 y un error que nombra --kind y sus valores", args, code, stdout, stderr)
+		}
+	}
+}
+
+// Hallazgo C4: sin work item, `--kind fix` da `{kind}` = fix y se registra con el cambio.
+func TestBranchEnsureKindNamesTheBranchFromTheTemplate(t *testing.T) {
+	t.Parallel()
+	repo := newBranchRepository(t)
+	writeBranchConfig(t, repo, "git:\n  branch_template: \"{kind}/{change}\"\n")
+
+	code, out, stderr := runBranchCLI(t, "ensure", "--change", "x", "--kind", "fix", "--json", "--cwd", repo)
+
+	if code != 0 || stderr != "" {
+		t.Fatalf("código %d, stderr %q; se esperaba 0\n%s", code, stderr, out)
+	}
+	result := decodeBranchResult(t, out)
+	if len(result.Repositories) != 1 || result.Repositories[0].Branches[0].Name != "fix/x" {
+		t.Errorf("resultado = %+v, se esperaba la rama fix/x", result)
 	}
 }
