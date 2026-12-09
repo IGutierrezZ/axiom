@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // UnversionedSpecWarning es el aviso de un planning home que no está en ningún repositorio
@@ -52,4 +53,41 @@ func VersioningWarnings(cfg *WorkspaceConfig, master string) []string {
 func inGitRepository(dir string) bool {
 	_, ok := gitcommon.GitRootFromFiles(dir)
 	return ok
+}
+
+// ConfigTracking es el seguimiento git de un axiom.yaml: la raíz del repositorio que lo
+// contiene, su ruta relativa a ella (con `/`) y si está sin seguimiento.
+type ConfigTracking struct {
+	ConfigPath string
+	GitRoot    string
+	Rel        string
+	Untracked  bool
+}
+
+// TrackConfig lee si configPath está sin seguimiento en el repositorio git que lo contiene (H-22),
+// leyendo el índice de git sin lanzar procesos (el status no debe depender de un binario git). ok
+// es false fuera de git o si el índice no se puede interpretar: entonces no hay nada que avisar.
+func TrackConfig(configPath string) (ConfigTracking, bool) {
+	root, found := gitcommon.GitRootFromFiles(filepath.Dir(configPath))
+	if !found {
+		return ConfigTracking{}, false
+	}
+	rel, err := filepath.Rel(root, configPath)
+	if err != nil {
+		return ConfigTracking{}, false
+	}
+	rel = filepath.ToSlash(rel)
+	tracked, err := gitcommon.TrackedFromFiles(root, rel)
+	if err != nil {
+		return ConfigTracking{}, false
+	}
+	return ConfigTracking{ConfigPath: configPath, GitRoot: root, Rel: rel, Untracked: !tracked}, true
+}
+
+// UntrackedConfigWarning es el aviso de un axiom.yaml sin seguimiento (H-22), que comparten
+// `axiom sdd status` y `axiom doctor`: lo que se publique depende de él y nadie más lo tiene.
+func UntrackedConfigWarning(tracking ConfigTracking) string {
+	root := pathquote.Quote(tracking.GitRoot)
+	return fmt.Sprintf("%s no está versionado en %s: lo que publique `axiom sdd publish` depende de él y nadie más lo tiene. Confírmalo y súbelo: `git -C %s add %s`, `git -C %s commit -m \"chore(axiom): versionar axiom.yaml\" -- %s` y `git -C %s push`.",
+		tracking.Rel, root, root, tracking.Rel, root, tracking.Rel, root)
 }

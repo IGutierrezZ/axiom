@@ -53,7 +53,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T4 (H-08): ejemplo y manual con `workspaceRoot`; el aviso nombra la base; error si la ruta solo existe bajo la maestra. Ruta: inline.
 - [x] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
 - [x] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
-- [ ] T7 (H-22b): `axiom sdd status` (nota) y `axiom doctor` avisan de `axiom.yaml` sin versionar. Ruta: inline.
+- [x] T7 (H-22b): `axiom sdd status` (nota) y `axiom doctor` avisan de `axiom.yaml` sin versionar. Ruta: inline.
 - [ ] T8 (H-22c): `.gates.lock` excluido en `.git/info/exclude` al registrar una compuerta. Ruta: inline.
 - [ ] T9: integrar la spec viva y cerrar la feature.
 
@@ -149,6 +149,18 @@ Cuando el alta (por `axiom init` o por el dashboard) escribe un `axiom.yaml` den
 - **DADO** una carpeta que no está en ningún repositorio git
 - **CUANDO** se ejecuta el alta
 - **ENTONCES** no hay commit ni nota de commit
+
+#### Scenario: `status` y `doctor` avisan de un `axiom.yaml` sin versionar
+- **DADO** un repositorio git con historia cuyo `axiom.yaml` está sin seguimiento
+- **CUANDO** se ejecutan `axiom sdd status` y `axiom doctor`
+- **ENTONCES** `notes` del status incluye un aviso que nombra `axiom.yaml`, el repositorio y las órdenes para confirmarlo y subirlo
+- **Y** `doctor` da un aviso con remedio en la comprobación `project:config_versioned`
+- **Y** ninguno de los dos bloquea ni cambia la ruta recomendada
+
+#### Scenario: El status no lanza git para saberlo
+- **DADO** el mismo repositorio
+- **CUANDO** se ejecuta `axiom sdd status`
+- **ENTONCES** el seguimiento se lee del índice de git sin lanzar procesos; un índice que no se puede interpretar (dividido, SHA-256) o inexistente no produce aviso
 ```
 
 ### Capacidad: workspace-topology

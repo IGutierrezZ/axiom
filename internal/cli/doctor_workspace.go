@@ -56,6 +56,7 @@ func workspaceDoctorChecks(opts doctor.Options) []doctor.Check {
 		project(doctor.CheckProjectTopology, func() doctor.Result { return checkWorkspaceTopology(loc) }),
 		project(doctor.CheckProjectRoleRepos, func() doctor.Result { return checkRoleRepos(loc) }),
 		project(doctor.CheckProjectSpecsRepo, func() doctor.Result { return checkSpecsRepo(loc) }),
+		project(doctor.CheckProjectConfigVersioned, func() doctor.Result { return checkConfigVersioned(loc) }),
 	}
 }
 
@@ -159,4 +160,19 @@ func checkSpecsRepo(loc workspace.Location) doctor.Result {
 			Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, "Initialise git there so the specs are versioned")}
 	}
 	return doctor.Result{Status: doctor.StatusPass, Detail: "specs repository " + target + " exists and is a git repository"}
+}
+
+// checkConfigVersioned: mientras axiom.yaml siga sin seguimiento en su repositorio git, avisa
+// (H-22); lo que publique `axiom sdd publish` depende de él. Fuera de git, o si git no se puede
+// leer, no hay nada que avisar: checkSpecsRepo ya avisa de unas specs fuera de git.
+func checkConfigVersioned(loc workspace.Location) doctor.Result {
+	tracking, ok := workspace.TrackConfig(loc.ConfigPath)
+	switch {
+	case !ok:
+		return doctor.Result{Status: doctor.StatusPass, Detail: "axiom.yaml is not inside a readable git repository"}
+	case tracking.Untracked:
+		return doctor.Result{Status: doctor.StatusWarn, Detail: workspace.UntrackedConfigWarning(tracking),
+			Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, "Commit axiom.yaml in "+tracking.GitRoot+" and push it so the team shares the configuration")}
+	}
+	return doctor.Result{Status: doctor.StatusPass, Detail: "axiom.yaml is versioned in " + tracking.GitRoot}
 }

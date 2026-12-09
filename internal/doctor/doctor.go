@@ -7,17 +7,18 @@ import "context"
 type CheckID string
 
 const (
-	CheckStateJSON             CheckID = "state:json"
-	CheckInstalledAssetVersion CheckID = "installed:asset_version"
-	CheckEngramReachable       CheckID = "engram:reachable"
-	CheckDiskSpace             CheckID = "disk:space"
-	CheckProjectAssets         CheckID = "project:assets"
-	CheckProjectAdapters       CheckID = "project:adapters"
-	CheckProjectWorkspace      CheckID = "project:workspace"
-	CheckProjectTopology       CheckID = "project:topology"
-	CheckProjectRoleRepos      CheckID = "project:role_repos"
-	CheckProjectSpecsRepo      CheckID = "project:specs_repo"
-	CheckProjectSkills         CheckID = "project:skills"
+	CheckStateJSON              CheckID = "state:json"
+	CheckInstalledAssetVersion  CheckID = "installed:asset_version"
+	CheckEngramReachable        CheckID = "engram:reachable"
+	CheckDiskSpace              CheckID = "disk:space"
+	CheckProjectAssets          CheckID = "project:assets"
+	CheckProjectAdapters        CheckID = "project:adapters"
+	CheckProjectWorkspace       CheckID = "project:workspace"
+	CheckProjectTopology        CheckID = "project:topology"
+	CheckProjectRoleRepos       CheckID = "project:role_repos"
+	CheckProjectSpecsRepo       CheckID = "project:specs_repo"
+	CheckProjectConfigVersioned CheckID = "project:config_versioned"
+	CheckProjectSkills          CheckID = "project:skills"
 )
 
 // ToolCheckID returns the stable check identifier for a tool binary.
