@@ -1017,6 +1017,11 @@ func inferEngramProject(workspaceRoot string) string {
 	if project := strings.TrimSpace(os.Getenv("ENGRAM_PROJECT")); project != "" {
 		return strings.ToLower(project)
 	}
+	// RF-ENG-08: en un multirepo, el proyecto que fija la maestra es el que recibe la
+	// entrada MCP con `--project`, y gana al remoto del repositorio o del worktree.
+	if project := workspace.EngramProjectName(workspaceRoot); project != "" {
+		return strings.ToLower(project)
+	}
 	if path := gitConfigPathFor(workspaceRoot); path != "" {
 		config, err := os.ReadFile(path)
 		if err == nil {

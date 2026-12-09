@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
 // writeFile creates path and every missing parent directory.
@@ -105,5 +107,53 @@ func TestInferEngramProjectEnvOverride(t *testing.T) {
 
 	if got, want := inferEngramProject(root), "explicit-project"; got != want {
 		t.Fatalf("inferEngramProject(env override) = %q, want %q", got, want)
+	}
+}
+
+// TestInferEngramProjectMultirepoReadsTheMasterConfig is the regression for C1
+// (prov:ENG:1). In a multirepo, setup fixes the Engram project in
+// `<master>/.engram/config.json` and hands it to the MCP entry as `--project`;
+// the status must resolve that same project from the specs repository and from
+// a role worktree outside the master, not the name of their git remote.
+func TestInferEngramProjectMultirepoReadsTheMasterConfig(t *testing.T) {
+	t.Setenv("ENGRAM_PROJECT", "")
+
+	ws := workspacetest.Canonical(t)
+	writeFile(t, filepath.Join(ws.Master, ".engram", "config.json"), `{"project_name": "Equipo-X"}`+"\n")
+	writeFile(t, filepath.Join(ws.Specs, ".git", "config"), originConfig)
+	writeFile(t, filepath.Join(ws.Backend, ".git", "config"), originConfig)
+	worktreeGitDir := filepath.Join(ws.Backend, ".git", "worktrees", "inc-1")
+	writeFile(t, filepath.Join(worktreeGitDir, "commondir"), "../..\n")
+	worktree := filepath.Join(filepath.Dir(ws.Master), filepath.Base(ws.Master)+"-wt", "inc-1", "backend")
+	writeFile(t, filepath.Join(worktree, ".git"), "gitdir: "+worktreeGitDir+"\n")
+
+	for name, dir := range map[string]string{"specs repository": ws.Specs, "role worktree": worktree} {
+		if got, want := inferEngramProject(dir), "equipo-x"; got != want {
+			t.Errorf("inferEngramProject(%s) = %q, want %q", name, got, want)
+		}
+	}
+
+	t.Setenv("ENGRAM_PROJECT", "Override")
+	if got, want := inferEngramProject(ws.Specs), "override"; got != want {
+		t.Errorf("inferEngramProject(ENGRAM_PROJECT set) = %q, want %q", got, want)
+	}
+}
+
+// TestInferEngramProjectMultirepoWithoutUsableConfigKeepsTheRemote pins that a
+// missing, unreadable or empty `.engram/config.json` changes nothing.
+func TestInferEngramProjectMultirepoWithoutUsableConfigKeepsTheRemote(t *testing.T) {
+	t.Setenv("ENGRAM_PROJECT", "")
+
+	for name, content := range map[string]string{"missing": "", "unreadable": "{not json", "empty name": `{"project_name": "  "}`} {
+		t.Run(name, func(t *testing.T) {
+			ws := workspacetest.Canonical(t)
+			writeFile(t, filepath.Join(ws.Specs, ".git", "config"), originConfig)
+			if content != "" {
+				writeFile(t, filepath.Join(ws.Master, ".engram", "config.json"), content)
+			}
+			if got, want := inferEngramProject(ws.Specs), "example-repo"; got != want {
+				t.Fatalf("inferEngramProject = %q, want %q", got, want)
+			}
+		})
 	}
 }
