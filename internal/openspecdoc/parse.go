@@ -89,8 +89,10 @@ func ParseCanonical(text string) []Requirement {
 }
 
 // NormalizeBody normaliza un cuerpo para compararlo: LF, sin espacios ni tabuladores
-// finales en cada línea y sin líneas en blanco al principio ni al final.
+// finales en cada línea, sin líneas en blanco al principio ni al final y sin la línea de
+// separación que cierra el requisito en la canónica (RF-ARC-12: es contenido entre bloques).
 func NormalizeBody(body string) string {
+	body = strings.TrimSuffix(body, separatorTail(body))
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " \t\r")
