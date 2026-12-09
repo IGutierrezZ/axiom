@@ -56,13 +56,110 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T4 (H-19): multirepo fija el proyecto Engram (`.engram/config.json` y `--project`). Ruta: inline.
 - [x] T5 (H-25): `doctor` (`project:git_identity`) y `setup` avisan de repos sin identidad git. Ruta: inline.
 - [x] T6 (H-13): aviso de `setup` para VS Code en multirepo y `doctor` (`project:code_workspace`). Ruta: inline.
-- [ ] T7: integrar la spec viva y cerrar la feature.
+- [x] T7: integrar la spec viva y cerrar la feature.
 
 Rutas: todas inline (unidades de menos de ~200 líneas, sin paralelismo útil: comparten `internal/cli`).
 
 ## Spec viva
 
-(pendiente)
+### Capacidad: change-branch-lifecycle
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Los Worktrees y los Repositorios Externos son Directorios Adicionales de Claude Code (RF-BRA-49)
+
+En una instalación de ámbito workspace que incluye Claude Code, en un proyecto con `axiom.yaml`, `axiom setup` y `axiom sync` DEBEN añadir a `permissions.additionalDirectories` de `<maestra>/.claude/settings.local.json` la raíz de worktrees efectiva del proyecto (la que guarde el hub o, si no, `<padre>/<maestra>-wt`) salvo con el modo de trabajo `in_place`, y, en `multirepo`, cada repositorio de specs o de rol declarado fuera de la carpeta maestra. La fusión DEBE ser por unión: las entradas del usuario y el resto del fichero se conservan, y repetir la orden no duplica nada. Un `settings.local.json` que existe y no es JSON NO DEBE sobrescribirse.
+
+#### Scenario: Multirepo con un repositorio de rol hermano
+
+- **DADO** un multirepo con el repositorio de specs dentro de la maestra y un repositorio de rol en `../repo-externo`
+- **CUANDO** se ejecuta `axiom setup` con Claude Code
+- **ENTONCES** `additionalDirectories` contiene `<padre>/<maestra>-wt` y `repo-externo`
+- **Y** no contiene el repositorio que está dentro de la maestra
+
+#### Scenario: Preferencias del hub
+
+- **DADO** un hub que guarda otra raíz de worktrees para el proyecto
+- **CUANDO** se ejecuta `axiom setup` dos veces
+- **ENTONCES** se declara esa raíz, una sola vez, junto a las entradas que ya tenía el usuario
+- **Y** con el modo `in_place` no se declara ninguna raíz de worktrees
+```
+
+### Capacidad: sdd-orchestrator-assets
+
+```openspec
+## ADDED Requirements
+
+### Requirement: El Agente de Verify Escribe su Informe y Prueba en el Worktree del Rol (RF-ORQ-35)
+
+El agente `sdd-verify` de Claude Code DEBE tener la herramienta `Write`, para escribir su informe sin redirecciones del shell, y NO DEBE tener `Edit`. Sus instrucciones DEBEN pedir que, en un multirepo o con worktrees, ejecute las pruebas en el worktree o repositorio del rol por su ruta absoluta.
+
+#### Scenario: Concesión de herramientas
+
+- **DADO** el asset `claude/agents/sdd-verify.md`
+- **CUANDO** se lee su campo `tools:`
+- **ENTONCES** es `Read, Grep, Glob, Bash, Write` y las herramientas de Engram
+```
+
+### Capacidad: engram-protocol-injection
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Proyecto de Engram Fijo en un Multirepo (RF-ENG-08)
+
+En un proyecto `multirepo` de ámbito workspace, `axiom setup` y `axiom sync` DEBEN crear `<maestra>/.engram/config.json` con `project_name` igual al nombre de la carpeta maestra en minúsculas cuando no existe, y NO DEBEN reescribirlo cuando existe. La entrada MCP de Engram de la configuración del proyecto de cada agente DEBE llevar `--project <project_name>`, de modo que Engram resuelva el mismo proyecto desde la maestra, los repositorios y los worktrees. La configuración de usuario y los proyectos de otra topología NO DEBEN cambiar.
+
+#### Scenario: Multirepo sin configuración previa
+
+- **DADO** un multirepo sin `.engram/config.json` en la maestra `maestra`
+- **CUANDO** se ejecuta `axiom setup` con Claude Code y Codex
+- **ENTONCES** `.engram/config.json` declara `project_name: maestra`
+- **Y** la entrada de Engram de `.mcp.json` y de `.codex/config.toml` lleva `--project maestra`
+
+#### Scenario: Nombre fijado por el equipo
+
+- **DADO** un `.engram/config.json` en la maestra con `project_name: equipo-x`
+- **CUANDO** se ejecuta `axiom setup`
+- **ENTONCES** el fichero no cambia y la entrada MCP lleva `--project equipo-x`
+```
+
+### Capacidad: tui-ui-parity
+
+```openspec
+## ADDED Requirements
+
+### Requirement: `axiom doctor` Avisa de los Servidores MCP de Proyecto sin Aprobar (RF-UIP-08)
+
+Con Claude Code instalado en el proyecto, `axiom doctor` DEBE incluir la comprobación `project:mcp_approval`, que avisa (sin fallar) de cada servidor declarado en `<raíz>/.mcp.json` que Claude Code no arranca: sin `enableAllProjectMcpServers: true` ni su nombre en `enabledMcpjsonServers`, o con su nombre en `disabledMcpjsonServers`, en `.claude/settings.local.json`, `.claude/settings.json` o `~/.claude/settings.json`. El detalle DEBE nombrar cada servidor pendiente y el remedio, la aprobación en Claude Code. El doctor NUNCA aprueba nada.
+
+#### Scenario: Solo Engram aprobado
+
+- **DADO** un `.mcp.json` con `context7`, `engram` e `interno` y solo `engram` en `enabledMcpjsonServers`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:mcp_approval` avisa nombrando `context7, interno`
+
+### Requirement: `axiom doctor` y `setup` Avisan de los Repositorios sin Identidad Git (RF-UIP-09)
+
+En un proyecto con `axiom.yaml`, `axiom doctor` DEBE incluir la comprobación `project:git_identity`, que avisa de cada repositorio git del proyecto (la carpeta maestra si lo es, el de specs y los de rol) sin `user.name` o `user.email` en su configuración efectiva, nombrando las claves que faltan y que compuertas y kickoff registrarían el actor `cli`. `axiom setup` DEBE dar el mismo aviso entre sus acciones manuales.
+
+#### Scenario: Repositorio de rol sin email
+
+- **DADO** un repositorio de rol con `user.name` y sin `user.email`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:git_identity` avisa con `<repo> (user.email)`
+
+### Requirement: `axiom doctor` y `setup` Señalan la Carpeta que Debe Abrir VS Code (RF-UIP-10)
+
+Con VS Code Copilot instalado en un proyecto con `axiom.yaml`, `axiom doctor` DEBE incluir la comprobación `project:code_workspace`, que avisa de cada `.code-workspace` de la carpeta maestra o de su carpeta padre que no incluye la maestra entre sus raíces (`folders[].path`, relativas al fichero o absolutas, con comentarios admitidos). En un `multirepo`, `axiom setup` DEBE indicar entre sus acciones manuales que se abra la carpeta maestra o se incluya como primera raíz del `.code-workspace`. Axiom NO DEBE crear ni modificar ficheros `.code-workspace`.
+
+#### Scenario: Espacio multi-root sin la maestra
+
+- **DADO** un `equipo.code-workspace` junto a la maestra con solo los repositorios como raíces
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:code_workspace` avisa nombrando `equipo.code-workspace`
+```
 
 ## Verificación en F7
 
@@ -77,7 +174,7 @@ Rutas: todas inline (unidades de menos de ~200 líneas, sin paralelismo útil: c
 
 ## Progreso
 
-T1 a T6 hechos; T7 (cierre) en curso.
+T1 a T7 hechos. Siguiente: PR, CI y merge.
 
 ## Commits
 
@@ -86,4 +183,36 @@ T1 a T6 hechos; T7 (cierre) en curso.
 - `1276b5729` T3 (H-12): `project:mcp_approval` lista los servidores de `.mcp.json` sin aprobar en Claude Code; el aviso de Engram reutiliza la misma lectura. Prueba: `TestDoctorWarnsAboutEveryUnapprovedProjectMCPServer`; `TestCheckEngramReachable_ProjectMCPApproval` sigue verde.
 - `7fc26fee3` T4 (H-19): en multirepo, `<maestra>/.engram/config.json` (si no existe) y `--project` en la entrada MCP de Engram del proyecto (Claude, VS Code, OpenCode, Gemini, Codex…). Prueba: `TestInstallInWorkspaceFixesTheEngramProjectInMultirepo`.
 - `94f930c72` T5 (H-25): `project:git_identity` y aviso de `setup` con `gitidentity.Resolve` sobre la maestra, specs y roles. Pruebas: `TestDoctorWarnsAboutProjectReposWithoutGitIdentity`, `TestInstallInWorkspaceNotesReposWithoutGitIdentity`.
-- T6 (H-13): `project:code_workspace` y aviso de `setup` para VS Code en multirepo. Pruebas: `TestDoctorWarnsAboutACodeWorkspaceWithoutTheMasterFolder`, `TestInstallInWorkspaceTellsWhichFolderToOpenInVSCodeForMultirepo`.
+- `1142c8d80` T6 (H-13): `project:code_workspace` y aviso de `setup` para VS Code en multirepo. Pruebas: `TestDoctorWarnsAboutACodeWorkspaceWithoutTheMasterFolder`, `TestInstallInWorkspaceTellsWhichFolderToOpenInVSCodeForMultirepo`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:BRA:1
+    definitive: RF-BRA-49
+    capability: change-branch-lifecycle
+    requirement: Los Worktrees y los Repositorios Externos son Directorios Adicionales de Claude Code (RF-BRA-49)
+  - provisional: prov:ORQ:1
+    definitive: RF-ORQ-35
+    capability: sdd-orchestrator-assets
+    requirement: El Agente de Verify Escribe su Informe y Prueba en el Worktree del Rol (RF-ORQ-35)
+  - provisional: prov:ENG:1
+    definitive: RF-ENG-08
+    capability: engram-protocol-injection
+    requirement: Proyecto de Engram Fijo en un Multirepo (RF-ENG-08)
+  - provisional: prov:UIP:1
+    definitive: RF-UIP-08
+    capability: tui-ui-parity
+    requirement: '`axiom doctor` Avisa de los Servidores MCP de Proyecto sin Aprobar (RF-UIP-08)'
+  - provisional: prov:UIP:2
+    definitive: RF-UIP-09
+    capability: tui-ui-parity
+    requirement: '`axiom doctor` y `setup` Avisan de los Repositorios sin Identidad Git (RF-UIP-09)'
+  - provisional: prov:UIP:3
+    definitive: RF-UIP-10
+    capability: tui-ui-parity
+    requirement: '`axiom doctor` y `setup` Señalan la Carpeta que Debe Abrir VS Code (RF-UIP-10)'
+```

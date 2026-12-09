@@ -959,3 +959,13 @@ El agente `kiro` DEBE cubrir con un único juego de activos Kiro IDE 1.0 o poste
 - **ENTONCES** el fichero se conserva y la desinstalación avisa de ello
 - **Y** los demás ficheros de `.kiro/hooks` no se tocan
 
+### Requirement: El Agente de Verify Escribe su Informe y Prueba en el Worktree del Rol (RF-ORQ-35)
+
+El agente `sdd-verify` de Claude Code DEBE tener la herramienta `Write`, para escribir su informe sin redirecciones del shell, y NO DEBE tener `Edit`. Sus instrucciones DEBEN pedir que, en un multirepo o con worktrees, ejecute las pruebas en el worktree o repositorio del rol por su ruta absoluta.
+
+#### Scenario: Concesión de herramientas
+
+- **DADO** el asset `claude/agents/sdd-verify.md`
+- **CUANDO** se lee su campo `tools:`
+- **ENTONCES** es `Read, Grep, Glob, Bash, Write` y las herramientas de Engram
+
