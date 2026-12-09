@@ -36,11 +36,13 @@ func RunSDDKickoff(args []string, stdout io.Writer) error {
 
 func renderSDDKickoffHelp(stdout io.Writer) error {
 	_, _ = fmt.Fprintln(stdout, "Uso: axiom sdd kickoff <seal|show> [argumentos]")
-	_, _ = fmt.Fprintln(stdout, "  seal --cwd <ruta> --change <nombre> [--execution-style continuous|checkpointed | --from-session-pace interactive|auto] [--docs-publication auto (solo con continuous)] [--explainer-html yes|no] [--role <id>[:blocking|deferred|optional] ...] [--deployment-target local|staging|production] [--json]")
+	_, _ = fmt.Fprintln(stdout, "  seal --cwd <ruta> --change <nombre> [--execution-style continuous|checkpointed | --from-session-pace interactive|auto] [--docs-publication auto (solo con continuous)] [--explainer-html yes|no] [--role <id>[:blocking|deferred|optional] ...] [--deployment-target local|staging|production] [--legacy-ref <ref>] [--json]")
 	_, _ = fmt.Fprintln(stdout, "    continuous solo con el rol fullstack: con roles especializados se sella --execution-style checkpointed")
+	_, _ = fmt.Fprintln(stdout, "    --role spec-only sella un cambio que solo toca la spec (multirepo, único rol): no planifica ramas de código")
+	_, _ = fmt.Fprintln(stdout, "    --legacy-ref <ref> registra el origen legado de un cambio convertido (legacy_ref) y avisa de marcar el original como migrado")
 	_, _ = fmt.Fprintln(stdout, "    la topología de axiom.yaml manda: en multirepo se sella siempre checkpointed (el estilo se deriva si se omite y continuous se rechaza); en monorepo-embedded solo se admite el rol fullstack; sin axiom.yaml el estilo es obligatorio")
 	_, _ = fmt.Fprintln(stdout, "    --explainer-html yes|no decide si sdd-spec y sdd-design escriben el HTML explicativo; sdd.explainer_html de axiom.yaml (ask, always o never) manda: always sella yes, never sella no y ask sin bandera sella no con un aviso")
-	_, _ = fmt.Fprintln(stdout, "  seal --infer --cwd <ruta> --change <nombre> [--json]   (retro-sellado conservador, RF-KOF-04)")
+	_, _ = fmt.Fprintln(stdout, "  seal --infer --cwd <ruta> --change <nombre> [--legacy-ref <ref>] [--json]   (retro-sellado conservador, RF-KOF-04)")
 	_, _ = fmt.Fprintln(stdout, "  show --cwd <ruta> --change <nombre> [--json]")
 	return nil
 }
@@ -117,6 +119,8 @@ func runSDDKickoffSeal(args []string, stdout io.Writer) error {
 		}
 	}
 	sealing.Change = parsed.Change
+	// El origen legado es un dato, no una decisión: vale también con --infer (H-05, H-23).
+	sealing.LegacyRef = parsed.LegacyRef
 
 	// Defensa en profundidad (DD-01): la regla de continuous también se
 	// comprueba sobre el documento ensamblado; el retrosellado queda exento.
@@ -215,11 +219,25 @@ func runSDDKickoffShow(args []string, stdout io.Writer) error {
 }
 
 func renderKickoffSealResult(stdout io.Writer, asJSON bool, sealed kickoff.Kickoff, wrote bool) error {
+	notices := legacyRefNotices(sealed, wrote)
 	if asJSON {
-		return encodeJSON(stdout, kickoffSealResultJSON{Wrote: wrote, Kickoff: toKickoffJSON(sealed)})
+		return encodeJSON(stdout, kickoffSealResultJSON{Wrote: wrote, Kickoff: toKickoffJSON(sealed), Notices: notices})
 	}
-	_, err := fmt.Fprintln(stdout, renderKickoffSummaryText(sealed, wrote))
+	text := renderKickoffSummaryText(sealed, wrote)
+	for _, notice := range notices {
+		text += "\nAviso: " + notice
+	}
+	_, err := fmt.Fprintln(stdout, text)
 	return err
+}
+
+// legacyRefNotices es el aviso de marcar el original legado como migrado (H-23), solo en el
+// sellado que escribe un kickoff con legacy_ref: así no quedan dos fuentes de estado.
+func legacyRefNotices(sealed kickoff.Kickoff, wrote bool) []string {
+	if !wrote || sealed.LegacyRef == "" {
+		return nil
+	}
+	return []string{fmt.Sprintf("Marca el original %s como migrado a openspec/changes/%s (estado, registro o work item legado) para que nadie siga trabajando sobre él: desde ahora el estado del cambio vive en kickoff.yaml y gates.yaml.", sealed.LegacyRef, sealed.Change)}
 }
 
 func renderKickoffSummaryText(k kickoff.Kickoff, wrote bool) string {
@@ -241,6 +259,9 @@ func renderKickoffSummaryText(k kickoff.Kickoff, wrote bool) string {
 	}
 	if k.IsISO() {
 		text += " iso=true"
+	}
+	if k.LegacyRef != "" {
+		text += fmt.Sprintf(" legacy_ref=%s", k.LegacyRef)
 	}
 	return text
 }
@@ -276,6 +297,7 @@ type kickoffJSON struct {
 	DocsPublication  string            `json:"docsPublication,omitempty"`
 	ExplainerHTML    string            `json:"explainerHtml,omitempty"`
 	ISO              bool              `json:"iso,omitempty"` // RF-KOF-12: solo un cambio sellado como ISO
+	LegacyRef        string            `json:"legacyRef,omitempty"`
 }
 
 func toKickoffJSON(k kickoff.Kickoff) kickoffJSON {
@@ -301,12 +323,14 @@ func toKickoffJSON(k kickoff.Kickoff) kickoffJSON {
 		DocsPublication:  string(k.Config.DocsPublication),
 		ExplainerHTML:    string(k.Config.ExplainerHTML),
 		ISO:              k.IsISO(),
+		LegacyRef:        k.LegacyRef,
 	}
 }
 
 type kickoffSealResultJSON struct {
 	Wrote   bool        `json:"wrote"`
 	Kickoff kickoffJSON `json:"kickoff"`
+	Notices []string    `json:"notices,omitempty"`
 }
 
 type kickoffShowResultJSON struct {
