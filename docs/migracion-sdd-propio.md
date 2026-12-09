@@ -134,3 +134,152 @@ Las instrucciones del SDD previo (`CLAUDE.md`, `.github/copilot-instructions.md`
 - **En VS Code, abre la maestra** o ponla como primera carpeta del `.code-workspace`; `doctor` avisa si no está entre sus raíces.
 - **Retira o neutraliza las instrucciones de proceso** del SDD previo cuando el equipo empiece a trabajar con Axiom, por ejemplo con una primera línea que remita a Axiom. Las skills de dominio declaradas en `skill_roots` no se ven afectadas.
 - **Que sus lanzadores y agentes dejen de tocar lo migrado** (véase el [paso 7](#7-convertir-el-trabajo-en-vuelo-al-retomarlo)).
+
+## 5. Modelo de ramas del equipo
+
+Declara en `axiom.yaml` el modelo que el equipo ya usa, para que `axiom branch ensure` cree las ramas con los nombres de siempre:
+
+```yaml
+git:
+  integration_branch: develop   # donde se integra
+  main_branch: master           # donde se publica
+  promotion: release            # la rama sale de develop; el paso a master es de la release
+  branch_prefix: feature
+repositories:
+  - path: repo-specs
+    integration_branch: main    # el repositorio de specs trabaja en su propia rama
+  - path: repo-qa
+    integration_branch: master
+```
+
+Para reproducir nombres como `feature/TASK-3003` o `fix/2002`, usa `branch_template` (en `git:`, en una entrada de `repositories:` o en un rol). Sus variables y su precedencia están en [Plantillas de nombre de rama](usage.md#plantillas-de-nombre-de-rama-branch_template).
+
+**`{task_ref}`, `{ref}` y `{kind}` dependen del plugin de work items** (por ejemplo, `azure-devops`).
+
+| Variable | Sale de | Sin el plugin de work items |
+|---|---|---|
+| `{task_ref}` | la Task del rol (`axiom integrations tasks create` o `bind`) | no se resuelve: la rama del rol queda pendiente |
+| `{ref}` | el work item de origen (`axiom change start --from`) | no se resuelve: `ensure` se niega sin crear nada |
+| `{kind}` | el perfil del work item de origen (`fix` si es un bug) | siempre vale `feature`: un bug no da `fix/…` |
+| `{change}`, `{slug}`, `{prefix}` | el nombre del cambio y la política | funcionan siempre |
+
+`integrations tasks create` y `bind` exigen el plugin activo; con `enabled: false` responden `not_applicable`. Mientras el plugin esté desactivado (por ejemplo, mientras se prueba la migración), usa una plantilla con `{change}` o `{slug}`, o fija el nombre en el primer `ensure` con `axiom branch ensure --change <cambio> --branch feature/TASK-3003`, antes de sellar. `--branch` vale para todos los repositorios de código del plan: con dos repositorios de rol, los dos reciben ese nombre.
+
+## 6. Adoptar la spec por áreas
+
+La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por área**: un documento o una carpeta. Un solo cambio para todo el repositorio no es revisable ni pasa `adopt check`. El procedimiento completo está en [Adopción de Requisitos Previos](manual-de-inicio.md#adopción-de-requisitos-previos-axiom-archive-adopt); aquí va el orden.
+
+### Antes del primer cambio
+
+1. **Declara todas las series de identificadores** del legado en `sdd.id_pattern`, con la canónica primero. Los identificadores nuevos siguen la canónica:
+
+   ```yaml
+   sdd:
+     id_pattern:
+       - "RF-<DOM>-<NNN>"   # canónica
+       - "RF-<n>-<NN>"      # requisitos por historia: RF-1001-01
+       - "NFR-<NNN>"
+     legacy_sources:
+       - "requisitos/"
+   ```
+
+2. **Declara en `sdd.legacy_sources` todo el legado aún no adoptado.** Así la numeración de cualquier cambio nuevo salta los identificadores que ya usa el documento antiguo y no los repite. Cuando un área se adopta, retira su ruta de la lista.
+3. **Decide las áreas.** El alta desde el panel (`axiom ui`) propone una por carpeta o documento, con su nombre de cambio (`adopcion-<área>`). Un documento de más de 2 MiB es un área por sí mismo.
+
+### Cada área
+
+1. Abre un cambio SDD de adopción. En multirepo, séllalo con el rol reservado `spec-only`, que no toca ningún repositorio de código: `axiom sdd kickoff seal --change adopcion-planificacion --role spec-only …`.
+2. Inventaría solo esa área:
+
+   ```bash
+   axiom archive adopt scan --source requisitos/reglas-de-negocio/planificacion.md --change adopcion-planificacion
+   ```
+
+   El escaneo excluye por defecto `context/`, informes, planes y ADR. Si supera 2000 ficheros candidatos, se niega y explica cómo acotar con `--source` o `--exclude`.
+3. `sdd-spec` escribe la delta; `axiom archive adopt check --change <cambio>` comprueba forma y cobertura **solo dentro del área**.
+4. En la compuerta `spec`, una persona aprueba que la migración es fiel al documento. Ninguna orden juzga la fidelidad.
+5. Archiva el cambio y retira el área de `sdd.legacy_sources`.
+
+### El área antes que sus bugs
+
+Un bug que «restaura» un requisito usa la ruta «requisito existente» del perfil de bug: no lleva delta y sus tareas citan el requisito con `Cubre: RF-PLA-004`. Esa ruta solo existe si el requisito ya está en `openspec/specs/`.
+
+Si conviertes un bug de un área sin adoptar, solo queda la ruta con delta: el bug crea una capacidad y requisitos nuevos que duplican los del documento antiguo, y dos bugs de la misma área pueden crear la misma capacidad por separado. **Adopta el área primero.** Detalle de las tres rutas: [Modo ISO y Perfil de Bug](manual-de-inicio.md#modo-iso-y-perfil-de-bug-sdd).
+
+## 7. Convertir el trabajo en vuelo al retomarlo
+
+No hay importador por lotes. Cada incremento o bug se convierte en un cambio de Axiom **cuando alguien lo retoma**, no antes. Lo que nadie toca sigue en el sistema antiguo hasta que se retome o se cierre.
+
+### Qué hacer según el estado del original
+
+| Estado en el SDD previo | Qué hacer al retomarlo |
+|---|---|
+| Implementado, Integrado | Nada que convertir: basta con que su área esté adoptada. |
+| Borrador, Especificado | Volver a especificar como cambio nuevo; el documento antiguo es solo una entrada. |
+| Planificado, En Desarrollo, En Validación | Convertir reaprovechando lo hecho: requisitos, criterios de aceptación, diseño y la rama de código si existe. |
+
+### Procedimiento para un elemento
+
+Ejemplo: `BUG-2002`, «En Desarrollo», con el arreglo en la rama `fix/2002` de `repo-api`, sin fusionar.
+
+1. **Comprueba que su área está adoptada** ([paso 6](#el-área-antes-que-sus-bugs)). Si no, adóptala antes.
+2. **Abre el cambio.** Con el plugin de work items activo, desde el work item: `axiom change start --from <id>`. Sin él, con un nombre propio (`bug-2002-no-planifica`).
+3. **Si ya hay rama de código, adóptala en el primer `ensure`, antes de sellar:**
+
+   ```bash
+   axiom branch ensure --change bug-2002-no-planifica --branch fix/2002
+   ```
+
+   Si la rama no está en local pero sí `origin/fix/2002` (tras `fetch`), `ensure` la adopta con seguimiento, sin moverla. Pasarla después de sellar solo cambia ese checkout, y quien retome el cambio tendría que repetir `--branch`. No hay `--adopt-branch` por rol: un repositorio con un único rol no lleva sufijo, así que `--branch` también vale con `--role <rol>`.
+4. **Si la rama arrastra commits ajenos al cambio,** no la adoptes: deja que `ensure` cree la rama del cambio desde la base y trae solo el arreglo con `git cherry-pick -x <sha>`. Si el commit original no cumple la política de mensajes del equipo (por ejemplo, un *trailer* de coautoría que el proyecto prohíbe), añade `-e` y corrígelo.
+5. **Sella con el origen legado:** `--legacy-ref legacy:BUG-2002` en `axiom sdd kickoff seal`, junto con los roles que toque el cambio. Queda como `legacy_ref` en `kickoff.yaml` y `axiom sdd status` lo muestra como `legacyRef`.
+6. **Dale al agente la carpeta del original** como entrada de las fases `spec`, `design` y `tasks`. Lo que no tiene sitio en Axiom (severidad, prioridad, sprint, historial de estados) se queda en el tracker. No copies capturas ni ficheros con datos personales al cambio.
+7. **Marca el original como migrado.** El sellado lo recuerda, pero no lo hace por ti. Por ejemplo:
+   - `metadata.yml`: estado «Migrado a Axiom» y la ruta `openspec/changes/bug-2002-no-planifica`;
+   - el registro maestro: la misma marca en su fila;
+   - el tracker: un comentario con el nombre del cambio.
+8. **Que el sistema antiguo deje de tocarlo.** Si sus lanzadores o agentes recorren los estados, haz que ignoren «Migrado a Axiom». Así no hay dos fuentes de estado.
+
+## 8. Reescribir los alias del contexto técnico
+
+Un SDD previo suele usar en su documentación técnica rutas lógicas que sus agentes traducían, por ejemplo `src/…` en lugar de `repo-api/src/…`. Axiom no admite alias: cada modo del contexto técnico solo declara `entry` y `paths`, y cada agente tendría que adivinar la equivalencia.
+
+1. Declara el contexto en `technical_context` con rutas relativas a la carpeta de `axiom.yaml` (`context/arquitectura.md`).
+2. Busca los alias en esos documentos (`src/`, `app/`…) y sustitúyelos por la ruta real desde la carpeta maestra (`repo-api/src/…`), que es desde donde trabajan los agentes.
+3. Hazlo como un cambio propio, antes del primer cambio SDD que actualice ese contexto: el archivado de cada cambio lo edita con su delta (`context-impact.md`) y no conviene mezclar las dos cosas.
+4. Si un documento está declarado como `reference`, ninguna fase lo modificará. Reescríbelo igualmente a mano o, si no puedes tocarlo, escribe la tabla de equivalencias en el `entry`, que es lo primero que lee el agente.
+
+## 9. Tareas que esperan un despliegue
+
+Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E contra preproducción) se **difiere**, no se borra:
+
+```markdown
+- [ ] QA-08 Ejecutar el escenario de fichaje contra preproducción [diferida: despliegue]
+```
+
+- **Deja la casilla sin marcar** y añade `[diferida: <motivo>]` (o `[deferred: <motivo>]`). El motivo es obligatorio.
+- La tarea sigue en el total del plan, pero no cuenta como pendiente: `role-apply`, verify y el archivo no se quedan esperando.
+- `axiom sdd status` la lista en `taskProgress.deferredTasks` como `pending`. Pasa a `closed` cuando la compuerta `integration` se aprueba con `--evidence-kind deployment --evidence "<entorno o URL>"`. Con `pr_merged` o `attestation` sigue pendiente, y el informe de archivo la lista como tal.
+- **Nunca quites la casilla para diferirla.** La línea se convierte en texto suelto que ningún recuento, informe ni archivo recuerda.
+
+---
+
+## Lista de comprobación
+
+- [ ] `axiom.yaml` está commiteado y subido en el repositorio de specs.
+- [ ] Cada persona tiene el puntero `.axiom-workspace`, ha ejecutado `axiom setup` y `axiom doctor` no da avisos de proyecto.
+- [ ] Los MCP del proyecto están aprobados en Claude Code.
+- [ ] Las skills de dominio están en `skill_roots`, sin duplicados, y las instrucciones de proceso del SDD previo están retiradas o neutralizadas.
+- [ ] `git:`, `repositories:` y `branch_template` reproducen el modelo de ramas, y ninguna plantilla depende de `{task_ref}` o `{ref}` mientras el plugin esté desactivado.
+- [ ] `sdd.id_pattern` lista todas las series y `sdd.legacy_sources` todo el legado sin adoptar.
+- [ ] El área de cada bug está adoptada antes de convertirlo.
+- [ ] Cada elemento convertido lleva `legacy_ref` y el original está marcado como migrado.
+- [ ] El contexto técnico no usa alias.
+
+## Límites conocidos
+
+- **Sin importador por lotes.** La conversión es manual, elemento a elemento, al retomarlo.
+- **El área mínima es un documento o una carpeta.** `--source` no acota una parte de un documento.
+- **Sin `--adopt-branch` por rol.** `--branch` da el mismo nombre en todos los repositorios de código del plan, y `ensure` no comprueba que una rama adoptada contenga la base.
+- **Sin alias en el contexto técnico.** Las rutas lógicas se reescriben.
+- **Lo que escribe `setup` no se comparte en un multirepo.** Cada persona repite los [pasos de cada persona](#pasos-de-cada-persona).
