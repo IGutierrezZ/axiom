@@ -192,7 +192,7 @@ En `multirepo`, `axiom workspace validate` DEBE añadir a sus advertencias, sin 
 ### Requirement: Validación del Contexto Técnico (RF-CTX-02)
 
 La sintaxis (modos admitidos, claves desconocidas, `paths` no vacío, rutas relativas y contenidas, `entry` contenida en `paths` y solapes entre modos) DEBE validarse al cargar `axiom.yaml`. Una ruta declarada que no existe relativa a `workspaceRoot` NO DEBE ser un error: DEBE reportarse como advertencia sin alterar el código de salida, nombrando `workspaceRoot` como la base de la ruta, porque un documento mantenido puede crearse en archive (RF-ARC-04). La excepción es una ruta que no existe relativa a `workspaceRoot`, distinto de la carpeta maestra, pero sí relativa a la carpeta maestra y dentro de `workspaceRoot`: se escribió con la base equivocada y DEBE reportarse como error que nombra la ruta, la base `workspaceRoot`, la carpeta maestra y la ruta corregida relativa a `workspaceRoot`. Toda violación DEBE reportarse en español nombrando la ruta y la regla, y `axiom workspace validate` DEBE finalizar con código de salida `1` si hay alguna. Con `maintained` declarado, `axiom workspace validate` DEBE reportar además como error la incompatibilidad con un almacén de artefactos sin ficheros (`engram` o `none`), según RF-CTX-17.
-(Previously: una ruta inexistente era siempre una advertencia, que no nombraba la base, aunque existiera relativa a la carpeta maestra; validaba también los solapes con `baseline.documents` y citaba REQ-24.62 de `spec-baseline-declaration`)
+(Previously: una ruta inexistente era siempre una advertencia, que no nombraba la base, aunque existiera relativa a la carpeta maestra; validaba también los solapes con `baseline.documents` y citaba un requisito de `spec-baseline-declaration`)
 
 #### Scenario: Ruta inexistente solo avisa
 - **DADO** un modo `maintained` con `paths: [context/arquitectura.md]` y ese fichero inexistente en las dos bases
@@ -267,6 +267,7 @@ Al registrar una compuerta en un cambio que está dentro de un repositorio git, 
 | T7 (H-22b) | cc9a4946a feat(status): avisar en status y doctor de un axiom.yaml sin versionar |
 | T8 (H-22c) | 6d0f4c5ed fix(kickoff): excluir .gates.lock de git al registrar una compuerta |
 | T9 | docs(odd): integrar la spec viva de alta-multirepo-cli y cerrar la feature |
+| Guardas previas | refactor(init): trocear initCommand e Init para el trinquete de tamaño; cita heredada fuera del documento |
 
 ## Identificadores asignados
 

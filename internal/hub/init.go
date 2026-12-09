@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
-	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
@@ -266,21 +265,9 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		createdFiles = append(createdFiles, pointerPath)
 	}
 
-	// 2. Crear carpetas canónicas del arnés SDD. Con un axiom.yaml ilegible se omite
-	// openspec/specs/ y se conserva el resto del andamiaje del perfil.
-	var standardDirs []string
-	if opts.Profile != "knowledge" && opts.Profile != "spec-only" {
-		standardDirs = append(standardDirs, filepath.Join(workspaceRoot, ".axiom", "inbox", "skills"))
-	}
-	if writeSpecs {
-		standardDirs = append(standardDirs, filepath.Join(home, "specs"))
-	}
-	standardDirs = append(standardDirs, filepath.Join(home, "changes"))
-
-	for _, d := range standardDirs {
-		if err := os.MkdirAll(d, 0755); err != nil {
-			return nil, fmt.Errorf("error creando directorio estándar %s: %w", d, err)
-		}
+	// 2. Crear carpetas canónicas del arnés SDD.
+	if err := createStandardDirs(opts.Profile, workspaceRoot, home, writeSpecs); err != nil {
+		return nil, err
 	}
 
 	// 2.1 En perfil knowledge, inyectar .mcp.json
@@ -291,18 +278,8 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		createdFiles = append(createdFiles, filepath.Join(absPath, ".mcp.json"))
 	}
 
-	// Un alta multirepo que deja la spec fuera de todo repositorio git lo avisa (H-02): la
-	// persona creería que ha terminado y la spec no viajaría por git.
-	if opts.Topology == string(workspace.TopologyMultirepo) {
-		if _, versioned := gitcommon.GitRootFromFiles(home); !versioned {
-			notes = append(notes, workspace.UnversionedSpecWarning(home))
-		}
-		if strings.TrimSpace(opts.SpecsRepository) == "" || len(opts.Roles) == 0 {
-			if note := gitRepositoriesNote(absPath, opts.SpecsRepository); note != "" {
-				notes = append(notes, note)
-			}
-		}
-	}
+	// Un alta multirepo que deja la spec fuera de git o sin roles declarados lo avisa (H-02).
+	notes = append(notes, multirepoVersioningNotes(opts, absPath, home)...)
 
 	// El alta multirepo se comprueba con el mismo localizador que usan los demás
 	// verbos: un fallo aquí es un defecto del alta y se informa, no se ignora.
