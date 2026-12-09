@@ -9,6 +9,13 @@
 #   pr   <slug> [--lane l]            push de la rama del cambio y PR hacia el prTarget de axiom branch status --lane l --json.
 #                          Antes de subir la rama ejecuta el scripts/pre-pr-check.sh del worktree (gofmt,
 #                          guardas transversales y deadcode); si falla, no sube la rama ni crea la PR
+#   wait <slug> [--lane l]            espera a que GitHub deje fusionar la PR de la rama del cambio
+#                          (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS). Termina con error si la PR tiene
+#                          conflictos, está desfasada o es borrador, si falla un check obligatorio o si se
+#                          agotan las consultas (una cada AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto;
+#                          AXIOM_WORKTREE_WAIT_LIMIT consultas, 180 por defecto). `gh pr checks --required
+#                          --watch` no basta: un check obligatorio agregado (`Unit Tests`) no existe hasta
+#                          que terminan los jobs de los que depende
 #   done <slug> [--lane l] [--force]  axiom branch done --cwd <checkout principal> --change <slug> --lane l --fetch y,
 #                          después, el avance rápido de main. `--fetch` trae origin antes de confirmar
 #                          la fusión: sin él, un squash recién fusionado no se ve y da merge_not_confirmed. La rama sale del registro local que escribe
@@ -17,7 +24,7 @@
 #
 # El registro local de ramas es por carril (<git common dir>/axiom/branch/v1/<carril>/<cambio>.json) y la
 # guarda `axiom branch guard` clasifica `odd/tasks/*.md` como carril `odd`. Por eso un cambio ODD (su
-# documento es `odd/tasks/<slug>.md`) debe usar `--lane odd` en los tres verbos (new, pr y done); sin él,
+# documento es `odd/tasks/<slug>.md`) debe usar `--lane odd` en los cuatro verbos (new, pr, wait y done); sin él,
 # el registro cae en `sdd` y la guarda esperaría el prefijo de `axiom.yaml`. El prefijo se registra por
 # carril. Sin --lane rige `sdd`, el carril por defecto del producto.
 #
@@ -32,7 +39,7 @@ LANE="sdd"
 FORCE=0
 
 usage() {
-    echo "Uso: $0 {new|pr|done} <slug> [feat|inc|fix|refactor] [--lane sdd|odd] [--force]"
+    echo "Uso: $0 {new|pr|wait|done} <slug> [feat|inc|fix|refactor] [--lane sdd|odd] [--force]"
     exit 1
 }
 
@@ -69,8 +76,8 @@ if ! [[ "$LANE" =~ ^(sdd|odd)$ ]]; then
 fi
 
 case "$VERB" in
-    new|pr|done) ;;
-    *) echo "ERROR: Verbo desconocido '$VERB'. Usa 'new', 'pr' o 'done'." >&2; exit 1 ;;
+    new|pr|wait|done) ;;
+    *) echo "ERROR: Verbo desconocido '$VERB'. Usa 'new', 'pr', 'wait' o 'done'." >&2; exit 1 ;;
 esac
 
 if ! [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
@@ -114,6 +121,32 @@ json_paths() {
     sed -n "s/^ *\"$1\": \"\(.*\)\",\{0,1\}\$/\1/p" | sed 's#\\\\#\\#g'
 }
 
+# Rama del cambio según el plan del producto (`axiom branch status`): imprime nombre, worktree
+# y base del PR (`prTarget`) separados por \001, o termina con error si no la encuentra.
+change_branch() {
+    local status found
+    status="$(axiom branch status --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --json)"
+    found="$(printf '%s\n' "$status" | awk '
+        /^          "name": "/    { name=$0; sub(/^ *"name": "/, "", name); sub(/",?$/, "", name); kind=""; wt="" }
+        /^          "kind": "/    { kind=$0; sub(/^ *"kind": "/, "", kind); sub(/",?$/, "", kind) }
+        /^          "worktree": "/ { wt=$0; sub(/^ *"worktree": "/, "", wt); sub(/",?$/, "", wt); gsub(/\\\\/, "\\", wt) }
+        /^          "prTarget": "/ {
+            target=$0; sub(/^ *"prTarget": "/, "", target); sub(/",?$/, "", target)
+            if (kind == "change") { print name "\001" wt "\001" target; exit }
+        }')"
+    if [ -z "$found" ]; then
+        echo "ERROR: axiom branch status no encontró la rama del cambio '$SLUG'. Créala con: scripts/axiom-worktree.sh new $SLUG --lane $LANE" >&2
+        exit 1
+    fi
+    printf '%s\n' "$found"
+}
+
+# HOST/OWNER/REPO de origin (https o ssh) para no depender de 'gh repo set-default'.
+gh_repo() {
+    git -C "$1" remote get-url origin | sed 's/\.git$//' |
+        sed -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://)?([^@/]+@)?([^/:]+)[:/]#\3/#'
+}
+
 case "$VERB" in
     new)
         PREFIX_ARGS=()
@@ -142,20 +175,7 @@ case "$VERB" in
         ;;
 
     pr)
-        STATUS="$(axiom branch status --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --json)"
-        # Rama del cambio, su worktree y la base del PR (`prTarget`) salen del plan del producto.
-        CHANGE_BRANCH="$(printf '%s\n' "$STATUS" | awk '
-            /^          "name": "/    { name=$0; sub(/^ *"name": "/, "", name); sub(/",?$/, "", name); kind=""; wt="" }
-            /^          "kind": "/    { kind=$0; sub(/^ *"kind": "/, "", kind); sub(/",?$/, "", kind) }
-            /^          "worktree": "/ { wt=$0; sub(/^ *"worktree": "/, "", wt); sub(/",?$/, "", wt); gsub(/\\\\/, "\\", wt) }
-            /^          "prTarget": "/ {
-                target=$0; sub(/^ *"prTarget": "/, "", target); sub(/",?$/, "", target)
-                if (kind == "change") { print name "\001" wt "\001" target; exit }
-            }')"
-        if [ -z "$CHANGE_BRANCH" ]; then
-            echo "ERROR: axiom branch status no encontró la rama del cambio '$SLUG'. Créala con: scripts/axiom-worktree.sh new $SLUG --lane $LANE" >&2
-            exit 1
-        fi
+        CHANGE_BRANCH="$(change_branch)"
         # El separador \001 no es un espacio en blanco de IFS: un worktree vacío no desplaza los campos.
         IFS=$'\001' read -r BRANCH WT_PATH PR_TARGET <<< "$CHANGE_BRANCH"
         if [ -z "$WT_PATH" ] || [ ! -d "$WT_PATH" ]; then
@@ -192,18 +212,60 @@ case "$VERB" in
 
         REMOTE_URL="$(git -C "$WT_PATH" remote get-url origin | sed 's/\.git$//')"
         COMPARE_URL="$REMOTE_URL/compare/$PR_TARGET...$BRANCH?expand=1"
-        # HOST/OWNER/REPO de origin (https o ssh) para no depender de 'gh repo set-default'.
-        GH_REPO="$(printf '%s' "$REMOTE_URL" | sed -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://)?([^@/]+@)?([^/:]+)[:/]#\3/#')"
+        GH_REPO="$(gh_repo "$WT_PATH")"
 
         if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
             echo "[INFO] Creando Pull Request mediante gh CLI (base: $PR_TARGET)..."
             (cd "$WT_PATH" && gh pr create --repo "$GH_REPO" --base "$PR_TARGET" --head "$BRANCH" --fill)
             echo "[OK] Pull Request creado exitosamente."
-            echo "[INFO] Estará lista cuando pasen los checks obligatorios (el resto es informativo): gh pr checks $BRANCH --repo $GH_REPO --required --watch"
+            echo "[INFO] Para esperar a que se pueda fusionar: scripts/axiom-worktree.sh wait $SLUG --lane $LANE"
         else
             echo "[AVISO] gh CLI no disponible o no autenticado. Abre el PR manualmente en GitHub:"
             echo "$COMPARE_URL"
         fi
+        ;;
+
+    wait)
+        # La PR está lista cuando GitHub la deja fusionar (`mergeStateStatus`), no cuando pasan
+        # los checks obligatorios que ya existen: un job agregado como `Unit Tests` no existe
+        # hasta que terminan los jobs de los que depende, y `gh pr checks --required --watch`
+        # puede terminar antes.
+        CHANGE_BRANCH="$(change_branch)"
+        BRANCH="${CHANGE_BRANCH%%$'\001'*}"
+        GH_REPO="$(gh_repo "$MAIN_ROOT")"
+        if ! command -v gh >/dev/null 2>&1; then
+            echo "ERROR: gh CLI no está disponible: no puedo consultar el estado de la PR de $BRANCH." >&2
+            exit 1
+        fi
+        POLL="${AXIOM_WORKTREE_POLL_SECONDS:-30}"
+        LIMIT="${AXIOM_WORKTREE_WAIT_LIMIT:-180}"
+        STATE=""
+        echo "[INFO] Esperando a que la PR de $BRANCH se pueda fusionar (consulta cada $POLL s)..."
+        for ((i = 1; i <= LIMIT; i++)); do
+            if ! STATE="$(gh pr view "$BRANCH" --repo "$GH_REPO" --json mergeStateStatus --jq .mergeStateStatus 2>/dev/null)"; then
+                echo "ERROR: gh no encontró la PR de $BRANCH en $GH_REPO. Créala con: scripts/axiom-worktree.sh pr $SLUG --lane $LANE" >&2
+                exit 1
+            fi
+            STATE="$(printf '%s' "$STATE" | tr -d '[:space:]')"
+            case "$STATE" in
+                CLEAN|UNSTABLE|HAS_HOOKS)
+                    echo "[OK] La PR de $BRANCH se puede fusionar (mergeStateStatus: $STATE). Un check informativo fallido no la bloquea."
+                    exit 0
+                    ;;
+                DIRTY) echo "ERROR: La PR de $BRANCH tiene conflictos con su base: resuélvelos y vuelve a esperar." >&2; exit 1 ;;
+                BEHIND) echo "ERROR: La PR de $BRANCH está desfasada de su base y la política exige actualizarla." >&2; exit 1 ;;
+                DRAFT) echo "ERROR: La PR de $BRANCH es un borrador: márcala como lista para revisión." >&2; exit 1 ;;
+            esac
+            FAILED="$(gh pr checks "$BRANCH" --repo "$GH_REPO" --required --json name,bucket \
+                --jq '.[] | select(.bucket == "fail" or .bucket == "cancel") | .name' 2>/dev/null || true)"
+            if [ -n "$(printf '%s' "$FAILED" | tr -d '[:space:]')" ]; then
+                echo "ERROR: Falló un check obligatorio de la PR de $BRANCH: $(printf '%s' "$FAILED" | paste -sd, - | sed 's/,/, /g')." >&2
+                exit 1
+            fi
+            if [ "$i" -lt "$LIMIT" ]; then sleep "$POLL"; fi
+        done
+        echo "ERROR: La PR de $BRANCH sigue sin poder fusionarse tras $LIMIT consultas (mergeStateStatus: ${STATE:-desconocido})." >&2
+        exit 1
         ;;
 
     done)

@@ -151,8 +151,19 @@ case "$1 $2" in
   "branch done") echo "done ok" ;;
 esac
 `
+	// `pr view` devuelve, consulta a consulta, los estados de AXIOM_STUB_MERGE_STATES (el
+	// último se repite) y `pr checks` los nombres de AXIOM_STUB_FAILED_CHECKS.
 	gh := `#!/usr/bin/env bash
 echo "gh $*" >> "$AXIOM_STUB_LOG"
+case "$1 $2" in
+  "pr view")
+    [ -n "${AXIOM_STUB_MERGE_STATES:-}" ] || exit 1
+    n=$(( $(cat "$AXIOM_STUB_LOG.view" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" > "$AXIOM_STUB_LOG.view"
+    echo "$AXIOM_STUB_MERGE_STATES" | awk -v n="$n" '{ print (n <= NF) ? $n : $NF }' ;;
+  "pr checks")
+    if [ -n "${AXIOM_STUB_FAILED_CHECKS:-}" ]; then echo "$AXIOM_STUB_FAILED_CHECKS"; fi ;;
+esac
 exit 0
 `
 	for name, body := range map[string]string{"axiom": axiom, "gh": gh} {
@@ -175,6 +186,16 @@ switch ("$($args[0]) $($args[1])") {
 exit 0
 `
 	gh := `Add-Content -LiteralPath $env:AXIOM_STUB_LOG -Value ('gh ' + ($args -join ' '))
+if ($args[0] -eq 'pr' -and $args[1] -eq 'view') {
+    $states = @("$env:AXIOM_STUB_MERGE_STATES" -split ' ' | Where-Object { $_ })
+    if ($states.Count -eq 0) { exit 1 }
+    $counter = "$env:AXIOM_STUB_LOG.view"
+    $n = 1
+    if (Test-Path -LiteralPath $counter) { $n = [int](Get-Content -LiteralPath $counter) + 1 }
+    Set-Content -LiteralPath $counter -Value $n
+    $states[[Math]::Min($n, $states.Count) - 1]
+}
+if ($args[0] -eq 'pr' -and $args[1] -eq 'checks' -and $env:AXIOM_STUB_FAILED_CHECKS) { $env:AXIOM_STUB_FAILED_CHECKS }
 exit 0
 `
 	for name, body := range map[string]string{"axiom.ps1": axiom, "gh.ps1": gh} {

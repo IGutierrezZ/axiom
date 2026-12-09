@@ -297,6 +297,51 @@ func renameRequirementHeading(text, newName string) string {
 	})
 }
 
+// openSpecThematicBreak es una línea de separación de Markdown (`---`, `***` o `___`, con
+// espacios entre las marcas).
+var openSpecThematicBreak = regexp.MustCompile(`^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$`)
+
+// separatorTail es la cola con la que un segmento de requisito cierra con una línea de
+// separación: desde la primera línea en blanco tras su último contenido hasta el final. El
+// separador pertenece al segmento porque los segmentos se cortan en los encabezados. Sin
+// separador, o sin una línea en blanco que lo aparte del contenido (entonces subraya un
+// encabezado), devuelve "".
+func separatorTail(text string) string {
+	lines := strings.SplitAfter(text, "\n")
+	blank := func(line string) bool { return strings.TrimSpace(line) == "" }
+	last := len(lines) - 1
+	for last >= 0 && blank(lines[last]) {
+		last--
+	}
+	if last < 0 || !openSpecThematicBreak.MatchString(strings.TrimRight(lines[last], "\r\n")) {
+		return ""
+	}
+	content := last - 1
+	for content >= 0 && blank(lines[content]) {
+		content--
+	}
+	if content < 0 || content == last-1 {
+		return ""
+	}
+	return strings.Join(lines[content+1:], "")
+}
+
+// keepSeparatorTail conserva, al sustituir un requisito por MODIFIED, el separador que lo
+// cerraba en la canónica (RF-ARC-12): es contenido entre bloques, no parte del requisito, y
+// se une al bloque nuevo con el final de línea de la canónica. Si el bloque de la delta ya
+// trae su propio separador, manda el de la delta.
+func keepSeparatorTail(old, replacement string) string {
+	tail := separatorTail(old)
+	if tail == "" || separatorTail(replacement) != "" {
+		return replacement
+	}
+	eol := "\n"
+	if strings.HasPrefix(tail, "\r\n") {
+		eol = "\r\n"
+	}
+	return strings.TrimRight(replacement, "\r\n") + eol + tail
+}
+
 func ensureTrailingNewline(text string) string {
 	if strings.HasSuffix(text, "\n") {
 		return text
@@ -461,7 +506,7 @@ func Compose(canonical, delta string, opts ComposeOptions) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		segments[i].Text = ensureTrailingNewline(r.Text)
+		segments[i].Text = keepSeparatorTail(segments[i].Text, ensureTrailingNewline(r.Text))
 		// El segmento toma el nombre de la delta: las operaciones siguientes de la misma
 		// delta lo ven con el título nuevo (RF-ARC-11).
 		segments[i].Name = r.Name

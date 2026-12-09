@@ -1,0 +1,99 @@
+package workspace
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// `wait` da la PR por lista cuando GitHub la deja fusionar (`mergeStateStatus`), no cuando
+// pasan los checks obligatorios que ya existen: un check agregado como `Unit Tests` no existe
+// hasta que terminan los jobs de los que depende, y `gh pr checks --required --watch` puede
+// terminar antes. El resguardo de `gh` devuelve una secuencia de estados.
+func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
+	type runner func(t *testing.T, f *wrapperFixture) (string, string, int)
+	shell := func(t *testing.T, f *wrapperFixture) (string, string, int) {
+		return f.run(t, bashPath(t), "scripts/axiom-worktree.sh", "wait", "demo", "--lane", "odd")
+	}
+	powershell := func(t *testing.T, f *wrapperFixture) (string, string, int) {
+		return f.run(t, powerShellPath(t), powerShellArgs(filepath.Join("scripts", "axiom-worktree.ps1"), "wait", "demo", "-Lane", "odd")...)
+	}
+
+	cases := []struct {
+		label, states, failed, limit string
+		code, views                  int
+		want                         string
+	}{
+		{"bloqueada hasta que existe el agregado", "BLOCKED BLOCKED CLEAN", "", "5", 0, 3, "mergeStateStatus: CLEAN"},
+		{"un informativo fallido no bloquea", "UNSTABLE", "", "5", 0, 1, "mergeStateStatus: UNSTABLE"},
+		{"un obligatorio fallido termina con error", "BLOCKED", "Unit Tests", "5", 1, 1, "Unit Tests"},
+		{"conflictos con la base", "DIRTY", "", "5", 1, 1, "conflictos"},
+		{"se agotan las consultas", "BLOCKED", "", "2", 1, 2, "tras 2 consultas"},
+	}
+
+	for name, run := range map[string]runner{"sh": shell, "ps1": powershell} {
+		t.Run(name, func(t *testing.T) {
+			f := newWrapperFixture(t)
+			if name == "sh" {
+				f.installBashStubs(t)
+			} else {
+				f.installPowerShellStubs(t)
+			}
+			f.writeJSON(t, "status.json", demoChange(f, "fix/demo", "main", false))
+			base := f.env
+
+			for _, tc := range cases {
+				t.Run(tc.label, func(t *testing.T) {
+					for _, p := range []string{f.log, f.log + ".view"} {
+						if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+							t.Fatal(err)
+						}
+					}
+					f.env = append(append([]string{}, base...),
+						"AXIOM_STUB_MERGE_STATES="+tc.states,
+						"AXIOM_STUB_FAILED_CHECKS="+tc.failed,
+						"AXIOM_WORKTREE_POLL_SECONDS=0",
+						"AXIOM_WORKTREE_WAIT_LIMIT="+tc.limit,
+					)
+					defer func() { f.env = base }()
+
+					stdout, stderr, code := run(t, f)
+					out := stdout + stderr
+					if code != tc.code {
+						t.Fatalf("wait salió con %d, se esperaba %d\n%s", code, tc.code, out)
+					}
+					if !strings.Contains(out, tc.want) {
+						t.Errorf("la salida no dice %q:\n%s", tc.want, out)
+					}
+					log := f.logText(t)
+					if !regexp.MustCompile(`(?m)^axiom branch status --cwd \S*proj --change demo --lane odd --json\s*$`).MatchString(log) {
+						t.Errorf("wait no tomó la rama de `axiom branch status --lane odd`:\n%s", log)
+					}
+					views := regexp.MustCompile(`(?m)^gh pr view fix/demo --repo \S+ --json mergeStateStatus`).FindAllString(log, -1)
+					if len(views) != tc.views {
+						t.Errorf("wait consultó mergeStateStatus %d veces, se esperaban %d:\n%s", len(views), tc.views, log)
+					}
+				})
+			}
+		})
+	}
+}
+
+// `pr` ya no presenta `gh pr checks --required --watch` como criterio de PR lista: remite a `wait`.
+func TestScriptsAxiomWorktreePrPointsToWait(t *testing.T) {
+	for _, name := range []string{"axiom-worktree.sh", "axiom-worktree.ps1"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "scripts", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		if strings.Contains(text, "--required --watch\"") || strings.Contains(text, "Estará lista cuando pasen los checks obligatorios") {
+			t.Errorf("%s sigue dando la PR por lista con `gh pr checks --required --watch`", name)
+		}
+		if !regexp.MustCompile(`Para esperar a que se pueda fusionar: scripts/axiom-worktree\.(sh|ps1) wait`).MatchString(text) {
+			t.Errorf("%s no remite a `wait` tras crear la PR", name)
+		}
+	}
+}
