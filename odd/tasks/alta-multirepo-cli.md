@@ -54,7 +54,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 - [x] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
 - [x] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
 - [x] T7 (H-22b): `axiom sdd status` (nota) y `axiom doctor` avisan de `axiom.yaml` sin versionar. Ruta: inline.
-- [ ] T8 (H-22c): `.gates.lock` excluido en `.git/info/exclude` al registrar una compuerta. Ruta: inline.
+- [x] T8 (H-22c): `.gates.lock` excluido en `.git/info/exclude` al registrar una compuerta. Ruta: inline.
 - [ ] T9: integrar la spec viva y cerrar la feature.
 
 Rutas: todas inline (unidades de menos de ~150 líneas cada una, sin paralelismo útil: comparten `init`).
@@ -217,6 +217,27 @@ La sintaxis (modos admitidos, claves desconocidas, `paths` no vacío, rutas rela
 - **CUANDO** se carga `axiom.yaml`
 - **ENTONCES** la carga falla nombrando la clave desconocida y los modos admitidos
 - **Y** `axiom workspace validate` finaliza con código `1`
+```
+
+### Capacidad: sdd-docs-publication
+
+```openspec
+## ADDED Requirements
+
+### Requirement: El Cerrojo de Compuertas Queda Fuera de Git (prov:PUB:1)
+
+Al registrar una compuerta en un cambio que está dentro de un repositorio git, Axiom DEBE añadir el patrón sin anclar `.gates.lock` al `info/exclude` del repositorio común (el que leen todos sus worktrees), bajo su propio encabezado, de forma idempotente y conservando las líneas ajenas, para que el cerrojo de `gates.yaml` de cualquier cambio, activo o archivado, no aparezca en `git status`. Un fallo al escribir `info/exclude` NO DEBE impedir el registro de la decisión. Fuera de git no hay nada que excluir. Esta exclusión no cambia cómo `publish`, el status y `done` ya tratan el cerrojo.
+
+#### Scenario: Registrar una compuerta excluye el cerrojo
+- **DADO** un cambio dentro de un repositorio git sin `.gates.lock` en `info/exclude`
+- **CUANDO** se registra una compuerta
+- **ENTONCES** `info/exclude` contiene la línea `.gates.lock`
+- **Y** `git status --untracked-files=all` no lista el cerrojo
+
+#### Scenario: Un segundo registro no duplica la entrada
+- **DADO** el mismo cambio con la entrada ya escrita
+- **CUANDO** se registra otra compuerta
+- **ENTONCES** `info/exclude` contiene la línea `.gates.lock` una sola vez
 ```
 
 ## Verificación en F7

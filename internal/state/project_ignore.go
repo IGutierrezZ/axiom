@@ -53,6 +53,21 @@ func EnsureChangeContextIgnored(workspaceRoot string) error {
 	return ensureExcludeEntries(excludePath, contextExcludeHeader, changeContextExcludeEntries(prefix), nil)
 }
 
+// gatesLockExcludeHeader encabeza la línea que Axiom añade para el cerrojo de compuertas.
+const gatesLockExcludeHeader = "# Axiom: cerrojo de compuertas de los cambios (no versionar)"
+
+// EnsureGatesLockIgnored excluye de git el cerrojo de `gates.yaml` (`.gates.lock`) de cualquier cambio,
+// activo o archivado, escribiendo un patrón sin anclar en el `info/exclude` del common dir del
+// repositorio que contiene changeRoot. Es idempotente, conserva las líneas ajenas y trabaja solo sobre
+// ficheros. No hace nada si changeRoot no está en un repositorio git.
+func EnsureGatesLockIgnored(changeRoot, lockName string) error {
+	excludePath, _, ok, err := projectExcludeTarget(changeRoot)
+	if err != nil || !ok {
+		return err
+	}
+	return ensureExcludeEntries(excludePath, gatesLockExcludeHeader, []string{lockName}, nil)
+}
+
 // changeContextExcludeEntries son las cuatro entradas del contexto importado, ancladas con prefix.
 func changeContextExcludeEntries(prefix string) []string {
 	return []string{
