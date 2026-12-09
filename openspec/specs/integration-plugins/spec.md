@@ -1220,3 +1220,43 @@ La ayuda de `axiom integrations secret status` DEBE nombrar sus códigos de sali
 - **CUANDO** se ejecuta `axiom integrations secret status --help`
 - **ENTONCES** la ayuda dice que sale con `0` aunque el secreto esté `missing`, y cuándo sale con `1` y con `2`
 
+### Requirement: Verbo `axiom integrations archive close` (RF-INT-37)
+
+`axiom integrations archive close --change <cambio> [--cwd <ruta>] [--dry-run] [--json]` DEBE llevar el work item de origen al estado `work_item_state_archive` y cada Task de rol vinculada en `integrations.yaml` al estado `task_state_archive` (por defecto `Closed`), con el puerto `TransitionItem` (RF-ADO-29). Solo DEBE actuar sobre la carpeta archivada del cambio: si solo existe la ordinaria, DEBE rechazar con `change_not_archived`. DEBE aplicar las precondiciones comunes de los verbos de tracker (RF-INT-33) salvo las de compuerta y estilo: sin plugin activo con el puerto de Tasks responde `not_applicable` con código `0` sin red, el carril ODD se rechaza con `odd_lane_not_supported` y sin vínculo del work item se rechaza con `work_item_not_linked`. Sin `work_item_state_archive` el work item no cambia y su resultado es `skipped`. Un cambio sin Tasks vinculadas trata solo el work item. Cada elemento de la salida DEBE llevar su tipo (`work_item` o `task`), su rol si es una Task, su identificador, el estado destino y un resultado: `changed`, `unchanged` (ya estaba en el destino), `kept` (cerrado, no se reabre), `planned` (con `--dry-run`) o `skipped`. Con `--dry-run` DEBE hacer las mismas lecturas, NO DEBE enviar ninguna escritura y DEBE listar las escrituras previstas en `plannedWrites` con `status: dry_run` y código `0`. Sin `--dry-run` DEBE escribir solo los elementos que no están ya en el destino. Un error de un elemento DEBE detener el verbo con un rechazo tipado y código `1` (un estado inexistente es `state_unknown` y lista los estados válidos), conservando en la salida el resultado de los elementos ya tratados. El verbo NO DEBE escribir ningún fichero local. La salida JSON DEBE ser `axiom.integrations-archive/v1`, sin secretos (RF-INT-34).
+
+#### Scenario: Vista previa sin escrituras
+- **DADO** un cambio archivado con el WI 100 en `Active`, `work_item_state_archive: Resolved` y la Task 200 del rol `fullstack` en `Tech Review`
+- **CUANDO** se ejecuta `axiom integrations archive close --change x --dry-run --json`
+- **ENTONCES** el WI 100 (destino `Resolved`) y la Task 200 (destino `Closed`) salen como `planned`, `plannedWrites` lista los dos PATCH y el servidor no recibe ninguna escritura
+- **Y** el código de salida es `0` con `status: dry_run`
+
+#### Scenario: Aprobado
+- **DADO** el mismo cambio archivado
+- **CUANDO** se ejecuta `axiom integrations archive close --change x`
+- **ENTONCES** el WI 100 queda en `Resolved` y la Task 200 en `Closed`, los dos con resultado `changed`
+
+#### Scenario: Ya en el estado destino
+- **DADO** el WI 100 ya en `Resolved` y la Task 200 ya en `Closed`
+- **CUANDO** se ejecuta `axiom integrations archive close --change x`
+- **ENTONCES** los dos salen como `unchanged` y el servidor no recibe ninguna escritura
+
+#### Scenario: Sin Tasks
+- **DADO** un cambio archivado con el WI 100 en `Active` y sin ninguna Task vinculada
+- **CUANDO** se ejecuta `axiom integrations archive close --change x`
+- **ENTONCES** solo el WI 100 cambia a `Resolved` y la salida no lista ninguna Task
+
+#### Scenario: Estado inexistente
+- **DADO** `task_state_archive: Cerrada` en un proceso sin ese estado para el tipo `Task`
+- **CUANDO** se ejecuta `axiom integrations archive close --change x`
+- **ENTONCES** el verbo termina con código `1` y el rechazo `state_unknown` lista los estados válidos
+
+#### Scenario: Sin plugin activo
+- **DADO** un workspace sin plugin de work items activo
+- **CUANDO** se ejecuta `axiom integrations archive close --change x`
+- **ENTONCES** responde `not_applicable` con código `0` sin ninguna petición
+
+#### Scenario: Cambio sin archivar
+- **DADO** un cambio que solo tiene la carpeta ordinaria
+- **CUANDO** se ejecuta `axiom integrations archive close --change x`
+- **ENTONCES** se rechaza con `change_not_archived` y no hay ninguna petición
+

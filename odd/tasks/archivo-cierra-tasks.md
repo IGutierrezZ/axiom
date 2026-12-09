@@ -52,8 +52,8 @@ Ruta: directa en línea para todas (unidades entendidas, sin escritor delegado n
 
 - [x] **T1 · Puerto y adaptador** `TransitionItem` en el puerto de Tasks (ADO y fakes), clave `task_state_archive` en el manifiesto, `Deliver` de `archive` sin red con el aviso `archive_close_manual`. `go test ./internal/integrations/azuredevops/ -run 'TestDeliver|TestTransitionItem|TestLifecycleConfig'`, `./internal/integrations/manifest/`, `./internal/integrations/`, `./internal/workspace/` (con `-run`) y `./internal/sizeratchet/`: ok. Commit `a11359ee5`.
 - [x] **T2 · Verbo** `axiom integrations archive close` con `--dry-run`, salida JSON y texto, rechazos y `not_applicable`. `go test ./internal/cli/ -run 'TestIntegrations|TestEveryProductionRefusalNamesResolutionOrDeclaresByDesign|TestRepositorySpecIDsAreUnique'`: ok (la prueba de la lista de subcomandos de `integrations` incluye ahora `archive`). Commit `b755c8ba1`.
-- [x] **T3 · Doctrina y documentación** pregunta del orquestador al terminar `archive`, `sdd-archive`, goldens, manual, ejemplo y ayuda de `summary push`. `go test ./internal/components/ -run Golden -update` (11 goldens, una línea cada uno), `./internal/assets/`, `./internal/components/`, `./internal/workspace/ -run Doc` y `./internal/cli/ -run TestIntegrationsSummary`: ok. Commit en esta tarea.
-- [ ] **T4 · Cierre** `axiom archive integrate --odd archivo-cierra-tasks`.
+- [x] **T3 · Doctrina y documentación** pregunta del orquestador al terminar `archive`, `sdd-archive`, goldens, manual, ejemplo y ayuda de `summary push`. `go test ./internal/components/ -run Golden -update` (11 goldens, una línea cada uno), `./internal/assets/`, `./internal/components/`, `./internal/workspace/ -run Doc` y `./internal/cli/ -run TestIntegrationsSummary`: ok. Commit `ff20bd810`.
+- [x] **T4 · Cierre** `axiom archive integrate --odd archivo-cierra-tasks`: compuestas `azure-devops-adapter` (RF-ADO-02, RF-ADO-26, RF-ADO-29 nuevo), `integration-plugins` (RF-INT-37 nuevo), `sdd-orchestrator-assets` (RF-ORQ-29) y `sdd-archive-lifecycle` (RF-ARC-16). `go test ./internal/cli/ -run TestRepositorySpecIDsAreUnique` y `./internal/idmigration/ -run TestRepositoryLegacyIDResidues`: ok. Commit de cierre en esta misma rama.
 
 ## Criterios de aceptación
 
@@ -156,7 +156,7 @@ El bloque `integrations.azure-devops` de `axiom.yaml` DEBE aceptar las claves `o
 
 ### Requirement: Transición del Work Item al Archivar (RF-ADO-26)
 
-`Deliver` NO DEBE escribir en el tracker en el evento `archive` ni hacer ninguna petición: el work item de origen y las Tasks de rol solo cambian de estado con `axiom integrations archive close` (prov:INT:1), que el orquestador ejecuta tras la aprobación explícita de la persona (RF-ORQ-29). La entrega DEBE terminar con éxito y devolver el aviso tipado `archive_close_manual`, que nombra `axiom integrations archive close --change <cambio> --dry-run` para ver qué cambiaría y la misma orden sin `--dry-run` para aplicarlo. Una operación `archive` ya encolada por una versión anterior DEBE drenarse igual, sin escribir. La entrega NO DEBE devolver vínculos ni imputaciones (RF-INT-21).
+`Deliver` NO DEBE escribir en el tracker en el evento `archive` ni hacer ninguna petición: el work item de origen y las Tasks de rol solo cambian de estado con `axiom integrations archive close` (RF-INT-37), que el orquestador ejecuta tras la aprobación explícita de la persona (RF-ORQ-29). La entrega DEBE terminar con éxito y devolver el aviso tipado `archive_close_manual`, que nombra `axiom integrations archive close --change <cambio> --dry-run` para ver qué cambiaría y la misma orden sin `--dry-run` para aplicarlo. Una operación `archive` ya encolada por una versión anterior DEBE drenarse igual, sin escribir. La entrega NO DEBE devolver vínculos ni imputaciones (RF-INT-21).
 
 #### Scenario: Archivar no escribe en el tracker
 - **DADO** `work_item_state_archive` igual a `Resolved`, el WI 100 en `Active` y su Task 200 en `Tech Review`
@@ -171,7 +171,7 @@ El bloque `integrations.azure-devops` de `axiom.yaml` DEBE aceptar las claves `o
 
 ## ADDED Requirements
 
-### Requirement: Transición de un Elemento al Cerrar el Archivo (prov:ADO:1)
+### Requirement: Transición de un Elemento al Cerrar el Archivo (RF-ADO-29)
 
 El adaptador DEBE implementar `TransitionItem` del puerto de Tasks: lleva el elemento pedido (el work item de origen o una Task) al estado pedido de su propio tipo. DEBE leer el elemento, su tipo y los estados de ese tipo antes de escribir. Un estado que no existe en el tipo DEBE terminar en el error tipado `StateUnknownError`, que lista los estados válidos, sin escribir. Si el elemento ya está en el estado destino NO DEBE escribir (resultado sin cambio). Si está en otro estado de la categoría `Completed` o `Removed` NO DEBE reabrirlo: no escribe y devuelve el aviso `work_item_state_kept` o `task_state_kept`. En otro caso DEBE escribir el estado con un único PATCH con test `/rev` por el cliente único (RF-ADO-27). En dry-run (RF-INT-35) el PATCH DEBE anotarse sin enviarse y el resultado DEBE marcar el elemento como previsto, sin error.
 
@@ -206,9 +206,9 @@ El adaptador DEBE implementar `TransitionItem` del puerto de Tasks: lleva el ele
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Verbo `axiom integrations archive close` (prov:INT:1)
+### Requirement: Verbo `axiom integrations archive close` (RF-INT-37)
 
-`axiom integrations archive close --change <cambio> [--cwd <ruta>] [--dry-run] [--json]` DEBE llevar el work item de origen al estado `work_item_state_archive` y cada Task de rol vinculada en `integrations.yaml` al estado `task_state_archive` (por defecto `Closed`), con el puerto `TransitionItem` (prov:ADO:1). Solo DEBE actuar sobre la carpeta archivada del cambio: si solo existe la ordinaria, DEBE rechazar con `change_not_archived`. DEBE aplicar las precondiciones comunes de los verbos de tracker (RF-INT-33) salvo las de compuerta y estilo: sin plugin activo con el puerto de Tasks responde `not_applicable` con código `0` sin red, el carril ODD se rechaza con `odd_lane_not_supported` y sin vínculo del work item se rechaza con `work_item_not_linked`. Sin `work_item_state_archive` el work item no cambia y su resultado es `skipped`. Un cambio sin Tasks vinculadas trata solo el work item. Cada elemento de la salida DEBE llevar su tipo (`work_item` o `task`), su rol si es una Task, su identificador, el estado destino y un resultado: `changed`, `unchanged` (ya estaba en el destino), `kept` (cerrado, no se reabre), `planned` (con `--dry-run`) o `skipped`. Con `--dry-run` DEBE hacer las mismas lecturas, NO DEBE enviar ninguna escritura y DEBE listar las escrituras previstas en `plannedWrites` con `status: dry_run` y código `0`. Sin `--dry-run` DEBE escribir solo los elementos que no están ya en el destino. Un error de un elemento DEBE detener el verbo con un rechazo tipado y código `1` (un estado inexistente es `state_unknown` y lista los estados válidos), conservando en la salida el resultado de los elementos ya tratados. El verbo NO DEBE escribir ningún fichero local. La salida JSON DEBE ser `axiom.integrations-archive/v1`, sin secretos (RF-INT-34).
+`axiom integrations archive close --change <cambio> [--cwd <ruta>] [--dry-run] [--json]` DEBE llevar el work item de origen al estado `work_item_state_archive` y cada Task de rol vinculada en `integrations.yaml` al estado `task_state_archive` (por defecto `Closed`), con el puerto `TransitionItem` (RF-ADO-29). Solo DEBE actuar sobre la carpeta archivada del cambio: si solo existe la ordinaria, DEBE rechazar con `change_not_archived`. DEBE aplicar las precondiciones comunes de los verbos de tracker (RF-INT-33) salvo las de compuerta y estilo: sin plugin activo con el puerto de Tasks responde `not_applicable` con código `0` sin red, el carril ODD se rechaza con `odd_lane_not_supported` y sin vínculo del work item se rechaza con `work_item_not_linked`. Sin `work_item_state_archive` el work item no cambia y su resultado es `skipped`. Un cambio sin Tasks vinculadas trata solo el work item. Cada elemento de la salida DEBE llevar su tipo (`work_item` o `task`), su rol si es una Task, su identificador, el estado destino y un resultado: `changed`, `unchanged` (ya estaba en el destino), `kept` (cerrado, no se reabre), `planned` (con `--dry-run`) o `skipped`. Con `--dry-run` DEBE hacer las mismas lecturas, NO DEBE enviar ninguna escritura y DEBE listar las escrituras previstas en `plannedWrites` con `status: dry_run` y código `0`. Sin `--dry-run` DEBE escribir solo los elementos que no están ya en el destino. Un error de un elemento DEBE detener el verbo con un rechazo tipado y código `1` (un estado inexistente es `state_unknown` y lista los estados válidos), conservando en la salida el resultado de los elementos ya tratados. El verbo NO DEBE escribir ningún fichero local. La salida JSON DEBE ser `axiom.integrations-archive/v1`, sin secretos (RF-INT-34).
 
 #### Scenario: Vista previa sin escrituras
 - **DADO** un cambio archivado con el WI 100 en `Active`, `work_item_state_archive: Resolved` y la Task 200 del rol `fullstack` en `Tech Review`
@@ -347,4 +347,20 @@ Con un vínculo `kind: work_item` y un plugin de work items activo, cuando la fa
 
 ## Progreso
 
-- Documento creado tras la exploración. Siguiente: T1.
+- T1 a T4 hechas. Siguiente: PR con `scripts/axiom-worktree.ps1 pr archivo-cierra-tasks -Lane odd`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ADO:1
+    definitive: RF-ADO-29
+    capability: azure-devops-adapter
+    requirement: Transición de un Elemento al Cerrar el Archivo (RF-ADO-29)
+  - provisional: prov:INT:1
+    definitive: RF-INT-37
+    capability: integration-plugins
+    requirement: Verbo `axiom integrations archive close` (RF-INT-37)
+```
