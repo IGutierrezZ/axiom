@@ -23,7 +23,9 @@ Puerto único de identificadores de requisito (C-03-a): el proyecto declara en e
 
 ### Requirement: Declaración del Patrón de Identificador en el Bloque `sdd:` con Decodificador Estricto y Lectura en Vivo (RF-RID-01)
 
-`axiom.yaml` PUEDE declarar el patrón de los identificadores de requisito del proyecto en el bloque de primer nivel `sdd:`, con la clave escalar de texto `id_pattern` (`sdd.id_pattern`), junto a `iso` y sin alterarla. La declaración es válida en toda topología y no depende de `sdd.iso`: un proyecto que no declara ISO también puede declararla. El bloque `sdd:` sigue decodificándose de forma estricta por lista cerrada de claves (RF-ISO-01 de `sdd-iso-evidence`): una clave desconocida, un valor de `id_pattern` que no sea un escalar de texto (lista, mapa, nulo o cadena vacía) y un patrón que no cumpla la gramática de RF-RID-03 DEBEN reportarse como error accionable, tanto al cargar la configuración como en `axiom workspace validate`, con código de salida `1`. El mensaje, en español, DEBE nombrar la clave y la línea, el valor recibido, el motivo de la regla incumplida, un ejemplo de patrón válido y la salida para volver al patrón por defecto (retirar la clave), con la forma `sdd.id_pattern (línea N): la plantilla "<valor>" no es válida: <motivo>; un ejemplo válido es "RF-<DOM>-<NN>"; para el patrón por defecto (REQ-<n>.<m>) retira la clave`. Un patrón inválido NUNCA DEBE degradarse en silencio al valor por defecto ni ignorarse: la declaración inválida falla cerrada, también al sellar (`axiom sdd kickoff seal`) y en `axiom sdd status`.
+`axiom.yaml` PUEDE declarar el patrón de los identificadores de requisito del proyecto en el bloque de primer nivel `sdd:`, con la clave `id_pattern` (`sdd.id_pattern`), junto a `iso` y sin alterarla. Su valor es una plantilla de texto o una lista no vacía de plantillas de texto; en la lista, la primera es la **canónica**. La declaración es válida en toda topología y no depende de `sdd.iso`: un proyecto que no declara ISO también puede declararla. El bloque `sdd:` sigue decodificándose de forma estricta por lista cerrada de claves (RF-ISO-01 de `sdd-iso-evidence`): una clave desconocida, un valor de `id_pattern` que no sea un escalar de texto ni una lista no vacía de escalares de texto (mapa, nulo, cadena vacía, lista vacía o lista con un elemento que no es un texto no vacío), una plantilla repetida en la lista y un patrón que no cumpla la gramática de RF-RID-03 DEBEN reportarse como error accionable, tanto al cargar la configuración como en `axiom workspace validate`, con código de salida `1`. El mensaje, en español, DEBE nombrar la clave y la línea (la del elemento, en una lista), el valor recibido, el motivo de la regla incumplida, un ejemplo de patrón válido y la salida para volver al patrón por defecto (retirar la clave), con la forma `sdd.id_pattern (línea N): la plantilla "<valor>" no es válida: <motivo>; un ejemplo válido es "RF-<DOM>-<NN>"; para el patrón por defecto (REQ-<n>.<m>) retira la clave`. Un patrón inválido NUNCA DEBE degradarse en silencio al valor por defecto ni ignorarse: la declaración inválida falla cerrada, también al sellar (`axiom sdd kickoff seal`) y en `axiom sdd status`.
+
+Con una lista, un identificador DEBE ser válido si encaja con alguna de sus plantillas, y la primera con la que encaja DEBE fijar su serie, su número y el relleno de su siguiente número libre (`RF-5008-01` con `RF-<n>-<NN>` da `RF-5008-02`), de modo que la adopción, la integración, la búsqueda de repetidos y la trazabilidad reconocen todas las series. Los identificadores nuevos (los provisionales que numera la integración y las series que abre) DEBEN seguir la canónica, y la canónica es la plantilla que citan los mensajes y la que guarda la traza de archivado. Una lista de una sola plantilla DEBE equivaler a declararla como texto.
 
 El patrón se lee **en vivo** de `axiom.yaml` en cada uso y NUNCA de `kickoff.yaml`: el esquema de `kickoff.yaml` no cambia y el sellado no copia el patrón. `sdd.iso` sigue congelándose en la instantánea del cambio (RF-KOF-12 de `sdd-lane-kickoff`) porque decide el proceso del cambio; el patrón define el vocabulario de la spec viva compartida y debe coincidir con el de la canónica contra la que se archiva. Un cambio en curso cuyo proyecto cambia de patrón se revalida contra el patrón vigente. Un `axiom.yaml` sin la clave se valida exactamente como antes de este cambio. El patrón se toma del `axiom.yaml` del workspace del comando.
 
@@ -39,6 +41,20 @@ El patrón se lee **en vivo** de `axiom.yaml` en cada uso y NUNCA de `kickoff.ya
 - **DADO** un `axiom.yaml` con `sdd: {id_pattern: "RF-<DOM>-<NN>"}` y sin `iso`, y otro con `sdd: {iso: true, id_pattern: "RF-<DOM>-<NN>"}`
 - **CUANDO** se ejecuta `axiom workspace validate`
 - **ENTONCES** ninguno de los dos reporta error por la combinación de claves
+
+#### Scenario: Una lista declara varias series con la primera como canónica
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: ["RF-<DOM>-<NNN>", "RF-<n>-<NN>", "NFR-<NNN>"]}`
+- **CUANDO** se ejecuta `axiom workspace validate` y se integra una delta con `RF-IDT-001`, `RF-5008-01`, `NFR-002` y el provisional `prov:TIM:1`
+- **ENTONCES** no se reporta ningún error y los tres identificadores son válidos
+- **Y** el provisional se numera con la canónica (`RF-TIM-001`)
+
+#### Scenario: Una lista con una plantilla repetida se rechaza
+
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: [RF-<m>, HU-<m>, RF-<m>]}`
+- **CUANDO** se ejecuta `axiom workspace validate`
+- **ENTONCES** se reporta `sdd.id_pattern` con la línea y la plantilla repetida
+- **Y** el código de salida es `1`
 
 #### Scenario: Un patrón inválido es un error accionable y no se ignora
 
@@ -62,11 +78,11 @@ El patrón se lee **en vivo** de `axiom.yaml` en cada uso y NUNCA de `kickoff.ya
 - **ENTONCES** el sellado se rechaza con el error del patrón
 - **Y** NO se escribe `kickoff.yaml`
 
-#### Scenario: Un valor que no es texto se rechaza
+#### Scenario: Un valor que no es texto ni lista de textos se rechaza
 
-- **DADO** un `axiom.yaml` con `sdd: {id_pattern: [uno, dos]}`, con `sdd: {id_pattern: {a: b}}`, con `sdd: {id_pattern: }` (nulo) o con `sdd: {id_pattern: ""}`
+- **DADO** un `axiom.yaml` con `sdd: {id_pattern: {a: b}}`, con `sdd: {id_pattern: }` (nulo), con `sdd: {id_pattern: ""}`, con `sdd: {id_pattern: []}` o con una lista que contiene un mapa
 - **CUANDO** se ejecuta `axiom workspace validate`
-- **ENTONCES** se reporta que `sdd.id_pattern` debe ser un texto no vacío
+- **ENTONCES** se reporta que `sdd.id_pattern` debe ser un texto no vacío o una lista no vacía de ellos
 - **Y** el código de salida es `1`
 
 #### Scenario: Una clave desconocida sigue rechazándose
@@ -94,8 +110,6 @@ El patrón se lee **en vivo** de `axiom.yaml` en cada uso y NUNCA de `kickoff.ya
 - **CUANDO** el proyecto cambia `axiom.yaml` a `sdd: {iso: true, id_pattern: "HU-<NNN>"}` y se ejecuta `axiom sdd status <cambio> --json`
 - **ENTONCES** el nombre se evalúa con el patrón `HU-<NNN>`, no con el vigente al sellar
 - **Y** se proyecta el motivo tipado de identificador nombrando el patrón `HU-<NNN>`
-
----
 
 ### Requirement: Patrón por Defecto que Admite Exactamente los `REQ-<n>.<m>` Vigentes (RF-RID-02)
 
@@ -1042,4 +1056,35 @@ La CLI DEBE exponer `axiom archive check-ids [--path <dir>] [--json]` (con `--cw
 - **CUANDO** se ejecuta `axiom archive check-ids`
 - **ENTONCES** finaliza con código `0` e informa de que no hay identificadores duplicados
 - **Y** ningún fichero cambia
+
+### Requirement: Los Identificadores del Legado Aún no Adoptado Ocupan Números al Integrar (`sdd.legacy_sources`) (RF-RID-18)
+
+El bloque `sdd:` de `axiom.yaml` PUEDE declarar la clave `legacy_sources`: una lista no vacía de rutas sin repetir, cada una un documento o una carpeta relativos al workspaceRoot con requisitos del sistema anterior aún no adoptados. Un valor que no sea una lista no vacía de textos no vacíos, o una ruta repetida, DEBE ser un error de `axiom workspace validate` que nombre `sdd.legacy_sources` y la línea.
+
+Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-integrate` DEBEN recorrer esos orígenes con las reglas de `axiom archive adopt scan --source` (mismas exclusiones por defecto, tope y extensiones), reconocer en sus orígenes de texto los identificadores válidos para el patrón del proyecto (todas las plantillas de `sdd.id_pattern`) y darlos por ocupados en la numeración: el siguiente número libre de una serie y la numeración de los provisionales DEBEN saltarlos. Esos identificadores NO DEBEN contar como apariciones de la spec viva: ni rechazan un ADDED que reutiliza el mismo identificador (adoptar un requisito del legado con su identificador es legítimo) ni son repetidos. Los orígenes `.docx`, `.xlsx` y `.pdf` no aportan identificadores. Una ruta que no existe, sale del workspace o hace superar el tope de ficheros DEBE hacer que la integración se niegue sin escribir nada, nombrando `sdd.legacy_sources` y la ruta, con la continuación de corregirla o retirarla si esa área ya se adoptó. Sin la clave, la integración no cambia.
+
+#### Scenario: Un provisional salta los números del legado
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, el patrón `RF-<DOM>-<NNN>`, un `docs/legado.md` que usa `RF-TIM-002` y `RF-TIM-003` y una spec viva con `RF-TIM-001`
+- **CUANDO** se integra un documento ODD con el provisional `prov:TIM:1`
+- **ENTONCES** el provisional se numera `RF-TIM-004`
+
+#### Scenario: El carril SDD también salta los números del legado
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, el patrón `RF-<DOM>-<NNN>` y un `docs/legado.md` que usa `RF-PAG-001` a `RF-PAG-004`
+- **CUANDO** se ejecuta `axiom sdd archive-integrate` sobre un cambio con el provisional `prov:PAG:1`
+- **ENTONCES** el provisional se numera `RF-PAG-005`
+
+#### Scenario: Un origen del legado que no existe niega la integración
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/no-existe.md]}`
+- **CUANDO** se ejecuta `axiom archive integrate --odd <feature>`
+- **ENTONCES** la orden termina con error que nombra `sdd.legacy_sources` y `docs/no-existe.md`
+- **Y** no se escribe nada
+
+#### Scenario: Los identificadores del legado no son repetidos
+
+- **DADO** un legado declarado que usa `RF-TIM-001`
+- **CUANDO** se integra la adopción de ese requisito con su mismo identificador
+- **ENTONCES** no se rechaza por repetido ni por colisión con el legado
 

@@ -144,11 +144,12 @@ func convertValue(key string, spec keySpec, raw any) (any, *Error) {
 		}
 		return n, nil
 	case TypeStringList:
+		var out []string
 		switch list := raw.(type) {
 		case []string:
-			return slices.Clone(list), nil
+			out = slices.Clone(list)
 		case []any:
-			out := make([]string, 0, len(list))
+			out = make([]string, 0, len(list))
 			for _, item := range list {
 				text, ok := item.(string)
 				if !ok {
@@ -156,9 +157,19 @@ func convertValue(key string, spec keySpec, raw any) (any, *Error) {
 				}
 				out = append(out, text)
 			}
-			return out, nil
+		case string:
+			if !spec.oneAsText {
+				return nil, wrong("una lista de textos")
+			}
+			out = []string{list}
+		default:
+			return nil, wrong("una lista de textos")
 		}
-		return nil, wrong("una lista de textos")
+		if spec.oneAsText && len(out) == 1 {
+			// Una sola plantilla se escribe como texto (buildValue con un string).
+			return out[0], nil
+		}
+		return out, nil
 	}
 	return nil, newError(CodeKeyNotEditable, fmt.Sprintf("la clave %q no se puede editar", key))
 }
@@ -375,6 +386,9 @@ func setValue(m *yaml.Node, key string, typ ValueType, value any) {
 // buildValue construye el nodo de un valor. Si ya hay un nodo, conserva su estilo de
 // comillas para las cadenas (`lane: "ask"` sigue entre comillas).
 func buildValue(typ ValueType, value any, existing *yaml.Node) *yaml.Node {
+	if _, text := value.(string); text && typ == TypeStringList {
+		typ = TypeString // una lista oneAsText de un elemento
+	}
 	switch typ {
 	case TypeBool:
 		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: fmt.Sprintf("%t", value.(bool))}

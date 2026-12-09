@@ -9,9 +9,9 @@ import (
 )
 
 // withDeclaredPattern declara `sdd.id_pattern` en la ubicación del fixture y lo pasa a Check.
-func withDeclaredPattern(t *testing.T, f *checkFixture, template string) {
+func withDeclaredPattern(t *testing.T, f *checkFixture, templates ...string) {
 	t.Helper()
-	p, err := reqid.Parse(template)
+	p, err := reqid.ParseList(templates)
 	if err != nil {
 		t.Fatal(err)
 	}
