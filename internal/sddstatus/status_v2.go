@@ -175,6 +175,10 @@ type gateV2 struct {
 	// pending tasks gate and in continuous, where there are no gates. Informative: it never
 	// changes nextRecommended or the dependencies.
 	CommitReview string `json:"commitReview,omitempty"`
+	// EvidenceKind is the evidence of the approved integration gate (pr_merged, deployment or
+	// attestation). With deployment the deferred tasks of the plan are closed (H-42). Absent on any
+	// other gate and while integration is not approved.
+	EvidenceKind string `json:"evidenceKind,omitempty"`
 }
 
 // rosterV2 projects GovernanceRoster. Conflict stays nil (omitempty) in
@@ -201,6 +205,9 @@ func projectGovernanceV2(governance *Governance) *governanceV2 {
 			Key: string(gate.Key), Status: gate.Status, Blocks: gate.Blocks,
 			Reason: gate.Reason, Reopened: gate.Reopened,
 			HandedOff: gate.HandedOff, HandedOffTo: governanceHandedOffTo(governance, gate),
+		}
+		if gate.Key == kickoff.GateIntegration && gate.Status == "approved" {
+			projected.EvidenceKind = string(gate.EvidenceKind)
 		}
 		if gate.Key == kickoff.GateTasks && gate.Status == "approved" {
 			projected.CommitReview = string(kickoff.EffectiveCommitReview(gate.CommitReview))

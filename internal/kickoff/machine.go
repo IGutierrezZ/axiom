@@ -75,6 +75,7 @@ func EvaluateGates(in Inputs) ([]GateState, error) {
 			HandedOff:    closing.HandedOff,
 			HandedOffTo:  closing.HandedOffTo,
 			CommitReview: closing.CommitReview,
+			EvidenceKind: closing.EvidenceKind,
 		})
 	}
 

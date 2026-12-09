@@ -831,7 +831,7 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
-	status.DeferredTasks = deferredTasksOf(editPlans)
+	status.DeferredTasks = deferredTasksOf(editPlans, governance)
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	status.consentPreparationRoots = append([]string{}, unauthorizedRoots...)
@@ -930,7 +930,7 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
-	status.DeferredTasks = deferredTasksOf([]planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}})
+	status.DeferredTasks = deferredTasksOf([]planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}}, nil)
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	if _, archived := artifactsByType["archive-report"]; archived {

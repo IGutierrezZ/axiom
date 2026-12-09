@@ -35,7 +35,7 @@ Dar a SDD una marca de tarea diferida en los ficheros de tareas (`- [ ] QA-08 �
 TDD: desactivado (sin configuración en `axiom.yaml`); se exige igualmente prueba RED por tarea (brief del coordinador). Runner: `go test` por paquete y `-run` en `internal/cli`.
 
 - [x] **T1 · H-45 — reconocedor y recuento.** Ruta: inline. `multirole.DeferredReason`; `CountTasks` y `countTaskProgressText` cuentan `Deferred`; `TaskProgress.Deferred` y `Status.DeferredTasks` (fuera de `TaskProgress`, que se compara con `==`); proyección v2 dentro de `taskProgress` y texto; `role-apply` se abre con solo diferidas pendientes; motivo de cierre corregido. Comprobación: `go test ./internal/multirole ./internal/kickoff` y `./internal/sddstatus -run` y `./internal/cli -run Gate` focalizados.
-- [ ] **T2 · H-42 — cierre con evidencia `deployment`.** Ruta: inline. `GateState.EvidenceKind`; `status` proyecta `closed` con `integration` aprobada con `deployment`. Comprobación: `go test ./internal/kickoff ./internal/sddstatus -run` focalizado.
+- [x] **T2 · H-42 — cierre con evidencia `deployment`.** Ruta: inline. `GateState.EvidenceKind`; `status` proyecta `closed` con `integration` aprobada con `deployment`, y la v2 lleva `evidenceKind` en la `integration` aprobada. Comprobación: `go test ./internal/kickoff ./internal/sddstatus -run` focalizado.
 - [ ] **T3 · Doctrina y documentación.** Ruta: inline. `sdd-tasks`, `sdd-apply`, `sdd-verify` (+ `report-format.md`), `sdd-archive`, `sdd-status-contract.md`, `docs/usage.md`. Comprobación: `go test ./internal/assets` focalizado.
 - [ ] **T4 · Cierre.** `axiom archive integrate --odd tareas-diferidas` con la spec viva.
 
@@ -56,4 +56,5 @@ Previsión: unas 400 líneas de autor (sin `delivery.split_hint_lines` en `axiom
 ## Progreso
 
 - Exploración hecha; documento creado.
-- T1: RED observado (compilación en `multirole`/`sddstatus`; en `internal/cli` el mensaje decía «las saca de su plan» y la compuerta seguía cerrada con solo la diferida). GREEN: `go test ./internal/sddstatus ./internal/multirole ./internal/dashboard` ok; `./internal/kickoff -run "Gate|Role"` ok; `./internal/cli -run "TestRecordGate|TestRunSDDGateRecord|SDDStatus"` ok.
+- T1 (`9c9a2b09a`): RED observado (compilación en `multirole`/`sddstatus`; en `internal/cli` el mensaje decía «las saca de su plan» y la compuerta seguía cerrada con solo la diferida). GREEN: `go test ./internal/sddstatus ./internal/multirole ./internal/dashboard` ok; `./internal/kickoff -run "Gate|Role"` ok; `./internal/cli -run "TestRecordGate|TestRunSDDGateRecord|SDDStatus"` ok.
+- T2: RED observado (`GateState.EvidenceKind` inexistente; sin la proyección, la v2 no llevaba `evidenceKind`). GREEN: `go test ./internal/kickoff ./internal/sddstatus` ok; `./internal/cli -run "Gate|SDDStatus|Status"` ok.

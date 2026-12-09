@@ -298,6 +298,10 @@ type GateState struct {
 	// CommitReview es el modo del registro approved que cierra la puerta (RF-GAT-22); vacio si
 	// el registro no lo lleva (modo efectivo notify).
 	CommitReview CommitReviewMode
+	// EvidenceKind es la evidencia del registro approved que cierra la puerta (solo la lleva
+	// integration); vacia si no la tiene. Con deployment, status da por cerradas las tareas
+	// diferidas del plan (H-42).
+	EvidenceKind EvidenceKind
 }
 
 // defaultRoleArtifactFiles derives the tasks/verify file names a role uses

@@ -2,6 +2,7 @@ package sddstatus
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
@@ -62,5 +63,73 @@ func sealDeferredTestChange(t *testing.T, changeRoot, role string) {
 		Lifecycle: kickoff.Lifecycle{DeploymentTarget: "staging", PostArchivePolicy: "bug_only"},
 	}); err != nil || !ok {
 		t.Fatalf("kickoff.Seal = (%v, %v)", ok, err)
+	}
+}
+
+// H-42: la diferida queda pendiente hasta que integration se aprueba con evidencia deployment;
+// con otra evidencia (pr_merged) sigue pendiente y el archivo la lista como tal.
+func TestIntegrationWithDeploymentEvidenceClosesDeferredTasks(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		kind kickoff.EvidenceKind
+		want DeferredState
+	}{
+		{kickoff.EvidenceDeployment, DeferredClosed},
+		{kickoff.EvidencePRMerged, DeferredPending},
+	} {
+		t.Run(string(tc.kind), func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			changeRoot := seedReadyChange(t, root, "inc-01-diferidas", "- [x] 1.1 Hecha\n- [ ] QA-08 E2E [diferida: despliegue]\n")
+			sealDeferredTestChange(t, changeRoot, "fullstack")
+			for _, record := range []kickoff.GateRecord{
+				{Gate: kickoff.RoleApplyGate("fullstack"), Decision: kickoff.DecisionApproved, Reason: "ok", Actor: "test"},
+				{Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved, Reason: "desplegado", Actor: "test", EvidenceKind: tc.kind, EvidenceRef: "pre"},
+			} {
+				if err := kickoff.AppendGate(changeRoot, record); err != nil {
+					t.Fatalf("AppendGate(%s): %v", record.Gate, err)
+				}
+			}
+
+			status, err := Resolve(ResolveOptions{CWD: root, ChangeName: "inc-01-diferidas"})
+			if err != nil {
+				t.Fatalf("Resolve: %v", err)
+			}
+			if gate := gateStateOf(t, status, kickoff.GateIntegration); gate.Status != "approved" || gate.EvidenceKind != tc.kind {
+				t.Fatalf("integration = %+v, want approved with evidence %q", gate, tc.kind)
+			}
+			if len(status.DeferredTasks) != 1 || status.DeferredTasks[0].State != tc.want {
+				t.Fatalf("DeferredTasks = %+v, want one task in state %q", status.DeferredTasks, tc.want)
+			}
+		})
+	}
+}
+
+// H-42: la proyección v2 lleva las diferidas dentro de taskProgress y la evidencia de integration.
+func TestStatusV2ProjectsDeferredTasksAndIntegrationEvidence(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	changeRoot := seedReadyChange(t, root, "inc-01-diferidas", "- [x] 1.1 Hecha\n- [ ] QA-08 E2E [diferida: despliegue]\n")
+	sealDeferredTestChange(t, changeRoot, "fullstack")
+	for _, record := range []kickoff.GateRecord{
+		{Gate: kickoff.RoleApplyGate("fullstack"), Decision: kickoff.DecisionApproved, Reason: "ok", Actor: "test"},
+		{Gate: kickoff.GateIntegration, Decision: kickoff.DecisionApproved, Reason: "desplegado", Actor: "test", EvidenceKind: kickoff.EvidenceDeployment, EvidenceRef: "pre"},
+	} {
+		if err := kickoff.AppendGate(changeRoot, record); err != nil {
+			t.Fatalf("AppendGate(%s): %v", record.Gate, err)
+		}
+	}
+	status, err := Resolve(ResolveOptions{CWD: root, ChangeName: "inc-01-diferidas"})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	raw, err := marshalStatusV2Indent(status)
+	if err != nil {
+		t.Fatalf("marshalStatusV2Indent: %v", err)
+	}
+	for _, want := range []string{`"deferred": 1`, `"deferredTasks": [`, `"reason": "despliegue"`, `"state": "closed"`, `"evidenceKind": "deployment"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("la proyección v2 no lleva %s:\n%s", want, raw)
+		}
 	}
 }
