@@ -36,7 +36,7 @@ Activo, como en la feature de origen (RED observado antes del arreglo). Runner: 
 ## Tareas
 
 - [x] **T1 · Categorías de la maestra** (ruta: inline; unidad < 100 líneas). RED: `TestSetupOffersSkillRootsForMasterCategories` con `<maestra>/.github/skills/back/<skill>/SKILL.md`, `<maestra>/skills/dominio/<skill>/SKILL.md` y una skill directa en `<maestra>/.claude/skills`. GREEN: la nota examina la maestra y propone solo categorías. Comprobación: `go test ./internal/cli -run 'TestSetup.*SkillRoots'`.
-- [ ] **T2 · Documentación y cierre** (ruta: inline). Manual y `docs/skill-registry.md`; `axiom archive integrate --odd skill-roots-categorias-maestra`.
+- [x] **T2 · Documentación y cierre** (ruta: inline). Manual y `docs/skill-registry.md`; `axiom archive integrate --odd skill-roots-categorias-maestra`.
 
 ## Spec viva
 
@@ -86,5 +86,10 @@ En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una l
 ## Progreso
 
 - Exploración y documento creados.
+- T1: RED observado (falta `.github/skills/back`) y GREEN con `go test ./internal/cli -run 'TestSetup.*SkillRoots'` (5 pruebas en verde). El propio repositorio no tiene categorías en sus carpetas de skills: sin propuestas nuevas.
+- T2: manual y `docs/skill-registry.md` actualizados; spec viva RF-SKI-08 integrada (`axiom archive integrate --odd`).
 
 ## Commits
+
+- T1: `f1b9fed69` fix(cli): proponer skill_roots para las categorías de la carpeta maestra
+- T2: commit de documentación y cierre (este)

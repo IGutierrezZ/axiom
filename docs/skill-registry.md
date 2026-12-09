@@ -61,7 +61,7 @@ workspace:
 
 Each entry must be a relative path that stays inside the project. Absolute paths, paths that leave the project (`../x`) and `.` are ignored by the scan, and `axiom workspace validate` reports them. Declared roots are scanned right after `skills/` and before the per-agent directories (`.claude/skills`, `.gemini/skills`, ...), so the declared copy wins when a skill name appears in both.
 
-Each root is scanned one level deep (`<root>/<skill>/SKILL.md`). Skills grouped by category (`<root>/<category>/<skill>/SKILL.md`) need one entry per category. In workspace scope, `axiom setup` and `axiom sync` print a note with the undeclared roots they find in every project repository (specs, roles, `repositories:` and, in multirepo, every git repository directly under the master folder), one per category; the note never edits `axiom.yaml`.
+Each root is scanned one level deep (`<root>/<skill>/SKILL.md`). Skills grouped by category (`<root>/<category>/<skill>/SKILL.md`) need one entry per category. In workspace scope, `axiom setup` and `axiom sync` print a note with the undeclared roots they find in every project repository (specs, roles, `repositories:` and, in multirepo, every git repository directly under the master folder) and the categories inside the master folder's own skill directories (`skills/`, `.github/skills`, ...), one per category; the note never edits `axiom.yaml`.
 
 ## Versioned View
 
