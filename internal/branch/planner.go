@@ -287,6 +287,9 @@ func Plan(in PlanInput) (ChangePlan, *Refusal) {
 		if tracking := trackingBranch(repo); tracking != "" {
 			plan.Warnings = append(plan.Warnings, fmt.Sprintf("Publica la rama de seguimiento %s del repositorio %s en el remoto antes del primer PR de rol; axiom branch nunca ejecuta push.", tracking, repo.Name))
 		}
+		if warning := snapshotOverrideWarning(in, selection.facts, repo.Name); warning != "" {
+			plan.Warnings = append(plan.Warnings, warning)
+		}
 	}
 	if refusal := checkPlacement(in, plan.Repositories); refusal != nil {
 		return ChangePlan{}, refusal
