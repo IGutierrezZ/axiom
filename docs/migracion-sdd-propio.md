@@ -81,8 +81,8 @@ En un multirepo, `axiom setup` y `axiom sync` escriben en la carpeta maestra, qu
 ### Pasos de cada persona
 
 1. Clona los repositorios dentro de su carpeta maestra con los mismos nombres.
-2. Escribe `proyecto/.axiom-workspace` con una línea: `config: repo-specs/axiom.yaml`. No ejecutes `axiom init`: sin el puntero, el alta no ve el `axiom.yaml` del repositorio de specs y escribiría uno nuevo encima.
-3. Registra el proyecto en el hub: `axiom project add <ruta de proyecto/>` (o desde `axiom ui`). Ahí se fijan también tus preferencias personales de worktree (`--worktree-mode`, `--worktree-root`).
+2. Desde la maestra, ejecuta `axiom init --topology multirepo --specs-repo repo-specs`, sin `--force` ni `--role`. El alta adopta el `axiom.yaml` que ya trae `repo-specs`: no lo sobrescribe ni lo confirma, escribe solo el puntero `proyecto/.axiom-workspace` (`config: repo-specs/axiom.yaml`) y registra el proyecto en el hub. También puedes escribir ese puntero a mano. Con una versión de Axiom anterior a esta corrección, escríbelo a mano y no ejecutes `init`: sin el puntero, aquel alta no veía el `axiom.yaml` del repositorio de specs y escribía uno nuevo encima.
+3. Si escribiste el puntero a mano, registra el proyecto en el hub: `axiom project add <ruta de proyecto/>` (o desde `axiom ui`). Tus preferencias personales de worktree (`--worktree-mode`, `--worktree-root`) se fijan con cualquiera de las dos órdenes.
 4. Desde la maestra: `axiom setup --agent claude-code,vscode-copilot`.
 5. Ejecuta `axiom doctor` y resuelve sus avisos de proyecto:
    - `project:mcp_approval`: MCP del proyecto sin aprobar (paso 3 del camino rápido);

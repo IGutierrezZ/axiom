@@ -162,6 +162,8 @@ El CLI es la vía oficial del alta multirepo y no pregunta nada:
 * `--role-tech <clave>=<tech>[,<tech>...]`, repetible: la tecnología de un rol declarado con `--role`.
 * `--integration-branch <rama>`: escribe `git.integration_branch`; sin ella rige `main`.
 
+Si la carpeta maestra no tiene puntero y el repositorio indicado con `--specs-repo` ya trae su `axiom.yaml` (por ejemplo, el de specs del equipo recién clonado), el alta lo adopta como el `axiom.yaml` existente: sin `--force` no lo sobrescribe ni lo confirma, escribe solo el puntero en la maestra y lo indica en sus notas. Así se da de alta una segunda persona en un multirepo ya montado.
+
 `--specs-repo`, `--role` y `--role-tech` solo se admiten con `--topology multirepo`. Una opción mal escrita, una clave repetida o una ruta inadmisible se rechazan antes de escribir ni registrar nada, con las mismas reglas que el formulario de `axiom ui`.
 
 Si el `axiom.yaml` que escribe el alta (por CLI o por `axiom ui`) queda dentro de un repositorio git (el de specs en `multirepo`, el del proyecto en monorepo), el alta lo confirma en local con un commit que solo lleva ese fichero y te deja el push: lo que publique después `axiom sdd publish` depende de él. Si el commit falla (sin identidad de git, un hook), el alta termina igual y te da las órdenes para hacerlo a mano. Mientras siga sin versionar, `axiom sdd status` lo avisa en `notes` y `axiom doctor` con un aviso.
