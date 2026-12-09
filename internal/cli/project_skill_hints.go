@@ -59,8 +59,58 @@ func projectStackTech(cfg *workspace.WorkspaceConfig) []string {
 	return tech
 }
 
+// skillRepo es un repositorio del proyecto en el que buscar skills: su ruta limpia,
+// relativa a la maestra, y si el registro ya indexa su carpeta skills/.
+type skillRepo struct {
+	rel     string
+	indexed bool
+}
+
+// projectSkillRepos reúne los repositorios en los que buscar skills sin declarar: el
+// de specs y los de rol (cuyo skills/ ya indexa el registro), las entradas de
+// repositories: y, en multirepo, cada repositorio git directamente bajo la maestra,
+// como el del SDD previo de una migración, que no se declara en ningún bloque (C3).
+// Descarta las rutas que skill_roots no admitiría y no repite repositorios.
+func projectSkillRepos(cfg *workspace.WorkspaceConfig, workspaceDir string) []skillRepo {
+	var repos []skillRepo
+	seen := map[string]struct{}{}
+	add := func(path string, indexed bool) {
+		rel, ok := workspace.CleanSkillRoot(path)
+		if !ok {
+			return
+		}
+		key := strings.ToLower(filepath.ToSlash(rel))
+		if _, dup := seen[key]; dup {
+			return
+		}
+		seen[key] = struct{}{}
+		repos = append(repos, skillRepo{rel: rel, indexed: indexed})
+	}
+	add(cfg.Workspace.SpecsRepository, true)
+	for _, role := range cfg.Roles {
+		for _, repo := range role.Repositories {
+			add(repo.Path, true)
+		}
+	}
+	for _, repo := range cfg.Repositories {
+		add(repo.Path, false)
+	}
+	if cfg.Workspace.Topology == workspace.TopologyMultirepo {
+		entries, _ := os.ReadDir(workspaceDir)
+		for _, entry := range entries {
+			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(workspaceDir, entry.Name(), ".git")); err == nil {
+				add(entry.Name(), false)
+			}
+		}
+	}
+	return repos
+}
+
 // projectSkillRootsNotes propone declarar en workspace.skill_roots las carpetas de
-// skills de los repositorios de rol y de specs que el registro no indexa (H-09, RF-SKI-08).
+// skills de los repositorios del proyecto que el registro no indexa (H-09, RF-SKI-08).
 // Solo informa: nunca escribe axiom.yaml.
 func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string) []string {
 	if cfg == nil {
@@ -70,21 +120,18 @@ func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string)
 	for _, root := range cfg.Workspace.ValidSkillRoots() {
 		declared[strings.ToLower(filepath.ToSlash(root))] = struct{}{}
 	}
-	repos := []string{cfg.Workspace.SpecsRepository}
-	for _, role := range cfg.Roles {
-		for _, repo := range role.Repositories {
-			repos = append(repos, repo.Path)
-		}
-	}
 	found := map[string]struct{}{}
-	for _, repo := range repos {
-		repo, ok := workspace.CleanSkillRoot(repo)
-		if !ok {
-			continue
+	for _, repo := range projectSkillRepos(cfg, workspaceDir) {
+		bases := make([]string, 0, len(agentSkillDirs)+1)
+		if !repo.indexed {
+			bases = append(bases, filepath.Join(repo.rel, "skills"))
 		}
 		for _, agentDir := range agentSkillDirs {
-			rel := filepath.ToSlash(filepath.Join(repo, agentDir, "skills"))
-			if _, done := declared[strings.ToLower(rel)]; done || !holdsSkills(filepath.Join(workspaceDir, filepath.FromSlash(rel))) {
+			bases = append(bases, filepath.Join(repo.rel, agentDir, "skills"))
+		}
+		for _, base := range bases {
+			rel := filepath.ToSlash(base)
+			if _, done := declared[strings.ToLower(rel)]; done || !holdsSkills(filepath.Join(workspaceDir, base)) {
 				continue
 			}
 			found[rel] = struct{}{}
