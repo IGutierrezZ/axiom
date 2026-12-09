@@ -223,11 +223,11 @@ No hay importador por lotes. Cada incremento o bug se convierte en un cambio de 
 Ejemplo: `BUG-2002`, «En Desarrollo», con el arreglo en la rama `fix/2002` de `repo-api`, sin fusionar.
 
 1. **Comprueba que su área está adoptada** ([paso 6](#el-área-antes-que-sus-bugs)). Si no, adóptala antes.
-2. **Abre el cambio.** Con el plugin de work items activo, desde el work item: `axiom change start --from <id>`. Sin él, con un nombre propio (`bug-2002-no-planifica`).
+2. **Abre el cambio.** Con el plugin de work items activo, desde el work item: `axiom change start --from <id>`. Sin él, con un nombre propio (`bug-2002-calculo-de-turnos`).
 3. **Si ya hay rama de código, adóptala en el primer `ensure`, antes de sellar:**
 
    ```bash
-   axiom branch ensure --change bug-2002-no-planifica --branch fix/2002
+   axiom branch ensure --change bug-2002-calculo-de-turnos --branch fix/2002
    ```
 
    Si la rama no está en local pero sí `origin/fix/2002` (tras `fetch`), `ensure` la adopta con seguimiento, sin moverla. Pasarla después de sellar solo cambia ese checkout, y quien retome el cambio tendría que repetir `--branch`. No hay `--adopt-branch` por rol: un repositorio con un único rol no lleva sufijo, así que `--branch` también vale con `--role <rol>`.
@@ -235,7 +235,7 @@ Ejemplo: `BUG-2002`, «En Desarrollo», con el arreglo en la rama `fix/2002` de 
 5. **Sella con el origen legado:** `--legacy-ref legacy:BUG-2002` en `axiom sdd kickoff seal`, junto con los roles que toque el cambio. Queda como `legacy_ref` en `kickoff.yaml` y `axiom sdd status` lo muestra como `legacyRef`.
 6. **Dale al agente la carpeta del original** como entrada de las fases `spec`, `design` y `tasks`. Lo que no tiene sitio en Axiom (severidad, prioridad, sprint, historial de estados) se queda en el tracker. No copies capturas ni ficheros con datos personales al cambio.
 7. **Marca el original como migrado.** El sellado lo recuerda, pero no lo hace por ti. Por ejemplo:
-   - `metadata.yml`: estado «Migrado a Axiom» y la ruta `openspec/changes/bug-2002-no-planifica`;
+   - `metadata.yml`: estado «Migrado a Axiom» y la ruta `openspec/changes/bug-2002-calculo-de-turnos`;
    - el registro maestro: la misma marca en su fila;
    - el tracker: un comentario con el nombre del cambio.
 8. **Que el sistema antiguo deje de tocarlo.** Si sus lanzadores o agentes recorren los estados, haz que ignoren «Migrado a Axiom». Así no hay dos fuentes de estado.
@@ -254,7 +254,7 @@ Un SDD previo suele usar en su documentación técnica rutas lógicas que sus ag
 Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E contra preproducción) se **difiere**, no se borra:
 
 ```markdown
-- [ ] QA-08 Ejecutar el escenario de fichaje contra preproducción [diferida: despliegue]
+- [ ] QA-08 Ejecutar el escenario E2E contra preproducción [diferida: despliegue]
 ```
 
 - **Deja la casilla sin marcar** y añade `[diferida: <motivo>]` (o `[deferred: <motivo>]`). El motivo es obligatorio.

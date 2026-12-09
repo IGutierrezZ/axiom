@@ -166,6 +166,8 @@ El CLI es la vía oficial del alta multirepo y no pregunta nada:
 
 Si el `axiom.yaml` que escribe el alta (por CLI o por `axiom ui`) queda dentro de un repositorio git (el de specs en `multirepo`, el del proyecto en monorepo), el alta lo confirma en local con un commit que solo lleva ese fichero y te deja el push: lo que publique después `axiom sdd publish` depende de él. Si el commit falla (sin identidad de git, un hook), el alta termina igual y te da las órdenes para hacerlo a mano. Mientras siga sin versionar, `axiom sdd status` lo avisa en `notes` y `axiom doctor` con un aviso.
 
+El alta la hace una sola persona. Las demás clonan los repositorios en su carpeta maestra y escriben a mano el puntero `.axiom-workspace` (véase [Espacio Canónico Multirepo](#espacio-canónico-multirepo-montaje-manual)) antes de `axiom setup`: sin el puntero, `axiom init` no ve el `axiom.yaml` del repositorio de specs y escribiría uno nuevo. Qué se versiona y qué repite cada persona: [Migrar desde un SDD propio](migracion-sdd-propio.md#2-qué-se-versiona-y-qué-instala-cada-persona).
+
 ---
 
 ### Opción B: Panel Web Interactivo (`axiom ui`)
@@ -691,7 +693,8 @@ Axiom adopta y potencia el estándar **OpenSpec**:
 * El catálogo de la spec viva se lee de `openspec/specs/` con `axiom archive list` o en el panel: Axiom no genera ningún índice versionado. Un `openspec/INDEX.md` de versiones anteriores se conserva sin tocarlo y puede borrarse.
 
 ### Compatibilidad y Migración
-* **Compatibilidad Directa:** Si un proyecto ya dispone de especificaciones en formato Markdown / OpenSpec, Axiom y su Dashboard Web las leen de forma nativa e inmediata.
+* **Compatibilidad Directa:** Si un proyecto ya dispone de especificaciones en formato OpenSpec (`openspec/specs/<dominio>/spec.md`), Axiom y su Dashboard Web las leen de forma nativa e inmediata. Los requisitos en cualquier otro formato (documentos Markdown, Word, hojas de cálculo) no son spec viva hasta que se migran con la [adopción](#adopción-de-requisitos-previos-axiom-archive-adopt).
+* **Proyecto con un SDD propio:** si además trae agentes, skills, incrementos y bugs en curso de un proceso anterior, sigue la [guía de migración desde un SDD propio](migracion-sdd-propio.md): orden de la adopción por áreas, conversión del trabajo en vuelo al retomarlo y convivencia con las instrucciones antiguas.
 * **Síntesis desde Cambios Previos (`coldstart`):** Si dispones de carpetas de cambios previos y necesitas reconstruir el catálogo de especificaciones vivas:
   ```bash
   axiom archive coldstart <nombre-cambio>
