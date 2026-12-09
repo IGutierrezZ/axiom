@@ -84,20 +84,26 @@ func taskNotBound(ev integrations.Event) error {
 }
 
 // assigneeFor decide si role.start asigna la Task: el actor del evento debe ser quien entrega y debe
-// haber una identidad guardada en la organización. Si no, devuelve nil y el aviso assignment_skipped.
+// haber una identidad guardada en la organización. Si no, devuelve nil y el aviso assignment_skipped,
+// cuyo remedio depende de la causa (H-50): `connect` solo arregla la identidad guardada, no la de git.
 func assigneeFor(d integrations.Delivery) (*integrations.TrackerIdentity, string) {
-	skipped := func(why string) (*integrations.TrackerIdentity, string) {
+	skippedWith := func(why, remedy string) (*integrations.TrackerIdentity, string) {
 		return nil, warningText(integrations.Warning{
 			Code:    "assignment_skipped",
-			Message: why + "; la Task no se asigna (guarda tu identidad con `axiom integrations connect --plugin azure-devops`)",
+			Message: why + "; la Task no se asigna (" + remedy + ")",
 		})
 	}
+	skipped := func(why string) (*integrations.TrackerIdentity, string) {
+		return skippedWith(why, "guarda tu identidad con `axiom integrations connect --plugin azure-devops`")
+	}
 	actor := strings.TrimSpace(d.Event.Actor)
+	deliverer := strings.TrimSpace(d.Deliverer)
 	switch {
 	case actor == "" || actor == actorCLI:
-		return skipped("el evento no lleva una identidad git como actor")
-	case actor != strings.TrimSpace(d.Deliverer):
-		return skipped("el actor del evento no es quien entrega")
+		return skippedWith("el evento no lleva una identidad git como actor: falta user.name o user.email en el repositorio donde se ejecutó",
+			"configúralos con `git config user.name \"<nombre>\"` y `git config user.email \"<email>\"`; `connect` no lo resuelve")
+	case actor != deliverer:
+		return skipped(fmt.Sprintf("el actor del evento (%s) no es quien entrega (%s)", actor, deliverer))
 	case d.Identities == nil:
 		return skipped("no hay identidad guardada")
 	}
