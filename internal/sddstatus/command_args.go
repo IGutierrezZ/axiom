@@ -16,7 +16,7 @@ type CommandArgs struct {
 
 // ParseCommandArgs analiza los argumentos. El cambio se indica en posición o con
 // --change, como en `gate record`, `publish`, `kickoff seal` y `branch ensure`
-// (H-43); dos selectores con valores distintos son un error.
+// (H-43, RF-CLI-15); dos selectores con valores distintos son un error.
 func ParseCommandArgs(args []string) (CommandArgs, error) {
 	parsed := CommandArgs{Contract: StatusContractV2}
 	selectChange := func(change string) error {
@@ -95,7 +95,7 @@ func validateStatusContract(contract string) error {
 
 // withCandidateChanges anota en un estado select-change los cambios entre los que
 // elegir: status no elige por su cuenta, pero los proyecta en un campo propio
-// para que el consumidor no tenga que extraerlos de los motivos (H-43).
+// para que el consumidor no tenga que extraerlos de los motivos (H-43, RF-CLI-15).
 func withCandidateChanges(status Status, changes []string) Status {
 	status.CandidateChanges = append([]string(nil), changes...)
 	return status

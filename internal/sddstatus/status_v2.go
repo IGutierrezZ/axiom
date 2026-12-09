@@ -69,7 +69,7 @@ type StatusV2Projection struct {
 	Publication       *PublicationProjection `json:"publication,omitempty"`
 	PhaseInstructions *phaseInstructionsV2   `json:"phaseInstructions,omitempty"`
 	NextRecommended   string                 `json:"nextRecommended"`
-	// CandidateChanges projects Status.CandidateChanges: additive, only with select-change (H-43).
+	// CandidateChanges projects Status.CandidateChanges: additive, only with select-change (H-43, RF-CLI-15).
 	CandidateChanges []string `json:"candidateChanges,omitempty"`
 	BlockedReasons   []string `json:"blockedReasons"`
 	Notes            []string `json:"notes"`

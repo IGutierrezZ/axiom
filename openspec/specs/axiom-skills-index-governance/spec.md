@@ -157,3 +157,21 @@ El conjunto de skills que Axiom instala por defecto DEBE contener únicamente sk
 - **CUANDO** se consulta el conjunto de skills por defecto
 - **ENTONCES** contiene únicamente skills fundacionales de producto y excluye las de contribución interna
 
+### Requirement: Skills de Stack Según `roles.*.tech` y Propuesta de `skill_roots` (RF-SKI-08)
+
+En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una lista persistida), `setup` y `sync` DEBEN leer `roles.*.tech` de `axiom.yaml` y omitir del conjunto por defecto las skills de stack que ninguna tecnología declarada pide: `go-testing` solo se instala si algún rol declara `go` o `golang`, sin distinguir mayúsculas. Sin tecnologías declaradas, o sin `axiom.yaml` legible, DEBE instalarse el conjunto por defecto completo. Una lista de skills explícita NO DEBE filtrarse. Además, si un repositorio de rol o el de specs tiene skills (`<carpeta>/<skill>/SKILL.md`) en una carpeta de agente (`.github/skills`, `.claude/skills`, `.agents/skills`, `.opencode/skills`, `.cursor/skills`, `.gemini/skills`, `.codex/skills`) que `workspace.skill_roots` no declara, la salida de `setup` y `sync` DEBE proponer esas rutas para `skill_roots`. La propuesta es informativa: NO DEBE modificar `axiom.yaml`.
+
+#### Scenario: Proyecto sin Go
+
+- **DADO** un `axiom.yaml` cuyos roles declaran `tech: ["angular", "typescript"]` y `tech: ["dotnet"]`
+- **CUANDO** se ejecuta `axiom setup` sin `--skills`
+- **ENTONCES** no se instala `go-testing` y sí el resto del conjunto por defecto
+- **Y** un `axiom sync` posterior tampoco lo instala
+
+#### Scenario: Skills propias sin declarar
+
+- **DADO** el mismo proyecto con `Front/.github/skills/front-tests/SKILL.md` y sin `skill_roots`
+- **CUANDO** se ejecuta `axiom setup`
+- **ENTONCES** la salida propone declarar `Front/.github/skills` en `workspace.skill_roots`
+- **Y** con la ruta ya declarada no hay propuesta
+

@@ -233,7 +233,7 @@ type Status struct {
 	AcceptanceTests   *AcceptanceTestsProjection `json:"acceptanceTests,omitempty"`
 	PhaseInstructions *PhaseInstructions         `json:"phaseInstructions,omitempty"`
 	NextRecommended   string                     `json:"nextRecommended"`
-	// CandidateChanges lista los cambios entre los que elegir cuando NextRecommended es select-change (H-43).
+	// CandidateChanges lista los cambios entre los que elegir cuando NextRecommended es select-change (H-43, RF-CLI-15).
 	CandidateChanges []string `json:"candidateChanges,omitempty"`
 	BlockedReasons   []string `json:"blockedReasons"`
 	// Notes carries non-blocking diagnostics for a consumer to report, never to

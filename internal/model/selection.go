@@ -21,7 +21,7 @@ type Selection struct {
 	OpenCodePlugins                  []OpenCodeCommunityPluginID       // optional community OpenCode TUI plugins
 	CommunityTools                   []CommunityToolID                 // optional cross-agent community tools/plugins
 	// StackTech son las tecnologías de roles.*.tech del proyecto (solo --scope workspace).
-	// No se persiste: filtra las skills de stack del conjunto por defecto (H-09).
+	// No se persiste: filtra las skills de stack del conjunto por defecto (H-09, RF-SKI-08).
 	StackTech []string
 }
 

@@ -47,7 +47,7 @@ func loadProjectConfig(scope InstallScope, workspaceDir string) *workspace.Works
 	return cfg
 }
 
-// projectStackTech reúne las tecnologías de roles.*.tech (H-09).
+// projectStackTech reúne las tecnologías de roles.*.tech (H-09, RF-SKI-08).
 func projectStackTech(cfg *workspace.WorkspaceConfig) []string {
 	if cfg == nil {
 		return nil
@@ -60,7 +60,7 @@ func projectStackTech(cfg *workspace.WorkspaceConfig) []string {
 }
 
 // projectSkillRootsNotes propone declarar en workspace.skill_roots las carpetas de
-// skills de los repositorios de rol y de specs que el registro no indexa (H-09).
+// skills de los repositorios de rol y de specs que el registro no indexa (H-09, RF-SKI-08).
 // Solo informa: nunca escribe axiom.yaml.
 func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string) []string {
 	if cfg == nil {

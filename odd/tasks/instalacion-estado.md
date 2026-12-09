@@ -39,7 +39,7 @@ Que `setup` deje en el estado del proyecto la versión del binario que lo ejecut
 ```openspec
 ## ADDED Requirements
 
-### Requirement: `sdd status` y `sdd continue` Aceptan `--change` y Proyectan los Candidatos (prov:CLI:1)
+### Requirement: `sdd status` y `sdd continue` Aceptan `--change` y Proyectan los Candidatos (RF-CLI-15)
 
 `axiom sdd status` y `axiom sdd continue` DEBEN aceptar el cambio como argumento posicional, como `--change <cambio>` o como `--change=<cambio>`, con el mismo efecto, igual que `gate record`, `publish`, `kickoff seal` y `branch ensure`. `--change` sin valor, con un valor vacío o seguido de otra opción DEBE rechazarse con un error que lo diga. Dos selectores con valores distintos DEBEN rechazarse sin resolver nada. Cuando no se indica cambio y hay varios candidatos, `status` NO DEBE elegir ninguno: además de los motivos de `select-change`, con un comando por candidato, el JSON v2 DEBE proyectar el campo aditivo `candidateChanges` con sus nombres. El campo NO DEBE aparecer cuando hay un cambio seleccionado.
 
@@ -66,7 +66,7 @@ Que `setup` deje en el estado del proyecto la versión del binario que lo ejecut
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Skills de Stack Según `roles.*.tech` y Propuesta de `skill_roots` (prov:SKI:1)
+### Requirement: Skills de Stack Según `roles.*.tech` y Propuesta de `skill_roots` (RF-SKI-08)
 
 En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una lista persistida), `setup` y `sync` DEBEN leer `roles.*.tech` de `axiom.yaml` y omitir del conjunto por defecto las skills de stack que ninguna tecnología declarada pide: `go-testing` solo se instala si algún rol declara `go` o `golang`, sin distinguir mayúsculas. Sin tecnologías declaradas, o sin `axiom.yaml` legible, DEBE instalarse el conjunto por defecto completo. Una lista de skills explícita NO DEBE filtrarse. Además, si un repositorio de rol o el de specs tiene skills (`<carpeta>/<skill>/SKILL.md`) en una carpeta de agente (`.github/skills`, `.claude/skills`, `.agents/skills`, `.opencode/skills`, `.cursor/skills`, `.gemini/skills`, `.codex/skills`) que `workspace.skill_roots` no declara, la salida de `setup` y `sync` DEBE proponer esas rutas para `skill_roots`. La propuesta es informativa: NO DEBE modificar `axiom.yaml`.
 
@@ -95,8 +95,8 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 
 - [x] **T1 (H-10).** `persistInstallState` (movida a `internal/cli/install_state_persist.go` para no crecer `run.go`, que baja de 3016 a 2994 líneas en `.size-baseline.txt`) sella `InstalledBinaryVersion` del estado nuevo tras la fusión, igual que el digest. Prueba nueva: `TestPersistInstallStateStampsTheInstallingBinaryVersion` (`internal/cli/install_state_version_test.go`), con estado global v3.9.0 como semilla de un proyecto nuevo, en instalación completa y con `--agent`.
 - [x] **T2 (H-43).** `ParseCommandArgs` (movido con `CommandArgs` y `validateStatusContract` a `internal/sddstatus/command_args.go`; `status.go` baja en `.size-baseline.txt`) acepta `--change <c>` y `--change=<c>`, rechaza `--change` sin valor y dos selectores distintos (`conflicting change selectors`). `select-change` (OpenSpec y Engram) proyecta `candidateChanges` vía `withCandidateChanges`, en `Status` y en el JSON v2. Ayuda de `sdd-status` y `sdd-continue` actualizada (`internal/app/help.go`). Pruebas nuevas: `TestParseCommandArgsAcceptsTheChangeFlag`, `TestParseCommandArgsRejectsAmbiguousChangeSelectors` y `TestAmbiguousSelectionProjectsTheCandidateChanges` (`internal/sddstatus/change_flag_test.go`). Commit de T1: `f3b4d98d8`.
-- [x] **T3 (H-09).** `skills.DefaultSkillsForStack` (`internal/components/skills/stack.go`) y `model.Selection.StackTech`. `internal/cli/project_skill_hints.go`: `selectedSkillIDs` (movida desde `run.go`) cae en el conjunto filtrado; `runProjectInstall` y `restoreProjectSelection` rellenan `StackTech` desde `axiom.yaml` en install y sync, y `runProjectInstall`/`runProjectSync` añaden la nota de `skill_roots` (`projectSkillRootsNotes`). Las llamadas sustituyen línea por línea a las anteriores, así que `runInstall` y `runSyncResolved` no crecen; `run.go` baja en `.size-baseline.txt`. Documentación en `docs/manual-de-inicio.md`. Pruebas nuevas: `TestDefaultSkillsForStackFiltersStackSkillsByDeclaredTech` (`internal/components/skills/stack_test.go`), `TestSetupSkipsStackSkillsAndOffersSkillRoots` y `TestSetupDoesNotOfferDeclaredSkillRoots` (`internal/cli/project_skill_hints_test.go`). Commit de T2: `3a1e5a37f`.
-- [ ] **T4.** Cierre: spec viva integrada con `axiom archive integrate --odd instalacion-estado`.
+- [x] **T3 (H-09).** `skills.DefaultSkillsForStack` (`internal/components/skills/stack.go`) y `model.Selection.StackTech`. `internal/cli/project_skill_hints.go`: `selectedSkillIDs` (movida desde `run.go`) cae en el conjunto filtrado; `runProjectInstall` y `restoreProjectSelection` rellenan `StackTech` desde `axiom.yaml` en install y sync, y `runProjectInstall`/`runProjectSync` añaden la nota de `skill_roots` (`projectSkillRootsNotes`). Las llamadas sustituyen línea por línea a las anteriores, así que `runInstall` y `runSyncResolved` no crecen; `run.go` baja en `.size-baseline.txt`. Documentación en `docs/manual-de-inicio.md`. Pruebas nuevas: `TestDefaultSkillsForStackFiltersStackSkillsByDeclaredTech` (`internal/components/skills/stack_test.go`), `TestSetupSkipsStackSkillsAndOffersSkillRoots` y `TestSetupDoesNotOfferDeclaredSkillRoots` (`internal/cli/project_skill_hints_test.go`). Commit de T2: `e0c7b6821`.
+- [x] **T4.** Cierre: rama al día con `origin/main` `881ed7e2e` (sin commits nuevos); `axiom archive integrate --odd instalacion-estado` asigna RF-CLI-15 (`axiom-sdd-cli-integration`) y RF-SKI-08 (`axiom-skills-index-governance`), y el código cita los definitivos. Commit de T3: `fac0cafbe`. La PR, los checks obligatorios, el merge commit y `done` quedan fuera de este commit.
 
 ## Criterios de aceptación
 
@@ -120,3 +120,19 @@ Ruta de todas: directa en línea (unidades de menos de unas 100 líneas de produ
 - 2026-12-09: T1. RED: los dos subcasos fallaban con `installed_binary_version = "v3.9.0"`. GREEN tras el arreglo. `go test ./internal/cli -run 'TestPersistInstallState|InstallState|Background.*State'` → `ok`; `go test ./internal/state ./internal/sizeratchet` → `ok`; `go vet ./internal/cli` limpio.
 - 2026-12-09: T2. RED: `--change` y `--change=` fallaban con `unknown sdd-status argument`, y `candidateChanges` salía vacío con dos cambios activos. GREEN tras el arreglo. `go test ./internal/sddstatus ./internal/app ./internal/sizeratchet` → `ok`; `go test ./internal/cli -run 'SDDStatus|SDDContinue|Help'` → `ok`. Los textos de los assets (`axiom sdd status [change] --cwd ...`) siguen siendo válidos: el posicional no cambia.
 - 2026-12-09: T3. RED: `TestSetupSkipsStackSkillsAndOffersSkillRoots` fallaba con `go-testing no debe instalarse` (el control positivo, `skill-creator`, sí estaba); la prueba unitaria del filtro no compilaba sin `DefaultSkillsForStack`. GREEN tras el arreglo. `go test ./internal/cli -run 'TestSetup.*SkillRoots|TestSetupSkipsStack|SelectedSkill|WorkspaceShared|Workspace.*Skills|MachineFootprint|RunInstallWorkspace|Compatibility|TestRunSync|Sync.*Selection|Restore'` → `ok`; `go test ./internal/components/... ./internal/model ./internal/sizeratchet` → `ok`; `go vet` limpio.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:CLI:1
+    definitive: RF-CLI-15
+    capability: axiom-sdd-cli-integration
+    requirement: '`sdd status` y `sdd continue` Aceptan `--change` y Proyectan los Candidatos (RF-CLI-15)'
+  - provisional: prov:SKI:1
+    definitive: RF-SKI-08
+    capability: axiom-skills-index-governance
+    requirement: Skills de Stack Según `roles.*.tech` y Propuesta de `skill_roots` (RF-SKI-08)
+```

@@ -13,7 +13,7 @@ var stackSkills = map[model.SkillID][]string{
 }
 
 // DefaultSkillsForStack es DefaultSkills sin las skills de stack que ninguna de
-// las tecnologías declaradas pide (H-09). Sin tecnologías declaradas no se sabe
+// las tecnologías declaradas pide (H-09, RF-SKI-08). Sin tecnologías declaradas no se sabe
 // el stack y devuelve el conjunto por defecto completo.
 func DefaultSkillsForStack(tech []string) []model.SkillID {
 	declared := map[string]struct{}{}
