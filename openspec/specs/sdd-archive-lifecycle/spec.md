@@ -620,7 +620,8 @@ Supuesto: se conservan sin cambios las pruebas nativas de composición de `--can
 - **Y** no se escribe el fichero de salida
 ### Requirement: Fidelidad de Bytes al Componer (RF-ARC-12)
 
-La composición DEBE preservar byte a byte todo lo que no pertenece a un bloque editado: finales de línea (LF y CRLF), marca de orden de bytes (BOM) UTF-8, contenido entre bloques y final del fichero. Los bloques insertados o sustituidos DEBEN emitirse con el final de línea del documento y NUNCA DEBEN introducir un BOM; si el fichero tiene BOM, se conserva. Si el documento no termina en salto de línea y el último bloque no se edita, el final del fichero se conserva. (Es REQ-24.45 de `spec-baseline-integration`.)
+La composición DEBE preservar byte a byte todo lo que no pertenece a un bloque editado: finales de línea (LF y CRLF), marca de orden de bytes (BOM) UTF-8, contenido entre bloques y final del fichero. Los bloques insertados o sustituidos DEBEN emitirse con el final de línea del documento y NUNCA DEBEN introducir un BOM; si el fichero tiene BOM, se conserva. Si el documento no termina en salto de línea y el último bloque no se edita, el final del fichero se conserva. Una línea de separación (`---`, `***` o `___`) que cierra un requisito sustituido por MODIFIED, con las líneas en blanco que la apartan de su contenido y del bloque siguiente, es contenido entre bloques: la composición DEBE conservarla tras el bloque nuevo, salvo que el bloque de la delta ya termine en un separador, y la comparación de cuerpos que decide si un requisito ya está integrado o diverge DEBE ignorarla. (Es REQ-24.45 de `spec-baseline-integration`.)
+(Previously: una delta MODIFIED sustituía también el separador `---` que cerraba el requisito)
 
 #### Scenario: Round-trip en LF, CRLF y CRLF con BOM
 - **DADO** una especificación fixture en variantes LF, CRLF y CRLF con BOM
@@ -641,6 +642,12 @@ La composición DEBE preservar byte a byte todo lo que no pertenece a un bloque 
 - **DADO** un documento cuyo último bloque no termina en salto de línea y un delta que no lo edita
 - **CUANDO** se compone
 - **ENTONCES** el final del fichero conserva sus bytes
+
+#### Scenario: MODIFIED conserva el separador que cerraba el requisito
+- **DADO** una especificación con `---` entre dos requisitos y una delta MODIFIED del primero sin separador
+- **CUANDO** se compone y se vuelve a clasificar la misma delta sobre el resultado
+- **ENTONCES** el `---` sigue entre los dos requisitos, una sola vez y con el final de línea del documento
+- **Y** la segunda clasificación da el requisito por ya integrado
 
 ---
 

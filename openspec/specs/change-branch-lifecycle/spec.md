@@ -1661,8 +1661,8 @@ Las skills `sdd-apply`, `sdd-spec`, `sdd-design`, `sdd-propose`, `sdd-explore` y
 
 ### Requirement: Dogfooding en este Repositorio (RF-BRA-25)
 
-El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `integration_branch: main` y `branch_prefix: inc`, y DEBE superar `axiom workspace validate`. `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` DEBEN remitir a `axiom branch` para crear ramas y worktrees y NO DEBEN decir que el worktree se decide en apply. El destino de `scripts/axiom-worktree.ps1` y `.sh` y de `scripts/claude-hooks/guard-primary-checkout.ps1` (envoltorio fino o retirada) se resuelve en `sdd-design` (Q6). Los scripts `scripts/axiom-worktree.ps1` y `.sh` NO DEBEN fijar `main` a mano en la subida de la rama principal local tras `done`: DEBEN tomar la rama de integración resuelta del `repositories[].integrationBranch` del `axiom branch status --json` y, si no hay un JSON legible, caer a `main`; con la configuración actual de este repositorio `new`, `pr` y `done` DEBEN seguir funcionando igual. El producto no añade ninguna exención para cambios preexistentes: un cambio activo ya fusionado, como `inc-23-knowledge-profile` mientras no se archive, aparece como cambio pendiente de archivar (RF-BRA-21) sin bloquear nada.
-(Previously: los scripts de dogfooding fijaban `main` a mano tras `done`)
+El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `integration_branch: main` y `branch_prefix: inc`, y DEBE superar `axiom workspace validate`. `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` DEBEN remitir a `axiom branch` para crear ramas y worktrees y NO DEBEN decir que el worktree se decide en apply. El destino de `scripts/axiom-worktree.ps1` y `.sh` y de `scripts/claude-hooks/guard-primary-checkout.ps1` (envoltorio fino o retirada) se resuelve en `sdd-design` (Q6). Los scripts `scripts/axiom-worktree.ps1` y `.sh` NO DEBEN fijar `main` a mano en la subida de la rama principal local tras `done`: DEBEN tomar la rama de integración resuelta del `repositories[].integrationBranch` del `axiom branch status --json` y, si no hay un JSON legible, caer a `main`; con la configuración actual de este repositorio `new`, `pr` y `done` DEBEN seguir funcionando igual. El verbo `wait <slug>` de ambos scripts DEBE dar la PR de la rama del cambio por lista solo cuando el `mergeStateStatus` de GitHub es `CLEAN`, `UNSTABLE` o `HAS_HOOKS`, y DEBE terminar con error si la PR tiene conflictos (`DIRTY`), está desfasada (`BEHIND`) o es un borrador (`DRAFT`), si falla un check obligatorio o si se agotan las consultas; `pr` DEBE remitir a `wait` y ni los scripts ni `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` DEBEN presentar `gh pr checks --required --watch` como criterio de PR lista, porque un check obligatorio agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende. El producto no añade ninguna exención para cambios preexistentes: un cambio activo ya fusionado, como `inc-23-knowledge-profile` mientras no se archive, aparece como cambio pendiente de archivar (RF-BRA-21) sin bloquear nada.
+(Previously: los scripts de dogfooding fijaban `main` a mano tras `done` y daban la PR por lista con `gh pr checks --required --watch`)
 
 #### Scenario: `axiom.yaml` de este repositorio declara `git:`
 - **DADO** el `axiom.yaml` del repositorio de Axiom
@@ -1694,7 +1694,18 @@ El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `i
 #### Scenario: Con la configuración actual los scripts siguen igual
 - **DADO** este repositorio con `integration_branch: main` y sin `main_branch`
 - **CUANDO** se ejecutan `new`, `pr` y `done` de ambos scripts
-- **ENTONCES** su comportamiento y su salida no cambian
+- **ENTONCES** su comportamiento y su salida no cambian, salvo que `pr` remite a `wait` tras crear la PR
+
+#### Scenario: `wait` espera a que GitHub deje fusionar la PR
+- **DADO** una PR cuyo `mergeStateStatus` es `BLOCKED` mientras el check obligatorio agregado no existe y después `CLEAN`
+- **CUANDO** se ejecuta `scripts/axiom-worktree.ps1 wait <slug>` o `scripts/axiom-worktree.sh wait <slug>`
+- **ENTONCES** el script sigue consultando mientras es `BLOCKED` y termina con código `0` al llegar a `CLEAN`
+
+#### Scenario: `wait` falla ante un obligatorio fallido o conflictos
+- **DADO** una PR con un check obligatorio fallido, o con `mergeStateStatus` `DIRTY`
+- **CUANDO** se ejecuta `wait <slug>` en cualquiera de los dos scripts
+- **ENTONCES** termina con código distinto de `0` y nombra el check fallido o los conflictos
+
 ### Requirement: Fusión Intermedia de un Cambio no es Integración ni Pendiente de Archivar (RF-BRA-26)
 
 Una **fusión intermedia** es el estado de un cambio cuya carpeta `changes/<cambio>/` está presente en el árbol de la rama de integración porque se fusionó una PR que llevaba una aprobación con cesión de una parada (RF-GAT-11 de `sdd-block-review-gates`) y el trabajo del cambio aún no está completo. El criterio observable es: el registro de puertas integrado (`gates.yaml`) contiene al menos una compuerta aprobada con la marca de cesión y NO están aprobadas todas las compuertas `role-apply:<rol>` del roster sellado (supuesto A-7). Una rama del cambio **publicada** en `origin` (RF-PUB-03 de `sdd-docs-publication`) que aún no se ha fusionado NO es una fusión intermedia ni una rama integrada: la evaluación sigue haciéndose únicamente sobre la referencia de integración local de RF-BRA-10. Un cambio en fusión intermedia:
