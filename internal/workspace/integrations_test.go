@@ -290,7 +290,7 @@ func TestDecodeIntegrationsAzureDevOpsWithDefaultCatalog(t *testing.T) {
 		want := map[string]any{
 			"organization": "contoso", "project": "Fabrikam", "team": "Fabrikam Team",
 			"item_keys":        []string{"User Story=US", "Bug=BUG"},
-			"task_state_start": "Active", "task_state_apply_approved": "Tech Review",
+			"task_state_start": "Active", "task_state_apply_approved": "Tech Review", "task_state_archive": "Closed",
 			"req_tag_prefix": "req:", "req_tag_max": 50, "workday_hours": 8,
 			"workdays": []string{"mon", "tue", "wed", "thu", "fri"},
 		}

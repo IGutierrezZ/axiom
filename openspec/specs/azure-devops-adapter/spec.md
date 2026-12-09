@@ -46,7 +46,7 @@ El paquete `internal/integrations/azuredevops` DEBE ofrecer el plugin `azure-dev
 
 ### Requirement: Configuración `integrations.azure-devops` y Secreto `pat` (RF-ADO-02)
 
-El bloque `integrations.azure-devops` de `axiom.yaml` DEBE aceptar las claves `organization`, `project`, `team`, `item_keys`, `task_state_start`, `task_state_apply_approved`, `task_state_close`, `work_item_state_archive`, `req_tag_prefix`, `req_tag_max`, `workday_hours` y `workdays` (y la reservada `enabled`) y NO DEBE contener secretos ni datos personales. `item_keys` DEBE ser una lista de cadenas `Tipo=Prefijo`, donde `Tipo` es el nombre del tipo de work item tal y como lo devuelve el tracker y `Prefijo` es un token ASCII alfanumérico no vacío y corto, apto como inicio de un nombre de rama; un elemento malformado, un `Tipo` o un `Prefijo` duplicado o un `Prefijo` no válido DEBE ser un error de carga que nombra la clave y el elemento. Sin `item_keys`, DEBE aplicarse el valor por defecto documentado en el diseño y en `axiom.example.yaml`. Las claves nuevas DEBEN tener estos tipos y valores por defecto, todos documentados en `axiom.example.yaml`: `task_state_start` (cadena no vacía, por defecto `Active`), `task_state_apply_approved` (cadena no vacía, por defecto `Tech Review`), `task_state_close` (cadena no vacía, estado de la Task al cerrar el rol en `continuous`, por defecto el mismo valor que `task_state_apply_approved`), `work_item_state_archive` (cadena no vacía, sin valor por defecto: sin él no hay transición al archivar), `req_tag_prefix` (cadena no vacía de hasta 100 caracteres sin `,` ni `;`, por defecto `req:`, y que NO DEBE empezar por `axiom:` ni por `axiom-task:`), `req_tag_max` (entero entre 1 y 100, con el valor por defecto que fija el diseño y documenta el ejemplo), `workday_hours` (entero entre 1 y 24, por defecto 8) y `workdays` (lista de cadenas no vacía sin duplicados tomadas de `mon`, `tue`, `wed`, `thu`, `fri`, `sat` y `sun`, por defecto de `mon` a `fri`). Un valor fuera de dominio DEBE ser un error de carga que nombra la clave y el valor. La existencia de un estado en el proceso del proyecto NO se valida al cargar, sino al entregar (RF-ADO-14). Una clave desconocida DEBE ser un error de carga. El PAT DEBE obtenerse únicamente del almacén de secretos del marco de integraciones (keyring en Windows y macOS, solo entorno en Linux) en el momento de cada llamada, nunca de `axiom.yaml`. La URL base DEBE construirse como `https://dev.azure.com/{organization}` desde `organization` y NO DEBE ser configurable.
+El bloque `integrations.azure-devops` de `axiom.yaml` DEBE aceptar las claves `organization`, `project`, `team`, `item_keys`, `task_state_start`, `task_state_apply_approved`, `task_state_close`, `task_state_archive`, `work_item_state_archive`, `req_tag_prefix`, `req_tag_max`, `workday_hours` y `workdays` (y la reservada `enabled`) y NO DEBE contener secretos ni datos personales. `item_keys` DEBE ser una lista de cadenas `Tipo=Prefijo`, donde `Tipo` es el nombre del tipo de work item tal y como lo devuelve el tracker y `Prefijo` es un token ASCII alfanumérico no vacío y corto, apto como inicio de un nombre de rama; un elemento malformado, un `Tipo` o un `Prefijo` duplicado o un `Prefijo` no válido DEBE ser un error de carga que nombra la clave y el elemento. Sin `item_keys`, DEBE aplicarse el valor por defecto documentado en el diseño y en `axiom.example.yaml`. Las claves nuevas DEBEN tener estos tipos y valores por defecto, todos documentados en `axiom.example.yaml`: `task_state_start` (cadena no vacía, por defecto `Active`), `task_state_apply_approved` (cadena no vacía, por defecto `Tech Review`), `task_state_close` (cadena no vacía, estado de la Task al cerrar el rol en `continuous`, por defecto el mismo valor que `task_state_apply_approved`), `task_state_archive` (cadena no vacía, estado al que pasan las Tasks de rol cuando la persona aprueba cerrar el archivo con `axiom integrations archive close`, por defecto `Closed`; es independiente de `task_state_close`), `work_item_state_archive` (cadena no vacía, sin valor por defecto: sin él el work item no cambia de estado al cerrar el archivo), `req_tag_prefix` (cadena no vacía de hasta 100 caracteres sin `,` ni `;`, por defecto `req:`, y que NO DEBE empezar por `axiom:` ni por `axiom-task:`), `req_tag_max` (entero entre 1 y 100, con el valor por defecto que fija el diseño y documenta el ejemplo), `workday_hours` (entero entre 1 y 24, por defecto 8) y `workdays` (lista de cadenas no vacía sin duplicados tomadas de `mon`, `tue`, `wed`, `thu`, `fri`, `sat` y `sun`, por defecto de `mon` a `fri`). Un valor fuera de dominio DEBE ser un error de carga que nombra la clave y el valor. La existencia de un estado en el proceso del proyecto NO se valida al cargar, sino al entregar (RF-ADO-14). Una clave desconocida DEBE ser un error de carga. El PAT DEBE obtenerse únicamente del almacén de secretos del marco de integraciones (keyring en Windows y macOS, solo entorno en Linux) en el momento de cada llamada, nunca de `axiom.yaml`. La URL base DEBE construirse como `https://dev.azure.com/{organization}` desde `organization` y NO DEBE ser configurable.
 
 (Previously: el bloque solo aceptaba `organization`, `project`, `team`, `item_keys` y `enabled`)
 
@@ -99,7 +99,7 @@ El bloque `integrations.azure-devops` de `axiom.yaml` DEBE aceptar las claves `o
 #### Scenario: Valores por defecto de las claves nuevas
 - **DADO** un bloque sin ninguna de las claves nuevas
 - **CUANDO** se carga el workspace
-- **ENTONCES** el estado de inicio es `Active`, el de apply aprobado y el de cierre son `Tech Review`, el prefijo de etiquetas es `req:`, la jornada es de 8 horas y los días laborables son de lunes a viernes
+- **ENTONCES** el estado de inicio es `Active`, el de apply aprobado y el de cierre son `Tech Review`, el de las Tasks al cerrar el archivo es `Closed`, el prefijo de etiquetas es `req:`, la jornada es de 8 horas y los días laborables son de lunes a viernes
 - **Y** no hay estado de archivado configurado
 
 #### Scenario: Claves nuevas válidas
@@ -857,22 +857,13 @@ El adaptador DEBE sincronizar los IDs funcionales de la spec en `System.Tags` co
 
 ### Requirement: Transición del Work Item al Archivar (RF-ADO-26)
 
-`Deliver` DEBE aplicar en el evento `archive` la transición del WI de origen (el vínculo `kind: work_item` de la instantánea) al estado configurado `work_item_state_archive`. Si la clave no está configurada, NO DEBE hacer ninguna transición y la entrega termina con éxito. Si el WI ya está en el estado destino NO DEBE escribir. Un estado inexistente en el proceso termina como error permanente tipado que lista los estados válidos. La entrega NO DEBE devolver vínculos ni imputaciones (RF-INT-21).
+`Deliver` NO DEBE escribir en el tracker en el evento `archive` ni hacer ninguna petición: el work item de origen y las Tasks de rol solo cambian de estado con `axiom integrations archive close` (RF-INT-37), que el orquestador ejecuta tras la aprobación explícita de la persona (RF-ORQ-29). La entrega DEBE terminar con éxito y devolver el aviso tipado `archive_close_manual`, que nombra `axiom integrations archive close --change <cambio> --dry-run` para ver qué cambiaría y la misma orden sin `--dry-run` para aplicarlo. Una operación `archive` ya encolada por una versión anterior DEBE drenarse igual, sin escribir. La entrega NO DEBE devolver vínculos ni imputaciones (RF-INT-21).
 
-#### Scenario: Transición configurada
-- **DADO** `work_item_state_archive` igual a `Closed` y el WI 100 en `Active`
+#### Scenario: Archivar no escribe en el tracker
+- **DADO** `work_item_state_archive` igual a `Resolved`, el WI 100 en `Active` y su Task 200 en `Tech Review`
 - **CUANDO** se entrega el evento `archive`
-- **ENTONCES** el WI queda en `Closed`
-
-#### Scenario: Sin estado configurado
-- **DADO** un bloque sin `work_item_state_archive`
-- **CUANDO** se entrega el evento `archive`
-- **ENTONCES** la entrega termina con éxito y el servidor no recibe ninguna escritura
-
-#### Scenario: WI ya en el estado destino
-- **DADO** el WI 100 ya en `Closed`
-- **CUANDO** se entrega el evento `archive`
-- **ENTONCES** el servidor no recibe ninguna escritura
+- **ENTONCES** el servidor no recibe ninguna petición y la entrega termina con éxito
+- **Y** el aviso `archive_close_manual` nombra `axiom integrations archive close`
 
 #### Scenario: La entrega no devuelve vínculos
 - **DADO** una entrega `archive` con éxito
@@ -909,4 +900,33 @@ Cuando `Deliver` omite la asignación de la Task en `role.start` porque el event
 - **DADO** un `role.start` con el actor `Ana Gil` entregado por `Berto Ruiz`
 - **CUANDO** se entrega
 - **ENTONCES** el aviso nombra a `Ana Gil`, a `Berto Ruiz` y `axiom integrations connect`
+
+### Requirement: Transición de un Elemento al Cerrar el Archivo (RF-ADO-29)
+
+El adaptador DEBE implementar `TransitionItem` del puerto de Tasks: lleva el elemento pedido (el work item de origen o una Task) al estado pedido de su propio tipo. DEBE leer el elemento, su tipo y los estados de ese tipo antes de escribir. Un estado que no existe en el tipo DEBE terminar en el error tipado `StateUnknownError`, que lista los estados válidos, sin escribir. Si el elemento ya está en el estado destino NO DEBE escribir (resultado sin cambio). Si está en otro estado de la categoría `Completed` o `Removed` NO DEBE reabrirlo: no escribe y devuelve el aviso `work_item_state_kept` o `task_state_kept`. En otro caso DEBE escribir el estado con un único PATCH con test `/rev` por el cliente único (RF-ADO-27). En dry-run (RF-INT-35) el PATCH DEBE anotarse sin enviarse y el resultado DEBE marcar el elemento como previsto, sin error.
+
+#### Scenario: Transición de una Task
+- **DADO** la Task 200 en `Tech Review` y el estado `Closed` en los estados del tipo `Task`
+- **CUANDO** se pide `TransitionItem` de la Task 200 a `Closed`
+- **ENTONCES** la Task queda en `Closed` con una sola escritura
+
+#### Scenario: Elemento ya en el estado destino
+- **DADO** el WI 100 ya en `Resolved`
+- **CUANDO** se pide `TransitionItem` del WI 100 a `Resolved`
+- **ENTONCES** el servidor no recibe ninguna escritura
+
+#### Scenario: Elemento cerrado no se reabre
+- **DADO** el WI 100 en `Closed`, de la categoría `Completed`
+- **CUANDO** se pide `TransitionItem` del WI 100 a `Resolved`
+- **ENTONCES** no se escribe y se devuelve el aviso `work_item_state_kept`
+
+#### Scenario: Estado inexistente
+- **DADO** un tipo `User Story` sin el estado `Resuelto`
+- **CUANDO** se pide `TransitionItem` del WI 100 a `Resuelto`
+- **ENTONCES** termina con `StateUnknownError`, que lista los estados válidos, y no se escribe
+
+#### Scenario: Dry-run
+- **DADO** la Task 200 en `Tech Review` y un contexto en dry-run
+- **CUANDO** se pide `TransitionItem` de la Task 200 a `Closed`
+- **ENTONCES** el PATCH se anota como escritura prevista, el servidor no lo recibe y el resultado marca la Task como prevista
 

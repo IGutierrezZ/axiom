@@ -34,7 +34,7 @@ descripción y avisa con summary_block_damaged. Las etiquetas ajenas se conserva
 
 Resuelve la carpeta ordinaria del cambio y, si ya no existe, la archivada más reciente: sobre esta última
 traduce los provisionales con ids.yaml y reenvía el resumen con los IDs definitivos (hazlo antes de
-` + "`axiom sdd publish --archive`" + `, que cierra el work item). Exige el plugin activo con el puerto de
+` + "`axiom sdd publish --archive`" + `). Exige el plugin activo con el puerto de
 Tasks (sin él responde not_applicable con código 0 y sin red), el vínculo del work item del cambio y, en
 checkpointed, la compuerta spec aprobada con su digest vigente; en continuous, que existan las deltas de
 specs/. El carril ODD no está admitido.

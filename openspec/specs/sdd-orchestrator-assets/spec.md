@@ -820,7 +820,9 @@ Cuando el cambio tiene un vínculo `kind: work_item` en su `integrations.yaml`, 
 - **ENTONCES** el estado no la exige ni la proyecta como bloqueo
 ### Requirement: El Orquestador Invoca los Verbos de Tasks y de Resumen con Tracker Activo (RF-ORQ-29)
 
-Cuando el cambio tiene un vínculo `kind: work_item` y `axiom change start --json` no responde `not_applicable` (hay un plugin de work items activo), la doctrina DEBE ordenar al orquestador invocar los verbos de `axiom integrations` en estos momentos, con el mismo contenido en `checkpointed` y en `continuous` y sin añadir ninguna pregunta de gobierno: al terminar `spec`, `summary push`; al terminar `design`, `tasks create` (con la estimación de la sección `## Estimación por rol` de `design.md`, sin `--estimate` salvo que la persona pida cambiarla); al cerrar cada rol, `time propose` y `time record`; y al terminar `archive`, `summary push` sobre la carpeta archivada. En `checkpointed` DEBE invocarlos tras registrar la compuerta correspondiente (`gate record`), nunca antes ni sustituyéndola; en `continuous` DEBE invocarlos al terminar la fase, sin parada. Sin vínculo de WI o sin plugin activo la doctrina NO DEBE invocar ninguno ni anunciarlo. La doctrina NO DEBE ordenar ninguno de estos verbos en el carril ODD. Un fallo de un verbo NO DEBE deshacer ni repetir la aprobación de la compuerta: en `checkpointed` el orquestador presenta el rechazo tipado con sus resoluciones y la parada ofrece sus tres salidas habituales; en `continuous` no se detiene por el fallo de `summary push`, de `time record` ni de la transición de estado, y los recoge para el resumen final.
+Cuando el cambio tiene un vínculo `kind: work_item` y `axiom change start --json` no responde `not_applicable` (hay un plugin de work items activo), la doctrina DEBE ordenar al orquestador invocar los verbos de `axiom integrations` en estos momentos, con el mismo contenido en `checkpointed` y en `continuous` y sin añadir ninguna pregunta de gobierno salvo la del cierre del archivo: al terminar `spec`, `summary push`; al terminar `design`, `tasks create` (con la estimación de la sección `## Estimación por rol` de `design.md`, sin `--estimate` salvo que la persona pida cambiarla); al cerrar cada rol, `time propose` y `time record`; y al terminar `archive`, `summary push` sobre la carpeta archivada y, después, la vista previa `archive close --dry-run`. En `checkpointed` DEBE invocarlos tras registrar la compuerta correspondiente (`gate record`), nunca antes ni sustituyéndola; en `continuous` DEBE invocarlos al terminar la fase, sin parada. Sin vínculo de WI o sin plugin activo la doctrina NO DEBE invocar ninguno ni anunciarlo. La doctrina NO DEBE ordenar ninguno de estos verbos en el carril ODD. Un fallo de un verbo NO DEBE deshacer ni repetir la aprobación de la compuerta: en `checkpointed` el orquestador presenta el rechazo tipado con sus resoluciones y la parada ofrece sus tres salidas habituales; en `continuous` no se detiene por el fallo de `summary push`, de `time record` ni de la transición de estado, y los recoge para el resumen final.
+
+Cierre del archivo: si la vista previa `axiom integrations archive close --change <cambio> --dry-run --json` lista algún elemento `planned`, la doctrina DEBE ordenar presentar a la persona cada elemento con su estado actual y su estado destino y hacerle una sola pregunta: si quiere que el archivo haga esos cambios en el tracker. La pregunta DEBE hacerse una vez por archivo y también en `continuous`. Solo con un sí explícito de la persona el orquestador DEBE ejecutar la misma orden sin `--dry-run`, una vez. Con un no, o sin respuesta, NO DEBE ejecutarla ni escribir nada en el tracker, y el archivado sigue válido. La aprobación NUNCA DEBE inferirse: ni del estilo, ni de una aprobación anterior, ni de una respuesta a otra pregunta. Con `not_applicable` o sin ningún elemento `planned`, NO DEBE preguntar. Ninguna otra ruta DEBE cambiar el estado del work item ni de las Tasks al archivar.
 
 #### Scenario: `checkpointed` tras la compuerta
 - **DADO** un cambio `checkpointed` con tracker activo y la compuerta `design` recién aprobada
@@ -835,7 +837,8 @@ Cuando el cambio tiene un vínculo `kind: work_item` y `axiom change start --jso
 #### Scenario: Sin tracker activo no se invoca nada
 - **DADO** un cambio sin plugin de work items activo
 - **CUANDO** el orquestador sigue la doctrina
-- **ENTONCES** no invoca ningún verbo `tasks`, `summary` ni `time` y no lo menciona
+- **ENTONCES** no invoca ningún verbo `tasks`, `summary`, `time` ni `archive` y no lo menciona
+- **Y** al terminar `archive` no hace ninguna pregunta sobre el tracker
 
 #### Scenario: Fallo de `tasks create` en `checkpointed`
 - **DADO** un `tasks create` que falla con la compuerta `design` aprobada
@@ -852,6 +855,26 @@ Cuando el cambio tiene un vínculo `kind: work_item` y `axiom change start --jso
 - **DADO** una característica ODD con tracker activo
 - **CUANDO** el orquestador sigue la doctrina de ODD
 - **ENTONCES** no invoca ninguno de los verbos nuevos
+
+#### Scenario: Cierre del archivo aprobado
+- **DADO** un cambio archivado cuya vista previa lista el WI 100 (`Active` → `Resolved`) y la Task 200 (`Tech Review` → `Closed`) como `planned`
+- **CUANDO** el orquestador presenta los cambios y la persona responde que sí
+- **ENTONCES** ejecuta `axiom integrations archive close --change <cambio>` sin `--dry-run` una sola vez
+
+#### Scenario: Cierre del archivo rechazado o sin respuesta
+- **DADO** la misma vista previa
+- **CUANDO** la persona responde que no, o no responde
+- **ENTONCES** el orquestador no ejecuta `archive close` sin `--dry-run` y el archivado sigue válido
+
+#### Scenario: `continuous` también pregunta
+- **DADO** un cambio `continuous` cuya vista previa lista elementos `planned`
+- **CUANDO** termina `archive`
+- **ENTONCES** el orquestador hace la pregunta y no infiere la aprobación del estilo
+
+#### Scenario: Nada que cerrar
+- **DADO** una vista previa en la que todos los elementos están `unchanged`, `kept` o `skipped`
+- **CUANDO** termina `archive`
+- **ENTONCES** el orquestador no hace ninguna pregunta
 
 ### Requirement: `ensure --role` Antes del Apply con Tracker Activo (RF-ORQ-30)
 

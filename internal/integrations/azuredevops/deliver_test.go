@@ -277,7 +277,7 @@ func TestDeliverRoleEventPermanenceFollowsTheFailure(t *testing.T) {
 	})
 }
 
-// ---- archive (D19)
+// ---- archive (D19, H-57)
 
 const archivedItem = 55
 
@@ -314,107 +314,128 @@ func archiveState(t *testing.T, e *taskEnv) string {
 	return s
 }
 
-func TestDeliverArchiveWithoutConfiguredStateDoesNotTouchTheNetwork(t *testing.T) {
+func (e *taskEnv) transitionItem(ctx context.Context, id int, state string) (integrations.ItemTransitionResult, error) {
+	return e.p.TransitionItem(ctx, integrations.ItemTransitionRequest{PortRequest: e.port, ItemID: itoa(id), State: state})
+}
+
+func TestDeliverArchiveDoesNotTouchTheNetworkAndNamesArchiveClose(t *testing.T) {
 	e := newTaskEnv(t)
+	seedProcessStates(e)
+	e.seedArchiveItem("User Story", "Active")
+	e.seedLifecycleTask("Tech Review", nil)
 
-	out, err := e.deliver(e.delivery(archiveEvent(), nil, workItemLink(archivedItem)))
+	out, err := e.deliver(e.delivery(archiveEvent(), map[string]any{"work_item_state_archive": "Resolved"}, workItemLink(archivedItem), taskLink()))
 
-	if err != nil || len(out.Warnings) != 0 || len(e.srv.Requests()) != 0 {
+	if err != nil || len(e.srv.Requests()) != 0 || len(out.Links) != 0 || len(out.TimeEntries) != 0 {
 		t.Fatalf("resultado = %+v, %v, peticiones = %d", out, err, len(e.srv.Requests()))
+	}
+	if len(out.Warnings) != 1 || !strings.HasPrefix(out.Warnings[0], "archive_close_manual: ") ||
+		!strings.Contains(out.Warnings[0], "axiom integrations archive close --change cambio") {
+		t.Fatalf("avisos = %v", out.Warnings)
+	}
+	if got := archiveState(t, e); got != "Active" {
+		t.Fatalf("el work item cambió a %q", got)
 	}
 }
 
-func TestDeliverArchiveWithoutWorkItemLinkSucceedsWithAWarningAndNoNetwork(t *testing.T) {
-	e := newTaskEnv(t)
-
-	out, err := e.deliver(e.delivery(archiveEvent(), map[string]any{"work_item_state_archive": "Closed"}, taskLink()))
-
-	if err != nil || len(out.Warnings) != 1 || !strings.HasPrefix(out.Warnings[0], "work_item_not_linked: ") || len(e.srv.Requests()) != 0 {
-		t.Fatalf("resultado = %+v, %v, peticiones = %d", out, err, len(e.srv.Requests()))
-	}
-}
-
-func TestDeliverArchiveUsesTheStatesOfTheItemOwnType(t *testing.T) {
-	cfg := map[string]any{"work_item_state_archive": "Closed"}
-
-	t.Run("User Story cierra a Closed", func(t *testing.T) {
+func TestTransitionItemUsesTheStatesOfTheItemOwnType(t *testing.T) {
+	t.Run("User Story pasa a Resolved", func(t *testing.T) {
 		e := newTaskEnv(t)
 		seedProcessStates(e)
 		e.seedArchiveItem("User Story", "Active")
-		out, err := e.deliver(e.delivery(archiveEvent(), cfg, workItemLink(archivedItem)))
-		if err != nil || len(out.Warnings) != 0 || len(out.Links) != 0 || len(out.TimeEntries) != 0 {
-			t.Fatalf("resultado = %+v, %v", out, err)
+		res, err := e.transitionItem(context.Background(), archivedItem, "resolved")
+		if err != nil || !res.Changed || res.Planned || res.From != "Active" || res.To != "Resolved" || res.Type != "User Story" || len(res.Warnings) != 0 {
+			t.Fatalf("resultado = %+v, %v", res, err)
 		}
-		if got := archiveState(t, e); got != "Closed" {
-			t.Fatalf("estado = %q", got)
+		if got := archiveState(t, e); got != "Resolved" || e.srv.AppliedPatches(archivedItem) != 1 {
+			t.Fatalf("estado = %q, PATCH = %d", got, e.srv.AppliedPatches(archivedItem))
 		}
 	})
-	t.Run("Bug no tiene Closed: error permanente con sus estados", func(t *testing.T) {
+	t.Run("Task pasa al estado de cierre de su tipo", func(t *testing.T) {
+		e := newTaskEnv(t)
+		e.seedLifecycleTask("Tech Review", nil)
+		res, err := e.transitionItem(context.Background(), taskID, "Done")
+		if err != nil || !res.Changed || res.From != "Tech Review" || res.To != "Done" {
+			t.Fatalf("resultado = %+v, %v", res, err)
+		}
+	})
+	t.Run("Bug sin Resolved: estado inexistente con sus estados válidos", func(t *testing.T) {
 		e := newTaskEnv(t)
 		seedProcessStates(e)
 		e.seedArchiveItem("Bug", "Active")
-		_, err := e.deliver(e.delivery(archiveEvent(), cfg, workItemLink(archivedItem)))
+		_, err := e.transitionItem(context.Background(), archivedItem, "Resolved")
 		var unknown *integrations.StateUnknownError
-		if !integrations.IsPermanent(err) || !errors.As(err, &unknown) || strings.Join(unknown.Valid, ",") != "New,Active,Fixed,Done" {
+		if !errors.As(err, &unknown) || strings.Join(unknown.Valid, ",") != "New,Active,Fixed,Done" {
 			t.Fatalf("error = %v", err)
 		}
-		if got := archiveState(t, e); got != "Active" {
-			t.Fatalf("sin escritura, estado = %q", got)
-		}
-	})
-	t.Run("Bug cierra a Done si es el destino configurado", func(t *testing.T) {
-		e := newTaskEnv(t)
-		seedProcessStates(e)
-		e.seedArchiveItem("Bug", "Fixed")
-		if _, err := e.deliver(e.delivery(archiveEvent(), map[string]any{"work_item_state_archive": "Done"}, workItemLink(archivedItem))); err != nil {
-			t.Fatal(err)
-		}
-		if got := archiveState(t, e); got != "Done" {
-			t.Fatalf("estado = %q", got)
+		if e.srv.AppliedPatches(archivedItem) != 0 {
+			t.Fatal("un estado inexistente no debe escribir")
 		}
 	})
 }
 
-func TestDeliverArchiveAlreadyInTargetDoesNotWrite(t *testing.T) {
+func TestTransitionItemAlreadyInTargetDoesNotWrite(t *testing.T) {
 	e := newTaskEnv(t)
 	seedProcessStates(e)
-	e.seedArchiveItem("User Story", "Closed")
+	e.seedArchiveItem("User Story", "Resolved")
 
-	out, err := e.deliver(e.delivery(archiveEvent(), map[string]any{"work_item_state_archive": "Closed"}, workItemLink(archivedItem)))
+	res, err := e.transitionItem(context.Background(), archivedItem, "Resolved")
 
-	if err != nil || len(out.Warnings) != 0 || e.srv.AppliedPatches(archivedItem) != 0 {
-		t.Fatalf("resultado = %+v, %v, PATCH = %d", out, err, e.srv.AppliedPatches(archivedItem))
+	if err != nil || res.Changed || res.Planned || len(res.Warnings) != 0 || e.srv.AppliedPatches(archivedItem) != 0 {
+		t.Fatalf("resultado = %+v, %v, PATCH = %d", res, err, e.srv.AppliedPatches(archivedItem))
 	}
 }
 
-func TestDeliverArchiveClosedItemInAnotherStateIsKeptWithAWarning(t *testing.T) {
-	for _, state := range []string{"Removed", "Closed"} {
+func TestTransitionItemClosedItemInAnotherStateIsKeptWithAWarning(t *testing.T) {
+	t.Run("work item", func(t *testing.T) {
+		for _, state := range []string{"Removed", "Closed"} {
+			e := newTaskEnv(t)
+			seedProcessStates(e)
+			e.seedArchiveItem("User Story", state)
+			res, err := e.transitionItem(context.Background(), archivedItem, "Resolved")
+			if err != nil || res.Changed || len(res.Warnings) != 1 || res.Warnings[0].Code != "work_item_state_kept" || e.srv.AppliedPatches(archivedItem) != 0 {
+				t.Fatalf("%s: resultado = %+v, %v", state, res, err)
+			}
+		}
+	})
+	t.Run("Task", func(t *testing.T) {
 		e := newTaskEnv(t)
-		seedProcessStates(e)
-		e.seedArchiveItem("User Story", state)
-		target := "Resolved"
-		if state == "Closed" {
-			target = "Active"
+		e.seedLifecycleTask("Removed", nil)
+		res, err := e.transitionItem(context.Background(), taskID, "Done")
+		if err != nil || res.Changed || len(res.Warnings) != 1 || res.Warnings[0].Code != "task_state_kept" {
+			t.Fatalf("resultado = %+v, %v", res, err)
 		}
+	})
+}
 
-		out, err := e.deliver(e.delivery(archiveEvent(), map[string]any{"work_item_state_archive": target}, workItemLink(archivedItem)))
+func TestTransitionItemDryRunPlansThePatchWithoutSendingIt(t *testing.T) {
+	e := newTaskEnv(t)
+	seedProcessStates(e)
+	e.seedArchiveItem("User Story", "Active")
+	dry := &integrations.DryRun{}
 
-		if err != nil || len(out.Warnings) != 1 || !strings.HasPrefix(out.Warnings[0], "work_item_state_kept: ") || e.srv.AppliedPatches(archivedItem) != 0 {
-			t.Fatalf("%s: resultado = %+v, %v", state, out, err)
-		}
+	res, err := e.transitionItem(integrations.WithDryRun(context.Background(), dry), archivedItem, "Resolved")
+
+	if err != nil || !res.Planned || res.Changed || res.From != "Active" || res.To != "Resolved" {
+		t.Fatalf("resultado = %+v, %v", res, err)
+	}
+	writes := dry.Writes()
+	if len(writes) != 1 || writes[0].Method != "PATCH" || !strings.Contains(string(writes[0].Body), "Resolved") {
+		t.Fatalf("escrituras previstas = %+v", writes)
+	}
+	if got := archiveState(t, e); got != "Active" || e.srv.AppliedPatches(archivedItem) != 0 {
+		t.Fatalf("estado = %q, PATCH = %d", got, e.srv.AppliedPatches(archivedItem))
 	}
 }
 
-func TestDeliverArchiveRevConflictIsTransientAndRulesRejectionIsPermanent(t *testing.T) {
-	cfg := map[string]any{"work_item_state_archive": "Closed"}
-
+func TestTransitionItemErrors(t *testing.T) {
 	t.Run("conflicto de rev", func(t *testing.T) {
 		e := newTaskEnv(t)
 		seedProcessStates(e)
 		e.seedArchiveItem("User Story", "Active")
 		e.srv.EditAfterNextRead(archivedItem, map[string]any{"System.Title": "otra edición"})
-		_, err := e.deliver(e.delivery(archiveEvent(), cfg, workItemLink(archivedItem)))
-		if err == nil || integrations.IsPermanent(err) || !errors.Is(err, integrations.ErrRevConflict) {
+		_, err := e.transitionItem(context.Background(), archivedItem, "Resolved")
+		if !errors.Is(err, integrations.ErrRevConflict) {
 			t.Fatalf("error = %v", err)
 		}
 	})
@@ -423,16 +444,16 @@ func TestDeliverArchiveRevConflictIsTransientAndRulesRejectionIsPermanent(t *tes
 		seedProcessStates(e)
 		e.seedArchiveItem("User Story", "Active")
 		e.srv.RejectStateChange("TF401320: regla")
-		_, err := e.deliver(e.delivery(archiveEvent(), cfg, workItemLink(archivedItem)))
-		if !integrations.IsPermanent(err) || !errors.Is(err, integrations.ErrTrackerRejected) {
+		_, err := e.transitionItem(context.Background(), archivedItem, "Resolved")
+		if !errors.Is(err, integrations.ErrTrackerRejected) {
 			t.Fatalf("error = %v", err)
 		}
 	})
-	t.Run("work item inexistente es permanente", func(t *testing.T) {
+	t.Run("elemento inexistente", func(t *testing.T) {
 		e := newTaskEnv(t)
 		seedProcessStates(e)
-		_, err := e.deliver(e.delivery(archiveEvent(), cfg, workItemLink(archivedItem)))
-		if !integrations.IsPermanent(err) {
+		_, err := e.transitionItem(context.Background(), archivedItem, "Resolved")
+		if !errors.Is(err, integrations.ErrTaskNotFound) {
 			t.Fatalf("error = %v", err)
 		}
 	})

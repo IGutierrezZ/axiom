@@ -34,6 +34,9 @@ func (p *taskPlugin) RecordHours(context.Context, HoursRequest) (HoursResult, er
 func (p *taskPlugin) TransitionTask(context.Context, TransitionRequest) (TransitionResult, error) {
 	return TransitionResult{}, nil
 }
+func (p *taskPlugin) TransitionItem(context.Context, ItemTransitionRequest) (ItemTransitionResult, error) {
+	return ItemTransitionResult{}, nil
+}
 func (p *taskPlugin) UpdateSummary(context.Context, SummaryRequest) (SummaryResult, error) {
 	return SummaryResult{}, nil
 }

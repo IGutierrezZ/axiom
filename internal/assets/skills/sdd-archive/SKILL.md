@@ -335,7 +335,7 @@ A failed or skipped `diff -r` FAILS the phase regardless of the checkboxes above
 
 ### Step 4b: Push the Summary of the Archived Change (only with an active tracker)
 
-When a work-item plugin with Tasks support is active, run `axiom integrations summary push --cwd <archive root> --change <c> --json` on the archived folder, after the move is verified and before the orchestrator runs `axiom sdd publish --archive` (which closes the work item). On the archived folder it replaces the provisional identifiers with the definitive ones. It answers `not_applicable` (exit code 0) when there is no active plugin. A failure never fails the archive and is not journaled (the diary is not written to an archived folder): it shows only in the output, so record its code and continuation in the archive report under `## Seguimiento en el tracker`.
+When a work-item plugin with Tasks support is active, run `axiom integrations summary push --cwd <archive root> --change <c> --json` on the archived folder, after the move is verified and before the orchestrator runs `axiom sdd publish --archive`. On the archived folder it replaces the provisional identifiers with the definitive ones. It answers `not_applicable` (exit code 0) when there is no active plugin. A failure never fails the archive and is not journaled (the diary is not written to an archived folder): it shows only in the output, so record its code and continuation in the archive report under `## Seguimiento en el tracker`. This phase never changes the state of the work item or of the role Tasks, and never runs `axiom integrations archive close`: the orchestrator previews it with `--dry-run` after this push and runs it only with the person's explicit approval.
 
 ### Step 5: Persist Archive Report
 

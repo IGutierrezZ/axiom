@@ -39,7 +39,6 @@ func TestADOLifecycleConfigDefaults(t *testing.T) {
 		TaskStateStart:         "Active",
 		TaskStateApplyApproved: "Tech Review",
 		TaskStateClose:         "Tech Review", // derivado de task_state_apply_approved
-		WorkItemStateArchive:   "",            // sin valor: el cierre no transiciona el work item
 		ReqTagPrefix:           "req:",
 		ReqTagMax:              50,
 		WorkdayHours:           8,
@@ -64,7 +63,7 @@ func TestLifecycleConfigFromExplicitValues(t *testing.T) {
 
 	want := lifecycleConfig{
 		TaskStateStart: "In Progress", TaskStateApplyApproved: "Review", TaskStateClose: "Closed",
-		WorkItemStateArchive: "Released", ReqTagPrefix: "rq:", ReqTagMax: 10, WorkdayHours: 6, Workdays: []string{"mon", "wed"},
+		ReqTagPrefix: "rq:", ReqTagMax: 10, WorkdayHours: 6, Workdays: []string{"mon", "wed"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("lifecycleConfigFrom = %+v\nesperaba %+v", got, want)

@@ -294,3 +294,34 @@ func cloneTask(t integrations.TaskItem) integrations.TaskItem {
 	t.Tags = append([]string(nil), t.Tags...)
 	return t
 }
+
+// TransitionItem implementa integrations.TaskTracker: lleva el elemento sembrado (work item o Task) a
+// State sin escritura si ya está; un elemento sembrado con StateCategory Completed o Removed
+// distinto del destino se conserva con el aviso task_state_kept o work_item_state_kept.
+func (f *TaskFake) TransitionItem(ctx context.Context, req integrations.ItemTransitionRequest) (integrations.ItemTransitionResult, error) {
+	f.tmu.Lock()
+	defer f.tmu.Unlock()
+	if err := f.enter(ctx, "TransitionItem"); err != nil {
+		return integrations.ItemTransitionResult{}, err
+	}
+	t, ok := f.tasks[req.ItemID]
+	if !ok {
+		return integrations.ItemTransitionResult{}, integrations.ErrTaskNotFound
+	}
+	res := integrations.ItemTransitionResult{Type: t.Type, From: t.State, To: req.State}
+	switch {
+	case t.State == req.State:
+	case t.StateCategory == "Completed" || t.StateCategory == "Removed":
+		code := "work_item_state_kept"
+		if t.Type == "Task" {
+			code = "task_state_kept"
+		}
+		res.Warnings = append(res.Warnings, integrations.Warning{Code: code, Message: "el elemento está cerrado y no se reabre"})
+	case integrations.DryRunFrom(ctx) != nil:
+		res.Planned = true
+		_ = integrations.DryRunFrom(ctx).Hold(integrations.PlannedWrite{Method: "PATCH", Operation: "modificar el elemento " + req.ItemID})
+	default:
+		t.State, t.Rev, res.Changed = req.State, t.Rev+1, true
+	}
+	return res, nil
+}
