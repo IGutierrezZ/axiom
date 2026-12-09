@@ -12,14 +12,13 @@ import (
 )
 
 const (
-	linkKindWorkItem = "work_item"
 	// actorCLI es el actor de un evento sin identidad git: nunca se asigna una Task a «cli».
 	actorCLI = "cli"
 )
 
 // Deliver entrega un evento del ciclo de vida (D13, D19). Solo entrega role.start (la Task del rol
 // pasa a task_state_start y se asigna a quien arranca), role.apply.approved (la Task pasa a
-// task_state_apply_approved) y archive (el work item pasa a work_item_state_archive, si lo hay). Los
+// task_state_apply_approved) y archive (sin red: solo avisa de `axiom integrations archive close`). Los
 // demás eventos son un error permanente sin red. Nunca devuelve vínculos ni imputaciones.
 func (p *Plugin) Deliver(ctx context.Context, d integrations.Delivery) (integrations.Outcome, error) {
 	cfg := lifecycleConfigFrom(d.Config)
@@ -29,7 +28,7 @@ func (p *Plugin) Deliver(ctx context.Context, d integrations.Delivery) (integrat
 	case manifest.EventRoleApplyApproved:
 		return p.deliverTaskEvent(ctx, d, cfg.TaskStateApplyApproved, integrations.AdvanceUnlessClosed, false)
 	case manifest.EventArchive:
-		return p.deliverArchive(ctx, d, cfg)
+		return archiveCloseManual(d.Event.Change), nil
 	}
 	return integrations.Outcome{}, integrations.Permanent(fmt.Errorf("%w: %s", ErrLifecycleUnsupported, d.Event.Type))
 }
@@ -121,65 +120,69 @@ func assigneeFor(d integrations.Delivery) (*integrations.TrackerIdentity, string
 // warningText da a un aviso tipado la forma «<código>: <mensaje>» de Outcome.Warnings.
 func warningText(w integrations.Warning) string { return w.Code + ": " + w.Message }
 
-// deliverArchive transiciona el work item de origen al archivar (D19).
-func (p *Plugin) deliverArchive(ctx context.Context, d integrations.Delivery, cfg lifecycleConfig) (integrations.Outcome, error) {
-	if cfg.WorkItemStateArchive == "" {
-		return integrations.Outcome{}, nil
-	}
-	link, ok := workItemLinkOf(d)
-	if !ok {
-		return integrations.Outcome{Warnings: []string{warningText(integrations.Warning{
-			Code:    "work_item_not_linked",
-			Message: "el cambio no tiene un work item vinculado; no hay nada que transicionar",
-		})}}, nil
-	}
-	client, err := p.NewClient(d.Config, d.Secrets)
+// archiveCloseManual es el aviso del evento archive (H-57): el archivo ya no cambia estados en el
+// tracker; el work item y las Tasks solo cambian con `axiom integrations archive close`, que el
+// orquestador ejecuta tras la aprobación explícita de la persona.
+func archiveCloseManual(change string) integrations.Outcome {
+	return integrations.Outcome{Warnings: []string{warningText(integrations.Warning{
+		Code: "archive_close_manual",
+		Message: fmt.Sprintf("el archivo no cambia estados en Azure DevOps: el work item y las Tasks del cambio %s solo cambian con `axiom integrations archive close --change %s` tras tu aprobación; revisa antes qué cambiaría con `--dry-run`",
+			change, change),
+	})}}
+}
+
+// TransitionItem implementa integrations.TaskTracker: lleva el elemento (el work item de origen o una
+// Task) al estado pedido de su propio tipo, sin retroceder ni reabrir. No escribe si ya está en el
+// destino; en dry-run anota el PATCH y marca el elemento como previsto, sin error.
+func (p *Plugin) TransitionItem(ctx context.Context, req integrations.ItemTransitionRequest) (integrations.ItemTransitionResult, error) {
+	client, err := p.NewClient(req.Config, req.Secrets)
 	if err != nil {
-		return integrations.Outcome{}, err
+		return integrations.ItemTransitionResult{}, err
 	}
-	id, err := strconv.Atoi(strings.TrimSpace(link.ID))
+	id, err := strconv.Atoi(strings.TrimSpace(req.ItemID))
 	if err != nil || id <= 0 {
-		return integrations.Outcome{}, integrations.Permanent(invalidWorkItemID(id))
+		return integrations.ItemTransitionResult{}, invalidWorkItemID(id)
 	}
 	wi, err := client.GetWorkItem(ctx, id)
 	if err != nil {
-		return integrations.Outcome{}, deliveryError(err)
+		return integrations.ItemTransitionResult{}, mapReadError(err)
 	}
 	itemType := fieldString(wi.Fields, fieldType)
 	states, err := client.TypeStates(ctx, itemType)
 	if err != nil {
-		return integrations.Outcome{}, err
+		return integrations.ItemTransitionResult{}, err
 	}
-	target, ok := findState(states, cfg.WorkItemStateArchive)
+	target, ok := findState(states, req.State)
 	if !ok {
-		return integrations.Outcome{}, integrations.Permanent(
-			&integrations.StateUnknownError{State: cfg.WorkItemStateArchive, Valid: stateNames(states)})
+		return integrations.ItemTransitionResult{}, &integrations.StateUnknownError{State: req.State, Valid: stateNames(states)}
 	}
 	current := fieldString(wi.Fields, fieldState)
+	result := integrations.ItemTransitionResult{Type: itemType, From: current, To: target.Name}
 	if strings.EqualFold(current, target.Name) {
-		return integrations.Outcome{}, nil
+		return result, nil
 	}
 	if category := stateCategory(states, current); category == categoryCompleted || category == categoryRemoved {
-		return integrations.Outcome{Warnings: []string{warningText(integrations.Warning{
-			Code:    "work_item_state_kept",
-			Message: fmt.Sprintf("el work item %d sigue en %q (cerrado) y no pasa a %q", id, current, target.Name),
-		})}}, nil
+		code, noun := "work_item_state_kept", "el work item"
+		if strings.EqualFold(itemType, itemTypeTask) {
+			code, noun = "task_state_kept", "la Task"
+		}
+		result.Warnings = append(result.Warnings, integrations.Warning{
+			Code:    code,
+			Message: fmt.Sprintf("%s %d sigue en %q (cerrado) y no pasa a %q", noun, id, current, target.Name),
+		})
+		return result, nil
 	}
 	_, _, err = client.patchHours(ctx, id, wi.Rev, []PatchOp{{Op: "add", Path: "/fields/" + fieldState, Value: target.Name}},
 		func(got WorkItem) bool { return strings.EqualFold(fieldString(got.Fields, fieldState), target.Name) })
-	if err != nil {
-		return integrations.Outcome{}, deliveryError(err)
+	switch {
+	case errors.Is(err, integrations.ErrDryRun):
+		result.Planned = true
+	case err != nil:
+		return integrations.ItemTransitionResult{}, err
+	default:
+		result.Changed = true
 	}
-	return integrations.Outcome{}, nil
-}
-
-func workItemLinkOf(d integrations.Delivery) (integrations.Link, bool) {
-	for _, l := range d.Links {
-		if l.Plugin == manifest.AzureDevOpsID && l.Kind == linkKindWorkItem && l.ID != "" {
-			return l, true
-		}
-	}
-	return integrations.Link{}, false
+	return result, nil
 }
 
 // deliveryError clasifica el fallo de una entrega: lo que reintentar no arregla (estado inexistente,

@@ -137,6 +137,24 @@ type TransitionResult struct {
 	Warnings []Warning
 }
 
+// ItemTransitionRequest pide llevar el elemento ItemID (el work item de origen o una Task) al estado
+// State de su propio tipo, sin retroceder ni reabrir (`axiom integrations archive close`).
+type ItemTransitionRequest struct {
+	PortRequest
+	ItemID, State string
+}
+
+// ItemTransitionResult es el resultado de TransitionItem: el tipo del elemento, su estado antes de la
+// petición y el destino con el nombre que usa el proceso.
+type ItemTransitionResult struct {
+	Type, From, To string
+	// Changed indica que se escribió el estado; Planned, que en dry-run la escritura se anotó sin
+	// enviarse. Los dos falsos y sin avisos: el elemento ya estaba en el destino.
+	Changed, Planned bool
+	// Warnings: work_item_state_kept o task_state_kept cuando el elemento está cerrado y no se reabre.
+	Warnings []Warning
+}
+
 // SummaryRequest pide actualizar la descripción y las etiquetas de un elemento.
 type SummaryRequest struct {
 	PortRequest
@@ -161,6 +179,7 @@ type TaskTracker interface {
 	SetEstimate(ctx context.Context, req EstimateRequest) (EstimateResult, error)
 	RecordHours(ctx context.Context, req HoursRequest) (HoursResult, error)
 	TransitionTask(ctx context.Context, req TransitionRequest) (TransitionResult, error)
+	TransitionItem(ctx context.Context, req ItemTransitionRequest) (ItemTransitionResult, error)
 	UpdateSummary(ctx context.Context, req SummaryRequest) (SummaryResult, error)
 }
 

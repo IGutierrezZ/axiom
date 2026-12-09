@@ -44,8 +44,8 @@ func TestAzureDevOpsManifestConfigKeys(t *testing.T) {
 	for _, f := range m.Config {
 		got[f.Key] = f
 	}
-	if len(got) != 12 {
-		t.Fatalf("claves = %v, esperaba 12 (organization, project, team, item_keys y las ocho del ciclo de vida)", m.Config)
+	if len(got) != 13 {
+		t.Fatalf("claves = %v, esperaba 13 (organization, project, team, item_keys y las nueve del ciclo de vida)", m.Config)
 	}
 	for _, key := range []string{"organization", "project", "team"} {
 		f, ok := got[key]

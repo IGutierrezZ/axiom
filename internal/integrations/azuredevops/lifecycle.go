@@ -22,12 +22,10 @@ var defaultWorkdays = []string{"mon", "tue", "wed", "thu", "fri"}
 
 // lifecycleConfig son las claves del ciclo de vida de integrations.azure-devops con tipo y valor por
 // defecto aplicados. TaskStateClose es el efectivo: sin valor propio, el de TaskStateApplyApproved.
-// WorkItemStateArchive vacío significa que el cierre no transiciona el work item.
 type lifecycleConfig struct {
 	TaskStateStart         string
 	TaskStateApplyApproved string
 	TaskStateClose         string
-	WorkItemStateArchive   string
 	ReqTagPrefix           string
 	ReqTagMax              int
 	WorkdayHours           int
@@ -41,7 +39,6 @@ func lifecycleConfigFrom(cfg map[string]any) lifecycleConfig {
 	out := lifecycleConfig{
 		TaskStateStart:         stringValue(cfg, "task_state_start", defaultTaskStateStart),
 		TaskStateApplyApproved: stringValue(cfg, "task_state_apply_approved", defaultTaskStateApplyApproved),
-		WorkItemStateArchive:   stringValue(cfg, "work_item_state_archive", ""),
 		ReqTagPrefix:           stringValue(cfg, "req_tag_prefix", defaultReqTagPrefix),
 		ReqTagMax:              intValue(cfg, "req_tag_max", defaultReqTagMax),
 		WorkdayHours:           intValue(cfg, "workday_hours", defaultWorkdayHours),
