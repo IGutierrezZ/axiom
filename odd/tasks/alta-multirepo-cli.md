@@ -49,7 +49,7 @@ Activo por el brief de la sesión (RED observado antes de cada corrección). Run
 
 - [x] T1 (H-01): `axiom init` acepta `--specs-repo`, `--integration-branch`, `--role` y `--role-tech`; la rama escribe `git.integration_branch`. Manual actualizado. Ruta: inline.
 - [x] T2 (H-02a): `init` avisa de la spec fuera de git; `validate` avisa en multirepo de spec sin versionar y de rol que no es git. Ruta: inline.
-- [ ] T3 (H-02b): `init` multirepo lista los repositorios git bajo la maestra y propone la orden completa. Ruta: inline.
+- [x] T3 (H-02b): `init` multirepo lista los repositorios git bajo la maestra y propone la orden completa. Ruta: inline.
 - [ ] T4 (H-08): ejemplo y manual con `workspaceRoot`; el aviso nombra la base; error si la ruta solo existe bajo la maestra. Ruta: inline.
 - [ ] T5 (H-11): `init` dice claramente qué proyecto queda activo y cuál lo era. Ruta: inline.
 - [ ] T6 (H-22a): el alta confirma `axiom.yaml` en local y deja el push a la persona. Ruta: inline.
@@ -102,6 +102,18 @@ Un alta `multirepo` que deja el planning home en una carpeta que no pertenece a 
 - **DADO** una carpeta maestra con `repo-specs/.git`
 - **CUANDO** se ejecuta `axiom init --topology multirepo --specs-repo repo-specs` con roles
 - **ENTONCES** no hay aviso de spec sin versionar
+
+#### Scenario: Alta multirepo sin specs ni roles con repositorios git bajo la maestra
+- **DADO** una carpeta maestra con los repositorios git `repo-api`, `repo-web` y `repo-specs`, una carpeta `documentos` sin git y una carpeta oculta con git
+- **CUANDO** se ejecuta `axiom init --topology multirepo` sin `--specs-repo` ni `--role`
+- **ENTONCES** una nota lista `repo-api`, `repo-specs` y `repo-web`, y no `documentos` ni la carpeta oculta
+- **Y** propone la orden `axiom init` con `--specs-repo` y `--role`
+
+#### Scenario: Con repositorio de specs y sin roles la nota propone repetir el alta con `--force`
+- **DADO** una carpeta maestra con repositorios git y un alta con `--specs-repo repo-specs` y sin roles
+- **CUANDO** termina el alta
+- **ENTONCES** la nota propone `axiom init … --specs-repo repo-specs --force --role <clave>=<repo>`
+- **Y** esa orden, ejecutada con los roles, regenera el `axiom.yaml` del repositorio de specs con ellos
 ```
 
 ### Capacidad: workspace-topology

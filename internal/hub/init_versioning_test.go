@@ -3,6 +3,7 @@ package hub
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -54,5 +55,91 @@ func TestInitMultirepoDoesNotWarnWhenTheSpecsRepositoryIsVersioned(t *testing.T)
 	}
 	if notesContain(res.Notes, "no está en ningún repositorio git") {
 		t.Errorf("con el repositorio de specs versionado no debía avisarse: %q", res.Notes)
+	}
+}
+
+// H-02: un alta multirepo sin repositorio de specs ni roles lista los repositorios git que
+// cuelgan de la carpeta maestra y propone la orden que los declara.
+func TestInitMultirepoListsTheGitRepositoriesFound(t *testing.T) {
+	master := filepath.Join(t.TempDir(), "maestra")
+	for _, dir := range []string{"repo-api/.git", "repo-web/.git", "repo-specs/.git", "documentos", ".oculto/.git"} {
+		if err := os.MkdirAll(filepath.Join(master, filepath.FromSlash(dir)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res, err := NewInitializer(nil, nil).Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo"})
+	if err != nil {
+		t.Fatalf("Init multirepo falló: %v", err)
+	}
+	var listing string
+	for _, note := range res.Notes {
+		if strings.Contains(note, "repositorios git") && strings.Contains(note, "--specs-repo") {
+			listing = note
+		}
+	}
+	if listing == "" {
+		t.Fatalf("faltaba la nota con los repositorios git encontrados: %q", res.Notes)
+	}
+	for _, want := range []string{"repo-api", "repo-web", "repo-specs", "--role"} {
+		if !strings.Contains(listing, want) {
+			t.Errorf("la nota no nombra %q: %s", want, listing)
+		}
+	}
+	for _, unwanted := range []string{"documentos", ".oculto"} {
+		if strings.Contains(listing, unwanted) {
+			t.Errorf("la nota no debía nombrar %q: %s", unwanted, listing)
+		}
+	}
+}
+
+// H-02: con el repositorio de specs y los roles declarados no se listan repositorios.
+func TestInitMultirepoWithSpecsAndRolesDoesNotListRepositories(t *testing.T) {
+	master := filepath.Join(t.TempDir(), "maestra")
+	for _, dir := range []string{"repo-backend/.git", "repo-frontend/.git", "repo-specs/.git"} {
+		if err := os.MkdirAll(filepath.Join(master, filepath.FromSlash(dir)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res, err := NewInitializer(nil, nil).Init(InitOptions{
+		Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs", Roles: multirepoRoles(),
+	})
+	if err != nil {
+		t.Fatalf("Init multirepo falló: %v", err)
+	}
+	if notesContain(res.Notes, "repositorios git encontrados") {
+		t.Errorf("con specs y roles declarados no debía listarse nada: %q", res.Notes)
+	}
+}
+
+// H-02: la orden que propone la nota con repositorio de specs (repetir el alta con --force y los
+// roles) declara los roles sobre el mismo repositorio de specs.
+func TestInitMultirepoSuggestedCommandDeclaresTheRoles(t *testing.T) {
+	master := filepath.Join(t.TempDir(), "maestra")
+	for _, dir := range []string{"repo-backend/.git", "repo-frontend/.git", "repo-specs/.git"} {
+		if err := os.MkdirAll(filepath.Join(master, filepath.FromSlash(dir)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ini := NewInitializer(nil, nil)
+	first, err := ini.Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs"})
+	if err != nil {
+		t.Fatalf("primer alta: %v", err)
+	}
+	if !notesContain(first.Notes, "--force --role") {
+		t.Fatalf("faltaba la orden con --force en las notas: %q", first.Notes)
+	}
+
+	second, err := ini.Init(InitOptions{Path: master, Name: "Multi", Topology: "multirepo", SpecsRepository: "repo-specs", Force: true, Roles: multirepoRoles()})
+	if err != nil {
+		t.Fatalf("la orden propuesta falló: %v", err)
+	}
+	data, err := os.ReadFile(second.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "repo-backend") || !strings.Contains(string(data), "repo-frontend") {
+		t.Errorf("el axiom.yaml regenerado no declara los roles:\n%s", data)
 	}
 }

@@ -297,6 +297,11 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		if _, versioned := gitcommon.GitRootFromFiles(home); !versioned {
 			notes = append(notes, workspace.UnversionedSpecWarning(home))
 		}
+		if strings.TrimSpace(opts.SpecsRepository) == "" || len(opts.Roles) == 0 {
+			if note := gitRepositoriesNote(absPath, opts.SpecsRepository); note != "" {
+				notes = append(notes, note)
+			}
+		}
 	}
 
 	// El alta multirepo se comprueba con el mismo localizador que usan los demás
