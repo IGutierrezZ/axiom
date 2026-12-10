@@ -20,6 +20,8 @@ type Report struct {
 	// Reason es el motivo del marcador cuando Impact es no_impact.
 	Reason       string             `json:"reason,omitempty"`
 	Capabilities []CapabilityReport `json:"capabilities"`
+	// Documents son los documentos de spec tipados (prov:SPD:5); no está sin ellos.
+	Documents []DocumentReport `json:"documents,omitempty"`
 	// Context solo está si el proyecto declara `technical_context`.
 	Context *ContextReport `json:"context,omitempty"`
 	// Written son los ficheros que la orden escribió, relativos a la raíz del workspace y con `/`.
@@ -101,6 +103,7 @@ func (i Integration) Report(written []string) Report {
 	for _, c := range i.Capabilities {
 		report.Capabilities = append(report.Capabilities, CapabilityReport{Name: c.Name, Path: i.relative(c.Path), Outcome: c.Outcome})
 	}
+	report.Documents = documentReports(i.Documents, i.relative)
 	for _, path := range written {
 		report.Written = append(report.Written, i.relative(path))
 	}

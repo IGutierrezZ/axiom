@@ -1,0 +1,35 @@
+schema: axiom.sdd-kickoff/v1
+change: spec-documentos-tipados
+sealed_at: 2026-12-10T11:44:12.073934Z
+sealed_by: Iñigo Gutiérrez Zufia <192148501+IGutierrezZ@users.noreply.github.com>
+kickoff:
+    flow_mode: sdd
+    execution_style: continuous
+    execution_style_source: explicit
+    handoff_policy: none
+    roles:
+        - role: fullstack
+          gate_policy: blocking
+          tasks_file: tasks.md
+          verify_file: verify-report.md
+    explainer_html: "no"
+lifecycle:
+    deployment_target: local
+    post_archive_policy: bug_only
+git:
+    integration_branch: main
+    branch_prefix: inc
+    exceptions:
+        prefix: inc
+    change_branch: inc/spec-documentos-tipados
+    repositories:
+        - path: .
+          name: axiom
+          role: change_branch
+          integration_branch: main
+          base: main
+          branches:
+            - name: inc/spec-documentos-tipados
+              kind: change
+            - name: inc/spec-documentos-tipados-archive
+              kind: archive

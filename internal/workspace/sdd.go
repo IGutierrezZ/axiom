@@ -25,6 +25,9 @@ type SDDConfig struct {
 	// workspaceRoot, tal cual) con requisitos del legado aún no adoptados, cuyos
 	// identificadores ocupan números al integrar; nil si no se declaran.
 	LegacySources []string
+	// SpecDocuments son los tipos de documento de spec tipado activados en
+	// `sdd.spec_documents` (H-95), de la lista cerrada SpecDocumentTypes; nil si no se declaran.
+	SpecDocuments []string
 }
 
 // ExplainerHTMLMode es `sdd.explainer_html`: si los cambios SDD del proyecto
@@ -38,7 +41,7 @@ const (
 )
 
 // sddKeys es la lista cerrada de claves del bloque `sdd:`.
-var sddKeys = []string{"iso", "id_pattern", "explainer_html", "legacy_sources"}
+var sddKeys = []string{"iso", "id_pattern", "explainer_html", "legacy_sources", "spec_documents"}
 
 // idPatternExample es la plantilla de ejemplo que citan los mensajes de error de
 // `sdd.id_pattern`.
@@ -57,7 +60,7 @@ var ErrISOWorkflowContradiction = errors.New("sdd.iso: true es incompatible con 
 func decodeSDD(node *yaml.Node) (*SDDConfig, error) {
 	node = resolveAlias(node)
 	if node == nil || node.Kind != yaml.MappingNode {
-		return nil, errors.New("el bloque 'sdd' debe ser un mapeo con las claves opcionales 'iso' (true o false), 'id_pattern' (una plantilla de texto o una lista de ellas), 'explainer_html' (ask, always o never) y 'legacy_sources' (una lista de rutas); para no declararlo, elimina el bloque")
+		return nil, errors.New("el bloque 'sdd' debe ser un mapeo con las claves opcionales 'iso' (true o false), 'id_pattern' (una plantilla de texto o una lista de ellas), 'explainer_html' (ask, always o never), 'legacy_sources' (una lista de rutas) y 'spec_documents' (una lista de tipos de documento de spec); para no declararlo, elimina el bloque")
 	}
 
 	errs := unknownKeys(node, "sdd", sddKeys)
@@ -101,6 +104,16 @@ func decodeSDD(node *yaml.Node) (*SDDConfig, error) {
 				continue
 			}
 			config.LegacySources = sources
+			continue
+		}
+
+		if key.Value == "spec_documents" {
+			types, err := sddSpecDocuments(key.Line, node.Content[i+1])
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			config.SpecDocuments = types
 			continue
 		}
 

@@ -246,7 +246,9 @@ func TestMarksPublishDelegatesWithTheBranchTheUserSaw(t *testing.T) {
 		t.Fatalf("pendientes = %+v", dto)
 	}
 	e.fake.result = marks.MarksPublishResult{Status: "published", Remote: "origin", Branch: "main", Commit: "abc1234",
-		PushedSHA: "def5678", Replayed: true, UncommittedDocs: []string{"changes/c/design.md"}}
+		PushedSHA: "def5678", Replayed: true, UncommittedDocs: []string{"changes/c/design.md"},
+		Warnings: []marks.MarksPublishWarning{{Code: "code_commits_unpublished", Label: "commits de código sin subir",
+			Message: "la rama inc/c de repo-backend tiene commits de código sin subir (abc1234)", Continuation: "sube tú la rama"}}}
 	resp, body := e.post("/api/increments/marks/publish", publishBody("c"))
 	if resp.StatusCode != http.StatusOK || body["status"] != "published" || body["pushed"] != "def5678" ||
 		body["replayed"] != true || body["branch"] != "main" || body["remote"] != "origin" {
@@ -254,6 +256,12 @@ func TestMarksPublishDelegatesWithTheBranchTheUserSaw(t *testing.T) {
 	}
 	if docs, _ := body["uncommittedDocs"].([]any); len(docs) != 1 {
 		t.Errorf("uncommittedDocs = %v", body["uncommittedDocs"])
+	}
+	// H-67: el aviso del código del rol sin subir llega a la UI sin convertirse en negativa.
+	if warnings, _ := body["warnings"].([]any); len(warnings) != 1 {
+		t.Errorf("warnings = %v", body["warnings"])
+	} else if w, _ := warnings[0].(map[string]any); w["code"] != "code_commits_unpublished" || w["continuation"] != "sube tú la rama" {
+		t.Errorf("aviso = %v", w)
 	}
 	if _, ok := body["marks"].(map[string]any); !ok {
 		t.Errorf("falta marks: %v", body)

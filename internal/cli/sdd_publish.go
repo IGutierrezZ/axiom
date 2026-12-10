@@ -268,6 +268,12 @@ func (m *MarksPublisher) PublishMarks(ctx context.Context, req marks.MarksPublis
 		CWD: req.CWD, Change: req.Change, Branch: req.Branch,
 		Only: []string{marks.FileName}, Replay: marks.Merge,
 	})
+	return marksPublishResult(result)
+}
+
+// marksPublishResult traduce el resultado de la publicación acotada al que conoce el panel, con sus
+// avisos (H-67) y su negativa tipada.
+func marksPublishResult(result sddpublish.Result) marks.MarksPublishResult {
 	out := marks.MarksPublishResult{
 		Status: string(result.Status), Remote: result.Remote, Branch: result.Branch,
 		Replayed: result.Replayed, UncommittedDocs: result.UncommittedDocs,
@@ -280,6 +286,11 @@ func (m *MarksPublisher) PublishMarks(ctx context.Context, req marks.MarksPublis
 	}
 	if result.Push != nil {
 		out.PushedSHA = result.Push.SHA
+	}
+	for _, warning := range result.Warnings {
+		out.Warnings = append(out.Warnings, marks.MarksPublishWarning{
+			Code: string(warning.Code), Label: warning.Label, Message: warning.Message, Continuation: warning.Continuation,
+		})
 	}
 	if refusal := result.Refusal; refusal != nil {
 		out.Refusal = &marks.MarksPublishRefusal{

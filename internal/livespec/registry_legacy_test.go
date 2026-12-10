@@ -1,6 +1,8 @@
 package livespec
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
@@ -25,5 +27,40 @@ func TestRegistryLegacyIDsOccupyNumbersWithoutBeingReferences(t *testing.T) {
 	}
 	if refs := reg.LookupIdentity("RF-TIM-001"); len(refs) != 0 {
 		t.Errorf("un ID del legado no es una aparición: %+v", refs)
+	}
+}
+
+// H-76: un ADDED con identificador definitivo que usa el legado aún no adoptado es una
+// colisión salvo que su cuerpo tenga una línea `Origen:` (adopción, RF-RID-18).
+func TestPlanIDsLegacyIDNeedsAnOriginToBeAdopted(t *testing.T) {
+	legacy := []string{"REQ-31.2", "REQ-31.3"}
+	plan := func(body string) error {
+		in := idInput(t, reqid.Default(), nil, source("facturacion", added(block("Abono parcial (REQ-31.2)", body))))
+		reg, err := LoadRegistry(t.TempDir(), RegistryOptions{Pattern: reqid.Default(), Legacy: legacy})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in.Registry = reg
+		_, err = PlanIDs(in)
+		return err
+	}
+
+	err := plan("El sistema DEBE admitir abonos parciales.")
+	var collision *CollisionError
+	if !errors.As(err, &collision) || collision.ID != "REQ-31.2" || collision.NextFree != "REQ-31.4" || !collision.Legacy {
+		t.Fatalf("sin `Origen:` debe colisionar con el legado: %v (%+v)", err, collision)
+	}
+	for _, want := range []string{"sdd.legacy_sources", "Origen:", "REQ-31.4"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("el mensaje debe nombrar %q: %s", want, err)
+		}
+	}
+
+	if err := plan("El sistema DEBE admitir abonos parciales.\n\nOrigen: docs/legado.md#abono-parcial (REQ-31.2)"); err != nil {
+		t.Fatalf("con `Origen:` es una adopción y se admite: %v", err)
+	}
+	// Una línea `Origen:` dentro de una valla es un ejemplo, no una adopción.
+	if err := plan("Texto.\n\n```\nOrigen: docs/legado.md#abono-parcial (REQ-31.2)\n```"); !errors.As(err, &collision) {
+		t.Fatalf("un `Origen:` dentro de una valla no adopta: %v", err)
 	}
 }

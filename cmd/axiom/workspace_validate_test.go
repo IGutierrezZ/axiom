@@ -433,6 +433,22 @@ func TestWorkspaceValidateFromAnExternalLinkedWorktreeIsCompliant(t *testing.T) 
 	wantOutput(t, output, "Directorio base: "+ws.Master, "Total rutas verificadas: 4")
 }
 
+// H-104: ejecutado en el repositorio de especificaciones de un multirepo, donde vive
+// axiom.yaml, `validate` valida contra la carpeta maestra que deduce ese axiom.yaml
+// (como `doctor`) y no da un falso NON-COMPLIANT con las rutas de los roles.
+func TestWorkspaceValidateFromTheSpecsRepositoryUsesTheMasterFolder(t *testing.T) {
+	ws := workspacetest.Canonical(t)
+
+	output, code := runAxiom(t, "workspace", "validate", "--path", ws.Specs)
+	if code != 0 {
+		t.Fatalf("salió con %d, se esperaba 0:\n%s", code, output)
+	}
+	wantOutput(t, output, "COMPLIANT", "Directorio base: "+ws.Master, "carpeta maestra")
+	if strings.Contains(output, "NON-COMPLIANT") {
+		t.Errorf("desde el repositorio de especificaciones no debe haber falsos errores:\n%s", output)
+	}
+}
+
 // Un worktree sin marcador propio y sin planning home en su checkout principal no
 // se valida contra nada: el rechazo de siempre, con código 1.
 func TestWorkspaceValidateFromALinkedWorktreeWithoutAnyMarkerKeepsTheError(t *testing.T) {

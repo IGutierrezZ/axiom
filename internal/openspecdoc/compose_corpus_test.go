@@ -50,7 +50,7 @@ func composeCorpusIdentity(t *testing.T, p reqid.Pattern, perRequirement func(do
 			t.Fatal(err)
 		}
 		text := strings.ReplaceAll(string(data), "\r\n", "\n")
-		doc := parseSpecDocument(text)
+		doc := parseBlockDocument(requirementGrammar, text)
 		var names []string
 		for _, s := range doc.Segments {
 			if s.IsRequirement {
@@ -75,7 +75,7 @@ func composeCorpusIdentity(t *testing.T, p reqid.Pattern, perRequirement func(do
 			k++
 
 			// El bloque debe sobrevivir al análisis de deltas (que ignora lo que hay dentro de vallas).
-			block := parseDeltaRequirementBlocks(s.Text, fencedRanges(s.Text), 0)
+			block := parseDeltaBlocks(requirementGrammar, s.Text, fencedRanges(s.Text), 0)
 			if len(block) != 1 || block[0].Text != s.Text {
 				continue
 			}

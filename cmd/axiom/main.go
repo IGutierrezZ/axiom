@@ -1181,6 +1181,7 @@ func runUI(args []string) {
 		os.Exit(1)
 	case dashboard.ProbeOurs:
 		fmt.Printf("Axiom ya está activo en http://127.0.0.1:%d\n", *portFlag)
+		warnIfServingAnotherWorkspace(context.Background(), os.Stdout, *portFlag, baseDir)
 		if err := openUISession(*portFlag, secret, opts.open()); err != nil {
 			fmt.Printf("[ERROR] %v\n", err)
 			os.Exit(1)
@@ -1813,11 +1814,7 @@ func runProjectList(args []string) {
 		if w.ID == cfg.ActiveWorkspace || w.Path == cfg.ActiveWorkspace {
 			activeMark = "★ SÍ"
 		}
-		status := "CONFIGURADO"
-		if !fileExists(filepath.Join(w.Path, "axiom.yaml")) {
-			status = "SIN CONFIG"
-		}
-		fmt.Printf("%-18s %-20s %-8s %-20s %-14s %s\n", w.ID, w.Name, activeMark, w.Topology, status, w.Path)
+		fmt.Printf("%-18s %-20s %-8s %-20s %-14s %s\n", w.ID, w.Name, activeMark, w.Topology, projectConfigStatus(w.Path), w.Path)
 	}
 	fmt.Println()
 }

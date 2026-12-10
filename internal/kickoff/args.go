@@ -584,6 +584,19 @@ func ValidateGateRecordArgs(parsed GateRecordArgs) error {
 		// Axiom no comprueba una atestación (VerifyIntegrationEvidence): sin texto no queda evidencia (H-57).
 		return fmt.Errorf("gate record --evidence-kind attestation requiere --evidence \"<texto>\" con lo que se comprobó: Axiom no puede verificar una atestación y el texto es la única evidencia que queda registrada")
 	}
+	if parsed.EvidenceKind == EvidenceDeployment && strings.TrimSpace(parsed.Evidence) == "" {
+		// Tampoco un despliegue se comprueba, y su aprobación cierra las tareas diferidas (H-81).
+		return fmt.Errorf("gate record --evidence-kind deployment requiere --evidence \"<entorno o URL>\" con el despliegue comprobado: Axiom no puede verificar un despliegue, el texto es la única evidencia que queda registrada y esta aprobación cierra las tareas diferidas")
+	}
+	if parsed.Commit != "" && parsed.EvidenceKind != EvidencePRMerged {
+		// Solo pr_merged lee --commit (cli.evidenceRefFromArgs): con otra clase el SHA se perdía
+		// sin aviso (H-102). Se rechaza, como --commit-review fuera de su compuerta.
+		got := "sin `--evidence-kind`"
+		if parsed.EvidenceKind != "" {
+			got = fmt.Sprintf("con `--evidence-kind %s`", parsed.EvidenceKind)
+		}
+		return fmt.Errorf("`--commit` solo acompaña a `--evidence-kind pr_merged`, la única evidencia que comprueba un commit, y %s se perdería sin registrarse; repite `axiom sdd gate record` sin `--commit` y nombra los commits en `--evidence`, o usa `--evidence-kind pr_merged --commit <sha>`", got)
+	}
 	if parsed.EvidenceKind == EvidencePRMerged {
 		if strings.TrimSpace(parsed.Commit) == "" {
 			return fmt.Errorf("gate record --evidence-kind pr_merged requiere --commit")

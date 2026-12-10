@@ -1029,24 +1029,24 @@ func (s *Service) MigrateIncompleteTasksToCumulative(changeName, role string) (i
 		if err != nil {
 			continue
 		}
+		// Solo migran las pendientes corrientes del analizador único (H-84, H-85): una `[diferida: …]`
+		// sigue intacta en su plan (RF-ARC-20) y una casilla de un bloque de código es un ejemplo.
 		lines := strings.Split(string(data), "\n")
-		var modifiedLines []string
 		fileChanged := false
-		for _, line := range lines {
-			trimmed := strings.TrimSpace(line)
-			if strings.HasPrefix(trimmed, "- [ ]") {
-				incompleteTasks = append(incompleteTasks, trimmed)
-				taskText := strings.TrimPrefix(trimmed, "- [ ]")
-				taskText = strings.TrimSpace(taskText)
-				indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
-				modifiedLines = append(modifiedLines, fmt.Sprintf("%s- [x] ~~(migrada a acumulativo %s)~~ %s", indent, role, taskText))
-				fileChanged = true
-			} else {
-				modifiedLines = append(modifiedLines, line)
+		for _, task := range multirole.ScanTaskLines(string(data)) {
+			if !task.Pending() {
+				continue
 			}
+			line := lines[task.Line-1]
+			trimmed := strings.TrimSpace(line)
+			incompleteTasks = append(incompleteTasks, trimmed)
+			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+			bullet := strings.Replace(multirole.TaskCheckbox.FindString(trimmed), "[ ]", "[x]", 1)
+			lines[task.Line-1] = fmt.Sprintf("%s%s ~~(migrada a acumulativo %s)~~ %s", indent, bullet, role, task.Text)
+			fileChanged = true
 		}
 		if fileChanged {
-			_ = os.WriteFile(tf, []byte(strings.Join(modifiedLines, "\n")), 0644)
+			_ = os.WriteFile(tf, []byte(strings.Join(lines, "\n")), 0644)
 		}
 	}
 
