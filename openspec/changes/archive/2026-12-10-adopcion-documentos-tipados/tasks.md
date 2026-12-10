@@ -58,8 +58,8 @@ Superficie prohibida: `internal/openspecdoc/**`, `internal/livespec/**`, `intern
 
 ## Fase 5: entrega
 
-- [ ] 5.1 `gofmt -l` y `bash scripts/deadcode-ratchet.sh`; `git push -u origin inc/adopcion-documentos-tipados` y `gh pr create` a mano.
-- [ ] 5.2 CI en verde (RED y GREEN observados en la CI); corregir y volver a subir.
+- [x] 5.1 `gofmt -l` y `bash scripts/deadcode-ratchet.sh`; `git push -u origin inc/adopcion-documentos-tipados` y `gh pr create` a mano.
+- [x] 5.2 CI en verde (RED y GREEN observados en la CI); corregir y volver a subir. PR #492: primer pase con un único fallo (`TestRepositoryLegacyIDResidues`), corregido en `e183f380d`; segundo pase con todas las pruebas en verde; fusionada en `ca4d29888`.
 
 ## Evidencia
 

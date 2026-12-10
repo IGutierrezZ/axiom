@@ -48,4 +48,10 @@ Decisiones 1-7 implementadas como se describen: `addedEntry`/`originHolder` (1),
 
 Fuera de alcance conocidos (no contados): H-121, H-123 (`archive-compose` no compone documentos tipados, anotado en el skill de archivo), H-127.
 
-**Estado:** no limpio — la CI de la PR #492 no ha terminado (Go Tests (cli), Go Tests (rest) y Toolchain Meta Tests pendientes).
+## Actualización tras la CI (2026-12-10)
+
+- Primera ejecución: `Go Tests (rest)` falló solo en `TestRepositoryLegacyIDResidues` (`internal/idmigration/repository_test.go:213`): la delta copia escenarios con `REQ-40.1` y `REQ-41.1` como ejemplo del patrón por defecto, sin declarar en `internal/idmigration/residues.yaml`. Corregido en `e183f380d` (entrada `default-pattern-example`, que se retira al archivar, como en `adopcion-secciones`).
+- Segunda ejecución sobre `e183f380d`: todos los jobs de pruebas en verde, `Go Tests (cli)`, `Go Tests (rest)`, `Toolchain Meta Tests` y `Unit Tests` incluidos; solo `Analyze (go)` (CodeQL, informativo) seguía pendiente. `mergeStateStatus: UNSTABLE`; PR #492 fusionada en `ca4d29888`.
+- W1 queda resuelto. S1 y S2 siguen como sugerencias: ningún golden falló.
+
+**Estado:** limpio

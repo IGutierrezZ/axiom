@@ -57,8 +57,18 @@ Definir cómo un proyecto que llega con documentación de requisitos previa, en 
 4. La propuesta es determinista: el mismo árbol produce la misma propuesta, las mismas evidencias y el mismo orden de plantillas.
 5. `scan` NO DEBE escribir `axiom.yaml` ni ofrecer una opción que lo escriba, con o sin `--change`; la persona declara el patrón.
 
+**Tipo propuesto por unidad.** `scan` DEBE sugerir para cada unidad un tipo de destino en el campo aditivo `kind` de la unidad (omitido cuando no hay propuesta; el formato `v1` no sube de versión y el campo no interviene en la vigencia del inventario). La propuesta es determinista y se decide en este orden:
+
+1. `requisito` cuando el título de la unidad lleva un identificador ajeno;
+2. si no, el tipo de la lista cerrada de documentos tipados (`glosario`, `modelo-datos`, `flujos`, `interfaz`, `integraciones`, `seguridad`; RF-SPD-01) cuyas palabras clave aparecen en el título de la unidad, sin distinguir mayúsculas ni tildes;
+3. si no, el tipo cuyas palabras clave aparecen en el nombre del fichero;
+4. si no, `requisito` cuando la sección de la unidad trae identificadores ajenos;
+5. si no, ninguna propuesta.
+
+El tipo es solo una propuesta para quien redacta la migración: `scan` lo propone aunque el proyecto no active ese tipo en `sdd.spec_documents`, y `adopt check` NO DEBE imponerlo. El informe de texto muestra el tipo propuesto junto a cada unidad.
+
 Supuesto: el inventario con `--change` es la referencia de cobertura de RF-ADP-03; sin esa opción, el detector del hub lo reutiliza sin escribir (RF-HUB-10 de `multi-project-hub`). Los identificadores ajenos que `scan` reconoce son los de su lista cerrada de prefijos; con un prefijo fuera de ella no hay propuesta y la persona puede declarar el patrón a mano.
-(Previously: la propuesta era un patrón candidato único (`template`); cualquier mezcla de series, como `RF` y `RNF`, quedaba como conflicto sin plantilla.)
+(Previously: la propuesta era un patrón candidato único (`template`); cualquier mezcla de series, como `RF` y `RNF`, quedaba como conflicto sin plantilla. Antes de los documentos tipados, la unidad no llevaba ningún tipo propuesto.)
 
 #### Scenario: El inventario lista orígenes y unidades sin escribir
 - **DADO** un proyecto con `docs/requisitos.md` con dos encabezados que contienen `RF-001` y `RF-002`
@@ -145,12 +155,36 @@ Supuesto: el inventario con `--change` es la referencia de cobertura de RF-ADP-0
 - **ENTONCES** `axiom.yaml` queda byte a byte igual
 - **Y** la orden no admite ninguna opción que escriba el patrón
 
+#### Scenario: El escaneo propone el tipo de cada unidad
+- **DADO** un `docs/00_Glosario.md` con las unidades `Glosario`, `Paciente` y `Cita`, y un `docs/requisitos.md` con `## Alta de paciente (RF-001)` y `## Modelo de datos`
+- **CUANDO** se ejecuta `adopt scan --json`
+- **ENTONCES** las tres unidades del glosario llevan `kind: glosario`
+- **Y** la unidad `Alta de paciente (RF-001)` lleva `kind: requisito` y `Modelo de datos` lleva `kind: modelo-datos`
+
+#### Scenario: El título con identificador manda sobre el nombre del fichero
+- **DADO** un `docs/glosario.md` con una unidad `## Término RF-010` y otra `## Cita` cuya sección menciona `RF-001`
+- **CUANDO** se ejecuta `adopt scan --json`
+- **ENTONCES** la primera unidad lleva `kind: requisito` y la segunda `kind: glosario`
+
+#### Scenario: Sin propuesta no hay campo `kind`
+- **DADO** un `docs/requisitos.md` con una unidad `## Introducción` sin identificadores ni palabras clave
+- **CUANDO** se ejecuta `adopt scan --json`
+- **ENTONCES** esa unidad no lleva el campo `kind`
+- **Y** un lector del formato `v1` anterior lee el inventario sin cambios
+
+#### Scenario: `check` no impone el tipo propuesto
+- **DADO** una unidad con `kind: glosario` migrada a un requisito con su escenario y su `Origen:`
+- **CUANDO** se ejecuta `adopt check`
+- **ENTONCES** no se reporta ningún fallo por el tipo
+
 ---
 
 ### Requirement: Formato del Cambio de Adopción (RF-ADP-02)
 
-Un cambio de adopción es un cambio SDD ordinario (kickoff, compuertas y archivado normales) cuya delta de spec DEBE contener únicamente `## ADDED Requirements`. Cada requisito DEBE llevar en su título exactamente un identificador: o bien un identificador definitivo válido según el patrón declarado (`(RF-001)` con `RF-<NNN>`; `(REQ-n.m)` con el patrón por defecto), o bien un identificador provisional de RF-RID-09 (`(prov:<series>:<ordinal>)`). Cada requisito DEBE llevar en su cuerpo al menos una línea `Origen: <ruta>#<ancla> (<ID original>)`, donde `<ID original>` es el identificador de la unidad en el origen cuando existe y se omite cuando la unidad no tiene identificador. Las unidades del inventario que no se migran DEBEN figurar en una lista `Descartado:` del cambio, cada una con su motivo (`<ruta>#<ancla>: <motivo>`, no vacío); la ubicación exacta de la lista dentro de la carpeta del cambio la fija el diseño. La composición al archivar conserva el texto `Origen:` del cuerpo sin tratamiento especial.
-(Previously: el título llevaba un identificador `(REQ-n.m)` fijo del patrón por defecto, sin identificadores del cliente ni provisionales.)
+Un cambio de adopción es un cambio SDD ordinario (kickoff, compuertas y archivado normales) cuya delta de spec DEBE contener únicamente `## ADDED Requirements` en `specs/<capacidad>/spec.md` y, en los documentos de spec tipados (`specs/<capacidad>/<tipo>.md`, RF-SPD-02 y RF-SPD-03), únicamente `## ADDED Entries`. El cambio DEBE traer al menos una de esas deltas; una capacidad PUEDE traer solo deltas tipadas. Cada requisito DEBE llevar en su título exactamente un identificador: o bien un identificador definitivo válido según el patrón declarado (`(RF-001)` con `RF-<NNN>`; `(REQ-n.m)` con el patrón por defecto), o bien un identificador provisional de RF-RID-09 (`(prov:<series>:<ordinal>)`). Cada requisito DEBE llevar en su cuerpo al menos una línea `Origen: <ruta>#<ancla> (<ID original>)`, donde `<ID original>` es el identificador de la unidad en el origen cuando existe y se omite cuando la unidad no tiene identificador. Las unidades del inventario que no se migran DEBEN figurar en una lista `Descartado:` del cambio, cada una con su motivo (`<ruta>#<ancla>: <motivo>`, no vacío); la ubicación exacta de la lista dentro de la carpeta del cambio la fija el diseño. La composición al archivar conserva el texto `Origen:` del cuerpo sin tratamiento especial.
+
+**Entradas de documentos tipados.** Una unidad que no es un requisito (un término de glosario, una entidad del modelo de datos, un flujo, una pantalla, un sistema externo o un control de seguridad) PUEDE migrarse a una entrada `### <Título>` de la delta `<tipo>.md` de un tipo activado en `sdd.spec_documents`. Cada entrada DEBE llevar en su cuerpo al menos una línea `Origen: <ruta>#<ancla> (<ID original>)`, con la misma forma que en un requisito, y NO lleva identificador ni escenario: su clave es el título. Así lo que no es un requisito se migra en lugar de descartarse; `Descartado:` queda para lo que de verdad no aporta, como una portada, un índice o un historial de versiones. La guía de adopción de la skill `sdd-spec` NO DEBE pedir que se descarte un glosario.
+(Previously: la delta solo admitía `## ADDED Requirements` y lo que no era un requisito, como un glosario, solo se podía descartar; la guía pedía descartarlo. Antes: el título llevaba un identificador `(REQ-n.m)` fijo del patrón por defecto, sin identificadores del cliente ni provisionales.)
 
 #### Scenario: Requisito migrado con su procedencia
 - **DADO** un proyecto con `sdd.id_pattern: RF-<NNN>` y un requisito `(RF-001)` con `Origen: docs/requisitos.md#rf-001 (RF-001)` y un escenario
@@ -177,12 +211,34 @@ Un cambio de adopción es un cambio SDD ordinario (kickoff, compuertas y archiva
 - **CUANDO** se analiza el cambio
 - **ENTONCES** ambas unidades cuentan como cubiertas por ese requisito
 
+#### Scenario: Un término de glosario se migra a una entrada
+- **DADO** un proyecto con `sdd.spec_documents: [glosario]` y una delta `specs/proyecto/glosario.md` con `## ADDED Entries` y `### Paciente` que lleva `Origen: docs/00_Glosario.md#paciente`
+- **CUANDO** se analiza el cambio de adopción
+- **ENTONCES** la entrada se reconoce con su procedencia, sin identificador ni escenario
+- **Y** la unidad `docs/00_Glosario.md#paciente` cuenta como cubierta por esa entrada
+
+#### Scenario: La guía no pide descartar el glosario
+- **DADO** el texto de la guía de adopción de `sdd-spec`
+- **CUANDO** se inspecciona (pin de texto)
+- **ENTONCES** propone migrar el glosario, el modelo de datos y el resto de información no normativa a entradas de documentos tipados
+- **Y** no menciona el glosario entre lo que se descarta
+
 ---
 
 ### Requirement: `axiom archive adopt check --change <cambio>` Verifica el Cambio de Adopción (RF-ADP-03)
 
-`axiom archive adopt check --change <cambio> [--path <dir>] [--json]` DEBE verificar de forma determinista, sin modelo y sin escribir ningún fichero, midiendo con el patrón efectivo del proyecto (el declarado en `axiom.yaml`, `sdd.id_pattern`, o el por defecto; el mismo que usan `archive-integrate` y el resto de verbos): (a) formato: la delta solo contiene `## ADDED Requirements` y cada requisito tiene en su título un identificador definitivo conforme al patrón efectivo o un provisional válido (RF-RID-09); (b) unicidad: ningún identificador se repite dentro del cambio ni coincide con uno de `openspec/specs/` o de otro cambio activo, comparando por clave de identidad (serie, número entero) y no por cadena, de modo que `RF-1` y `RF-001` cuentan como el mismo identificador y por tanto duplicado; (c) escenarios: cada requisito tiene al menos un `#### Scenario:`; (d) procedencia: cada requisito tiene al menos una línea `Origen:` y cada `Origen:` resuelve a un fichero y a un ancla existentes; (e) cobertura: cada unidad del alcance del inventario (todas las del inventario cuando este no lleva alcance) figura en algún `Origen:` o en `Descartado:` con motivo no vacío; las unidades de un documento compartido que quedan fuera del alcance NO se exigen ni fallan; (f) coincidencia del identificador original: cuando el título lleva un identificador definitivo, y alguna línea `Origen:` trae `<ID original>`, el identificador del título DEBE coincidir con el `<ID original>` de al menos una de esas líneas (comparando por clave de identidad); un título con identificador provisional cuyo `Origen:` trae `<ID original>` se rechaza, porque el identificador del cliente se conserva; (g) patrón declarado (`pattern_undeclared`): cuando el inventario guardado trae identificadores ajenos en las unidades del alcance y el patrón efectivo no los reconoce como válidos (no hay `sdd.id_pattern` y el por defecto no los cubre, o el declarado no los cubre), la orden DEBE rechazar con un motivo que cite las líneas exactas de `sdd:` / `id_pattern:` que hay que copiar en `axiom.yaml`, y que sea la lista de plantillas propuestas cuando el origen mezcla series; (h) unidad ya adoptada (`unit_already_adopted`): por cada unidad del alcance que otro cambio activo o un cambio archivado ya cubre, la orden DEBE fallar nombrando la unidad y ese cambio. Otro cambio cubre una unidad cuando la cita en una línea `Origen:` de su delta o la lista en `## Descartado` de su `adoption.md`; para los cambios archivados cuentan además los `Origen:` de la spec viva (`openspec/specs/`). El mero inventario de otro cambio NO reclama ninguna unidad. El cambio que se comprueba se excluye a sí mismo. La regla se deriva de los identificadores ajenos del inventario guardado, de modo que también funciona con inventarios escritos antes de este cambio. La regla de serie única por cambio ya NO existe: un cambio de adopción PUEDE usar la serie, el prefijo o el dominio que el patrón declarado admita. La orden DEBE reportar todos los fallos, no solo el primero, cada uno con un motivo tipado que nombre el requisito o la unidad y la regla incumplida, y finalizar con código distinto de cero si hay alguno. Sin inventario en la carpeta del cambio, DEBE rechazar con un motivo tipado que remita a `axiom archive adopt scan --change <cambio>`. Un patrón declarado inaccesible o inválido DEBE dar el mismo error accionable que el resto de verbos.
-(Previously: la cobertura exigía todas las unidades de los documentos del inventario, sin distinguir el alcance, y no existía la regla `unit_already_adopted`: nada comprobaba que dos cambios adoptaran la misma unidad. Antes: formato y unicidad se medían con el patrón por defecto fijo `REQ-n.m`, no admitía provisionales, comparaba la unicidad por cadena, no comparaba el identificador original con el del título, no existía `pattern_undeclared` y una regla de serie única rechazaba mezclas y series existentes.)
+`axiom archive adopt check --change <cambio> [--path <dir>] [--json]` DEBE verificar de forma determinista, sin modelo y sin escribir ningún fichero, midiendo con el patrón efectivo del proyecto (el declarado en `axiom.yaml`, `sdd.id_pattern`, o el por defecto; el mismo que usan `archive-integrate` y el resto de verbos): (a) formato: la delta solo contiene `## ADDED Requirements` en `spec.md` y `## ADDED Entries` en los documentos tipados, y cada requisito tiene en su título un identificador definitivo conforme al patrón efectivo o un provisional válido (RF-RID-09); (b) unicidad: ningún identificador se repite dentro del cambio ni coincide con uno de `openspec/specs/` o de otro cambio activo, comparando por clave de identidad (serie, número entero) y no por cadena, de modo que `RF-1` y `RF-001` cuentan como el mismo identificador y por tanto duplicado; (c) escenarios: cada requisito tiene al menos un `#### Scenario:`; (d) procedencia: cada requisito, y cada entrada tipada, tiene al menos una línea `Origen:` y cada `Origen:` resuelve a un fichero y a un ancla existentes; (e) cobertura: cada unidad del alcance del inventario (todas las del inventario cuando este no lleva alcance) figura en algún `Origen:` (de un requisito o de una entrada tipada) o en `Descartado:` con motivo no vacío; las unidades de un documento compartido que quedan fuera del alcance NO se exigen ni fallan; (f) coincidencia del identificador original: cuando el título lleva un identificador definitivo, y alguna línea `Origen:` trae `<ID original>`, el identificador del título DEBE coincidir con el `<ID original>` de al menos una de esas líneas (comparando por clave de identidad); un título con identificador provisional cuyo `Origen:` trae `<ID original>` se rechaza, porque el identificador del cliente se conserva; (g) patrón declarado (`pattern_undeclared`): cuando el inventario guardado trae identificadores ajenos en las unidades del alcance y el patrón efectivo no los reconoce como válidos (no hay `sdd.id_pattern` y el por defecto no los cubre, o el declarado no los cubre), la orden DEBE rechazar con un motivo que cite las líneas exactas de `sdd:` / `id_pattern:` que hay que copiar en `axiom.yaml`, y que sea la lista de plantillas propuestas cuando el origen mezcla series; (h) unidad ya adoptada (`unit_already_adopted`): por cada unidad del alcance que otro cambio activo o un cambio archivado ya cubre, la orden DEBE fallar nombrando la unidad y ese cambio. Otro cambio cubre una unidad cuando la cita en una línea `Origen:` de su delta (de un requisito o de una entrada ADDED o MODIFIED de un documento tipado) o la lista en `## Descartado` de su `adoption.md`; para los cambios archivados cuentan además los `Origen:` de la spec viva (`openspec/specs/`), tanto de los requisitos de `spec.md` como de las entradas de los documentos tipados; el fallo nombra la entrada y su documento cuando la reclama una entrada. El mero inventario de otro cambio NO reclama ninguna unidad. El cambio que se comprueba se excluye a sí mismo. La regla se deriva de los identificadores ajenos del inventario guardado, de modo que también funciona con inventarios escritos antes de este cambio. La regla de serie única por cambio ya NO existe: un cambio de adopción PUEDE usar la serie, el prefijo o el dominio que el patrón declarado admita. La orden DEBE reportar todos los fallos, no solo el primero, cada uno con un motivo tipado que nombre el requisito o la unidad y la regla incumplida, y finalizar con código distinto de cero si hay alguno. Sin inventario en la carpeta del cambio, DEBE rechazar con un motivo tipado que remita a `axiom archive adopt scan --change <cambio>`. Un patrón declarado inaccesible o inválido DEBE dar el mismo error accionable que el resto de verbos.
+
+**Documentos tipados.** La orden DEBE leer, en cada `specs/<capacidad>/` del cambio, la delta `<tipo>.md` de cada tipo de la lista cerrada de RF-SPD-01, y DEBE aplicarle:
+
+1. Formato: un fichero de un tipo que el proyecto no activa en `sdd.spec_documents` es un fallo `format` que nombra el fichero y la clave; una sección `## MODIFIED Entries`, `## REMOVED Entries` o `## RENAMED Entries`, un encabezado `## ` que no es una sección de entradas o una delta tipada sin ninguna entrada ADDED es un fallo `format`. Un cambio sin ninguna delta, de requisitos ni tipada, es un fallo `format`.
+2. Unicidad: dos entradas con el mismo título en la misma delta tipada, o una entrada ADDED cuyo título ya existe en `openspec/specs/<capacidad>/<tipo>.md`, son un fallo `uniqueness` que nombra el título y el documento.
+3. Procedencia: cada entrada DEBE llevar al menos un `Origen:`, y cada `Origen:` se resuelve con las mismas reglas que el de un requisito, alcance del inventario incluido; los fallos nombran la entrada.
+4. Las reglas de identificador del título, de escenario y de coincidencia del identificador original (`origin_id`) NO se aplican a las entradas; el `<ID original>` de su `Origen:` se conserva como texto.
+5. `pattern_undeclared` y `foreign_id_conflict` NO cuentan las unidades del alcance que solo cubren entradas tipadas (ningún requisito del cambio las cita), igual que no cuentan las descartadas: sus identificadores no pasan a ser identificadores de la spec viva.
+
+Sin ninguna delta tipada, la orden se comporta exactamente igual que antes.
+(Previously: la delta tipada no se leía, lo que no era un requisito solo se cubría descartándolo y las reclamaciones de `unit_already_adopted` solo leían los `Origen:` de requisitos. Antes: la cobertura exigía todas las unidades de los documentos del inventario, sin distinguir el alcance, y no existía la regla `unit_already_adopted`: nada comprobaba que dos cambios adoptaran la misma unidad. Antes: formato y unicidad se medían con el patrón por defecto fijo `REQ-n.m`, no admitía provisionales, comparaba la unicidad por cadena, no comparaba el identificador original con el del título, no existía `pattern_undeclared` y una regla de serie única rechazaba mezclas y series existentes.)
 
 #### Scenario: Un cambio válido pasa
 - **DADO** un cambio de adopción con solo ADDED, identificadores únicos conformes al patrón efectivo, escenarios, `Origen:` resolubles y todas las unidades cubiertas o descartadas con motivo
@@ -358,6 +414,47 @@ Un cambio de adopción es un cambio SDD ordinario (kickoff, compuertas y archiva
 - **DADO** cualquier cambio de adopción, válido o no
 - **CUANDO** se ejecuta `adopt check`
 - **ENTONCES** no se crea ni se modifica ningún fichero, `axiom.yaml` incluido
+
+#### Scenario: Un glosario y una sección del modelo de datos se adoptan sin descartar nada
+- **DADO** un proyecto con `sdd.spec_documents: [glosario, modelo-datos]`, un inventario con alcance `docs/00_Glosario.md` y `docs/funcional.md#modelo-de-datos`, y un cambio con `specs/proyecto/glosario.md` y `specs/proyecto/modelo-datos.md` cuyas entradas ADDED citan cada unidad del alcance en un `Origen:`
+- **CUANDO** se ejecuta `adopt check` sin `adoption.md`
+- **ENTONCES** finaliza con código `0`
+- **Y** el cambio no trae `spec.md`
+
+#### Scenario: Una delta tipada con MODIFIED se rechaza
+- **DADO** una delta `specs/proyecto/glosario.md` con `## MODIFIED Entries`
+- **CUANDO** se ejecuta `adopt check`
+- **ENTONCES** falla la regla `format` nombrando el fichero y la sección
+
+#### Scenario: Un tipo no activado se rechaza
+- **DADO** un proyecto con `sdd.spec_documents: [glosario]` y una delta `specs/proyecto/seguridad.md`
+- **CUANDO** se ejecuta `adopt check`
+- **ENTONCES** falla la regla `format` nombrando `specs/proyecto/seguridad.md` y `sdd.spec_documents`
+
+#### Scenario: Una entrada sin `Origen:` se rechaza
+- **DADO** una entrada ADDED `### Paciente` de una delta de glosario sin línea `Origen:`
+- **CUANDO** se ejecuta `adopt check`
+- **ENTONCES** falla la regla `origin` nombrando la entrada
+
+#### Scenario: Un título de entrada repetido o ya integrado se rechaza
+- **DADO** una delta de glosario con dos entradas `### Paciente`, o con `### Cita` cuando `openspec/specs/proyecto/glosario.md` ya tiene `### Cita`
+- **CUANDO** se ejecuta `adopt check`
+- **ENTONCES** falla la regla `uniqueness` nombrando el título y el documento
+
+#### Scenario: Una unidad con identificadores migrada a una entrada no exige patrón
+- **DADO** un proyecto sin `sdd.id_pattern` y una unidad de glosario cuya sección menciona `RF-001`, migrada solo a una entrada
+- **CUANDO** se ejecuta `adopt check`
+- **ENTONCES** no se reporta `pattern_undeclared` ni `origin_id`
+
+#### Scenario: Una unidad citada por una entrada de otro cambio ya está adoptada
+- **DADO** un cambio archivado cuya delta `specs/proyecto/glosario.md` cita `Origen: docs/00_Glosario.md#paciente` y un cambio con alcance `docs/00_Glosario.md`
+- **CUANDO** se ejecuta `adopt check` sobre este último
+- **ENTONCES** falla con la regla `unit_already_adopted` nombrando la unidad, el cambio archivado, la entrada `Paciente` y el documento `glosario`
+
+#### Scenario: Sin deltas tipadas el comportamiento no cambia
+- **DADO** un cambio de adopción con solo `specs/<capacidad>/spec.md`
+- **CUANDO** se ejecuta `adopt check`
+- **ENTONCES** el informe es el mismo que antes de este cambio
 
 ---
 
@@ -565,11 +662,18 @@ Con un inventario que lleva `scope`, `axiom archive adopt check` DEBE exigir la 
 
 `axiom archive adopt status [--path <dir>] [--json]` DEBE informar, de solo lectura y de forma informativa, el avance de la adopción del proyecto por cada documento del legado. Los documentos del legado son los declarados en `sdd.legacy_sources` (recorridos con las reglas de RF-RID-18) más los documentos citados en los inventarios y en los `Origen:` de los cambios archivados. Para cada documento, DEBE contar sus unidades (las del fichero actual) como adoptadas, descartadas o pendientes:
 
-- **Adoptada:** la unidad se cita en una línea `Origen:` de la delta de un cambio archivado o de un requisito de la spec viva; el informe DEBE nombrar el cambio y el requisito.
+- **Adoptada:** la unidad se cita en una línea `Origen:` de la delta de un cambio archivado (de un requisito o de una entrada de un documento tipado) o de un requisito o una entrada tipada de la spec viva; el informe DEBE nombrar el cambio y el requisito o, para una entrada, su título y el tipo de su documento (`document` en JSON, aditivo y omitido para los requisitos).
 - **Descartada:** la unidad figura en el `## Descartado` de un cambio archivado; el informe DEBE nombrar el cambio.
 - **Pendiente:** el resto de las unidades. Lo que un cambio activo está adoptando aparece como pendiente: la orden no tiene columna de cambios activos.
 
 La orden DEBE ofrecer salida de texto y `--json`, NO DEBE escribir ningún fichero, y lo pendiente es progreso, nunca un fallo: DEBE finalizar con código `0` aunque haya unidades pendientes. Un ancla reclamada por un cambio archivado o por la spec viva que ya no existe en el documento actual DEBE informarse como aviso, sin cambiar el código de salida. La orden NO DEBE requerir que exista `openspec/` y, en `multirepo`, DEBE operar sobre el repositorio de especificaciones como RF-ADP-06.
+(Previously: solo contaban como adoptadas las unidades citadas por un `Origen:` de un requisito.)
+
+#### Scenario: Una entrada tipada de la spec viva cuenta como adoptada
+- **DADO** un `openspec/specs/proyecto/glosario.md` con la entrada `### Paciente` y `Origen: docs/00_Glosario.md#paciente`
+- **CUANDO** se ejecuta `adopt status --json`
+- **ENTONCES** la unidad `docs/00_Glosario.md#paciente` consta como adoptada con la capacidad `proyecto`, el requisito `Paciente` y `document: glosario`
+- **Y** la salida de texto nombra la entrada y su documento
 
 #### Scenario: Cuenta adoptadas, descartadas y pendientes por documento
 - **DADO** un `docs/req.md` con cuatro unidades, una cubierta por un `Origen:` del cambio archivado `adopcion-a` en el requisito `RF-001`, una descartada en el `## Descartado` de `adopcion-a` y dos sin reclamar
