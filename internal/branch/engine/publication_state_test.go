@@ -455,3 +455,53 @@ func TestPublicationStateMultirepoSeesUnpublishedRoleCode(t *testing.T) {
 		t.Errorf("tras subir la rama del rol, CodeBranches = %+v", state.CodeBranches)
 	}
 }
+
+// H-152: sin documentos de otro cambio en el rango, la configuración sube con este cambio, como en
+// `publish`: sus commits no son ajenos ni código y van en ConfigCommits (el aviso previo). Uno que
+// toca además código cuenta también como código.
+func TestPublicationStateConfigWithoutOtherChangesIsCarried(t *testing.T) {
+	t.Parallel()
+	_, worktree, _ := stateWorktree(t)
+	request := branch.PublicationRequest{CWD: worktree, Change: "x"}
+	commitConfig := func(message string, extra ...string) string {
+		file := filepath.Join(worktree, "axiom.yaml")
+		previous, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// La configuración tiene que seguir siendo válida: se le añade un comentario.
+		writeFile(t, file, string(previous)+"# "+message+"\n")
+		runGit(t, worktree, "add", "--", "axiom.yaml")
+		for _, rel := range extra {
+			writeFile(t, filepath.Join(worktree, filepath.FromSlash(rel)), message+"\n")
+			runGit(t, worktree, "add", "--", rel)
+		}
+		commit(t, worktree, message)
+		return runGit(t, worktree, "rev-parse", "--short=7", "HEAD")
+	}
+
+	config := commitConfig("configuración")
+	writeFile(t, changeFile(worktree, "design.md"), "diseño\n")
+	runGit(t, worktree, "add", "--", "openspec/changes/x/design.md")
+	commit(t, worktree, "documento propio")
+
+	state := wantPublicationState(t, request)
+	if len(state.ForeignCommits) != 0 || len(state.ForeignChanges) != 0 || state.ForeignConfig != "" {
+		t.Errorf("sin otro cambio la configuración no es ajena: %+v", state)
+	}
+	if want := []string{config}; !slices.Equal(state.ConfigCommits, want) {
+		t.Errorf("ConfigCommits = %v, se esperaba %v", state.ConfigCommits, want)
+	}
+	if len(state.CodeCommits) != 0 || state.Unpushed != 2 {
+		t.Errorf("estado = %+v; se esperaban 2 commits sin subir y ninguno de código", state)
+	}
+
+	mixed := commitConfig("configuración y código", "main.go")
+	state = wantPublicationState(t, request)
+	if want := []string{config, mixed}; !slices.Equal(state.ConfigCommits, want) {
+		t.Errorf("ConfigCommits = %v, se esperaba %v", state.ConfigCommits, want)
+	}
+	if want := []string{mixed}; !slices.Equal(state.CodeCommits, want) {
+		t.Errorf("CodeCommits = %v, se esperaba %v: la configuración con código sigue siendo código", state.CodeCommits, want)
+	}
+}

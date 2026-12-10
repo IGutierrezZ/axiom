@@ -648,15 +648,16 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 }
 
 // foreignContinuation dice qué hacer con lo ajeno (H-112), como `foreign_docs_unpublished` de
-// `axiom sdd publish`: publicar antes cada cambio ajeno con su propia orden y revisar la
-// configuración, que no es documento de ningún cambio. Nunca da la orden de push de la rama.
+// `axiom sdd publish`: publicar antes cada cambio ajeno con su propia orden; la configuración, que
+// no es documento de ningún cambio, sube con aviso con la publicación del cambio dueño de los
+// documentos más antiguos (H-152). Nunca da la orden de push de la rama.
 func foreignContinuation(publication *sddstatus.PublicationProjection, workspaceRoot string) string {
 	var steps []string
 	for _, other := range publication.ForeignChanges {
 		steps = append(steps, "publica antes el cambio "+other+" con `axiom sdd publish --change "+other+" --cwd "+workspaceRoot+"`")
 	}
 	if publication.ForeignConfig != "" {
-		steps = append(steps, "revisa los commits de "+publication.ForeignConfig+": no es documento de ningún cambio y Axiom no la sube; súbelos tú tras revisarlos")
+		steps = append(steps, "los commits de "+publication.ForeignConfig+" no son de ningún cambio: subirán, con aviso, con la publicación del cambio que ya no tenga delante documentos de otro cambio sin subir; revísalos antes")
 	}
 	return strings.Join(append(steps, "y repite la publicación"), "; ")
 }

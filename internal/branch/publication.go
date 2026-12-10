@@ -152,20 +152,24 @@ func PublicationWrongBranch(change, master string, repo RepoPlan, current string
 }
 
 // DocPaths compone la lista cerrada de documentación del cambio (RF-PUB-01) en el repositorio del
-// destino: desempaqueta `technical_context` de las declaraciones de axiom.yaml, cuyas rutas son
-// relativas al workspaceRoot, y delega en `docpaths.FromWorkspace`. Es el único punto de
-// composición, compartido por `axiom sdd publish` y por el estado de publicación del status.
+// destino: desempaqueta `technical_context` y `sdd.legacy_sources` (H-144) de las declaraciones de
+// axiom.yaml, cuyas rutas son relativas al workspaceRoot, y delega en `docpaths.FromWorkspace`. Es el
+// único punto de composición, compartido por `axiom sdd publish` y por el estado de publicación del
+// status.
 func (t PublicationTarget) DocPaths(declarations workspace.Declarations, change string) (docpaths.Set, error) {
-	var maintained, reference []string
+	var declared docpaths.Declared
 	if technical := declarations.TechnicalContext; technical != nil {
 		if technical.Maintained != nil {
-			maintained = technical.Maintained.Paths
+			declared.Maintained = technical.Maintained.Paths
 		}
 		if technical.Reference != nil {
-			reference = technical.Reference.Paths
+			declared.Reference = technical.Reference.Paths
 		}
 	}
-	return docpaths.FromWorkspace(t.PlanningRel, change, maintained, reference)
+	if sdd := declarations.SDD; sdd != nil {
+		declared.Legacy = sdd.LegacySources
+	}
+	return docpaths.FromWorkspace(t.PlanningRel, change, declared)
 }
 
 // PublicationCodeRangeUnknown es el código con el que `axiom sdd publish` se niega cuando no existe
@@ -192,11 +196,16 @@ type PublicationState struct {
 	CodeCommits   []string // SHA cortos (7) de los commits sin subir que tocan código, del más antiguo al más reciente
 	// ForeignCommits son los commits sin subir que tocan documentos ajenos al cambio (H-112, con la
 	// regla de `docpaths.Set.Foreign` que aplica `publish`, H-106): de otro cambio o la configuración
-	// versionada. Un commit ajeno no cuenta en CodeCommits aunque toque también código.
+	// versionada. Un commit ajeno no cuenta en CodeCommits aunque toque también código. La
+	// configuración solo es ajena cuando el rango tiene también documentos de otro cambio.
 	ForeignCommits []string
 	ForeignChanges []string // los otros cambios, sin repetir y en el orden en que aparecen
-	ForeignConfig  string   // la ruta de la configuración, si algún commit sin subir la toca
-	RangeTooBig    bool     // Unpushed > PublicationMaxUnpushed
+	ForeignConfig  string   // la ruta de la configuración, si algún commit ajeno la toca
+	// ConfigCommits son los commits sin subir que tocan la configuración versionada cuando el rango no
+	// tiene documentos de otro cambio: `publish` los sube con este cambio y avisa (H-152). No son
+	// ajenos; uno que toca también código cuenta además en CodeCommits.
+	ConfigCommits []string
+	RangeTooBig   bool // Unpushed > PublicationMaxUnpushed
 	// CodeBranches son las ramas de código de Target.CodeBranches con commits sin subir o con un
 	// rango que no se puede examinar; las demás no aparecen.
 	CodeBranches []PublicationCodeState

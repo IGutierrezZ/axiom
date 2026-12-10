@@ -254,6 +254,8 @@ Ejemplo: `BUG-2002`, «En Desarrollo», con el arreglo en la rama `fix/2002` de 
    - `metadata.yml`: estado «Migrado a Axiom» y la ruta `openspec/changes/bug-2002-calculo-de-turnos`;
    - el registro maestro: la misma marca en su fila;
    - el tracker: un comentario con el nombre del cambio.
+
+   Si el original vive bajo `sdd.legacy_sources`, su marcado es documentación del cambio: `axiom sdd publish --change <cambio>` lo confirma con los documentos del cambio y lo sube con ellos, también si ya lo confirmaste tú, sin `code_commits_unpublished` y sin subir la rama a mano. Fuera de las rutas declaradas en `sdd.legacy_sources` cuenta como código y lo subes tú.
 8. **Que el sistema antiguo deje de tocarlo.** Si sus lanzadores o agentes recorren los estados, haz que ignoren «Migrado a Axiom». Así no hay dos fuentes de estado.
 
 ## 8. Reescribir los alias del contexto técnico

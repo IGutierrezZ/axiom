@@ -279,6 +279,16 @@ func TestProjectPublication(t *testing.T) {
 			s.ForeignCommits, s.ForeignConfig, s.CodeCommits = []string{"aaa1111"}, "axiom.yaml", []string{"abc1234"}
 		}),
 			&PublicationProjection{State: "foreign_unpublished", Reasons: []string{"foreign_docs", "docs_uncommitted", "code_commits", "remote_branch_missing"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", ForeignCommits: []string{"aaa1111"}, ForeignConfig: "axiom.yaml"}},
+		// H-152: sin documentos de otro cambio, la configuración sube con este cambio; el estado es
+		// `pending` y avisa antes con `configCommits`.
+		{"configuración que sube con el cambio", state(func(s *branch.PublicationState) {
+			s.DirtyDocs, s.Unpushed, s.ConfigCommits = docs, 1, []string{"ccc1111"}
+		}),
+			&PublicationProjection{State: "pending", Reasons: []string{"docs_uncommitted", "branch_ahead"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", Invocation: invocation, ConfigCommits: []string{"ccc1111"}}},
+		{"configuración con código", state(func(s *branch.PublicationState) {
+			s.Unpushed, s.ConfigCommits, s.CodeCommits = 1, []string{"ccc1111"}, []string{"ccc1111"}
+		}),
+			&PublicationProjection{State: "code_unpublished", Reasons: []string{"code_commits"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", PushCommand: push, CodeCommits: []string{"ccc1111"}, ConfigCommits: []string{"ccc1111"}}},
 		{"nada que confirmar ni subir", state(func(*branch.PublicationState) {}), nil},
 		{"sin rama remota pero sin nada que subir", state(func(s *branch.PublicationState) { s.RemoteBranch = false }), nil},
 	}

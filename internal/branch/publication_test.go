@@ -32,7 +32,7 @@ func TestPublicationTargetDocPathsComposesTheClosedList(t *testing.T) {
 			if err != nil {
 				t.Fatalf("DocPaths: %v", err)
 			}
-			want, err := docpaths.FromWorkspace(tc.target.PlanningRel, "x", tc.maintained, tc.reference)
+			want, err := docpaths.FromWorkspace(tc.target.PlanningRel, "x", docpaths.Declared{Maintained: tc.maintained, Reference: tc.reference})
 			if err != nil {
 				t.Fatalf("FromWorkspace: %v", err)
 			}
@@ -45,6 +45,22 @@ func TestPublicationTargetDocPathsComposesTheClosedList(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// H-144: DocPaths desempaqueta también `sdd.legacy_sources`: el marcado del original como migrado es
+// documentación del cambio, en `publish` y en el estado de publicación del status.
+func TestPublicationTargetDocPathsIncludesTheLegacySources(t *testing.T) {
+	declarations := workspace.Declarations{SDD: &workspace.SDDConfig{LegacySources: []string{"specs"}}}
+	set, err := (PublicationTarget{Topology: workspace.TopologyMultirepo, InPlace: true, PlanningRel: "openspec"}).DocPaths(declarations, "x")
+	if err != nil {
+		t.Fatalf("DocPaths: %v", err)
+	}
+	if !set.Contains("specs/increments/0042/metadata.yml") {
+		t.Error("el legado declarado en sdd.legacy_sources debe ser documentación")
+	}
+	if set.Contains("src/a.go") {
+		t.Error("lo no declarado sigue siendo código")
 	}
 }
 

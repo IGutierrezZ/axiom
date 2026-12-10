@@ -75,6 +75,7 @@ const (
 	CodeOnlyRequiresInPlace     Code = "only_requires_in_place"
 	CodeOtherCommitsUnpublished Code = "other_commits_unpublished"
 	CodeReplayFailed            Code = "replay_failed"
+	CodeConfigCommitsIncluded   Code = "config_commits_included"
 )
 
 // labels son las etiquetas en castellano de los códigos propios de la publicación.
@@ -97,6 +98,7 @@ var labels = map[Code]string{
 	CodeOnlyRequiresInPlace:     "la publicación acotada exige el repositorio de specs in situ",
 	CodeOtherCommitsUnpublished: "hay otros commits sin subir",
 	CodeReplayFailed:            "la reproducción del push falló",
+	CodeConfigCommitsIncluded:   "la configuración sube con este cambio",
 }
 
 // Label devuelve la etiqueta en castellano de un código: la propia de la publicación o, si es
@@ -183,9 +185,10 @@ type Result struct {
 	UncommittedDocs []string `json:"uncommittedDocs,omitempty"`
 	// Replayed dice que el push se hizo tras la reproducción única. Solo aparece con Only y Replay.
 	Replayed bool `json:"replayed,omitempty"`
-	// Warnings son avisos que no impiden publicar (H-67): hoy, el código de un rol sin subir en la
-	// publicación acotada de las marcas, que no da por hecho ese trabajo. Solo aparecen con Only y
-	// sin negativa.
+	// Warnings son avisos que no impiden publicar, siempre sin negativa: el código de un rol sin subir
+	// en la publicación acotada de las marcas, que no da por hecho ese trabajo (H-67), y, en la
+	// publicación ordinaria, los commits de la configuración que han subido con este cambio
+	// (`config_commits_included`, H-152).
 	Warnings []Warning `json:"warnings,omitempty"`
 	Refusal  *Refusal  `json:"refusal"`
 }
