@@ -49,11 +49,11 @@ Superficie prohibida: `internal/openspecdoc/**`, `internal/livespec/**`, `intern
 
 ## Fase 4: skills y documentación (unidad 4)
 
-- [ ] 4.1 `internal/assets/skills/sdd-spec/references/openspec-adoption.md`: pasos 1, 3b (nuevo), 4, 5 y 7 de la Decisión 7; el paso 4 deja de citar el glosario como descarte.
-- [ ] 4.2 `internal/assets/skills/sdd-spec/SKILL.md` (paso 4: documentos tipados con `sdd.spec_documents`) y `internal/assets/skills/sdd-archive/SKILL.md` (`documents[]` de `archive-integrate` al informe; `archive-compose` no los compone).
-- [ ] 4.3 Pin de texto en `internal/assets/` (`TestOpenSpecAdoptionGuideMigratesGlossary`): la guía contiene `## ADDED Entries` y no contiene «a glossary» en la frase de descarte.
-- [ ] 4.4 `docs/manual-de-inicio.md` (adopción: entradas tipadas, `kind`, reglas de `check`) y `docs/migracion-sdd-propio.md` (§6: glosario y modelo de datos a documentos tipados).
-- [ ] 4.5 Verificar en local: `gofmt -l`. Golden: si la CI falla en `internal/components`, regenerar allí con `-update` y traer el resultado. Commit de la unidad 4.
+- [x] 4.1 `internal/assets/skills/sdd-spec/references/openspec-adoption.md`: pasos 1, 3b (nuevo), 4, 5 y 7 de la Decisión 7; el paso 4 deja de citar el glosario como descarte.
+- [x] 4.2 `internal/assets/skills/sdd-spec/SKILL.md` (paso 4: documentos tipados con `sdd.spec_documents`) y `internal/assets/skills/sdd-archive/SKILL.md` (`documents[]` de `archive-integrate` al informe; `archive-compose` no los compone).
+- [x] 4.3 Pin de texto en `internal/assets/` (`TestOpenSpecAdoptionGuideMigratesGlossary`): la guía contiene `## ADDED Entries` y no contiene «a glossary» en la frase de descarte.
+- [x] 4.4 `docs/manual-de-inicio.md` (adopción: entradas tipadas, `kind`, reglas de `check`) y `docs/migracion-sdd-propio.md` (§6: glosario y modelo de datos a documentos tipados).
+- [x] 4.5 Verificar en local: `gofmt -l`. Golden: si la CI falla en `internal/components`, regenerar allí con `-update` y traer el resultado. Commit de la unidad 4.
   Cubre: RF-ADP-02
 
 ## Fase 5: entrega

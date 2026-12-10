@@ -115,6 +115,10 @@ Why copy-full-then-edit?
 → If adding NEW behavior WITHOUT changing existing behavior, use ADDED instead
 ```
 
+#### Typed Spec Documents
+
+**IF `sdd.spec_documents` is declared in `axiom.yaml`** (the person activates the types: `glosario`, `modelo-datos`, `flujos`, `interfaz`, `integraciones`, `seguridad`), content that is not a behavior but belongs to one of those types goes to `specs/{domain}/{type}.md` of the change as a delta with only `## ADDED Entries`: each entry is a `### {Title}` heading with its text, no identifier and no scenarios. Use a typed document for a glossary term, an entity, a flow, a screen, an integration or a security rule; keep requirements (`### Requirement:` with scenarios) in `spec.md`. In an adoption change each entry also carries its `Origen:` line (see `references/openspec-adoption.md`, step 3b). Never write a typed document for a type the project did not activate.
+
 #### Delta Spec Format
 
 ```markdown

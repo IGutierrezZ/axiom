@@ -174,6 +174,7 @@ axiom sdd archive-integrate --cwd "<workspaceRoot>" --change "{change-name}" --j
   result. `capabilities[].outcome` says what happened per capability (`created`, `composed`,
   `resumed`, `already_integrated`); an earlier interrupted archive is resumed by running the
   same command again, never by hand.
+- `documents[]` lists, per typed spec document the change carries (`specs/<capability>/<type>.md` with `## ADDED Entries` or `## MODIFIED Entries`), its integration result; record it in the archive report next to `capabilities[]`. `archive-compose` does not compose typed documents, so never use it for them.
 - `assignments[]` lists each provisional with its definitive number and its state
   (`assigned`, `kept`, `reassigned`); record it in the archive report. `duplicates[]` with
   `blocking: false` are historical duplicates outside the change and are only reported.
