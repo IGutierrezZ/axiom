@@ -94,6 +94,9 @@ type Service struct {
 	syncFlight       flight[*SpecsSyncStatusDTO]
 	inboxFlight      flight[[]SkillProposalDTO]
 	inspections      inspectionCache
+	// listingStatusBudget es el límite de tiempo de la consulta del status nativo en una ronda del
+	// listado (increment_next.go, H-62); cero es listingStatusBudgetDefault. Lo fijan las pruebas.
+	listingStatusBudget time.Duration
 	// listing es la caché del motor para los worktrees ODD y los pendientes de archivar.
 	listing engine.ListingCache
 
@@ -297,9 +300,12 @@ func (s *Service) listIncrements(rootPath string) ([]IncrementSummaryDTO, []stri
 		return nil, nil, err
 	}
 	seen := map[string]bool{}
+	// La consulta del status nativo de toda la ronda comparte un límite de tiempo (H-62).
+	statusCtx, cancel := context.WithTimeout(context.Background(), s.statusBudget())
+	defer cancel()
 	inspect := func(path, name, kind string) IncrementSummaryDTO {
-		return s.inspections.summary(path, name, kind, seen, func() IncrementSummaryDTO {
-			return s.withNextRecommended(withExternalRef(s.inspectIncrement(path, name, kind), path), path)
+		return s.inspections.summary(path, name, kind, seen, func() (IncrementSummaryDTO, bool) {
+			return s.withNextRecommended(statusCtx, withExternalRef(s.inspectIncrement(path, name, kind), path), path)
 		})
 	}
 	root := loc.PlanningHome
