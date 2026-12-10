@@ -53,10 +53,10 @@ Que tres verbos de la CLI sigan el puntero `.axiom-workspace` y resuelvan la car
 
 ## Tareas
 
-- [ ] **T1 · H-104** — `validationTarget` usa la maestra que deduce el `axiom.yaml` propio de `--path`; prueba con el canónico desde `repo-specs`.
-- [ ] **T2 · H-100** — `/api/health` publica `workspace`; `ui` avisa si el panel del puerto sirve otro espacio de trabajo.
-- [ ] **T3 · H-98** — `hub.IsConfiguredAt` exportado y usado por `project list`.
-- [ ] **T4 · Cierre** — `axiom archive integrate --odd cli-maestra`, PR, `wait`, merge y `done`.
+- [x] **T1 · H-104** — `validationTarget` usa la maestra que deduce el `axiom.yaml` propio de `--path`; prueba con el canónico desde `repo-specs`. Prueba: `TestWorkspaceValidateFromTheSpecsRepositoryUsesTheMasterFolder` (RED: NON-COMPLIANT con `repo-specs` como maestra; GREEN).
+- [x] **T2 · H-100** — `/api/health` publica `workspace`; `ui` avisa si el panel del puerto sirve otro espacio de trabajo. Pruebas: `TestHealthPublishesTheServedWorkspace`, `TestServedWorkspaceNotice`, `TestWarnIfServingAnotherWorkspace` (RED de compilación; GREEN).
+- [x] **T3 · H-98** — `hub.IsConfiguredAt` exportado y usado por `project list`. Prueba: `TestProjectListStatusFollowsTheWorkspacePointer` (RED con la lógica antigua: la maestra salía «SIN CONFIG»; GREEN). La prueba es en proceso: el subproceso de `runAxiom` relanza `TestMain` con otro home y no vería el hub de la prueba.
+- [x] **T4 · Cierre** — `axiom archive integrate --odd cli-maestra`, PR, `wait`, merge y `done`.
 
 ## Impacto en la spec
 
@@ -77,9 +77,20 @@ Motivo: restauran el comportamiento ya especificado de resolución del planning 
 
 ## Progreso
 
-- Exploración cerrada; documento creado.
+- Exploración cerrada; T1–T3 implementadas con su prueba y su commit; cierre con integrate y PR.
 
 ## Commits
 
 | Tarea | Commit |
 |---|---|
+| T1 · H-104 | `551678e68` |
+| T2 · H-100 | `0c8d15fa3` |
+| T3 · H-98 | `4eb51effb` |
+| T4 · Cierre | commit de cierre con `axiom archive integrate --odd cli-maestra` |
+
+## Verificación ejecutable
+
+- `go test ./cmd/axiom -run 'TestProjectList|TestWorkspaceValidate|TestServedWorkspace|TestWarnIfServing'` → ok.
+- `go test ./internal/dashboard -run 'TestHealth|Canary|SecurityHeaders|TestProbeAxiom|Session'` → ok.
+- `go test ./internal/hub` → ok. `go vet ./cmd/axiom ./internal/hub` → sin avisos.
+- `pre-pr-check.sh`: la guarda de tamaño pidió no hacer crecer `cmd/axiom/main.go`; `projectConfigStatus` vive en `cmd/axiom/project_list_status.go` y la línea base baja a 2045.
