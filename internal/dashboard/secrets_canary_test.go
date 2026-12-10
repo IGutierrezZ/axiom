@@ -38,6 +38,7 @@ var coveredRoutes = map[string]string{
 	"/api/handoffs":             "/api/handoffs",
 	"/api/skills":               "/api/skills",
 	"/api/archive/specs":        "/api/archive/specs",
+	"/api/archive/adoption":     "/api/archive/adoption",
 	"/api/agents":               "/api/agents",
 }
 

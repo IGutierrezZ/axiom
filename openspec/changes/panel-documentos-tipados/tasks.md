@@ -51,19 +51,19 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
 
 ## Fase 3: Unidad 3, ruta de avance y trinquete (Decisiones 6-8)
 
-- [ ] 3.1 RED: crear `internal/dashboard/archive_adoption_test.go` con `httptest` sobre `NewServer(NewService(root)).Router()`:
+- [x] 3.1 RED: crear `internal/dashboard/archive_adoption_test.go` con `httptest` sobre `NewServer(NewService(root)).Router()`:
   - `GET /api/archive/adoption` sin legado: 200, esquema `axiom.openspec-adoption-status/v1`, `"documents":[]` y `"warnings":[]` en el cuerpo crudo.
   - Con `sdd.legacy_sources: [docs/req.md]` (dos secciones `## `): una unidad pendiente; un requisito vivo con `Origen: docs/req.md#area-a` la deja adoptada; un `glosario.md` vivo con `Origen:` da `adoptions[0].document == "glosario"`; recuentos por documento correctos; unidad descartada con cambio y motivo.
   - `POST /api/archive/adoption` da 405 y un `GET` no cambia el árbol (listado antes y después); el cuerpo no contiene claves de `integrations:`.
   - `GET /api/archive/specs` con la clave incluye `documents`; `GET /api/archive/specs/datos` sin `spec.md` da 200; `GET /api/archive/specs` no calcula el avance (sin recorrer el legado).
   Cubre: prov:LDO:4, prov:LDO:5, RF-LDO-10.
-- [ ] 3.2 Crear `internal/dashboard/service_adoption.go` con `(*Service).GetAdoptionStatus() (adoption.Status, error)`: `workspace.Locate(s.getRootPath())`, `adoption.StatusOptions{ContextPaths: loc.Declarations.TechnicalContext.DeclaredPaths(), LegacySources: <sdd.legacy_sources si SDD != nil>}` y `adoption.AdoptionStatus(loc.WorkspaceRoot, loc.PlanningHome, opts)`.
-- [ ] 3.3 Crear `internal/dashboard/server_archive.go`: mover sin cambiar su cuerpo `handleArchiveSpecs` y `handleArchiveSpecDetail` desde `internal/dashboard/server.go` y añadir `handleArchiveAdoption` (solo GET; 405 `Método no permitido`; error `s.respondError(w, 500, "adoption_status_unreadable", err)`; 200 con `respondJSON`).
-- [ ] 3.4 En `internal/dashboard/server.go`: quitar los dos handlers movidos (33 líneas) y registrar `s.mux.HandleFunc("/api/archive/adoption", s.handleArchiveAdoption)` en `registerRoutes` tras las dos de specs (una línea, visible para el canario). `strings` y `errors` siguen en uso.
-- [ ] 3.5 Bajar a mano la línea base de `internal/dashboard/server.go` en `.size-baseline.txt` (de 1222 al valor real que dé `wc -l internal/dashboard/server.go`, esperado 1190; si no es 1190, usar el valor medido). `service.go` y `types.go` no se tocan.
-- [ ] 3.6 Añadir `"/api/archive/adoption": "/api/archive/adoption"` a `coveredRoutes` en `internal/dashboard/secrets_canary_test.go`.
+- [x] 3.2 Crear `internal/dashboard/service_adoption.go` con `(*Service).GetAdoptionStatus() (adoption.Status, error)`: `workspace.Locate(s.getRootPath())`, `adoption.StatusOptions{ContextPaths: loc.Declarations.TechnicalContext.DeclaredPaths(), LegacySources: <sdd.legacy_sources si SDD != nil>}` y `adoption.AdoptionStatus(loc.WorkspaceRoot, loc.PlanningHome, opts)`.
+- [x] 3.3 Crear `internal/dashboard/server_archive.go`: mover sin cambiar su cuerpo `handleArchiveSpecs` y `handleArchiveSpecDetail` desde `internal/dashboard/server.go` y añadir `handleArchiveAdoption` (solo GET; 405 `Método no permitido`; error `s.respondError(w, 500, "adoption_status_unreadable", err)`; 200 con `respondJSON`).
+- [x] 3.4 En `internal/dashboard/server.go`: quitar los dos handlers movidos (33 líneas) y registrar `s.mux.HandleFunc("/api/archive/adoption", s.handleArchiveAdoption)` en `registerRoutes` tras las dos de specs (una línea, visible para el canario). `strings` y `errors` siguen en uso.
+- [x] 3.5 Bajar a mano la línea base de `internal/dashboard/server.go` en `.size-baseline.txt` (de 1222 al valor real que dé `wc -l internal/dashboard/server.go`, esperado 1190; si no es 1190, usar el valor medido). `service.go` y `types.go` no se tocan.
+- [x] 3.6 Añadir `"/api/archive/adoption": "/api/archive/adoption"` a `coveredRoutes` en `internal/dashboard/secrets_canary_test.go`.
   Verificación local: `gofmt -l internal/dashboard`; `go vet ./internal/dashboard/...`; `wc -l internal/dashboard/server.go`. En CI: `archive_adoption_test.go`, `TestEveryDashboardRouteIsClassifiedForTheSecretsCanary`, `TestNoReadOnlyDashboardRouteReturnsAnIntegrationSecret`, `TestProductionSizesDoNotGrow` y las pruebas existentes de 404 y recorrido (`dashboard_test.go`, `pathsafe_names_test.go`).
-- [ ] 3.7 Commit `feat(dashboard): exponer GET /api/archive/adoption de solo lectura`.
+- [x] 3.7 Commit `feat(dashboard): exponer GET /api/archive/adoption de solo lectura`.
 
 ## Fase 4: Unidad 4, vista (Decisiones 9-10)
 
