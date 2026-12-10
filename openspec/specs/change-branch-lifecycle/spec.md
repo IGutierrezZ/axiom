@@ -1669,8 +1669,8 @@ Las skills `sdd-apply`, `sdd-spec`, `sdd-design`, `sdd-propose`, `sdd-explore` y
 
 ### Requirement: Dogfooding en este Repositorio (RF-BRA-25)
 
-El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `integration_branch: main` y `branch_prefix: inc`, y DEBE superar `axiom workspace validate`. `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` DEBEN remitir a `axiom branch` para crear ramas y worktrees y NO DEBEN decir que el worktree se decide en apply. El destino de `scripts/axiom-worktree.ps1` y `.sh` y de `scripts/claude-hooks/guard-primary-checkout.ps1` (envoltorio fino o retirada) se resuelve en `sdd-design` (Q6). Los scripts `scripts/axiom-worktree.ps1` y `.sh` NO DEBEN fijar `main` a mano en la subida de la rama principal local tras `done`: DEBEN tomar la rama de integración resuelta del `repositories[].integrationBranch` del `axiom branch status --json` y, si no hay un JSON legible, caer a `main`; con la configuración actual de este repositorio `new`, `pr` y `done` DEBEN seguir funcionando igual. El verbo `wait <slug>` de ambos scripts DEBE dar la PR de la rama del cambio por lista solo cuando el `mergeStateStatus` de GitHub es `CLEAN`, `UNSTABLE` o `HAS_HOOKS`, y DEBE terminar con error si la PR tiene conflictos (`DIRTY`), está desfasada (`BEHIND`) o es un borrador (`DRAFT`), si falla un check obligatorio o si se agotan las consultas; `pr` DEBE remitir a `wait` y ni los scripts ni `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` DEBEN presentar `gh pr checks --required --watch` como criterio de PR lista, porque un check obligatorio agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende. El producto no añade ninguna exención para cambios preexistentes: un cambio activo ya fusionado, como `inc-23-knowledge-profile` mientras no se archive, aparece como cambio pendiente de archivar (RF-BRA-21) sin bloquear nada.
-(Previously: los scripts de dogfooding fijaban `main` a mano tras `done` y daban la PR por lista con `gh pr checks --required --watch`)
+El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `integration_branch: main` y `branch_prefix: inc`, y DEBE superar `axiom workspace validate`. `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` DEBEN remitir a `axiom branch` para crear ramas y worktrees y NO DEBEN decir que el worktree se decide en apply. El destino de `scripts/axiom-worktree.ps1` y `.sh` y de `scripts/claude-hooks/guard-primary-checkout.ps1` (envoltorio fino o retirada) se resuelve en `sdd-design` (Q6). Los scripts `scripts/axiom-worktree.ps1` y `.sh` NO DEBEN fijar `main` a mano en la subida de la rama principal local tras `done`: DEBEN tomar la rama de integración resuelta del `repositories[].integrationBranch` del `axiom branch status --json` y, si no hay un JSON legible, caer a `main`; con la configuración actual de este repositorio `new`, `pr` y `done` DEBEN seguir funcionando igual. El verbo `wait <slug>` de ambos scripts DEBE dar la PR de la rama del cambio por lista solo cuando el `mergeStateStatus` de GitHub es `CLEAN`, `UNSTABLE` o `HAS_HOOKS`, o cuando la PR ya está fusionada (`MERGED`), y DEBE terminar con error si la PR tiene conflictos (`DIRTY`), está desfasada (`BEHIND`), es un borrador (`DRAFT`) o está cerrada sin fusionar (`CLOSED`), si no existe ninguna PR de la rama, si falla un check obligatorio o si se agotan las consultas; un fallo de `gh` que no dice que la PR no existe (un error del servidor, por ejemplo) DEBE reintentarse en la consulta siguiente y solo DEBE terminar con error tras `AXIOM_WORKTREE_ERROR_LIMIT` fallos seguidos (5 por defecto); `pr` DEBE remitir a `wait` y ni los scripts ni `CLAUDE.md`, `AGENTS.md` y `GEMINI.md` DEBEN presentar `gh pr checks --required --watch` como criterio de PR lista, porque un check obligatorio agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende. Con `-Archive` (`--archive` en `.sh`), `new` DEBE crear la rama de archivado con `axiom branch ensure --archive` y `pr` y `wait` DEBEN operar sobre la rama de `kind: archive` del `axiom branch status --json` en lugar de la del cambio; `-Archive` solo vale en el carril `sdd` y `done` no lo necesita. Si `axiom branch done` falla, `done` DEBE ejecutar `git worktree prune` y repetirlo una vez antes de terminar con error, y DEBE retirar la carpeta de un worktree del cambio que haya quedado vacía. El producto no añade ninguna exención para cambios preexistentes: un cambio activo ya fusionado, como `inc-23-knowledge-profile` mientras no se archive, aparece como cambio pendiente de archivar (RF-BRA-21) sin bloquear nada.
+(Previously: `pr` y `wait` solo operaban sobre la rama del cambio, `wait` trataba cualquier fallo de `gh` como una PR inexistente y `done` terminaba sin podar los worktrees si `axiom branch done` fallaba)
 
 #### Scenario: `axiom.yaml` de este repositorio declara `git:`
 - **DADO** el `axiom.yaml` del repositorio de Axiom
@@ -1713,6 +1713,29 @@ El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `i
 - **DADO** una PR con un check obligatorio fallido, o con `mergeStateStatus` `DIRTY`
 - **CUANDO** se ejecuta `wait <slug>` en cualquiera de los dos scripts
 - **ENTONCES** termina con código distinto de `0` y nombra el check fallido o los conflictos
+
+#### Scenario: La rama de archivado se crea, se publica y se espera con `-Archive`
+- **DADO** un cambio SDD ya fusionado cuyo `axiom branch status --json` lista una rama de `kind: change` y otra de `kind: archive`
+- **CUANDO** se ejecutan `new <slug> -Archive`, `pr <slug> -Archive` y `wait <slug> -Archive` en cualquiera de los dos scripts
+- **ENTONCES** `new` invoca `axiom branch ensure` con `--archive`
+- **Y** `pr` y `wait` operan sobre la rama de archivado y no sobre la del cambio
+
+#### Scenario: `wait` termina ante una PR ya fusionada o cerrada
+- **DADO** una PR de la rama cuyo estado es `MERGED`, o `CLOSED` sin fusionar
+- **CUANDO** se ejecuta `wait <slug>` en cualquiera de los dos scripts
+- **ENTONCES** termina en la primera consulta: con código `0` si está fusionada y con código distinto de `0` si está cerrada
+
+#### Scenario: `wait` reintenta un error transitorio de `gh`
+- **DADO** un `gh pr view` que falla con un error del servidor y en la consulta siguiente devuelve `CLEAN`
+- **CUANDO** se ejecuta `wait <slug>` en cualquiera de los dos scripts
+- **ENTONCES** avisa del error, repite la consulta y termina con código `0`
+- **Y** si `gh` dice que no hay ninguna PR de la rama, termina con error sin reintentar
+
+#### Scenario: `done` poda y repite cuando `axiom branch done` falla
+- **DADO** un worktree del cambio cuya carpeta quedó vacía y un `axiom branch done` que falla la primera vez
+- **CUANDO** se ejecuta `done <slug>` en cualquiera de los dos scripts
+- **ENTONCES** ejecuta `git worktree prune`, repite `axiom branch done`, retira la carpeta vacía y termina con código `0`
+- **Y** si `axiom branch done` vuelve a fallar, termina con código distinto de `0` tras podar
 
 ### Requirement: Fusión Intermedia de un Cambio no es Integración ni Pendiente de Archivar (RF-BRA-26)
 

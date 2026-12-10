@@ -863,7 +863,8 @@ El marco DEBE ofrecer un puerto opcional de Tasks por rol, detectado por aserci�
 
 ### Requirement: Verbo `axiom integrations summary push` (RF-INT-28)
 
-`axiom integrations summary push --change <cambio>` DEBE escribir el resumen HTML de la spec del cambio (renderizador del requisito siguiente) en el bloque «Resumen de Axiom» de `System.Description` del WI de origen, conservando el resto de la descripción (RF-ADO-23), y sincronizar las etiquetas de IDs funcionales (etiquetas con el prefijo configurado, una por ID) en una sola escritura, sin tocar `integrations.yaml`. Los IDs funcionales DEBEN extraerse de los títulos `### Requirement:` de las deltas del cambio: con provisionales antes de archivar y definitivos tras archivar. Sobre la carpeta archivada del cambio DEBE leer los IDs definitivos de la propia carpeta (sus deltas reescritas y su `ids.yaml`) y NO DEBE emitir ningún identificador provisional; si queda alguno sin resolver DEBE rechazar con `provisional_ids_unresolved`. Si el bloque y las etiquetas no cambian respecto del tracker, DEBE terminar con código 0 sin ninguna escritura. Un tope de etiquetas superado DEBE terminar con código 0, con la descripción actualizada y el aviso tipado `req_tags_over_limit` en la salida. Unas marcas del bloque dañadas DEBEN terminar con código 0, sin cambiar la descripción y con el aviso tipado `summary_block_damaged`. Un cambio sin ninguna delta de spec DEBE rechazarse con `artifact_missing`. NO DEBE modificar ningún otro campo del WI.
+`axiom integrations summary push --change <cambio>` DEBE escribir el resumen HTML de la spec del cambio (renderizador del requisito siguiente) en el bloque «Resumen de Axiom» de `System.Description` del WI de origen, conservando el resto de la descripción (RF-ADO-23), y sincronizar las etiquetas de IDs funcionales (etiquetas con el prefijo configurado, una por ID) en una sola escritura, sin tocar `integrations.yaml`. Los IDs funcionales DEBEN extraerse de los títulos `### Requirement:` de las deltas del cambio: con provisionales antes de archivar y definitivos tras archivar. Sobre la carpeta archivada del cambio DEBE leer los IDs definitivos de la propia carpeta (sus deltas reescritas y su `ids.yaml`) y NO DEBE emitir ningún identificador provisional; si queda alguno sin resolver DEBE rechazar con `provisional_ids_unresolved`. Si el bloque y las etiquetas no cambian respecto del tracker, DEBE terminar con código 0 sin ninguna escritura. El bloque se compara por su contenido y no por sus bytes, porque el tracker normaliza el HTML al guardarlo: la comparación NO DEBE distinguir comentarios, atributos, mayúsculas de las etiquetas, envoltorios `div` o `span`, el espacio en blanco entre etiquetas ni la forma de escribir una referencia de carácter (`&#39;` frente a `'`), y SÍ DEBE distinguir cualquier cambio de texto visible o de etiquetas. Un tope de etiquetas superado DEBE terminar con código 0, con la descripción actualizada y el aviso tipado `req_tags_over_limit` en la salida. Unas marcas del bloque dañadas DEBEN terminar con código 0, sin cambiar la descripción y con el aviso tipado `summary_block_damaged`. Un cambio sin ninguna delta de spec DEBE rechazarse con `artifact_missing`. NO DEBE modificar ningún otro campo del WI.
+(Previously: el bloque se comparaba byte a byte con la descripción guardada, y la normalización de HTML del tracker hacía que cada repetición volviera a escribir)
 
 #### Scenario: Resumen antes de archivar
 - **DADO** un cambio con una delta que añade un requisito con el ID provisional `P1` y un WI 100 con descripción original
@@ -881,6 +882,12 @@ El marco DEBE ofrecer un puerto opcional de Tasks por rol, detectado por aserci�
 - **DADO** una ejecución anterior de `summary push` con la misma spec
 - **CUANDO** se repite
 - **ENTONCES** el doble no recibe ninguna escritura y el verbo termina con código 0
+
+#### Scenario: Repetición sobre el bloque normalizado por el tracker
+- **DADO** una ejecución anterior de `summary push` cuyo bloque el tracker guardó sin los saltos de línea entre etiquetas, con las referencias de carácter reescritas y envuelto en `div`
+- **CUANDO** se repite con la misma spec
+- **ENTONCES** no se envía ninguna escritura y la salida lleva `wrote: false`
+- **Y** si la spec cambia el texto del resumen, sí se escribe
 
 #### Scenario: Tope de etiquetas superado
 - **DADO** más IDs funcionales que el tope configurado
@@ -1188,8 +1195,8 @@ Los verbos `tasks create`, `tasks bind`, `summary push`, `time propose` y `time 
 
 ### Requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
 
-`axiom integrations summary push`, `axiom integrations tasks create`, `axiom integrations time record --hours` y `axiom integrations emit` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push` y `time record` salen con `status: dry_run` y `tasks create` marca `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`, tampoco cuando el tracker no necesita ninguna escritura (una Task que ya existe y se encuentra por su marca sale con su resultado, `found_by_mark`, sin vínculo). `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`). `emit --dry-run` DEBE aplicar las mismas validaciones que `emit` y entregar el evento a cada plugin activo que lo escucha con las escrituras anotadas en vez de enviadas; NO DEBE tomar el cerrojo, encolar en `.integrations-outbox.yaml`, contar intentos ni fusionar vínculos. Su salida DEBE llevar, por plugin, en `preview`, la clave, el plugin y un resultado (`planned` si anotó escrituras, `no_writes` si habría terminado sin escribir, `failed` con el error saneado, o `plugin_not_configured`), y DEBE salir con `1` si alguna entrega fallaría o no tiene plugin, y con `0` en otro caso. Las emisiones automáticas de los verbos (`gate record`, `branch ensure --role`, el archivo) no tienen simulación.
-(Previously: `emit` no admitía `--dry-run`, y `tasks create --dry-run` registraba el vínculo de una Task encontrada por su marca)
+`axiom integrations summary push`, `axiom integrations tasks create`, `axiom integrations time record --hours`, `axiom integrations emit` y `axiom integrations sync` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push`, `time record` y `tasks create` salen con `status: dry_run` cuando no hay ningún rechazo, y `tasks create` marca además `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`, tampoco cuando el tracker no necesita ninguna escritura (una Task que ya existe y se encuentra por su marca sale con su resultado, `found_by_mark`, sin vínculo). `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`). `emit --dry-run` DEBE aplicar las mismas validaciones que `emit` y entregar el evento a cada plugin activo que lo escucha con las escrituras anotadas en vez de enviadas; NO DEBE tomar el cerrojo, encolar en `.integrations-outbox.yaml`, contar intentos ni fusionar vínculos. Su salida DEBE llevar, por plugin, en `preview`, la clave, el plugin y un resultado (`planned` si anotó escrituras, `no_writes` si habría terminado sin escribir, `failed` con el error saneado, o `plugin_not_configured`), y DEBE salir con `1` si alguna entrega fallaría o no tiene plugin, y con `0` en otro caso. `sync --dry-run` DEBE tratar las mismas carpetas y aplicar la misma guarda que `sync`, y entregar en ensayo a su plugin, en orden de encolado, cada operación que el `sync` real reintentaría; NO DEBE tomar el cerrojo, cambiar `.integrations-outbox.yaml` ni `integrations.yaml` ni contar intentos, y con `--discard` y `--retry-abandoned` solo DEBE decir qué operaciones descartaría y reactivaría. Su salida DEBE llevar, por cambio, el resultado de cada operación en `preview` (los mismos valores que `emit --dry-run`), sus escrituras en `plannedWrites` y las abandonadas que no se reactivarían en `abandoned`, y DEBE salir con `1` si el `sync` real dejaría alguna operación en la cola (una entrega que fallaría o no tiene plugin, una abandonada sin reactivar o una carpeta que la guarda salta) y con `0` en otro caso. Las emisiones automáticas de los verbos (`gate record`, `branch ensure --role`, el archivo) no tienen simulación.
+(Previously: `sync` no admitía `--dry-run` y siempre reintentaba de verdad, y `tasks create --dry-run` salía con `status: done`)
 
 #### Scenario: `summary push --dry-run`
 
@@ -1202,7 +1209,7 @@ Los verbos `tasks create`, `tasks bind`, `summary push`, `time propose` y `time 
 
 - **DADO** un cambio con estimación en `design.md` y sin Task vinculada
 - **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
-- **ENTONCES** el rol sale `dry_run` con un `POST` previsto de una Task
+- **ENTONCES** sale con `0` y `status: dry_run`, y el rol sale `dry_run` con un `POST` previsto de una Task
 - **Y** no se crea la Task ni el vínculo
 
 #### Scenario: `tasks create --dry-run` con la Task ya creada
@@ -1232,6 +1239,20 @@ Los verbos `tasks create`, `tasks bind`, `summary push`, `time propose` y `time 
 - **CUANDO** se ejecuta `axiom integrations emit --change x --event role.start --role fullstack --dry-run --json`
 - **ENTONCES** sale con `1` y el plugin en `preview` con `failed` y el error saneado
 - **Y** no se encola nada
+
+#### Scenario: `sync --dry-run`
+
+- **DADO** una operación pendiente de `gate.spec.approved` en la cola del cambio
+- **CUANDO** se ejecuta `axiom integrations sync --dry-run --json`
+- **ENTONCES** sale con `0`, `dryRun: true`, la operación en `preview` con `planned` y su escritura en `plannedWrites`
+- **Y** el plugin no registra ninguna entrega, `.integrations-outbox.yaml` no cambia y no se escribe `integrations.yaml`
+
+#### Scenario: `sync --dry-run` con una entrega que fallaría
+
+- **DADO** la misma operación y el plugin fallando
+- **CUANDO** se ejecuta `axiom integrations sync --dry-run`
+- **ENTONCES** sale con `1` y explica por stderr que la entrega fallaría, con el error saneado
+- **Y** la operación sigue en la cola con los mismos intentos
 
 ### Requirement: Códigos de Salida de `secret status` y Autoría de las Escrituras (RF-INT-36)
 

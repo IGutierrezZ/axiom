@@ -190,3 +190,21 @@ fin -->`},
 		t.Fatalf("descripción guardada = %q", got.Fields["System.Description"])
 	}
 }
+
+// H-66: como el servicio real, el doble guarda el HTML normalizado: sin los saltos de línea entre
+// etiquetas y con las referencias de carácter del texto reescritas. El contenido es el mismo, los
+// bytes no.
+func TestAdotestNormalizesTheDescriptionLikeTheService(t *testing.T) {
+	for _, tc := range []struct{ name, sent, stored string }{
+		{"saltos entre etiquetas", "<h2>a</h2>\n<h3>b</h3>\n  <p>c d</p>\n", "<h2>a</h2><h3>b</h3><p>c d</p>\n"},
+		{"entidades numéricas", "<p>it&#39;s &#34;x&#34; &amp; &lt;y&gt;</p>", `<p>it's "x" &amp; &lt;y&gt;</p>`},
+		{"espacio duro", "<p>a&#160;b</p>", "<p>a&nbsp;b</p>"},
+		{"espacio en línea", "<p><strong>a</strong> <code>b</code></p>", "<p><strong>a</strong> <code>b</code></p>"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sanitizeHTML(tc.sent); got != tc.stored {
+				t.Fatalf("guardado = %q, se esperaba %q", got, tc.stored)
+			}
+		})
+	}
+}

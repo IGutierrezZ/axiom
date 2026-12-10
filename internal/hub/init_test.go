@@ -97,7 +97,7 @@ func TestInitAdoptionInstructionProposesOneChangePerArea(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	for _, want := range []string{"por áreas", "Áreas propuestas (6)", "`prd.md#rf-001-alta-de-usuario` (cambio `adopcion-prd-rf-001-alta-de-usuario`)", "`specs/Dominio A/requisitos.md#rf-002-baja-de-usuario` (cambio `adopcion-specs-dominio-a-requisitos-rf-002-baja-de-usuario`)", "`specs/dominio-b/requisitos.md#rf-001-alta-de-usuario` (cambio `adopcion-specs-dominio-b-requisitos-rf-001-alta-de-usuario`)", "--source <área>", "avisos"} {
+	for _, want := range []string{"por áreas", "Áreas propuestas (9)", "`prd.md#rf-001-alta-de-usuario` (cambio `adopcion-prd-rf-001-alta-de-usuario`)", "`specs/Dominio A/requisitos.md#rf-002-baja-de-usuario` (cambio `adopcion-specs-dominio-a-requisitos-rf-002-baja-de-usuario`)", "`specs/dominio-b/requisitos.md#rf-001-alta-de-usuario` (cambio `adopcion-specs-dominio-b-requisitos-rf-001-alta-de-usuario`)", "--source <área>", "avisos"} {
 		if !strings.Contains(res.AdoptionInstruction, want) {
 			t.Errorf("la instrucción debe contener %q: %s", want, res.AdoptionInstruction)
 		}
@@ -105,8 +105,8 @@ func TestInitAdoptionInstructionProposesOneChangePerArea(t *testing.T) {
 	if strings.Contains(res.AdoptionInstruction, "adopcion-openspec") {
 		t.Errorf("la instrucción ya no propone un único cambio para todo: %s", res.AdoptionInstruction)
 	}
-	if len(res.AdoptionAreas) != 6 {
-		t.Fatalf("un área por sección H2 de los tres documentos: %+v", res.AdoptionAreas)
+	if len(res.AdoptionAreas) != 9 {
+		t.Fatalf("un área por sección H2 y una por preámbulo (H-134) de los tres documentos: %+v", res.AdoptionAreas)
 	}
 	seen := map[string]bool{}
 	for _, area := range res.AdoptionAreas {

@@ -278,6 +278,45 @@ func TestUpdateSummaryKeepsThePODescriptionAcrossTwoPushes(t *testing.T) {
 	}
 }
 
+// H-66: el servicio guarda el bloque normalizado (sin los saltos de línea entre etiquetas y con las
+// entidades reescritas); repetir el resumen con el mismo HTML no vuelve a escribir.
+func TestUpdateSummaryRepeatedOverTheNormalizedBlockDoesNotWrite(t *testing.T) {
+	e := newTaskEnv(t)
+	e.seedSummaryItem("", "<p>Historia del PO.</p>")
+	html := "<h2>alfa</h2>\n<h3>Alta (prov:A:1)</h3>\n<p>El &#34;usuario&#34; puede darse de alta si &lt;no&gt; existe y lo ve &#39;ya&#39;.</p>\n"
+
+	if first, err := e.summary(t, html, "req:", 50); err != nil || !first.Wrote || !first.DescriptionChanged {
+		t.Fatalf("primera: %+v, %v", first, err)
+	}
+	stored, _ := e.summaryFields(t)
+	if strings.Contains(stored, "\n<h3>") || strings.Contains(stored, "&#34;") {
+		t.Fatalf("el doble guarda el HTML normalizado:\n%s", stored)
+	}
+
+	second, err := e.summary(t, html, "req:", 50)
+	if err != nil || second.Wrote || second.DescriptionChanged || e.srv.AppliedPatches(summaryItem) != 1 {
+		t.Fatalf("repetir no escribe: %+v, %v, %d PATCH", second, err, e.srv.AppliedPatches(summaryItem))
+	}
+
+	third, err := e.summary(t, strings.Replace(html, "alfa", "beta", 1), "req:", 50)
+	if err != nil || !third.Wrote || !third.DescriptionChanged {
+		t.Fatalf("un cambio real del contenido sí escribe: %+v, %v", third, err)
+	}
+}
+
+// H-66: el editor web envuelve la descripción en div; el bloque envuelto con el mismo contenido no se
+// reescribe.
+func TestUpdateSummaryBlockWrappedByTheEditorDoesNotWrite(t *testing.T) {
+	e := newTaskEnv(t)
+	e.seedSummaryItem("", "<div><p>Historia del PO.</p></div><div>"+azuredevops.SummaryBlock("<h2>uno</h2><p>it's</p>")+"</div>")
+
+	res, err := e.summary(t, "<h2>uno</h2>\n<p>it&#39;s</p>\n", "req:", 50)
+
+	if err != nil || res.Wrote || res.DescriptionChanged || e.srv.AppliedPatches(summaryItem) != 0 {
+		t.Fatalf("resultado = %+v, %v, %d PATCH", res, err, e.srv.AppliedPatches(summaryItem))
+	}
+}
+
 // H-53: sin descripción previa, la descripción es solo el bloque.
 func TestUpdateSummaryOnAnEmptyDescriptionWritesOnlyTheBlock(t *testing.T) {
 	e := newTaskEnv(t)

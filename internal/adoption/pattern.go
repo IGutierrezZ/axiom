@@ -82,8 +82,9 @@ func (p *PatternProposal) conflictsOfScheme(scheme bool) []PatternConflict {
 }
 
 // idShape descompone un identificador ajeno: prefijo, separador, dominio opcional con su
-// separador y número. Cubre todo lo que produce foreignIDPattern.
-var idShape = regexp.MustCompile(`^([A-Z]+)([-_])(?:([A-Z]{2,5})([-_]))?([0-9]{1,5})$`)
+// separador y número. Admite los mismos prefijos que foreignIDPattern (foreignIDPrefixes):
+// exactamente lo que reconoce el escaneo, ni más ni menos (H-129).
+var idShape = regexp.MustCompile(`^(` + foreignIDPrefixes + `)([-_])(?:([A-Z]{2,5})([-_]))?([0-9]{1,5})$`)
 
 type idParts struct {
 	id     string

@@ -58,6 +58,10 @@ En Linux y macOS, `scripts/axiom-worktree.sh` ofrece los mismos verbos. El workt
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/axiom-worktree.ps1 done <slug> -Lane odd
    ```
 
+   Si `done` falla porque una sesión o un editor tiene el worktree como directorio actual, el envoltorio poda los worktrees de git y lo repite una vez; si aún falla, cierra lo que lo tiene abierto y repite `done`.
+
+   Un cambio SDD se archiva después en su propia rama: `new <slug> -Archive`, `pr <slug> -Archive` y `wait <slug> -Archive` (carril `sdd`), y de nuevo `done <slug>` con el mismo `<slug>`.
+
 Rellena la plantilla de la PR, incluida la declaración de asistencia de IA.
 
 ## Propietarios y seguridad

@@ -545,7 +545,7 @@ func (c *checker) checkCoverage(origins map[string]bool, discards []adoption.Dis
 				if origins[key] || discarded[key] {
 					continue
 				}
-				c.fail(RuleCoverage, key, "la unidad «%s» del inventario no figura en ningún `Origen:` ni en `## Descartado` de %s con motivo; migra la unidad o descártala con motivo", u.Title, adoption.DiscardsFileName)
+				c.fail(RuleCoverage, key, "la unidad «%s» del inventario no figura en ningún `Origen:` ni en `## Descartado` de %s con motivo; migra la unidad o descártala con motivo%s", u.Title, adoption.DiscardsFileName, anchorlessHint(src.Path, u.Anchor, origins, discarded))
 			}
 		}
 	}
@@ -571,6 +571,16 @@ func (c *checker) checkCoverage(origins map[string]bool, discards []adoption.Dis
 			c.checkSourceFresh(src, data)
 		}
 	}
+}
+
+// anchorlessHint explica, para una sección sin cubrir, que el documento se cita sin ancla en
+// un `Origen:` o en `## Descartado` (H-127): eso solo reclama un fichero entero, no sus
+// secciones. Vacío si la unidad es un fichero entero o el documento no se cita sin ancla.
+func anchorlessHint(rel, anchor string, origins, discarded map[string]bool) string {
+	if anchor == "" || (!origins[rel] && !discarded[rel]) {
+		return ""
+	}
+	return fmt.Sprintf(" (`%s` se cita sin ancla, y sin ancla solo se reclama un fichero entero, no sus secciones: cita esta como `%s#%s`)", rel, rel, anchor)
 }
 
 // checkSourceFresh aplica la vigencia de un origen del inventario. Con un alcance por

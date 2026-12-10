@@ -40,11 +40,17 @@ func writeLegacyWarnings(stdout, stderr io.Writer, asJSON bool, warnings []strin
 }
 
 // LegacySourceWarnings audita `sdd.legacy_sources` sin leer contenido y devuelve los avisos de
-// `workspace validate` y `doctor`: carpeta de más de 2000 ficheros, binarios y rutas ausentes
-// (H-96). Sin la clave devuelve nil. Nunca es un fallo: `archive-integrate` lee el legado entero.
+// `workspace validate`: rutas ausentes, carpeta de más de 2000 ficheros y binarios (H-96). Sin
+// la clave devuelve nil. Nunca es un fallo: `archive-integrate` lee el legado entero.
 func LegacySourceWarnings(loc workspace.Location) []string {
+	return LegacySourceAudit(loc).Warnings()
+}
+
+// LegacySourceAudit audita `sdd.legacy_sources` sin leer contenido y separa los problemas de la
+// declaración de las notas informativas (H-149). Sin la clave no hay nada que auditar.
+func LegacySourceAudit(loc workspace.Location) adoption.LegacyAudit {
 	if loc.Declarations.SDD == nil || len(loc.Declarations.SDD.LegacySources) == 0 {
-		return nil
+		return adoption.LegacyAudit{}
 	}
 	return adoption.AuditLegacy(loc.WorkspaceRoot, loc.Declarations.SDD.LegacySources, loc.Declarations.TechnicalContext.DeclaredPaths())
 }

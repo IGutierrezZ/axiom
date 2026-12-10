@@ -228,8 +228,10 @@ type Area struct {
 }
 
 // PlanAreas propone las áreas de adopción de un inventario recién escaneado (H-32): una por
-// sección H2 de cada origen Markdown, con sus subsecciones, y una por documento entero cuando
-// no tiene secciones H2 o no es Markdown. Conserva el orden del inventario y de cada documento.
+// sección H2 de cada origen Markdown, con sus subsecciones; detrás, la de su preámbulo
+// (`#:preambulo`, las unidades fuera de toda H2) cuando lo tiene (H-134); y una por documento
+// entero cuando no tiene secciones H2 o no es Markdown. Conserva el orden del inventario y de
+// cada documento.
 func PlanAreas(inv Inventory) []Area {
 	areas := []Area{}
 	for _, src := range inv.Sources {
@@ -239,6 +241,9 @@ func PlanAreas(inv Inventory) []Area {
 				if u.level == 2 {
 					areas = append(areas, Area{Source: src.Path + "#" + u.Anchor, Document: src.Path, Title: u.Title, Units: sectionEnd(src.Units, i) - i})
 				}
+			}
+			if units, err := SectionUnits(src.Units, []string{PreambleAnchor}); err == nil {
+				areas = append(areas, Area{Source: src.Path + "#" + PreambleAnchor, Document: src.Path, Title: "Preámbulo", Units: len(units)})
 			}
 		}
 		if len(areas) == before {

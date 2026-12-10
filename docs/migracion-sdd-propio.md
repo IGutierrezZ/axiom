@@ -99,7 +99,8 @@ En un multirepo, `axiom setup` y `axiom sync` escriben en la carpeta maestra, qu
 5. Ejecuta `axiom doctor` y resuelve sus avisos de proyecto:
    - `project:mcp_approval`: MCP del proyecto sin aprobar (paso 3 del camino rápido);
    - `project:git_identity`: falta `user.name` o `user.email` en algún repositorio, y las compuertas quedarían firmadas por `cli`;
-   - `project:code_workspace`: un `.code-workspace` junto a la maestra no la incluye entre sus raíces, y Copilot no vería las instrucciones, los agentes ni los MCP de Axiom. Abre la maestra o añádela como primera carpeta del `.code-workspace`.
+   - `project:code_workspace`: un `.code-workspace` junto a la maestra no la incluye entre sus raíces, y Copilot no vería las instrucciones, los agentes ni los MCP de Axiom. Abre la maestra o añádela como primera carpeta del `.code-workspace`;
+   - `project:legacy_sources`: una entrada de `sdd.legacy_sources` que no existe o sale del workspace. Corrígela o retírala. La carpeta del legado con más de 2000 ficheros y sus binarios no son avisos: la comprobación los muestra como información y pasa.
 
 En multirepo, `setup` también añade a `.claude/settings.local.json` la raíz de los worktrees y los repositorios que quedan fuera de la maestra, para que una sesión abierta en la maestra trabaje en ellos sin pedir permiso en cada acceso.
 

@@ -45,9 +45,15 @@ var (
 	// toolingTextNames son ficheros .txt de herramientas (pip, CMake…) que nunca son un
 	// origen aunque su nombre case con el patrón de requisitos.
 	toolingTextNames = regexp.MustCompile(`(?i)^(requirements([-_.].*)?|constraints|cmakelists|robots|licen[cs]e|copying|manifest|version)\.txt$`)
-	foreignIDPattern = regexp.MustCompile(`\b(?:RF|RNF|RN|REQ|US|HU|UC|CU|FR|NFR)[-_](?:[A-Z]{2,5}[-_])?\d{1,5}\b`)
-	atxHeading       = regexp.MustCompile(`^ {0,3}(#{1,3})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
-	fenceLine        = regexp.MustCompile("^ {0,3}(```+|~~~+)")
+	// foreignIDPrefixes es la lista cerrada de prefijos de los identificadores ajenos, la misma
+	// para reconocerlos (foreignIDPattern) y para descomponerlos (idShape) (H-129). No se abre
+	// a cualquier sigla: `UTF-8`, `ISO-9001`, `SHA-256` o `CVE-2024` pasarían por
+	// identificadores, y los ficheros que los citan, por orígenes. Con otro prefijo, la persona
+	// declara el patrón a mano en `sdd.id_pattern`.
+	foreignIDPrefixes = `RF|RNF|RN|REQ|US|HU|UC|CU|FR|NFR`
+	foreignIDPattern  = regexp.MustCompile(`\b(?:` + foreignIDPrefixes + `)[-_](?:[A-Z]{2,5}[-_])?\d{1,5}\b`)
+	atxHeading        = regexp.MustCompile(`^ {0,3}(#{1,3})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
+	fenceLine         = regexp.MustCompile("^ {0,3}(```+|~~~+)")
 )
 
 // ScanOptions acota el escaneo para adoptar por áreas. Su valor cero recorre el workspace
@@ -561,7 +567,8 @@ func foreignIDs(text string) []string {
 
 // Units devuelve las unidades de un documento Markdown: sus encabezados ATX H1–H3 fuera
 // de vallas, cada uno con su ancla y los identificadores ajenos de su sección (hasta el
-// siguiente encabezado H1–H3). Sin encabezados, el fichero entero es una unidad de ancla
+// siguiente encabezado H1–H3); la primera unidad suma los del texto anterior al primer
+// encabezado. Sin encabezados, el fichero entero es una unidad de ancla
 // vacía y título fallbackTitle. Lo comparten Scan y Check, de modo que el ancla de un
 // `Origen:` se resuelve con el mismo algoritmo que la generó.
 func Units(text, fallbackTitle string) []Unit {
@@ -570,6 +577,7 @@ func Units(text, fallbackTitle string) []Unit {
 	slugs := newSlugger()
 	var units []Unit
 	var sections []*strings.Builder
+	var lead strings.Builder // texto anterior al primer encabezado
 	fence := ""
 	for i, line := range lines {
 		if m := fenceLine.FindStringSubmatch(line); m != nil {
@@ -590,6 +598,9 @@ func Units(text, fallbackTitle string) []Unit {
 		if len(sections) > 0 {
 			sections[len(sections)-1].WriteString(line)
 			sections[len(sections)-1].WriteByte('\n')
+		} else {
+			lead.WriteString(line)
+			lead.WriteByte('\n')
 		}
 	}
 	if len(units) == 0 {
@@ -598,6 +609,9 @@ func Units(text, fallbackTitle string) []Unit {
 	for i := range units {
 		units[i].ForeignIDs = foreignIDs(sections[i].String())
 	}
+	// El texto anterior al primer encabezado no es de ninguna sección: sus identificadores
+	// van a la primera unidad para que no desaparezcan del inventario (H-134).
+	units[0].ForeignIDs = foreignIDs(lead.String() + sections[0].String())
 	return units
 }
 

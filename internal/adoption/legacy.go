@@ -173,14 +173,33 @@ func legacyBinariesNote(binaries []string) string {
 	return fmt.Sprintf("%d binarios del legado (.docx, .xlsx, .pdf) no se leen y sus requisitos no ocupan números: %s%s", len(binaries), strings.Join(examples, ", "), more)
 }
 
+// LegacyAudit son los avisos de `sdd.legacy_sources`, ya redactados. Problems son errores de la
+// declaración (una entrada ausente, fuera del workspace o que no se puede recorrer) y Notes,
+// información sobre un legado bien declarado (una carpeta de más de maxFiles candidatos y los
+// binarios que no se leen): `doctor` no degrada su estado por ellas (H-149).
+type LegacyAudit struct {
+	Problems []string
+	Notes    []string
+}
+
+// Warnings devuelve todos los avisos, primero los problemas, para `workspace validate`; nil si
+// no hay ninguno.
+func (a LegacyAudit) Warnings() []string {
+	if len(a.Problems)+len(a.Notes) == 0 {
+		return nil
+	}
+	return append(append([]string{}, a.Problems...), a.Notes...)
+}
+
 // AuditLegacy revisa cada entrada de `sdd.legacy_sources` por separado, sin leer contenido, y
-// devuelve los avisos ya redactados para `workspace validate` y `doctor`: una entrada ausente o
-// inválida, una carpeta con más de maxFiles candidatos (la condición con la que
-// `adopt scan --source` falla con LimitError; `archive-integrate` la lee entera, así que solo
-// avisa) y los binarios que no se leen. Cuenta los candidatos de cada entrada y deja de contar
-// al superar maxFiles, aunque sigue recorriendo para listar los binarios.
-func AuditLegacy(root string, sources, contextPaths []string) []string {
-	var warnings []string
+// devuelve los avisos ya redactados para `workspace validate` y `doctor`: como problema, una
+// entrada ausente o inválida; como nota, una carpeta con más de maxFiles candidatos (la
+// condición con la que `adopt scan --source` falla con LimitError; `archive-integrate` la lee
+// entera, así que solo informa) y los binarios que no se leen. Cuenta los candidatos de cada
+// entrada y deja de contar al superar maxFiles, aunque sigue recorriendo para listar los
+// binarios.
+func AuditLegacy(root string, sources, contextPaths []string) LegacyAudit {
+	var audit LegacyAudit
 	for _, entry := range sources {
 		candidates := 0
 		var binaries []string
@@ -193,15 +212,15 @@ func AuditLegacy(root string, sources, contextPaths []string) []string {
 			}
 		})
 		if err != nil {
-			warnings = append(warnings, err.Error())
+			audit.Problems = append(audit.Problems, err.Error())
 			continue
 		}
 		if candidates > maxFiles {
-			warnings = append(warnings, fmt.Sprintf("%s: `%s` tiene más de %d ficheros candidatos; `archive-integrate` la lee entera, pero `axiom archive adopt scan --source %s` no puede inventariarla de una vez: adóptala por subcarpetas o por secciones (`--source <documento>#<ancla>`)", LegacySourcesKey, entry, maxFiles, entry))
+			audit.Notes = append(audit.Notes, fmt.Sprintf("%s: `%s` tiene más de %d ficheros candidatos; `archive-integrate` la lee entera, pero `axiom archive adopt scan --source %s` no puede inventariarla de una vez: adóptala por subcarpetas o por secciones (`--source <documento>#<ancla>`)", LegacySourcesKey, entry, maxFiles, entry))
 		}
 		if len(binaries) > 0 {
-			warnings = append(warnings, fmt.Sprintf("%s: `%s`: %s", LegacySourcesKey, entry, legacyBinariesNote(binaries)))
+			audit.Notes = append(audit.Notes, fmt.Sprintf("%s: `%s`: %s", LegacySourcesKey, entry, legacyBinariesNote(binaries)))
 		}
 	}
-	return warnings
+	return audit
 }

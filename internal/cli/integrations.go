@@ -53,7 +53,7 @@ Subcomandos:
 Ejecuta ` + "`axiom integrations <subcomando> --help`" + ` para ver las banderas de cada subcomando.
 `
 
-const integrationsSyncHelp = `Uso: axiom integrations sync [--cwd <ruta>] [--change <cambio>] [--retry-abandoned] [--discard <clave>]... [--json]
+const integrationsSyncHelp = `Uso: axiom integrations sync [--cwd <ruta>] [--change <cambio>] [--retry-abandoned] [--discard <clave>]... [--dry-run] [--json]
 
 Reintenta, en orden de encolado, las operaciones pendientes de las colas locales
 (.integrations-outbox.yaml) de la carpeta de cada cambio y de las carpetas archivadas, con un plazo
@@ -65,10 +65,15 @@ Banderas:
   --change <cambio>    Limita el sync a un cambio
   --retry-abandoned    Reactiva las operaciones abandonadas (pone sus intentos a 0)
   --discard <clave>    Retira una operación, pendiente o abandonada, sin entregarla (repetible)
+  --dry-run            Ensaya el reintento: cada plugin hace sus lecturas y anota sus escrituras sin
+                       enviarlas. No toma el cerrojo, no cambia la cola ni integrations.yaml y no
+                       cuenta intentos; --discard y --retry-abandoned solo dicen qué harían
   --cwd <ruta>         Directorio de partida (por defecto, el directorio de trabajo)
   --json               Imprime el resultado como ` + integrationsSyncSchema + `
 
-Sale con 0 solo si no queda ninguna operación pendiente ni abandonada; con 1 si queda alguna.
+Sale con 0 solo si no queda ninguna operación pendiente ni abandonada; con 1 si queda alguna. Con
+--dry-run, con 1 si el sync real dejaría alguna: una entrega que fallaría, una abandonada sin
+reactivar o una carpeta que la guarda salta.
 `
 
 const integrationsEmitHelp = `Uso: axiom integrations emit --change <cambio> --event <tipo> [--role <rol>] [--actor <id>] [--cwd <ruta>] [--dry-run] [--json]
@@ -226,12 +231,16 @@ type integrationsSyncChangeJSON struct {
 	Abandoned []integrations.OperationReport `json:"abandoned"`
 	Discarded []integrations.OperationReport `json:"discarded"`
 	Warnings  []string                       `json:"warnings,omitempty"`
+	// Preview y PlannedWrites solo aparecen con `sync --dry-run` (H-108).
+	Preview       []integrations.PreviewOperation `json:"preview,omitempty"`
+	PlannedWrites []integrations.PlannedWrite     `json:"plannedWrites,omitempty"`
 }
 
 type integrationsSyncJSON struct {
 	Schema    string                       `json:"schema"`
 	Changes   []integrationsSyncChangeJSON `json:"changes"`
 	Remaining bool                         `json:"remaining"`
+	DryRun    bool                         `json:"dryRun,omitempty"`
 }
 
 func nonNil(reports []integrations.OperationReport) []integrations.OperationReport {
@@ -248,6 +257,7 @@ func runIntegrationsSync(args []string, stdout, stderr io.Writer) int {
 	retry := flags.Bool("retry-abandoned", false, "reactiva las operaciones abandonadas")
 	var discard branchRepeatedFlag
 	flags.Var(&discard, "discard", "retira una operación sin entregarla; repetible")
+	dryRun := flags.Bool("dry-run", false, dryRunFlagUsage)
 	asJSON := flags.Bool("json", false, "imprime el resultado como JSON")
 	if code, done := parseIntegrationsFlags(flags, args, integrationsSyncHelp, stdout, stderr); done {
 		return code
@@ -262,20 +272,24 @@ func runIntegrationsSync(args []string, stdout, stderr io.Writer) int {
 		return integrationsExitFail
 	}
 
-	report, err := dispatcher.Sync(context.Background(), integrations.SyncOptions{Change: *change, RetryAbandoned: *retry, Discard: discard})
+	report, err := dispatcher.Sync(context.Background(), integrations.SyncOptions{Change: *change, RetryAbandoned: *retry, Discard: discard, DryRun: *dryRun})
 	if err != nil {
 		fmt.Fprintf(stderr, "Error: %v\n", err)
 		return integrationsExitFail
 	}
 
 	if *asJSON {
-		out := integrationsSyncJSON{Schema: integrationsSyncSchema, Changes: []integrationsSyncChangeJSON{}, Remaining: report.Remaining}
+		out := integrationsSyncJSON{Schema: integrationsSyncSchema, Changes: []integrationsSyncChangeJSON{}, Remaining: report.Remaining, DryRun: *dryRun}
 		for _, c := range report.Changes {
-			out.Changes = append(out.Changes, integrationsSyncChangeJSON{
+			change := integrationsSyncChangeJSON{
 				Change: c.Change, Archived: c.Archived,
 				Delivered: nonNil(c.Delivered), Pending: nonNil(c.Pending), Abandoned: nonNil(c.Abandoned), Discarded: nonNil(c.Discarded),
 				Warnings: c.Warnings,
-			})
+			}
+			if *dryRun {
+				change.Preview, change.PlannedWrites = c.Preview, c.Writes
+			}
+			out.Changes = append(out.Changes, change)
 		}
 		writeIntegrationsJSON(stdout, out)
 	} else if len(report.Changes) == 0 {
@@ -286,15 +300,29 @@ func runIntegrationsSync(args []string, stdout, stderr io.Writer) int {
 			if c.Archived {
 				where = "archivada"
 			}
-			fmt.Fprintf(stdout, "Cambio %s (%s): entregadas %d, pendientes %d, abandonadas %d, descartadas %d\n", c.Change, where, len(c.Delivered), len(c.Pending), len(c.Abandoned), len(c.Discarded))
+			if *dryRun {
+				fmt.Fprintf(stdout, "Cambio %s (%s), en ensayo: se reintentarían %d, abandonadas sin reactivar %d, se descartarían %d\n", c.Change, where, len(c.Preview), len(c.Abandoned), len(c.Discarded))
+				for _, op := range c.Preview {
+					fmt.Fprintf(stdout, "  %s (%s): %s%s\n", op.Key, op.Plugin, op.Result, errorSuffix(op.Error))
+				}
+			} else {
+				fmt.Fprintf(stdout, "Cambio %s (%s): entregadas %d, pendientes %d, abandonadas %d, descartadas %d\n", c.Change, where, len(c.Delivered), len(c.Pending), len(c.Abandoned), len(c.Discarded))
+			}
 			for _, warning := range c.Warnings {
 				fmt.Fprintf(stdout, "  Aviso: %s\n", warning)
+			}
+			if *dryRun && !c.Skipped {
+				printPlannedWrites(stdout, c.Writes)
 			}
 		}
 	}
 
 	if !report.Remaining {
 		return integrationsExitOK
+	}
+	if *dryRun {
+		printSyncPreviewRemaining(report, stderr)
+		return integrationsExitFail
 	}
 	for _, c := range report.Changes {
 		for _, op := range append(append([]integrations.OperationReport(nil), c.Pending...), c.Abandoned...) {
@@ -309,6 +337,25 @@ func runIntegrationsSync(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return integrationsExitFail
+}
+
+// printSyncPreviewRemaining explica en stderr por qué el sync real dejaría algo en la cola (H-108):
+// entregas que fallarían, abandonadas sin reactivar y carpetas que la guarda salta.
+func printSyncPreviewRemaining(report integrations.SyncReport, stderr io.Writer) {
+	for _, c := range report.Changes {
+		for _, op := range c.Preview {
+			if op.Result == integrations.PreviewFailed || op.Result == integrations.ReasonPluginNotConfigured {
+				fmt.Fprintf(stderr, "La entrega de %s (plugin %s) fallaría: %s%s\n", op.Key, op.Plugin, op.Result, errorSuffix(op.Error))
+			}
+		}
+		for _, op := range c.Abandoned {
+			fmt.Fprintf(stderr, "Quedaría %s abandonada (plugin %s); --retry-abandoned la reactivaría\n", op.Key, op.Plugin)
+		}
+		if c.Skipped {
+			fmt.Fprintf(stderr, "Se saltaría la cola de %s: la guarda de ramas la rechaza.\n", c.Change)
+		}
+	}
+	fmt.Fprintln(stderr, "En ensayo: no se ha entregado, descartado ni reactivado nada.")
 }
 
 // ---------------------------------------------------------------- emit

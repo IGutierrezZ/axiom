@@ -47,6 +47,7 @@ func renderSDDGateHelp(stdout io.Writer) error {
 	_, _ = fmt.Fprintln(stdout, "  record --cwd <ruta> --change <nombre> --gate spec|design|tasks|role-apply:<rol>|integration --decision approved|rejected [--hand-off] [--commit-review notify|stop|stop-before-commit] [--reason \"<texto>\"] [--evidence-kind pr_merged|deployment|attestation] [--commit <sha>] [--base-ref <ref>] [--evidence \"<texto>\"] [--actor <id>] [--json]")
 	_, _ = fmt.Fprintln(stdout, "    --actor: si se omite, la identidad git configurada (\"user.name <user.email>\") en la raíz del workspace; sin ella, \"cli\"")
 	_, _ = fmt.Fprintln(stdout, "    --commit-review: modo de revisión por commit; solo con --gate tasks --decision approved en un cambio checkpointed; sin la bandera equivale a notify")
+	_, _ = fmt.Fprintln(stdout, "    --commit y --base-ref: solo con --evidence-kind pr_merged; --evidence: solo con deployment (entorno o URL) o attestation (lo que se comprobó)")
 	_, _ = fmt.Fprintln(stdout, "  show --cwd <ruta> --change <nombre> [--json]")
 	return nil
 }

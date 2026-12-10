@@ -2050,13 +2050,26 @@ Al cambiar de proyecto, la lista «Estado de los repositorios del proyecto» de 
 
 ### Requirement: El formulario de `integration` pide Commit solo con `pr_merged` (RF-WEB-65)
 
-El formulario de evidencia de la compuerta `integration` del panel DEBE mostrar y enviar el campo Commit solo con la clase `pr_merged`, la única cuyo registro lo guarda (RF-ARC-19). Con `deployment` o `attestation` el campo NO DEBE verse ni enviarse, aunque se hubiera escrito antes de cambiar de clase.
+El formulario de evidencia de la compuerta `integration` del panel DEBE mostrar y enviar los campos Commit y Rama base solo con la clase `pr_merged`, la única cuyo registro los guarda (RF-ARC-19), y el campo Texto solo con `deployment` y `attestation`. Un campo que la clase elegida no guarda NO DEBE verse ni enviarse, aunque se hubiera escrito antes de cambiar de clase.
+(Previously: solo el campo Commit dependía de la clase; Rama base y Texto se mostraban y enviaban con cualquier clase)
 
 #### Scenario: Atestación con un commit escrito
 - **DADO** el formulario de `integration` con la clase `pr_merged` y un commit escrito
 - **CUANDO** se cambia la clase a `attestation` y se aprueba
 - **ENTONCES** el campo Commit está oculto
 - **Y** la evidencia enviada no lleva `commit`
+
+#### Scenario: Despliegue con una rama base escrita
+- **DADO** el formulario de `integration` con la clase `pr_merged`, un commit y una rama base escritos
+- **CUANDO** se cambia la clase a `deployment`, se escribe el entorno en Texto y se aprueba
+- **ENTONCES** los campos Commit y Rama base están ocultos
+- **Y** la evidencia enviada lleva `text` y no lleva `commit` ni `baseRef`
+
+#### Scenario: PR fusionada con un texto escrito
+- **DADO** el formulario de `integration` con la clase `attestation` y un texto escrito
+- **CUANDO** se cambia la clase a `pr_merged`, se escribe el commit y se aprueba
+- **ENTONCES** el campo Texto está oculto
+- **Y** la evidencia enviada no lleva `text`
 
 ### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-66)
 
