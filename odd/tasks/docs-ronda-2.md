@@ -44,8 +44,8 @@ La prueba de migración dejó huecos de documentación: una guía que no enseña
 ## Tareas
 
 - [x] **T1 · H-105.** Guía de migración: bloque `integrations.azure-devops` con `organization`, `project` y `team` en el alta, y aviso de que con `enabled: false` `validate` no exige `team`. Evidencia: `b97e0671c`; el mensaje citado es el de `internal/workspace/integrations.go:153` (etiqueta en `:100`); ancla del manual comprobada (`docs/manual-de-inicio.md:29`).
-- [x] **T2 · H-103.** Manual de archivo: `reason` de `integration.yaml` es texto libre copiado del delta en `prepare` y conserva los provisionales; la traza del mapa es la fuente del definitivo.
-- [ ] **T3 · H-71.** Skill `sdd-archive`: la evidencia de `integration` es una precondición aparte; el verify solo es obligatorio en ISO (RF-ARC-10).
+- [x] **T2 · H-103.** Manual de archivo: `reason` de `integration.yaml` es texto libre copiado del delta en `prepare` y conserva los provisionales; la traza del mapa es la fuente del definitivo. Evidencia: `a4d32f2f9`; el mapa se escribe en `ids.yaml` (`internal/livespec/change.go:23`), con el formato provisional del manual (`docs/manual-de-inicio.md:734`).
+- [x] **T3 · H-71.** Skill `sdd-archive`: la evidencia de `integration` es una precondición aparte; el verify solo es obligatorio en ISO (RF-ARC-10). Evidencia: commit de T3. Golden: `testdata/golden/sdd-claude-agent-sdd-archive.golden:16` y `sdd-claude-cmd-sdd-archive.golden` solo citan la ruta de la skill, no su texto, así que no hay golden que regenerar; los pines de `internal/assets/sdd_iso_pins_test.go:120-152` y `:334-370` no tocan la frase cambiada.
 - [ ] **T4 · H-69 y H-70.** Manual de compuertas: la aprobación es terminal y no se reabre al editar (D-08); con un roster sin roles `blocking`, `integration` solo se abre con `verify-report.md`.
 - [ ] **T5 · H-94.** Manual de integraciones: un `archive` encolado por una versión anterior se drena con el aviso `archive_close_manual`; texto propuesto para las notas de la versión.
 - [ ] **T6 · H-68 y H-93.** `CONTRIBUTING.md`: `-timeout` para `internal/branch/engine` y el verbo `wait` en lugar de `gh pr checks --required`.
