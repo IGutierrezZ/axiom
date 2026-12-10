@@ -131,46 +131,28 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 			fmt.Sprintf("añade el remoto con `git -C %s remote add origin <url>` y repite la orden", pathquote.Quote(dir)), nil))
 	}
 
-	// 5. Rango sin subir: la referencia superior es la rama remota si existe y, si no, la de
-	// integración remota o local (RF-PUB-04). Lo que ya está en la integración remota no es trabajo
-	// del cambio, así que se excluye también (una fusión de `main` en la rama no da negativas falsas).
-	_, remoteBranchExists, err := p.Git.ResolveCommit(ctx, dir, "refs/remotes/origin/"+target.Branch)
-	if err != nil {
-		return gitFailed("resolver la rama remota", err)
+	// 5. Rango sin subir.
+	exclude, remoteBranchExists, rangeRefusal := p.unpublishedRange(ctx, target)
+	if rangeRefusal != nil {
+		return refused(rangeRefusal)
 	}
-	remoteIntegration := "refs/remotes/origin/" + target.IntegrationBranch
-	_, remoteIntegrationExists, err := p.Git.ResolveCommit(ctx, dir, remoteIntegration)
-	if err != nil {
-		return gitFailed("resolver la integración remota", err)
-	}
-	var exclude []string
-	switch {
-	case remoteBranchExists:
-		exclude = append(exclude, "refs/remotes/origin/"+target.Branch)
-		if remoteIntegrationExists {
-			exclude = append(exclude, remoteIntegration)
-		}
-	case remoteIntegrationExists:
-		exclude = append(exclude, remoteIntegration)
-	default:
-		localIntegration := "refs/heads/" + target.IntegrationBranch
-		_, localExists, err := p.Git.ResolveCommit(ctx, dir, localIntegration)
+	rangeBase := strings.TrimPrefix(strings.TrimPrefix(exclude[0], "refs/remotes/"), "refs/heads/")
+
+	// 5b. Documentos ajenos sin subir (H-106): los de otro cambio y la configuración no son de este
+	// cambio ni código. Se comprueban antes de confirmar nada, para que un cambio bloqueado no deje
+	// commits que bloqueen a su vez al otro.
+	if foreign, err := p.foreignRefusal(ctx, dir, req.Change, target.Branch, rangeBase, set, exclude); err != nil || foreign != nil {
 		if err != nil {
-			return gitFailed("resolver la rama de integración", err)
+			return gitFailed("examinar los commits sin subir", err)
 		}
-		if !localExists {
-			return refused(refuse(CodeUnpublishedRangeUnknown,
-				fmt.Sprintf("no existe %s, ni en el remoto ni en local, y no se puede calcular qué commits aún no están publicados; no se ha escrito nada", target.IntegrationBranch),
-				fmt.Sprintf("trae la integración con `git -C %s fetch origin` o crea la rama %s, y repite la orden", pathquote.Quote(dir), target.IntegrationBranch), nil))
-		}
-		exclude = append(exclude, localIntegration)
+		return refused(foreign)
 	}
 
 	if len(req.Only) > 0 {
 		return p.runOnly(ctx, onlyRun{
 			req: req, result: result, target: target, set: set, dir: dir, exclude: exclude,
 			remoteBranchExists: remoteBranchExists,
-			rangeBase:          strings.TrimPrefix(strings.TrimPrefix(exclude[0], "refs/remotes/"), "refs/heads/"),
+			rangeBase:          rangeBase,
 		})
 	}
 
@@ -277,6 +259,47 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 	result.UnpublishedCommits = nil
 	result.Resume = ResumeSteps(req.Change)
 	return result
+}
+
+// unpublishedRange calcula las exclusiones del rango sin subir (RF-PUB-04): la referencia superior
+// es la rama remota si existe y, si no, la de integración remota o local. Lo que ya está en la
+// integración remota no es trabajo del cambio, así que se excluye también (una fusión de `main` en
+// la rama no da negativas falsas). Devuelve además si la rama remota existe; un fallo de git o la
+// falta de toda referencia es una negativa.
+func (p *Publisher) unpublishedRange(ctx context.Context, target branch.PublicationTarget) ([]string, bool, *Refusal) {
+	dir := target.GitRoot
+	gitFailed := func(operation string, err error) *Refusal {
+		return refuse(Code(branch.CodeGitFailed), fmt.Sprintf("no se pudo %s: %v", operation, err),
+			"comprueba que git funciona en el repositorio del cambio y repite la orden", nil)
+	}
+	_, remoteBranchExists, err := p.Git.ResolveCommit(ctx, dir, "refs/remotes/origin/"+target.Branch)
+	if err != nil {
+		return nil, false, gitFailed("resolver la rama remota", err)
+	}
+	remoteIntegration := "refs/remotes/origin/" + target.IntegrationBranch
+	_, remoteIntegrationExists, err := p.Git.ResolveCommit(ctx, dir, remoteIntegration)
+	if err != nil {
+		return nil, false, gitFailed("resolver la integración remota", err)
+	}
+	switch {
+	case remoteBranchExists && remoteIntegrationExists:
+		return []string{"refs/remotes/origin/" + target.Branch, remoteIntegration}, true, nil
+	case remoteBranchExists:
+		return []string{"refs/remotes/origin/" + target.Branch}, true, nil
+	case remoteIntegrationExists:
+		return []string{remoteIntegration}, false, nil
+	}
+	localIntegration := "refs/heads/" + target.IntegrationBranch
+	_, localExists, err := p.Git.ResolveCommit(ctx, dir, localIntegration)
+	if err != nil {
+		return nil, false, gitFailed("resolver la rama de integración", err)
+	}
+	if !localExists {
+		return nil, false, refuse(CodeUnpublishedRangeUnknown,
+			fmt.Sprintf("no existe %s, ni en el remoto ni en local, y no se puede calcular qué commits aún no están publicados; no se ha escrito nada", target.IntegrationBranch),
+			fmt.Sprintf("trae la integración con `git -C %s fetch origin` o crea la rama %s, y repite la orden", pathquote.Quote(dir), target.IntegrationBranch), nil)
+	}
+	return []string{localIntegration}, false, nil
 }
 
 // commitHookPresent dice si hay un hook de git que pudo rechazar el commit.

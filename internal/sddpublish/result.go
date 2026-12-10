@@ -66,6 +66,7 @@ const (
 	CodeCommitFailed            Code = "commit_failed"
 	CodeUnpublishedRangeTooBig  Code = "unpublished_range_too_large"
 	CodeCodeCommitsUnpublished  Code = "code_commits_unpublished"
+	CodeForeignDocsUnpublished  Code = "foreign_docs_unpublished"
 	CodePushNonFastForward      Code = "push_non_fast_forward"
 	CodePushHookRejected        Code = "push_hook_rejected"
 	CodeRemoteUnavailable       Code = "remote_unavailable"
@@ -87,6 +88,7 @@ var labels = map[Code]string{
 	CodeCommitFailed:            "el commit falló",
 	CodeUnpublishedRangeTooBig:  "más de 500 commits sin subir",
 	CodeCodeCommitsUnpublished:  "commits de código sin subir",
+	CodeForeignDocsUnpublished:  "documentos de otro cambio sin subir",
 	CodePushNonFastForward:      "el remoto avanzó",
 	CodePushHookRejected:        "un hook (local o remoto) rechazó el push",
 	CodeRemoteUnavailable:       "remoto inalcanzable o sin credenciales",
