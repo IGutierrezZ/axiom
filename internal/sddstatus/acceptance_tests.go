@@ -141,7 +141,7 @@ func AcceptanceTestsFor(location workspace.Location, changeRoot string) Acceptan
 		result.Error = err.Error()
 		return result
 	}
-	if len(paths.Specs) == 0 {
+	if len(RequirementDeltaPaths(paths.Specs)) == 0 {
 		result.Error = "el cambio no tiene specs delta contra las que cruzar " + acceptancetests.FileName
 		return result
 	}

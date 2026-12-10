@@ -71,7 +71,7 @@ func TestGateQuestionWithoutFilesDeclaresHandOffUnavailable(t *testing.T) {
 		if result.HandOffUnavailable != string(store) {
 			t.Fatalf("store %s: handOffUnavailable = %q", store, result.HandOffUnavailable)
 		}
-		if !strings.Contains(result.Value, "not available") || !strings.Contains(result.Value, string(store)) {
+		if !strings.Contains(result.Value, "no está disponible") || !strings.Contains(result.Value, string(store)) {
 			t.Fatalf("store %s: value does not declare the hand-off exit unavailable: %q", store, result.Value)
 		}
 		for _, choice := range result.Choices {

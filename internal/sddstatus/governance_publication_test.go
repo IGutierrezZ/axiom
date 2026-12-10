@@ -85,7 +85,7 @@ func TestGateQuestionCarriesThePublicationOfTheCurrentBranch(t *testing.T) {
 	if labels[gateAnswerHandOff] != "Approve, publish and stop" || labels[gateAnswerApproved] != "Approve, publish and continue" || labels[gateAnswerRejected] != "Iterate on this artifact" {
 		t.Errorf("etiquetas = %v", labels)
 	}
-	if !strings.Contains(question.Value, "origin/feat/x") || !strings.Contains(question.Value, "remain yours") {
+	if !strings.Contains(question.Value, "origin/feat/x") || !strings.Contains(question.Value, "siguen siendo tuyos") {
 		t.Errorf("el valor debe nombrar el remoto y la rama: %q", question.Value)
 	}
 

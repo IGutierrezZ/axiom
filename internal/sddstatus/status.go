@@ -1439,7 +1439,7 @@ func resolveArtifactPaths(changeRoot string) (ArtifactPaths, error) {
 	paths.ApplyProgress = existingPath(filepath.Join(changeRoot, "apply-progress.md"))
 	paths.VerifyReport = existingPath(filepath.Join(changeRoot, "verify-report.md"))
 
-	specFiles, err := findSpecFiles(filepath.Join(changeRoot, "specs"))
+	specFiles, err := findSpecFiles(filepath.Join(changeRoot, "specs"), enabledSpecDocuments(changeRoot))
 	if err != nil {
 		return ArtifactPaths{}, err
 	}
@@ -1469,27 +1469,6 @@ func existingPath(path string) []string {
 		return []string{path}
 	}
 	return []string{}
-}
-
-func findSpecFiles(specsRoot string) ([]string, error) {
-	var files []string
-	err := filepath.WalkDir(specsRoot, func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !entry.IsDir() && entry.Name() == "spec.md" {
-			files = append(files, path)
-		}
-		return nil
-	})
-	if err != nil {
-		if os.IsNotExist(err) {
-			return []string{}, nil
-		}
-		return nil, err
-	}
-	sort.Strings(files)
-	return files, nil
 }
 
 func singleArtifactState(paths []string) ArtifactState {
@@ -1599,9 +1578,9 @@ func governanceBlockedReason(governance *Governance) (string, bool) {
 		return "", false
 	}
 	if gate.Status == "rejected" {
-		return fmt.Sprintf("Block review gate %q was rejected: %s", gate.Key, gate.Reason), true
+		return fmt.Sprintf("La compuerta de revisión %q se rechazó: %s", gate.Key, gate.Reason), true
 	}
-	return fmt.Sprintf("Block review gate %q is pending a decision: run `axiom sdd gate record --gate %s --decision approved|rejected ...` to continue.", gate.Key, gate.Key), true
+	return fmt.Sprintf("La compuerta de revisión %q espera una decisión: ejecuta `axiom sdd gate record --gate %s --decision approved|rejected ...` para continuar.", gate.Key, gate.Key), true
 }
 
 // openSpecSpecsLayoutReason names the change-local layout when the OpenSpec
@@ -1611,10 +1590,12 @@ func governanceBlockedReason(governance *Governance) (string, bool) {
 // drops expected planning blockers, so this guidance is a genuine reason;
 // otherwise the reporter sees nextRecommended: spec with no reason forever.
 // The Engram store reports partial for an empty artifact, not a layout, so
-// only the OpenSpec resolver appends it.
+// only the OpenSpec resolver appends it. A typed document of a type the project
+// does not enable in `sdd.spec_documents` does not count either (H-143), so the
+// reason names that key too.
 func openSpecSpecsLayoutReason(changeName string) string {
 	specsDir := "openspec/changes/" + changeName + "/specs/"
-	return specsDir + " has files but no non-empty <domain>/spec.md; the spec phase writes every capability (new ones as full specs) at " + specsDir + "<domain>/spec.md, and sdd-archive promotes new ones to openspec/specs/<domain>/spec.md"
+	return specsDir + " tiene ficheros, pero ningún <dominio>/spec.md con contenido ni ningún documento tipado <dominio>/<tipo>.md de un tipo activado en sdd.spec_documents (axiom.yaml); la fase spec escribe cada capacidad (las nuevas, como spec completa) en " + specsDir + "<dominio>/spec.md, y sdd-archive promueve las nuevas a openspec/specs/<dominio>/spec.md"
 }
 
 func resolveApplyState(coreReady bool, taskProgress TaskProgress) ApplyState {
