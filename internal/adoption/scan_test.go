@@ -359,11 +359,11 @@ func TestScan_ProponeRFConM(t *testing.T) {
 	}
 }
 
-func TestScan_ConflictoDePrefijos(t *testing.T) {
+func TestScan_PrefijosDistintosProponenUnaPlantillaCadaUno(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{"docs/requisitos.md": "# R\n\n## RF-001 Alta\n\n## RNF-001 Rendimiento\n"})
 	p := mustScan(t, root).ProposedIDPattern
-	if p == nil || p.Template != "" || len(p.SchemeConflicts()) != 1 || p.SchemeConflicts()[0].Code != ConflictMixedPrefixes {
+	if p == nil || !reflect.DeepEqual(p.Templates, []string{"RF-<NNN>", "RNF-<NNN>"}) || p.Template != "RF-<NNN>" || len(p.Conflicts) != 0 {
 		t.Fatalf("propuesta = %+v", p)
 	}
 }

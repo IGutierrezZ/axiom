@@ -503,20 +503,21 @@ func TestArchiveAdoptScanProposesTheIDPattern(t *testing.T) {
 	}
 }
 
-func TestArchiveAdoptScanWithConflictsHasNoTemplate(t *testing.T) {
+// H-75: varios esquemas ya no son conflicto: el bloque lista una plantilla por esquema.
+func TestArchiveAdoptScanListsATemplatePerScheme(t *testing.T) {
 	ws := workspacetest.Embedded(t, ".")
 	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "requisitos.md"), "# R\n\n## RF-001 Alta\n\nA.\n\n## RNF-001 Rendimiento\n\nB.\n")
 	text, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"sin plantilla: normaliza a mano los identificadores del origen; Axiom no los reescribe", "[mixed_prefixes]"} {
+	for _, want := range []string{"plantillas: RF-<NNN>, RNF-<NNN>", `id_pattern: ["RF-<NNN>", "RNF-<NNN>"]`, "la primera es la canónica", "conflictos: ninguno"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("debe contener %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "id_pattern:") || strings.Contains(text, "\n  plantilla: ") {
-		t.Errorf("con conflicto de esquema no hay plantilla ni líneas de copia:\n%s", text)
+	if strings.Contains(text, "[mixed_prefixes]") || strings.Contains(text, "sin plantilla") {
+		t.Errorf("una mezcla expresable no es conflicto:\n%s", text)
 	}
 }
 

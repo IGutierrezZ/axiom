@@ -173,7 +173,7 @@ La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por ár
 
 ### Antes del primer cambio
 
-1. **Declara todas las series de identificadores** del legado en `sdd.id_pattern`, con la canónica primero. Los identificadores nuevos siguen la canónica:
+1. **Declara todas las series de identificadores** del legado en `sdd.id_pattern`, con la canónica primero. `axiom archive adopt scan` propone la lista con una plantilla por esquema que encuentra (la más frecuente primero) y `adopt check` pide la que falte sin repetir las ya declaradas. Los identificadores nuevos siguen la canónica:
 
    ```yaml
    sdd:
@@ -274,7 +274,7 @@ Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E cont
 - [ ] Los MCP del proyecto están aprobados en Claude Code.
 - [ ] Las skills de dominio están en `skill_roots`, sin duplicados, y las instrucciones de proceso del SDD previo están retiradas o neutralizadas.
 - [ ] `git:`, `repositories:` y `branch_template` reproducen el modelo de ramas, y ninguna plantilla depende de `{task_ref}` o `{ref}` mientras el plugin esté desactivado.
-- [ ] `sdd.id_pattern` lista todas las series y `sdd.legacy_sources` todo el legado sin adoptar.
+- [ ] `sdd.id_pattern` lista todas las series (las plantillas que propone `adopt scan`) y `sdd.legacy_sources` todo el legado sin adoptar.
 - [ ] `axiom archive adopt status` no lista avisos de anclas desaparecidas y sus pendientes coinciden con las áreas que aún declara `sdd.legacy_sources`.
 - [ ] El área de cada bug está adoptada antes de convertirlo.
 - [ ] Cada elemento convertido lleva `legacy_ref` y el original está marcado como migrado.

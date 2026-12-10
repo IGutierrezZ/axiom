@@ -2,6 +2,7 @@ package adoptcheck
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
@@ -237,21 +238,30 @@ func (c *checker) failPatternUndeclared(proposal *adoption.PatternProposal, coun
 		head += " (por ejemplo " + quoteList(examples) + ")"
 	}
 	scheme := proposal.SchemeConflicts()
-	if len(scheme) == 0 && proposal.Template != "" && declared {
-		// H-15: el patrón declarado se conserva; la plantilla del origen se añade a la lista.
-		var items []string
-		for _, template := range append(c.pattern.Templates(), proposal.Template) {
-			items = append(items, fmt.Sprintf("%q", template))
+	if len(scheme) == 0 && len(proposal.Templates) > 0 && declared {
+		// H-15: el patrón declarado se conserva; las plantillas del origen que faltan se añaden
+		// a la lista, sin repetir las ya declaradas.
+		list := c.pattern.Templates()
+		var missing []string
+		for _, template := range proposal.Templates {
+			if !slices.Contains(list, template) {
+				missing = append(missing, template)
+				list = append(list, template)
+			}
 		}
 		c.fail(RulePatternUndeclared, "sdd.id_pattern",
-			"%s; el origen propone `%s`: añade esa plantilla a `sdd.id_pattern` en axiom.yaml, que pasa a ser la lista `id_pattern: [%s]` (la primera sigue siendo la canónica de los identificadores nuevos), en la rama de trabajo de la adopción (la del cambio, o la de integración del repositorio de specs en multirepo) y vuelve a ejecutar `adopt check`",
-			head, proposal.Template, strings.Join(items, ", "))
+			"%s; el origen propone %s: añade %s a `sdd.id_pattern` en axiom.yaml, que pasa a ser la lista `id_pattern: [%s]` (la primera sigue siendo la canónica de los identificadores nuevos), en la rama de trabajo de la adopción (la del cambio, o la de integración del repositorio de specs en multirepo) y vuelve a ejecutar `adopt check`",
+			head, backquoted(proposal.Templates), pluralTemplates(missing), quotedList(list))
 		return
 	}
-	if len(scheme) == 0 && proposal.Template != "" {
+	if len(scheme) == 0 && len(proposal.Templates) > 0 {
+		value := fmt.Sprintf("%q", proposal.Templates[0])
+		if len(proposal.Templates) > 1 {
+			value = "[" + quotedList(proposal.Templates) + "]"
+		}
 		c.fail(RulePatternUndeclared, "sdd.id_pattern",
-			"%s; el origen propone `%s`: copia en axiom.yaml las líneas `sdd:` e `  id_pattern: \"%s\"` (si ya existe el bloque `sdd:`, añade solo `id_pattern`) en la rama de trabajo de la adopción (la del cambio, o la de integración del repositorio de specs en multirepo) y vuelve a ejecutar `adopt check`",
-			head, proposal.Template, proposal.Template)
+			"%s; el origen propone %s: copia en axiom.yaml las líneas `sdd:` e `  id_pattern: %s` (si ya existe el bloque `sdd:`, añade solo `id_pattern`; en una lista la primera es la canónica de los identificadores nuevos) en la rama de trabajo de la adopción (la del cambio, o la de integración del repositorio de specs en multirepo) y vuelve a ejecutar `adopt check`",
+			head, backquoted(proposal.Templates), value)
 		return
 	}
 	var parts []string
@@ -265,4 +275,30 @@ func (c *checker) failPatternUndeclared(proposal *adoption.PatternProposal, coun
 	c.fail(RulePatternUndeclared, "sdd.id_pattern",
 		"%s y el origen mezcla esquemas, así que no hay plantilla que proponer: %d conflicto(s): %s (evidencia: %s); normaliza a mano los identificadores del origen (Axiom no los reescribe), vuelve a generar el inventario con `%s` y declara el patrón que proponga",
 		head, len(scheme), strings.Join(parts, "; "), strings.Join(counts, " · "), c.scanCommand)
+}
+
+// quotedList une las plantillas entre comillas dobles y separadas por comas: el contenido
+// de la lista YAML que se copia en axiom.yaml.
+func quotedList(templates []string) string {
+	items := make([]string, len(templates))
+	for i, template := range templates {
+		items[i] = fmt.Sprintf("%q", template)
+	}
+	return strings.Join(items, ", ")
+}
+
+// backquoted une las plantillas entre comillas inversas para el texto de la continuación.
+func backquoted(templates []string) string {
+	return "`" + strings.Join(templates, "`, `") + "`"
+}
+
+// pluralTemplates dice qué plantillas se añaden a la lista declarada.
+func pluralTemplates(missing []string) string {
+	switch len(missing) {
+	case 0:
+		return "las plantillas que falten"
+	case 1:
+		return "esa plantilla"
+	}
+	return "esas plantillas"
 }

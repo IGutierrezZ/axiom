@@ -54,7 +54,7 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 		"  scan  [--path <ruta>] [--source <documento|carpeta|documento#ancla>]... [--exclude <ruta>]... [--no-default-excludes] [--change <cambio>] [--json]",
 		"        Inventaría los orígenes de requisitos previos (ficheros .md, .markdown, .txt, .docx, .xlsx y .pdf fuera de openspec/), sus unidades",
 		"        (encabezados H1–H3 con su ancla), los identificadores ajenos (RF-120…) y los candidatos a technical_context,",
-		"        y propone el patrón de identificadores (sdd.id_pattern), sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
+		"        y propone el patrón de identificadores (sdd.id_pattern) como lista, una plantilla por esquema, sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
 		"        Con --change escribe únicamente <cambio>/adoption-inventory.yaml, solo en la rama del cambio; sin orígenes informa y sale con 0.",
 		"        Adopción por áreas: --source (repetible, relativo al workspaceRoot) limita el inventario a ese documento o carpeta y lo guarda",
 		"        como alcance; `check` solo exige entonces la cobertura de ese origen. `documento#ancla` lo acota a una sección: desde ese encabezado",
@@ -201,7 +201,7 @@ func declaredPatternReport(loc workspace.Location, inv adoption.Inventory) (*ado
 	declared := &adoptDeclaredPattern{
 		Template:        pattern.Template(),
 		Templates:       pattern.Templates(),
-		MatchesProposal: inv.ProposedIDPattern != nil && slices.Contains(pattern.Templates(), inv.ProposedIDPattern.Template),
+		MatchesProposal: proposalDeclared(inv.ProposedIDPattern, pattern.Templates()),
 		Uncovered:       []string{},
 	}
 	for _, src := range inv.Sources {
@@ -297,7 +297,10 @@ func writeFileAtomic(target string, data []byte) error {
 func adoptPatternBlock(b *strings.Builder, report adoptScanReport) {
 	if proposal := report.ProposedIDPattern; proposal != nil {
 		b.WriteString("\nPatrón de identificadores propuesto (sdd.id_pattern; axiom.yaml no se modifica):\n")
-		if proposal.Template != "" {
+		switch {
+		case len(proposal.Templates) > 1:
+			fmt.Fprintf(b, "  plantillas: %s\n", strings.Join(proposal.Templates, ", "))
+		case proposal.Template != "":
 			fmt.Fprintf(b, "  plantilla: %s\n", proposal.Template)
 		}
 		parts := []string{fmt.Sprintf("%d identificador(es)", proposal.IDs)}
@@ -317,7 +320,15 @@ func adoptPatternBlock(b *strings.Builder, report adoptScanReport) {
 		}
 		fmt.Fprintf(b, "  evidencia: %s\n", strings.Join(parts, " · "))
 		if proposal.Template != "" {
-			fmt.Fprintf(b, "  para declararlo, la persona copia en axiom.yaml:\n    sdd:\n      id_pattern: %q\n", proposal.Template)
+			value := fmt.Sprintf("%q", proposal.Template)
+			if len(proposal.Templates) > 1 {
+				quoted := make([]string, len(proposal.Templates))
+				for i, template := range proposal.Templates {
+					quoted[i] = fmt.Sprintf("%q", template)
+				}
+				value = "[" + strings.Join(quoted, ", ") + "]"
+			}
+			fmt.Fprintf(b, "  para declararlo, la persona copia en axiom.yaml (en una lista la primera es la canónica de los identificadores nuevos):\n    sdd:\n      id_pattern: %s\n", value)
 		} else {
 			b.WriteString("  sin plantilla: normaliza a mano los identificadores del origen; Axiom no los reescribe\n")
 		}
@@ -478,4 +489,18 @@ func technicalContextPaths(ctx *workspace.TechnicalContextConfig) []string {
 		}
 	}
 	return paths
+}
+
+// proposalDeclared dice si todas las plantillas propuestas por el escaneo están en la lista
+// declarada; sin plantillas propuestas no hay coincidencia.
+func proposalDeclared(proposal *adoption.PatternProposal, declared []string) bool {
+	if proposal == nil || len(proposal.Templates) == 0 {
+		return false
+	}
+	for _, template := range proposal.Templates {
+		if !slices.Contains(declared, template) {
+			return false
+		}
+	}
+	return true
 }
