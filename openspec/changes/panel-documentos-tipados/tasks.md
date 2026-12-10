@@ -82,9 +82,9 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
 
 ## Fase 5: Unidad 5, documentación y cierre
 
-- [ ] 5.1 Localizar con Grep la documentación de usuario que describe la pestaña «Especificaciones Vivas» y `/api/archive/specs` (carpeta `docs/` y la guía del Dashboard) y actualizarla: documentos tipados con `sdd.spec_documents`, capacidades solo tipadas, panel plegable «Avance de la adopción» (carga al abrir, solo lectura, lo pendiente es avance) y nota de que `axiom archive list`/`show` heredan el catálogo (Decisión 11). Si no existe documentación afectada, no crear ficheros y registrarlo.
-- [ ] 5.2 Verificación final local: `gofmt -l internal cmd`; `go vet ./internal/workspace/... ./internal/cli/... ./internal/livingdoc/... ./internal/dashboard/...`; `node --test "internal/dashboard/jstest/*.test.mjs"`; `bash scripts/deadcode-ratchet.sh` (toda función de producción nueva tiene llamante de producción; `technicalContextPaths` borrada).
-- [ ] 5.3 Commit `docs(dashboard): documentar documentos tipados y avance de la adopción en el panel`. El RED/GREEN de las pruebas Go se confirma en la CI de la PR.
+- [x] 5.1 Localizar con Grep la documentación de usuario que describe la pestaña «Especificaciones Vivas» y `/api/archive/specs` (carpeta `docs/` y la guía del Dashboard) y actualizarla: documentos tipados con `sdd.spec_documents`, capacidades solo tipadas, panel plegable «Avance de la adopción» (carga al abrir, solo lectura, lo pendiente es avance) y nota de que `axiom archive list`/`show` heredan el catálogo (Decisión 11). Si no existe documentación afectada, no crear ficheros y registrarlo.
+- [x] 5.2 Verificación final local: `gofmt -l internal cmd`; `go vet ./internal/workspace/... ./internal/cli/... ./internal/livingdoc/... ./internal/dashboard/...`; `node --test "internal/dashboard/jstest/*.test.mjs"`; `bash scripts/deadcode-ratchet.sh` (toda función de producción nueva tiene llamante de producción; `technicalContextPaths` borrada).
+- [x] 5.3 Commit `docs(dashboard): documentar documentos tipados y avance de la adopción en el panel`. El RED/GREEN de las pruebas Go se confirma en la CI de la PR.
 
 ## Cobertura de requisitos
 

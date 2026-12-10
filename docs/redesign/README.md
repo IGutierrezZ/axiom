@@ -147,7 +147,8 @@ Todas las rutas existen hoy en `server.go`. Los DTO están en `types.go`.
 | Bloque | Fuente |
 |--------|--------|
 | Lista de dominios y métricas | `GET /api/archive/specs` |
-| Visor del dominio | `GET /api/archive/specs/<domain>`. Renderizar los requisitos y los escenarios con DADO/CUANDO/ENTONCES |
+| Visor del dominio | `GET /api/archive/specs/<domain>`. Renderizar los requisitos y los escenarios con DADO/CUANDO/ENTONCES, y los documentos tipados (`entry.documents[]`) con sus entradas |
+| Avance de la adopción | `GET /api/archive/adoption` (`axiom.openspec-adoption-status/v1`), solo al abrir el panel plegable |
 | Historial y cambios en curso | **Hueco** |
 
 ### Código y grafo (`Codigo.dc.html`)
