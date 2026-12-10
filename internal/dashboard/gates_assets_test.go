@@ -107,7 +107,7 @@ func TestGateUnpublishedRebuiltFromPublicationState(t *testing.T) {
 	}
 }
 
-// H-115 (prov:WEB:2): el campo Commit del formulario de `integration` solo se ve y se envía con
+// H-115 (RF-WEB-65): el campo Commit del formulario de `integration` solo se ve y se envía con
 // `pr_merged`. La regla vive en core/gate-evidence.js (jstest/gate-evidence.test.mjs); aquí se fija
 // que el formulario la usa al pintar, al cambiar de clase y al componer la evidencia.
 func TestGateEvidenceCommitOnlyWithPRMerged(t *testing.T) {

@@ -66,11 +66,11 @@ Tipo: bug
 Ruta: directa en línea para todas (unidades pequeñas y entendidas; ningún disparador de delegación se cumple). Previsión: ~450 líneas.
 
 - [x] **T1 · H-61** helper `effectiveConfig` (`internal/dashboard/effective_config.go`) sobre `workspace.Locate` para `GetWorkspace` (valida contra `loc.Master`), la barrera, `GetRoleStatus`, `specsRepoDir` (relativo a la maestra) y el respaldo (también un `axiom.yaml` que no carga); `hub.IsConfiguredAt` para el alta al arrancar (con la topología efectiva) y la sincronización tras actualizar. Delta RF-WEB-62. RED: `TestNewServiceRegistersTheMasterWithItsTopology` (sin alta), `TestCreateBackupIncludesTheEffectiveConfig` (solo `.axiom`), `TestPostUpdateSync_RunsInTheMultirepoMaster` (`no-workspace`) y `TestWorkspaceWithoutPointerIsNotConfigured` (configurado por la subcarpeta `repo-specs`); `TestEffectiveConfigFollowsThePointerFromTheMaster` ya pasaba (regresión). GREEN: esas pruebas y `go test ./internal/dashboard` completo sin fallos de prueba (la guarda de checkout saltó por un fichero de T4 escrito durante la ejecución). Commit: ver Progreso.
-- [x] **T2 · H-101** `resetProjectData` avisa a los oyentes de `onProjectReset` y exporta `projectEpochNow`/`isCurrentProject` (`core/overview.js`); `shell.js` (`forgetRepos`) vacía `reposStatus` y `remoteFetchError`, repinta y recarga, y `loadRepos`/`checkRemote` descartan las respuestas de otra época. `projects.js` no cambia. Delta `(prov:WEB:1)`. RED: reproducción en el navegador (Exploración) y `jstest/overview.test.mjs` «resetProjectData avisa a los oyentes…» sin las exportaciones. GREEN: `node --test internal/dashboard/jstest/overview.test.mjs` (10/10), `go test ./internal/dashboard -run TestRepoBarFollowsTheOpenProject` y el navegador contra el panel en proceso: `maestra-a` → `proyecto-b` muestra solo `specs`, y de vuelta los tres. Commit: ver Progreso.
-- [x] **T3 · H-115** `core/gate-evidence.js` (`EVIDENCE_KINDS`, `evidenceAcceptsCommit`, `evidencePayload`) decide qué clase registra el commit y compone la evidencia; `detalle-puerta.js` oculta la etiqueta `data-evidence-commit` fuera de `pr_merged` al pintar y al cambiar de clase (`syncEvidenceFields`) y ya no envía el commit con otra clase. Delta `(prov:WEB:2)`. RED: `jstest/gate-evidence.test.mjs` sin el módulo; el comportamiento previo (Commit visible y enviado con `attestation`) está en Exploración. GREEN: `node --test "internal/dashboard/jstest/*.test.mjs"` (109/109) y `go test ./internal/dashboard -run TestGate` en verde. Commit: ver Progreso.
+- [x] **T2 · H-101** `resetProjectData` avisa a los oyentes de `onProjectReset` y exporta `projectEpochNow`/`isCurrentProject` (`core/overview.js`); `shell.js` (`forgetRepos`) vacía `reposStatus` y `remoteFetchError`, repinta y recarga, y `loadRepos`/`checkRemote` descartan las respuestas de otra época. `projects.js` no cambia. Delta RF-WEB-64 (provisional `prov:WEB:1`). RED: reproducción en el navegador (Exploración) y `jstest/overview.test.mjs` «resetProjectData avisa a los oyentes…» sin las exportaciones. GREEN: `node --test internal/dashboard/jstest/overview.test.mjs` (10/10), `go test ./internal/dashboard -run TestRepoBarFollowsTheOpenProject` y el navegador contra el panel en proceso: `maestra-a` → `proyecto-b` muestra solo `specs`, y de vuelta los tres. Commit: ver Progreso.
+- [x] **T3 · H-115** `core/gate-evidence.js` (`EVIDENCE_KINDS`, `evidenceAcceptsCommit`, `evidencePayload`) decide qué clase registra el commit y compone la evidencia; `detalle-puerta.js` oculta la etiqueta `data-evidence-commit` fuera de `pr_merged` al pintar y al cambiar de clase (`syncEvidenceFields`) y ya no envía el commit con otra clase. Delta RF-WEB-65 (provisional `prov:WEB:2`). RED: `jstest/gate-evidence.test.mjs` sin el módulo; el comportamiento previo (Commit visible y enviado con `attestation`) está en Exploración. GREEN: `node --test "internal/dashboard/jstest/*.test.mjs"` (109/109) y `go test ./internal/dashboard -run TestGate` en verde. Commit: ver Progreso.
 - [x] **T4 · H-62** `listIncrements` crea un contexto con el límite de la ronda (`listingStatusBudgetDefault`, 2 s; `Service.listingStatusBudget` para las pruebas) y `withNextRecommended` no consulta el status con el límite agotado y devuelve el resumen incompleto; `inspectionCache.summary` no guarda una evaluación incompleta. Un status ilegible sigue siendo un resultado que se guarda. Delta RF-WEB-61. RED: `TestIncrementsListingStatusHasATimeBudgetPerRound` (3 consultas en la primera ronda con un límite de 40 ms y 60 ms por consulta). GREEN: esa prueba (1, 2 y 3 cambios resueltos en las rondas 1 a 3; 3 consultas en total), `poll_cache_test.go` adaptado a la nueva firma y `go test ./internal/dashboard -run 'TestIncrements|Listing|PollCache|Inspection|Gate'` en verde. Commit: ver Progreso.
-- [ ] **T5 · H-63** descartado sin cambio de código (reproducción en Exploración).
-- [ ] **T6 · Cierre** `axiom archive integrate --odd panel-multirepo-2` y comprobaciones finales.
+- [x] **T5 · H-63** descartado sin cambio de código: no se reproduce en el navegador (dos altas con requisitos previos, cierre con «Entendido» y con la X, navegación a Inicio, Ecosistema y Ajustes; detalle en Exploración). Se registra en el commit de cierre.
+- [x] **T6 · Cierre** `axiom archive integrate --odd panel-multirepo-2 --path .` compuso `local-web-dashboard` (RF-WEB-61 y RF-WEB-62 modificados; `prov:WEB:1` → RF-WEB-64 y `prov:WEB:2` → RF-WEB-65); el `--check` posterior no tiene nada que integrar. Los comentarios de T2 y T3 citan ya los definitivos. Comprobaciones finales: `go test ./internal/dashboard` completo en verde (160 s, tras T4) y `node --test "internal/dashboard/jstest/*.test.mjs"` (109/109). Commit: ver Progreso.
 
 ## Criterios de aceptación
 
@@ -127,7 +127,7 @@ El panel DEBE considerar configurado un proyecto cuya carpeta registrada tenga u
 
 ## ADDED Requirements
 
-### Requirement: La barra de repositorios sigue el proyecto abierto (prov:WEB:1)
+### Requirement: La barra de repositorios sigue el proyecto abierto (RF-WEB-64)
 
 Al cambiar de proyecto, la lista «Estado de los repositorios del proyecto» de la barra lateral DEBE dejar de mostrar los repositorios del proyecto anterior y volver a pedir el estado del nuevo. Una respuesta de una petición lanzada antes del cambio NO DEBE publicarse.
 
@@ -136,7 +136,7 @@ Al cambiar de proyecto, la lista «Estado de los repositorios del proyecto» de 
 - **CUANDO** se cambia a un proyecto `monorepo-embedded`
 - **ENTONCES** la barra muestra solo el repositorio del proyecto nuevo
 
-### Requirement: El formulario de `integration` pide Commit solo con `pr_merged` (prov:WEB:2)
+### Requirement: El formulario de `integration` pide Commit solo con `pr_merged` (RF-WEB-65)
 
 El formulario de evidencia de la compuerta `integration` del panel DEBE mostrar y enviar el campo Commit solo con la clase `pr_merged`, la única cuyo registro lo guarda (RF-ARC-19). Con `deployment` o `attestation` el campo NO DEBE verse ni enviarse, aunque se hubiera escrito antes de cambiar de clase.
 
@@ -162,4 +162,22 @@ El formulario de evidencia de la compuerta `integration` del panel DEBE mostrar 
 ## Progreso
 
 - Exploración hecha (incluida la reproducción en el navegador de H-101 y H-63 y la medida de H-62); documento creado.
-- Siguiente paso: T1.
+- T1 `e0f55d4bd`, T2 `e924b9f1f`, T3 `962346a8e`, T4 `14ae9d244` (SHA tras fusionar con autosquash el arreglo de la guarda de tamaño: `specsRepoDir` pasa de `service.go` a `effective_config.go` en T1, y `service.go` queda en 1730 líneas, con la línea base de `.size-baseline.txt` bajada de 1736 a 1730 en el mismo commit); T5 y T6: commit de cierre con la integración.
+- Las reproducciones en el navegador usaron un arnés temporal sin versionar (`go test` que sirve el panel en proceso sobre carpetas sintéticas del scratchpad); la medida de H-62, otro arnés temporal con la pasarela real. Ninguno se commitea.
+- Siguiente paso: `scripts/axiom-worktree.ps1 pr panel-multirepo-2 -Lane odd`, `wait`, merge con merge commit y `done`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-64
+    capability: local-web-dashboard
+    requirement: La barra de repositorios sigue el proyecto abierto (RF-WEB-64)
+  - provisional: prov:WEB:2
+    definitive: RF-WEB-65
+    capability: local-web-dashboard
+    requirement: El formulario de `integration` pide Commit solo con `pr_merged` (RF-WEB-65)
+```

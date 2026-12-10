@@ -1,5 +1,5 @@
 // Pruebas de core/gate-evidence.js: el formulario de evidencia de la compuerta `integration`
-// (H-115, prov:WEB:2). Orden local: `node --test "internal/dashboard/jstest/*.test.mjs"` (AGENTS.md).
+// (H-115, RF-WEB-65). Orden local: `node --test "internal/dashboard/jstest/*.test.mjs"` (AGENTS.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

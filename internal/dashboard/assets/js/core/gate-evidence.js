@@ -1,6 +1,6 @@
 // Evidencia de la compuerta `integration` (screens/detalle-puerta.js). Solo `pr_merged` registra un
 // commit (RF-ARC-19): con otra clase el núcleo rechaza `commit`, así que el formulario no lo
-// muestra ni lo envía (H-115, prov:WEB:2).
+// muestra ni lo envía (H-115, RF-WEB-65).
 
 export const EVIDENCE_KINDS = [['pr_merged', 'Pull request fusionada'], ['deployment', 'Despliegue'], ['attestation', 'Atestación']];
 
