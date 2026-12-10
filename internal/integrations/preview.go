@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations/manifest"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Vista previa de un evento del ciclo de vida (`axiom integrations emit --dry-run`, H-82): cada plugin
@@ -42,7 +43,12 @@ type PreviewReport struct {
 
 // Failed dice si alguna entrega habría fallado o no tiene un plugin configurado.
 func (r PreviewReport) Failed() bool {
-	for _, op := range r.Operations {
+	return previewFailed(r.Operations)
+}
+
+// previewFailed dice si alguna de las entregas en ensayo habría fallado o no tiene plugin.
+func previewFailed(ops []PreviewOperation) bool {
+	for _, op := range ops {
 		if op.Result == PreviewFailed || op.Result == ReasonPluginNotConfigured {
 			return true
 		}
@@ -84,36 +90,42 @@ func (d *Dispatcher) Preview(ctx context.Context, changeRoot string, ev Event) P
 	deliverCtx, cancel := context.WithTimeout(WithDryRun(ctx, dry), d.immediate())
 	defer cancel()
 	for _, p := range listening {
-		op := PreviewOperation{Key: ev.IdempotencyKey, Plugin: p.ID}
-		var plugin Plugin
-		registered := false
-		if d.Registry != nil {
-			plugin, registered = d.Registry.Get(p.ID)
-		}
-		if !registered {
-			op.Result = ReasonPluginNotConfigured
-			report.Operations = append(report.Operations, op)
-			continue
-		}
-		tracker := newSecretTracker()
-		result := call(deliverCtx, plugin, d.newDelivery(ev, p, plugin, links.Links, tracker))
-		switch {
-		case result.err == nil:
-			op.Result = PreviewNoWrites
-			for _, w := range result.outcome.Warnings {
-				if text := sanitizeText(w, tracker); text != "" {
-					report.Warnings = append(report.Warnings, text)
-				}
-			}
-		case errors.Is(result.err, ErrDryRun):
-			op.Result = PreviewPlanned
-		default:
-			op.Result, op.Error = PreviewFailed, sanitizeError(result.err, tracker)
-		}
-		report.Operations = append(report.Operations, op)
+		report.Operations = append(report.Operations, d.previewDelivery(deliverCtx, ev, p, links.Links, &report.Warnings))
 	}
 	report.Writes = dry.Writes()
 	return report
+}
+
+// previewDelivery entrega ev en ensayo al plugin de cfg (ctx ya lleva el DryRun y el plazo) y devuelve
+// qué habría pasado. Los avisos de una entrega que habría terminado se añaden, saneados, a warnings.
+// La comparten `emit --dry-run` (Preview) y `sync --dry-run` (H-108).
+func (d *Dispatcher) previewDelivery(ctx context.Context, ev Event, cfg workspace.IntegrationPluginConfig, links []Link, warnings *[]string) PreviewOperation {
+	op := PreviewOperation{Key: ev.IdempotencyKey, Plugin: cfg.ID}
+	var plugin Plugin
+	registered := false
+	if d.Registry != nil {
+		plugin, registered = d.Registry.Get(cfg.ID)
+	}
+	if !registered {
+		op.Result = ReasonPluginNotConfigured
+		return op
+	}
+	tracker := newSecretTracker()
+	result := call(ctx, plugin, d.newDelivery(ev, cfg, plugin, links, tracker))
+	switch {
+	case result.err == nil:
+		op.Result = PreviewNoWrites
+		for _, w := range result.outcome.Warnings {
+			if text := sanitizeText(w, tracker); text != "" {
+				*warnings = append(*warnings, text)
+			}
+		}
+	case errors.Is(result.err, ErrDryRun):
+		op.Result = PreviewPlanned
+	default:
+		op.Result, op.Error = PreviewFailed, sanitizeError(result.err, tracker)
+	}
+	return op
 }
 
 // validate comprueba que el evento es del catálogo y lleva clave de idempotencia.
