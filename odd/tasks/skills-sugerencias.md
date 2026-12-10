@@ -54,9 +54,9 @@ Que la propuesta de `workspace.skill_roots` de `setup` y `sync` y el diagnóstic
 
 ## Tareas
 
-- [ ] **T1 · H-99.** (commit `79c376653`) `projectSkillRootsNotes` omite las candidatas que no aportan ningún nombre nuevo al índice del proyecto (ni respecto de las ya propuestas). `skillregistry.SkillNames` da los nombres con el mismo escaneo y exclusiones que el registro. Pruebas: caso nuevo y fixtures con nombres distintos. Docs: manual. Delta RF-SKI-08.
-- [ ] **T2 · H-73.** (commit `57265945a`) Documentar `skill_roots` como camino oficial para las carpetas de agente de los repositorios de specs y de rol (manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`); frase en el delta de RF-SKI-08.
-- [ ] **T3 · H-74.** `skills.UnaskedStackSkills`, comprobación `project:skill_stack` con remedio `fix-skill-selection`, pruebas de `doctor` y del paquete `skills`, `docs/usage.md`, requisito nuevo `prov:SKI:1`; `axiom archive integrate --odd skills-sugerencias`.
+- [x] **T1 · H-99.** (commit `79c376653`) `projectSkillRootsNotes` omite las candidatas que no aportan ningún nombre nuevo al índice del proyecto (ni respecto de las ya propuestas). `skillregistry.SkillNames` da los nombres con el mismo escaneo y exclusiones que el registro. Pruebas: caso nuevo y fixtures con nombres distintos. Docs: manual. Delta RF-SKI-08.
+- [x] **T2 · H-73.** (commit `57265945a`) Documentar `skill_roots` como camino oficial para las carpetas de agente de los repositorios de specs y de rol (manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`); frase en el delta de RF-SKI-08.
+- [x] **T3 · H-74.** (commit `e015aed8c`) `skills.UnaskedStackSkills`, comprobación `project:skill_stack` con remedio `fix-skill-selection`, pruebas de `doctor` y del paquete `skills`, `docs/usage.md`, requisito nuevo `prov:SKI:1`; `axiom archive integrate --odd skills-sugerencias`.
 
 ## Criterios de aceptación
 
@@ -166,12 +166,15 @@ Cuando el estado de instalación del proyecto guarda una lista de skills explíc
 - 2026-12-10: T1 implementada (inline). `gofmt -l` limpio y `go vet ./internal/cli/ ./internal/skillregistry/` sin salida. RED y GREEN pendientes de la CI de la PR.
 - 2026-12-10: T2 implementada (inline): manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`, prueba `TestRoleRepositoryAgentSkillsNeedDeclaredRoot` y escenario en el delta. `gofmt` y `go vet ./internal/skillregistry/` limpios; GREEN pendiente de CI.
 - 2026-12-10: T3 implementada (inline): `skills.UnaskedStackSkills`, `project:skill_stack` (`internal/cli/doctor_skill_stack.go`, enganchada en `projectDoctorChecks`, `internal/cli/doctor_project.go`, porque `internal/cli/doctor.go` está en la línea base del trinquete de tamaños), remedio `fix-skill-selection`, pruebas, `docs/usage.md` y manual, requisito `prov:SKI:1`. `gofmt` y `go vet` de `internal/cli`, `internal/doctor` e `internal/components/skills` limpios. Integración con `axiom archive integrate --odd skills-sugerencias` en este commit.
+- 2026-12-10: PR #490. CI en verde en `e015aed8c` (21 checks, `Unit Tests` SUCCESS: https://github.com/IGutierrezZ/axiom/actions/runs/48579404284); `mergeStateStatus` CLEAN. GREEN observado en CI para las pruebas nuevas y los fixtures ajustados; el RED no se observó (sin `go test` local), queda razonado en `## Exploración`.
 
 ## Candidatos a hallazgo
 
+Ninguno.
+
 ## Siguiente paso
 
-T1.
+Fusionar #490 con merge commit y `axiom-worktree.ps1 done skills-sugerencias -Lane odd`.
 
 ## Identificadores asignados
 
