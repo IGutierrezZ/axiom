@@ -885,9 +885,9 @@ Para cambios estructurales profundos, refactorizaciones de arquitectura o requer
   1. `verify` valida el código mediante tests automatizados y genera `verify-report.md`. En un cambio ISO es obligatorio: escribe la `## Matriz de verificación` y el archivado se bloquea hasta que sea válida y con éxito (véase «Modo ISO y Perfil de Bug»).
   2. **`archive` no procede inmediatamente tras verificar:** exige registrar previamente evidencia formal de integración o despliegue en la compuerta de integración:
      ```bash
-     axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged|deployment|attestation [--commit <sha>] [--evidence "<texto>"]
+     axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged|deployment|attestation [--commit <sha>] [--base-ref <rama>] [--evidence "<texto>"]
      ```
-     `pr_merged` lleva `--commit`, y solo ella: con otra clase `--commit` se rechaza (los commits van en `--evidence`); `attestation` lleva `--evidence` con lo que se comprobó y `deployment`, `--evidence` con el entorno o la URL del despliegue.
+     `pr_merged` lleva `--commit` y, si la rama base no es la de integración, `--base-ref`, y solo ella: con otra clase, o sin `--evidence-kind`, `--commit` y `--base-ref` se rechazan (los commits van en `--evidence`). `attestation` lleva `--evidence` con lo que se comprobó y `deployment`, `--evidence` con el entorno o la URL del despliegue; con `pr_merged` `--evidence` se rechaza, porque su referencia es el commit.
   3. Cumplida la compuerta, `axiom sdd archive-integrate` asigna los números de los provisionales y consolida las especificaciones en `openspec/specs/` y el cambio se congela en `openspec/changes/archive/`.
 * **Filtro Dinámico de Roles en Web UI:** En `axiom ui` (pestaña Tareas / SDD), un selector dinámico permite filtrar las tareas activas según el rol asignado (`core`, `frontend`, `qa`, `fullstack`).
 
