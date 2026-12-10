@@ -36,7 +36,7 @@ Fuera de alcance: secretos de integraciones (siguen en la pantalla Integraciones
 - [x] **T1 · El registro usa la topología declarada** (inline): `hub.register` resuelve con `workspace.LocateAt` y, con configuración, usa su topología y, sin nombre, `workspace.name`. `NewService` autorregistra también con puntero y sin topología fija. Pruebas en `internal/hub` e `internal/dashboard`.
 - [x] **T2 · API para unirse** (inline): `GET /api/projects/inspect?path=` describe lo compartido de una carpeta; `POST /api/projects/add` admite `adapters` y `autofetch` y devuelve el resultado de la instalación. Pruebas en `internal/dashboard`.
 - [x] **T3 · Modo «unirse» en el modal** (inline): al elegir una carpeta configurada, el modal muestra lo compartido en solo lectura, oculta topología, specs y roles, ofrece autofetch y llama a `/api/projects/add`. Lógica pura en `core/projectform.js` con pruebas `node --test`.
-- [ ] **T4 · Explorador en las claves de ruta de Ajustes** (inline): el catálogo marca `workspace.specs_repository`, `workspace.root` y `sdd.legacy_sources` con selector de carpeta y su base; el control pinta el botón y relativiza la ruta elegida. Pruebas Go y `node --test`.
+- [x] **T4 · Explorador en las claves de ruta de Ajustes** (inline): el catálogo marca `workspace.specs_repository`, `workspace.root` y `sdd.legacy_sources` con selector de carpeta y su base; el control pinta el botón y relativiza la ruta elegida. Pruebas Go y `node --test`.
 - [ ] **T5 · Explorador en la raíz de worktrees** (inline): botón en el alta y en Ajustes › Preferencias personales.
 - [ ] **T6 · Cierre**: spec viva integrada con `axiom archive integrate --odd`, comprobaciones focalizadas.
 

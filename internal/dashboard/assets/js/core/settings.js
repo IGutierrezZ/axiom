@@ -6,6 +6,7 @@
 // Todo texto del servidor se escapa aquí antes de interpolarlo en HTML.
 
 import { escapeHtml } from './api.js';
+import { icon } from './icons.js';
 
 // Etiqueta y orden de las secciones del catálogo. Una sección que el servidor añada y no
 // figure aquí se pinta con su nombre y al final.
@@ -105,7 +106,37 @@ export function controlHtml(entry, id = settingId(entry.key), { disabled = false
     entry.type === 'stringList' ? '<span>Un elemento por línea.</span>' : '',
     entry.default && entry.type !== 'enum' && entry.type !== 'bool' ? `<span>Por defecto: <code>${escapeHtml(entry.default)}</code>.</span>` : ''
   ].filter(Boolean).join(' ');
+  // Una ruta de carpeta lleva el botón del explorador; la pantalla relativiza lo elegido.
+  if (entry.folderBase && !off) {
+    control = `<div class="field-row">${control}<button type="button" class="btn btn-sm" data-browse-for="${escapeHtml(id)}" data-folder-base="${escapeHtml(entry.folderBase)}" aria-label="Examinar una carpeta local para ${escapeHtml(entry.label || entry.key)}" title="Examinar una carpeta local">${icon('folder', 14)}</button></div>`;
+  }
   return `<div class="field settings-field"><label for="${escapeHtml(id)}">${escapeHtml(entry.label || entry.key)} <code class="settings-key">${key}</code></label>${control}<p class="field-hint" id="${escapeHtml(hintId)}">${hints}</p></div>`;
+}
+
+// relativeFolder expresa la carpeta elegida respecto a base: dentro de ella, como ruta relativa
+// con `/` (la propia base es «.»); fuera, tal cual. Con una base de Windows (unidad o `\`) la
+// comparación no distingue mayúsculas.
+export function relativeFolder(base, chosen) {
+  const path = String(chosen || '').trim().replace(/[\\/]+$/, '');
+  const root = String(base || '').trim().replace(/[\\/]+$/, '');
+  if (!path || !root) return path;
+  const windows = /^[A-Za-z]:/.test(root) || root.includes('\\');
+  const same = (a, b) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b);
+  if (same(path, root)) return '.';
+  const next = path.charAt(root.length);
+  if ((next === '/' || next === '\\') && same(path.slice(0, root.length), root)) {
+    return path.slice(root.length + 1).replace(/\\/g, '/');
+  }
+  return path;
+}
+
+// withFolder pone la carpeta en el valor del campo: lo sustituye en una ruta y, en una lista
+// (una ruta por línea), la añade al final si no estaba.
+export function withFolder(current, folder, isList) {
+  if (!isList) return folder;
+  const lines = String(current || '').split('\n').map(line => line.trim()).filter(Boolean);
+  if (folder && !lines.includes(folder)) lines.push(folder);
+  return lines.join('\n');
 }
 
 // editorHref construye el enlace «Abrir en el editor» (VS Code) de una ruta absoluta del

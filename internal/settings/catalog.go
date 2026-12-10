@@ -45,11 +45,21 @@ type Entry struct {
 	Min            *int      // cota inferior inclusiva de un entero del manifiesto
 	Max            *int      // cota superior inclusiva de un entero del manifiesto
 	Line           int       // línea de la clave en axiom.yaml (solo lectura declarada); 0 si no se conoce
+	// FolderBase, si no está vacío, marca la clave como ruta de carpeta que se elige con el
+	// explorador: FolderMaster si es relativa a la carpeta maestra, FolderWorkspace si lo es a la
+	// raíz del workspace (la carpeta del axiom.yaml efectivo).
+	FolderBase string
 }
 
 // onlyNewChanges es el aviso común de toda clave editable: ajustar el proyecto no
 // reescribe lo que ya está en curso.
 const onlyNewChanges = "Solo afecta a cambios nuevos."
+
+// Bases de las claves que son rutas de carpeta (Entry.FolderBase).
+const (
+	FolderMaster    = "master"
+	FolderWorkspace = "workspace"
+)
 
 const (
 	topologyMonorepo = string(workspace.TopologyMonorepoEmbedded)
@@ -89,6 +99,8 @@ type keySpec struct {
 	// oneAsText marca una lista de textos cuyo valor de un solo elemento se escribe como
 	// texto y cuyo texto se lee como lista de uno (`sdd.id_pattern`).
 	oneAsText bool
+	// folderBase marca una ruta de carpeta (Entry.FolderBase).
+	folderBase string
 }
 
 // vocabulary devuelve el vocabulario cerrado de la clave, sin filtrar por ISO, o
@@ -124,7 +136,7 @@ var editableSpecs = []keySpec{
 	{key: "delivery.split_hint_lines", section: "delivery", label: "Umbral de aviso de cambio grande", description: "Número de líneas a partir del cual se avisa de que conviene dividir la entrega.", effect: "Los avisos de tamaño de cambios nuevos usan este umbral. " + onlyNewChanges, typ: TypeInt, def: staticDefault("sin aviso")},
 	{key: "sdd.iso", section: "sdd", label: "Proyecto ISO", description: "Marca el proyecto como ISO.", effect: "Todo el trabajo pasa por SDD y verify es obligatorio antes de archivar. " + onlyNewChanges, typ: TypeBool, def: staticDefault("false")},
 	{key: "sdd.id_pattern", section: "sdd", label: "Patrón de identificadores de requisito", description: "Plantillas de los identificadores de requisito de este proyecto, una por línea: se reconocen todas y la primera es la canónica.", effect: "Solo los requisitos nuevos usan la plantilla canónica; los existentes no se renombran automáticamente. " + onlyNewChanges, typ: TypeStringList, oneAsText: true, def: func() string { return reqid.Default().Template() }},
-	{key: "sdd.legacy_sources", section: "sdd", label: "Legado por adoptar", description: "Documentos o carpetas, relativos al workspace, con requisitos del sistema anterior aún no adoptados (uno por línea).", effect: "Al integrar, la numeración de los requisitos nuevos salta los identificadores que usan; retira cada ruta cuando su área se adopte. " + onlyNewChanges, typ: TypeStringList, def: staticDefault("sin legado")},
+	{key: "sdd.legacy_sources", section: "sdd", label: "Legado por adoptar", description: "Documentos o carpetas, relativos al workspace, con requisitos del sistema anterior aún no adoptados (uno por línea).", effect: "Al integrar, la numeración de los requisitos nuevos salta los identificadores que usan; retira cada ruta cuando su área se adopte. " + onlyNewChanges, typ: TypeStringList, def: staticDefault("sin legado"), folderBase: FolderWorkspace},
 	{key: "sdd.explainer_html", section: "sdd", label: "Explicador HTML", description: "Si el cambio genera un explicador HTML: preguntar, siempre o nunca.", effect: "Los cambios nuevos siguen este modo. " + onlyNewChanges, typ: TypeEnum, engineChecked: true, allowed: func() []string { return stringsOf(workspace.ExplainerHTMLModes()) }, def: staticDefault(string(workspace.ExplainerHTMLAsk))},
 	{key: "acceptance_tests.enabled", section: "acceptance_tests", label: "Pruebas de aceptación", description: "Activa las pruebas de aceptación entre repositorios.", effect: "Los cambios nuevos exigen o no sus pruebas de aceptación. " + onlyNewChanges, typ: TypeBool, multirepoOnly: true, def: staticDefault("sin declarar")},
 	{key: "acceptance_tests.environments", section: "acceptance_tests", label: "Entornos de aceptación", description: "Entornos en los que se ejecutan las pruebas de aceptación (uno por línea).", effect: "Los cambios nuevos usan estos entornos. " + onlyNewChanges, typ: TypeStringList, multirepoOnly: true, def: staticDefault("sin entornos")},
@@ -139,8 +151,8 @@ var editableSpecs = []keySpec{
 // readOnlySpecs son las claves que el catálogo muestra sin permitir editarlas.
 var readOnlySpecs = []keySpec{
 	{key: "workspace.topology", section: "workspace", label: "Topología", description: "Organización de repositorios del proyecto.", typ: TypeString},
-	{key: "workspace.specs_repository", section: "workspace", label: "Repositorio de specs", description: "Carpeta o repositorio donde viven las especificaciones.", typ: TypeString},
-	{key: "workspace.root", section: "workspace", label: "Raíz del proyecto", description: "Ruta base del proyecto.", typ: TypeString},
+	{key: "workspace.specs_repository", section: "workspace", label: "Repositorio de specs", description: "Carpeta o repositorio donde viven las especificaciones.", typ: TypeString, folderBase: FolderMaster},
+	{key: "workspace.root", section: "workspace", label: "Raíz del proyecto", description: "Ruta base del proyecto.", typ: TypeString, folderBase: FolderMaster},
 	{key: "workspace.skill_roots", section: "workspace", label: "Carpetas de skills", description: "Carpetas versionadas con skills canónicas.", typ: TypeStringList},
 	{key: "technical_context", section: "technical_context", label: "Contexto técnico", description: "Documentación técnica mantenida del proyecto.", typ: TypeYAML},
 	minVersionSpec,

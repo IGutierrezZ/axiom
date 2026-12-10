@@ -15,8 +15,8 @@
 import { api, escapeHtml } from '../core/api.js';
 import { effectivePrefsText } from '../core/branches.js';
 import { $, copyText, setBusy, stateEmpty, stateError, toast } from '../core/components.js';
-import { collectChanges, controlHtml, errorView, groupBySection, pathActionsHtml, readOnlyHtml, settingId } from '../core/settings.js';
-import { loadProjects } from '../projects.js';
+import { collectChanges, controlHtml, errorView, groupBySection, pathActionsHtml, readOnlyHtml, relativeFolder, settingId, withFolder } from '../core/settings.js';
+import { loadProjects, openFolderPicker } from '../projects.js';
 
 let current = null; // último GET /api/settings pintado
 
@@ -228,6 +228,22 @@ async function copyPath(button) {
   toast(ok ? 'Ruta copiada al portapapeles' : 'No se pudo copiar la ruta', ok ? 'ok' : 'bad');
 }
 
+// browseFolder abre el explorador para una clave que es ruta de carpeta y deja en el campo la
+// ruta elegida, relativa a su base (la carpeta maestra o la raíz del workspace) cuando cae dentro.
+function browseFolder(button) {
+  const field = document.getElementById(button.dataset.browseFor);
+  if (!field || !current) return;
+  const base = button.dataset.folderBase === 'workspace' ? current.workspaceRoot : current.masterDir;
+  openFolderPicker({
+    initialPath: base || '',
+    onSelect: chosen => {
+      field.value = withFolder(field.value, relativeFolder(base, chosen), field.tagName === 'TEXTAREA');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.focus();
+    }
+  });
+}
+
 export function initSettings() {
   const view = $('#view-ajustes');
   view.addEventListener('submit', event => {
@@ -240,5 +256,7 @@ export function initSettings() {
     if (event.target.closest('[data-settings-reload]')) loadCatalog();
     const copy = event.target.closest('[data-copy-path]');
     if (copy) copyPath(copy);
+    const browse = event.target.closest('[data-browse-for]');
+    if (browse) browseFolder(browse);
   });
 }

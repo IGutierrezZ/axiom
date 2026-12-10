@@ -49,12 +49,17 @@ type SettingDTO struct {
 	Min            *int     `json:"min,omitempty"`
 	Max            *int     `json:"max,omitempty"`
 	Line           int      `json:"line,omitempty"`
+	// FolderBase marca una ruta de carpeta con explorador y dice respecto a qué carpeta es
+	// relativa: "master" (SettingsDTO.MasterDir) o "workspace" (SettingsDTO.WorkspaceRoot).
+	FolderBase string `json:"folderBase,omitempty"`
 }
 
 // SettingsDTO es la respuesta de `GET /api/settings`: el catálogo expandido para el axiom.yaml
 // del proyecto, con la revisión que debe devolver el siguiente PUT.
 type SettingsDTO struct {
 	ConfigPath         string       `json:"configPath"`
+	MasterDir          string       `json:"masterDir"`
+	WorkspaceRoot      string       `json:"workspaceRoot"`
 	Revision           string       `json:"revision"`
 	Topology           string       `json:"topology"`
 	ISO                bool         `json:"iso"`
