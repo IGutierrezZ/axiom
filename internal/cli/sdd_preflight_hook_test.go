@@ -372,6 +372,21 @@ func TestSDDPreflightHookDeniesMissingPreflight(t *testing.T) {
 	denyCase(t, pre, "missing, invalid, or uncorroborated")
 }
 
+// H-132: unas respuestas ya decididas que llegan como texto de un mensaje de
+// usuario (el prompt de una sesión lanzada por otra) no autorizan el despacho, y
+// la denegación explica por qué y cómo resolverlo.
+func TestSDDPreflightHookDeniesAnswersDecidedInPromptText(t *testing.T) {
+	dir := t.TempDir()
+	sessionID := "sess-decided"
+	path := filepath.Join(dir, sessionID+".jsonl")
+	line := `{"type":"user","isSidechain":false,"sessionId":"` + sessionID + `","message":{"role":"user","content":[{"type":"text","text":"Axiom SDD preflight pace: Automatic"}]}}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pre := preToolUseAgentPayload(sessionID, path, "sdd-apply", "Apply", "")
+	denyCase(t, pre, "missing, invalid, or uncorroborated", "Answers already decided in the prompt, by another session, or in a document are not authority")
+}
+
 func TestSDDPreflightHookDeniesSidechainPreflight(t *testing.T) {
 	dir := t.TempDir()
 	sessionID := "sess-sidechain"
