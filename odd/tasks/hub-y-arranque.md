@@ -74,8 +74,8 @@ Fuera de alcance: H-150b (`descartar`), H-151b (sin verificar, se comprueba en F
 
 - [x] **T1 · H-120** — inline. `upsertWorkspace` conserva el nombre de una entrada existente sin nombre explícito (el de la carpeta, comparado sin distinguir mayúsculas, cede ante `workspace.name`); pruebas `TestAutoRegisterKeepsACustomHubName` y `TestAutoRegisterReplacesTheFolderName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Delta de RF-HUB-18. Commit `85c0635a0`.
 - [x] **T2 · H-151c** — inline. `Init` registra con el nombre explícito (vacío sin `--name`) y el registro sin hub aplica `declaredIdentity`; prueba `TestInitWithoutNameRegistersTheDeclaredName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Cubierto por la delta de RF-HUB-18. Commit `32ddcee03`.
-- [x] **T3 · H-151a** — inline. `printAdoptionPlan` (`cmd/axiom/init_output.go`) imprime el informe, las áreas por documento con su cambio, los candidatos, los avisos y la instrucción; pruebas `TestInitPrintsTheAdoptionPlan`, `TestInitWithoutSourcesPrintsNoAdoptionPlan` y `TestPrintAdoptionPlanGroupsAreasByDocument` en `cmd/axiom/init_adoption_output_test.go` (RED y GREEN en la CI). Delta de RF-HUB-11.
-- [ ] **T4 · H-150a** — inline. Función de resolución de la carpeta del panel con aviso; prueba en `cmd/axiom`.
+- [x] **T3 · H-151a** — inline. `printAdoptionPlan` (`cmd/axiom/init_output.go`) imprime el informe, las áreas por documento con su cambio, los candidatos, los avisos y la instrucción; pruebas `TestInitPrintsTheAdoptionPlan`, `TestInitWithoutSourcesPrintsNoAdoptionPlan` y `TestPrintAdoptionPlanGroupsAreasByDocument` en `cmd/axiom/init_adoption_output_test.go` (RED y GREEN en la CI). Delta de RF-HUB-11. Commit `69837228c`.
+- [x] **T4 · H-150a** — inline. `uiBaseDir` (`cmd/axiom/ui_launch.go`) sustituye la carpeta por el activo del hub y lo avisa; `runUI` la usa. Prueba `TestUIBaseDirWarnsWhenItUsesTheActiveHubProject` en `cmd/axiom/ui_base_dir_test.go` (RED y GREEN en la CI). Delta de RF-WEB-63.
 - [ ] **T5 · H-110** — inline. `hasWorkspaceConfig` y `hasProjectMarker` resuelven el puntero; pruebas en `cmd/axiom` y `internal/skillregistry`.
 - [ ] **T6 · Cierre** — spec viva y `axiom archive integrate --odd hub-y-arranque`.
 
@@ -170,4 +170,27 @@ Tras el alta de un proyecto (`/api/projects/init` o `axiom init`), el dashboard 
 - **CUANDO** se ejecuta `axiom init` en ella
 - **ENTONCES** la salida lista `docs/requisitos.md` con sus dos áreas y los cambios `adopcion-rf-001-alta-de-usuario` y `adopcion-rf-002-baja-de-usuario`
 - **Y** imprime la instrucción para el agente con `axiom archive adopt scan`
+```
+
+### Capacidad: local-web-dashboard
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Enlace de sesión en texto (RF-WEB-63)
+
+`axiom ui --print-url` DEBE imprimir en la salida estándar un enlace de canje de un solo uso, ligado al puerto y con vigencia de 60 s, en lugar de abrir el navegador, tanto con el servidor ya activo como al arrancarlo. El código lo acuña la CLI en su propio proceso: nadie fuera de él lee `panel-secret`. Cuando `axiom ui`, con o sin `--print-url`, se invoca sin `--path` desde una carpeta que no está configurada (RF-WEB-62) y usa en su lugar el proyecto activo del hub, DEBE avisarlo antes del enlace, nombrando la carpeta actual, el proyecto activo y su ruta, y cómo abrir otro (`axiom ui --path <carpeta>`). Con la carpeta configurada o con `--path` NO DEBE dar ese aviso.
+(Previously: el panel del proyecto activo del hub se abría o se imprimía su enlace sin aviso cuando la carpeta actual no estaba configurada)
+
+#### Scenario: Servidor ya activo
+- **DADO** un panel propio escuchando en el puerto 47711
+- **CUANDO** se ejecuta `axiom ui --port 47711 --print-url`
+- **ENTONCES** se imprime `http://127.0.0.1:47711/auth?code=…`
+- **Y** no se abre ningún navegador ni se escribe la página puente
+
+#### Scenario: Desde una carpeta sin configurar
+- **DADO** el proyecto activo del hub «Activo» y una carpeta actual sin `axiom.yaml` ni puntero que resuelva
+- **CUANDO** se ejecuta `axiom ui --print-url` sin `--path`
+- **ENTONCES** antes del enlace se imprime un aviso que nombra la carpeta actual y el proyecto «Activo» con su ruta
+- **Y** el enlace es el del panel de «Activo»
 ```

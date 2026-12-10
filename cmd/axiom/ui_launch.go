@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/dashboard"
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
@@ -34,6 +35,24 @@ var uiOut io.Writer = os.Stdout
 // lleva --detach (evita un bucle de relanzamientos) y nunca abre el navegador.
 func detachedChildArgs(port int, baseDir string) []string {
 	return []string{"ui", "--no-browser", "--port", strconv.Itoa(port), "--path", baseDir}
+}
+
+// uiBaseDir resuelve la carpeta que sirve `axiom ui`. Sin --path (pathFlag ".") y desde una
+// carpeta sin configuración, usa el proyecto activo del hub si está configurado y lo dice en w
+// (H-150a): el panel, o el enlace de --print-url, será de ese proyecto y no de la carpeta
+// actual. En cualquier otro caso devuelve baseDir sin escribir nada.
+func uiBaseDir(w io.Writer, pathFlag, baseDir string, hubMgr *hub.Manager) string {
+	if pathFlag != "." || hubMgr == nil || hasWorkspaceConfig(baseDir) {
+		return baseDir
+	}
+	active, err := hubMgr.GetActive()
+	if err != nil || active == nil || !hasWorkspaceConfig(active.Path) {
+		return baseDir
+	}
+	fmt.Fprintf(w, "[AVISO] %s no es un proyecto de Axiom configurado: se usa el proyecto activo del hub, %s (%s). "+
+		"Para abrir otro, ejecuta `axiom ui --path <carpeta>` o cambia el activo con `axiom project switch <proyecto>`.\n",
+		pathquote.Quote(baseDir), active.Name, pathquote.Quote(active.Path))
+	return active.Path
 }
 
 // servedWorkspaceNotice devuelve el aviso de H-100 cuando el panel propio que ya atiende el
