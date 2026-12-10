@@ -63,7 +63,7 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 - [x] **T2 · H-108** `Dispatcher.previewDelivery` extraída de `Preview` (`internal/integrations/preview.go`); `SyncOptions.DryRun` lleva `syncFolder` a `previewFolder` (`internal/integrations/sync.go`), sin cerrojo ni escritura de la cola; `sync --dry-run` en la CLI (`internal/cli/integrations.go`), con ayuda, JSON (`dryRun`, y `preview` y `plannedWrites` por cambio) y manual («Simulación»). Pruebas: `TestSyncDryRunPreviewsTheRetryWithoutWritingAnything`, `TestSyncDryRunFailureIsReportedAndCountsNoAttempt` y `TestIntegrationsSyncDryRunPlansTheRetryWithoutTouchingTheQueue`; las de `Preview` siguen cubriendo la extracción. RED: sin `SyncOptions.DryRun` ni `--dry-run` las pruebas nuevas no compilan. Local: `gofmt` y `go vet ./internal/integrations/ ./internal/cli/` limpios. Delta de RF-INT-35. Commit: ver Progreso.
 - [x] **T3 · H-153a** `tasksJSON.finalizeStatus` da `dry_run` en dry-run sin rechazos y `printTasksOutput` sale con 0 (`internal/cli/integrations_tasks.go`); ayuda de `tasks create` y manual. Pruebas: `TestIntegrationsTasksCreateDryRunShowsTheTaskWithoutCreatingOrLinking` y `TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking` comprueban el estado. RED: sin el arreglo, `status: done`. Local: `gofmt` y `go vet ./internal/cli/` limpios. Delta de RF-INT-35. Commit: ver Progreso.
 - [x] **T4 · H-109** El comentario del paquete pasa de `server.go` a `internal/integrations/azuredevops/adotest/doc.go` y añade «Alcance de la simulación»: qué simula (work items, api-version, saneado de `System.Description`), qué no, que la normalización es una aproximación no observada byte a byte y que una diferencia nueva se reproduce primero en el doble. Solo documentación: `gofmt` y `go vet` del paquete limpios. Commit: ver Progreso.
-- [ ] **T5 · Cierre** `axiom archive integrate --odd integraciones-ado-3`.
+- [x] **T5 · Cierre** `axiom archive integrate --odd integraciones-ado-3 --path .` compuso RF-INT-28 y RF-INT-35 en `integration-plugins` (25 líneas añadidas, 4 quitadas); `--check` dice que no queda nada que integrar. Documento cerrado.
 
 ## Criterios de aceptación
 
@@ -197,8 +197,9 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 
 ## Candidatos a hallazgo
 
-(Ninguno por ahora.)
+- **`summary push --dry-run` y `time record --dry-run` sin escrituras previstas salen con `status: done`.** Solo fijan `dry_run` cuando el plugin anota una escritura (`internal/cli/integrations_summary.go:261-262`, `internal/cli/integrations_time.go:752-753`); `archive close` y, tras H-153a, `tasks create` lo fijan con la bandera. Con `dryRun: true` en la salida no engaña, pero el estado no es uniforme. Baja; no se toca.
 
 ## Progreso
 
 - 2026-12-11: worktree creado y exploración hecha.
+- 2026-12-11: T1 `5bdb97e13` (H-66), T2 `977bbae83` (H-108), T3 `74fca6fb0` (H-153a), T4 `a8a8344e8` (H-109) y T5 cierre con la spec integrada. Siguiente: PR a mano, `wait`, merge y `done`.
