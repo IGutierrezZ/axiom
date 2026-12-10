@@ -83,7 +83,7 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 - [x] **T1 · H-81** `deployment` exige `--evidence` en `ValidateGateRecordArgs`; docs (`manual-de-inicio.md`, `usage.md`) y delta RF-ARC-19. RED: `TestValidateGateRecordArgs/deployment_sin_evidencia` y `…_en_blanco` daban `nil`. GREEN: `go test ./internal/kickoff`, `./internal/cli -run TestRunSDDGateRecord…` y `./internal/workspace -run Docs` en verde. Commit `fe62d6c70`.
 - [x] **T2 · H-102** `--commit` solo con `--evidence-kind pr_merged`, también sin clase; docs y delta RF-ARC-19. RED: `TestValidateGateRecordArgs/commit_con_attestation`, `commit_con_deployment` y `commit_sin_clase` daban `nil`. GREEN: `go test ./internal/kickoff`, `./internal/cli -run 'TestRunSDDGateRecord|TestRecordGate'` y `./internal/dashboard -run Gate` en verde. Commit: ver Progreso.
 - [x] **T3 · H-85** analizador único `multirole.ScanTaskLines` (`internal/multirole/task_scan.go`) con la gramática `multirole.TaskCheckbox` (viñetas `-`, `*` y numeradas; salta bloques ``` y ~~~); lo usan `CountTasks` (barrera y panel), `DeferredReason` y `sddstatus.scanTaskPlan`, y `sddstatus.taskCheckbox` es la misma expresión. `fencedCodeRun` pasa de `sddstatus` a `multirole`. RED: `TestTaskProgressMatchesTheBarrierCount` (status 4 casillas, barrera 3: contaba la del bloque de código y no `*` ni numeradas) y `TestScanTaskLines…` sin compilar. GREEN: `go test ./internal/multirole`, `./internal/sddstatus` (completo, 62 s) y `./internal/dashboard` en verde. Commit: ver Progreso.
-- [ ] **T4 · H-84** `ExtractPendingTasks` y la migración del panel excluyen las diferidas; delta RF-FAN-05.
+- [x] **T4 · H-84** `ExtractPendingTasks` y la migración del panel (`MigrateIncompleteTasksToCumulative`, solo su bloque de recorrido) excluyen las diferidas con `multirole.ScanTaskLines`; la línea migrada conserva su viñeta. Delta RF-FAN-05. RED: `TestExtractPendingTasksLeavesDeferredTasksInThePlan`, `TestEvaluateBarrierDoesNotMigrateDeferredTasks` (2 tareas a migrar con 1 pendiente) y `TestMigrateIncompleteTasksLeavesDeferredTasksInThePlan` (el acumulativo recogía `QA-10` y el ejemplo del bloque; RED observado revirtiendo `service.go` con un parche). GREEN: `go test ./internal/multirole` y `./internal/dashboard -run 'TestMigrateIncompleteTasks|Increment|Roles|Progress'` en verde. Commit: ver Progreso.
 - [ ] **T5 · H-87** la ruta Engram lista `deferredTasks`.
 - [ ] **T6 · H-86** comentario de `roleApplyGateOpen`.
 - [ ] **T7 · H-72** la nota del delta de contexto solo tras `design` y fuera de su parada.
@@ -133,6 +133,29 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 - **CUANDO** se ejecuta `axiom sdd gate record --change x --gate integration --decision approved --evidence-kind attestation --evidence "merges locales" --commit abc1234`
 - **ENTONCES** se rechaza nombrando `--commit` y `pr_merged`
 - **Y** `gates.yaml` no cambia
+```
+
+### Capacidad: multi-role-fan-out
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Trazabilidad y Migración de Tareas Diferidas (RF-FAN-05)
+
+El motor DEBE ser capaz de extraer las tareas no concluidas de roles con política `deferred` al momento de archivar y formatearlas para su migración al incremento acumulativo continuo (`openspec/changes/e2e-cumulative/tasks.md`), preservando el vínculo de trazabilidad con el incremento de origen (`[Ref: <cambio>]`). Solo se extraen y migran las tareas pendientes corrientes: una tarea marcada `[diferida: <motivo>]` NO DEBE extraerse ni migrarse, ni por la barrera ni por la migración del panel, y su línea de origen NO DEBE cambiar, porque sigue en su plan hasta que `integration` se aprueba con evidencia `deployment` (RF-ARC-20). Las casillas se reconocen con la misma gramática que `axiom sdd status`, así que una casilla dentro de un bloque de código no es una tarea.
+(Previously: se extraía y migraba toda casilla sin marcar, también una tarea diferida, que en el origen quedaba marcada como completada)
+
+#### Scenario: Formateo de tarea diferida con referencia al incremento archivado
+- **DADO** un rol `e2e` en el cambio `inc-02-auth` con una tarea pendiente `- [ ] Probar flujo OAuth2 con Google`
+- **CUANDO** el motor extrae las tareas diferidas
+- **ENTONCES** la tarea generada incluye la referencia `[Ref: inc-02-auth] Probar flujo OAuth2 con Google`
+- **Y** vincula la ruta de la especificación archivada correspondiente
+
+#### Scenario: Una tarea diferida no se migra al acumulativo
+- **DADO** un rol `qa` con `- [ ] 1.2 pendiente` y `- [ ] QA-10 E2E en pre [diferida: despliegue]` en su plan
+- **CUANDO** se migran sus tareas no concluidas al acumulativo
+- **ENTONCES** solo `1.2 pendiente` pasa al acumulativo y queda marcada como migrada en el origen
+- **Y** la línea de `QA-10` sigue sin cambios en el plan de origen
 ```
 
 ## Candidatos a hallazgo
