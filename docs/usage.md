@@ -156,7 +156,7 @@ La raíz del proyecto es la misma que usa `install` (el `axiom.yaml` más cercan
 | Cursor | Su carpeta de proyecto gestionada (`.cursor/`) con el mismo criterio | Lo del equipo |
 | Kiro | `.kiro/steering/axiom.md`, los 14 agentes de `.kiro/agents`, las skills de `.kiro/skills`, `.kiro/hooks/axiom-skill-registry.json` (solo si no lo editaste; si lo editaste se conserva con aviso) y las entradas `engram` y `context7` de `.kiro/settings/mcp.json` | Tus agentes, steering, hooks y servidores MCP; el `AGENTS.md` del equipo |
 | Skills compartidas | Las skills de Axiom de `.agents/skills` y `.claude/skills` (solo mientras ningún otro agente instalado en el proyecto use esa carpeta) | Tus skills |
-| Estado del proyecto | `.axiom/state.json` y su cerrojo cuando ya no queda ningún agente instalado, y las líneas que Axiom añadió a `.git/info/exclude` | El resto de `.axiom/` |
+| Estado del proyecto | `.axiom/state.json` y su cerrojo cuando ya no queda ningún agente instalado, y las líneas que Axiom añadió a `.git/info/exclude` para el proyecto (estado y contexto importado de work items), con sus cabeceras si ya nadie las usa; `.gates.lock`, común a todo el repositorio, solo si no queda ninguna línea de otro proyecto | El resto de `.axiom/` |
 
 Reglas generales:
 
