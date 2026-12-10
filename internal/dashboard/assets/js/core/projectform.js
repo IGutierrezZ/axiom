@@ -184,3 +184,39 @@ export function adoptionPanel(response) {
     instruction: sources.length ? String(response?.adoption_instruction || '') : ''
   };
 }
+
+const TOPOLOGY_LABELS = { 'monorepo-embedded': 'Monorepo embebido', multirepo: 'Multirepo' };
+
+// joinSummary convierte la respuesta de `GET /api/projects/inspect` en el modelo del modo
+// «unirse», o null si la carpeta no tiene una configuración efectiva (entonces el modal ofrece
+// inicializarla). Lo compartido solo se muestra: el modo unirse no lo edita.
+export function joinSummary(inspect) {
+  if (!inspect || !inspect.configured) return null;
+  const roles = (Array.isArray(inspect.roles) ? inspect.roles : []).map(String);
+  const integrations = (Array.isArray(inspect.integrations) ? inspect.integrations : []).map(String);
+  const topology = String(inspect.topology || 'monorepo-embedded');
+  const rows = [['Topología', TOPOLOGY_LABELS[topology] || topology]];
+  if (inspect.specs_repository) rows.push(['Repositorio de specs', String(inspect.specs_repository)]);
+  rows.push(['Roles', roles.length ? roles.join(', ') : 'fullstack']);
+  if (integrations.length) rows.push(['Integraciones', integrations.join(', ')]);
+  return {
+    name: String(inspect.name || ''),
+    configPath: String(inspect.config_path || ''),
+    rows,
+    integrations,
+    registered: Boolean(inspect.registered),
+    problem: String(inspect.problem || '')
+  };
+}
+
+// joinRequest arma el cuerpo de `POST /api/projects/add` del modo «unirse»: solo lo personal.
+// prefs son los campos de worktree ya calculados (registrationPrefs); la topología no se envía
+// porque la decide el axiom.yaml de la carpeta.
+export function joinRequest({ path, name, prefs, autofetch, adapters }) {
+  const body = { path: String(path || '').trim(), ...(prefs || {}), autofetch: Boolean(autofetch) };
+  const chosenName = String(name || '').trim();
+  if (chosenName) body.name = chosenName;
+  const ids = (Array.isArray(adapters) ? adapters : []).map(String).filter(Boolean);
+  if (ids.length) body.adapters = ids;
+  return body;
+}

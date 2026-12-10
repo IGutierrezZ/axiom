@@ -137,15 +137,10 @@ func NewService(rootPath string) *Service {
 		instance:         newServerInstance(),
 	}
 
-	// Un proyecto configurado (axiom.yaml propio o puntero .axiom-workspace, con la regla del hub) se
-	// da de alta al arrancar, salvo en un worktree, con su topología efectiva: el alta sobrescribe la
-	// registrada (H-61).
-	if hubMgr != nil && !hub.IsGitWorktree(rootPath) && hub.IsConfiguredAt(rootPath) {
-		topology := ""
-		if _, cfg, err := s.effectiveConfig(); err == nil {
-			topology = string(cfg.Workspace.Topology)
-		}
-		_, _ = hubMgr.Register(rootPath, filepath.Base(rootPath), topology)
+	// Una carpeta configurada (axiom.yaml propio o puntero de multirepo) se autorregistra, salvo un
+	// worktree; el hub toma la topología y el nombre de lo que declara.
+	if hubMgr != nil {
+		autoRegister(hubMgr, rootPath)
 	}
 
 	return s
@@ -959,21 +954,6 @@ func (s *Service) GetProjects() (*ProjectListDTO, error) {
 	}, nil
 }
 
-// AddProject registra un proyecto existente en el Hub.
-func (s *Service) AddProject(req ProjectAddRequest) (*hub.WorkspaceRecord, error) {
-	if err := s.ensureHubManager(); err != nil {
-		return nil, err
-	}
-
-	path, err := panelDir(req.Path, "debes especificar la ruta del proyecto ('path')")
-	if err != nil {
-		return nil, err
-	}
-
-	// El hub rechaza los worktrees enlazados con un mensaje que nombra su checkout principal.
-	return s.hubManager.RegisterWithWorktreePrefs(path, req.Name, req.Topology, hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot})
-}
-
 // InitProject inicializa un proyecto con axiom.yaml y lo registra.
 func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, error) {
 	targetPath, err := panelDir(cmp.Or(req.Path, s.getRootPath()), "")
@@ -990,7 +970,6 @@ func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, err
 		Roles:           req.Roles,
 		WorktreePrefs:   hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot},
 	}
-	adapters := uniqueAdapterIDs(req.Adapters)
 	// Los adaptadores inválidos se rechazan antes de escribir nada.
 	if err := checkRequest(ini, opts, req.Adapters); err != nil {
 		return nil, err
@@ -1003,20 +982,8 @@ func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, err
 	// Conmutar automáticamente el workspace activo al inicializado
 	_, _ = s.SwitchWorkspace(targetPath)
 
-	response := &ProjectInitResponse{InitResult: res}
-	if len(adapters) > 0 {
-		// El proyecto ya está creado: un fallo de la instalación se informa como
-		// fallo parcial y no lo deshace.
-		outcome := &AdaptersOutcome{Requested: adapters, Installed: []string{}}
-		installed, installErr := installAdapters(res.Record.Path, adapters)
-		if installErr != nil {
-			outcome.Error = installErr.Error()
-		} else {
-			outcome.Installed = installed
-		}
-		response.Adapters = outcome
-	}
-	return response, nil
+	// El proyecto ya está creado: un fallo de la instalación se informa como fallo parcial.
+	return &ProjectInitResponse{InitResult: res, Adapters: installRequestedAdapters(res.Record.Path, req.Adapters)}, nil
 }
 
 // MigrateIncompleteTasksToCumulative transfiere tareas pendientes de un rol no bloqueante a su incremento acumulativo correspondiente.

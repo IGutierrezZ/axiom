@@ -112,6 +112,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/projects", s.handleProjects)
 	s.mux.HandleFunc("/api/projects/switch", s.handleProjectsSwitch)
 	s.mux.HandleFunc("/api/projects/add", s.handleProjectsAdd)
+	s.mux.HandleFunc("/api/projects/inspect", s.handleProjectsInspect)
 	s.mux.HandleFunc("/api/projects/init", s.handleProjectsInit)
 	s.mux.HandleFunc("/api/adapters", s.handleAdapters)
 	s.mux.HandleFunc("/api/agents", s.handleAgents)
@@ -405,31 +406,6 @@ func (s *Server) handleProjectsSwitch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.respondJSON(w, http.StatusOK, ws)
-}
-
-func (s *Server) handleProjectsAdd(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	var req ProjectAddRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido"})
-		return
-	}
-
-	if err := validateWorktreePrefs(req.WorktreeMode, req.WorktreeRoot); err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-
-	rec, err := s.service.AddProject(req)
-	if err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-
-	s.respondJSON(w, http.StatusOK, rec)
 }
 
 func (s *Server) handleProjectsInit(w http.ResponseWriter, r *http.Request) {

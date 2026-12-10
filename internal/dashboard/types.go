@@ -49,12 +49,16 @@ type SettingDTO struct {
 	Min            *int     `json:"min,omitempty"`
 	Max            *int     `json:"max,omitempty"`
 	Line           int      `json:"line,omitempty"`
+	// FolderBase marca una ruta de carpeta con explorador y dice respecto a qué carpeta es
+	// relativa: "workspace" es SettingsDTO.WorkspaceRoot.
+	FolderBase string `json:"folderBase,omitempty"`
 }
 
 // SettingsDTO es la respuesta de `GET /api/settings`: el catálogo expandido para el axiom.yaml
 // del proyecto, con la revisión que debe devolver el siguiente PUT.
 type SettingsDTO struct {
 	ConfigPath         string       `json:"configPath"`
+	WorkspaceRoot      string       `json:"workspaceRoot"`
 	Revision           string       `json:"revision"`
 	Topology           string       `json:"topology"`
 	ISO                bool         `json:"iso"`
@@ -360,16 +364,6 @@ type ProjectListDTO struct {
 type ProjectSwitchRequest struct {
 	ID   string `json:"id,omitempty"`
 	Path string `json:"path,omitempty"`
-}
-
-// ProjectAddRequest representa la solicitud para registrar un proyecto en el Hub. Las
-// preferencias personales de worktree (RF-HUB-07) son opcionales: vacías, no se guarda ninguna.
-type ProjectAddRequest struct {
-	Path         string `json:"path"`
-	Name         string `json:"name,omitempty"`
-	Topology     string `json:"topology,omitempty"`
-	WorktreeMode string `json:"worktree_mode,omitempty"`
-	WorktreeRoot string `json:"worktree_root,omitempty"`
 }
 
 // ProjectInitRequest representa la solicitud para inicializar un proyecto.
