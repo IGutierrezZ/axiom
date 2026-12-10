@@ -1,0 +1,7 @@
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ADP:1
+    definitive: RF-ADP-08
+    capability: openspec-adoption
+    requirement: '`axiom archive adopt status` Informa el Avance de la Adopción por Documento (RF-ADP-08)'
