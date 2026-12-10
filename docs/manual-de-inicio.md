@@ -864,7 +864,7 @@ Para cambios estructurales profundos, refactorizaciones de arquitectura o requer
      ```bash
      axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged|deployment|attestation [--commit <sha>] [--evidence "<texto>"]
      ```
-     `pr_merged` lleva `--commit`; `attestation` lleva `--evidence` con lo que se comprobó.
+     `pr_merged` lleva `--commit`, y solo ella: con otra clase `--commit` se rechaza (los commits van en `--evidence`); `attestation` lleva `--evidence` con lo que se comprobó y `deployment`, `--evidence` con el entorno o la URL del despliegue.
   3. Cumplida la compuerta, `axiom sdd archive-integrate` asigna los números de los provisionales y consolida las especificaciones en `openspec/specs/` y el cambio se congela en `openspec/changes/archive/`.
 * **Filtro Dinámico de Roles en Web UI:** En `axiom ui` (pestaña Tareas / SDD), un selector dinámico permite filtrar las tareas activas según el rol asignado (`core`, `frontend`, `qa`, `fullstack`).
 
