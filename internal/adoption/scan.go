@@ -319,6 +319,7 @@ func (s *scanner) addContext(c ContextCandidate) {
 
 func (s *scanner) addSource(src Source) {
 	if !s.seenSources[src.Path] {
+		ProposeKinds(src.Units, path.Base(src.Path))
 		s.seenSources[src.Path] = true
 		s.inv.Sources = append(s.inv.Sources, src)
 	}

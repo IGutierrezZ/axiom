@@ -614,3 +614,24 @@ func TestArchiveAdoptScanChangeLeavesAxiomYamlUntouched(t *testing.T) {
 		t.Fatal("no existe --write-pattern")
 	}
 }
+
+func TestArchiveAdoptScanShowsProposedKind(t *testing.T) {
+	ws := workspacetest.Embedded(t, ".")
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "00_Glosario.md"), "# Glosario\n\n## Paciente\n\nPersona atendida (ver RF-001).\n")
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "requisitos.md"), adoptCLIRequisitos)
+
+	text, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master)
+	if err != nil {
+		t.Fatalf("archive adopt scan: %v\n%s", err, text)
+	}
+	for _, want := range []string{"(tipo propuesto: glosario)", "(tipo propuesto: requisito)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("la salida legible debe contener %q:\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "#requisitos ") && strings.Contains(line, "tipo propuesto") {
+			t.Errorf("la unidad sin propuesta no lleva el texto de tipo: %q", line)
+		}
+	}
+}

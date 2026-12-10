@@ -55,6 +55,8 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 		"        Inventaría los orígenes de requisitos previos (ficheros .md, .markdown, .txt, .docx, .xlsx y .pdf fuera de openspec/), sus unidades",
 		"        (encabezados H1–H3 con su ancla), los identificadores ajenos (RF-120…) y los candidatos a technical_context,",
 		"        y propone el patrón de identificadores (sdd.id_pattern) como lista, una plantilla por esquema, sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
+		"        Propone además un tipo de destino por unidad (`kind`: requisito, glosario, modelo-datos, flujos, interfaz, integraciones o seguridad) según su título, el nombre",
+		"        del fichero y sus identificadores; es solo una propuesta y `check` no la impone.",
 		"        Con --change escribe únicamente <cambio>/adoption-inventory.yaml, solo en la rama del cambio; sin orígenes informa y sale con 0.",
 		"        Adopción por áreas: --source (repetible, relativo al workspaceRoot) limita el inventario a ese documento o carpeta y lo guarda",
 		"        como alcance; `check` solo exige entonces la cobertura de ese origen. `documento#ancla` lo acota a una sección: desde ese encabezado",
@@ -377,6 +379,9 @@ func adoptScanText(root string, report adoptScanReport, change string) string {
 				fmt.Fprintf(&b, "      %s  %s", ref, unit.Title)
 				if len(unit.ForeignIDs) > 0 {
 					fmt.Fprintf(&b, "  [%s]", strings.Join(unit.ForeignIDs, ", "))
+				}
+				if unit.Kind != "" {
+					fmt.Fprintf(&b, "  (tipo propuesto: %s)", unit.Kind)
 				}
 				b.WriteString("\n")
 			}
