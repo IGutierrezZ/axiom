@@ -32,6 +32,7 @@ En Linux y macOS, `scripts/axiom-worktree.sh` ofrece los mismos verbos. El workt
 ## Pruebas
 
 - En local, prueba solo los paquetes que tocas, acotando con `-run`: `go test ./internal/<paquete>/ -run '<Prueba>' -count=1`. La suite completa la ejecuta la CI de la PR.
+- `internal/branch/engine` entero puede pasar de los 10 minutos que `go test` da por defecto cuando la máquina está cargada (varias de sus pruebas usan git real) y acaba con `panic: test timed out`. Acótalo con `-run` o súbele el límite: `go test ./internal/branch/engine/ -count=1 -timeout 30m`. La CI lo ejecuta en un grupo aparte, junto a `internal/components/sdd`.
 - En Windows con EDR, no actives `AXIOM_TEST_BUILD_BINARIES=1`: sin esa variable se omiten las pruebas que compilan binarios, y la CI las ejecuta. Detalle en [`docs/testing/windows-tests.md`](docs/testing/windows-tests.md).
 - Código muerto: una función de producción nueva entra con un llamante de producción; lo que solo usan las pruebas va en un `_test.go`. El ratchet usa `deadcode` (`go install golang.org/x/tools/cmd/deadcode@v0.49.0`).
 
@@ -43,7 +44,13 @@ En Linux y macOS, `scripts/axiom-worktree.sh` ofrece los mismos verbos. El workt
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/axiom-worktree.ps1 pr <slug> -Lane odd
    ```
 
-2. La PR está lista cuando pasan sus checks obligatorios (`gh pr checks <n> --required`). Los demás son informativos.
+2. La PR está lista cuando GitHub la deja fusionar (`mergeStateStatus` `CLEAN` o `UNSTABLE`). Espérala con el envoltorio, que falla ante conflictos o un check obligatorio fallido:
+
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/axiom-worktree.ps1 wait <slug> -Lane odd
+   ```
+
+   No basta con `gh pr checks <n> --required --watch`: el check obligatorio `Unit Tests` no existe hasta que terminan los jobs de pruebas, así que la espera puede acabar en verde antes de tiempo. Los checks que no son obligatorios son informativos.
 3. Se fusiona con **merge commit**, sin squash, para conservar un commit por tarea.
 4. Tras la fusión, retira el worktree y avanza `main`:
 
