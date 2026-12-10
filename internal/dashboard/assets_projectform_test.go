@@ -313,3 +313,16 @@ func TestWorktreeRootFieldsOfferTheFolderPicker(t *testing.T) {
 		t.Error("ajustes.js no enlaza los exploradores de Ajustes")
 	}
 }
+
+// El repositorio de especificaciones del alta multirepo tiene explorador y guarda la ruta relativa a la
+// carpeta del proyecto.
+func TestSpecsRepositoryFieldOffersTheFolderPicker(t *testing.T) {
+	t.Parallel()
+	html, projects := readAsset(t, "index.html"), readAsset(t, "js/projects.js")
+	if !strings.Contains(html, `id="btn-browse-project-specs-repository"`) {
+		t.Error("index.html no tiene el botón btn-browse-project-specs-repository")
+	}
+	if !strings.Contains(projects, "#btn-browse-project-specs-repository") || !strings.Contains(projects, "inputSpecs.value = relativeToProject(") {
+		t.Error("projects.js no enlaza el explorador del repositorio de especificaciones con la ruta relativa")
+	}
+}

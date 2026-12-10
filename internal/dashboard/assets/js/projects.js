@@ -400,6 +400,20 @@ function baseName(path) {
   return parts[parts.length - 1];
 }
 
+// relativeToProject expresa selectedPath respecto a la carpeta del proyecto: «.» si es la propia
+// carpeta y la ruta absoluta tal cual si queda fuera (la validación del alta lo explica).
+function relativeToProject(projRoot, selectedPath) {
+  const root = projRoot.replace(/[\\/]+$/, '');
+  if (!root) return selectedPath;
+  const lowerRoot = root.toLowerCase();
+  const lowerPath = selectedPath.toLowerCase();
+  if (lowerPath === lowerRoot) return '.';
+  if (lowerPath.startsWith(lowerRoot) && /[\\/]/.test(selectedPath.charAt(root.length))) {
+    return selectedPath.slice(root.length).replace(/^[\\/]+/, '').replace(/\\/g, '/');
+  }
+  return selectedPath;
+}
+
 function addRoleRow(key = '', name = '', repos = '', nonBlocking = false, tech = '') {
   const container = $('#roles-builder-container');
   const card = document.createElement('div');
@@ -429,13 +443,7 @@ function addRoleRow(key = '', name = '', repos = '', nonBlocking = false, tech =
       initialPath: projRoot || '',
       baseDirContext: projRoot || '',
       onSelect: (selectedPath) => {
-        let finalPath = selectedPath;
-        if (projRoot) {
-          const cleanRoot = projRoot.replace(/[\\/]+$/, '');
-          if (selectedPath.toLowerCase().startsWith(cleanRoot.toLowerCase())) {
-            finalPath = selectedPath.slice(cleanRoot.length).replace(/^[\\/]+/, '') || '.';
-          }
-        }
+        const finalPath = relativeToProject(projRoot, selectedPath);
         const current = reposInput.value.trim();
         if (!current || current === '.') {
           reposInput.value = finalPath;
@@ -620,6 +628,17 @@ function initAddProject() {
 
   $('#btn-browse-project-path').addEventListener('click', () => {
     openFolderPicker({ initialPath: inputPath.value.trim(), onSelect: fillFromPicker });
+  });
+
+  // El repositorio de specs se guarda relativo a la carpeta del proyecto. Si aún no existe, se
+  // escribe a mano: el alta lo crea.
+  $('#btn-browse-project-specs-repository').addEventListener('click', () => {
+    const projRoot = inputPath.value.trim();
+    openFolderPicker({
+      initialPath: projRoot,
+      baseDirContext: projRoot,
+      onSelect: (selectedPath) => { inputSpecs.value = relativeToProject(projRoot, selectedPath); }
+    });
   });
 
   // La raíz de worktrees es una ruta absoluta: se guarda tal cual la elige el explorador.

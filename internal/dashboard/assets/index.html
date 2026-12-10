@@ -673,7 +673,10 @@
       <!-- Solo en multirepo: el axiom.yaml vive en un repositorio de specs propio y la carpeta del proyecto lleva el puntero -->
       <div class="field" id="field-project-specs-repository" hidden>
         <label for="input-project-specs-repository">Repositorio de especificaciones (ruta relativa a la carpeta del proyecto)</label>
-        <input type="text" id="input-project-specs-repository" class="form-input" placeholder="repo-specs" autocomplete="off">
+        <div class="field-row">
+          <input type="text" id="input-project-specs-repository" class="form-input" placeholder="repo-specs" autocomplete="off">
+          <button type="button" id="btn-browse-project-specs-repository" class="btn btn-sm" aria-label="Examinar una carpeta local para el repositorio de especificaciones" title="Examinar una carpeta local"><i data-icon="folder" data-size="14"></i></button>
+        </div>
         <p class="field-hint">Se crea si no existe (sin <code>git init</code>). Ahí se guardan <code>axiom.yaml</code> y <code>openspec/</code>; la carpeta del proyecto solo lleva el puntero <code>.axiom-workspace</code>.</p>
       </div>
       <!-- Preferencias personales de worktree: se guardan en el Hub, no en axiom.yaml -->
