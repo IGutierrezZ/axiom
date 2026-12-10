@@ -140,9 +140,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 
 	// 5b. Documentos ajenos sin subir (H-106): los de otro cambio y la configuración no son de este
 	// cambio ni código. Se comprueban antes de confirmar nada, para que un cambio bloqueado no deje
-	// commits que bloqueen a su vez al otro. Sin documentos de otro cambio, los commits de la
-	// configuración suben con este cambio, que es el dueño de los documentos más antiguos (H-152), y se
-	// avisan tras el push; la publicación acotada de las marcas nunca los sube.
+	// commits que bloqueen a su vez al otro. La configuración sola sube con el cambio (H-152).
 	foreign, config, err := p.foreignRefusal(ctx, dir, req.Change, target.Branch, rangeBase, set, exclude, len(req.Only) == 0)
 	if err != nil {
 		return gitFailed("examinar los commits sin subir", err)
@@ -233,9 +231,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 
 	// 9. Nada que subir.
 	if len(unpublished) == 0 && result.Commit == nil {
-		result.Status = StatusUpToDate
-		result.Refusal = nil
-		result.UnpublishedCommits = nil
+		result.Status, result.Refusal, result.UnpublishedCommits = StatusUpToDate, nil, nil
 		result.Resume = ResumeSteps(req.Change)
 		return result
 	}
@@ -259,9 +255,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 	}
 	result.Status, result.Refusal = StatusPublished, nil
 	result.Push = &PushResult{Refspec: "refs/heads/" + target.Branch + ":refs/heads/" + target.Branch, SHA: pushed, Created: !remoteBranchExists, Commits: unpublished}
-	if config != nil {
-		result.Warnings = append(result.Warnings, configCommitsIncluded(dir, target.Branch, *config))
-	}
+	result.Warnings = append(result.Warnings, configCommitsIncluded(dir, target.Branch, config)...)
 	result.UnpublishedCommits = nil
 	result.Resume = ResumeSteps(req.Change)
 	return result

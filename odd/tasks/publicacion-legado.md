@@ -579,11 +579,14 @@ Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los comm
   en local. RED/GREEN, en la CI de la PR.
 - T4: `axiom archive integrate --odd publicacion-legado` integró RF-PUB-01, RF-PUB-04 y RF-PUB-11 en
   `openspec/specs/sdd-docs-publication/spec.md` (sin identificadores provisionales).
-- Siguiente paso: PR a mano, CI con `wait`, merge con merge commit y `done`.
+- PR #504 abierta; primera CI en rojo por el trinquete de tamaños, corregido. Siguiente paso: `wait`, merge y `done`.
 
 ## Commits
 
-- `1e3d1a6` T1 · H-144 — `fix(publish): el legado de sdd.legacy_sources es documentación del cambio`
-- `698288c` T2 · H-152 — `fix(publish): la configuración sube con el cambio dueño de los documentos más antiguos`
-- `a252ab8` T3 · H-153b — `docs(publish): la ayuda de sdd publish dice que no consulta compuertas`
-- T4 · cierre — `docs(odd): cierre de publicacion-legado con la spec viva de sdd-docs-publication`
+- `fd0b590` T1 · H-144 — `fix(publish): el legado de sdd.legacy_sources es documentación del cambio`
+- `e2c7a5f` T2 · H-152 — `fix(publish): la configuración sube con el cambio dueño de los documentos más antiguos`
+- `74b542a` T3 · H-153b — `docs(publish): la ayuda de sdd publish dice que no consulta compuertas`
+- `58d492b` T4 · cierre — `docs(odd): cierre de publicacion-legado con la spec viva de sdd-docs-publication`
+- Corrección de CI (H-152, trinquete de tamaños): `refactor(publish): Publisher.Run no crece con el aviso de la configuración`.
+  `TestProductionSizesDoNotGrow` falló porque `Publisher.Run` pasó de 217 a 223 líneas; vuelve a 217 sin tocar la
+  línea base. Rama rebasada sobre `origin/main` (`8448c00`) antes de `wait`.

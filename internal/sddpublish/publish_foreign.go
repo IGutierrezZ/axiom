@@ -83,14 +83,17 @@ func (p *Publisher) foreignRefusal(ctx context.Context, dir, change, branchName,
 
 // configCommitsIncluded es el aviso de H-152: la rama tenía commits sin subir de la configuración,
 // que no es documento de ningún cambio, y han subido con esta publicación porque ningún otro cambio
-// tiene documentos sin subir en ella.
-func configCommitsIncluded(dir, branchName string, found foreignUnpublished) Warning {
-	return Warning(*refuse(CodeConfigCommitsIncluded,
+// tiene documentos sin subir en ella. Sin esos commits (found nil) no hay aviso.
+func configCommitsIncluded(dir, branchName string, found *foreignUnpublished) []Warning {
+	if found == nil {
+		return nil
+	}
+	return []Warning{Warning(*refuse(CodeConfigCommitsIncluded,
 		fmt.Sprintf("la rama %s tenía commits sin subir (%s) con la configuración (%s), que no es documento de ningún cambio; han subido con esta publicación porque ningún otro cambio tiene documentos sin subir en la rama",
 			branchName, strings.Join(found.commits, ", "), found.config),
 		fmt.Sprintf("revisa lo subido con `git -C %s show --stat %s`; este aviso no impide publicar",
 			pathquote.Quote(dir), strings.Join(found.commits, " ")),
-		map[string]any{"commits": found.commits, "config": found.config}))
+		map[string]any{"commits": found.commits, "config": found.config}))}
 }
 
 // foreignDocsUnpublished compone la negativa: nombra los commits, los cambios ajenos y las rutas, y
