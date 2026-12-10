@@ -48,13 +48,15 @@ func RunArchiveAdopt(args []string, stdout io.Writer) error {
 func renderArchiveAdoptHelp(stdout io.Writer) error {
 	lines := []string{
 		"Uso: axiom archive adopt <scan|check> [argumentos]",
-		"  scan  [--path <ruta>] [--source <documento|carpeta>]... [--exclude <ruta>]... [--no-default-excludes] [--change <cambio>] [--json]",
+		"  scan  [--path <ruta>] [--source <documento|carpeta|documento#ancla>]... [--exclude <ruta>]... [--no-default-excludes] [--change <cambio>] [--json]",
 		"        Inventaría los orígenes de requisitos previos (ficheros .md, .markdown, .txt, .docx, .xlsx y .pdf fuera de openspec/), sus unidades",
 		"        (encabezados H1–H3 con su ancla), los identificadores ajenos (RF-120…) y los candidatos a technical_context,",
 		"        y propone el patrón de identificadores (sdd.id_pattern), sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
 		"        Con --change escribe únicamente <cambio>/adoption-inventory.yaml, solo en la rama del cambio; sin orígenes informa y sale con 0.",
 		"        Adopción por áreas: --source (repetible, relativo al workspaceRoot) limita el inventario a ese documento o carpeta y lo guarda",
-		"        como alcance; `check` solo exige entonces la cobertura de ese origen. Un documento nombrado es siempre un origen (hasta 32 MiB);",
+		"        como alcance; `check` solo exige entonces la cobertura de ese origen. `documento#ancla` lo acota a una sección: desde ese encabezado",
+		"        hasta el siguiente de nivel igual o superior, subsecciones incluidas (un ancla inexistente se rechaza y lista las válidas; el documento",
+		"        entero absorbe sus anclas), y la vigencia del inventario se mide por sección. Un documento nombrado es siempre un origen (hasta 32 MiB);",
 		"        al recorrer carpetas, un fichero de más de 2 MiB solo se avisa. Por defecto no recorre context/, reports/, informes/, plans/,",
 		"        planes/, adr/, adrs/, decisions/ ni las rutas de technical_context; --no-default-excludes las recorre y --exclude añade rutas.",
 		"        Más de 2000 ficheros candidatos es un error que no escribe nada: acota con --source o --exclude.",

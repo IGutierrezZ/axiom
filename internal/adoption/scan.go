@@ -3,12 +3,14 @@ package adoption
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -80,6 +82,10 @@ type scanSource struct {
 	abs   string
 	read  string // ruta que se lee (el destino si es un enlace simbólico)
 	isDir bool
+	// anchors son las secciones pedidas con `documento#ancla`, ordenadas y sin repetir; whole
+	// dice que el documento se nombró también sin ancla y las absorbe.
+	anchors []string
+	whole   bool
 }
 
 // scanner acumula el inventario de un escaneo.
@@ -117,7 +123,7 @@ func Scan(root string, opts ScanOptions) (Inventory, error) {
 	if err != nil {
 		return Inventory{}, fmt.Errorf("no se puede resolver el directorio %s: %w", absRoot, err)
 	}
-	sources, err := resolveSources(absRoot, realRoot, opts.Sources)
+	sources, err := resolveSources(absRoot, realRoot, opts.Sources, scanSources)
 	if err != nil {
 		return Inventory{}, err
 	}
@@ -135,7 +141,7 @@ func Scan(root string, opts ScanOptions) (Inventory, error) {
 		}
 	}
 	for _, src := range sources {
-		s.inv.Scope = append(s.inv.Scope, src.rel)
+		s.inv.Scope = append(s.inv.Scope, src.scopeEntries()...)
 		if s.limited {
 			continue
 		}
@@ -158,40 +164,61 @@ func Scan(root string, opts ScanOptions) (Inventory, error) {
 	return s.inv, nil
 }
 
+// sourceKind describe de dónde vienen las entradas de resolveSources: la etiqueta con la que
+// los mensajes las nombran y si admiten un ancla `documento#ancla`.
+type sourceKind struct {
+	label   string
+	anchors bool
+}
+
+// scanSources son las entradas de `adopt scan --source`, que admiten ancla.
+var scanSources = sourceKind{label: "--source", anchors: true}
+
 // resolveSources valida y normaliza ScanOptions.Sources: cada ruta existe, queda dentro del
 // workspace (también tras resolver enlaces), fuera de los directorios que Scan nunca
-// recorre y, si es un documento, con una extensión admitida. Sin repetidas y ordenadas.
-func resolveSources(absRoot, realRoot string, raw []string) ([]scanSource, error) {
-	byRel := map[string]scanSource{}
+// recorre y, si es un documento, con una extensión admitida. Con kind.anchors, una entrada
+// `documento#ancla` acota el documento a esa sección; el `#` es literal si existe un fichero
+// con ese nombre. Sin repetidas y ordenadas.
+func resolveSources(absRoot, realRoot string, raw []string, kind sourceKind) ([]scanSource, error) {
+	label := kind.label
+	byRel := map[string]*scanSource{}
 	for _, r := range raw {
 		trimmed := strings.TrimSpace(r)
 		if trimmed == "" {
-			return nil, fmt.Errorf("--source está vacío; indica un documento o una carpeta del workspace")
+			return nil, fmt.Errorf("%s está vacío; indica un documento o una carpeta del workspace", label)
 		}
-		abs := trimmed
+		entry, anchor, hasAnchor := trimmed, "", false
+		if kind.anchors && strings.Contains(trimmed, "#") && !literalExists(absRoot, trimmed) {
+			idx := strings.LastIndex(trimmed, "#")
+			entry, anchor, hasAnchor = trimmed[:idx], trimmed[idx+1:], true
+			if strings.TrimSpace(anchor) == "" {
+				return nil, fmt.Errorf("%s %s tiene un ancla vacía; indica `documento#ancla` o quita el `#`", label, trimmed)
+			}
+		}
+		abs := entry
 		if !filepath.IsAbs(abs) {
-			abs = filepath.Join(absRoot, filepath.FromSlash(trimmed))
+			abs = filepath.Join(absRoot, filepath.FromSlash(entry))
 		}
 		rel, err := filepath.Rel(absRoot, filepath.Clean(abs))
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-			return nil, fmt.Errorf("--source %s queda fuera del workspace %s; indica una ruta dentro de él", trimmed, absRoot)
+			return nil, fmt.Errorf("%s %s queda fuera del workspace %s; indica una ruta dentro de él", label, trimmed, absRoot)
 		}
 		if rel == "." {
-			return nil, fmt.Errorf("--source %s es el workspace entero; indica un documento o una carpeta concretos (sin --source se recorre todo el workspace)", trimmed)
+			return nil, fmt.Errorf("%s %s es el workspace entero; indica un documento o una carpeta concretos (sin --source se recorre todo el workspace)", label, trimmed)
 		}
 		rel = filepath.ToSlash(rel)
 		for _, part := range strings.Split(rel, "/") {
 			if excludedDirs[strings.ToLower(part)] || strings.HasPrefix(part, ".") {
-				return nil, fmt.Errorf("--source %s está en %s, que el escaneo nunca recorre; indica un origen fuera de openspec/, odd/ y de los directorios ocultos o de dependencias", trimmed, part)
+				return nil, fmt.Errorf("%s %s está en %s, que el escaneo nunca recorre; indica un origen fuera de openspec/, odd/ y de los directorios ocultos o de dependencias", label, trimmed, part)
 			}
 		}
 		info, err := os.Stat(abs)
 		if err != nil {
-			return nil, fmt.Errorf("--source %s no existe o no se puede leer (%v); indica un documento o una carpeta del workspace", trimmed, err)
+			return nil, fmt.Errorf("%s %s no existe o no se puede leer (%v); indica un documento o una carpeta del workspace", label, trimmed, err)
 		}
 		read, ok := ResolveInside(realRoot, abs)
 		if !ok {
-			return nil, fmt.Errorf("--source %s resuelve fuera del workspace %s por un enlace simbólico; indica una ruta dentro de él", trimmed, absRoot)
+			return nil, fmt.Errorf("%s %s resuelve fuera del workspace %s por un enlace simbólico; indica una ruta dentro de él", label, trimmed, absRoot)
 		}
 		src := scanSource{rel: rel, abs: abs, read: read, isDir: info.IsDir()}
 		if !src.isDir {
@@ -199,17 +226,59 @@ func resolveSources(absRoot, realRoot string, raw []string) ([]scanSource, error
 			ext := strings.ToLower(path.Ext(name))
 			supported := ext == ".md" || ext == ".markdown" || ext == ".txt" || ext == ".docx" || ext == ".xlsx" || ext == ".pdf"
 			if !supported || (ext == ".txt" && toolingTextNames.MatchString(name)) || !info.Mode().IsRegular() {
-				return nil, fmt.Errorf("--source %s no es un documento admitido; indica un fichero .md, .markdown, .txt, .docx, .xlsx o .pdf, o una carpeta", trimmed)
+				return nil, fmt.Errorf("%s %s no es un documento admitido; indica un fichero .md, .markdown, .txt, .docx, .xlsx o .pdf, o una carpeta", label, trimmed)
 			}
+			if hasAnchor && (ext == ".docx" || ext == ".xlsx" || ext == ".pdf") {
+				return nil, fmt.Errorf("%s %s: un binario (%s) no tiene secciones y no admite ancla; nómbralo sin `#%s`", label, trimmed, ext, anchor)
+			}
+		} else if hasAnchor {
+			return nil, fmt.Errorf("%s %s: una carpeta no admite ancla; nombra un documento (`carpeta/documento.md#%s`)", label, trimmed, anchor)
 		}
-		byRel[rel] = src
+		cur := byRel[rel]
+		if cur == nil {
+			cur = &scanSource{rel: rel, abs: abs, read: read, isDir: src.isDir}
+			byRel[rel] = cur
+		}
+		switch {
+		case !hasAnchor:
+			cur.whole = true
+		case !slices.Contains(cur.anchors, anchor):
+			cur.anchors = append(cur.anchors, anchor)
+		}
 	}
 	sources := make([]scanSource, 0, len(byRel))
 	for _, src := range byRel {
-		sources = append(sources, src)
+		sort.Strings(src.anchors)
+		if src.whole {
+			src.anchors = nil
+		}
+		sources = append(sources, *src)
 	}
 	sort.Slice(sources, func(i, j int) bool { return sources[i].rel < sources[j].rel })
+	// Un documento con ancla dentro de una carpeta del mismo alcance es ambiguo: la
+	// carpeta significa «todo» y el ancla «solo esto».
+	for _, src := range sources {
+		if len(src.anchors) == 0 {
+			continue
+		}
+		for _, dir := range sources {
+			if dir.isDir && strings.HasPrefix(src.rel, dir.rel+"/") {
+				return nil, fmt.Errorf("%s %s#%s está dentro de la carpeta `%s`, que el alcance ya recorre entera; quita una de las dos entradas", label, src.rel, src.anchors[0], dir.rel)
+			}
+		}
+	}
 	return sources, nil
+}
+
+// literalExists dice si existe un fichero o carpeta con el nombre literal de la entrada
+// (relativa al workspaceRoot o absoluta), `#` incluido.
+func literalExists(absRoot, entry string) bool {
+	abs := entry
+	if !filepath.IsAbs(abs) {
+		abs = filepath.Join(absRoot, filepath.FromSlash(entry))
+	}
+	_, err := os.Stat(abs)
+	return err == nil
 }
 
 // excludeSet normaliza las rutas excluidas (las de --exclude y, salvo NoDefaultExcludes,
@@ -247,8 +316,22 @@ func (s *scanner) addSource(src Source) {
 	}
 }
 
+// scopeEntries son las entradas del alcance de la fuente: `ruta`, o una `ruta#ancla` por
+// cada sección pedida.
+func (src scanSource) scopeEntries() []string {
+	if len(src.anchors) == 0 {
+		return []string{src.rel}
+	}
+	entries := make([]string, len(src.anchors))
+	for i, a := range src.anchors {
+		entries[i] = src.rel + "#" + a
+	}
+	return entries
+}
+
 // addNamed inventaría un documento nombrado con --source: siempre es un origen, aunque su
-// nombre no case con el patrón de requisitos, y admite hasta maxSourceFileSize.
+// nombre no case con el patrón de requisitos, y admite hasta maxSourceFileSize. Con anclas,
+// inventaría solo esas secciones y sus subsecciones, y la huella cubre solo su texto.
 func (s *scanner) addNamed(src scanSource) error {
 	stat, err := os.Stat(src.read)
 	if err != nil {
@@ -271,6 +354,13 @@ func (s *scanner) addNamed(src scanSource) error {
 	default:
 		source.Kind = KindMarkdown
 		source.Units = Units(string(data), name)
+		if len(src.anchors) > 0 {
+			scoped, digest, err := scopeToAnchors(src, string(data), source.Units)
+			if err != nil {
+				return err
+			}
+			source.Units, source.SHA256 = scoped, digest
+		}
 	}
 	s.addSource(source)
 	return nil
@@ -464,7 +554,7 @@ func Units(text, fallbackTitle string) []Unit {
 		} else if fence == "" {
 			if m := atxHeading.FindStringSubmatch(line); m != nil && strings.TrimSpace(m[2]) != "" {
 				title := strings.TrimSpace(m[2])
-				units = append(units, Unit{Anchor: slugs.next(title), Title: title, Line: i + 1})
+				units = append(units, Unit{Anchor: slugs.next(title), Title: title, Line: i + 1, level: len(m[1])})
 				sections = append(sections, &strings.Builder{})
 			}
 		}
@@ -480,4 +570,22 @@ func Units(text, fallbackTitle string) []Unit {
 		units[i].ForeignIDs = foreignIDs(sections[i].String())
 	}
 	return units
+}
+
+// scopeToAnchors acota las unidades de un documento a las secciones de src.anchors y calcula
+// la huella de esas secciones. Un ancla inexistente es un error que nombra la entrada y
+// lista las anclas válidas.
+func scopeToAnchors(src scanSource, text string, units []Unit) ([]Unit, string, error) {
+	scoped, err := SectionUnits(units, src.anchors)
+	if err == nil {
+		var digest string
+		if digest, err = SectionDigest(text, src.anchors); err == nil {
+			return scoped, digest, nil
+		}
+	}
+	var anchorErr *AnchorError
+	if errors.As(err, &anchorErr) {
+		return nil, "", fmt.Errorf("--source %s#%s: %v; consulta la lista completa con `axiom archive adopt scan --source %s`", src.rel, anchorErr.Missing[0], anchorErr, src.rel)
+	}
+	return nil, "", err
 }

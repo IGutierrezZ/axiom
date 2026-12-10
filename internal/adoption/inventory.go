@@ -36,9 +36,10 @@ const (
 // Inventory es el inventario determinista de orígenes y unidades de un árbol.
 type Inventory struct {
 	Schema string `yaml:"schema" json:"schema"`
-	// Scope son los documentos y carpetas de `--source` (relativos al workspaceRoot, con
-	// `/`) a los que se limitó el escaneo; vacío si recorrió el workspace entero. Es aditivo
-	// al formato v1: acota la cobertura de `adopt check` a esos orígenes.
+	// Scope son los documentos, carpetas y secciones (`ruta#ancla`) de `--source` (relativos
+	// al workspaceRoot, con `/`) a los que se limitó el escaneo; vacío si recorrió el
+	// workspace entero. Es aditivo al formato v1: acota la cobertura de `adopt check` a esos
+	// orígenes.
 	Scope             []string           `yaml:"scope,omitempty" json:"scope,omitempty"`
 	Sources           []Source           `yaml:"sources" json:"sources"`
 	ContextCandidates []ContextCandidate `yaml:"context_candidates" json:"context_candidates"`
@@ -51,7 +52,9 @@ type Inventory struct {
 
 // Source es un fichero de requisitos previos. Path va relativo al workspaceRoot y con `/`.
 type Source struct {
-	Path   string `yaml:"path" json:"path"`
+	Path string `yaml:"path" json:"path"`
+	// SHA256 es la huella del fichero entero o, con un alcance por ancla, la de las
+	// secciones del alcance (SectionDigest).
 	SHA256 string `yaml:"sha256" json:"sha256"`
 	Kind   string `yaml:"kind" json:"kind"` // markdown|file
 	Units  []Unit `yaml:"units" json:"units"`
@@ -64,6 +67,9 @@ type Unit struct {
 	Title      string   `yaml:"title" json:"title"`
 	Line       int      `yaml:"line" json:"line"`
 	ForeignIDs []string `yaml:"foreign_ids,omitempty" json:"foreign_ids,omitempty"`
+	// level es el nivel del encabezado (1–3 para H1–H3; 0 para la unidad de fichero
+	// entero). No se serializa: delimita las secciones que acota `--source documento#ancla`.
+	level int
 }
 
 // ContextCandidate es una ruta que el escaneo propone declarar en `technical_context`.

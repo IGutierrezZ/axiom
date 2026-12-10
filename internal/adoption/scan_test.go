@@ -143,9 +143,9 @@ func TestScan_UnidadesYIdentificadoresAjenos(t *testing.T) {
 		t.Fatalf("origen inesperado: %+v", src)
 	}
 	want := []Unit{
-		{Anchor: "requisitos", Title: "Requisitos", Line: 1},
-		{Anchor: "rf-001-alta-de-usuario", Title: "RF-001 Alta de usuario", Line: 5, ForeignIDs: []string{"RF-001"}},
-		{Anchor: "rf-002-baja-de-usuario", Title: "RF-002 Baja de usuario", Line: 9, ForeignIDs: []string{"RF-002"}},
+		{Anchor: "requisitos", Title: "Requisitos", Line: 1, level: 1},
+		{Anchor: "rf-001-alta-de-usuario", Title: "RF-001 Alta de usuario", Line: 5, ForeignIDs: []string{"RF-001"}, level: 2},
+		{Anchor: "rf-002-baja-de-usuario", Title: "RF-002 Baja de usuario", Line: 9, ForeignIDs: []string{"RF-002"}, level: 2},
 	}
 	if !reflect.DeepEqual(src.Units, want) {
 		t.Fatalf("unidades = %+v\nquería %+v", src.Units, want)

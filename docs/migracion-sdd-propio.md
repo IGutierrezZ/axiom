@@ -197,7 +197,7 @@ La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por ár
    axiom archive adopt scan --source requisitos/reglas-de-negocio/planificacion.md --change adopcion-planificacion
    ```
 
-   El escaneo excluye por defecto `context/`, informes, planes y ADR. Si supera 2000 ficheros candidatos, se niega y explica cómo acotar con `--source` o `--exclude`.
+   Si varias áreas comparten un documento, acota por sección con `--source "documento.md#ancla"` (la sección llega hasta el siguiente encabezado de nivel igual o superior, con sus subsecciones). El escaneo excluye por defecto `context/`, informes, planes y ADR. Si supera 2000 ficheros candidatos, se niega y explica cómo acotar con `--source` o `--exclude`.
 3. `sdd-spec` escribe la delta; `axiom archive adopt check --change <cambio>` comprueba forma y cobertura **solo dentro del área**.
 4. En la compuerta `spec`, una persona aprueba que la migración es fiel al documento. Ninguna orden juzga la fidelidad.
 5. Archiva el cambio y retira el área de `sdd.legacy_sources`.
@@ -281,7 +281,7 @@ Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E cont
 ## Límites conocidos
 
 - **Sin importador por lotes.** La conversión es manual, elemento a elemento, al retomarlo.
-- **El área mínima es un documento o una carpeta.** `--source` no acota una parte de un documento.
+- **El área mínima es una sección de un documento.** `--source documento#ancla` acota el inventario a un encabezado H1–H3 y sus subsecciones; no se puede acotar por debajo de un encabezado H3.
 - **Sin `--adopt-branch` por rol.** `--branch` da el mismo nombre en todos los repositorios de código del plan, y `ensure` no comprueba que una rama adoptada contenga la base.
 - **Sin alias en el contexto técnico.** Las rutas lógicas se reescriben.
 - **Lo que escribe `setup` no se comparte en un multirepo.** Cada persona repite los [pasos de cada persona](#pasos-de-cada-persona).

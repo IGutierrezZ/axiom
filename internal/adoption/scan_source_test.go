@@ -1,6 +1,8 @@
 package adoption
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -129,5 +131,129 @@ func TestSourceFlags(t *testing.T) {
 	}
 	if got := SourceFlags([]string{"specs/a.md", "docs/con espacio"}); got != " --source specs/a.md --source 'docs/con espacio'" && got != ` --source specs/a.md --source "docs/con espacio"` {
 		t.Fatalf("banderas = %q", got)
+	}
+}
+
+// Alcance por sección (RF-ADP-07): `--source <documento>#<ancla>`.
+
+const areasDoc = "# Doc\n\nIntro.\n\n## Area A\n\nTexto A.\n\n### A1\n\nTexto A1.\n\n#### detalle\n\nDetalle.\n\n## Area B\n\nTexto B.\n\n### B1\n\nTexto B1.\n"
+
+func scanAreas(t *testing.T, sources ...string) (Inventory, error) {
+	t.Helper()
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"docs/req.md": areasDoc})
+	return Scan(root, ScanOptions{Sources: sources})
+}
+
+func TestScan_SourceConAnclaAcotaLaSeccionYSusSubsecciones(t *testing.T) {
+	inv, err := scanAreas(t, "docs/req.md#area-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(inv.Scope, []string{"docs/req.md#area-a"}) {
+		t.Fatalf("scope = %v", inv.Scope)
+	}
+	if len(inv.Sources) != 1 || inv.Sources[0].Path != "docs/req.md" {
+		t.Fatalf("orígenes = %v", sourcePaths(inv))
+	}
+	if got := anchorsOf(inv.Sources[0].Units); !reflect.DeepEqual(got, []string{"area-a", "a1"}) {
+		t.Fatalf("unidades = %v, quería [area-a a1]", got)
+	}
+	want, err := SectionDigest(areasDoc, []string{"area-a"})
+	if err != nil || inv.Sources[0].SHA256 != want {
+		t.Fatalf("SHA256 = %s, quería la huella de la sección %s (err %v)", inv.Sources[0].SHA256, want, err)
+	}
+}
+
+func TestScan_SourceConAnclaInexistente(t *testing.T) {
+	inv, err := scanAreas(t, "docs/req.md#area-z")
+	if err == nil {
+		t.Fatal("un ancla inexistente debe dar error")
+	}
+	for _, want := range []string{"--source docs/req.md#area-z", "#area-z", "#area-a", "#b1", "5 en total"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("el error no contiene %q: %v", want, err)
+		}
+	}
+	if len(inv.Sources) != 0 {
+		t.Fatalf("no debe devolver inventario: %+v", inv)
+	}
+}
+
+func TestScan_SourceConAnclaEnBinarioOCarpeta(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"docs/req.md": areasDoc, "docs/spec.docx": "binario"})
+	for _, source := range []string{"docs/spec.docx#x", "docs#area-a"} {
+		_, err := Scan(root, ScanOptions{Sources: []string{source}})
+		if err == nil || !strings.Contains(err.Error(), "--source "+source) {
+			t.Errorf("%q debe rechazarse nombrándolo: %v", source, err)
+		}
+	}
+}
+
+func TestScan_SourceConAnclaVacia(t *testing.T) {
+	_, err := scanAreas(t, "docs/req.md#")
+	if err == nil || !strings.Contains(err.Error(), "--source docs/req.md#") {
+		t.Fatalf("un ancla vacía debe rechazarse nombrando la entrada: %v", err)
+	}
+}
+
+func TestScan_DocumentoEnteroAbsorbeSusAnclas(t *testing.T) {
+	inv, err := scanAreas(t, "docs/req.md#area-a", "docs/req.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(inv.Scope, []string{"docs/req.md"}) {
+		t.Fatalf("scope = %v, quería [docs/req.md]", inv.Scope)
+	}
+	if got := anchorsOf(inv.Sources[0].Units); len(got) != 5 {
+		t.Fatalf("unidades = %v, quería el documento entero", got)
+	}
+	whole := sha256.Sum256([]byte(areasDoc))
+	if inv.Sources[0].SHA256 != hex.EncodeToString(whole[:]) {
+		t.Fatal("con el documento entero la huella es la del fichero")
+	}
+}
+
+func TestScan_DosAnclasAnidadas(t *testing.T) {
+	inv, err := scanAreas(t, "docs/req.md#area-a", "docs/req.md#a1", "docs/req.md#a1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"docs/req.md#a1", "docs/req.md#area-a"}; !reflect.DeepEqual(inv.Scope, want) {
+		t.Fatalf("scope = %v, quería %v", inv.Scope, want)
+	}
+	if got := anchorsOf(inv.Sources[0].Units); !reflect.DeepEqual(got, []string{"area-a", "a1"}) {
+		t.Fatalf("unidades = %v, quería la unión sin repetir", got)
+	}
+}
+
+func TestScan_AnclaDentroDeCarpetaDelAlcanceSeRechaza(t *testing.T) {
+	_, err := scanAreas(t, "docs", "docs/req.md#area-a")
+	if err == nil || !strings.Contains(err.Error(), "--source docs/req.md#area-a") || !strings.Contains(err.Error(), "dentro de la carpeta `docs`") {
+		t.Fatalf("el ancla dentro de una carpeta del alcance debe rechazarse: %v", err)
+	}
+}
+
+func TestScan_FicheroConAlmohadillaEnElNombre(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"docs/req#v2.md": areasDoc})
+	inv, err := Scan(root, ScanOptions{Sources: []string{"docs/req#v2.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(inv.Scope, []string{"docs/req#v2.md"}) || len(inv.Sources) != 1 || len(inv.Sources[0].Units) != 5 {
+		t.Fatalf("scope = %v, orígenes = %v", inv.Scope, sourcePaths(inv))
+	}
+}
+
+func TestScan_SinAnclaElSHA256EsElDelFichero(t *testing.T) {
+	inv, err := scanAreas(t, "docs/req.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte(areasDoc))
+	if inv.Sources[0].SHA256 != hex.EncodeToString(sum[:]) {
+		t.Fatalf("SHA256 = %s, quería el del fichero", inv.Sources[0].SHA256)
 	}
 }
