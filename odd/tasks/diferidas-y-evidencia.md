@@ -87,7 +87,7 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 - [x] **T5 · H-87** `resolveEngramStatus` lista `deferredTasks` desde el texto de la observación `tasks` (estado `pending`: Engram no tiene gobernanza) y `decorateDeferredTasks` ya no lo pisa con almacén Engram. RED: `TestEngramStatusListsDeferredTasks` (`deferred` 1 y `deferredTasks` vacío). GREEN: `go test ./internal/sddstatus -run 'Deferred|Engram'` en verde. Commit: ver Progreso.
 - [x] **T6 · H-86** comentario de `roleApplyGateOpen` (`internal/kickoff/machine.go`): `RolePending` lo llena `sddstatus` (`governance.go`, `countTaskProgress`), no `CountTasks`. Solo comentario: sin RED posible; `go vet ./internal/kickoff` en verde. Commit: ver Progreso.
 - [x] **T7 · H-72** `declarationCauses` devuelve aparte la causa del delta y `blockArchiveOnDeclarations` solo la lleva a `notes` cuando `contextDeltaNoteDue` (design hecho y sin la parada `design` abierta, donde avisa RF-GAT-36); sigue bloqueando `archive` y entrando en `blockedReasons` cuando la ruta sería `archive`. RED: `TestMissingContextDeltaNoteOnlyWhenDue` (la nota salía sin `design.md` y junto a la de la parada). GREEN: `go test ./internal/sddstatus -run 'TestMissingContextDeltaNoteOnlyWhenDue|TestArchiveBlocked…|TestDesignGateWarns…|Declaration|Context'` en verde. Commit: ver Progreso.
-- [ ] **T8 · Cierre** `axiom archive integrate --odd diferidas-y-evidencia`.
+- [x] **T8 · Cierre** `axiom archive integrate --odd diferidas-y-evidencia --path .` compuso RF-ARC-19 (`sdd-archive-lifecycle`) y RF-FAN-05 (`multi-role-fan-out`); el `--check` posterior da `already_integrated` en las dos. Comprobaciones finales: `go test ./internal/sddstatus ./internal/multirole ./internal/kickoff` completos y `./internal/cli -run 'SDDStatus|Deferred|ContextDelta|TechnicalContext|RoleBarrier|Barrier'` en verde. Commit: ver Progreso.
 
 ## Criterios de aceptación
 
@@ -160,7 +160,10 @@ El motor DEBE ser capaz de extraer las tareas no concluidas de roles con políti
 
 ## Candidatos a hallazgo
 
-(Se completa durante la implementación.)
+- **`--evidence` con `pr_merged` se descarta sin aviso.** `evidenceRefFromArgs` (`internal/cli/sdd_gate_evidence.go:28-30`) guarda solo `--commit` con `pr_merged`: el texto de `--evidence` se pierde, el mismo patrón que H-102 en la otra dirección.
+- **`--base-ref` con `deployment` o `attestation` se guarda sin significado.** `sdd_gate_core.go:151` copia `evidence.BaseRef` a `evidence_base_ref` aunque solo `pr_merged` lo use para la comprobación de ancestro.
+- **El formulario de `integration` del panel muestra siempre el campo Commit.** `internal/dashboard/assets/js/screens/detalle-puerta.js:109` lo pinta con cualquier clase y `evidenceValue` (`:172`) lo envía; tras H-102 el núcleo lo rechaza fuera de `pr_merged` con un mensaje de CLI. Debería mostrarse solo con `pr_merged` (superficie del panel, fuera de esta sesión).
+- **El detector de autoridad de edición lee casillas dentro de bloques de código.** `internal/sddstatus/edit_authority.go:64,401,433,448` usa la gramática de casillas línea a línea sin saltar bloques ``` ni ~~~, al contrario que `ScanTaskLines`: un ejemplo de un bloque puede exigir autoridad sobre una ruta.
 
 ## Verificación en F7
 
@@ -170,3 +173,6 @@ El motor DEBE ser capaz de extraer las tareas no concluidas de roles con políti
 ## Progreso
 
 - Exploración hecha; documento creado.
+- T1 `fe62d6c70`, T2 `87b661849`, T3 `223ee3e19`, T4 `958f70038`, T5 `5111f1f1d`, T6 `b854db0c5`, T7 `140e63d0c` (SHA tras fusionar con autosquash los arreglos de la guarda de tamaño: una línea menos en `service.go` en T4 y la línea base de `status.go` bajada en T5), T8: commit de cierre con la integración.
+- La suite de `internal/dashboard` completa pasó sin fallos de prueba tras T3; su guarda de checkout saltó porque hice el commit de T3 mientras corría (no es un fallo del cambio).
+- Siguiente paso: `scripts/axiom-worktree.ps1 pr diferidas-y-evidencia -Lane odd`, `wait`, merge con merge commit y `done`.

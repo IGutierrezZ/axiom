@@ -912,14 +912,27 @@ Cuando el cambio tiene `pruebas-estado.yaml` con entradas, el `archive-report` D
 - **DADO** un `pruebas-estado.yaml` con entradas
 - **CUANDO** se archiva
 - **ENTONCES** la carpeta archivada contiene el mismo fichero byte a byte
-### Requirement: La Evidencia `attestation` Exige un Texto (RF-ARC-19)
+### Requirement: Las Evidencias `attestation` y `deployment` Exigen un Texto y `--commit` Solo Acompaña a `pr_merged` (RF-ARC-19)
 
-`axiom sdd gate record --gate integration --evidence-kind attestation` DEBE exigir `--evidence "<texto>"` no vacío con lo que se comprobó, porque Axiom no puede verificar una atestación y el texto es la única evidencia registrada. Sin él, DEBE rechazar con un error de uso que nombra `--evidence` sin escribir `gates.yaml`. El panel aplica la misma validación.
+`axiom sdd gate record --gate integration --evidence-kind attestation` DEBE exigir `--evidence "<texto>"` no vacío con lo que se comprobó, porque Axiom no puede verificar una atestación y el texto es la única evidencia registrada. `--evidence-kind deployment` DEBE exigir igualmente `--evidence "<entorno o URL>"` no vacío: Axiom tampoco puede verificar un despliegue, y esa aprobación cierra las tareas diferidas (RF-ARC-20). Sin el texto, DEBE rechazar con un error de uso que nombra `--evidence` sin escribir `gates.yaml`. `--commit` solo lo registra la evidencia `pr_merged`: con otra clase, o sin `--evidence-kind`, `gate record` DEBE rechazarlo con un error de uso que nombra `--commit` y `pr_merged` sin escribir `gates.yaml`, en lugar de descartar el commit. El panel aplica la misma validación.
+(Previously: solo `attestation` exigía `--evidence`; `deployment` se aceptaba sin texto y cerraba las tareas diferidas sin rastro del entorno, y `--commit` con `deployment` o `attestation` se aceptaba y no se guardaba)
 
 #### Scenario: Atestación sin texto
 
 - **CUANDO** se ejecuta `axiom sdd gate record --change x --gate integration --decision approved --evidence-kind attestation` sin `--evidence`
 - **ENTONCES** se rechaza nombrando `--evidence`
+- **Y** `gates.yaml` no cambia
+
+#### Scenario: Despliegue sin texto
+
+- **CUANDO** se ejecuta `axiom sdd gate record --change x --gate integration --decision approved --evidence-kind deployment` sin `--evidence` o con un `--evidence` en blanco
+- **ENTONCES** se rechaza nombrando `--evidence`
+- **Y** `gates.yaml` no cambia y las tareas diferidas siguen `pending`
+
+#### Scenario: `--commit` con una evidencia que no lo guarda
+
+- **CUANDO** se ejecuta `axiom sdd gate record --change x --gate integration --decision approved --evidence-kind attestation --evidence "merges locales" --commit abc1234`
+- **ENTONCES** se rechaza nombrando `--commit` y `pr_merged`
 - **Y** `gates.yaml` no cambia
 
 ### Requirement: Status, Verify y el Informe de Archivo Listan las Tareas Diferidas (RF-ARC-20)
