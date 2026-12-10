@@ -13,7 +13,7 @@
 
 import { api, escapeHtml } from './core/api.js';
 import { $, button, toast, setBusy } from './core/components.js';
-import { restartButtonView } from './core/ecosystem.js';
+import { brandVersionTag, restartButtonView } from './core/ecosystem.js';
 import { icon } from './core/icons.js';
 import { state, set, on } from './core/state.js';
 
@@ -366,13 +366,22 @@ function startRestart(btn) {
   return launchJob(btn, '/api/system/restart', 'Reiniciando…', 'No se pudo iniciar el reinicio');
 }
 
-// renderRunningVersion muestra en la barra lateral la versión que sirve el dashboard.
+// renderRunningVersion muestra en la barra lateral la versión que sirve el dashboard: completa en el
+// pie y la mayor en la marca de la cabecera, que queda oculta mientras no se conoce.
 function renderRunningVersion() {
-  const label = $('#axiom-running-version');
-  if (!label) return;
   const current = state.version && state.version.current;
-  label.textContent = current ? `Axiom ${current}` : 'Axiom';
-  label.title = current || '';
+  const label = $('#axiom-running-version');
+  if (label) {
+    label.textContent = current ? `Axiom ${current}` : 'Axiom';
+    label.title = current || '';
+  }
+  const tag = $('#axiom-brand-version');
+  if (tag) {
+    const major = brandVersionTag(current);
+    tag.textContent = major;
+    tag.hidden = !major;
+    tag.title = current || '';
+  }
 }
 
 // renderRestartButton destaca el botón de reinicio de la barra lateral solo cuando hace falta

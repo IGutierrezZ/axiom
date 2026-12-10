@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   doctorSections, statusView, categoryText, sortChecks, healthSummary, formatBytes,
   formatEcosystemUpgradeSequence, upgradeJobResult, presentUpgradeError, mainCheckView, visibleAgents,
-  restartButtonView, failureParts, backupSourceLabel, operationOutcome, upgradeVersionInput, upgradeVersionConfirm
+  brandVersionTag, restartButtonView, failureParts, backupSourceLabel, operationOutcome, upgradeVersionInput, upgradeVersionConfirm
 } from '../assets/js/core/ecosystem.js';
 
 test('statusView y categoryText traducen y dejan pasar lo desconocido', () => {
@@ -105,6 +105,15 @@ test('visibleAgents deja los instalados y los admitidos con workspace', () => {
   ];
   assert.deepEqual(visibleAgents(list).map(a => a.id), ['a', 'b']);
   assert.deepEqual(visibleAgents(undefined), []);
+});
+
+test('brandVersionTag saca la versión mayor de la que sirve el dashboard', () => {
+  assert.equal(brandVersionTag('v4.1.1-0.20261209153107-efbc3f6c9920'), 'v4');
+  assert.equal(brandVersionTag('v3.10.0'), 'v3');
+  assert.equal(brandVersionTag(' 5.0.0 '), 'v5');
+  assert.equal(brandVersionTag('dev'), '');
+  assert.equal(brandVersionTag(''), '');
+  assert.equal(brandVersionTag(undefined), '');
 });
 
 test('restartButtonView solo destaca con versión nueva o reinicio pendiente', () => {
