@@ -911,6 +911,9 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
+	// H-87: the plan is the tasks observation's text, not a file decorateDeferredTasks could read.
+	// Without governance (see above) a deferred task stays pending.
+	status.DeferredTasks = deferredTasksOf([]planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}}, nil)
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	if _, archived := artifactsByType["archive-report"]; archived {

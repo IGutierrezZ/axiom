@@ -53,9 +53,12 @@ func scanTaskPlan(content string) (TaskProgress, []DeferredTask) {
 }
 
 // decorateDeferredTasks lists the deferred tasks of the change's task files (H-42/H-45) with the
-// state the integration gate gives them. A store without task files (Engram) lists none: its count
-// still reaches taskProgress.deferred.
+// state the integration gate gives them. The Engram store has no task files: resolveEngramStatus
+// lists them from the tasks observation's text (H-87), and this decorator keeps that list.
 func decorateDeferredTasks(status *Status) {
+	if status.ArtifactStore == ArtifactStoreEngram {
+		return
+	}
 	status.DeferredTasks = deferredTasksOf(roleTaskPlans(status.ArtifactPaths.Tasks), status.Governance)
 }
 
