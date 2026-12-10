@@ -148,7 +148,12 @@ if [ "$1 $2" = "branch --help" ]; then exit "${AXIOM_STUB_HELP_EXIT:-0}"; fi
 case "$1 $2" in
   "branch ensure") cat "$AXIOM_STUB_ENSURE_JSON" ;;
   "branch status") cat "$AXIOM_STUB_STATUS_JSON" ;;
-  "branch done") echo "done ok" ;;
+  "branch done")
+    # Las primeras AXIOM_STUB_DONE_FAILS llamadas fallan como un borrado denegado.
+    n=$(( $(cat "$AXIOM_STUB_LOG.done" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" > "$AXIOM_STUB_LOG.done"
+    if [ "$n" -le "${AXIOM_STUB_DONE_FAILS:-0}" ]; then echo "error: Permission denied" >&2; exit 1; fi
+    echo "done ok" ;;
 esac
 `
 	// `pr view` devuelve, consulta a consulta, los estados de AXIOM_STUB_MERGE_STATES (el
@@ -182,7 +187,15 @@ if ($args[0] -eq 'branch' -and $args[1] -eq '--help') { exit [int]$env:AXIOM_STU
 switch ("$($args[0]) $($args[1])") {
     'branch ensure' { Get-Content -Raw -LiteralPath $env:AXIOM_STUB_ENSURE_JSON }
     'branch status' { Get-Content -Raw -LiteralPath $env:AXIOM_STUB_STATUS_JSON }
-    'branch done'   { 'done ok' }
+    'branch done'   {
+        # Las primeras AXIOM_STUB_DONE_FAILS llamadas fallan como un borrado denegado.
+        $counter = "$env:AXIOM_STUB_LOG.done"
+        $n = 1
+        if (Test-Path -LiteralPath $counter) { $n = [int](Get-Content -LiteralPath $counter) + 1 }
+        Set-Content -LiteralPath $counter -Value $n
+        if ($n -le [int]("0" + $env:AXIOM_STUB_DONE_FAILS)) { 'error: Permission denied'; exit 1 }
+        'done ok'
+    }
 }
 exit 0
 `

@@ -149,6 +149,26 @@ function Get-GhRepo {
     return $url -replace '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:[^@/]+@)?([^/:]+)[:/]', '$1/'
 }
 
+# Retira la carpeta de un worktree del cambio que `done` dejó vacía (y la del cambio en `-wt`, si
+# también queda vacía). Una carpeta con contenido no se toca; una vacía que no se puede borrar
+# (abierta como directorio actual de otro proceso) se avisa.
+function Remove-EmptyWorktreeDirs {
+    param([string[]]$Paths)
+    foreach ($path in @($Paths)) {
+        if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path -PathType Container)) { continue }
+        if (@(Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue).Count -gt 0) { continue }
+        Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $path) {
+            Warn "Queda la carpeta vacía ${path}: la tiene abierta otro proceso (una sesión o un editor con ella como directorio actual). Ciérralo y bórrala."
+            continue
+        }
+        $parent = Split-Path -Parent $path
+        if ($parent -and @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction SilentlyContinue).Count -eq 0) {
+            Remove-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 # --- Validaciones comunes ---
 if ($Slug -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') {
     Fail "Slug inválido '$Slug'. Usa kebab-case en minúsculas (ej. worktree-and-pr-governance)."
@@ -353,6 +373,7 @@ switch ($Verb) {
         # Una rama creada fuera de `ensure` no está en el registro y `done` no la ve: sin esta
         # comprobación el script daría por desmantelado un cambio que sigue montado.
         $existing = @()
+        $worktrees = @()
         $integration = 'main'
         $statusLines = & axiom branch status --cwd $mainRoot --change $Slug --lane $Lane --json 2>&1
         if ($LASTEXITCODE -eq 0) {
@@ -363,6 +384,7 @@ switch ($Verb) {
                 foreach ($repository in @($status.repositories)) {
                     foreach ($b in @($repository.branches)) {
                         if ($b.exists) { $existing += $b.name }
+                        if ($b.worktree) { $worktrees += [string]$b.worktree }
                     }
                 }
             } catch {
@@ -379,7 +401,16 @@ switch ($Verb) {
         # por árbol equivalente contra un origin/main que ya contenga ese commit.
         & axiom branch done --cwd $mainRoot --change $Slug --lane $Lane --fetch @doneArgs
         if ($LASTEXITCODE -ne 0) {
-            Fail "axiom branch done no desmanteló por completo el cambio '$Slug' (revisa el mensaje anterior)."
+            # H-125: si otra sesión o un editor tiene el worktree como directorio actual, `git worktree
+            # remove` vacía la carpeta pero no puede borrarla («Permission denied») y deja su registro
+            # huérfano. Podarlo y repetir `done` una vez completa el desmontaje.
+            Warn "axiom branch done falló: se podan los worktrees de git y se repite una vez."
+            git -C $mainRoot worktree prune
+            & axiom branch done --cwd $mainRoot --change $Slug --lane $Lane --fetch @doneArgs
+            if ($LASTEXITCODE -ne 0) {
+                Remove-EmptyWorktreeDirs $worktrees
+                Fail "axiom branch done no desmanteló por completo el cambio '$Slug' ni tras podar los worktrees (revisa el mensaje anterior). Si una sesión o un editor tiene abierto el worktree, ciérralo y repite: scripts/axiom-worktree.ps1 done $Slug -Lane $Lane"
+            }
         }
 
         # Sincronizar la rama de integración si estamos en ella en el checkout principal
@@ -396,6 +427,7 @@ switch ($Verb) {
         }
 
         git -C $mainRoot worktree prune
+        Remove-EmptyWorktreeDirs $worktrees
         if ($null -ne $existing -and $existing.Count -eq 0) {
             Warn "axiom branch done no encontró ninguna rama del cambio '$Slug': no había nada que desmantelar."
             Warn "Si la rama se creó fuera de 'ensure' (sin registro local), retira a mano con git su worktree y su rama local."

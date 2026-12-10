@@ -175,6 +175,30 @@ gh_repo() {
         sed -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://)?([^@/]+@)?([^/:]+)[:/]#\3/#'
 }
 
+# `axiom branch done` del cambio: confirma la fusión y desmonta el worktree y la rama local del plan.
+# `--fetch` trae origin antes de evaluar: una PR fusionada con squash solo se confirma por árbol
+# equivalente contra un origin/main que ya contenga ese commit.
+branch_done() {
+    axiom branch done --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --fetch ${FORCE_ARGS[@]+"${FORCE_ARGS[@]}"}
+}
+
+# Retira la carpeta de cada worktree del cambio (una por línea) que `done` dejó vacía, y la del
+# cambio en `-wt` si también queda vacía. Una carpeta con contenido no se toca; una vacía que no se
+# puede borrar (abierta como directorio actual de otro proceso) se avisa.
+remove_empty_worktree_dirs() {
+    local path
+    while IFS= read -r path; do
+        if [ -z "$path" ] || [ ! -d "$path" ] || [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
+            continue
+        fi
+        if rmdir "$path" 2>/dev/null; then
+            rmdir "$(dirname "$path")" 2>/dev/null || true
+        else
+            echo "[AVISO] Queda la carpeta vacía $path: la tiene abierta otro proceso (una sesión o un editor con ella como directorio actual). Ciérralo y bórrala."
+        fi
+    done <<< "$1"
+}
+
 case "$VERB" in
     new)
         PREFIX_ARGS=()
@@ -330,9 +354,11 @@ case "$VERB" in
         # lectura). Una rama creada fuera de `ensure` no está en el registro y `done` no la ve: sin
         # esta comprobación el script daría por desmantelado un cambio que sigue montado.
         EXISTING=""
+        WORKTREES=""
         INTEGRATION="main"
         if STATUS="$(axiom branch status --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --json 2>/dev/null)"; then
             EXISTING="$(printf '%s\n' "$STATUS" | grep -c '^ *"exists": true' || true)"
+            WORKTREES="$(printf '%s\n' "$STATUS" | json_paths worktree || true)"
             # La rama de integración sale del plan del producto; sin ella rige main.
             INTEGRATION="$(printf '%s\n' "$STATUS" | json_paths integrationBranch | head -n 1)"
             INTEGRATION="${INTEGRATION:-main}"
@@ -343,9 +369,17 @@ case "$VERB" in
         # `axiom branch done` confirma la fusión y desmonta el worktree y la rama local del plan.
         # `--fetch` trae origin antes de evaluar: una PR fusionada con squash solo se confirma
         # por árbol equivalente contra un origin/main que ya contenga ese commit.
-        if ! axiom branch done --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --fetch ${FORCE_ARGS[@]+"${FORCE_ARGS[@]}"}; then
-            echo "ERROR: axiom branch done no desmanteló por completo el cambio '$SLUG' (revisa el mensaje anterior)." >&2
-            exit 1
+        if ! branch_done; then
+            # H-125: si otra sesión o un editor tiene el worktree como directorio actual, `git worktree
+            # remove` vacía la carpeta pero no puede borrarla («Permission denied») y deja su registro
+            # huérfano. Podarlo y repetir `done` una vez completa el desmontaje.
+            echo "[AVISO] axiom branch done falló: se podan los worktrees de git y se repite una vez."
+            git -C "$MAIN_ROOT" worktree prune
+            if ! branch_done; then
+                remove_empty_worktree_dirs "$WORKTREES"
+                echo "ERROR: axiom branch done no desmanteló por completo el cambio '$SLUG' ni tras podar los worktrees (revisa el mensaje anterior). Si una sesión o un editor tiene abierto el worktree, ciérralo y repite: scripts/axiom-worktree.sh done $SLUG --lane $LANE" >&2
+                exit 1
+            fi
         fi
 
         CURRENT_BRANCH="$(git -C "$MAIN_ROOT" rev-parse --abbrev-ref HEAD)"
@@ -356,6 +390,7 @@ case "$VERB" in
         fi
 
         git -C "$MAIN_ROOT" worktree prune
+        remove_empty_worktree_dirs "$WORKTREES"
         if [ "$EXISTING" = "0" ]; then
             echo "[AVISO] axiom branch done no encontró ninguna rama del cambio '$SLUG': no había nada que desmantelar."
             echo "[AVISO] Si la rama se creó fuera de 'ensure' (sin registro local), retira a mano con git su worktree y su rama local."
