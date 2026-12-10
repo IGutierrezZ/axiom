@@ -66,11 +66,32 @@ export function isReportForProject(report, expected) {
   return normalizePath(report.project) === normalizePath(expected);
 }
 
+// Oyentes de otras pantallas que guardan datos del proyecto abierto fuera de esta caché, como
+// la barra de repositorios (H-101): resetProjectData los avisa para que los olviden.
+const projectResetListeners = new Set();
+
+// onProjectReset registra fn para que se llame en cada cambio de proyecto.
+export function onProjectReset(fn) {
+  projectResetListeners.add(fn);
+}
+
+// projectEpochNow devuelve la época del proyecto abierto: se guarda al lanzar una petición y
+// isCurrentProject dice si su respuesta sigue siendo del proyecto abierto.
+export function projectEpochNow() {
+  return projectEpoch;
+}
+
+export function isCurrentProject(epoch) {
+  return epoch === projectEpoch;
+}
+
 // resetProjectData olvida lo que se sabía del proyecto anterior (el Doctor vuelve a
-// «cargando») e ignora las respuestas que sigan en vuelo.
+// «cargando», y los oyentes de onProjectReset olvidan lo suyo) e ignora las respuestas
+// que sigan en vuelo.
 export function resetProjectData() {
   projectEpoch += 1;
   for (const key of PROJECT_SOURCES) publish(key, { status: 'loading', data: null, error: '' });
+  projectResetListeners.forEach(fn => fn());
 }
 
 async function refreshSource(key, retry = true, force = false) {
