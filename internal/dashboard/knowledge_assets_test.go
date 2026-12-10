@@ -21,7 +21,7 @@ func TestKnowledgeAssetsAreServed(t *testing.T) {
 	t.Parallel()
 	h := assetServer(t)
 	for _, target := range []string{
-		"/js/core/spec.js", "/js/core/format.js",
+		"/js/core/spec.js", "/js/core/format.js", "/js/core/livingspec.js",
 		"/js/screens/skills.js", "/js/screens/livingdoc.js",
 	} {
 		rr := getAsset(t, h, target)
@@ -59,6 +59,35 @@ func TestSpecsDomainRouteIsWired(t *testing.T) {
 		if !strings.Contains(live, marker) {
 			t.Errorf("livingdoc.js no contiene %q", marker)
 		}
+	}
+}
+
+// El avance de la adopción solo se pide al abrir el panel (prov:LDO:5) y la vista no tiene
+// acciones de escritura (prov:LDO:6).
+func TestAdoptionPanelIsLoadedOnDemandOnly(t *testing.T) {
+	t.Parallel()
+	live := readAsset(t, "js/screens/livingdoc.js")
+	for _, marker := range []string{"'/api/archive/adoption'", "addEventListener('toggle'"} {
+		if !strings.Contains(live, marker) {
+			t.Errorf("livingdoc.js no contiene %q", marker)
+		}
+	}
+	if strings.Contains(readAsset(t, "js/core/overview.js"), "/api/archive/adoption") {
+		t.Errorf("overview.js no debe sondear /api/archive/adoption")
+	}
+	html := readAsset(t, "index.html")
+	start, end := strings.Index(html, `id="view-specs"`), strings.Index(html, `id="view-skills"`)
+	if start < 0 || end < start {
+		t.Fatalf("index.html: no se localiza la vista de specs vivas")
+	}
+	view := html[start:end]
+	if !strings.Contains(view, `id="specs-adoption"`) {
+		t.Errorf("#view-specs no contiene id=\"specs-adoption\"")
+	}
+	panel := view[strings.Index(view, `id="specs-adoption"`):]
+	panel = panel[:strings.Index(panel, "</details>")]
+	if strings.Contains(panel, "<button") || strings.Contains(panel, "<a ") {
+		t.Errorf("el panel de adopción no debe incluir botones ni enlaces de acción")
 	}
 }
 
@@ -114,7 +143,7 @@ func TestSpecsViewerOmitsHistoryAndAffectedSpecs(t *testing.T) {
 	if start < 0 || end < start {
 		t.Fatalf("index.html: no se localiza la vista de specs vivas")
 	}
-	specs := strings.ToLower(html[start:end] + readAsset(t, "js/screens/livingdoc.js"))
+	specs := strings.ToLower(html[start:end] + readAsset(t, "js/screens/livingdoc.js") + readAsset(t, "js/core/livingspec.js"))
 	for _, forbidden := range []string{"historial", "cambios en curso", "modificará", "modificara", "specs afectadas"} {
 		if strings.Contains(specs, forbidden) {
 			t.Errorf("Specs vivas no debe incluir %q (D3: el servidor no expone esos datos)", forbidden)
@@ -141,6 +170,7 @@ func TestKnowledgeScreensUseNoLegacyStyles(t *testing.T) {
 		"skills.js":                   readAsset(t, "js/screens/skills.js"),
 		"livingdoc.js":                readAsset(t, "js/screens/livingdoc.js"),
 		"spec.js":                     readAsset(t, "js/core/spec.js"),
+		"livingspec.js":               readAsset(t, "js/core/livingspec.js"),
 	}
 	for name, src := range sources {
 		for _, class := range legacy {
