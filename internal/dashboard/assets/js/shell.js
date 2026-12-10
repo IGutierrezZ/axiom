@@ -4,7 +4,7 @@
 import { api, escapeHtml, isSessionLost } from './core/api.js';
 import { $, toast, setBusy } from './core/components.js';
 import { isArchived } from './core/increment.js';
-import { doctorSummary, sourceData, refreshOverview, POLLED_SOURCES } from './core/overview.js';
+import { doctorSummary, sourceData, refreshOverview, POLLED_SOURCES, onProjectReset, projectEpochNow, isCurrentProject } from './core/overview.js';
 import { hrefFor } from './core/router.js';
 import { state, on } from './core/state.js';
 import { isAutoCheckEnabled, setAutoCheckEnabled, describeRemoteCheck, describeRepo, oldestLastFetch } from './core/remotecheck.js';
@@ -154,9 +154,22 @@ function repoRowHtml(repo) {
     `<span class="repo-state mono${tone}">${escapeHtml(view.summary)}</span>${pull}${reason}</li>`;
 }
 
+// forgetRepos olvida los repositorios del proyecto anterior al cambiar de proyecto (H-101): la
+// barra se vacía y vuelve a pedirse para el proyecto abierto.
+function forgetRepos() {
+  reposStatus = null;
+  remoteFetchError = '';
+  renderRemoteCheck();
+  loadRepos();
+}
+
 async function loadRepos() {
+  const epoch = projectEpochNow();
   try {
-    reposStatus = await api('/api/workspace/repos/sync-status');
+    const res = await api('/api/workspace/repos/sync-status');
+    // Una respuesta lanzada antes de cambiar de proyecto no se publica.
+    if (!isCurrentProject(epoch)) return;
+    reposStatus = res;
   } catch {
     // Sin estado el widget queda como estaba; el siguiente refresco lo reintenta.
   }
@@ -171,12 +184,15 @@ export async function checkRemote({ force = false } = {}) {
   remoteChecking = true;
   const btn = $('#btn-specs-check');
   if (btn) btn.disabled = true;
+  const epoch = projectEpochNow();
   try {
     const res = await api('/api/workspace/repos/fetch', { method: 'POST', body: { force } });
-    if (res && res.repos) reposStatus = res;
-    remoteFetchError = ((res && res.repos) || []).map((repo) => repo.fetch_error).find(Boolean) || '';
+    if (isCurrentProject(epoch)) {
+      if (res && res.repos) reposStatus = res;
+      remoteFetchError = ((res && res.repos) || []).map((repo) => repo.fetch_error).find(Boolean) || '';
+    }
   } catch (err) {
-    remoteFetchError = err.message || 'error';
+    if (isCurrentProject(epoch)) remoteFetchError = err.message || 'error';
     await loadRepos();
   } finally {
     remoteChecking = false;
@@ -188,6 +204,7 @@ export async function checkRemote({ force = false } = {}) {
 
 function initRemoteCheck() {
   on('overview', renderRemoteCheck);
+  onProjectReset(forgetRepos);
   const btn = $('#btn-specs-check');
   if (btn) btn.addEventListener('click', () => checkRemote({ force: true }));
   const auto = $('#specs-auto-check');

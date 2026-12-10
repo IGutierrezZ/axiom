@@ -83,9 +83,10 @@ func (s *Service) CreateBackup(description string) (*BackupItem, error) {
 		targets = append(targets, opencodeDir)
 	}
 	curWs := s.getRootPath()
-	wsCfg := filepath.Join(curWs, "axiom.yaml")
-	if fileExists(wsCfg) {
-		targets = append(targets, wsCfg)
+	// El axiom.yaml efectivo: en la maestra de un multirepo, el del repositorio de specs (H-61). Se
+	// respalda también cuando no se puede cargar.
+	if loc, _, _ := s.effectiveConfig(); loc.ConfigPath != "" && fileExists(loc.ConfigPath) {
+		targets = append(targets, loc.ConfigPath)
 	}
 
 	snap := backup.NewSnapshotter()

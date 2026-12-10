@@ -106,3 +106,26 @@ func TestGateUnpublishedRebuiltFromPublicationState(t *testing.T) {
 		t.Error("el reintento solo publica: no debe registrar la decisión")
 	}
 }
+
+// H-115 (RF-WEB-65): el campo Commit del formulario de `integration` solo se ve y se envía con
+// `pr_merged`. La regla vive en core/gate-evidence.js (jstest/gate-evidence.test.mjs); aquí se fija
+// que el formulario la usa al pintar, al cambiar de clase y al componer la evidencia.
+func TestGateEvidenceCommitOnlyWithPRMerged(t *testing.T) {
+	t.Parallel()
+	src := readAsset(t, "js/screens/detalle-puerta.js")
+	for _, marker := range []string{
+		"from '../core/gate-evidence.js'", "data-evidence-commit", "syncEvidenceFields(view.section)",
+		"evidenceAcceptsCommit(", "return evidencePayload(",
+	} {
+		if !strings.Contains(src, marker) {
+			t.Errorf("detalle-puerta.js no contiene %q", marker)
+		}
+	}
+	if strings.Contains(src, "const EVIDENCE_KINDS") {
+		t.Error("las clases de evidencia viven en core/gate-evidence.js")
+	}
+	rr := getAsset(t, assetServer(t), "/js/core/gate-evidence.js")
+	if rr.Code != 200 {
+		t.Errorf("core/gate-evidence.js: código %d", rr.Code)
+	}
+}
