@@ -82,3 +82,17 @@ func TestCheck_SeExcluyeASiMismo(t *testing.T) {
 		t.Fatal("el fixture debe citar area-a")
 	}
 }
+
+// H-127: un `Origen:` sin ancla de un documento con secciones no cubre sus secciones, y el
+// fallo de cobertura de cada una dice por qué y cómo citarla.
+func TestCheck_OrigenSinAnclaExplicaLaCoberturaQueFalta(t *testing.T) {
+	f := newSectionFixture(t) // alcance: area-a y a1
+	f.write(t, "specs/proyecto/spec.md", strings.ReplaceAll(areasDelta, "Origen: docs/areas.md#rf-001-area-a (RF-001)", "Origen: docs/areas.md (RF-001)"))
+	report := f.check(t)
+	requireFailure(t, report, RuleCoverage, "docs/areas.md#rf-001-area-a", "se cita sin ancla", "solo se reclama un fichero entero", "`docs/areas.md#rf-001-area-a`")
+	for _, failure := range failuresOf(report, RuleCoverage) {
+		if failure.Subject == "docs/areas.md#rf-002-detalle-a1" {
+			t.Fatalf("a1 está cubierta y no debe fallar: %+v", failure)
+		}
+	}
+}
