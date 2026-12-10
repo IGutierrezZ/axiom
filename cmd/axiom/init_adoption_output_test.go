@@ -32,7 +32,7 @@ func TestInitPrintsTheAdoptionPlan(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Adopción de requisitos: 1 origen",
-		"Áreas propuestas (2)",
+		"Áreas propuestas (3)",
 		"docs/requisitos.md#rf-001-alta-de-usuario «RF-001 Alta de usuario»",
 		"cambio adopcion-rf-001-alta-de-usuario",
 		"cambio adopcion-rf-002-baja-de-usuario",

@@ -83,6 +83,7 @@ Fuera de alcance: H-150b (`descartar`), H-151b (sin verificar, se comprueba en F
 
 - 2026-12-11: exploración hecha; los cinco hallazgos siguen en `main`.
 - 2026-12-11: T1–T5 confirmadas con `gofmt -l` limpio y `go vet` de `internal/hub`, `cmd/axiom` e `internal/skillregistry` sin avisos; las pruebas corren en la CI de la PR. T6 integra la spec viva.
+- 2026-12-11: PR #501. La primera CI falló solo en `TestProductionSizesDoNotGrow`: `cmd/axiom/main.go` crecía de 2045 a 2049 líneas. Merge de `origin/main` en la rama (S30, S33, S37 y S38 fusionadas; el push forzado de un rebase no estaba permitido); `fileExists` y `hasWorkspaceConfig` pasan a `cmd/axiom/workspace_config.go`, `main.go` queda en 2028 líneas y la línea base baja con él. Con H-134 (S33) el alta propone también el área de preámbulo: `TestInitPrintsTheAdoptionPlan` espera 3 áreas y el escenario de RF-HUB-11 deja de contar áreas.
 
 ## Verificación en F7
 
@@ -92,7 +93,7 @@ Fuera de alcance: H-150b (`descartar`), H-151b (sin verificar, se comprueba en F
 
 ## Candidatos a hallazgo
 
-(ninguno por ahora)
+- RF-HUB-11 (`openspec/specs/multi-project-hub/spec.md`) describe las áreas del alta como «una por sección H2 y una por documento entero» y no menciona el área de preámbulo (`#:preambulo`) que H-134 (S33) añadió a `adoption.PlanAreas`; solo `openspec-adoption` la recoge.
 
 ## Spec viva
 
@@ -169,7 +170,7 @@ Tras el alta de un proyecto (`/api/projects/init` o `axiom init`), el dashboard 
 #### Scenario: `axiom init` imprime el plan de áreas
 - **DADO** una carpeta con el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
 - **CUANDO** se ejecuta `axiom init` en ella
-- **ENTONCES** la salida lista `docs/requisitos.md` con sus dos áreas y los cambios `adopcion-rf-001-alta-de-usuario` y `adopcion-rf-002-baja-de-usuario`
+- **ENTONCES** la salida lista `docs/requisitos.md` con sus áreas, entre ellas las de los cambios `adopcion-rf-001-alta-de-usuario` y `adopcion-rf-002-baja-de-usuario`
 - **Y** imprime la instrucción para el agente con `axiom archive adopt scan`
 ```
 

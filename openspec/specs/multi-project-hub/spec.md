@@ -413,7 +413,7 @@ Tras el alta de un proyecto (`/api/projects/init` o `axiom init`), el dashboard 
 #### Scenario: `axiom init` imprime el plan de áreas
 - **DADO** una carpeta con el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
 - **CUANDO** se ejecuta `axiom init` en ella
-- **ENTONCES** la salida lista `docs/requisitos.md` con sus dos áreas y los cambios `adopcion-rf-001-alta-de-usuario` y `adopcion-rf-002-baja-de-usuario`
+- **ENTONCES** la salida lista `docs/requisitos.md` con sus áreas, entre ellas las de los cambios `adopcion-rf-001-alta-de-usuario` y `adopcion-rf-002-baja-de-usuario`
 - **Y** imprime la instrucción para el agente con `axiom archive adopt scan`
 
 ### Requirement: El Formulario de Alta del Dashboard Solo Ofrece Roles en `multirepo` (RF-HUB-12)
