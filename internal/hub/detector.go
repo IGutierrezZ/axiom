@@ -155,7 +155,7 @@ func (d *Detector) Detect(dirPath string) (*TechDetection, error) {
 	// 8. Orígenes de migración y candidatos a contexto técnico (RF-HUB-10): el inventario
 	// de `axiom archive adopt scan`, de solo lectura. Un fallo del escaneo no impide la
 	// detección: el informe queda ausente.
-	if summary, ok := adoptionSummary(absPath); ok {
+	if summary, ok := adoptionSummary(absPath, nil); ok {
 		result.Adoption = &summary
 	}
 
@@ -440,11 +440,13 @@ func linkedWorktreeRefusal(path string) error {
 	return fmt.Errorf("la ruta %s es un worktree git enlazado y los worktrees no se registran como proyectos en el Hub; no se pudo determinar su checkout principal: registra el checkout principal del repositorio con `axiom project add <checkout principal>`", pathquote.Quote(root))
 }
 
-// adoptionSummary resume el inventario de `axiom archive adopt scan` de root con las
-// exclusiones por defecto. Si el escaneo llega al tope de ficheros, resume el inventario
-// parcial y añade a sus avisos cómo acotarlo; con cualquier otro fallo no hay informe.
-func adoptionSummary(root string) (adoption.Summary, bool) {
-	inv, err := adoption.Scan(root, adoption.ScanOptions{})
+// adoptionSummary resume el plan de adopción del legado de root (adoption.Plan): las
+// entradas de `sdd.legacy_sources` (legacy) o, sin ellas, los documentos de primer nivel del
+// workspace, sin incrementos, bugs, prompts ni artefactos (H-97). Si el plan llega al tope de
+// ficheros, resume el inventario parcial y añade a sus avisos cómo acotarlo; con cualquier
+// otro fallo no hay informe.
+func adoptionSummary(root string, legacy []string) (adoption.Summary, bool) {
+	inv, err := adoption.Plan(root, adoption.PlanOptions{LegacySources: legacy})
 	var limit *adoption.LimitError
 	switch {
 	case errors.As(err, &limit):

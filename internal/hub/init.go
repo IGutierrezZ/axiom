@@ -327,12 +327,17 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		}
 	}
 
-	// 4. Informe de adopción (RF-HUB-11): el inventario del repositorio de especificaciones,
-	// de solo lectura, y la instrucción para lanzar la adopción desde el agente. No ejecuta
-	// nada ni crea el cambio de adopción. Un fallo del escaneo deja el informe ausente.
+	// 4. Informe de adopción (RF-HUB-11): el plan del legado del repositorio de
+	// especificaciones (`sdd.legacy_sources` del axiom.yaml resultante, si lo declara), de
+	// solo lectura, y la instrucción para lanzar la adopción desde el agente. No ejecuta nada
+	// ni crea el cambio de adopción. Un fallo del escaneo deja el informe ausente.
 	var adoptionReport *adoption.Summary
 	adoptionInstruction := ""
-	if summary, ok := adoptionSummary(workspaceRoot); ok {
+	var legacy []string
+	if decl := workspace.ReadDeclarations(configPath); decl.SDD != nil {
+		legacy = decl.SDD.LegacySources
+	}
+	if summary, ok := adoptionSummary(workspaceRoot, legacy); ok {
 		if !summary.Empty() {
 			adoptionReport = &summary
 			if summary.SourceCount > 0 {
