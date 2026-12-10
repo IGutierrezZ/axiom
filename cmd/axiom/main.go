@@ -1181,6 +1181,7 @@ func runUI(args []string) {
 		os.Exit(1)
 	case dashboard.ProbeOurs:
 		fmt.Printf("Axiom ya está activo en http://127.0.0.1:%d\n", *portFlag)
+		warnIfServingAnotherWorkspace(context.Background(), os.Stdout, *portFlag, baseDir)
 		if err := openUISession(*portFlag, secret, opts.open()); err != nil {
 			fmt.Printf("[ERROR] %v\n", err)
 			os.Exit(1)

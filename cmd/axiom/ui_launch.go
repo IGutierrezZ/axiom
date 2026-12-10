@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/dashboard"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 const (
@@ -31,6 +34,53 @@ var uiOut io.Writer = os.Stdout
 // lleva --detach (evita un bucle de relanzamientos) y nunca abre el navegador.
 func detachedChildArgs(port int, baseDir string) []string {
 	return []string{"ui", "--no-browser", "--port", strconv.Itoa(port), "--path", baseDir}
+}
+
+// servedWorkspaceNotice devuelve el aviso de H-100 cuando el panel propio que ya atiende el
+// puerto sirve un espacio de trabajo distinto del pedido, o "" si es el mismo o no se sabe
+// (un panel que no publica `workspace`). Es el mismo proyecto si coinciden los directorios o
+// las carpetas maestras que resuelve workspace.Locate, de modo que pedirlo desde el
+// repositorio de especificaciones de un multirepo no avisa.
+func servedWorkspaceNotice(port int, baseDir, served string) string {
+	if served == "" || sameProject(baseDir, served) {
+		return ""
+	}
+	return fmt.Sprintf("[AVISO] El panel de http://127.0.0.1:%d sirve otro espacio de trabajo: %s, no %s. "+
+		"Cambia de proyecto en el panel o abre uno propio en otro puerto: `axiom ui --port <puerto> --path %s`.",
+		port, pathquote.Quote(served), pathquote.Quote(baseDir), pathquote.Quote(baseDir))
+}
+
+// sameProject dice si dos directorios son el mismo proyecto: el mismo directorio o la misma
+// carpeta maestra resuelta.
+func sameProject(a, b string) bool {
+	for _, x := range projectDirs(a) {
+		for _, y := range projectDirs(b) {
+			if pathidentity.SameDirectory(x, y) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func projectDirs(dir string) []string {
+	dirs := []string{dir}
+	if loc, err := workspace.Locate(dir); err == nil && loc.Origin != workspace.OriginStart {
+		dirs = append(dirs, loc.Master)
+	}
+	return dirs
+}
+
+// warnIfServingAnotherWorkspace escribe en w el aviso de H-100 antes de abrir o imprimir el
+// enlace de un panel ya activo. Si la consulta falla no avisa: el sondeo ya confirmó que es propio.
+func warnIfServingAnotherWorkspace(ctx context.Context, w io.Writer, port int, baseDir string) {
+	served, err := dashboard.ServedWorkspace(ctx, port)
+	if err != nil {
+		return
+	}
+	if notice := servedWorkspaceNotice(port, baseDir, served); notice != "" {
+		fmt.Fprintln(w, notice)
+	}
 }
 
 // waitForAxiom sondea hasta que probe devuelva true, el contexto termine o se
