@@ -19,8 +19,10 @@
                              cerrada, si falla un check obligatorio o si se agotan las consultas (una cada
                              AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto; AXIOM_WORKTREE_WAIT_LIMIT consultas,
                              180 por defecto). `gh pr checks --required --watch` no basta: un check obligatorio
-                             agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende
-    -Archive                 en new, pr y wait: la rama de archivado de un cambio SDD ya fusionado en lugar de
+                             agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende.
+                             Si gh dice que no hay PR, termina con error; cualquier otro fallo de gh (un error
+                             del servidor) se reintenta hasta AXIOM_WORKTREE_ERROR_LIMIT fallos seguidos (5)
+    -Archive                en new, pr y wait: la rama de archivado de un cambio SDD ya fusionado en lugar de
                              la del cambio (`axiom branch ensure --archive` y la rama `kind: archive` de
                              `axiom branch status`). Solo en el carril sdd; done no lo necesita: con el mismo
                              <slug> procesa la rama de archivado que guarda el registro
@@ -321,16 +323,33 @@ switch ($Verb) {
         }
         $poll  = if ($env:AXIOM_WORKTREE_POLL_SECONDS) { [int]$env:AXIOM_WORKTREE_POLL_SECONDS } else { 30 }
         $limit = if ($env:AXIOM_WORKTREE_WAIT_LIMIT) { [int]$env:AXIOM_WORKTREE_WAIT_LIMIT } else { 180 }
+        $errorLimit = if ($env:AXIOM_WORKTREE_ERROR_LIMIT) { [int]$env:AXIOM_WORKTREE_ERROR_LIMIT } else { 5 }
         Info "Esperando a que la PR de $branch se pueda fusionar (consulta cada $poll s)..."
         $state = ''
+        $errors = 0
         for ($i = 1; $i -le $limit; $i++) {
             # `state` distingue una PR abierta de una fusionada o cerrada, cuyo `mergeStateStatus`
             # nunca llega a CLEAN: sin él, `wait` agotaba las consultas sin decir nada. La expresión
             # de `--jq` no lleva comillas, que PowerShell 5.1 no pasa intactas a un ejecutable.
-            $view = ([string](& gh pr view $branch --repo $ghRepo --json 'mergeStateStatus,state' --jq '.mergeStateStatus, .state' 2>$null)).Trim()
-            if ($LASTEXITCODE -ne 0) {
-                Fail "gh no encontró la PR de $branch en $ghRepo. Créala con: scripts/axiom-worktree.ps1 pr $Slug $laneFlags"
+            $output = @(& gh pr view $branch --repo $ghRepo --json 'mergeStateStatus,state' --jq '.mergeStateStatus, .state' 2>&1)
+            $viewCode = $LASTEXITCODE
+            $view = ([string]($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })).Trim()
+            if ($viewCode -ne 0) {
+                # H-136: solo «no hay PR» es definitivo. Cualquier otro fallo de gh (un 503, un corte de
+                # red) se reintenta en la consulta siguiente, hasta $errorLimit fallos seguidos.
+                $reason = (@($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_".Trim() }) -join ' ').Trim()
+                if ($reason -match 'no pull requests found|Could not resolve to a PullRequest') {
+                    Fail "No existe ninguna PR de $branch en $ghRepo. Créala con: scripts/axiom-worktree.ps1 pr $Slug $laneFlags"
+                }
+                $errors++
+                if ($errors -ge $errorLimit) {
+                    Fail "gh falló $errors veces seguidas al consultar la PR de $branch en $ghRepo`: $reason"
+                }
+                Warn "gh falló al consultar la PR de $branch ($errors de $errorLimit fallos seguidos): $reason. Se reintenta."
+                if ($i -lt $limit) { Start-Sleep -Seconds $poll }
+                continue
             }
+            $errors = 0
             $fields = @($view -split '\s+')
             $previous = $state
             $state = $fields[0]

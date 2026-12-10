@@ -15,8 +15,10 @@
 #                          falla un check obligatorio o si se agotan las consultas (una cada
 #                          AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto; AXIOM_WORKTREE_WAIT_LIMIT consultas, 180
 #                          por defecto). `gh pr checks --required --watch` no basta: un check obligatorio
-#                          agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende
-#   --archive              en new, pr y wait: la rama de archivado de un cambio SDD ya fusionado en lugar de la
+#                          agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende.
+#                          Si gh dice que no hay PR, termina con error; cualquier otro fallo de gh (un error
+#                          del servidor) se reintenta hasta AXIOM_WORKTREE_ERROR_LIMIT fallos seguidos (5)
+#   --archive             en new, pr y wait: la rama de archivado de un cambio SDD ya fusionado en lugar de la
 #                          del cambio (`axiom branch ensure --archive` y la rama `kind: archive` de
 #                          `axiom branch status`). Solo en el carril sdd; done no la necesita: con el mismo
 #                          <slug> procesa la rama de archivado que guarda el registro
@@ -295,15 +297,33 @@ case "$VERB" in
         fi
         POLL="${AXIOM_WORKTREE_POLL_SECONDS:-30}"
         LIMIT="${AXIOM_WORKTREE_WAIT_LIMIT:-180}"
+        ERROR_LIMIT="${AXIOM_WORKTREE_ERROR_LIMIT:-5}"
         STATE=""
+        ERRORS=0
+        VIEW_ERR="$(mktemp)"
+        trap 'rm -f "$VIEW_ERR"' EXIT
         echo "[INFO] Esperando a que la PR de $BRANCH se pueda fusionar (consulta cada $POLL s)..."
         for ((i = 1; i <= LIMIT; i++)); do
             # `state` distingue una PR abierta de una fusionada o cerrada, cuyo `mergeStateStatus`
             # nunca llega a CLEAN: sin él, `wait` agotaba las consultas sin decir nada.
-            if ! VIEW="$(gh pr view "$BRANCH" --repo "$GH_REPO" --json mergeStateStatus,state --jq '.mergeStateStatus, .state' 2>/dev/null)"; then
-                echo "ERROR: gh no encontró la PR de $BRANCH en $GH_REPO. Créala con: scripts/axiom-worktree.sh pr $SLUG $LANE_FLAGS" >&2
-                exit 1
+            if ! VIEW="$(gh pr view "$BRANCH" --repo "$GH_REPO" --json mergeStateStatus,state --jq '.mergeStateStatus, .state' 2>"$VIEW_ERR")"; then
+                # H-136: solo «no hay PR» es definitivo. Cualquier otro fallo de gh (un 503, un corte
+                # de red) se reintenta en la consulta siguiente, hasta ERROR_LIMIT fallos seguidos.
+                REASON="$(tr -s '[:space:]' ' ' < "$VIEW_ERR" | sed 's/ *$//')"
+                if grep -qE 'no pull requests found|Could not resolve to a PullRequest' "$VIEW_ERR"; then
+                    echo "ERROR: No existe ninguna PR de $BRANCH en $GH_REPO. Créala con: scripts/axiom-worktree.sh pr $SLUG $LANE_FLAGS" >&2
+                    exit 1
+                fi
+                ERRORS=$((ERRORS + 1))
+                if [ "$ERRORS" -ge "$ERROR_LIMIT" ]; then
+                    echo "ERROR: gh falló $ERRORS veces seguidas al consultar la PR de $BRANCH en $GH_REPO: $REASON" >&2
+                    exit 1
+                fi
+                echo "[AVISO] gh falló al consultar la PR de $BRANCH ($ERRORS de $ERROR_LIMIT fallos seguidos): $REASON. Se reintenta."
+                if [ "$i" -lt "$LIMIT" ]; then sleep "$POLL"; fi
+                continue
             fi
+            ERRORS=0
             PREVIOUS="$STATE"
             read -r STATE PR_STATE _ <<< "$(printf '%s' "$VIEW" | tr -s '[:space:]' ' ')" || true
             PR_STATE="${PR_STATE:-OPEN}"

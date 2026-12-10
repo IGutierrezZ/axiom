@@ -34,6 +34,11 @@ func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
 		// H-124: una PR ya fusionada o cerrada nunca llega a CLEAN; `wait` no debe agotar las consultas.
 		{"ya fusionada", "UNKNOWN:MERGED", "", "5", 0, 1, "ya está fusionada"},
 		{"cerrada sin fusionar", "UNKNOWN:CLOSED", "", "5", 1, 1, "cerrada sin fusionar"},
+		// H-136: un error del servidor no es una PR inexistente; se reintenta hasta el margen de
+		// fallos seguidos (AXIOM_WORKTREE_ERROR_LIMIT=2 en esta prueba).
+		{"un error transitorio se reintenta", "ERR503 CLEAN", "", "5", 0, 2, "503"},
+		{"sin PR termina sin reintentar", "NOTFOUND", "", "5", 1, 1, "No existe ninguna PR"},
+		{"errores seguidos agotan el margen", "ERR503", "", "5", 1, 2, "2 veces seguidas"},
 	}
 
 	for name, run := range map[string]runner{"sh": shell, "ps1": powershell} {
@@ -59,6 +64,7 @@ func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
 						"AXIOM_STUB_FAILED_CHECKS="+tc.failed,
 						"AXIOM_WORKTREE_POLL_SECONDS=0",
 						"AXIOM_WORKTREE_WAIT_LIMIT="+tc.limit,
+						"AXIOM_WORKTREE_ERROR_LIMIT=2",
 					)
 					defer func() { f.env = base }()
 
