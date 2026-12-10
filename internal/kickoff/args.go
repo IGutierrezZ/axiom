@@ -584,6 +584,10 @@ func ValidateGateRecordArgs(parsed GateRecordArgs) error {
 		// Axiom no comprueba una atestación (VerifyIntegrationEvidence): sin texto no queda evidencia (H-57).
 		return fmt.Errorf("gate record --evidence-kind attestation requiere --evidence \"<texto>\" con lo que se comprobó: Axiom no puede verificar una atestación y el texto es la única evidencia que queda registrada")
 	}
+	if parsed.EvidenceKind == EvidenceDeployment && strings.TrimSpace(parsed.Evidence) == "" {
+		// Tampoco un despliegue se comprueba, y su aprobación cierra las tareas diferidas (H-81).
+		return fmt.Errorf("gate record --evidence-kind deployment requiere --evidence \"<entorno o URL>\" con el despliegue comprobado: Axiom no puede verificar un despliegue, el texto es la única evidencia que queda registrada y esta aprobación cierra las tareas diferidas")
+	}
 	if parsed.EvidenceKind == EvidencePRMerged {
 		if strings.TrimSpace(parsed.Commit) == "" {
 			return fmt.Errorf("gate record --evidence-kind pr_merged requiere --commit")
