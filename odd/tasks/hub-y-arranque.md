@@ -73,8 +73,8 @@ Fuera de alcance: H-150b (`descartar`), H-151b (sin verificar, se comprueba en F
 ## Tareas
 
 - [x] **T1 · H-120** — inline. `upsertWorkspace` conserva el nombre de una entrada existente sin nombre explícito (el de la carpeta, comparado sin distinguir mayúsculas, cede ante `workspace.name`); pruebas `TestAutoRegisterKeepsACustomHubName` y `TestAutoRegisterReplacesTheFolderName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Delta de RF-HUB-18. Commit `85c0635a0`.
-- [x] **T2 · H-151c** — inline. `Init` registra con el nombre explícito (vacío sin `--name`) y el registro sin hub aplica `declaredIdentity`; prueba `TestInitWithoutNameRegistersTheDeclaredName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Cubierto por la delta de RF-HUB-18.
-- [ ] **T3 · H-151a** — inline. `printInitSummary` imprime el informe, las áreas por documento y la instrucción; prueba en `cmd/axiom`.
+- [x] **T2 · H-151c** — inline. `Init` registra con el nombre explícito (vacío sin `--name`) y el registro sin hub aplica `declaredIdentity`; prueba `TestInitWithoutNameRegistersTheDeclaredName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Cubierto por la delta de RF-HUB-18. Commit `32ddcee03`.
+- [x] **T3 · H-151a** — inline. `printAdoptionPlan` (`cmd/axiom/init_output.go`) imprime el informe, las áreas por documento con su cambio, los candidatos, los avisos y la instrucción; pruebas `TestInitPrintsTheAdoptionPlan`, `TestInitWithoutSourcesPrintsNoAdoptionPlan` y `TestPrintAdoptionPlanGroupsAreasByDocument` en `cmd/axiom/init_adoption_output_test.go` (RED y GREEN en la CI). Delta de RF-HUB-11.
 - [ ] **T4 · H-150a** — inline. Función de resolución de la carpeta del panel con aviso; prueba en `cmd/axiom`.
 - [ ] **T5 · H-110** — inline. `hasWorkspaceConfig` y `hasProjectMarker` resuelven el puntero; pruebas en `cmd/axiom` y `internal/skillregistry`.
 - [ ] **T6 · Cierre** — spec viva y `axiom archive integrate --odd hub-y-arranque`.
@@ -137,4 +137,37 @@ Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, 
 - **DADO** una carpeta `clon` con un `axiom.yaml` cuyo `workspace.name` es `ejemplo`
 - **CUANDO** se ejecuta `axiom init` en ella sin `--name`
 - **ENTONCES** el hub registra el proyecto con el nombre `ejemplo`, no `clon`
+
+### Requirement: El Alta de Proyecto Muestra el Informe de Adopción y la Instrucción (RF-HUB-11)
+
+Tras el alta de un proyecto (`/api/projects/init` o `axiom init`), el dashboard y la salida de `axiom init` DEBEN mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente. El alta DEBE proponer un área por sección H2 de cada origen Markdown, identificada por `<documento>#<ancla>`, y un área por documento entero cuando el origen no tiene secciones H2 o no es Markdown; cada área lleva su título, su recuento de unidades y el cambio propuesto `adopcion-<sección>` (o `adopcion-<documento>` para un documento entero), con el nombre del documento antepuesto cuando dos áreas darían el mismo cambio. La instrucción DEBE proponer adoptar **por áreas**, un cambio SDD por área y nunca un único cambio para todo el repositorio: DEBE enumerar las áreas, hasta ocho, con el cambio de cada una, y DEBE dar la orden `axiom archive adopt scan --path <maestra> --source <área> --change <cambio>` con un ejemplo concreto, la comprobación por área con `axiom archive adopt check` y que un documento de los avisos se adopta como área propia con `--source`. El dashboard y `axiom init` DEBEN mostrar las áreas agrupadas por documento, cada una con su cambio. Ni el dashboard ni `axiom init` DEBEN ejecutar modelos ni crear ningún cambio de adopción: solo muestran el informe y la instrucción. Con un informe sin orígenes NO DEBEN mostrar la instrucción de adopción.
+(Previously: solo el dashboard mostraba el informe, las áreas y la instrucción; `axiom init` no los imprimía)
+
+#### Scenario: Informe e instrucción por áreas tras el alta
+- **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source 'docs/requisitos.md#rf-001-alta-de-usuario' --change adopcion-rf-001-alta-de-usuario` (el `#` va entrecomillado para la shell)
+- **Y** no se crea ningún cambio de adopción ni se ejecuta ningún modelo
+
+#### Scenario: Varias áreas, un cambio por área
+- **DADO** un alta con orígenes en `specs/dominio-a/`, `specs/dominio-b/` y `prd.md` en la raíz
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** la instrucción enumera las áreas de los tres documentos con su cambio propuesto, sin repetir ningún nombre de cambio
+- **Y** no propone un único cambio para todo el repositorio
+
+#### Scenario: El modal agrupa por documento
+- **DADO** un informe con áreas de dos documentos
+- **CUANDO** el dashboard muestra el modal de adopción
+- **ENTONCES** cada documento aparece una vez con sus áreas debajo
+
+#### Scenario: Informe vacío
+- **DADO** un alta de proyecto sin orígenes candidatos
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** el dashboard no muestra la instrucción de adopción
+
+#### Scenario: `axiom init` imprime el plan de áreas
+- **DADO** una carpeta con el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
+- **CUANDO** se ejecuta `axiom init` en ella
+- **ENTONCES** la salida lista `docs/requisitos.md` con sus dos áreas y los cambios `adopcion-rf-001-alta-de-usuario` y `adopcion-rf-002-baja-de-usuario`
+- **Y** imprime la instrucción para el agente con `axiom archive adopt scan`
 ```
