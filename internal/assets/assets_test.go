@@ -1151,6 +1151,7 @@ func TestPendingPublicationDoctrineAndStatusContract(t *testing.T) {
 		"When the status projects `publication` with `state: pending`, run its `publication.invocation` exactly once before launching the next phase and exactly once when resuming the change",
 		"its refusal is informational, never undoes an approval and never stops the chain",
 		"With `state: code_unpublished`, present its `pushCommand` to the person and never run it",
+		"with `state: foreign_unpublished`, present the other changes and the configuration it names (`foreignChanges`, `foreignConfig`) as information and never run a push or another change's publication for it (H-112)",
 		"with `state: unavailable`, present its code as information",
 		"The field never changes `nextRecommended`.",
 	} {
@@ -1179,7 +1180,9 @@ func TestPendingPublicationDoctrineAndStatusContract(t *testing.T) {
 		"`state` is `pending`",
 		"`code_unpublished`",
 		"`unavailable`",
-		"`docs_uncommitted`, `branch_ahead`, `remote_branch_missing`, `code_commits` and `range_too_big`",
+		"`foreign_unpublished`",
+		"`docs_uncommitted`, `branch_ahead`, `remote_branch_missing`, `code_commits`, `range_too_big` and `foreign_docs`",
+		"never a push command",
 		"`invocation`, the same as `gateQuestion.publication.invocation`",
 		"`pushCommand` for the person",
 		"It is omitted when there is nothing to commit or push",
