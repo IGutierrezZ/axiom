@@ -323,6 +323,20 @@ func List(cwd, home string) []SkillEntry {
 	return dedupeBySkillName(entries, cwd)
 }
 
+// SkillNames devuelve los nombres con los que el registro indexaría las skills de
+// dirs: el mismo escaneo de un nivel y las mismas exclusiones que Regenerate. Sirve
+// para saber si una carpeta aporta alguna skill que el índice aún no tiene (H-99).
+func SkillNames(dirs []string) map[string]bool {
+	files, _ := findAllSkillFiles(uniqueExistingDirs(dirs))
+	names := make(map[string]bool, len(files))
+	for _, file := range files {
+		if entry, ok := LoadSkill(file); ok {
+			names[entry.Name] = true
+		}
+	}
+	return names
+}
+
 func EnsureATLIgnored(cwd string) error {
 	gitignorePath := filepath.Join(cwd, ".gitignore")
 	existingBytes, err := os.ReadFile(gitignorePath)

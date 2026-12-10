@@ -9,6 +9,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/components/skills"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillregistry"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
@@ -140,6 +141,10 @@ func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string)
 	for _, agentDir := range agentSkillDirs {
 		bases = append(bases, skillBase{rel: filepath.Join(agentDir, "skills")})
 	}
+	// Nombres que el registro ya indexa desde las carpetas del proyecto, raíces
+	// declaradas incluidas. Las skills de usuario no cuentan: la copia del proyecto
+	// gana en el índice compartido aunque exista una global con el mismo nombre.
+	indexed := skillregistry.SkillNames(skillregistry.ProjectSkillDirs(workspaceDir))
 	found := map[string]struct{}{}
 	for _, base := range bases {
 		// El registro lee un solo nivel: la base se propone por sus skills
@@ -153,7 +158,13 @@ func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string)
 		}
 		for _, candidate := range candidates {
 			rel := filepath.ToSlash(candidate)
-			if _, done := declared[strings.ToLower(rel)]; !done {
+			if _, done := declared[strings.ToLower(rel)]; done {
+				continue
+			}
+			// Una carpeta cuyas skills ya están todas en el índice, por nombre, no
+			// añade nada: suele ser una copia de una raíz declarada o de otra
+			// carpeta ya propuesta (H-99). Se propone la primera que se examina.
+			if addsSkills(filepath.Join(workspaceDir, candidate), indexed) {
 				found[rel] = struct{}{}
 			}
 		}
@@ -170,6 +181,25 @@ func projectSkillRootsNotes(cfg *workspace.WorkspaceConfig, workspaceDir string)
 		"Skills propias del proyecto que el registro de skills no indexa: %s. Para usarlas, declara en axiom.yaml workspace.skill_roots: [%s].",
 		strings.Join(roots, ", "), `"`+strings.Join(roots, `", "`)+`"`,
 	)}
+}
+
+// addsSkills dice si dir tiene alguna skill cuyo nombre no está en indexed, y añade
+// a indexed los nombres de dir cuando es así, para que una copia posterior de la
+// misma carpeta no se proponga también.
+func addsSkills(dir string, indexed map[string]bool) bool {
+	names := skillregistry.SkillNames([]string{dir})
+	adds := false
+	for name := range names {
+		if !indexed[name] {
+			adds = true
+		}
+	}
+	if adds {
+		for name := range names {
+			indexed[name] = true
+		}
+	}
+	return adds
 }
 
 // holdsSkills dice si dir contiene al menos una skill (<dir>/<skill>/SKILL.md).
