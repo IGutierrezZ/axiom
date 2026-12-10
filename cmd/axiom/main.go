@@ -1814,11 +1814,7 @@ func runProjectList(args []string) {
 		if w.ID == cfg.ActiveWorkspace || w.Path == cfg.ActiveWorkspace {
 			activeMark = "★ SÍ"
 		}
-		status := "CONFIGURADO"
-		if !fileExists(filepath.Join(w.Path, "axiom.yaml")) {
-			status = "SIN CONFIG"
-		}
-		fmt.Printf("%-18s %-20s %-8s %-20s %-14s %s\n", w.ID, w.Name, activeMark, w.Topology, status, w.Path)
+		fmt.Printf("%-18s %-20s %-8s %-20s %-14s %s\n", w.ID, w.Name, activeMark, w.Topology, projectConfigStatus(w.Path), w.Path)
 	}
 	fmt.Println()
 }
