@@ -91,26 +91,34 @@ func TestProposePatternEvidence(t *testing.T) {
 	}
 }
 
-func TestProposePatternSchemeConflicts(t *testing.T) {
+// H-75: las mezclas expresables dejan de ser conflicto: una plantilla por esquema.
+func TestProposePatternTemplatesCuandoUnOrigenMezclaSeries(t *testing.T) {
 	cases := []struct {
 		name string
 		ids  []string
-		code string
-		dim  string
+		want []string
 	}{
-		{"prefijos", []string{"RF-001", "RNF-001"}, ConflictMixedPrefixes, "prefix"},
-		{"dominio", []string{"RF-001", "RF-USU-01"}, ConflictMixedDomain, "domain"},
-		{"separadores", []string{"RF-001", "RF_002"}, ConflictMixedSeparators, "separator"},
+		{"prefijos", []string{"RF-001", "RNF-001"}, []string{"RF-<NNN>", "RNF-<NNN>"}},
+		{"dominio", []string{"RF-001", "RF-USU-01"}, []string{"RF-<DOM>-<NN>", "RF-<NNN>"}},
+		{"separadores", []string{"RF-001", "RF_002"}, []string{"RF-<NNN>", "RF_<NNN>"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := ProposePattern([]Source{sourceOfIDs("docs/r.md", tc.ids...)})
-			if p == nil || p.Template != "" {
-				t.Fatalf("con conflicto de esquema no hay plantilla: %+v", p)
+			if p == nil || !reflect.DeepEqual(p.Templates, tc.want) || p.Template != tc.want[0] {
+				t.Fatalf("propuesta = %+v, se esperaba %v", p, tc.want)
 			}
-			got := p.SchemeConflicts()
-			if len(got) != 1 || got[0].Code != tc.code {
-				t.Fatalf("conflictos = %+v, se esperaba %s", p.Conflicts, tc.code)
+			if got := p.SchemeConflicts(); len(got) != 0 {
+				t.Fatalf("las mezclas expresables no son conflicto: %+v", got)
+			}
+			pattern, err := reqid.ParseList(p.Templates)
+			if err != nil {
+				t.Fatalf("reqid.ParseList(%v): %v", p.Templates, err)
+			}
+			for _, id := range tc.ids {
+				if !pattern.Valid(id) {
+					t.Errorf("%q no es válido para %v", id, p.Templates)
+				}
 			}
 			var dims []string
 			for _, e := range p.Evidence {
@@ -120,6 +128,69 @@ func TestProposePatternSchemeConflicts(t *testing.T) {
 				t.Errorf("la evidencia debe seguir el orden fijo de dimensiones: %v", dims)
 			}
 		})
+	}
+}
+
+func TestProposePatternOrdenPorFrecuenciaYAlfabetico(t *testing.T) {
+	ids := append(append(rangeIDs("RNF-%03d", 1, 3), rangeIDs("RF-%03d", 1, 3)...), "HU-001")
+	want := []string{"RF-<NNN>", "RNF-<NNN>", "HU-<NNN>"}
+	for i := 0; i < 2; i++ {
+		p := ProposePattern([]Source{sourceOfIDs("docs/r.md", ids...)})
+		if !reflect.DeepEqual(p.Templates, want) || p.Template != "RF-<NNN>" {
+			t.Fatalf("Templates = %v, se esperaba %v", p.Templates, want)
+		}
+	}
+	p := ProposePattern([]Source{sourceOfIDs("docs/r.md", append(rangeIDs("RNF-%03d", 1, 5), "RF-001")...)})
+	if !reflect.DeepEqual(p.Templates, []string{"RNF-<NNN>", "RF-<NNN>"}) {
+		t.Fatalf("la más frecuente va primero: %v", p.Templates)
+	}
+}
+
+func TestProposePatternUnSoloEsquemaDaUnaPlantilla(t *testing.T) {
+	p := ProposePattern([]Source{sourceOfIDs("docs/r.md", rangeIDs("RF-%03d", 1, 120)...)})
+	if !reflect.DeepEqual(p.Templates, []string{"RF-<NNN>"}) || p.Template != "RF-<NNN>" || len(p.Conflicts) != 0 {
+		t.Fatalf("propuesta = %+v", p)
+	}
+}
+
+// Todo o nada: si un esquema no tiene plantilla válida no se propone ninguna y se informa.
+func TestProposePatternEsquemaInexpresableNoProponeNinguna(t *testing.T) {
+	good, _ := splitID("RF-001")
+	owned := []ownedID{
+		{unit: "x", parts: good},
+		{unit: "x", parts: idParts{id: "rf-1", prefix: "rf", sep1: "-", number: "1"}},
+	}
+	templates, conflicts := proposeTemplates(owned)
+	if templates != nil {
+		t.Fatalf("no se propone ninguna: %v", templates)
+	}
+	var codes []string
+	for _, c := range conflicts {
+		codes = append(codes, c.Code)
+	}
+	if !reflect.DeepEqual(codes, []string{ConflictMixedPrefixes, ConflictTemplateInvalid}) {
+		t.Fatalf("conflictos = %v", codes)
+	}
+}
+
+func TestUnitConflictsConVariasPlantillas(t *testing.T) {
+	p := ProposePattern([]Source{sourceOfIDs("a.md", "RF-1", "RNF-1", "RF-001", "RNF-001", "RNF-2")})
+	if !reflect.DeepEqual(p.Templates, []string{"RNF-<m>", "RF-<m>"}) {
+		t.Fatalf("Templates = %v", p.Templates)
+	}
+	got := p.UnitConflicts()
+	if len(got) != 2 {
+		t.Fatalf("RF-1/RF-001 y RNF-1/RNF-001 repiten número en su serie: %+v", got)
+	}
+	for _, c := range got {
+		if c.Code != ConflictDuplicateForeignID {
+			t.Fatalf("conflicto = %+v", c)
+		}
+	}
+	// El mismo número en series distintas no es un duplicado.
+	q := ProposePattern([]Source{sourceOfIDs("a.md", "RF-001", "RNF-001")})
+	if len(q.UnitConflicts()) != 0 {
+		t.Fatalf("RF-001 y RNF-001 son series distintas: %+v", q.UnitConflicts())
 	}
 }
 
@@ -205,12 +276,10 @@ func TestProposePatternUnitConflicts(t *testing.T) {
 		}
 	})
 	t.Run("por cadena sin plantilla", func(t *testing.T) {
-		p := ProposePattern([]Source{sourceOfIDs("a.md", "RF-1", "RNF-1", "RF-001")})
-		if p.Template != "" {
-			t.Fatal("hay conflicto de esquema")
-		}
-		if len(p.UnitConflicts()) != 0 {
-			t.Fatalf("sin plantilla se compara por cadena y RF-1 != RF-001: %+v", p.UnitConflicts())
+		// Sin plantilla válida (todo o nada) se compara por cadena: RF-1 != RF-001.
+		got := unitConflicts(nil, []string{"a.md"}, map[string][]string{"a.md": {"RF-1", "RF-001"}})
+		if len(got) != 1 || got[0].Code != ConflictAmbiguousUnitID {
+			t.Fatalf("conflictos = %+v", got)
 		}
 	})
 }

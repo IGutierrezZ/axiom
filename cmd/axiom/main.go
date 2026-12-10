@@ -135,7 +135,7 @@ COMANDOS DE GOBERNANZA Y WORKSPACE:
   archive integrate    Integra en openspec/specs/ la sección "## Spec viva" del documento ODD de una feature (--odd <feature>), todo o nada e idempotente
   archive check-ids    Falla si un identificador de requisito se repite en openspec/specs/ (solo lectura; --path, --json)
   archive context      Valida (check), prepara (prepare), verifica (verify) y consulta la traza (show) de la integración del contexto técnico de un cambio
-  archive adopt        Inventaría (scan) los orígenes de requisitos previos y verifica (check) el cambio SDD que los migra a OpenSpec
+  archive adopt        Inventaría (scan) los orígenes de requisitos previos, verifica (check) el cambio SDD que los migra a OpenSpec y informa el avance (status)
   sdd status           Consulta el estado de fases y artefactos de un cambio SDD (--json, --instructions)
   sdd continue         Calcula y emite la siguiente acción autorizada del despachador SDD
   sdd attempt          Registra la autoridad de edición por raíz para el cambio activo (grant)
@@ -520,7 +520,7 @@ func runWorkspaceValidate(args []string) {
 
 	// Las declaraciones de baseline y de contexto técnico se validan contra el
 	// sistema de ficheros real y el almacén declarado, fuera de Validate (m9).
-	declarationErrors, declarationWarnings := workspace.ValidateDeclarationPaths(cfg, baseDir)
+	declarationErrors, declarationWarnings := validateDeclarations(cfg, baseDir)
 	report.Errors = append(report.Errors, declarationErrors...)
 	report.Warnings = append(report.Warnings, declarationWarnings...)
 	if len(declarationErrors) > 0 {

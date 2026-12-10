@@ -18,21 +18,22 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
-// RunArchiveAdopt es el punto de entrada de la CLI de `axiom archive adopt <scan|check>`
-// (RF-ADP-01 a RF-ADP-06). Es un adaptador fino: resuelve el workspaceRoot con
+// RunArchiveAdopt es el punto de entrada de la CLI de `axiom archive adopt <scan|check|status>`
+// (RF-ADP-01 a RF-ADP-06 y RF-ADP-08). Es un adaptador fino: resuelve el workspaceRoot con
 // workspace.Locate (en multirepo, el repositorio de specs, RF-ADP-06) y entrega todo a
 // el paquete adoption, que es dueño de cada decisión.
 //
 // `scan` inventaría los orígenes de requisitos previos y solo escribe con `--change`, y
 // entonces únicamente <cambio>/adoption-inventory.yaml, tras consultar la guarda A en el
 // contexto ordinario (RF-BRA-20). `check` verifica el cambio de adopción sin escribir ni
-// registrar ninguna decisión de compuerta (RF-ADP-05).
+// registrar ninguna decisión de compuerta (RF-ADP-05). `status` informa, de solo lectura, el
+// avance de la adopción por documento del legado (RF-ADP-08).
 func RunArchiveAdopt(args []string, stdout io.Writer) error {
 	if hasGovernanceHelpFlag(args) {
 		return renderArchiveAdoptHelp(stdout)
 	}
 	if len(args) == 0 {
-		return errors.New("archive adopt requiere un subcomando: scan o check; ejecuta `axiom archive adopt --help`")
+		return errors.New("archive adopt requiere un subcomando: scan, check o status; ejecuta `axiom archive adopt --help`")
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
@@ -40,21 +41,25 @@ func RunArchiveAdopt(args []string, stdout io.Writer) error {
 		return runArchiveAdoptScan(rest, stdout)
 	case "check":
 		return runArchiveAdoptCheck(rest, stdout)
+	case "status":
+		return runArchiveAdoptStatus(rest, stdout)
 	default:
-		return fmt.Errorf("subcomando %q no reconocido para archive adopt; opciones: scan, check; ejecuta `axiom archive adopt --help`", sub)
+		return fmt.Errorf("subcomando %q no reconocido para archive adopt; opciones: scan, check, status; ejecuta `axiom archive adopt --help`", sub)
 	}
 }
 
 func renderArchiveAdoptHelp(stdout io.Writer) error {
 	lines := []string{
-		"Uso: axiom archive adopt <scan|check> [argumentos]",
-		"  scan  [--path <ruta>] [--source <documento|carpeta>]... [--exclude <ruta>]... [--no-default-excludes] [--change <cambio>] [--json]",
+		"Uso: axiom archive adopt <scan|check|status> [argumentos]",
+		"  scan  [--path <ruta>] [--source <documento|carpeta|documento#ancla>]... [--exclude <ruta>]... [--no-default-excludes] [--change <cambio>] [--json]",
 		"        Inventaría los orígenes de requisitos previos (ficheros .md, .markdown, .txt, .docx, .xlsx y .pdf fuera de openspec/), sus unidades",
 		"        (encabezados H1–H3 con su ancla), los identificadores ajenos (RF-120…) y los candidatos a technical_context,",
-		"        y propone el patrón de identificadores (sdd.id_pattern), sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
+		"        y propone el patrón de identificadores (sdd.id_pattern) como lista, una plantilla por esquema, sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
 		"        Con --change escribe únicamente <cambio>/adoption-inventory.yaml, solo en la rama del cambio; sin orígenes informa y sale con 0.",
 		"        Adopción por áreas: --source (repetible, relativo al workspaceRoot) limita el inventario a ese documento o carpeta y lo guarda",
-		"        como alcance; `check` solo exige entonces la cobertura de ese origen. Un documento nombrado es siempre un origen (hasta 32 MiB);",
+		"        como alcance; `check` solo exige entonces la cobertura de ese origen. `documento#ancla` lo acota a una sección: desde ese encabezado",
+		"        hasta el siguiente de nivel igual o superior, subsecciones incluidas (un ancla inexistente se rechaza y lista las válidas; el documento",
+		"        entero absorbe sus anclas), y la vigencia del inventario se mide por sección. Un documento nombrado es siempre un origen (hasta 32 MiB);",
 		"        al recorrer carpetas, un fichero de más de 2 MiB solo se avisa. Por defecto no recorre context/, reports/, informes/, plans/,",
 		"        planes/, adr/, adrs/, decisions/ ni las rutas de technical_context; --no-default-excludes las recorre y --exclude añade rutas.",
 		"        Más de 2000 ficheros candidatos es un error que no escribe nada: acota con --source o --exclude.",
@@ -63,8 +68,17 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 			reqid.Default().Compact(), reqid.ProvisionalText("<clave>", "<ordinal>")),
 		"        únicos por serie y número, con el ID del cliente conservado (origin_id) y el patrón declarado (pattern_undeclared); escenarios; Origen: que resuelven",
 		"        y cobertura del inventario (cada unidad migrada con Origen: o descartada con motivo en `## Descartado` de adoption.md); con un inventario de `scan --source`,",
-		"        solo la de ese alcance, y un Origen: fuera del inventario es un fallo `origin`. Lista todos los fallos y sale con 1 si hay alguno.",
+		"        solo la de ese alcance, y un Origen: fuera del inventario es un fallo `origin`. Una unidad del alcance que otro cambio (activo o archivado) ya cita",
+		"        en un Origen: o descarta en su adoption.md, o que la spec viva cita, es un fallo `unit_already_adopted` (el propio cambio se excluye y el inventario",
+		"        de otro cambio no reclama nada): acota el alcance a lo pendiente con `scan --source <documento>#<ancla>`. Con un alcance `documento#ancla`, la vigencia del inventario",
+		"        se mide por sección (editar otra sección del documento no lo desactualiza; un ancla desaparecida es `inventory_stale`) y un Origen: a otra sección",
+		"        del mismo documento, fuera del alcance, es un fallo `origin`. Lista todos los fallos y sale con 1 si hay alguno.",
 		"        La fidelidad semántica de la migración la aprueba un humano en la compuerta `spec`; esta orden no la juzga.",
+		"  status [--path <ruta>] [--json]",
+		"        Informa el avance de la adopción por documento del legado (los de sdd.legacy_sources y los que citan los inventarios y los Origen: de los cambios archivados):",
+		"        cuántas unidades están adoptadas (con su cambio y requisito), descartadas o pendientes. Solo lee, no escribe nada y sale con 0 aunque haya pendientes: lo",
+		"        pendiente es progreso (lo que un cambio activo aún adopta cuenta como pendiente). Un ancla reclamada que ya no existe, un documento ausente o uno de más de 32 MiB",
+		"        son avisos. No acepta --change, --source ni --exclude. Con --json emite `axiom.openspec-adoption-status/v1`.",
 		"  --path <ruta>  Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual). --cwd es un alias.",
 		"  --json         Emite el informe en JSON.",
 		"  En multirepo opera sobre el repositorio de especificaciones; en monorepo-embedded, sobre el repositorio actual.",
@@ -84,8 +98,11 @@ type adoptArgs struct {
 }
 
 func adoptCommandLine(verb string) string {
-	if verb == "check" {
+	switch verb {
+	case "check":
 		return "axiom archive adopt check --change <cambio> --path <ruta>"
+	case "status":
+		return "axiom archive adopt status --path <ruta>"
 	}
 	return "axiom archive adopt scan --path <ruta> [--change <cambio>]"
 }
@@ -95,7 +112,11 @@ func parseAdoptArgs(verb string, args []string) (adoptArgs, error) {
 	flags.SetOutput(io.Discard)
 	path := flags.String("path", "", "Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual)")
 	cwd := flags.String("cwd", "", "Alias de --path")
-	change := flags.String("change", "", "Nombre del cambio de adopción")
+	// `status` no registra --change: informa el proyecto entero, sin un cambio.
+	change := new(string)
+	if verb != "status" {
+		change = flags.String("change", "", "Nombre del cambio de adopción")
+	}
 	asJSON := flags.Bool("json", false, "Emite el informe en JSON")
 	var sources, excludes branchRepeatedFlag
 	noDefaultExcludes := new(bool)
@@ -180,7 +201,7 @@ func declaredPatternReport(loc workspace.Location, inv adoption.Inventory) (*ado
 	declared := &adoptDeclaredPattern{
 		Template:        pattern.Template(),
 		Templates:       pattern.Templates(),
-		MatchesProposal: inv.ProposedIDPattern != nil && slices.Contains(pattern.Templates(), inv.ProposedIDPattern.Template),
+		MatchesProposal: proposalDeclared(inv.ProposedIDPattern, pattern.Templates()),
 		Uncovered:       []string{},
 	}
 	for _, src := range inv.Sources {
@@ -276,7 +297,10 @@ func writeFileAtomic(target string, data []byte) error {
 func adoptPatternBlock(b *strings.Builder, report adoptScanReport) {
 	if proposal := report.ProposedIDPattern; proposal != nil {
 		b.WriteString("\nPatrón de identificadores propuesto (sdd.id_pattern; axiom.yaml no se modifica):\n")
-		if proposal.Template != "" {
+		switch {
+		case len(proposal.Templates) > 1:
+			fmt.Fprintf(b, "  plantillas: %s\n", strings.Join(proposal.Templates, ", "))
+		case proposal.Template != "":
 			fmt.Fprintf(b, "  plantilla: %s\n", proposal.Template)
 		}
 		parts := []string{fmt.Sprintf("%d identificador(es)", proposal.IDs)}
@@ -296,7 +320,15 @@ func adoptPatternBlock(b *strings.Builder, report adoptScanReport) {
 		}
 		fmt.Fprintf(b, "  evidencia: %s\n", strings.Join(parts, " · "))
 		if proposal.Template != "" {
-			fmt.Fprintf(b, "  para declararlo, la persona copia en axiom.yaml:\n    sdd:\n      id_pattern: %q\n", proposal.Template)
+			value := fmt.Sprintf("%q", proposal.Template)
+			if len(proposal.Templates) > 1 {
+				quoted := make([]string, len(proposal.Templates))
+				for i, template := range proposal.Templates {
+					quoted[i] = fmt.Sprintf("%q", template)
+				}
+				value = "[" + strings.Join(quoted, ", ") + "]"
+			}
+			fmt.Fprintf(b, "  para declararlo, la persona copia en axiom.yaml (en una lista la primera es la canónica de los identificadores nuevos):\n    sdd:\n      id_pattern: %s\n", value)
 		} else {
 			b.WriteString("  sin plantilla: normaliza a mano los identificadores del origen; Axiom no los reescribe\n")
 		}
@@ -457,4 +489,18 @@ func technicalContextPaths(ctx *workspace.TechnicalContextConfig) []string {
 		}
 	}
 	return paths
+}
+
+// proposalDeclared dice si todas las plantillas propuestas por el escaneo están en la lista
+// declarada; sin plantillas propuestas no hay coincidencia.
+func proposalDeclared(proposal *adoption.PatternProposal, declared []string) bool {
+	if proposal == nil || len(proposal.Templates) == 0 {
+		return false
+	}
+	for _, template := range proposal.Templates {
+		if !slices.Contains(declared, template) {
+			return false
+		}
+	}
+	return true
 }

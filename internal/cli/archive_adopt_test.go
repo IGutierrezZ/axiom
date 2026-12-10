@@ -18,7 +18,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
-// Las pruebas de `axiom archive adopt <scan|check>` (RF-ADP-01 a RF-ADP-06). Todos los
+// Las pruebas de `axiom archive adopt <scan|check|status>` (RF-ADP-01 a RF-ADP-06 y RF-ADP-08). Todos los
 // textos son inventados.
 
 const (
@@ -356,7 +356,7 @@ func TestArchiveAdoptRejectsBadArgumentsNamingTheContinuation(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"sin verbo", nil, []string{"scan o check", "axiom archive adopt --help"}},
+		{"sin verbo", nil, []string{"scan, check o status", "axiom archive adopt --help"}},
 		{"verbo desconocido", []string{"borrar"}, []string{`"borrar"`, "axiom archive adopt --help"}},
 		{"check sin --change", []string{"check", "--path", ws.Master}, []string{"--change", "axiom archive adopt check --change"}},
 		{"cambio con ruta", []string{"scan", "--path", ws.Master, "--change", "../x"}, []string{"no es un nombre de cambio válido", "axiom archive adopt scan"}},
@@ -385,7 +385,7 @@ func TestArchiveAdoptHelp(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}
-		for _, want := range []string{"Uso: axiom archive adopt <scan|check>", "adoption-inventory.yaml", "--path", "--cwd", "--change"} {
+		for _, want := range []string{"Uso: axiom archive adopt <scan|check|status>", "adoption-inventory.yaml", "--path", "--cwd", "--change"} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("la ayuda %v debe contener %q:\n%s", args, want, stdout)
 			}
@@ -503,20 +503,21 @@ func TestArchiveAdoptScanProposesTheIDPattern(t *testing.T) {
 	}
 }
 
-func TestArchiveAdoptScanWithConflictsHasNoTemplate(t *testing.T) {
+// H-75: varios esquemas ya no son conflicto: el bloque lista una plantilla por esquema.
+func TestArchiveAdoptScanListsATemplatePerScheme(t *testing.T) {
 	ws := workspacetest.Embedded(t, ".")
 	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "requisitos.md"), "# R\n\n## RF-001 Alta\n\nA.\n\n## RNF-001 Rendimiento\n\nB.\n")
 	text, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"sin plantilla: normaliza a mano los identificadores del origen; Axiom no los reescribe", "[mixed_prefixes]"} {
+	for _, want := range []string{"plantillas: RF-<NNN>, RNF-<NNN>", `id_pattern: ["RF-<NNN>", "RNF-<NNN>"]`, "la primera es la canónica", "conflictos: ninguno"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("debe contener %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "id_pattern:") || strings.Contains(text, "\n  plantilla: ") {
-		t.Errorf("con conflicto de esquema no hay plantilla ni líneas de copia:\n%s", text)
+	if strings.Contains(text, "[mixed_prefixes]") || strings.Contains(text, "sin plantilla") {
+		t.Errorf("una mezcla expresable no es conflicto:\n%s", text)
 	}
 }
 

@@ -173,7 +173,7 @@ La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por ár
 
 ### Antes del primer cambio
 
-1. **Declara todas las series de identificadores** del legado en `sdd.id_pattern`, con la canónica primero. Los identificadores nuevos siguen la canónica:
+1. **Declara todas las series de identificadores** del legado en `sdd.id_pattern`, con la canónica primero. `axiom archive adopt scan` propone la lista con una plantilla por esquema que encuentra (la más frecuente primero) y `adopt check` pide la que falte sin repetir las ya declaradas. Los identificadores nuevos siguen la canónica:
 
    ```yaml
    sdd:
@@ -185,7 +185,7 @@ La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por ár
        - "requisitos/"
    ```
 
-2. **Declara en `sdd.legacy_sources` todo el legado aún no adoptado.** Así la numeración de cualquier cambio nuevo salta los identificadores que ya usa el documento antiguo y no los repite. Cuando un área se adopta, retira su ruta de la lista.
+2. **Declara en `sdd.legacy_sources` todo el legado aún no adoptado.** Así la numeración de cualquier cambio nuevo salta los identificadores que ya usa el documento antiguo y no los repite. Cuando un área se adopta, retira su ruta de la lista. El legado se lee entero: todo fichero de texto de hasta 32 MiB aporta sus identificadores, sin el tope de 2000 ficheros ni el filtro de nombre de `adopt scan`, y sin las rutas de `technical_context`; la ruta no admite ancla `#`. Un binario (`.docx`, `.pdf`, imágenes) y un fichero de más de 32 MiB no se leen: `archive integrate` y `sdd archive-integrate` lo avisan con una línea `Aviso: ...` (por stdout en texto, por stderr con `--json`, de modo que el JSON de stdout sigue siendo válido) y nunca bloquean el archivo; convierte ese documento a texto o divídelo si sus requisitos deben ocupar números.
 3. **Decide las áreas.** El alta desde el panel (`axiom ui`) propone una por carpeta o documento, con su nombre de cambio (`adopcion-<área>`). Un documento de más de 2 MiB es un área por sí mismo.
 
 ### Cada área
@@ -197,10 +197,11 @@ La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por ár
    axiom archive adopt scan --source requisitos/reglas-de-negocio/planificacion.md --change adopcion-planificacion
    ```
 
-   El escaneo excluye por defecto `context/`, informes, planes y ADR. Si supera 2000 ficheros candidatos, se niega y explica cómo acotar con `--source` o `--exclude`.
+   Si varias áreas comparten un documento, acota por sección con `--source "documento.md#ancla"` (la sección llega hasta el siguiente encabezado de nivel igual o superior, con sus subsecciones). El escaneo excluye por defecto `context/`, informes, planes y ADR. Si supera 2000 ficheros candidatos, se niega y explica cómo acotar con `--source` o `--exclude`.
 3. `sdd-spec` escribe la delta; `axiom archive adopt check --change <cambio>` comprueba forma y cobertura **solo dentro del área**.
 4. En la compuerta `spec`, una persona aprueba que la migración es fiel al documento. Ninguna orden juzga la fidelidad.
 5. Archiva el cambio y retira el área de `sdd.legacy_sources`.
+6. Consulta el avance con `axiom archive adopt status`: por documento, cuántas unidades están adoptadas (con su cambio y requisito), descartadas o pendientes. Solo lee, sale con `0` aunque quede lo pendiente (es progreso, no un fallo) y solo cuenta cambios archivados y la spec viva, de modo que el área de un cambio sin archivar aparece pendiente hasta el archivado. Un ancla adoptada que ya no existe en el documento sale como aviso: no reordenes ni renombres los encabezados del legado mientras lo adoptas.
 
 ### El área antes que sus bugs
 
@@ -273,7 +274,8 @@ Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E cont
 - [ ] Los MCP del proyecto están aprobados en Claude Code.
 - [ ] Las skills de dominio están en `skill_roots`, sin duplicados, y las instrucciones de proceso del SDD previo están retiradas o neutralizadas.
 - [ ] `git:`, `repositories:` y `branch_template` reproducen el modelo de ramas, y ninguna plantilla depende de `{task_ref}` o `{ref}` mientras el plugin esté desactivado.
-- [ ] `sdd.id_pattern` lista todas las series y `sdd.legacy_sources` todo el legado sin adoptar.
+- [ ] `sdd.id_pattern` lista todas las series (las plantillas que propone `adopt scan`) y `sdd.legacy_sources` todo el legado sin adoptar.
+- [ ] `axiom archive adopt status` no lista avisos de anclas desaparecidas y sus pendientes coinciden con las áreas que aún declara `sdd.legacy_sources`.
 - [ ] El área de cada bug está adoptada antes de convertirlo.
 - [ ] Cada elemento convertido lleva `legacy_ref` y el original está marcado como migrado.
 - [ ] El contexto técnico no usa alias.
@@ -281,7 +283,7 @@ Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E cont
 ## Límites conocidos
 
 - **Sin importador por lotes.** La conversión es manual, elemento a elemento, al retomarlo.
-- **El área mínima es un documento o una carpeta.** `--source` no acota una parte de un documento.
+- **El área mínima es una sección de un documento.** `--source documento#ancla` acota el inventario a un encabezado H1–H3 y sus subsecciones; no se puede acotar por debajo de un encabezado H3.
 - **Sin `--adopt-branch` por rol.** `--branch` da el mismo nombre en todos los repositorios de código del plan, y `ensure` no comprueba que una rama adoptada contenga la base.
 - **Sin alias en el contexto técnico.** Las rutas lógicas se reescriben.
 - **Lo que escribe `setup` no se comparte en un multirepo.** Cada persona repite los [pasos de cada persona](#pasos-de-cada-persona).

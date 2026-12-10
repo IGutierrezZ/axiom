@@ -216,7 +216,26 @@ func TestCheck_PatternUndeclared_SinIDsNoExigePatron(t *testing.T) {
 	}
 }
 
+// H-75: un origen con varios esquemas propone una lista, una plantilla por esquema.
 func TestCheck_PatternUndeclared_ConflictoDeEsquema(t *testing.T) {
+	f := newCheckFixture(t)
+	withoutDeclaredPattern(f)
+	f.useDoc(t, "# Requisitos\n\n## RF-001 Alta\n\nA.\n\n## RNF-001 Rendimiento\n\nB.\n", "- docs/requisitos.md#requisitos: es el título")
+	f.delta(t, deltaOf(
+		[2]string{"Alta (RF-001)", "Origen: docs/requisitos.md#rf-001-alta"},
+		[2]string{"Rendimiento (prov::1)", "Origen: docs/requisitos.md#rnf-001-rendimiento (RNF-001)"},
+	))
+	report := f.check(t)
+	requireFailure(t, report, RulePatternUndeclared, "`RF-<NNN>`, `RNF-<NNN>`", "sdd:", `  id_pattern: ["RF-<NNN>", "RNF-<NNN>"]`, "la primera es la canónica")
+	for _, fl := range failuresOf(report, RulePatternUndeclared) {
+		if strings.Contains(fl.Detail, "mixed_prefixes") {
+			t.Fatalf("una mezcla expresable no es un conflicto de esquema: %s", fl.Detail)
+		}
+	}
+}
+
+// H-75: con un patrón declarado se añaden solo las plantillas que faltan, sin repetir.
+func TestCheck_PatternUndeclared_DeclaradoAnadeLasQueFaltan(t *testing.T) {
 	f := newCheckFixture(t)
 	f.useDoc(t, "# Requisitos\n\n## RF-001 Alta\n\nA.\n\n## RNF-001 Rendimiento\n\nB.\n", "- docs/requisitos.md#requisitos: es el título")
 	f.delta(t, deltaOf(
@@ -224,10 +243,10 @@ func TestCheck_PatternUndeclared_ConflictoDeEsquema(t *testing.T) {
 		[2]string{"Rendimiento (prov::1)", "Origen: docs/requisitos.md#rnf-001-rendimiento (RNF-001)"},
 	))
 	report := f.check(t)
-	requireFailure(t, report, RulePatternUndeclared, "mixed_prefixes", "normaliza a mano los identificadores del origen", "axiom archive adopt scan --change "+checkChange)
+	requireFailure(t, report, RulePatternUndeclared, "`RF-<NNN>`, `RNF-<NNN>`", "añade esa plantilla", `id_pattern: ["RF-<NNN>", "RNF-<NNN>"]`, "la primera sigue siendo la canónica")
 	for _, fl := range failuresOf(report, RulePatternUndeclared) {
-		if strings.Contains(fl.Detail, `id_pattern: "`) {
-			t.Fatalf("con conflicto de esquema no hay líneas para copiar: %s", fl.Detail)
+		if strings.Contains(fl.Detail, `"RF-<NNN>", "RF-<NNN>"`) {
+			t.Fatalf("la lista repite una plantilla: %s", fl.Detail)
 		}
 	}
 }

@@ -163,7 +163,8 @@ workspace:
 #
 # 'legacy_sources' lista los documentos o carpetas (relativos al workspace) con
 # requisitos del sistema anterior aún no adoptados: al integrar, la numeración de
-# los requisitos nuevos salta sus identificadores. Retira cada ruta al adoptarla.
+# los requisitos nuevos salta sus identificadores. Se lee todo texto de hasta 32 MiB,
+# sin tope de ficheros ni anclas (`#`). Retira cada ruta al adoptarla.
 #
 # 'spec_documents' activa los documentos de spec tipados: junto a 'spec.md', cada
 # capacidad puede tener '<tipo>.md' con entradas '### <Título>' de cuerpo libre, y

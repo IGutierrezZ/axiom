@@ -76,8 +76,9 @@ func checkWorkspaceConfig(loc workspace.Location) doctor.Result {
 		return doctor.Result{Status: doctor.StatusFail, Detail: strings.Join(report.Errors, "; "),
 			Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, workspaceFixRemedy)}
 	}
-	if len(report.Warnings) > 0 {
-		return doctor.Result{Status: doctor.StatusWarn, Detail: strings.Join(report.Warnings, "; "),
+	warnings := append(report.Warnings, LegacySourceWarnings(loc)...)
+	if len(warnings) > 0 {
+		return doctor.Result{Status: doctor.StatusWarn, Detail: strings.Join(warnings, "; "),
 			Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, workspaceFixRemedy)}
 	}
 	return doctor.Result{Status: doctor.StatusPass, Detail: "axiom.yaml is valid"}

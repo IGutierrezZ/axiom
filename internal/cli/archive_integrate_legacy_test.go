@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,11 +48,100 @@ func TestArchiveIntegrateRefusesAMissingLegacySource(t *testing.T) {
 	f.writeDoc(t, oddProvDoc(oddProvDelta))
 
 	_, err := f.run(t, "--json")
-	if err == nil || !strings.Contains(err.Error(), "sdd.legacy_sources") || !strings.Contains(err.Error(), "docs/no-existe.md") {
+	if err == nil || !strings.Contains(err.Error(), "sdd.legacy_sources") || !strings.Contains(err.Error(), "docs/no-existe.md") || strings.Contains(err.Error(), "--source") {
 		t.Fatalf("un origen del legado que no existe debe negarse nombrando sdd.legacy_sources: %v", err)
 	}
 	if doc := readODDFile(t, f.docPath(oddFeature)); !strings.Contains(doc, "prov:31:1") {
 		t.Errorf("la negativa no escribe el documento:\n%s", doc)
+	}
+}
+
+// H-78 (RF-RID-18): un binario en el legado no se lee y se avisa, sin bloquear el archivo.
+const oddLegacyBinaryConfig = `workspace:
+  name: ejemplo-embebido
+  topology: monorepo-embedded
+  specs_repository: "."
+roles:
+  core:
+    name: Core
+    repositories:
+      - path: .
+sdd:
+  legacy_sources:
+    - docs/legado
+`
+
+func oddLegacyBinaryFiles() map[string]string {
+	return map[string]string{
+		"axiom.yaml":              oddLegacyBinaryConfig,
+		"docs/legado/reglas.md":   oddLegacyDoc,
+		"docs/legado/manual.docx": "no es texto",
+	}
+}
+
+func TestArchiveIntegrateWarnsLegacyBinariesOnStdout(t *testing.T) {
+	f := newODDFixtureWith(t, true, oddLegacyBinaryFiles())
+	f.writeDoc(t, oddProvDoc(oddProvDelta))
+
+	var out, errOut bytes.Buffer
+	err := runArchiveIntegrate([]string{"--odd", oddFeature, "--path", f.root}, &out, &errOut)
+	if err != nil {
+		t.Fatalf("los avisos no bloquean el archivo: %v", err)
+	}
+	if !strings.Contains(out.String(), "Aviso: ") || !strings.Contains(out.String(), "manual.docx") {
+		t.Errorf("sin --json el aviso del binario sale por stdout:\n%s", out.String())
+	}
+	if errOut.Len() != 0 {
+		t.Errorf("sin --json no se escribe nada por stderr: %q", errOut.String())
+	}
+}
+
+func TestArchiveIntegrateJSONWarnsLegacyBinariesOnStderr(t *testing.T) {
+	f := newODDFixtureWith(t, true, oddLegacyBinaryFiles())
+	f.writeDoc(t, oddProvDoc(oddProvDelta))
+
+	var out, errOut bytes.Buffer
+	err := runArchiveIntegrate([]string{"--odd", oddFeature, "--path", f.root, "--json"}, &out, &errOut)
+	if err != nil {
+		t.Fatalf("los avisos no bloquean el archivo: %v", err)
+	}
+	decodeODDReport(t, out.String())
+	if !strings.Contains(errOut.String(), "Aviso: ") || !strings.Contains(errOut.String(), "manual.docx") {
+		t.Errorf("con --json el aviso sale por stderr:\n%s", errOut.String())
+	}
+	if strings.Contains(out.String(), "Aviso") {
+		t.Errorf("con --json el stdout sigue siendo solo JSON:\n%s", out.String())
+	}
+}
+
+func TestSDDArchiveIntegrateWarnsLegacyBinaries(t *testing.T) {
+	ws := sddIntegrateProject(t, sddIntegrateFiles())
+	config := filepath.Join(ws.Master, "axiom.yaml")
+	data, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspacetest.WriteFile(t, config, string(data)+"sdd:\n  legacy_sources:\n    - docs/legado\n")
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "legado", "reglas.md"), "# Legado\n\n## REQ-30.3 Cobro en efectivo\n")
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "legado", "manual.docx"), "no es texto")
+
+	var out, errOut bytes.Buffer
+	args := []string{"--cwd", ws.Master, "--change", sealChange}
+	if err := runSDDArchiveIntegrate(args, &out, &errOut); err != nil {
+		t.Fatalf("los avisos no bloquean el archivo: %v", err)
+	}
+	if !strings.Contains(out.String(), "Aviso: ") || !strings.Contains(out.String(), "manual.docx") {
+		t.Errorf("sin --json el aviso sale por stdout:\n%s", out.String())
+	}
+
+	out.Reset()
+	errOut.Reset()
+	if err := runSDDArchiveIntegrate(append(args, "--json", "--check"), &out, &errOut); err != nil {
+		t.Fatalf("--json: %v", err)
+	}
+	decodeSDDReport(t, out.String())
+	if !strings.Contains(errOut.String(), "manual.docx") {
+		t.Errorf("con --json el aviso sale por stderr:\n%s", errOut.String())
 	}
 }
 

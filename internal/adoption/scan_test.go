@@ -143,9 +143,9 @@ func TestScan_UnidadesYIdentificadoresAjenos(t *testing.T) {
 		t.Fatalf("origen inesperado: %+v", src)
 	}
 	want := []Unit{
-		{Anchor: "requisitos", Title: "Requisitos", Line: 1},
-		{Anchor: "rf-001-alta-de-usuario", Title: "RF-001 Alta de usuario", Line: 5, ForeignIDs: []string{"RF-001"}},
-		{Anchor: "rf-002-baja-de-usuario", Title: "RF-002 Baja de usuario", Line: 9, ForeignIDs: []string{"RF-002"}},
+		{Anchor: "requisitos", Title: "Requisitos", Line: 1, level: 1},
+		{Anchor: "rf-001-alta-de-usuario", Title: "RF-001 Alta de usuario", Line: 5, ForeignIDs: []string{"RF-001"}, level: 2},
+		{Anchor: "rf-002-baja-de-usuario", Title: "RF-002 Baja de usuario", Line: 9, ForeignIDs: []string{"RF-002"}, level: 2},
 	}
 	if !reflect.DeepEqual(src.Units, want) {
 		t.Fatalf("unidades = %+v\nquería %+v", src.Units, want)
@@ -359,11 +359,11 @@ func TestScan_ProponeRFConM(t *testing.T) {
 	}
 }
 
-func TestScan_ConflictoDePrefijos(t *testing.T) {
+func TestScan_PrefijosDistintosProponenUnaPlantillaCadaUno(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{"docs/requisitos.md": "# R\n\n## RF-001 Alta\n\n## RNF-001 Rendimiento\n"})
 	p := mustScan(t, root).ProposedIDPattern
-	if p == nil || p.Template != "" || len(p.SchemeConflicts()) != 1 || p.SchemeConflicts()[0].Code != ConflictMixedPrefixes {
+	if p == nil || !reflect.DeepEqual(p.Templates, []string{"RF-<NNN>", "RNF-<NNN>"}) || p.Template != "RF-<NNN>" || len(p.Conflicts) != 0 {
 		t.Fatalf("propuesta = %+v", p)
 	}
 }

@@ -2,43 +2,206 @@ package adoption
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
-// LegacyIDs devuelve, ordenados y sin repetir, los identificadores válidos para pattern que
-// aparecen en los orígenes de texto de sources (`sdd.legacy_sources`: documentos o carpetas
-// relativos a root con requisitos del legado aún no adoptados). Los orígenes se resuelven y
-// recorren con las reglas de `adopt scan --source` (mismas exclusiones, tope y extensiones);
-// los binarios (.docx, .xlsx, .pdf) no aportan identificadores. A diferencia de los IDs
-// ajenos del inventario, se reconocen con el patrón del proyecto (todas sus plantillas), de
-// modo que `RF-5008-01` cuenta entero. Un origen inválido o el tope de ficheros dan error.
-func LegacyIDs(root string, sources []string, pattern reqid.Pattern) ([]string, error) {
-	inv, err := Scan(root, ScanOptions{Sources: sources})
+// LegacySourcesKey es la clave de axiom.yaml que declara los orígenes del legado; los
+// mensajes de su lectura la nombran en lugar de `--source`.
+const LegacySourcesKey = "sdd.legacy_sources"
+
+// maxLegacyBinaryExamples es cuántos binarios nombra el aviso que los resume.
+const maxLegacyBinaryExamples = 3
+
+// LegacyRead es el resultado de leer el legado: los identificadores y los avisos de lo que
+// no se pudo leer.
+type LegacyRead struct {
+	IDs      []string
+	Warnings []string
+}
+
+// legacyFile es un fichero candidato del legado, relativo al workspaceRoot y con `/`.
+type legacyFile struct {
+	Rel    string
+	Read   string // ruta que se lee (el destino si es un enlace simbólico)
+	Binary bool
+}
+
+// walkLegacy resuelve las entradas de `sdd.legacy_sources` (documentos o carpetas, sin
+// anclas) y visita cada fichero candidato una vez. A diferencia de Scan no tiene tope de
+// candidatos ni filtro de origen (nombre de requisito o identificadores ajenos): todo
+// fichero de texto o binario admitido es candidato. Excluye lo mismo que el escaneo
+// (skipDir) más las rutas de technical_context, y resuelve los enlaces con ResolveInside.
+// Solo una entrada inválida es un error.
+func walkLegacy(root string, sources, contextPaths []string, visit func(legacyFile)) error {
+	absRoot, err := filepath.Abs(root)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("la ruta %q no es válida: %w", root, err)
 	}
+	realRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		return fmt.Errorf("no se puede resolver el directorio %s: %w", absRoot, err)
+	}
+	resolved, err := resolveSources(absRoot, realRoot, sources, legacySources)
+	if err != nil {
+		return err
+	}
+	exclude := excludeSet(ScanOptions{ContextPaths: contextPaths})
 	seen := map[string]bool{}
-	var ids []string
-	for _, src := range inv.Sources {
-		if src.Kind != KindMarkdown {
+	emit := func(rel, read string, binary bool) {
+		if !seen[rel] {
+			seen[rel] = true
+			visit(legacyFile{Rel: rel, Read: read, Binary: binary})
+		}
+	}
+	for _, src := range resolved {
+		if !src.isDir {
+			_, binary := candidateKind(path.Base(src.rel))
+			emit(src.rel, src.read, binary)
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(src.Path)))
+		start := src.abs
+		_ = filepath.WalkDir(start, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if d != nil && d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if p == start {
+				return nil
+			}
+			rel, relErr := filepath.Rel(absRoot, p)
+			if relErr != nil {
+				return nil
+			}
+			rel = filepath.ToSlash(rel)
+			if d.IsDir() {
+				if skipDir(rel, d.Name(), exclude, false) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if exclude[strings.ToLower(rel)] {
+				return nil
+			}
+			textual, binary := candidateKind(d.Name())
+			if !textual && !binary {
+				return nil
+			}
+			read := p
+			if d.Type()&fs.ModeSymlink != 0 {
+				target, ok := ResolveInside(realRoot, p)
+				if !ok {
+					return nil
+				}
+				read = target
+			}
+			if stat, statErr := os.Stat(read); statErr != nil || !stat.Mode().IsRegular() {
+				return nil
+			}
+			emit(rel, read, binary)
+			return nil
+		})
+	}
+	return nil
+}
+
+// LegacyIDs devuelve, ordenados y sin repetir, los identificadores válidos para pattern que
+// aparecen en los orígenes de sources (`sdd.legacy_sources`: documentos o carpetas
+// relativos a root con requisitos del legado aún no adoptados), junto con los avisos de lo
+// que no se pudo leer. Lee todo fichero de texto de hasta 32 MiB (maxSourceFileSize), sin
+// tope de ficheros ni filtro de nombre, y reconoce los identificadores con el patrón del
+// proyecto (todas sus plantillas), de modo que `RF-5008-01` o `KV-001` cuentan enteros. Un
+// fichero mayor o ilegible se omite con aviso; los binarios (.docx, .xlsx, .pdf) no aportan
+// identificadores y se resumen en un aviso. Solo una entrada inválida es un error.
+func LegacyIDs(root string, sources, contextPaths []string, pattern reqid.Pattern) (LegacyRead, error) {
+	var out LegacyRead
+	seen := map[string]bool{}
+	var binaries []string
+	err := walkLegacy(root, sources, contextPaths, func(f legacyFile) {
+		if f.Binary {
+			binaries = append(binaries, f.Rel)
+			return
+		}
+		stat, err := os.Stat(f.Read)
 		if err != nil {
-			return nil, fmt.Errorf("no se puede leer %s: %w", src.Path, err)
+			out.Warnings = append(out.Warnings, fmt.Sprintf("%s no se pudo leer (%v) y sus requisitos no ocupan números", f.Rel, err))
+			return
+		}
+		if stat.Size() > maxSourceFileSize {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("%s supera 32 MiB y no se lee: sus requisitos no ocupan números; divídelo en documentos menores", f.Rel))
+			return
+		}
+		data, err := os.ReadFile(f.Read)
+		if err != nil {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("%s no se pudo leer (%v) y sus requisitos no ocupan números", f.Rel, err))
+			return
 		}
 		valid, _ := pattern.Scan(string(data))
 		for _, id := range valid {
 			if !seen[id] {
 				seen[id] = true
-				ids = append(ids, id)
+				out.IDs = append(out.IDs, id)
 			}
 		}
+	})
+	if err != nil {
+		return LegacyRead{}, err
 	}
-	sort.Strings(ids)
-	return ids, nil
+	sort.Strings(out.IDs)
+	if len(binaries) > 0 {
+		out.Warnings = append(out.Warnings, legacyBinariesNote(binaries))
+	}
+	return out, nil
+}
+
+// legacyBinariesNote resume los binarios del legado: el recuento y hasta tres ejemplos.
+func legacyBinariesNote(binaries []string) string {
+	sort.Strings(binaries)
+	examples := binaries
+	more := ""
+	if len(examples) > maxLegacyBinaryExamples {
+		examples, more = examples[:maxLegacyBinaryExamples], ", …"
+	}
+	return fmt.Sprintf("%d binarios del legado (.docx, .xlsx, .pdf) no se leen y sus requisitos no ocupan números: %s%s", len(binaries), strings.Join(examples, ", "), more)
+}
+
+// AuditLegacy revisa cada entrada de `sdd.legacy_sources` por separado, sin leer contenido, y
+// devuelve los avisos ya redactados para `workspace validate` y `doctor`: una entrada ausente o
+// inválida, una carpeta con más de maxFiles candidatos (la condición con la que
+// `adopt scan --source` falla con LimitError; `archive-integrate` la lee entera, así que solo
+// avisa) y los binarios que no se leen. Cuenta los candidatos de cada entrada y deja de contar
+// al superar maxFiles, aunque sigue recorriendo para listar los binarios.
+func AuditLegacy(root string, sources, contextPaths []string) []string {
+	var warnings []string
+	for _, entry := range sources {
+		candidates := 0
+		var binaries []string
+		err := walkLegacy(root, []string{entry}, contextPaths, func(f legacyFile) {
+			if candidates <= maxFiles {
+				candidates++
+			}
+			if f.Binary {
+				binaries = append(binaries, f.Rel)
+			}
+		})
+		if err != nil {
+			warnings = append(warnings, err.Error())
+			continue
+		}
+		if candidates > maxFiles {
+			warnings = append(warnings, fmt.Sprintf("%s: `%s` tiene más de %d ficheros candidatos; `archive-integrate` la lee entera, pero `axiom archive adopt scan --source %s` no puede inventariarla de una vez: adóptala por subcarpetas o por secciones (`--source <documento>#<ancla>`)", LegacySourcesKey, entry, maxFiles, entry))
+		}
+		if len(binaries) > 0 {
+			warnings = append(warnings, fmt.Sprintf("%s: `%s`: %s", LegacySourcesKey, entry, legacyBinariesNote(binaries)))
+		}
+	}
+	return warnings
 }

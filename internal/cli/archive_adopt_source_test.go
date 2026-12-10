@@ -192,3 +192,61 @@ func TestArchiveAdoptCheckWithSourceOnlyDemandsThatOrigin(t *testing.T) {
 		t.Fatal("check no admite --source: el alcance lo fija el inventario")
 	}
 }
+
+// Alcance por sección (RF-ADP-07): `adopt scan --source <documento>#<ancla>`.
+
+const adoptCLIAreas = "# Doc\n\nIntro.\n\n## Area A\n\nTexto A.\n\n### A1\n\nTexto A1.\n\n## Area B\n\nTexto B.\n\n### B1\n\nTexto B1.\n"
+
+func TestArchiveAdoptScanSourceAnchorWritesScopedInventory(t *testing.T) {
+	ws := workspacetest.Embedded(t, ".")
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "req.md"), adoptCLIAreas)
+
+	stdout, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master, "--source", "docs/req.md#area-a", "--change", adoptCLIChange, "--json")
+	if err != nil {
+		t.Fatalf("archive adopt scan --source doc#ancla: %v\n%s", err, stdout)
+	}
+	if _, scope := adoptScanPaths(t, stdout); !reflect.DeepEqual(scope, []string{"docs/req.md#area-a"}) {
+		t.Fatalf("scope = %v", scope)
+	}
+	inv, err := adoption.ReadInventory(adoptChangeRoot(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(inv.Scope, []string{"docs/req.md#area-a"}) || len(inv.Sources) != 1 {
+		t.Fatalf("inventario escrito = %+v", inv)
+	}
+	var anchors []string
+	for _, u := range inv.Sources[0].Units {
+		anchors = append(anchors, u.Anchor)
+	}
+	if !reflect.DeepEqual(anchors, []string{"area-a", "a1"}) {
+		t.Fatalf("unidades escritas = %v, quería [area-a a1]", anchors)
+	}
+
+	text, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master, "--source", "docs/req.md#area-a", "--change", adoptCLIChange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "--source docs/req.md#area-a") && !strings.Contains(text, "--source 'docs/req.md#area-a'") {
+		t.Fatalf("la continuación debe repetir el ancla:\n%s", text)
+	}
+}
+
+func TestArchiveAdoptScanSourceAnchorMissingWritesNothing(t *testing.T) {
+	ws := workspacetest.Embedded(t, ".")
+	workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "req.md"), adoptCLIAreas)
+	before := adoptSnapshot(t, ws.Master)
+
+	stdout, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master, "--source", "docs/req.md#area-z", "--change", adoptCLIChange)
+	if err == nil {
+		t.Fatalf("un ancla inexistente debe ser un error:\n%s", stdout)
+	}
+	for _, want := range []string{"docs/req.md#area-z", "#area-a", "#b1"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("el error debe contener %q: %v", want, err)
+		}
+	}
+	if after := adoptSnapshot(t, ws.Master); !reflect.DeepEqual(before, after) {
+		t.Fatalf("con un ancla inexistente no se escribe nada: %v", contextCLIChanged(before, after))
+	}
+}

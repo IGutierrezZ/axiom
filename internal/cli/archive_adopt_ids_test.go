@@ -265,3 +265,40 @@ func TestAdoptIDsOriginWithoutIDsUsesTheDefaultPattern(t *testing.T) {
 		t.Fatalf("la spec viva usa REQ-40.1 y REQ-40.2:\n%s", spec)
 	}
 }
+
+// H-75: el JSON de `scan` lleva `templates` y `matches_proposal` se evalúa con la lista entera.
+func TestArchiveAdoptIDsScanJSONTemplatesAndMatchesProposal(t *testing.T) {
+	const doc = "# R\n\n## RF-001 Alta\n\nA.\n\n## RNF-001 Rendimiento\n\nB.\n"
+	cases := []struct {
+		name, declare string
+		matches       bool
+	}{
+		{"la lista declarada las incluye todas", "sdd:\n  id_pattern: [\"RNF-<NNN>\", \"RF-<NNN>\"]\n", true},
+		{"falta una plantilla propuesta", "sdd:\n  id_pattern: \"RF-<NNN>\"\n", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ws := workspacetest.Embedded(t, ".")
+			workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "requisitos.md"), doc)
+			declareAdoptPattern(t, ws, tc.declare)
+			stdout, err := runArchiveAdoptCLI(t, "scan", "--path", ws.Master, "--json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var report adoptScanReport
+			if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+				t.Fatal(err)
+			}
+			proposal := report.ProposedIDPattern
+			if proposal == nil || strings.Join(proposal.Templates, ",") != "RF-<NNN>,RNF-<NNN>" || proposal.Template != "RF-<NNN>" {
+				t.Fatalf("propuesta = %+v", proposal)
+			}
+			if !strings.Contains(stdout, `"templates"`) {
+				t.Errorf("el JSON debe llevar templates:\n%s", stdout)
+			}
+			if report.DeclaredIDPattern == nil || report.DeclaredIDPattern.MatchesProposal != tc.matches {
+				t.Fatalf("declared_id_pattern = %+v, matches_proposal esperado %v", report.DeclaredIDPattern, tc.matches)
+			}
+		})
+	}
+}

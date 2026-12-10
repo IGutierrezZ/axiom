@@ -34,7 +34,9 @@ const (
 // propone a partir de los identificadores propios de las unidades. Nunca se escribe en
 // axiom.yaml: es una propuesta para que la persona la declare.
 type PatternProposal struct {
-	Template  string            `yaml:"template,omitempty" json:"template,omitempty"`
+	Template string `yaml:"template,omitempty" json:"template,omitempty"`
+	// Templates es una plantilla por esquema, la más frecuente primero; Template es la primera.
+	Templates []string          `yaml:"templates,omitempty" json:"templates,omitempty"`
 	IDs       int               `yaml:"ids" json:"ids"`
 	Evidence  []PatternEvidence `yaml:"evidence" json:"evidence"`
 	Conflicts []PatternConflict `yaml:"conflicts,omitempty" json:"conflicts,omitempty"`
@@ -145,18 +147,89 @@ func ProposePattern(sources []Source) *PatternProposal {
 	}
 
 	p := &PatternProposal{IDs: len(owned), Evidence: evidenceOf(owned)}
-	scheme := schemeConflicts(owned)
-	p.Conflicts = append(p.Conflicts, scheme...)
-	if len(scheme) == 0 {
-		template := buildTemplate(owned)
-		if bad := validateTemplate(template, owned); bad != nil {
-			p.Conflicts = append(p.Conflicts, *bad)
-		} else {
-			p.Template = template
+	templates, conflicts := proposeTemplates(owned)
+	p.Templates = templates
+	if len(templates) > 0 {
+		p.Template = templates[0]
+	}
+	p.Conflicts = append(p.Conflicts, conflicts...)
+	p.Conflicts = append(p.Conflicts, unitConflicts(templates, unitKeys, unitIDs)...)
+	return p
+}
+
+// schemeKey identifica el esquema de un identificador: prefijo, separador, presencia de
+// dominio y separador tras el dominio.
+func schemeKey(p idParts) string {
+	if p.domain != "" {
+		return p.prefix + p.sep1 + "<DOM>" + p.sep2
+	}
+	return p.prefix + p.sep1
+}
+
+// proposeTemplates agrupa los identificadores propios por esquema y propone una plantilla
+// por grupo, la del grupo con más identificadores primero y, a igualdad, por orden
+// alfabético. Es todo o nada: si algún grupo no tiene plantilla válida, o la lista no es
+// aceptable por reqid.ParseList y no reconoce todos los identificadores, no se propone
+// ninguna y se devuelven los conflictos de esquema (la mezcla) y el del fallo.
+func proposeTemplates(owned []ownedID) ([]string, []PatternConflict) {
+	groups := map[string][]ownedID{}
+	for _, o := range owned {
+		key := schemeKey(o.parts)
+		groups[key] = append(groups[key], o)
+	}
+	type candidate struct {
+		template string
+		count    int
+	}
+	var candidates []candidate
+	var failure *PatternConflict
+	for _, group := range groups {
+		template := buildTemplate(group)
+		if bad := validateTemplate(template, group); bad != nil {
+			if failure == nil {
+				failure = bad
+			}
+			continue
+		}
+		candidates = append(candidates, candidate{template: template, count: len(group)})
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].count != candidates[j].count {
+			return candidates[i].count > candidates[j].count
+		}
+		return candidates[i].template < candidates[j].template
+	})
+	templates := make([]string, len(candidates))
+	for i, c := range candidates {
+		templates[i] = c.template
+	}
+	if failure == nil {
+		failure = validateTemplates(templates, owned)
+	}
+	if failure != nil {
+		return nil, append(schemeConflicts(owned), *failure)
+	}
+	return templates, nil
+}
+
+// validateTemplates comprueba la lista entera: debe aceptarla reqid.ParseList y su patrón
+// compuesto debe reconocer todos los identificadores propios.
+func validateTemplates(templates []string, owned []ownedID) *PatternConflict {
+	pattern, err := reqid.ParseList(templates)
+	if err != nil {
+		return &PatternConflict{Code: ConflictTemplateInvalid, Detail: fmt.Sprintf("la lista de plantillas %q no es válida: %v", templates, err)}
+	}
+	var bad []string
+	for _, o := range owned {
+		if !pattern.Valid(o.parts.id) {
+			bad = append(bad, o.parts.id)
 		}
 	}
-	p.Conflicts = append(p.Conflicts, unitConflicts(p.Template, unitKeys, unitIDs)...)
-	return p
+	if len(bad) > 0 {
+		return &PatternConflict{Code: ConflictTemplateInvalid,
+			Detail: fmt.Sprintf("la lista de plantillas %q no reconoce %d identificador(es)", templates, len(bad)), IDs: firstN(bad, 3)}
+	}
+	return nil
 }
 
 // evidenceOf cuenta los identificadores por valor de cada dimensión, en orden fijo.
@@ -344,9 +417,9 @@ func firstN(ids []string, n int) []string {
 }
 
 // unitConflicts detecta las unidades con varios identificadores propios y los
-// identificadores repetidos en varias unidades u orígenes. Con plantilla se compara por
+// identificadores repetidos en varias unidades u orígenes. Con plantillas se compara por
 // (serie, número) y sin ella, por cadena.
-func unitConflicts(template string, unitKeys []string, unitIDs map[string][]string) []PatternConflict {
+func unitConflicts(templates []string, unitKeys []string, unitIDs map[string][]string) []PatternConflict {
 	var out []PatternConflict
 	seen := map[string]bool{}
 	var orderedUnits []string
@@ -365,18 +438,23 @@ func unitConflicts(template string, unitKeys []string, unitIDs map[string][]stri
 		}
 	}
 
-	var pattern reqid.Pattern
-	havePattern := false
-	if template != "" {
-		if pt, err := reqid.Parse(template); err == nil {
-			pattern, havePattern = pt, true
+	// Un patrón por plantilla: la clave de la serie de reqid no lleva el literal (RF-/RNF-),
+	// así que se antepone la plantilla con la que encaja el identificador (la primera, como
+	// en un patrón compuesto).
+	var patterns []reqid.Pattern
+	for _, template := range templates {
+		pt, err := reqid.Parse(template)
+		if err != nil {
+			patterns = nil
+			break
 		}
+		patterns = append(patterns, pt)
 	}
 	compare := func(id string) string {
-		if havePattern {
+		for i, pattern := range patterns {
 			if s, ok := pattern.Series(id); ok {
 				if n, ok := pattern.Number(id); ok {
-					return fmt.Sprintf("%s#%d", s.Key(), n)
+					return fmt.Sprintf("%s|%s#%d", templates[i], s.Key(), n)
 				}
 			}
 		}
