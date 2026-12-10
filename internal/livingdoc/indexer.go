@@ -23,7 +23,8 @@ var (
 // identificador de un requisito con el patrón del proyecto (reqid.Pattern; el valor cero
 // es el patrón por defecto, `REQ-<n>.<m>`).
 type Indexer struct {
-	pattern reqid.Pattern
+	pattern       reqid.Pattern
+	specDocuments []string // tipos de documento tipado activados (sdd.spec_documents)
 }
 
 // NewIndexer crea una nueva instancia del indexador de documentación viva.
@@ -78,6 +79,10 @@ func (idx *Indexer) ScanSpecs(specsRoot string) (*LivingCatalog, []string, error
 
 	if err != nil {
 		return nil, nil, err
+	}
+
+	if len(idx.specDocuments) > 0 {
+		allWarnings = append(allWarnings, idx.attachTypedDocuments(specsRoot, catalog)...)
 	}
 
 	sort.Slice(catalog.Specs, func(i, j int) bool {

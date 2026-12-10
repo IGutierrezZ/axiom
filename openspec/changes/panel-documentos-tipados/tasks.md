@@ -33,7 +33,7 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
 
 ## Fase 2: Unidad 2, documentos tipados en `livingdoc` (Decisiones 1-4)
 
-- [ ] 2.1 RED: crear `internal/livingdoc/typed_test.go` con fixtures sintéticos en `t.TempDir()` (`workspacetest.Embedded`) que cubran, uno a uno, los escenarios del spec:
+- [x] 2.1 RED: crear `internal/livingdoc/typed_test.go` con fixtures sintéticos en `t.TempDir()` (`workspacetest.Embedded`) que cubran, uno a uno, los escenarios del spec:
   - Sin la clave, con `proyecto/{spec.md, glosario.md}`: catálogo igual al del fixture sin `glosario.md` (salvo `LastSync`), `Warnings` igual y JSON sin `"documents"`; un `glosario.md` que es un directorio no produce aviso (no se mira).
   - `[glosario, flujos]`: orden canónico, `path` relativa `openspec/specs/proyecto/glosario.md`, entradas sin cuerpo; un `### ` dentro de una valla no cuenta.
   - Capacidad `datos` con solo `glosario.md`: aparece con `Requirements` vacío no nulo y 0 escenarios; catálogo ordenado por dominio.
@@ -42,12 +42,12 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
   - `glosario.md` activado e ilegible (directorio): aviso que lo nombra y el catálogo no falla.
   - Detalle (`GetSpecDetail`): `datos` solo glosario da `content == ""` y `documents[0].content` íntegro; `proyecto` con ambos conserva `content` de `spec.md` y documentos con contenido; sin la clave, `datos` da el error de hoy; con `[flujos]` y solo `glosario.md` da error (404 en el handler).
   Cubre: prov:LDO:1, prov:LDO:2, prov:LDO:3, RF-LDO-10.
-- [ ] 2.2 Crear `internal/livingdoc/typed.go`: `SpecDocument`, `EntryMeta`, `(*Indexer).WithSpecDocuments` (clon, gemelo de `WithPattern`), `attachTypedDocuments`, `readTypedDocuments` (`nil, nil` sin tipos antes de tocar el disco; recorrido desde `workspace.SpecDocumentTypes()`; `openspecdoc.ParseEntries`), `typedOnlyEntry` y los textos de los avisos en castellano de la tabla de la Decisión 3.
-- [ ] 2.3 Modificar `internal/livingdoc/types.go`: `LivingSpecEntry.Documents []SpecDocument` con `json:"documents,omitempty"`.
-- [ ] 2.4 Modificar `internal/livingdoc/indexer.go`: campo privado `specDocuments []string` y una llamada a `attachTypedDocuments` en `ScanSpecs`, antes de ordenar, solo con `len(idx.specDocuments) > 0`; el `WalkDir` de `spec.md` queda intacto.
-- [ ] 2.5 Modificar `internal/livingdoc/service.go`: `indexerFor(loc)` aplica siempre `WithSpecDocuments(loc.Declarations.SDD.SpecDocuments)` (o `nil` con `SDD == nil`, también en la rama que degrada el patrón); `GetSpecDetail` cae a los documentos tipados solo con `fs.ErrNotExist` y adjunta los documentos con `content` cuando hay `spec.md`; otros errores y la ausencia de documentos conservan el error actual.
+- [x] 2.2 Crear `internal/livingdoc/typed.go`: `SpecDocument`, `EntryMeta`, `(*Indexer).WithSpecDocuments` (clon, gemelo de `WithPattern`), `attachTypedDocuments`, `readTypedDocuments` (`nil, nil` sin tipos antes de tocar el disco; recorrido desde `workspace.SpecDocumentTypes()`; `openspecdoc.ParseEntries`), `typedOnlyEntry` y los textos de los avisos en castellano de la tabla de la Decisión 3.
+- [x] 2.3 Modificar `internal/livingdoc/types.go`: `LivingSpecEntry.Documents []SpecDocument` con `json:"documents,omitempty"`.
+- [x] 2.4 Modificar `internal/livingdoc/indexer.go`: campo privado `specDocuments []string` y una llamada a `attachTypedDocuments` en `ScanSpecs`, antes de ordenar, solo con `len(idx.specDocuments) > 0`; el `WalkDir` de `spec.md` queda intacto.
+- [x] 2.5 Modificar `internal/livingdoc/service.go`: `indexerFor(loc)` aplica siempre `WithSpecDocuments(loc.Declarations.SDD.SpecDocuments)` (o `nil` con `SDD == nil`, también en la rama que degrada el patrón); `GetSpecDetail` cae a los documentos tipados solo con `fs.ErrNotExist` y adjunta los documentos con `content` cuando hay `spec.md`; otros errores y la ausencia de documentos conservan el error actual.
   Verificación local: `gofmt -l internal/livingdoc`; `go vet ./internal/livingdoc/...`. En CI: `typed_test.go` y las pruebas existentes (`livingdoc_test.go`, `indexer_pattern_test.go`, `service_planning_home_test.go`, `spec_detail_path_test.go`) sin cambios.
-- [ ] 2.6 Commit `feat(livingdoc): listar documentos tipados de las capacidades`.
+- [x] 2.6 Commit `feat(livingdoc): listar documentos tipados de las capacidades`.
 
 ## Fase 3: Unidad 3, ruta de avance y trinquete (Decisiones 6-8)
 
