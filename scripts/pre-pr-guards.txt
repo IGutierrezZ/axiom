@@ -16,3 +16,6 @@
 ./internal/dashboard TestIncrementStylesDefineTheirComponentsWithTokens
 ./internal/assets TestToolchainMetaTestsRunInExactlyOneJob
 ./internal/sizeratchet TestProductionSizesDoNotGrow
+./internal/components TestGoldenSDD_Claude
+./internal/components TestGoldenCombined_Claude
+./internal/components TestGoldenSkills_Claude
