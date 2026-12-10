@@ -62,7 +62,8 @@ func TestIntegrationsTasksCreateDryRunShowsTheTaskWithoutCreatingOrLinking(t *te
 
 	code, got, _, errOut := e.tasksCLI(t, "create", "--change", "x", "--dry-run")
 
-	if code != 0 || !got.DryRun {
+	// H-153a: el verbo sale dry_run, como summary push y time record, no done.
+	if code != 0 || !got.DryRun || got.Status != trackerStatusDryRun {
 		t.Fatalf("código %d, salida %+v, stderr %q", code, got, errOut)
 	}
 	if role := roleResult(t, got, "fullstack"); role.Result != tasksResultDryRun || role.Refusal != nil {
@@ -91,7 +92,7 @@ func TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking(t *testin
 
 	code, got, _, errOut := e.tasksCLI(t, "create", "--change", "x", "--dry-run")
 
-	if code != 0 || !got.DryRun || roleResult(t, got, "fullstack").Result != tasksResultFoundByMark {
+	if code != 0 || !got.DryRun || got.Status != trackerStatusDryRun || roleResult(t, got, "fullstack").Result != tasksResultFoundByMark {
 		t.Fatalf("código %d, salida %+v, stderr %q", code, got, errOut)
 	}
 	after, afterErr := os.ReadFile(linksFile)
