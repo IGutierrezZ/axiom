@@ -131,7 +131,7 @@ Siguen siendo válidas con el código de `main`. El legado se rebasa a la raíz 
 - [x] **T3 · H-153b** — la ayuda de `sdd publish` dice que no consulta compuertas y publica los documentos tal como
   están; prueba de la ayuda. Ruta: inline. La ayuda nombra también `config_commits_included` (H-152) y el manual
   repite la frase. Prueba: `TestSDDPublishHelpDocumentsTheVerb` ampliada. RED/GREEN en la CI.
-- [ ] **T4 · Cierre** — `axiom archive integrate --odd publicacion-legado`.
+- [x] **T4 · Cierre** — `axiom archive integrate --odd publicacion-legado`.
 
 ## Spec viva
 
@@ -575,5 +575,15 @@ Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los comm
 ## Progreso
 
 - Exploración completa; documento creado.
+- T1, T2 y T3 implementadas con sus pruebas; `gofmt -l`, `go vet` de los paquetes tocados y `node --check` limpios
+  en local. RED/GREEN, en la CI de la PR.
+- T4: `axiom archive integrate --odd publicacion-legado` integró RF-PUB-01, RF-PUB-04 y RF-PUB-11 en
+  `openspec/specs/sdd-docs-publication/spec.md` (sin identificadores provisionales).
+- Siguiente paso: PR a mano, CI con `wait`, merge con merge commit y `done`.
 
 ## Commits
+
+- `1e3d1a6` T1 · H-144 — `fix(publish): el legado de sdd.legacy_sources es documentación del cambio`
+- `698288c` T2 · H-152 — `fix(publish): la configuración sube con el cambio dueño de los documentos más antiguos`
+- `a252ab8` T3 · H-153b — `docs(publish): la ayuda de sdd publish dice que no consulta compuertas`
+- T4 · cierre — `docs(odd): cierre de publicacion-legado con la spec viva de sdd-docs-publication`
