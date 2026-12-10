@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
@@ -67,6 +70,35 @@ func TestIntegrationsTasksCreateDryRunShowsTheTaskWithoutCreatingOrLinking(t *te
 	assertPlannedWrite(t, got.PlannedWrites, "POST", "crear un work item de tipo Task")
 	if e.requests("POST") != countWIQL(e) || len(e.links(t)) != 0 {
 		t.Errorf("el dry-run no crea la Task ni el vínculo: %d POST, vínculos %+v", e.requests("POST"), e.links(t))
+	}
+}
+
+// H-107: con la Task ya creada y sin vínculo local, el plugin la encuentra por su marca sin escribir;
+// el dry-run tampoco debe registrar el vínculo en integrations.yaml.
+func TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking(t *testing.T) {
+	e := newTasksEnv(t, kickoff.ExecutionContinuous, tasksDesign)
+	real := trackerBindTask
+	trackerBindTask = func(integrations.Folder, string, integrations.Link, time.Time) (bool, error) {
+		return false, errors.New("disco lleno")
+	}
+	if code, _, _, _ := e.tasksCLI(t, "create", "--change", "x"); code != 1 || e.srv.Created() != 1 {
+		t.Fatalf("la Task debe existir sin vínculo: código %d, creadas %d", code, e.srv.Created())
+	}
+	trackerBindTask = real
+	linksFile := filepath.Join(e.changeRoot, integrations.LinksFile)
+	before, beforeErr := os.ReadFile(linksFile)
+
+	code, got, _, errOut := e.tasksCLI(t, "create", "--change", "x", "--dry-run")
+
+	if code != 0 || !got.DryRun || roleResult(t, got, "fullstack").Result != tasksResultFoundByMark {
+		t.Fatalf("código %d, salida %+v, stderr %q", code, got, errOut)
+	}
+	after, afterErr := os.ReadFile(linksFile)
+	if !bytes.Equal(before, after) || (beforeErr == nil) != (afterErr == nil) || len(e.links(t)) != 0 {
+		t.Errorf("el dry-run no registra el vínculo: antes %q (%v), después %q (%v)", before, beforeErr, after, afterErr)
+	}
+	if e.srv.Created() != 1 {
+		t.Errorf("el dry-run no crea otra Task: %d", e.srv.Created())
 	}
 }
 
