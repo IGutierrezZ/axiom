@@ -246,3 +246,62 @@ func TestEnsureReportsCreatedFromOnlyOnTheRunThatCreatesTheBranch(t *testing.T) 
 		t.Errorf("la repetición no informa createdFrom:\n%s", second)
 	}
 }
+
+// publishUnrelatedBranch publica en el remoto desnudo la rama name con una historia sin relación
+// con main (una rama huérfana), como la de otro repositorio con el mismo nombre de rama.
+func publishUnrelatedBranch(t *testing.T, remote, name string) {
+	t.Helper()
+	scratch := t.TempDir()
+	clone := filepath.Join(scratch, "clon")
+	runGit(t, scratch, "clone", "-q", remote, clone)
+	runGit(t, clone, "switch", "-q", "--orphan", name)
+	writeFile(t, filepath.Join(clone, "ajeno.txt"), name+"\n")
+	runGit(t, clone, "add", "-A")
+	commit(t, clone, "historia ajena en "+name)
+	runGit(t, clone, "push", "-q", "origin", name)
+}
+
+// H-80: `ensure` no adopta una `origin/<rama>` que no desciende de la base; se niega con una
+// continuación y sin crear nada.
+func TestEnsureRefusesToAdoptAPublishedBranchThatDoesNotDescendFromTheBase(t *testing.T) {
+	repo := embeddedCoreProject(t)
+	remote := remoteWithMain(t, repo)
+	publishUnrelatedBranch(t, remote, "feat/x")
+	runGit(t, repo, "fetch", "-q", "origin")
+
+	result := ensureOf(t, repo, "x")
+
+	wantRefusal(t, result, branch.CodeBranchNotFromBase, branch.StatusRefused)
+	for _, want := range []string{"origin/feat/x", "origin/main"} {
+		if !strings.Contains(result.Message, want) {
+			t.Errorf("el mensaje debe nombrar %s: %s", want, result.Message)
+		}
+	}
+	if !strings.Contains(result.Continuation, "--branch") {
+		t.Errorf("la continuación debe ofrecer otro nombre con --branch: %s", result.Continuation)
+	}
+	if got := runGit(t, repo, "branch", "--list", "feat/x"); got != "" {
+		t.Errorf("no debía crearse feat/x, hay %q", got)
+	}
+}
+
+// H-80, decisión B: una rama publicada que se quedó atrás porque la base avanzó comparte historia
+// con ella y se sigue adoptando.
+func TestEnsureAdoptsAPublishedBranchLeftBehindByTheBase(t *testing.T) {
+	repo := embeddedCoreProject(t)
+	remote := remoteWithMain(t, repo)
+	published := publishBranch(t, remote, "feat/x")
+	scratch := t.TempDir()
+	clone := filepath.Join(scratch, "clon")
+	runGit(t, scratch, "clone", "-q", remote, clone)
+	writeFile(t, filepath.Join(clone, "avance.txt"), "main avanza\n")
+	runGit(t, clone, "add", "-A")
+	commit(t, clone, "main avanza tras publicar feat/x")
+	runGit(t, clone, "push", "-q", "origin", "main")
+	runGit(t, repo, "fetch", "-q", "origin")
+
+	result := ensureOf(t, repo, "x")
+
+	wantReady(t, result)
+	wantAdopted(t, repo, branchByName(t, onlyRepository(t, result), "feat/x"), published)
+}

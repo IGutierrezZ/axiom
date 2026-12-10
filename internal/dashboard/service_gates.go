@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
@@ -32,6 +33,7 @@ const (
 	codeGateNotCheckpointed  = "gate_not_checkpointed"
 	codePublishUnavailable   = "publish_unavailable"
 	codePublicationCodeUnpub = "publication_code_unpublished"
+	codePublicationForeign   = "publication_foreign_unpublished"
 	codePublicationNA        = "publication_unavailable"
 	codePublicationBranch    = "publication_branch_mismatch"
 	codeGateRecordFailed     = "gate_record_failed"
@@ -598,6 +600,13 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 			"sube el código tú con `"+publication.PushCommand+"` y repite la publicación")
 		refusal.Details = map[string]any{"pushCommand": publication.PushCommand, "codeCommits": publication.CodeCommits}
 		return nil, refusal
+	case "foreign_unpublished":
+		// H-112: lo ajeno se publica con su propio cambio; nunca se propone el push de la rama.
+		refusal := marksRefuse(http.StatusConflict, codePublicationForeign,
+			"la rama tiene commits sin subir con documentos ajenos a este cambio: la publicación de documentos no los sube y no se ha ejecutado nada",
+			foreignContinuation(publication, stop.WorkspaceRoot))
+		refusal.Details = map[string]any{"foreignCommits": publication.ForeignCommits, "changes": publication.ForeignChanges, "config": publication.ForeignConfig}
+		return nil, refusal
 	default:
 		refusal := marksRefuse(http.StatusConflict, codePublicationNA,
 			"la publicación no se puede calcular ahora ("+publication.Unavailable+"); no se ha tocado nada",
@@ -636,4 +645,18 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 	}
 	return &GatePublished{Status: result.Status, Remote: result.Remote, Branch: result.Branch, Commit: result.Commit,
 		Pushed: result.PushedSHA, UncommittedDocs: docs, Resume: resume, Notices: gateNotices(result.Notices)}, nil
+}
+
+// foreignContinuation dice qué hacer con lo ajeno (H-112), como `foreign_docs_unpublished` de
+// `axiom sdd publish`: publicar antes cada cambio ajeno con su propia orden y revisar la
+// configuración, que no es documento de ningún cambio. Nunca da la orden de push de la rama.
+func foreignContinuation(publication *sddstatus.PublicationProjection, workspaceRoot string) string {
+	var steps []string
+	for _, other := range publication.ForeignChanges {
+		steps = append(steps, "publica antes el cambio "+other+" con `axiom sdd publish --change "+other+" --cwd "+workspaceRoot+"`")
+	}
+	if publication.ForeignConfig != "" {
+		steps = append(steps, "revisa los commits de "+publication.ForeignConfig+": no es documento de ningún cambio y Axiom no la sube; súbelos tú tras revisarlos")
+	}
+	return strings.Join(append(steps, "y repite la publicación"), "; ")
 }

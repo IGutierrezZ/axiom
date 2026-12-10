@@ -38,7 +38,7 @@ Fuera de alcance: secretos de integraciones (siguen en la pantalla Integraciones
 - [x] **T3 · Modo «unirse» en el modal** (inline): al elegir una carpeta configurada, el modal muestra lo compartido en solo lectura, oculta topología, specs y roles, ofrece autofetch y llama a `/api/projects/add`. Lógica pura en `core/projectform.js` con pruebas `node --test`.
 - [x] **T4 · Explorador en las claves de ruta de Ajustes** (inline): el catálogo marca `sdd.legacy_sources` (la única clave de ruta editable) con selector de carpeta y su base; el control pinta el botón y relativiza la ruta elegida. Pruebas Go y `node --test`.
 - [x] **T5 · Explorador en la raíz de worktrees** (inline): botón en el alta y en Ajustes › Preferencias personales. Se corrige T4: `workspace.specs_repository` y `workspace.root` son de solo lectura en Ajustes (no llevan control ni botón), así que la marca de carpeta queda solo en `sdd.legacy_sources` y desaparece la base «carpeta maestra».
-- [x] **T6 · Cierre**: spec viva integrada con `axiom archive integrate --odd` (RF-HUB-18 y RF-WEB-64), comprobaciones focalizadas. La guarda de tamaño exigió no crecer `server.go`, `service.go` y `types.go`: lo del alta «unirse» (`handleProjectsAdd`, `handleProjectsInspect`, `AddProject`, `autoRegister`, `ProjectAddRequest`) pasa a `internal/dashboard/projects_join.go` y se baja `.size-baseline.txt`. Se retira la guarda local de origen añadida en T2 a `add`: el middleware `withHeaders` ya rechaza mutaciones de origen ajeno (`security_headers_test.go`).
+- [x] **T6 · Cierre**: spec viva integrada con `axiom archive integrate --odd` (RF-HUB-18 y RF-WEB-66), comprobaciones focalizadas. La guarda de tamaño exigió no crecer `server.go`, `service.go` y `types.go`: lo del alta «unirse» (`handleProjectsAdd`, `handleProjectsInspect`, `AddProject`, `autoRegister`, `ProjectAddRequest`) pasa a `internal/dashboard/projects_join.go` y se baja `.size-baseline.txt`. Se retira la guarda local de origen añadida en T2 a `add`: el middleware `withHeaders` ya rechaza mutaciones de origen ajeno (`security_headers_test.go`).
 
 ## Criterios de aceptación
 
@@ -105,7 +105,7 @@ Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, 
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-64)
+### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-66)
 
 Cada campo editable del panel que pide una ruta de carpeta DEBE ofrecer un botón que abre el explorador de carpetas: la carpeta del proyecto, los repositorios de los roles y la raíz de worktrees del alta, la raíz de worktrees de las preferencias personales y las claves de ruta editables del catálogo de ajustes (hoy, `sdd.legacy_sources`). El catálogo DEBE declarar qué claves son rutas de carpeta y respecto a qué carpeta son relativas (la raíz del workspace), y `GET /api/settings` DEBE publicar esa carpeta base; al elegir una carpeta dentro de la base, el campo DEBE recibir la ruta relativa y, fuera de ella, la absoluta. Una clave de solo lectura no lleva el botón. En una lista de rutas, la carpeta elegida DEBE añadirse como una línea nueva si no estaba.
 
@@ -131,7 +131,7 @@ assignments:
     capability: multi-project-hub
     requirement: Unirse a un Proyecto ya Configurado sin Reconfigurar lo Compartido (RF-HUB-18)
   - provisional: prov:WEB:1
-    definitive: RF-WEB-64
+    definitive: RF-WEB-66
     capability: local-web-dashboard
-    requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-64)
+    requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-66)
 ```

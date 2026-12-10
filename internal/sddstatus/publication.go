@@ -21,6 +21,11 @@ const (
 	// publicationCodeUnpublished: unpushed commits touch code, so `axiom sdd publish` would refuse;
 	// it is informational and carries the push command for the person (decision D1).
 	publicationCodeUnpublished = "code_unpublished"
+	// publicationForeignUnpublished: unpushed commits carry documents of another change or the
+	// versioned configuration (H-112), so `axiom sdd publish` would refuse with
+	// `foreign_docs_unpublished`; it is informational, names the changes to publish first and never
+	// carries a push command, which would push what is foreign and skip its guard.
+	publicationForeignUnpublished = "foreign_unpublished"
 	// publicationUnavailable: the state could not be calculated; Unavailable names the code.
 	publicationUnavailable = "unavailable"
 )
@@ -32,6 +37,7 @@ const (
 	publicationReasonRemoteBranch    = "remote_branch_missing"
 	publicationReasonCodeCommits     = "code_commits"
 	publicationReasonRangeTooBig     = "range_too_big"
+	publicationReasonForeignDocs     = "foreign_docs"
 )
 
 // PublicationProjection is the additive `publication` field of `axiom sdd status --json`
@@ -41,8 +47,8 @@ const (
 // without it is byte-identical to the one that predates it. It is computed with reads only: no
 // network, no writes, and it never changes `nextRecommended`, the dependencies or the blocked reasons.
 type PublicationProjection struct {
-	State       string   `json:"state"`                 // pending | code_unpublished | unavailable
-	Reasons     []string `json:"reasons,omitempty"`     // docs_uncommitted, branch_ahead, remote_branch_missing, code_commits, range_too_big
+	State       string   `json:"state"`                 // pending | code_unpublished | foreign_unpublished | unavailable
+	Reasons     []string `json:"reasons,omitempty"`     // docs_uncommitted, branch_ahead, remote_branch_missing, code_commits, range_too_big, foreign_docs
 	Archive     bool     `json:"archive,omitempty"`     // archive moment (archive branch)
 	Remote      string   `json:"remote,omitempty"`      // always "origin" when there is a target
 	Branch      string   `json:"branch,omitempty"`      // the branch that is published
@@ -50,7 +56,12 @@ type PublicationProjection struct {
 	Invocation  string   `json:"invocation,omitempty"`  // pending only: the same as gateQuestion.publication
 	PushCommand string   `json:"pushCommand,omitempty"` // code_unpublished only: for the person to run
 	CodeCommits []string `json:"codeCommits,omitempty"` // code_unpublished only
-	Unavailable string   `json:"unavailable,omitempty"` // unavailable only
+	// foreign_unpublished only (H-112): the unpushed commits with documents of another change or
+	// with the versioned configuration, the other changes to publish first and the configuration path.
+	ForeignCommits []string `json:"foreignCommits,omitempty"`
+	ForeignChanges []string `json:"foreignChanges,omitempty"`
+	ForeignConfig  string   `json:"foreignConfig,omitempty"`
+	Unavailable    string   `json:"unavailable,omitempty"` // unavailable only
 }
 
 // publicationEngine is the branch engine the status reads from: the test variable when a test
@@ -204,6 +215,22 @@ func projectPublication(state branch.PublicationState, workspaceRoot, change str
 		return reasons
 	}
 	switch {
+	// H-112: documents of another change or the configuration among the unpushed commits. `publish`
+	// refuses them before committing anything (`foreign_docs_unpublished`, H-106), so they come
+	// before the uncommitted documentation, and the state carries neither invocation nor push command.
+	case len(state.ForeignCommits) > 0:
+		projection.State = publicationForeignUnpublished
+		projection.Reasons = []string{publicationReasonForeignDocs}
+		if len(state.DirtyDocs) > 0 {
+			projection.Reasons = append(projection.Reasons, publicationReasonDocsUncommitted)
+		}
+		if len(state.CodeCommits) > 0 || len(role.commits) > 0 {
+			projection.Reasons = append(projection.Reasons, publicationReasonCodeCommits)
+		}
+		projection.Reasons = remoteBranchMissing(projection.Reasons)
+		projection.ForeignCommits = slices.Clone(state.ForeignCommits)
+		projection.ForeignChanges = slices.Clone(state.ForeignChanges)
+		projection.ForeignConfig = state.ForeignConfig
 	case len(state.DirtyDocs) > 0:
 		projection.State = publicationPending
 		projection.Reasons = []string{publicationReasonDocsUncommitted}

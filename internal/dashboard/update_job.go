@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"sync"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/hub"
 	"github.com/IGutierrezZ/axiom/v4/internal/update"
 	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
@@ -497,9 +497,10 @@ func (s *Service) runPostUpdateSync() {
 	}()
 
 	version := s.versions.current()
-	// Sin axiom.yaml no hay workspace de Axiom que sincronizar: el ámbito workspace
-	// escribe en la carpeta, y no se hace en un directorio cualquiera.
-	if !fileExists(filepath.Join(s.getRootPath(), "axiom.yaml")) {
+	// Sin axiom.yaml propio ni puntero .axiom-workspace no hay workspace de Axiom que sincronizar:
+	// el ámbito workspace escribe en la carpeta, y no se hace en un directorio cualquiera. La regla
+	// es la del hub, así que la maestra de un multirepo se sincroniza (H-61).
+	if !hub.IsConfiguredAt(s.getRootPath()) {
 		j.finish(updatePhaseDone, fmt.Sprintf("Axiom se ha actualizado a %s. La carpeta abierta no es un workspace de Axiom: no hay nada que sincronizar.", version), "",
 			&UpdateSyncSummary{SkippedReason: "no-workspace"})
 		return

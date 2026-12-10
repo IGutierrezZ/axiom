@@ -1993,21 +1993,34 @@ En un proyecto `multirepo`, los ajustes por repositorio DEBEN ofrecer el reposit
 
 ### Requirement: La atención del panel sigue el status nativo (RF-WEB-61)
 
-El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros.
+El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros. La consulta del status nativo de una ronda del listado DEBE tener un límite de tiempo total: agotado, los cambios que faltan conservan la inferencia por ficheros en esa ronda y NO DEBEN guardarse en la caché del listado, de modo que la ronda siguiente los consulte.
+(Previously: el listado consultaba el status de cada cambio activo sin límite de tiempo)
 
 #### Scenario: Compuerta spec pendiente
 - **DADO** un cambio activo con spec y sin design cuyo status dice `nextRecommended: await-gate` con la compuerta `spec`
 - **CUANDO** se abre Inicio
 - **ENTONCES** el cambio aparece con «Compuerta spec pendiente» y no con «Listo para design»
 
+#### Scenario: Límite de tiempo agotado
+- **DADO** un proyecto con muchos cambios activos cuyo status tarda más que el límite de la ronda
+- **CUANDO** se lista
+- **ENTONCES** el listado responde sin esperar al resto, con la inferencia por ficheros en los cambios no consultados
+- **Y** la ronda siguiente consulta esos cambios
+
 ### Requirement: Proyecto configurado por el puntero de workspace (RF-WEB-62)
 
-El selector de proyectos DEBE considerar configurado un proyecto cuya carpeta registrada tenga un `axiom.yaml` propio o un puntero `.axiom-workspace` que resuelva a uno.
+El panel DEBE considerar configurado un proyecto cuya carpeta registrada tenga un `axiom.yaml` propio o un puntero `.axiom-workspace` que resuelva a uno, con la misma regla en todos sus usos: el selector de proyectos, Inicio, el alta en el hub al arrancar, los roles y la barrera, el repositorio de specs, el respaldo bajo demanda y la sincronización tras actualizar. El `axiom.yaml` que leen es el efectivo que resuelve `workspace.Locate`; una carpeta sin puntero ni `axiom.yaml` propio no está configurada aunque una subcarpeta tenga uno.
+(Previously: solo el selector de proyectos seguía la regla; el alta al arrancar, el respaldo y la sincronización tras actualizar exigían un `axiom.yaml` en la carpeta registrada, e Inicio adivinaba el `axiom.yaml` en subcarpetas)
 
 #### Scenario: Multirepo con puntero
 - **DADO** un multirepo cuya carpeta maestra solo tiene `.axiom-workspace` y cuyo `axiom.yaml` vive en el repositorio de specs
 - **CUANDO** se listan los proyectos del hub
 - **ENTONCES** el proyecto no lleva la etiqueta «Sin configurar»
+
+#### Scenario: El panel arranca en la carpeta maestra
+- **DADO** la carpeta maestra de un multirepo con solo `.axiom-workspace`
+- **CUANDO** el panel arranca en ella
+- **ENTONCES** la da de alta en el hub con topología `multirepo`, Inicio la muestra configurada, el respaldo incluye el `axiom.yaml` del repositorio de specs y la sincronización tras actualizar se ejecuta
 
 ### Requirement: Enlace de sesión en texto (RF-WEB-63)
 
@@ -2019,7 +2032,26 @@ El selector de proyectos DEBE considerar configurado un proyecto cuya carpeta re
 - **ENTONCES** se imprime `http://127.0.0.1:47711/auth?code=…`
 - **Y** no se abre ningún navegador ni se escribe la página puente
 
-### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-64)
+### Requirement: La barra de repositorios sigue el proyecto abierto (RF-WEB-64)
+
+Al cambiar de proyecto, la lista «Estado de los repositorios del proyecto» de la barra lateral DEBE dejar de mostrar los repositorios del proyecto anterior y volver a pedir el estado del nuevo. Una respuesta de una petición lanzada antes del cambio NO DEBE publicarse.
+
+#### Scenario: Cambio de un multirepo a un embebido
+- **DADO** el panel abierto en un multirepo con los repositorios `specs`, `backend` y `frontend`
+- **CUANDO** se cambia a un proyecto `monorepo-embedded`
+- **ENTONCES** la barra muestra solo el repositorio del proyecto nuevo
+
+### Requirement: El formulario de `integration` pide Commit solo con `pr_merged` (RF-WEB-65)
+
+El formulario de evidencia de la compuerta `integration` del panel DEBE mostrar y enviar el campo Commit solo con la clase `pr_merged`, la única cuyo registro lo guarda (RF-ARC-19). Con `deployment` o `attestation` el campo NO DEBE verse ni enviarse, aunque se hubiera escrito antes de cambiar de clase.
+
+#### Scenario: Atestación con un commit escrito
+- **DADO** el formulario de `integration` con la clase `pr_merged` y un commit escrito
+- **CUANDO** se cambia la clase a `attestation` y se aprueba
+- **ENTONCES** el campo Commit está oculto
+- **Y** la evidencia enviada no lleva `commit`
+
+### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-66)
 
 Cada campo editable del panel que pide una ruta de carpeta DEBE ofrecer un botón que abre el explorador de carpetas: la carpeta del proyecto, los repositorios de los roles y la raíz de worktrees del alta, la raíz de worktrees de las preferencias personales y las claves de ruta editables del catálogo de ajustes (hoy, `sdd.legacy_sources`). El catálogo DEBE declarar qué claves son rutas de carpeta y respecto a qué carpeta son relativas (la raíz del workspace), y `GET /api/settings` DEBE publicar esa carpeta base; al elegir una carpeta dentro de la base, el campo DEBE recibir la ruta relativa y, fuera de ella, la absoluta. Una clave de solo lectura no lleva el botón. En una lista de rutas, la carpeta elegida DEBE añadirse como una línea nueva si no estaba.
 

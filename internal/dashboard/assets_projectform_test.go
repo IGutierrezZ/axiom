@@ -297,7 +297,7 @@ func TestAddProjectModalOffersTheJoinMode(t *testing.T) {
 	}
 }
 
-// RF-WEB-64: la raíz de worktrees del alta y de las preferencias personales tiene explorador.
+// RF-WEB-66: la raíz de worktrees del alta y de las preferencias personales tiene explorador.
 func TestWorktreeRootFieldsOfferTheFolderPicker(t *testing.T) {
 	t.Parallel()
 	html, projects, ajustes := readAsset(t, "index.html"), readAsset(t, "js/projects.js"), readAsset(t, "js/screens/ajustes.js")

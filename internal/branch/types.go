@@ -140,6 +140,9 @@ const (
 	CodeMergeNotConfirmed          Code = "merge_not_confirmed"
 	CodeChangeNotIntegrated        Code = "change_not_integrated"
 	CodeArchiveBranchNotApplicable Code = "archive_branch_not_applicable"
+	// CodeBranchNotFromBase es el rechazo de `ensure` al adoptar una `origin/<rama>` que no
+	// desciende de la base del repositorio (H-80): no se crea nada.
+	CodeBranchNotFromBase Code = "branch_not_from_base"
 	// CodeDetachedHead e CodeIntegrationBranch son los rechazos de la publicación de documentos
 	// (RF-PUB-03): el repositorio no está en ninguna rama, o está en la de integración de un
 	// repositorio donde no se publica. Los devuelve `Engine.PublicationTarget`.
@@ -181,6 +184,27 @@ type Exceptions struct {
 	// Vacío, `{kind}` sale del work item o vale `feature`. Se omite vacío para no cambiar los
 	// registros de antes.
 	Kind string `json:"kind,omitempty"`
+	// Branches son los `--branch <repo>=<rama>` (H-79): el nombre de la rama del cambio de un solo
+	// repositorio del plan, por su nombre (el mismo de `--promotion <repo>=…`). Gana a Branch en
+	// ese repositorio. Se omite vacío para no cambiar los registros de antes.
+	Branches map[string]string `json:"branches,omitempty"`
+}
+
+// BranchFor es el `--branch` que rige en un repositorio: el cualificado con su nombre o, si no lo
+// hay, el sin cualificar.
+func (e Exceptions) BranchFor(repository string) string {
+	if name, ok := e.Branches[repository]; ok {
+		return name
+	}
+	return e.Branch
+}
+
+// HasBranch dice si hay algún `--branch`, cualificado o no.
+func (e Exceptions) HasBranch() bool { return e.Branch != "" || len(e.Branches) > 0 }
+
+// IsZero dice si no hay ninguna excepción.
+func (e Exceptions) IsZero() bool {
+	return e.Prefix == "" && e.Base == "" && e.Kind == "" && !e.HasBranch()
 }
 
 // WorktreeEntry es un worktree que git conoce (`git worktree list --porcelain`).

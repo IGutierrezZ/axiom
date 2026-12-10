@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// RF-WEB-64: el catálogo marca las claves que son rutas de carpeta con su base y el GET publica
+// RF-WEB-66: el catálogo marca las claves que son rutas de carpeta con su base y el GET publica
 // la carpeta base, para que el panel ofrezca el explorador y relativice la ruta elegida.
 func TestSettingsGetMarksFolderKeysAndPublishesTheirBases(t *testing.T) {
 	t.Parallel()

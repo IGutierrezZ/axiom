@@ -190,7 +190,13 @@ type PublicationState struct {
 	DirtyDocs     []string // documentación sin confirmar, sin estado local, ordenada
 	Unpushed      int      // commits de HEAD fuera de las exclusiones de RF-PUB-04
 	CodeCommits   []string // SHA cortos (7) de los commits sin subir que tocan código, del más antiguo al más reciente
-	RangeTooBig   bool     // Unpushed > PublicationMaxUnpushed
+	// ForeignCommits son los commits sin subir que tocan documentos ajenos al cambio (H-112, con la
+	// regla de `docpaths.Set.Foreign` que aplica `publish`, H-106): de otro cambio o la configuración
+	// versionada. Un commit ajeno no cuenta en CodeCommits aunque toque también código.
+	ForeignCommits []string
+	ForeignChanges []string // los otros cambios, sin repetir y en el orden en que aparecen
+	ForeignConfig  string   // la ruta de la configuración, si algún commit sin subir la toca
+	RangeTooBig    bool     // Unpushed > PublicationMaxUnpushed
 	// CodeBranches son las ramas de código de Target.CodeBranches con commits sin subir o con un
 	// rango que no se puede examinar; las demás no aparecen.
 	CodeBranches []PublicationCodeState

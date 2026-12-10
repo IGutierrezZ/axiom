@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -53,7 +54,7 @@ func TestEnsureExceptionBranchFixesTheChangeBranchName(t *testing.T) {
 	if got := runGit(t, repo, "branch", "--list", "feat/x"); got != "" {
 		t.Errorf("no debía crearse feat/x, hay %q", got)
 	}
-	if record := loadRecord(t, repo, "x"); record.Exceptions != (branch.Exceptions{Branch: "inc/inc-25-x"}) {
+	if record := loadRecord(t, repo, "x"); !reflect.DeepEqual(record.Exceptions, branch.Exceptions{Branch: "inc/inc-25-x"}) {
 		t.Errorf("excepciones registradas = %+v, se esperaba solo la rama", record.Exceptions)
 	}
 }
@@ -191,7 +192,7 @@ func TestEnsureExceptionALaterContradictionIsPlanConflictAndARepeatIsIdempotent(
 			if got := inPlaceState(t, repo); got != state {
 				t.Errorf("el rechazo no debe cambiar el repositorio:\n%s\n---\n%s", state, got)
 			}
-			if got := loadRecord(t, repo, "x"); got.Exceptions != recorded.Exceptions {
+			if got := loadRecord(t, repo, "x"); !reflect.DeepEqual(got.Exceptions, recorded.Exceptions) {
 				t.Errorf("el registro cambió: %+v, se esperaba %+v", got.Exceptions, recorded.Exceptions)
 			}
 		})
@@ -290,6 +291,56 @@ func TestEnsureExceptionInvalidNamesAreInvalidNameWithoutEffects(t *testing.T) {
 		wantRefusal(t, result, branch.CodeConfigInvalid, branch.StatusRefused)
 		if got := inPlaceState(t, configured); got != configuredState {
 			t.Errorf("el rechazo no debe cambiar el repositorio:\n%s\n---\n%s", configuredState, got)
+		}
+	})
+}
+
+// H-79: `--branch <repo>=<rama>` nombra la rama del cambio de un solo repositorio del multirepo;
+// los demás siguen la política, la excepción queda registrada por repositorio y un repositorio que
+// no es del plan es `invalid_name` sin crear nada.
+func TestEnsureExceptionBranchPerRepositoryInAMultirepo(t *testing.T) {
+	t.Parallel()
+	roles := map[string][]string{"backend": {"repo-backend"}, "frontend": {"repo-frontend"}}
+
+	t.Run("cada repositorio con su rama", func(t *testing.T) {
+		t.Parallel()
+		master, specs := newMultirepo(t, roles, "repo-backend", "repo-frontend")
+		sealChangeAt(t, specs, "x", "backend", "frontend")
+
+		result := ensureWith(t, hubWorktree, EnsureRequest{CWD: master, Change: "x", Exceptions: branch.Exceptions{Branches: map[string]string{"repo-backend": "fix/5978"}}})
+
+		wantReady(t, result)
+		byName := map[string]branch.RepositoryResult{}
+		for _, repository := range result.Repositories {
+			byName[repository.Name] = repository
+		}
+		if feature := branchByName(t, byName["repo-backend"], "fix/5978"); !feature.Exists || feature.Kind != branch.KindChange {
+			t.Errorf("repo-backend: rama del cambio = %+v, se esperaba fix/5978", feature)
+		}
+		if feature := branchByName(t, byName["repo-frontend"], "feat/x"); !feature.Exists {
+			t.Errorf("repo-frontend: rama del cambio = %+v, se esperaba feat/x (la política)", feature)
+		}
+		record := loadRecordAt(t, specs, branch.LaneSDD, "x")
+		if !reflect.DeepEqual(record.Exceptions, branch.Exceptions{Branches: map[string]string{"repo-backend": "fix/5978"}}) {
+			t.Errorf("excepciones registradas = %+v", record.Exceptions)
+		}
+	})
+
+	t.Run("un repositorio que no es del plan", func(t *testing.T) {
+		t.Parallel()
+		master, specs := newMultirepo(t, roles, "repo-backend", "repo-frontend")
+		sealChangeAt(t, specs, "x", "backend", "frontend")
+
+		result := ensureWith(t, hubWorktree, EnsureRequest{CWD: master, Change: "x", Exceptions: branch.Exceptions{Branches: map[string]string{"repo-nope": "fix/a"}}})
+
+		wantRefusal(t, result, branch.CodeInvalidName, branch.StatusRefused)
+		if !strings.Contains(result.Message, "repo-nope") {
+			t.Fatalf("mensaje = %q, se esperaba que nombre repo-nope", result.Message)
+		}
+		for _, dir := range []string{"repo-backend", "repo-frontend"} {
+			if got := runGit(t, filepath.Join(master, dir), "branch", "--list", "feat/x", "fix/a"); got != "" {
+				t.Errorf("%s: no debía crearse ninguna rama, hay %q", dir, got)
+			}
 		}
 	})
 }

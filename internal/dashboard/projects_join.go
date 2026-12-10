@@ -144,12 +144,12 @@ func (s *Server) handleProjectsInspect(w http.ResponseWriter, r *http.Request) {
 
 // autoRegister registra rootPath en el hub cuando es una carpeta configurada (axiom.yaml propio o
 // puntero .axiom-workspace que resuelve a uno) y no un worktree enlazado. El nombre y la
-// topología los decide el hub a partir de la configuración declarada.
+// topología los decide el hub a partir de la configuración declarada (H-61).
 func autoRegister(hubMgr *hub.Manager, rootPath string) {
 	if hub.IsGitWorktree(rootPath) {
 		return
 	}
-	if loc, err := workspace.LocateAt(rootPath); err != nil || loc.ConfigPath == "" {
+	if !hub.IsConfiguredAt(rootPath) {
 		return
 	}
 	_, _ = hubMgr.Register(rootPath, "", "")

@@ -113,9 +113,9 @@ func TestInspectionCacheReusesAFolderUntilAFileChanges(t *testing.T) {
 	workspacetest.WriteFile(t, tasks, "- [ ] 1.1 a\n")
 	var cache inspectionCache
 	inspections := 0
-	evaluate := func() IncrementSummaryDTO {
+	evaluate := func() (IncrementSummaryDTO, bool) {
 		inspections++
-		return IncrementSummaryDTO{Name: "x", PendingRoles: []string{"fullstack"}}
+		return IncrementSummaryDTO{Name: "x", PendingRoles: []string{"fullstack"}}, true
 	}
 	round := func() IncrementSummaryDTO {
 		seen := map[string]bool{}

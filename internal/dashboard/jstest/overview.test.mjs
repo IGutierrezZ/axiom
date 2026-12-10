@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { state, set } from '../assets/js/core/state.js';
 import {
-  SOURCES, POLLED_SOURCES, activeProjectPath, isReportForProject, resetProjectData, refreshOverview, sourceData, doctorSummary
+  SOURCES, POLLED_SOURCES, activeProjectPath, isReportForProject, resetProjectData, onProjectReset, isCurrentProject, projectEpochNow, refreshOverview, sourceData, doctorSummary
 } from '../assets/js/core/overview.js';
 
 let routes;
@@ -114,4 +114,17 @@ test('doctorSummary cuenta lo que no está correcto', () => {
     healthy: false, notOk: 2, errors: 1, warnings: 1, first: { status: 'warning', id: 'w' }
   });
   assert.deepEqual(doctorSummary(null), { healthy: false, notOk: 0, errors: 0, warnings: 0, first: null });
+});
+
+// H-101: lo que guarda otra pantalla del proyecto abierto (la barra de repositorios) se olvida al
+// cambiar de proyecto, y una respuesta lanzada antes del cambio se reconoce como de otra época.
+test('resetProjectData avisa a los oyentes y cambia la época del proyecto', () => {
+  const calls = [];
+  onProjectReset(() => calls.push('repos'));
+  const before = projectEpochNow();
+  assert.equal(isCurrentProject(before), true);
+  resetProjectData();
+  assert.deepEqual(calls, ['repos']);
+  assert.equal(isCurrentProject(before), false);
+  assert.equal(isCurrentProject(projectEpochNow()), true);
 });

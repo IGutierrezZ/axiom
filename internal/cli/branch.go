@@ -68,7 +68,7 @@ Banderas:
   --json              Imprime el resultado como axiom.branch-result/v1
 `
 
-const branchEnsureHelp = `Uso: axiom branch ensure --change <nombre> [--lane sdd|odd] [--mode worktree|in_place] [--prefix <prefijo>] [--branch <rama>] [--base <ref>] [--kind feature|fix] [--repo <ruta>]... [--promotion <modo>]... [--archive] [--role <rol>] [--fetch] [--cwd <ruta>] [--json]
+const branchEnsureHelp = `Uso: axiom branch ensure --change <nombre> [--lane sdd|odd] [--mode worktree|in_place] [--prefix <prefijo>] [--branch <rama>|<repo>=<rama>]... [--base <ref>] [--kind feature|fix] [--repo <ruta>]... [--promotion <modo>]... [--archive] [--role <rol>] [--fetch] [--cwd <ruta>] [--json]
 
 Crea lo que falta de las ramas de un cambio y de sus worktrees. En cada repositorio del
 plan crea la rama del cambio (<prefijo>/<cambio>; con dos o más roles sobre el mismo
@@ -97,7 +97,9 @@ orden completa lo que falte.
 origin/<rama>, se crea con seguimiento desde ella, sin aplicar --base. Con un único rol en
 el repositorio no lleva sufijo de rol, también junto a --role. Pásala antes de sellar el
 kickoff para que su instantánea la lleve; después, ensure avisa de que solo cambia en este
-checkout.
+checkout. --branch <repo>=<rama> (repetible, como --promotion) la nombra en un solo
+repositorio del plan y gana al --branch sin cualificar en él; un repositorio que no es del
+plan es invalid_name sin tocar nada.
 
 El modo de trabajo sale de tus preferencias personales del hub (~/.axiom/workspaces.json,
 nunca de axiom.yaml) y, sin ellas, es worktree; la raíz de worktrees también puede venir de
@@ -204,7 +206,8 @@ Banderas:
   --mode worktree|in_place
                       Modo de trabajo del cambio; es la respuesta a decision_required (por defecto, el de tus preferencias)
   --prefix <prefijo>  Prefijo de la rama del cambio, solo para este cambio
-  --branch <rama>     Nombre completo de la rama del cambio, solo para este cambio
+  --branch <rama>|<repo>=<rama>
+                      Nombre completo de la rama del cambio, solo para este cambio; <repo>=<rama> la fija en un solo repositorio; repetible
   --base <ref>        Referencia de la que salen las ramas, solo para este cambio
   --repo <ruta>       Repositorio que se incluye (odd) o al que se acota el plan (sdd); repetible
   --promotion branch|release|<repo>=branch|release
@@ -260,7 +263,8 @@ func runBranchEnsure(args []string, stdout, stderr io.Writer) int {
 	mode := flags.String("mode", "", "modo de trabajo del cambio: worktree o in_place")
 	fetch := flags.Bool("fetch", false, "ejecuta git fetch origin en cada repositorio del plan antes de resolver la base")
 	prefix := flags.String("prefix", "", "prefijo de la rama del cambio, solo para este cambio")
-	branchName := flags.String("branch", "", "nombre de la rama del cambio, solo para este cambio")
+	var branchValues branchRepeatedFlag
+	flags.Var(&branchValues, "branch", "nombre de la rama del cambio, solo para este cambio: <rama> o <repo>=<rama>; repetible")
 	base := flags.String("base", "", "referencia de la que salen las ramas del cambio, solo para este cambio")
 	kind := flags.String("kind", "", "valor de {kind} de la plantilla sin work item: feature o fix, solo para este cambio")
 	var repos branchRepeatedFlag
@@ -324,6 +328,11 @@ func runBranchEnsure(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Error: --promotion no se admite con --archive: la rama de archivado sale de la rama de integración y conserva el modo de promoción registrado, y solo admite --prefix, --mode, --fetch, --cwd y --json. Repite `axiom branch ensure --change <nombre> --archive` sin --promotion o ejecuta `axiom branch ensure --help`.")
 		return branch.ExitUsage
 	}
+	branchName, branchByRepo, err := branch.ParseBranchRequests(branchValues)
+	if err != nil {
+		fmt.Fprintf(stderr, "Error: %v. Ejecuta `axiom branch ensure --help`.\n", err)
+		return branch.ExitUsage
+	}
 	promotions, err := branch.ParsePromotionRequests(promotionValues)
 	if err != nil {
 		fmt.Fprintf(stderr, "Error: %v. Ejecuta `axiom branch ensure --help`.\n", err)
@@ -344,7 +353,7 @@ func runBranchEnsure(args []string, stdout, stderr io.Writer) int {
 	}
 	result := engine.Default().Ensure(context.Background(), engine.EnsureRequest{
 		CWD: dir, Change: *change, Lane: branch.Lane(*lane), Fetch: *fetch, Mode: branch.Mode(*mode),
-		Exceptions: branch.Exceptions{Prefix: *prefix, Branch: *branchName, Base: *base, Kind: *kind}, Repos: repos, Archive: *archive,
+		Exceptions: branch.Exceptions{Prefix: *prefix, Branch: branchName, Branches: branchByRepo, Base: *base, Kind: *kind}, Repos: repos, Archive: *archive,
 		Promotions: promotions, Role: *role,
 	})
 	code := writeBranchResult(result, *asJSON, stdout, stderr)
