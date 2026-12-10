@@ -198,6 +198,7 @@ func (m *Manager) register(path, name, topology string, p WorktreePrefs) (*Works
 	if IsGitWorktree(absPath) {
 		return nil, linkedWorktreeRefusal(absPath)
 	}
+	name, topology = declaredIdentity(absPath, name, topology)
 
 	var registered WorkspaceRecord
 	err = m.withWriteLock(func() error {

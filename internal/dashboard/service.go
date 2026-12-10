@@ -134,12 +134,26 @@ func NewService(rootPath string) *Service {
 		instance:         newServerInstance(),
 	}
 
-	// Si el directorio tiene axiom.yaml y tenemos hubManager, auto-registrarlo (solo si no es un worktree)
-	if hubMgr != nil && !hub.IsGitWorktree(rootPath) && fileExists(filepath.Join(rootPath, "axiom.yaml")) {
-		_, _ = hubMgr.Register(rootPath, filepath.Base(rootPath), "monorepo-embedded")
+	// Una carpeta configurada (axiom.yaml propio o puntero de multirepo) se autorregistra, salvo un
+	// worktree; el hub toma la topología y el nombre de lo que declara.
+	if hubMgr != nil {
+		autoRegister(hubMgr, rootPath)
 	}
 
 	return s
+}
+
+// autoRegister registra rootPath en el hub cuando es una carpeta configurada (axiom.yaml propio o
+// puntero .axiom-workspace que resuelve a uno) y no un worktree enlazado. El nombre y la
+// topología los decide el hub a partir de la configuración declarada.
+func autoRegister(hubMgr *hub.Manager, rootPath string) {
+	if hub.IsGitWorktree(rootPath) {
+		return
+	}
+	if loc, err := workspace.LocateAt(rootPath); err != nil || loc.ConfigPath == "" {
+		return
+	}
+	_, _ = hubMgr.Register(rootPath, "", "")
 }
 
 // NewServiceWithHub instancia el servicio inyectando explícitamente el gestor de Hub.
