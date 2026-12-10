@@ -1,0 +1,27 @@
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:LDO:1
+    definitive: RF-LDO-12
+    capability: living-documentation
+    requirement: Activación de los documentos tipados en el panel (RF-LDO-12)
+  - provisional: prov:LDO:2
+    definitive: RF-LDO-13
+    capability: living-documentation
+    requirement: Capacidades que solo tienen documentos tipados (RF-LDO-13)
+  - provisional: prov:LDO:3
+    definitive: RF-LDO-14
+    capability: living-documentation
+    requirement: Avisos de documentos tipados informativos (RF-LDO-14)
+  - provisional: prov:LDO:4
+    definitive: RF-LDO-15
+    capability: living-documentation
+    requirement: Avance de la adopción de solo lectura (RF-LDO-15)
+  - provisional: prov:LDO:5
+    definitive: RF-LDO-16
+    capability: living-documentation
+    requirement: El avance de la adopción se calcula solo bajo demanda (RF-LDO-16)
+  - provisional: prov:LDO:6
+    definitive: RF-LDO-17
+    capability: living-documentation
+    requirement: Lo pendiente se presenta como progreso (RF-LDO-17)

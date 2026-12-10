@@ -192,6 +192,14 @@ export function visibleAgents(list) {
 
 const RESTART_LATEST = 'Reiniciar con la última versión';
 
+// brandVersionTag devuelve la versión mayor que muestra la marca de la barra lateral («v4») a partir
+// de la versión que sirve el dashboard. Si no se conoce o no empieza por un número (una
+// compilación «dev»), devuelve '' y la marca no muestra versión: nunca una fija que mienta.
+export function brandVersionTag(current) {
+  const match = /^v?(\d+)\./.exec(String(current || '').trim());
+  return match ? `v${match[1]}` : '';
+}
+
 // restartButtonView decide el aspecto del botón de reinicio (RF-UPD-10). Solo se destaca, con
 // «Reiniciar con la última versión», si hay una versión nueva o un reinicio pendiente. En
 // cualquier otro caso, también mientras no se conoce la versión, queda discreto con «Reiniciar»

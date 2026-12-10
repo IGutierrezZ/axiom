@@ -7,6 +7,7 @@ import { isArchived } from './core/increment.js';
 import { doctorSummary, sourceData, refreshOverview, POLLED_SOURCES, onProjectReset, projectEpochNow, isCurrentProject } from './core/overview.js';
 import { hrefFor } from './core/router.js';
 import { state, on } from './core/state.js';
+import { topologyLabel } from './core/projectform.js';
 import { isAutoCheckEnabled, setAutoCheckEnabled, describeRemoteCheck, describeRepo, oldestLastFetch } from './core/remotecheck.js';
 
 const ROUTE_LABELS = {
@@ -316,7 +317,7 @@ export function renderProjectBlock() {
   if (!ws) return;
   const roles = ws.roles ? Object.keys(ws.roles).length : 0;
   nameEl.textContent = ws.name || 'Workspace';
-  subEl.textContent = `${ws.topology || 'monorepo'} · ${roles} ${roles === 1 ? 'rol' : 'roles'}`;
+  subEl.textContent = `${topologyLabel(ws.topology) || 'Monorepo'} ·${roles} ${roles === 1 ? 'rol' : 'roles'}`;
   const words = String(ws.name || '?').split(/[\s_\-./\\]+/).filter(Boolean);
   initialsEl.textContent = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
   trigger.setAttribute('aria-label', `Cambiar de proyecto: ${ws.name || 'Workspace'}`);

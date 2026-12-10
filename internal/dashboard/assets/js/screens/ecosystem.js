@@ -37,6 +37,7 @@ import { formatDateTime, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
 import { bindModelsEditor, modelsHtml } from './ecosystem-models.js';
 import { refreshOverview } from '../core/overview.js';
+import { topologyLabel } from '../core/projectform.js';
 import { on, state } from '../core/state.js';
 import { startEcosystemUpgrade } from '../update.js';
 
@@ -189,7 +190,7 @@ function topologyHtml(ws) {
   return `<div class="eco-pad">
     <dl class="eco-dl">
       <dt>Workspace</dt><dd class="mono">${escapeHtml(ws.name || '—')}</dd>
-      <dt>Topología</dt><dd class="mono">${escapeHtml(ws.topology || '—')}</dd>
+      <dt>Topología</dt><dd>${escapeHtml(topologyLabel(ws.topology) || '—')}</dd>
       <dt>Repo de specs</dt><dd class="mono">${escapeHtml(ws.specs_repository || 'openspec/')}</dd>
       <dt>Estado</dt><dd>${status}</dd>
     </dl>${note}
