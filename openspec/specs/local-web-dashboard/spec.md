@@ -2024,13 +2024,20 @@ El panel DEBE considerar configurado un proyecto cuya carpeta registrada tenga u
 
 ### Requirement: Enlace de sesión en texto (RF-WEB-63)
 
-`axiom ui --print-url` DEBE imprimir en la salida estándar un enlace de canje de un solo uso, ligado al puerto y con vigencia de 60 s, en lugar de abrir el navegador, tanto con el servidor ya activo como al arrancarlo. El código lo acuña la CLI en su propio proceso: nadie fuera de él lee `panel-secret`.
+`axiom ui --print-url` DEBE imprimir en la salida estándar un enlace de canje de un solo uso, ligado al puerto y con vigencia de 60 s, en lugar de abrir el navegador, tanto con el servidor ya activo como al arrancarlo. El código lo acuña la CLI en su propio proceso: nadie fuera de él lee `panel-secret`. Cuando `axiom ui`, con o sin `--print-url`, se invoca sin `--path` desde una carpeta que no está configurada (RF-WEB-62) y usa en su lugar el proyecto activo del hub, DEBE avisarlo antes del enlace, nombrando la carpeta actual, el proyecto activo y su ruta, y cómo abrir otro (`axiom ui --path <carpeta>`). Con la carpeta configurada o con `--path` NO DEBE dar ese aviso.
+(Previously: el panel del proyecto activo del hub se abría o se imprimía su enlace sin aviso cuando la carpeta actual no estaba configurada)
 
 #### Scenario: Servidor ya activo
 - **DADO** un panel propio escuchando en el puerto 47711
 - **CUANDO** se ejecuta `axiom ui --port 47711 --print-url`
 - **ENTONCES** se imprime `http://127.0.0.1:47711/auth?code=…`
 - **Y** no se abre ningún navegador ni se escribe la página puente
+
+#### Scenario: Desde una carpeta sin configurar
+- **DADO** el proyecto activo del hub «Activo» y una carpeta actual sin `axiom.yaml` ni puntero que resuelva
+- **CUANDO** se ejecuta `axiom ui --print-url` sin `--path`
+- **ENTONCES** antes del enlace se imprime un aviso que nombra la carpeta actual y el proyecto «Activo» con su ruta
+- **Y** el enlace es el del panel de «Activo»
 
 ### Requirement: La barra de repositorios sigue el proyecto abierto (RF-WEB-64)
 

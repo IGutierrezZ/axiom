@@ -385,7 +385,8 @@ El detector del hub DEBE reconocer, además de `openspec/` y `.openspec/`, los o
 
 ### Requirement: El Alta de Proyecto Muestra el Informe de Adopción y la Instrucción (RF-HUB-11)
 
-Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente. El alta DEBE proponer un área por sección H2 de cada origen Markdown, identificada por `<documento>#<ancla>`, y un área por documento entero cuando el origen no tiene secciones H2 o no es Markdown; cada área lleva su título, su recuento de unidades y el cambio propuesto `adopcion-<sección>` (o `adopcion-<documento>` para un documento entero), con el nombre del documento antepuesto cuando dos áreas darían el mismo cambio. La instrucción DEBE proponer adoptar **por áreas**, un cambio SDD por área y nunca un único cambio para todo el repositorio: DEBE enumerar las áreas, hasta ocho, con el cambio de cada una, y DEBE dar la orden `axiom archive adopt scan --path <maestra> --source <área> --change <cambio>` con un ejemplo concreto, la comprobación por área con `axiom archive adopt check` y que un documento de los avisos se adopta como área propia con `--source`. El dashboard DEBE mostrar las áreas agrupadas por documento. El dashboard NO DEBE ejecutar modelos ni crear ningún cambio de adopción: solo muestra el informe y la instrucción. Con un informe sin orígenes NO DEBE mostrar la instrucción de adopción.
+Tras el alta de un proyecto (`/api/projects/init` o `axiom init`), el dashboard y la salida de `axiom init` DEBEN mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente. El alta DEBE proponer un área por sección H2 de cada origen Markdown, identificada por `<documento>#<ancla>`, y un área por documento entero cuando el origen no tiene secciones H2 o no es Markdown; cada área lleva su título, su recuento de unidades y el cambio propuesto `adopcion-<sección>` (o `adopcion-<documento>` para un documento entero), con el nombre del documento antepuesto cuando dos áreas darían el mismo cambio. La instrucción DEBE proponer adoptar **por áreas**, un cambio SDD por área y nunca un único cambio para todo el repositorio: DEBE enumerar las áreas, hasta ocho, con el cambio de cada una, y DEBE dar la orden `axiom archive adopt scan --path <maestra> --source <área> --change <cambio>` con un ejemplo concreto, la comprobación por área con `axiom archive adopt check` y que un documento de los avisos se adopta como área propia con `--source`. El dashboard y `axiom init` DEBEN mostrar las áreas agrupadas por documento, cada una con su cambio. Ni el dashboard ni `axiom init` DEBEN ejecutar modelos ni crear ningún cambio de adopción: solo muestran el informe y la instrucción. Con un informe sin orígenes NO DEBEN mostrar la instrucción de adopción.
+(Previously: solo el dashboard mostraba el informe, las áreas y la instrucción; `axiom init` no los imprimía)
 
 #### Scenario: Informe e instrucción por áreas tras el alta
 - **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
@@ -408,6 +409,12 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 - **DADO** un alta de proyecto sin orígenes candidatos
 - **CUANDO** el alta termina con éxito
 - **ENTONCES** el dashboard no muestra la instrucción de adopción
+
+#### Scenario: `axiom init` imprime el plan de áreas
+- **DADO** una carpeta con el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
+- **CUANDO** se ejecuta `axiom init` en ella
+- **ENTONCES** la salida lista `docs/requisitos.md` con sus dos áreas y los cambios `adopcion-rf-001-alta-de-usuario` y `adopcion-rf-002-baja-de-usuario`
+- **Y** imprime la instrucción para el agente con `axiom archive adopt scan`
 
 ### Requirement: El Formulario de Alta del Dashboard Solo Ofrece Roles en `multirepo` (RF-HUB-12)
 
@@ -618,7 +625,8 @@ Cuando el alta (por `axiom init` o por el dashboard) escribe un `axiom.yaml` den
 
 ### Requirement: Unirse a un Proyecto ya Configurado sin Reconfigurar lo Compartido (RF-HUB-18)
 
-Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, `axiom init` o el alta automática del dashboard) DEBE tomar la topología del `axiom.yaml` efectivo de esa carpeta (directo o a través del puntero `.axiom-workspace`) cuando lo hay, y no la que proponga quien registra; sin nombre explícito, el nombre DEBE ser `workspace.name` de ese fichero. El alta automática del dashboard DEBE registrar también una carpeta maestra con puntero. `GET /api/projects/inspect?path=<carpeta>` DEBE describir, sin escribir nada, si la carpeta tiene una configuración efectiva y, si la tiene, su nombre, topología, repositorio de specs, roles, ruta del `axiom.yaml`, si declara integraciones y si ya está registrada. `POST /api/projects/add` DEBE admitir, además de las preferencias de worktree, los adaptadores que se instalan en modo workspace y el interruptor personal de autofetch. El modal de alta del panel DEBE detectar una carpeta configurada y pasar a modo «unirse»: muestra lo compartido en solo lectura, no pide topología, repositorio de specs ni roles, pide solo lo personal (nombre local, modo y raíz de worktrees, autofetch y adaptadores), registra con `POST /api/projects/add` y NO DEBE escribir `axiom.yaml`.
+Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, `axiom init` o el alta automática del dashboard) DEBE tomar la topología del `axiom.yaml` efectivo de esa carpeta (directo o a través del puntero `.axiom-workspace`) cuando lo hay, y no la que proponga quien registra. Un nombre explícito DEBE guardarse siempre. Sin nombre explícito, una carpeta que no estaba registrada DEBE tomar el nombre de `workspace.name` de ese fichero, y una ya registrada DEBE conservar el nombre que tiene, salvo que esté vacío o sea el nombre de la carpeta (el valor por defecto), en cuyo caso pasa a `workspace.name`: el alta automática del dashboard al arrancar NO DEBE pisar el nombre que la persona dio en el hub. `axiom init` sin `--name` registra sin nombre explícito aunque el `axiom.yaml` que escribe lleve el de la carpeta. El alta automática del dashboard DEBE registrar también una carpeta maestra con puntero. `GET /api/projects/inspect?path=<carpeta>` DEBE describir, sin escribir nada, si la carpeta tiene una configuración efectiva y, si la tiene, su nombre, topología, repositorio de specs, roles, ruta del `axiom.yaml`, si declara integraciones y si ya está registrada. `POST /api/projects/add` DEBE admitir, además de las preferencias de worktree, los adaptadores que se instalan en modo workspace y el interruptor personal de autofetch. El modal de alta del panel DEBE detectar una carpeta configurada y pasar a modo «unirse»: muestra lo compartido en solo lectura, no pide topología, repositorio de specs ni roles, pide solo lo personal (nombre local, modo y raíz de worktrees, autofetch y adaptadores), registra con `POST /api/projects/add` y NO DEBE escribir `axiom.yaml`.
+(Previously: sin nombre explícito el nombre era siempre `workspace.name`, también para una carpeta ya registrada, de modo que cada arranque del panel pisaba el nombre dado en el hub; y `axiom init` sin `--name` registraba el nombre de la carpeta)
 
 #### Scenario: Un multirepo clonado se registra con su topología
 - **DADO** una carpeta maestra con `.axiom-workspace` que apunta a un `axiom.yaml` multirepo
@@ -635,6 +643,21 @@ Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, 
 - **DADO** una carpeta sin `axiom.yaml` ni puntero
 - **CUANDO** el cliente envía `GET /api/projects/inspect` con esa ruta
 - **ENTONCES** la respuesta dice que no está configurada y el modal sigue ofreciendo inicializarla
+
+#### Scenario: El arranque del panel conserva el nombre del hub
+- **DADO** un proyecto registrado con el nombre «Mi proyecto» y `workspace.name: ejemplo`
+- **CUANDO** el panel arranca en su carpeta y lo da de alta sin nombre
+- **ENTONCES** el hub sigue mostrando «Mi proyecto»
+
+#### Scenario: El nombre de la carpeta cede ante `workspace.name`
+- **DADO** un proyecto registrado con el nombre de su carpeta y `workspace.name: ejemplo`
+- **CUANDO** se vuelve a registrar sin nombre
+- **ENTONCES** el hub guarda el nombre `ejemplo`
+
+#### Scenario: `init` sin `--name` sobre un `axiom.yaml` adoptado
+- **DADO** una carpeta `clon` con un `axiom.yaml` cuyo `workspace.name` es `ejemplo`
+- **CUANDO** se ejecuta `axiom init` en ella sin `--name`
+- **ENTONCES** el hub registra el proyecto con el nombre `ejemplo`, no `clon`
 
 ### Requirement: El Alta Multirepo del Dashboard Declara los Repositorios y los Asigna a los Roles (RF-HUB-19)
 

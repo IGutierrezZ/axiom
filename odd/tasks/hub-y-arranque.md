@@ -76,12 +76,13 @@ Fuera de alcance: H-150b (`descartar`), H-151b (sin verificar, se comprueba en F
 - [x] **T2 · H-151c** — inline. `Init` registra con el nombre explícito (vacío sin `--name`) y el registro sin hub aplica `declaredIdentity`; prueba `TestInitWithoutNameRegistersTheDeclaredName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Cubierto por la delta de RF-HUB-18. Commit `32ddcee03`.
 - [x] **T3 · H-151a** — inline. `printAdoptionPlan` (`cmd/axiom/init_output.go`) imprime el informe, las áreas por documento con su cambio, los candidatos, los avisos y la instrucción; pruebas `TestInitPrintsTheAdoptionPlan`, `TestInitWithoutSourcesPrintsNoAdoptionPlan` y `TestPrintAdoptionPlanGroupsAreasByDocument` en `cmd/axiom/init_adoption_output_test.go` (RED y GREEN en la CI). Delta de RF-HUB-11. Commit `69837228c`.
 - [x] **T4 · H-150a** — inline. `uiBaseDir` (`cmd/axiom/ui_launch.go`) sustituye la carpeta por el activo del hub y lo avisa; `runUI` la usa. Prueba `TestUIBaseDirWarnsWhenItUsesTheActiveHubProject` en `cmd/axiom/ui_base_dir_test.go` (RED y GREEN en la CI). Delta de RF-WEB-63. Commit `e6d8130b2`.
-- [x] **T5 · H-110** — inline. `hasWorkspaceConfig` (`cmd/axiom/main.go`) y `hasProjectMarker` (`internal/skillregistry/guard.go`, con `pointerResolves`) resuelven el puntero con `workspace.ResolveConfigFile`; pruebas `TestHasWorkspaceConfigIgnoresABrokenPointer` (`cmd/axiom/ui_base_dir_test.go`) y `TestHasProjectMarkerRequiresAResolvingPointer` (`internal/skillregistry/guard_test.go`), RED y GREEN en la CI. Restaura RF-WEB-62. Búsqueda del patrón: las demás lecturas del puntero (`workspace/project.go:81`, `locate.go:285`, `loader.go:263`) ya lo resuelven; `locate.go:238` lo trata como marcador a propósito.
-- [ ] **T6 · Cierre** — spec viva y `axiom archive integrate --odd hub-y-arranque`.
+- [x] **T5 · H-110** — inline. `hasWorkspaceConfig` (`cmd/axiom/main.go`) y `hasProjectMarker` (`internal/skillregistry/guard.go`, con `pointerResolves`) resuelven el puntero con `workspace.ResolveConfigFile`; pruebas `TestHasWorkspaceConfigIgnoresABrokenPointer` (`cmd/axiom/ui_base_dir_test.go`) y `TestHasProjectMarkerRequiresAResolvingPointer` (`internal/skillregistry/guard_test.go`), RED y GREEN en la CI. Restaura RF-WEB-62. Búsqueda del patrón: las demás lecturas del puntero (`workspace/project.go:81`, `locate.go:285`, `loader.go:263`) ya lo resuelven; `locate.go:238` lo trata como marcador a propósito. Commit `d4e485fe8`.
+- [x] **T6 · Cierre** — spec viva y `axiom archive integrate --odd hub-y-arranque` (compone `multi-project-hub` y `local-web-dashboard`).
 
 ## Progreso
 
 - 2026-12-11: exploración hecha; los cinco hallazgos siguen en `main`.
+- 2026-12-11: T1–T5 confirmadas con `gofmt -l` limpio y `go vet` de `internal/hub`, `cmd/axiom` e `internal/skillregistry` sin avisos; las pruebas corren en la CI de la PR. T6 integra la spec viva.
 
 ## Verificación en F7
 
