@@ -45,9 +45,15 @@ var (
 	// toolingTextNames son ficheros .txt de herramientas (pip, CMake…) que nunca son un
 	// origen aunque su nombre case con el patrón de requisitos.
 	toolingTextNames = regexp.MustCompile(`(?i)^(requirements([-_.].*)?|constraints|cmakelists|robots|licen[cs]e|copying|manifest|version)\.txt$`)
-	foreignIDPattern = regexp.MustCompile(`\b(?:RF|RNF|RN|REQ|US|HU|UC|CU|FR|NFR)[-_](?:[A-Z]{2,5}[-_])?\d{1,5}\b`)
-	atxHeading       = regexp.MustCompile(`^ {0,3}(#{1,3})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
-	fenceLine        = regexp.MustCompile("^ {0,3}(```+|~~~+)")
+	// foreignIDPrefixes es la lista cerrada de prefijos de los identificadores ajenos, la misma
+	// para reconocerlos (foreignIDPattern) y para descomponerlos (idShape) (H-129). No se abre
+	// a cualquier sigla: `UTF-8`, `ISO-9001`, `SHA-256` o `CVE-2024` pasarían por
+	// identificadores, y los ficheros que los citan, por orígenes. Con otro prefijo, la persona
+	// declara el patrón a mano en `sdd.id_pattern`.
+	foreignIDPrefixes = `RF|RNF|RN|REQ|US|HU|UC|CU|FR|NFR`
+	foreignIDPattern  = regexp.MustCompile(`\b(?:` + foreignIDPrefixes + `)[-_](?:[A-Z]{2,5}[-_])?\d{1,5}\b`)
+	atxHeading        = regexp.MustCompile(`^ {0,3}(#{1,3})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
+	fenceLine         = regexp.MustCompile("^ {0,3}(```+|~~~+)")
 )
 
 // ScanOptions acota el escaneo para adoptar por áreas. Su valor cero recorre el workspace

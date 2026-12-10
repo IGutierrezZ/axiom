@@ -300,3 +300,27 @@ func TestProposePatternDeterministicAndNil(t *testing.T) {
 		t.Fatal("código estable")
 	}
 }
+
+// H-129: el escaneo y la descomposición comparten la lista cerrada de prefijos: lo que
+// foreignIDs reconoce se descompone, y una sigla fuera de la lista no es un identificador para
+// ninguno de los dos.
+func TestIDShapeUsaLaListaCerradaDePrefijos(t *testing.T) {
+	for _, prefix := range strings.Split(foreignIDPrefixes, "|") {
+		for _, id := range []string{prefix + "-001", prefix + "_PAG-12"} {
+			if got := foreignIDs("Texto con " + id + "."); len(got) != 1 || got[0] != id {
+				t.Errorf("foreignIDs(%q) = %v", id, got)
+			}
+			if parts, ok := splitID(id); !ok || parts.prefix != prefix {
+				t.Errorf("splitID(%q) = %+v, %v", id, parts, ok)
+			}
+		}
+	}
+	for _, id := range []string{"AB-001", "UTF-8", "ISO-9001", "SHA-256", "CVE-2024"} {
+		if got := foreignIDs("Texto con " + id + "."); len(got) != 0 {
+			t.Errorf("foreignIDs(%q) = %v; el prefijo no está en la lista", id, got)
+		}
+		if parts, ok := splitID(id); ok {
+			t.Errorf("splitID(%q) = %+v; el prefijo no está en la lista", id, parts)
+		}
+	}
+}
