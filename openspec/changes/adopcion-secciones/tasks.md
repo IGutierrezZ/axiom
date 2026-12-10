@@ -112,6 +112,6 @@ Superficie prohibida (no se edita): `internal/workspace/sdd.go`, `internal/lives
 
 ## Fase 10: Cierre
 
-- [ ] 10.1 `gofmt -l` sobre `internal/adoption`, `internal/cli`, `cmd/axiom` e `internal/settings`: salida vacía. `go vet` de los paquetes tocados. No ejecutar `bash scripts/pre-pr-check.sh` (lo corre el verbo `pr`) ni la batería completa.
-- [ ] 10.2 Comprobar `axiom sdd archive-integrate --check --cwd C:\repos\axiom-wt\adopcion-secciones\axiom --change adopcion-secciones` con todas las unidades hechas y confirmar que ningún fichero de la superficie prohibida figura en `git diff --name-only origin/main`.
+- [x] 10.1 `gofmt -l` sobre `internal/adoption`, `internal/cli`, `cmd/axiom` e `internal/settings`: salida vacía. `go vet` de los paquetes tocados. No ejecutar `bash scripts/pre-pr-check.sh` (lo corre el verbo `pr`) ni la batería completa.
+- [x] 10.2 Comprobar `axiom sdd archive-integrate --check --cwd C:\repos\axiom-wt\adopcion-secciones\axiom --change adopcion-secciones` con todas las unidades hechas y confirmar que ningún fichero de la superficie prohibida figura en `git diff --name-only origin/main`.
   Cubre: RF-ADP-07, prov:ADP:1
