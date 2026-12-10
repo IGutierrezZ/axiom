@@ -134,9 +134,15 @@ func NewService(rootPath string) *Service {
 		instance:         newServerInstance(),
 	}
 
-	// Si el directorio tiene axiom.yaml y tenemos hubManager, auto-registrarlo (solo si no es un worktree)
-	if hubMgr != nil && !hub.IsGitWorktree(rootPath) && fileExists(filepath.Join(rootPath, "axiom.yaml")) {
-		_, _ = hubMgr.Register(rootPath, filepath.Base(rootPath), "monorepo-embedded")
+	// Un proyecto configurado (axiom.yaml propio o puntero .axiom-workspace, con la regla del hub) se
+	// da de alta al arrancar, salvo en un worktree, con su topología efectiva: el alta sobrescribe la
+	// registrada (H-61).
+	if hubMgr != nil && !hub.IsGitWorktree(rootPath) && hub.IsConfiguredAt(rootPath) {
+		topology := ""
+		if _, cfg, err := s.effectiveConfig(); err == nil {
+			topology = string(cfg.Workspace.Topology)
+		}
+		_, _ = hubMgr.Register(rootPath, filepath.Base(rootPath), topology)
 	}
 
 	return s
@@ -198,9 +204,7 @@ func (s *Service) displayPath(path string) string {
 // GetWorkspace obtiene la información del espacio de trabajo y su estado de cumplimiento.
 func (s *Service) GetWorkspace() (*WorkspaceDTO, error) {
 	curPath := s.getRootPath()
-	configPath := filepath.Join(curPath, "axiom.yaml")
-
-	cfg, err := workspace.LoadConfig(configPath)
+	loc, cfg, err := s.effectiveConfig()
 	if err != nil {
 		// Proyecto sin axiom.yaml: proveer información descriptiva para el Zero-Config Welcome
 		detected, _ := s.hubDetector.Detect(curPath)
@@ -219,7 +223,8 @@ func (s *Service) GetWorkspace() (*WorkspaceDTO, error) {
 		}, nil
 	}
 
-	valReport, valErr := workspace.Validate(workspace.DefaultFS(), cfg, curPath)
+	// Las rutas de axiom.yaml son relativas a la carpeta maestra, como en `doctor` y en los Ajustes.
+	valReport, valErr := workspace.Validate(workspace.DefaultFS(), cfg, loc.Master)
 	compliant := (valErr == nil && valReport != nil && valReport.Valid)
 	message := "Workspace conforme con la topología declarada"
 	if !compliant {
@@ -606,7 +611,6 @@ func (s *Service) GetIncrementDetail(name string) (*IncrementDetailDTO, error) {
 	}
 	path, kind := location.path, location.kind
 
-	root := s.getRootPath()
 	summary := s.inspectIncrement(path, filepath.Base(path), kind)
 	summary.WorktreePath = location.worktreePath
 	summary.Branch = location.branch
@@ -640,7 +644,7 @@ func (s *Service) GetIncrementDetail(name string) (*IncrementDetailDTO, error) {
 	}
 
 	// Cargar barrera multi-rol si es posible
-	cfg, errCfg := workspace.LoadConfig(filepath.Join(root, "axiom.yaml"))
+	_, cfg, errCfg := s.effectiveConfig()
 	if errCfg == nil && dto.HasDesign {
 		roles, errRoles := multirole.DetectRoles(filepath.Join(path, "design.md"), cfg)
 		if errRoles == nil {
@@ -694,8 +698,7 @@ func (s *Service) GetRoleStatus(changeName string) (*multirole.BarrierReport, er
 		return nil, err
 	}
 
-	root := s.getRootPath()
-	cfg, err := workspace.LoadConfig(filepath.Join(root, "axiom.yaml"))
+	_, cfg, err := s.effectiveConfig()
 	if err != nil {
 		return nil, fmt.Errorf("error cargando configuración de roles: %w", err)
 	}
@@ -1558,21 +1561,6 @@ func (s *Service) GetModelAssignments() (*ModelAssignmentsDTO, error) {
 		dto.Adapters = blocks
 	}
 	return dto, nil
-}
-
-// specsRepoDir resuelve la carpeta del repositorio de especificaciones: la raíz del proyecto o el
-// repositorio de specs declarado en axiom.yaml.
-func (s *Service) specsRepoDir() (root, specsDir string) {
-	root = s.getRootPath()
-	specsDir = root
-	if cfg, err := workspace.LoadConfig(filepath.Join(root, "axiom.yaml")); err == nil && cfg.Workspace.SpecsRepository != "" {
-		if filepath.IsAbs(cfg.Workspace.SpecsRepository) {
-			specsDir = cfg.Workspace.SpecsRepository
-		} else {
-			specsDir = filepath.Join(root, cfg.Workspace.SpecsRepository)
-		}
-	}
-	return root, specsDir
 }
 
 // GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones
