@@ -326,3 +326,31 @@ func TestSpecsRepositoryFieldOffersTheFolderPicker(t *testing.T) {
 		t.Error("projects.js no enlaza el explorador del repositorio de especificaciones con la ruta relativa")
 	}
 }
+
+// El alta multirepo declara los repositorios de código con su explorador, cada rol los elige con
+// casillas y el formulario avisa en vivo de los que no tienen rol.
+func TestMultirepoRepositoriesAreDeclaredAndAssignedToRoles(t *testing.T) {
+	t.Parallel()
+	html, projects := readAsset(t, "index.html"), readAsset(t, "js/projects.js")
+	for _, id := range []string{"field-project-repos", "btn-add-repo-row", "repos-builder-container", "project-repos-warning"} {
+		if !strings.Contains(html, `id="`+id+`"`) {
+			t.Errorf("index.html no tiene %s", id)
+		}
+	}
+	if row := funcBody(t, projects, "addRepoRow"); !strings.Contains(row, "btn-browse-repo") || !strings.Contains(row, "relativeToProject(") {
+		t.Errorf("cada repositorio debe tener explorador con ruta relativa:\n%s", row)
+	}
+	if role := funcBody(t, projects, "addRoleRow"); !strings.Contains(role, "role-repos-choices") || strings.Contains(role, "role-repos-input") {
+		t.Errorf("los roles deben elegir los repositorios de la lista con casillas:\n%s", role)
+	}
+	if refresh := funcBody(t, projects, "refreshReposWarning"); !strings.Contains(refresh, "warnings") || !strings.Contains(refresh, "#project-repos-warning") {
+		t.Errorf("el aviso de repositorios sin rol debe actualizarse en vivo:\n%s", refresh)
+	}
+	// Marcar una casilla solo refresca el aviso: repintar las casillas les quitaría el foco.
+	if choices := funcBody(t, projects, "renderRoleRepoChoices"); !strings.Contains(choices, "'change', refreshReposWarning") {
+		t.Errorf("las casillas de repositorio deben refrescar solo el aviso:\n%s", choices)
+	}
+	if !strings.Contains(projects, "repositories, name: inputName.value") {
+		t.Error("el envío debe pasar la lista de repositorios y el nombre a validateProjectForm")
+	}
+}

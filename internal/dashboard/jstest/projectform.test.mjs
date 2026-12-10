@@ -113,7 +113,9 @@ test('alta multirepo con repositorios: fullstack por defecto, roles con varios y
   const roles = validateProjectForm({ ...base, cards: [{ key: 'back', repos: ['api', 'Worker'] }, { key: 'qa', repos: ['api'] }] });
   assert.deepEqual(roles.violations, []);
   assert.deepEqual(roles.roles.map(r => [r.key, r.repositories]), [['back', ['api', 'worker']], ['qa', ['api']]]);
-  assert.deepEqual(roles.warnings, ['El repositorio «web» (web) no está en ningún rol: Axiom no lo gestionará.']);
+  assert.deepEqual(roles.warnings, ['El repositorio «web» no está en ningún rol: Axiom no lo gestionará.']);
+  const nested = validateProjectForm({ ...base, repositories: ['repos/api', 'repos/web'], cards: [{ key: 'back', repos: ['repos/api'] }] });
+  assert.deepEqual(nested.warnings, ['El repositorio «web» (repos/web) no está en ningún rol: Axiom no lo gestionará.']);
 
   const empty = validateProjectForm({ ...base, cards: [{ key: 'back', repos: ['api', 'worker', 'web'] }, { key: 'front', repos: [] }] });
   assert.deepEqual(empty.violations, ['El rol «front» no tiene repositorios: marca al menos uno de la lista.']);

@@ -335,7 +335,7 @@ func TestFolderPickerIsServed(t *testing.T) {
 	h := assetServer(t)
 
 	js := getAsset(t, h, "/js/projects.js").Body.String()
-	for _, marker := range []string{"openFolderPicker", "btn-browse-role-repo", "folderPickerState", "/api/fs/directories", "/api/fs/native-picker"} {
+	for _, marker := range []string{"openFolderPicker", "btn-browse-repo", "folderPickerState", "/api/fs/directories", "/api/fs/native-picker"} {
 		if !strings.Contains(js, marker) {
 			t.Errorf("js/projects.js debe contener %q", marker)
 		}

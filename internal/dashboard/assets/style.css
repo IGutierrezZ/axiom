@@ -466,6 +466,8 @@ dialog.modal::backdrop { background: rgba(10, 10, 14, .55); }
 .role-builder-card { position: relative; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .role-builder-card .btn-remove-role { position: absolute; right: 6px; top: 6px; }
 .role-builder-card .field-grid { padding-right: 34px; }
+.role-repos-choices { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.repo-builder-row .repo-label { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field-row { display: flex; gap: 8px; align-items: center; }
 .field-row > input { flex: 1; min-width: 0; }
 

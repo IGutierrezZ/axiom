@@ -190,7 +190,8 @@ export function validateProjectForm({ path, cards, topology, specsRepository, re
     roles = [{ key: 'fullstack', name: `${project} Fullstack`, repositories: paths, non_blocking: false }];
   } else if (roles.length) {
     for (const repo of unassignedRepositories(roles, repos.repositories)) {
-      warnings.push(`El repositorio «${repo.label}» (${repo.path}) no está en ningún rol: Axiom no lo gestionará.`);
+      const where = repo.label === repo.path ? '' : ` (${repo.path})`;
+      warnings.push(`El repositorio «${repo.label}»${where} no está en ningún rol: Axiom no lo gestionará.`);
     }
   }
   return { roles, specsRepository: specs, violations, warnings };

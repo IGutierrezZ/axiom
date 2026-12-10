@@ -50,17 +50,26 @@ la spec viva de `multi-project-hub` y este documento.
 - [x] **T0 · Explorador del repositorio de specs** — inline. Commit `915a711f4`.
 - [x] **T1 · Lógica pura** — inline. `buildRepositories`, `repoLabel`, roles con repositorios de la
   lista, `fullstack` por defecto y `warnings` con los repositorios sin rol, con sus pruebas Node.
-- [ ] **T2 · Formulario** — inline. Sección «Repositorios de código» con explorador, casillas de
-  repositorios en cada rol, aviso en vivo y textos de ayuda; pruebas de assets.
+  Commit `580696808`.
+- [x] **T2 · Formulario** — inline. Sección «Repositorios de código» con explorador, casillas de
+  repositorios en cada rol, aviso en vivo y textos de ayuda; pruebas de assets. Marcar una casilla
+  solo refresca el aviso (repintarlas quitaba el foco de teclado); el aviso no repite la ruta cuando
+  coincide con la etiqueta.
 - [ ] **T3 · Cierre** — spec viva y `axiom archive integrate --odd alta-multirepo-repos`.
 
 ## Progreso
 
 - T0 hecho (cherry-pick de `aad807224` de la rama `fix/hub-examinar-repo-specs`).
+- T1: `node --test internal/dashboard/jstest/projectform.test.mjs` → 17 pasan, 0 fallan.
+- T2: mismas pruebas Node en verde tras el ajuste del aviso; `node --check` y `gofmt -l` limpios.
+  Revisión en el navegador con los assets servidos en estático (sin API): tres repositorios con su
+  etiqueta, rol `back` con `api` y `worker` (el segundo marcado con teclado, el foco se conserva),
+  aviso de `web` sin rol; sin roles, el envío lleva `fullstack` con los tres repositorios.
+  Pruebas Go de `internal/dashboard` pendientes de la CI.
 
 ## Siguiente paso
 
-T1.
+T3.
 
 ## Spec viva
 
