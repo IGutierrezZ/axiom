@@ -66,12 +66,17 @@ Sesión S30 de la ronda 3 de correcciones tras la prueba de migración KVP25. Ci
 
 ## Tareas
 
-- [ ] T1 · H-116: `detectUnauthorizedEditRoots` y `detectUnauthorizedEditRootsForCurrentWorkUnit` leen las casillas con `multirole.ScanTaskLines`, así que una casilla dentro de un bloque de código no exige autoridad. Prueba nueva con una casilla vallada (sin bloqueo) junto a una real (con bloqueo). Delta de RF-PLH-09.
+- [x] T1 · H-116: `detectUnauthorizedEditRoots` y `detectUnauthorizedEditRootsForCurrentWorkUnit` leen las casillas con `multirole.ScanTaskLines`, así que una casilla dentro de un bloque de código no exige autoridad. Prueba nueva con una casilla vallada (sin bloqueo) junto a una real (con bloqueo). Delta de RF-PLH-09.
   **Ruta:** inline (cambio acotado a un fichero).
-- [ ] T2 · H-113 y H-114 en la CLI: `ValidateGateRecordArgs` rechaza `--evidence` con `pr_merged` o sin `--evidence-kind`, y `--base-ref` fuera de `pr_merged`; `VerifyIntegrationEvidence` deja vacío `BaseRef` fuera de `pr_merged`. Pruebas en `internal/kickoff`. Manual, ayuda y delta de RF-ARC-19.
+  **Commit:** `2acb02296`.
+  **Evidencia:** `gofmt -l` y `go vet ./internal/sddstatus` limpios. Prueba `TestEditAuthorityIgnoresCheckboxesInsideFencedCodeBlocks` (`internal/sddstatus/edit_authority_fence_test.go`): su RED y su GREEN se ven en la CI de la PR.
+- [x] T2 · H-113 y H-114 en la CLI: `ValidateGateRecordArgs` rechaza `--evidence` con `pr_merged` o sin `--evidence-kind`, y `--base-ref` fuera de `pr_merged`; `VerifyIntegrationEvidence` deja vacío `BaseRef` fuera de `pr_merged`. Pruebas en `internal/kickoff`. Manual, ayuda y delta de RF-ARC-19.
   **Ruta:** inline.
-- [ ] T3 · H-114 y H-113 en el panel: «Rama base» y Commit solo con `pr_merged`, «Texto» solo con `deployment` y `attestation`; `evidencePayload` no envía los campos que la clase no guarda. Pruebas en `gate-evidence.test.mjs`. Delta de RF-WEB-65 y cierre con `axiom archive integrate --odd compuertas-evidencia`.
+  **Commit:** `425f178f2`.
+  **Evidencia:** `gofmt -l` y `go vet` de `./internal/kickoff`, `./internal/cli` y `./internal/dashboard` limpios. Casos nuevos en `TestValidateGateRecordArgs`, `TestVerifyIntegrationEvidence` (deployment sin rama base), `TestRunSDDGateRecordRefusesEvidenceTheLedgerWouldLose` y `TestGateRecordMapsTheRequestToTheCore`: RED y GREEN en la CI.
+- [x] T3 · H-114 y H-113 en el panel: «Rama base» y Commit solo con `pr_merged`, «Texto» solo con `deployment` y `attestation`; `evidencePayload` no envía los campos que la clase no guarda. Pruebas en `gate-evidence.test.mjs`. Delta de RF-WEB-65 y cierre con `axiom archive integrate --odd compuertas-evidencia`.
   **Ruta:** inline.
+  **Evidencia:** `node --test internal/dashboard/jstest/gate-evidence.test.mjs`: 7 de 7 en verde (en `main` la prueba falla al importar `evidenceAccepts`, que no existía). `TestGateEvidenceCommitOnlyWithPRMerged` fija los marcadores del formulario: GREEN en la CI.
 
 ## Verificación en F7.3
 
@@ -197,7 +202,8 @@ El formulario de evidencia de la compuerta `integration` del panel DEBE mostrar 
 ## Progreso
 
 - 2026-12-11: worktree creado, exploración hecha y documento registrado.
+- 2026-12-11: T1, T2 y T3 hechas, con un commit por tarea; la spec viva se integra en el commit de T3.
 
 ## Siguiente paso
 
-T1.
+PR a mano, CI con `wait`, merge con merge commit y `done`.
