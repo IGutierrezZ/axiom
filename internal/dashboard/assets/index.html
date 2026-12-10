@@ -673,7 +673,10 @@
       <!-- Solo en multirepo: el axiom.yaml vive en un repositorio de specs propio y la carpeta del proyecto lleva el puntero -->
       <div class="field" id="field-project-specs-repository" hidden>
         <label for="input-project-specs-repository">Repositorio de especificaciones (ruta relativa a la carpeta del proyecto)</label>
-        <input type="text" id="input-project-specs-repository" class="form-input" placeholder="repo-specs" autocomplete="off">
+        <div class="field-row">
+          <input type="text" id="input-project-specs-repository" class="form-input" placeholder="repo-specs" autocomplete="off">
+          <button type="button" id="btn-browse-project-specs-repository" class="btn btn-sm" aria-label="Examinar una carpeta local para el repositorio de especificaciones" title="Examinar una carpeta local"><i data-icon="folder" data-size="14"></i></button>
+        </div>
         <p class="field-hint">Se crea si no existe (sin <code>git init</code>). Ahí se guardan <code>axiom.yaml</code> y <code>openspec/</code>; la carpeta del proyecto solo lleva el puntero <code>.axiom-workspace</code>.</p>
       </div>
       <!-- Preferencias personales de worktree: se guardan en el Hub, no en axiom.yaml -->
@@ -696,14 +699,24 @@
       </div>
       <label class="check" id="field-project-autofetch" hidden><input type="checkbox" id="input-project-autofetch"><span>Traer el remoto de specs automáticamente (autofetch)</span></label>
       <p class="field-hint">Preferencias personales: se guardan en tu Hub, no en <code>axiom.yaml</code>. Si dejas la raíz vacía se usa la ruta por defecto.</p>
+      <!-- Solo en multirepo: los repositorios de código, con su ruta relativa; la etiqueta es el nombre de la carpeta -->
+      <div class="form-stack form-stack--divided" id="field-project-repos" hidden>
+        <div class="field-row field-row--between">
+          <span class="field-label">Repositorios de código</span>
+          <button type="button" id="btn-add-repo-row" class="btn btn-sm"><i data-icon="plus" data-size="14"></i>Agregar repositorio</button>
+        </div>
+        <p class="field-hint">Rutas relativas a la carpeta del proyecto. La etiqueta de cada uno es el nombre de su carpeta y no se guarda en <code>axiom.yaml</code>.</p>
+        <div id="repos-builder-container" class="form-stack"></div>
+      </div>
       <!-- Solo en multirepo: monorepo-embedded solo admite el rol fullstack -->
       <div class="form-stack form-stack--divided" id="field-project-roles" hidden>
         <div class="field-row field-row--between">
           <span class="field-label">Roles del proyecto (opcional)</span>
           <button type="button" id="btn-add-role-row" class="btn btn-sm"><i data-icon="plus" data-size="14"></i>Agregar rol</button>
         </div>
-        <p class="field-hint">Si no configuras roles específicos, Axiom creará un único rol <strong>fullstack</strong> que gobernará todo el repositorio.</p>
+        <p class="field-hint">Si no configuras roles, Axiom creará un único rol <strong>fullstack</strong> con todos los repositorios de código. Cada rol puede trabajar en uno o varios repositorios.</p>
         <div id="roles-builder-container" class="form-stack"></div>
+        <div class="alert alert-warn" id="project-repos-warning" role="status" hidden></div>
       </div>
       <div class="form-stack form-stack--divided">
         <span class="field-label">Adaptadores (opcional)</span>

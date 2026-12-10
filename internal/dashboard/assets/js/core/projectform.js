@@ -42,21 +42,70 @@ export function repoPathProblem(repo) {
   return '';
 }
 
+// normalizeRepoPath deja una ruta de repositorio como se envía: sin espacios, con «/», sin «./»
+// inicial ni «/» final. «.» y «./» quedan en «.».
+export function normalizeRepoPath(path) {
+  const clean = String(path ?? '').trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+  return clean || (String(path ?? '').trim() ? '.' : '');
+}
+
+// repoLabel es la etiqueta de un repositorio: el nombre de su carpeta. No se guarda en axiom.yaml.
+export function repoLabel(path) {
+  const parts = normalizeRepoPath(path).split('/').filter(part => part && part !== '.');
+  return parts.length ? parts[parts.length - 1] : '.';
+}
+
+// buildRepositories convierte la lista de repositorios de código del alta multirepo en
+// { repositories: [{ path, label }], violations }. Las filas vacías se ignoran; las rutas
+// absolutas, las que salen del proyecto y las repetidas son violaciones.
+export function buildRepositories(paths) {
+  const repositories = [];
+  const violations = [];
+  const seen = new Set();
+  for (const raw of paths || []) {
+    const path = normalizeRepoPath(raw);
+    if (!path) continue;
+    const problem = repoPathProblem(path);
+    if (problem) {
+      violations.push(`El repositorio «${path}» ${problem}.`);
+      continue;
+    }
+    const folded = path.toLowerCase();
+    if (seen.has(folded)) {
+      violations.push(`El repositorio «${path}» está repetido.`);
+      continue;
+    }
+    seen.add(folded);
+    repositories.push({ path, label: repoLabel(path) });
+  }
+  return { repositories, violations };
+}
+
+// unassignedRepositories son los repositorios de la lista que no están en ningún rol.
+export function unassignedRepositories(roles, repositories) {
+  const used = new Set((roles || []).flatMap(role => role.repositories.map(path => path.toLowerCase())));
+  return (repositories || []).filter(repo => !used.has(repo.path.toLowerCase()));
+}
+
 // buildRoles convierte las tarjetas del formulario en el cuerpo `roles` de la
 // petición y reúne las violaciones. Una tarjeta del todo vacía se ignora; una
 // con repositorios o tecnologías pero sin identificador ni nombre es un error.
 //
 // card: { key, name, repos, tech, nonBlocking } con los textos tal como están en
-// los campos. Devuelve { roles, violations }.
-export function buildRoles(cards) {
+// los campos; repos también puede ser la lista de rutas marcadas. declared son las
+// rutas de la lista de repositorios del alta: si hay alguna, cada rol debe elegir al
+// menos una de ellas y no se toma «.» por defecto. Devuelve { roles, violations }.
+export function buildRoles(cards, declared = []) {
   const roles = [];
   const violations = [];
   const seen = new Map();
+  const known = new Map(declared.map(path => [path.toLowerCase(), path]));
 
   for (const card of cards || []) {
     const key = roleKeyFor(card);
     const name = String(card?.name ?? '').trim();
-    const repos = splitList(card?.repos);
+    let repos = Array.isArray(card?.repos) ? card.repos.map(normalizeRepoPath).filter(Boolean) : splitList(card?.repos);
+    if (known.size) repos = repos.filter(path => known.has(path.toLowerCase())).map(path => known.get(path.toLowerCase()));
     const tech = splitList(card?.tech);
 
     if (!key) {
@@ -76,6 +125,10 @@ export function buildRoles(cards) {
     }
     seen.set(folded, key);
 
+    if (known.size && !repos.length) {
+      violations.push(`El rol «${key}» no tiene repositorios: marca al menos uno de la lista.`);
+      continue;
+    }
     const repositories = repos.length ? repos : ['.'];
     for (const repo of repositories) {
       const problem = repoPathProblem(repo);
@@ -104,10 +157,14 @@ export function specsRepositoryProblem(specs) {
 }
 
 // validateProjectForm valida el formulario completo antes de enviarlo y devuelve
-// { roles, specsRepository, violations }; con violaciones no debe hacerse la
-// petición. specsRepository solo se rellena en multirepo.
-export function validateProjectForm({ path, cards, topology, specsRepository }) {
+// { roles, specsRepository, violations, warnings }; con violaciones no debe hacerse la
+// petición y los avisos no la impiden. specsRepository solo se rellena en multirepo.
+// repositories es, en multirepo, la lista de rutas de los repositorios de código: sin
+// roles, todos van al rol fullstack (con el nombre del proyecto, o el de su carpeta);
+// con roles, los que no están en ninguno son avisos. Vacía, nada cambia.
+export function validateProjectForm({ path, cards, topology, specsRepository, repositories, name }) {
   const violations = [];
+  const warnings = [];
   if (!String(path ?? '').trim()) {
     violations.push('Debes indicar la ruta del proyecto en disco.');
   }
@@ -120,11 +177,24 @@ export function validateProjectForm({ path, cards, topology, specsRepository }) 
   // monorepo-embedded solo admite el rol fullstack: no se envían roles y el
   // servidor escribe el fullstack canónico (RF-HUB-12). Las tarjetas no se ven.
   if (topology === 'monorepo-embedded') {
-    return { roles: [], specsRepository: specs, violations };
+    return { roles: [], specsRepository: specs, violations, warnings };
   }
-  const built = buildRoles(cards);
+  const repos = buildRepositories(topology === 'multirepo' ? repositories : []);
+  violations.push(...repos.violations);
+  const paths = repos.repositories.map(repo => repo.path);
+  const built = buildRoles(cards, paths);
   violations.push(...built.violations);
-  return { roles: built.roles, specsRepository: specs, violations };
+  let roles = built.roles;
+  if (paths.length && !roles.length && !built.violations.length) {
+    const project = String(name ?? '').trim() || repoLabel(path);
+    roles = [{ key: 'fullstack', name: `${project} Fullstack`, repositories: paths, non_blocking: false }];
+  } else if (roles.length) {
+    for (const repo of unassignedRepositories(roles, repos.repositories)) {
+      const where = repo.label === repo.path ? '' : ` (${repo.path})`;
+      warnings.push(`El repositorio «${repo.label}»${where} no está en ningún rol: Axiom no lo gestionará.`);
+    }
+  }
+  return { roles, specsRepository: specs, violations, warnings };
 }
 
 // violationsFromError extrae la lista de violaciones de un error de la API. El

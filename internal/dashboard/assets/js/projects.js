@@ -3,7 +3,7 @@
 
 import { api, escapeHtml } from './core/api.js';
 import { defaultWorktreeRoot, registrationPrefs } from './core/branches.js';
-import { adapterOptions, adapterWarning, adoptionPanel, joinRequest, joinSummary, validateProjectForm, violationsFromError } from './core/projectform.js';
+import { adapterOptions, adapterWarning, adoptionPanel, buildRepositories, joinRequest, joinSummary, repoLabel, validateProjectForm, violationsFromError } from './core/projectform.js';
 import { $, openDialog, closeDialog, toast, setBusy, iconButton } from './core/components.js';
 import { icon } from './core/icons.js';
 import { resetProjectData } from './core/overview.js';
@@ -400,7 +400,124 @@ function baseName(path) {
   return parts[parts.length - 1];
 }
 
-function addRoleRow(key = '', name = '', repos = '', nonBlocking = false, tech = '') {
+// relativeToProject expresa selectedPath respecto a la carpeta del proyecto: «.» si es la propia
+// carpeta y la ruta absoluta tal cual si queda fuera (la validación del alta lo explica).
+function relativeToProject(projRoot, selectedPath) {
+  const root = projRoot.replace(/[\\/]+$/, '');
+  if (!root) return selectedPath;
+  const lowerRoot = root.toLowerCase();
+  const lowerPath = selectedPath.toLowerCase();
+  if (lowerPath === lowerRoot) return '.';
+  if (lowerPath.startsWith(lowerRoot) && /[\\/]/.test(selectedPath.charAt(root.length))) {
+    return selectedPath.slice(root.length).replace(/^[\\/]+/, '').replace(/\\/g, '/');
+  }
+  return selectedPath;
+}
+
+// declaredRepositories son los repositorios de código válidos de la lista del alta, sin repetir.
+function declaredRepositories() {
+  const paths = Array.from(document.querySelectorAll('#repos-builder-container .repo-path-input')).map(input => input.value);
+  return buildRepositories(paths).repositories;
+}
+
+// roleCards lee las tarjetas de rol tal como las espera validateProjectForm.
+function roleCards() {
+  return Array.from(document.querySelectorAll('#roles-builder-container .role-builder-card')).map(card => ({
+    key: card.querySelector('.role-key-input').value,
+    name: card.querySelector('.role-name-input').value,
+    repos: Array.from(card.querySelectorAll('.role-repo-input:checked')).map(box => box.value),
+    tech: card.querySelector('.role-tech-input').value,
+    nonBlocking: card.querySelector('.role-nonblocking-input').checked
+  }));
+}
+
+// renderRoleRepoChoices pinta en una tarjeta de rol una casilla por repositorio de la lista y
+// conserva las que ya estaban marcadas.
+function renderRoleRepoChoices(card, repositories) {
+  const box = card.querySelector('.role-repos-choices');
+  const checked = new Set(Array.from(box.querySelectorAll('.role-repo-input:checked')).map(input => input.value.toLowerCase()));
+  box.textContent = '';
+  if (!repositories.length) {
+    const hint = document.createElement('p');
+    hint.className = 'field-hint';
+    hint.textContent = 'Agrega primero los repositorios de código para asignárselos a este rol.';
+    box.append(hint);
+    return;
+  }
+  for (const repo of repositories) {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = 'role-repo-input';
+    input.value = repo.path;
+    input.checked = checked.has(repo.path.toLowerCase());
+    input.addEventListener('change', refreshReposWarning);
+    const text = document.createElement('span');
+    text.textContent = repo.label === repo.path ? repo.label : `${repo.label} (${repo.path})`;
+    label.append(input, text);
+    box.append(label);
+  }
+}
+
+// refreshProjectRepos sincroniza las etiquetas de los repositorios y las casillas de cada rol con
+// la lista, y después el aviso. Solo se llama cuando cambian la lista o los roles: repintar las
+// casillas al marcar una le quitaría el foco.
+function refreshProjectRepos() {
+  for (const row of document.querySelectorAll('#repos-builder-container .repo-builder-row')) {
+    const value = row.querySelector('.repo-path-input').value.trim();
+    const label = row.querySelector('.repo-label');
+    label.textContent = value ? repoLabel(value) : '';
+    label.hidden = !value;
+  }
+  const repositories = declaredRepositories();
+  for (const card of document.querySelectorAll('#roles-builder-container .role-builder-card')) {
+    renderRoleRepoChoices(card, repositories);
+  }
+  refreshReposWarning();
+}
+
+// refreshReposWarning muestra el aviso de los repositorios que no están en ningún rol.
+function refreshReposWarning() {
+  const { warnings } = validateProjectForm({
+    path: $('#input-project-path').value,
+    cards: roleCards(),
+    topology: $('#select-project-topology').value,
+    specsRepository: $('#input-project-specs-repository').value,
+    repositories: declaredRepositories().map(repo => repo.path)
+  });
+  const box = $('#project-repos-warning');
+  box.hidden = !warnings.length;
+  box.textContent = warnings.join(' ');
+}
+
+// addRepoRow añade una fila a la lista de repositorios de código: la ruta, relativa a la carpeta
+// del proyecto, se teclea o se elige con el explorador; la etiqueta es el nombre de su carpeta.
+function addRepoRow(path = '') {
+  const row = document.createElement('div');
+  row.className = 'field-row repo-builder-row';
+  row.innerHTML = `
+    <input type="text" class="form-input repo-path-input" value="${escapeHtml(path)}" placeholder="repo-api" aria-label="Ruta del repositorio, relativa a la carpeta del proyecto">
+    <span class="repo-label badge" title="Etiqueta: nombre de la carpeta"></span>
+    <button type="button" class="btn btn-sm btn-browse-repo" aria-label="Examinar una carpeta local para el repositorio" title="Examinar una carpeta local">${icon('folder', 14)}</button>
+    <button type="button" class="btn btn-ghost btn-icon btn-sm btn-remove-repo" aria-label="Quitar este repositorio">${icon('x', 14)}</button>`;
+  const input = row.querySelector('.repo-path-input');
+  input.addEventListener('input', refreshProjectRepos);
+  row.querySelector('.btn-remove-repo').addEventListener('click', () => { row.remove(); refreshProjectRepos(); });
+  row.querySelector('.btn-browse-repo').addEventListener('click', () => {
+    const projRoot = $('#input-project-path').value.trim();
+    openFolderPicker({
+      initialPath: projRoot,
+      baseDirContext: projRoot,
+      onSelect: (selectedPath) => { input.value = relativeToProject(projRoot, selectedPath); refreshProjectRepos(); }
+    });
+  });
+  $('#repos-builder-container').appendChild(row);
+  refreshProjectRepos();
+  return input;
+}
+
+function addRoleRow(key = '', name = '', nonBlocking = false, tech = '') {
   const container = $('#roles-builder-container');
   const card = document.createElement('div');
   card.className = 'role-builder-card';
@@ -411,43 +528,17 @@ function addRoleRow(key = '', name = '', repos = '', nonBlocking = false, tech =
       <div class="field"><label>Nombre legible<input type="text" class="form-input role-name-input" value="${escapeHtml(name)}" placeholder="Frontend Web UI"></label></div>
     </div>
     <div class="field">
-      <span class="field-label">Rutas / repositorios (separadas por coma)</span>
-      <div class="field-row">
-        <input type="text" class="form-input role-repos-input" value="${escapeHtml(repos)}" placeholder="src/web, ." aria-label="Rutas de repositorios del rol">
-        <button type="button" class="btn btn-sm btn-browse-role-repo" aria-label="Examinar una carpeta local" title="Examinar una carpeta local">${icon('folder', 14)}</button>
-      </div>
+      <span class="field-label">Repositorios del rol (uno o varios)</span>
+      <div class="role-repos-choices"></div>
     </div>
     <div class="field"><label>Tecnologías (separadas por coma, opcional)<input type="text" class="form-input role-tech-input" value="${escapeHtml(tech)}" placeholder="go, react"></label></div>
     <label class="check"><input type="checkbox" class="role-nonblocking-input" ${nonBlocking ? 'checked' : ''}><span>No bloqueante al archivar (diferido: deuda acumulativa)</span></label>`;
 
-  card.querySelector('.btn-remove-role').addEventListener('click', () => card.remove());
-
-  const reposInput = card.querySelector('.role-repos-input');
-  card.querySelector('.btn-browse-role-repo').addEventListener('click', () => {
-    const projRoot = $('#input-project-path').value.trim();
-    openFolderPicker({
-      initialPath: projRoot || '',
-      baseDirContext: projRoot || '',
-      onSelect: (selectedPath) => {
-        let finalPath = selectedPath;
-        if (projRoot) {
-          const cleanRoot = projRoot.replace(/[\\/]+$/, '');
-          if (selectedPath.toLowerCase().startsWith(cleanRoot.toLowerCase())) {
-            finalPath = selectedPath.slice(cleanRoot.length).replace(/^[\\/]+/, '') || '.';
-          }
-        }
-        const current = reposInput.value.trim();
-        if (!current || current === '.') {
-          reposInput.value = finalPath;
-        } else {
-          const arr = current.split(',').map(s => s.trim()).filter(Boolean);
-          if (!arr.includes(finalPath)) arr.push(finalPath);
-          reposInput.value = arr.join(', ');
-        }
-      }
-    });
-  });
+  card.querySelector('.btn-remove-role').addEventListener('click', () => { card.remove(); refreshProjectRepos(); });
+  card.querySelector('.role-key-input').addEventListener('input', refreshReposWarning);
+  card.querySelector('.role-name-input').addEventListener('input', refreshReposWarning);
   container.appendChild(card);
+  refreshProjectRepos();
 }
 
 // loadAdapters pinta el catálogo de adaptadores como casillas; los que no admiten el
@@ -544,13 +635,15 @@ function initAddProject() {
   // El repositorio de especificaciones solo existe en multirepo.
   // Los roles especializados también: monorepo-embedded solo admite fullstack.
   const fieldRoles = $('#field-project-roles');
+  const fieldRepos = $('#field-project-repos');
   let joining = null; // resumen de lo compartido en modo «unirse»; null al inicializar
   const updateTopologyFields = () => {
     const multirepo = selectTopology.value === 'multirepo';
     fieldSpecs.hidden = !multirepo || Boolean(joining);
+    fieldRepos.hidden = !multirepo || Boolean(joining);
     fieldRoles.hidden = !multirepo || Boolean(joining);
   };
-  selectTopology.addEventListener('change', updateTopologyFields);
+  selectTopology.addEventListener('change', () => { updateTopologyFields(); refreshProjectRepos(); });
 
   // Modo «unirse»: la carpeta ya tiene una configuración efectiva. Lo compartido (topología,
   // repositorio de specs, roles) se muestra sin editar y solo se pide lo personal.
@@ -610,6 +703,8 @@ function initAddProject() {
     inputAutofetch.checked = false;
     updateWorktreeRootPlaceholder();
     $('#roles-builder-container').innerHTML = '';
+    $('#repos-builder-container').innerHTML = '';
+    refreshProjectRepos();
     showError('add-project-error', '');
     loadAdapters();
     openDialog(dialog, '#input-project-path');
@@ -617,9 +712,21 @@ function initAddProject() {
 
   $('#btn-add-project').addEventListener('click', () => { closePopover(); openAdd(); });
   $('#btn-add-role-row').addEventListener('click', () => addRoleRow());
+  $('#btn-add-repo-row').addEventListener('click', () => addRepoRow().focus());
 
   $('#btn-browse-project-path').addEventListener('click', () => {
     openFolderPicker({ initialPath: inputPath.value.trim(), onSelect: fillFromPicker });
+  });
+
+  // El repositorio de specs se guarda relativo a la carpeta del proyecto. Si aún no existe, se
+  // escribe a mano: el alta lo crea.
+  $('#btn-browse-project-specs-repository').addEventListener('click', () => {
+    const projRoot = inputPath.value.trim();
+    openFolderPicker({
+      initialPath: projRoot,
+      baseDirContext: projRoot,
+      onSelect: (selectedPath) => { inputSpecs.value = relativeToProject(projRoot, selectedPath); }
+    });
   });
 
   // La raíz de worktrees es una ruta absoluta: se guarda tal cual la elige el explorador.
@@ -690,15 +797,12 @@ function initAddProject() {
     }
     // Se adelantan en cliente los errores que no necesitan el disco; el servidor
     // vuelve a validar y devuelve la lista completa si algo más falla.
-    const cards = Array.from($('#roles-builder-container').querySelectorAll('.role-builder-card')).map(card => ({
-      key: card.querySelector('.role-key-input').value,
-      name: card.querySelector('.role-name-input').value,
-      repos: card.querySelector('.role-repos-input').value,
-      tech: card.querySelector('.role-tech-input').value,
-      nonBlocking: card.querySelector('.role-nonblocking-input').checked
-    }));
+    // Los repositorios sin rol son avisos (refreshProjectRepos): no impiden el alta.
     const topology = selectTopology.value || 'monorepo-embedded';
-    const { roles, specsRepository, violations } = validateProjectForm({ path: pathVal, cards, topology, specsRepository: inputSpecs.value });
+    const repositories = Array.from(document.querySelectorAll('#repos-builder-container .repo-path-input')).map(input => input.value);
+    const { roles, specsRepository, violations } = validateProjectForm({
+      path: pathVal, cards: roleCards(), topology, specsRepository: inputSpecs.value, repositories, name: inputName.value
+    });
     if (violations.length) {
       showViolations('add-project-error', violations);
       if (!pathVal) inputPath.focus();
