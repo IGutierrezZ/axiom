@@ -636,3 +636,26 @@ Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, 
 - **CUANDO** el cliente envía `GET /api/projects/inspect` con esa ruta
 - **ENTONCES** la respuesta dice que no está configurada y el modal sigue ofreciendo inicializarla
 
+### Requirement: El Alta Multirepo del Dashboard Declara los Repositorios y los Asigna a los Roles (RF-HUB-19)
+
+Con la topología `multirepo`, el formulario de alta del dashboard DEBE ofrecer una lista de repositorios de código, cada uno con su ruta relativa a la carpeta del proyecto y un explorador de carpetas; la etiqueta de cada repositorio DEBE ser el nombre de su carpeta y NO DEBE escribirse en `axiom.yaml`. Una ruta absoluta, que salga de la carpeta del proyecto o repetida DEBE rechazarse antes de enviar. Cada rol DEBE elegir sus repositorios de esa lista (uno o varios, y un repositorio puede estar en varios roles), y un rol sin ninguno DEBE rechazarse. Sin roles, el formulario DEBE enviar el rol `fullstack` con todos los repositorios de la lista. Con roles, el formulario DEBE avisar, sin bloquear el alta, de los repositorios que no están en ningún rol. Con la lista vacía, el formulario DEBE comportarse como sin ella. El campo del repositorio de especificaciones DEBE ofrecer también el explorador de carpetas y guardar la ruta relativa a la carpeta del proyecto.
+
+#### Scenario: Sin roles, todos los repositorios van a `fullstack`
+
+- **DADO** el alta multirepo con los repositorios `api` y `web` y ningún rol
+- **CUANDO** se envía
+- **ENTONCES** el único rol enviado es `fullstack` con los repositorios `api` y `web`
+
+#### Scenario: Un rol con varios repositorios y otro sin ninguno
+
+- **DADO** los repositorios `api`, `worker` y `web`, el rol `back` con `api` y `worker` y el rol `front` sin repositorios
+- **CUANDO** se envía
+- **ENTONCES** el formulario rechaza el alta porque `front` no tiene repositorios
+
+#### Scenario: Repositorio sin rol
+
+- **DADO** los repositorios `api` y `web` y un único rol `back` con `api`
+- **CUANDO** se revisa el formulario
+- **ENTONCES** avisa de que `web` no está en ningún rol
+- **Y** el alta se puede enviar
+

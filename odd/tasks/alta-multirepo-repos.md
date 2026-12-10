@@ -52,10 +52,10 @@ la spec viva de `multi-project-hub` y este documento.
   lista, `fullstack` por defecto y `warnings` con los repositorios sin rol, con sus pruebas Node.
   Commit `580696808`.
 - [x] **T2 · Formulario** — inline. Sección «Repositorios de código» con explorador, casillas de
-  repositorios en cada rol, aviso en vivo y textos de ayuda; pruebas de assets. Marcar una casilla
+  repositorios en cada rol, aviso en vivo y textos de ayuda; pruebas de assets. Commit `965ec0722`. Marcar una casilla
   solo refresca el aviso (repintarlas quitaba el foco de teclado); el aviso no repite la ruta cuando
   coincide con la etiqueta.
-- [ ] **T3 · Cierre** — spec viva y `axiom archive integrate --odd alta-multirepo-repos`.
+- [x] **T3 · Cierre** — spec viva y `axiom archive integrate --odd alta-multirepo-repos`.
 
 ## Progreso
 
@@ -66,10 +66,13 @@ la spec viva de `multi-project-hub` y este documento.
   etiqueta, rol `back` con `api` y `worker` (el segundo marcado con teclado, el foco se conserva),
   aviso de `web` sin rol; sin roles, el envío lleva `fullstack` con los tres repositorios.
   Pruebas Go de `internal/dashboard` pendientes de la CI.
+- T3: `axiom archive integrate --odd alta-multirepo-repos --check` compone `multi-project-hub` y
+  asigna `prov:HUB:1 → RF-HUB-19`; la integración real va en el commit de cierre.
 
 ## Siguiente paso
 
-T3.
+PR de la rama `feat/alta-multirepo-repos` (decisión de la persona) y, si se aprueba, abandonar la
+rama `fix/hub-examinar-repo-specs`, cuyo commit ya está aquí como T0.
 
 ## Spec viva
 
@@ -78,7 +81,7 @@ T3.
 ```openspec
 ## ADDED Requirements
 
-### Requirement: El Alta Multirepo del Dashboard Declara los Repositorios y los Asigna a los Roles (prov:HUB:1)
+### Requirement: El Alta Multirepo del Dashboard Declara los Repositorios y los Asigna a los Roles (RF-HUB-19)
 
 Con la topología `multirepo`, el formulario de alta del dashboard DEBE ofrecer una lista de repositorios de código, cada uno con su ruta relativa a la carpeta del proyecto y un explorador de carpetas; la etiqueta de cada repositorio DEBE ser el nombre de su carpeta y NO DEBE escribirse en `axiom.yaml`. Una ruta absoluta, que salga de la carpeta del proyecto o repetida DEBE rechazarse antes de enviar. Cada rol DEBE elegir sus repositorios de esa lista (uno o varios, y un repositorio puede estar en varios roles), y un rol sin ninguno DEBE rechazarse. Sin roles, el formulario DEBE enviar el rol `fullstack` con todos los repositorios de la lista. Con roles, el formulario DEBE avisar, sin bloquear el alta, de los repositorios que no están en ningún rol. Con la lista vacía, el formulario DEBE comportarse como sin ella. El campo del repositorio de especificaciones DEBE ofrecer también el explorador de carpetas y guardar la ruta relativa a la carpeta del proyecto.
 
@@ -100,4 +103,16 @@ Con la topología `multirepo`, el formulario de alta del dashboard DEBE ofrecer 
 - **CUANDO** se revisa el formulario
 - **ENTONCES** avisa de que `web` no está en ningún rol
 - **Y** el alta se puede enviar
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:HUB:1
+    definitive: RF-HUB-19
+    capability: multi-project-hub
+    requirement: El Alta Multirepo del Dashboard Declara los Repositorios y los Asigna a los Roles (RF-HUB-19)
 ```
