@@ -38,7 +38,6 @@ internal/dashboard/types.go	1021
 internal/hub/init.go	Initializer.Init	191
 internal/livespec/ids.go	846
 internal/opencode/background.go	887
-internal/openspecdoc/compose.go	Compose	162
 internal/releasepolicy/policy.go	847
 internal/releasepolicy/policy.go	validateArtifacts	177
 internal/reqid/template.go	compileTemplate	151

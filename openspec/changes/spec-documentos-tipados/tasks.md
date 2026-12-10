@@ -27,7 +27,7 @@ Barandillas: trinquete de código muerto (toda función nueva con llamante de pr
 
 ## Fase 2: Composición
 
-- [ ] 2.1 Gramática de bloque (prov:SPD:3, D1). RED: `internal/openspecdoc/compose_entries_test.go` (las cuatro operaciones, rechazos, canónica sin entradas, vallas, separador, provisional) y `RenderNewDocument`. GREEN: `blockGrammar`, `ComposeEntries`, `ParseEntryDelta`, `ParseEntries`, `RenderNewDocument`; `Compose` sin cambios observables (las pruebas existentes en verde sin tocarlas).
+- [x] 2.1 Gramática de bloque (prov:SPD:3, D1). RED: `internal/openspecdoc/compose_entries_test.go` (las cuatro operaciones, rechazos, canónica sin entradas, vallas, separador, provisional) y `RenderNewDocument`. GREEN: `blockGrammar`, `ComposeEntries`, `ParseEntryDelta`, `ParseEntries`, `RenderNewDocument`; `Compose` sin cambios observables (las pruebas existentes en verde; solo `compose_corpus_test.go` cambia el nombre de la función interna que llama).
 
 ## Fase 3: Integración
 
