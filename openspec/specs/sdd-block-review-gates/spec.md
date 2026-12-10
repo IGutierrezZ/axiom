@@ -1239,7 +1239,7 @@ El dashboard local DEBE poder registrar la decisión de una puerta como canal hu
 - **ENTONCES** es idéntica
 ### Requirement: `gate record` Solo Aprueba una Compuerta Abierta (RF-GAT-35)
 
-En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved` DEBE aplicar a la compuerta el mismo criterio de apertura que `axiom sdd status`, con las mismas entradas: `spec`, `design` y `tasks` se abren cuando existe su artefacto; `role-apply:<rol>` se abre cuando el fichero de tareas del rol existe y no tiene tareas pendientes; `integration` se abre cuando existe `verify-report.md` o, en un cambio no ISO, cuando todos los roles `blocking` tienen su `role-apply` aprobado. En un cambio ISO, `integration` DEBE seguir exigiendo `verify-report.md`. Si la compuerta no está abierta, `gate record` DEBE rechazar la aprobación con el código `gate_not_open`, sin escribir `gates.yaml`, y el mensaje DEBE decir por qué no está abierta (tareas pendientes del rol con su fichero, artefacto ausente, roles sin aprobar o verify ausente en ISO) y cómo consultarlo con `axiom sdd status`. Un rechazo (`--decision rejected`) y los cambios sin sellar o sellados `continuous` NO cambian.
+En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved` DEBE aplicar a la compuerta el mismo criterio de apertura que `axiom sdd status`, con las mismas entradas: `spec`, `design` y `tasks` se abren cuando existe su artefacto; `role-apply:<rol>` se abre cuando el fichero de tareas del rol existe y no tiene tareas pendientes; `integration` se abre cuando existe `verify-report.md` o, en un cambio no ISO, cuando el roster tiene al menos un rol `blocking` y todos sus roles `blocking` tienen su `role-apply` aprobado. Un roster sin ningún rol `blocking` (todos `deferred` u `optional`) NO DEBE abrir `integration` por la regla de los roles: sin `verify-report.md` la compuerta sigue cerrada. En un cambio ISO, `integration` DEBE seguir exigiendo `verify-report.md`. Si la compuerta no está abierta, `gate record` DEBE rechazar la aprobación con el código `gate_not_open`, sin escribir `gates.yaml`, y el mensaje DEBE decir por qué no está abierta (tareas pendientes del rol con su fichero, artefacto ausente, roles sin aprobar o verify ausente en ISO) y cómo consultarlo con `axiom sdd status`. Un rechazo (`--decision rejected`) y los cambios sin sellar o sellados `continuous` NO cambian.
 
 #### Scenario: Aprobar un rol con tareas pendientes se rechaza
 
@@ -1260,6 +1260,13 @@ En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved`
 - **DADO** un cambio ISO `checkpointed` con todos sus `role-apply` aprobados y sin `verify-report.md`
 - **CUANDO** se ejecuta `axiom sdd gate record --gate integration --decision approved`
 - **ENTONCES** sale con el código `gate_not_open` y el mensaje nombra `verify-report.md`
+
+#### Scenario: Un roster sin roles `blocking` necesita el verify
+
+- **DADO** un cambio `checkpointed` no ISO cuyos roles son todos `deferred` u `optional`, con sus `role-apply` aprobados y sin `verify-report.md`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate integration --decision approved`
+- **ENTONCES** sale con el código `gate_not_open`
+- **Y** con `verify-report.md` la compuerta `integration` se abre
 
 ### Requirement: La Compuerta `design` Avisa de la Falta del Delta de Contexto (RF-GAT-36)
 

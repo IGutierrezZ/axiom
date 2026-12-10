@@ -49,8 +49,8 @@ Que un cambio cuyos únicos artefactos de spec son documentos tipados (`specs/<c
 
 - [x] **T1 · H-143, H-121 y H-122.** Regla única de artefactos de `spec` con los documentos tipados activados (estado, compuerta, huella, evidencia, panel, explicador) y filtro de requisitos para los lectores de deltas; `summary push` y `tests check` con la misma regla. Pruebas: estado `done`, compuerta abierta y aprobada, huella que cambia al editar el tipado, tipo no activado que no cuenta. Evidencia: `085e950ab`. `findSpecFiles` y la regla nueva viven en `internal/sddstatus/spec_artifacts.go` (`enabledSpecDocuments` con `workspace.Locate(changeRoot)`, `isTypedSpecDocument`, `RequirementDeltaPaths`, `SpecGateArtifactPaths`); la huella de `cli/sdd_gate_digest.go` deja de copiar la regla y llama a `SpecGateArtifactPaths`. El motivo de disposición de `status.go` pasa a castellano y nombra `sdd.spec_documents` (parte de H-151d). `status.go` baja de 1988 a 1969 líneas y `.size-baseline.txt` baja con él. Pruebas: `internal/sddstatus/spec_artifacts_test.go`, `internal/cli/sdd_gate_typed_spec_test.go`, `internal/dashboard/detail_typed_specs_test.go`, `status_test.go` (motivo). Local: `gofmt -l` vacío, `go vet` de `sddstatus`, `cli` y `dashboard` limpio, deadcode sin funciones nuevas; RED/GREEN en la CI.
 - [x] **T2 · H-138.** Spec viva: RF-GAT-35 aclara que sin ningún rol `blocking` la compuerta `integration` solo se abre con `verify-report.md`. Evidencia: `7186aa3ff`; delta MODIFIED de RF-GAT-35 en `## Spec viva` con el escenario «Un roster sin roles `blocking` necesita el verify», fijado por `TestEvaluateGatesIntegrationWithoutBlockingRolesNeedsTheVerify` (`internal/kickoff/integration_no_blocking_test.go`); el código ya lo cumplía (`internal/kickoff/machine.go:193-205`, `:279-284`) y el motivo de cierre ya lo explica (`internal/sddstatus/gate_opening.go:79-81`). T1 queda en `085e950ab`.
-- [x] **T3 · H-151d.** Castellano en la pregunta de la compuerta y en los motivos de `status.go`; pruebas actualizadas. Evidencia: commit de T3; `gateQuestionNarrative` (`internal/sddstatus/governance_handoff.go:138-160`) y `governanceBlockedReason` (`internal/sddstatus/status.go:1575-1584`) en castellano, el motivo de disposición ya en T1; pruebas `internal/sddstatus/gate_narrative_es_test.go`, `governance_handoff_test.go:74` y `governance_publication_test.go:88`. Ninguna skill, documento ni golden cita esos textos (búsqueda en todo el repositorio). T2 queda en `7186aa3ff`.
-- [ ] **T4 · Cierre.** `axiom archive integrate --odd spec-tipados-compuerta`, comprobaciones de entrega.
+- [x] **T3 · H-151d.** Castellano en la pregunta de la compuerta y en los motivos de `status.go`; pruebas actualizadas. Evidencia: `c06cfa0e1`; `gateQuestionNarrative` (`internal/sddstatus/governance_handoff.go:138-160`) y `governanceBlockedReason` (`internal/sddstatus/status.go:1575-1584`) en castellano, el motivo de disposición ya en T1; pruebas `internal/sddstatus/gate_narrative_es_test.go`, `governance_handoff_test.go:74` y `governance_publication_test.go:88`. Ninguna skill, documento ni golden cita esos textos (búsqueda en todo el repositorio). T2 queda en `7186aa3ff`.
+- [x] **T4 · Cierre.** `axiom archive integrate --odd spec-tipados-compuerta`, comprobaciones de entrega. Evidencia: commit de cierre; la integración compone `spec-typed-documents` (`prov:SPD:1` → `RF-SPD-06`) y `sdd-block-review-gates` (RF-GAT-35 modificado). `gofmt -l` vacío, `go vet` limpio y `bash scripts/deadcode-ratchet.sh` sin funciones nuevas; RED/GREEN en la CI de la PR.
 
 ## Criterios de aceptación
 
@@ -76,7 +76,7 @@ Que un cambio cuyos únicos artefactos de spec son documentos tipados (`specs/<c
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Un Documento Tipado Activado Es Artefacto de la Spec del Cambio (prov:SPD:1)
+### Requirement: Un Documento Tipado Activado Es Artefacto de la Spec del Cambio (RF-SPD-06)
 
 Con `sdd.spec_documents` declarada, en cualquier cambio, el fichero `openspec/changes/<c>/specs/<dominio>/<tipo>.md` de un tipo activado DEBE contar como artefacto de spec junto a cada `spec.md`, con la misma regla en todos sus lectores: `axiom sdd status` (el estado `specs`, las rutas de `artifactPaths.specs` y los motivos), la apertura y la evidencia de la compuerta `spec`, la huella que guarda `axiom sdd gate record`, el detalle del cambio en el panel y el artefacto que exige `axiom integrations summary push` en un cambio `continuous`. Un cambio cuyos únicos artefactos de spec son documentos tipados activados DEBE tener su artefacto de spec hecho y su compuerta `spec` abierta sin ningún `spec.md`. Un fichero de un tipo de la lista cerrada que el proyecto no activa NO DEBE contar; si es el único contenido de `specs/`, el estado queda `partial` y el motivo DEBE nombrar `sdd.spec_documents`. Un documento tipado no declara requisitos: las reglas ISO, la proyección `requirements` del estado y el cruce de `pruebas.md` solo leen los `spec.md`.
 
@@ -141,3 +141,16 @@ En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved`
 ## Progreso
 
 - 2026-12-11: worktree creado, CodeGraph inicializado, exploración completa.
+- 2026-12-11: T1 (`085e950ab`), T2 (`7186aa3ff`), T3 (`c06cfa0e1`) y cierre con la integración de la spec viva. Siguiente paso: PR a mano, `wait`, merge commit y `done`.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:SPD:1
+    definitive: RF-SPD-06
+    capability: spec-typed-documents
+    requirement: Un Documento Tipado Activado Es Artefacto de la Spec del Cambio (RF-SPD-06)
+```

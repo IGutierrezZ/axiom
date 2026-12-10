@@ -116,3 +116,27 @@ En la sección `## Spec viva` de `odd/tasks/<feature>.md`, cada `### Capacidad: 
 - **DADO** un documento ODD con `### Capacidad: pagos` y dos vallas `openspec glosario`
 - **CUANDO** se ejecuta `axiom archive integrate --odd f`
 - **ENTONCES** la orden se niega con un defecto que nombra la capacidad `pagos`, el tipo `glosario` y la línea, sin escribir nada
+### Requirement: Un Documento Tipado Activado Es Artefacto de la Spec del Cambio (RF-SPD-06)
+
+Con `sdd.spec_documents` declarada, en cualquier cambio, el fichero `openspec/changes/<c>/specs/<dominio>/<tipo>.md` de un tipo activado DEBE contar como artefacto de spec junto a cada `spec.md`, con la misma regla en todos sus lectores: `axiom sdd status` (el estado `specs`, las rutas de `artifactPaths.specs` y los motivos), la apertura y la evidencia de la compuerta `spec`, la huella que guarda `axiom sdd gate record`, el detalle del cambio en el panel y el artefacto que exige `axiom integrations summary push` en un cambio `continuous`. Un cambio cuyos únicos artefactos de spec son documentos tipados activados DEBE tener su artefacto de spec hecho y su compuerta `spec` abierta sin ningún `spec.md`. Un fichero de un tipo de la lista cerrada que el proyecto no activa NO DEBE contar; si es el único contenido de `specs/`, el estado queda `partial` y el motivo DEBE nombrar `sdd.spec_documents`. Un documento tipado no declara requisitos: las reglas ISO, la proyección `requirements` del estado y el cruce de `pruebas.md` solo leen los `spec.md`.
+
+#### Scenario: Un cambio de adopción solo con glosario aprueba `spec`
+
+- **DADO** un proyecto con `sdd: {spec_documents: [glosario]}` y un cambio `checkpointed` con solo `specs/identidad/glosario.md`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate spec --decision approved`
+- **ENTONCES** la aprobación se registra sin ningún `spec.md`
+- **Y** `axiom sdd status` proyecta `specs: done` y la compuerta `spec` aprobada
+
+#### Scenario: Corregir el documento tipado reabre un rechazo
+
+- **DADO** un cambio con `specs/identidad/spec.md` y `specs/identidad/glosario.md`, y la compuerta `spec` rechazada
+- **CUANDO** se edita solo `glosario.md`
+- **ENTONCES** la huella de `spec` cambia y la compuerta vuelve a `pending`
+
+#### Scenario: Un tipo no activado no cuenta
+
+- **DADO** un proyecto con `sdd: {spec_documents: [modelo-datos]}` y un cambio con solo `specs/identidad/glosario.md`
+- **CUANDO** se consulta `axiom sdd status`
+- **ENTONCES** `specs` queda `partial` y el motivo nombra `sdd.spec_documents`
+- **Y** `axiom sdd gate record --gate spec --decision approved` se rechaza con `gate_not_open`
+
