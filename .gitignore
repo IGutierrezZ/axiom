@@ -41,6 +41,12 @@ dist/
 .github/agents/
 # Artefactos de trabajo de orquestadores externos (planes, revisiones y metadatos de PR con rutas locales)
 .agents/tasks/
+# Lo que `axiom sync` escribe en la raíz en el ámbito del repositorio: las skills de proyecto de Codex
+# (.agents/skills/) y la configuración y el marcador del agente por defecto de OpenCode. Anclados a la
+# raíz para no ocultar fixtures con esos nombres.
+/.agents/
+/opencode.json
+/.axiom-default-agent.json
 
 # Engram: estado local de cada persona. La memoria no se comparte por git; solo se versiona
 # .engram/config.json, que identifica el proyecto. chunks/ y manifest.json se ignoran para que

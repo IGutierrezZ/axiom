@@ -34,6 +34,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "[3/3] Ejecutando sincronización de agentes por workspace..." -ForegroundColor Yellow
+# El checkout principal es el workspace registrado de este repositorio: se sincroniza aquí. Lo que
+# escribe en la raíz (.claude/, .opencode/, .agents/, opencode.json, .axiom-default-agent.json...) es
+# configuración de cada persona y lo ignora .gitignore (H-133).
 axiom sync --scope=workspace
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Fallo en axiom sync --scope=workspace."

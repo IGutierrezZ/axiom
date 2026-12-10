@@ -53,10 +53,17 @@ Fuera de alcance: código Go de producción.
 
 Ruta de todas: directa en línea (unidades de menos de unas 100 líneas por fichero; sin disparadores de delegación).
 
-- [ ] **T1 · H-124 · `-Archive` en `new`, `pr` y `wait`; `wait` reconoce una PR fusionada o cerrada.** Pruebas: `new -Archive` pasa `--archive`; `pr`/`wait -Archive` toman la rama `kind: archive`; `wait` termina con 0 ante `MERGED` y con error ante `CLOSED`. Documentos: los cinco.
-- [ ] **T2 · H-125 · `done` poda y repite al fallar.** Prueba: un worktree cuya carpeta quedó vacía y un `axiom branch done` que falla la primera vez; el script poda, repite, termina con 0 y retira la carpeta vacía; si falla dos veces, termina con error tras podar. Documentos.
-- [ ] **T3 · H-136 · `wait` distingue «no existe» de un error transitorio.** Prueba: un 503 seguido de `CLEAN` termina con 0 tras reintentar; «no pull requests found» termina con error sin reintentar; errores seguidos hasta `AXIOM_WORKTREE_ERROR_LIMIT` terminan con error.
-- [ ] **T4 · H-133 · `.gitignore` y revisión de `post-archive-sync.ps1`; cierre con `axiom archive integrate --odd scripts-worktree`.** Prueba: `git check-ignore` con el `.gitignore` real ignora los tres.
+- [x] **T1 · H-124 · `-Archive` en `new`, `pr` y `wait`; `wait` reconoce una PR fusionada o cerrada.** Pruebas: `TestScriptsAxiomWorktreeArchiveBranch` (`new -Archive` pasa `--archive`; `pr`/`wait -Archive` toman la rama `kind: archive`; `-Archive` en el carril odd se rechaza) y dos casos nuevos de `TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged` (`MERGED` → 0, `CLOSED` → error). Documentos: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `CONTRIBUTING.md`, `docs/manual-de-inicio.md`. Commit `8f4dfb8c1`.
+- [x] **T2 · H-125 · `done` poda y repite al fallar.** Prueba: `TestScriptsAxiomWorktreeDonePrunesAndRetries` (worktree real vaciado; `axiom branch done` falla una vez → poda, repite, 0 y carpeta retirada; falla dos veces → error tras podar). Documentos: `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`. Commit `50ed9cc8e`.
+- [x] **T3 · H-136 · `wait` distingue «no existe» de un error transitorio.** Prueba: tres casos nuevos de `TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged` (503 y después `CLEAN` → 0 tras reintentar; «no pull requests found» → error sin reintentar; 503 seguidos hasta `AXIOM_WORKTREE_ERROR_LIMIT=2` → error). Commit `5865ede1e`.
+- [x] **T4 · H-133 · `.gitignore` y revisión de `post-archive-sync.ps1`; cierre con `axiom archive integrate --odd scripts-worktree`.** Prueba: `TestRepoGitignoreIgnoresWorkspaceSyncOutput` (`git check-ignore` con el `.gitignore` real ignora `.agents/`, `opencode.json` y `.axiom-default-agent.json` en la raíz, y no un `opencode.json` de `testdata`).
+
+## Evidencia
+
+- **RED.** Sin `go test` local; razonado con `ruta:línea` en `## Exploración`: en `main`, `Get-ChangeBranch` y `change_branch` solo aceptan `kind: change`, `wait` sale ante cualquier fallo de `gh` y no mira `state`, y `done` sale antes de `git worktree prune`. H-133: `git status` del checkout principal lista los tres como `??`.
+- **Humo local de los scripts** (resguardos de `axiom` y `gh` en el scratchpad, sin binarios Go): `.sh` y `.ps1` observados en `wait -Archive` (consulta `inc/demo-archive`), `MERGED` → 0, `CLOSED` → 1, `-Lane odd -Archive` → rechazo, `pr -Archive` → nombra `inc/demo-archive`; `done` con un fallo → poda, repite, 0 y carpeta retirada; con dos → 1 tras podar; `wait` con `ERR503 CLEAN` → 0 (2 consultas), `NOTFOUND` → 1 (1 consulta), `ERR503` con margen 2 → 1 (2 consultas). El humo destapó que PowerShell pasaba `mergeStateStatus,state` como array a un `.ps1`: se entrecomilla (`--json 'mergeStateStatus,state'`). `git check-ignore` con el `.gitignore` nuevo: ignora los tres, no `testdata/opencode.json`.
+- `gofmt -l internal/workspace` y `go vet ./internal/workspace`: limpios. Analizador de PowerShell: 0 errores. `bash -n`: limpio.
+- **GREEN:** en la CI de la PR.
 
 ## Criterios de aceptación
 
@@ -143,7 +150,9 @@ El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `i
 
 ## Candidatos a hallazgo
 
-- (se rellenan durante la sesión)
+- **`axiom sync` no excluye de git lo que escribe en la raíz de un proyecto.** `opencode.json`, `.axiom-default-agent.json` y `.agents/skills/` quedan sin seguimiento en cualquier proyecto con ámbito workspace (y un binario compilado allí sale `+dirty`), mientras que el estado de proyecto sí se excluye en `.git/info/exclude` (`internal/state/project_ignore.go:28`). Aquí se resuelve solo para este repositorio con `.gitignore`.
+- **`scripts/post-archive-sync.ps1:21-31` ejecuta `git checkout main` en la raíz del script y `go install ./cmd/axiom`.** Lo segundo choca con la regla de Cortex XDR (sin binarios compilados en local) y lo primero falla si se lanza desde un worktree (`main` está en el checkout principal).
+- **Los resguardos PowerShell de `internal/workspace/scripts_axiom_worktree_test.go` leen el JSON con `Get-Content -Raw` sin `-Encoding UTF8`.** Con un `t.TempDir()` con caracteres no ASCII (un perfil de usuario con tilde), las rutas de worktree llegan mal al script. Solo afecta a ejecuciones locales.
 
 ## Verificación en F7
 
@@ -152,7 +161,8 @@ El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `i
 ## Progreso
 
 - 2026-12-11: worktree creado, exploración hecha y documento escrito.
+- 2026-12-11: T1 a T4 hechas; spec viva integrada en el commit de T4.
 
 ## Siguiente paso
 
-- T1.
+- PR a mano, `wait`, merge con merge commit y `done`.
