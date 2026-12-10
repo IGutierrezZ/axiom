@@ -335,8 +335,8 @@ Los siguientes verbos DEBEN obtener carpeta maestra, `workspaceRoot`, planning h
 
 ### Requirement: Semántica de `workspaceRoot`, `planningHome` y Autoridad de Edición en el Status (RF-PLH-09)
 
-El status v2 DEBE reportar `actionContext.workspaceRoot` igual al `workspaceRoot` resuelto, `planningHome.path` igual a la ruta absoluta del directorio `openspec` resuelto, `planningHome.mode` igual a `repo-local`, y `changeRoot` y `artifactPaths` bajo `planningHome.path`. `actionContext.allowedEditRoots` DEBE partir de `workspaceRoot` y DEBE incluir además las raíces de los worktrees y repositorios que `axiom branch ensure` registró para el cambio (capacidad `axiom-sdd-cli-integration`, RF-CLI-06); los repositorios de código hermanos que no estén registrados por `ensure` NO DEBEN autorizarse implícitamente y siguen el flujo de autorización por cambio existente (`axiom sdd-attempt grant`). Las autorizaciones por cambio, el registro de ejecución y el rechazo de cambios archivados DEBEN operar respecto a `workspaceRoot` y al repositorio git que lo contiene.
-(Previously: `allowedEditRoots` partía solo de `workspaceRoot` y las concesiones por cambio, sin raíces registradas por `ensure`)
+El status v2 DEBE reportar `actionContext.workspaceRoot` igual al `workspaceRoot` resuelto, `planningHome.path` igual a la ruta absoluta del directorio `openspec` resuelto, `planningHome.mode` igual a `repo-local`, y `changeRoot` y `artifactPaths` bajo `planningHome.path`. `actionContext.allowedEditRoots` DEBE partir de `workspaceRoot` y DEBE incluir además las raíces de los worktrees y repositorios que `axiom branch ensure` registró para el cambio (capacidad `axiom-sdd-cli-integration`, RF-CLI-06); los repositorios de código hermanos que no estén registrados por `ensure` NO DEBEN autorizarse implícitamente y siguen el flujo de autorización por cambio existente (`axiom sdd-attempt grant`). Las autorizaciones por cambio, el registro de ejecución y el rechazo de cambios archivados DEBEN operar respecto a `workspaceRoot` y al repositorio git que lo contiene. La detección de rutas sin autoridad DEBE leer las casillas del plan con la misma gramática que `axiom sdd status`: una casilla dentro de un bloque de código vallado (```` ``` ```` o `~~~`) es un ejemplo y NO DEBE exigir autoridad de edición.
+(Previously: la detección leía también las casillas de ejemplo dentro de bloques de código y podía bloquear con `edit_authority_missing` por una ruta que ninguna tarea edita)
 
 #### Scenario: Valores del status en el workspace canónico
 - **DADO** el workspace canónico con el cambio `inc-99-ejemplo`
@@ -349,6 +349,11 @@ El status v2 DEBE reportar `actionContext.workspaceRoot` igual al `workspaceRoot
 - **CUANDO** se consulta el status del cambio
 - **ENTONCES** `applyState` es `blocked` con un motivo `edit_authority_missing` que nombra `<maestra>/repo-backend`
 - **Y** el repositorio no figura en `allowedEditRoots` hasta que se ejecuta `axiom sdd-attempt grant`
+
+#### Scenario: Una casilla de ejemplo dentro de un bloque de código no exige autoridad
+- **DADO** un `tasks.md` que, dentro de un bloque de código vallado, muestra una casilla de ejemplo que nombra un fichero de `<maestra>/repo-backend`, y cuyas casillas reales solo nombran ficheros de `<maestra>/repo-specs`
+- **CUANDO** se consulta el status del cambio
+- **ENTONCES** `applyState` no es `blocked(edit_authority_missing)`
 
 #### Scenario: Un repositorio registrado por `ensure` figura en `allowedEditRoots`
 - **DADO** el workspace canónico, el cambio `inc-99-ejemplo` y `axiom branch ensure` ejecutado para él, que registró el worktree de `repo-backend`

@@ -64,7 +64,7 @@ func TestVerifyIntegrationEvidence(t *testing.T) {
 	t.Run("deployment evidence is always verified false without consulting the checker", func(t *testing.T) {
 		checker := &fakeAncestryChecker{isAncestor: true} // would lie if consulted
 		ev, err := VerifyIntegrationEvidence(context.Background(), Evidence{
-			Kind: EvidenceDeployment, Ref: "https://deploys.example/42",
+			Kind: EvidenceDeployment, Ref: "https://deploys.example/42", BaseRef: "main",
 		}, checker)
 		if err != nil {
 			t.Fatalf("VerifyIntegrationEvidence(deployment) error = %v, want nil", err)
@@ -77,6 +77,9 @@ func TestVerifyIntegrationEvidence(t *testing.T) {
 		}
 		if ev.Ref != "https://deploys.example/42" {
 			t.Fatalf("Ref = %q, want the operator-supplied reference preserved", ev.Ref)
+		}
+		if ev.BaseRef != "" {
+			t.Fatalf("BaseRef = %q, want none: only pr_merged is checked against a base branch (H-114)", ev.BaseRef)
 		}
 	})
 

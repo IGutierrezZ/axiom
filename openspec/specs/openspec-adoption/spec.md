@@ -718,3 +718,48 @@ La orden DEBE ofrecer salida de texto y `--json`, NO DEBE escribir ningún fiche
 - **DADO** un proyecto sin `sdd.legacy_sources` y sin cambios archivados ni `Origen:` que citen documentos
 - **CUANDO** se ejecuta `adopt status`
 - **ENTONCES** informa de que no hay documentos del legado y finaliza con código `0`
+### Requirement: Una Reclamación sin Ancla de un Documento con Secciones se Explica (RF-ADP-09)
+
+Un `Origen:` o un descarte de `## Descartado` sin ancla (`<documento>` en lugar de `<documento>#<ancla>`) solo reclama la unidad de fichero entero, que solo existe en un documento sin encabezados H1–H3 o en un binario. Cuando reclama así un documento con secciones, `axiom archive adopt status` DEBE seguir contando sus secciones como pendientes y DEBE añadir un aviso por cada reclamación sin ancla que nombre el documento, la forma (`Origen:` o descarte), quién reclama (el cambio archivado o la spec viva), el número de secciones y que cada una se cita como `<documento>#<ancla>`. `axiom archive adopt check` DEBE añadir la misma causa al fallo `coverage` de cada sección del alcance que queda sin cubrir cuando el documento se cita sin ancla en un `Origen:` o en `## Descartado` del cambio, con el `<documento>#<ancla>` que la cubriría. Ninguno de los dos cambia el estado de una unidad, las reglas ni el código de salida. Un `Origen:` sin ancla de un fichero sin encabezados es la forma correcta y no avisa.
+
+#### Scenario: `status` explica un Origen sin ancla
+- **DADO** un documento del legado con cuatro secciones H2 y un cambio archivado cuyo requisito cita `Origen: docs/req.md (RF-001)`
+- **CUANDO** se ejecuta `axiom archive adopt status`
+- **ENTONCES** las cuatro secciones siguen pendientes
+- **Y** un aviso dice que `docs/req.md` se cita sin ancla en un `Origen:` del cambio archivado, que sin ancla solo se reclama un fichero entero y que cada sección se cita como `docs/req.md#<ancla>`
+
+#### Scenario: `check` explica la cobertura que falta
+- **DADO** un cambio de adopción acotado a una sección cuyo requisito cita `Origen: docs/areas.md (RF-001)`
+- **CUANDO** se ejecuta `axiom archive adopt check`
+- **ENTONCES** el fallo `coverage` de la sección dice que el documento se cita sin ancla y propone `docs/areas.md#<ancla de la sección>`
+
+#### Scenario: Un fichero sin encabezados no avisa
+- **DADO** un documento del legado sin encabezados citado con `Origen: docs/notas.md (RF-001)`
+- **CUANDO** se ejecuta `axiom archive adopt status`
+- **ENTONCES** su unidad de fichero entero está adoptada y no hay aviso
+
+### Requirement: El Preámbulo de un Documento es un Área de Adopción (RF-ADP-10)
+
+El **preámbulo** de un documento Markdown son sus unidades que no caen en ninguna sección H2: cada H1 y las H3 que cuelgan de una H1 antes de su primera H2. Solo existe en un documento que tiene alguna sección H2 y alguna unidad fuera de ellas. `axiom archive adopt scan` DEBE admitir el ancla reservada `--source <documento>#:preambulo`, que ningún encabezado genera (las anclas no llevan `:`), para inventariar solo esas unidades; su huella DEBE cubrir todas las líneas fuera de las secciones H2, también las anteriores al primer encabezado, de modo que editar una sección H2 no desactualiza un inventario del preámbulo ni editar el preámbulo desactualiza el de una sección. El alcance la guarda como `<documento>#:preambulo` y `axiom archive adopt check` la vuelve a calcular igual. En un documento sin preámbulo, `#:preambulo` DEBE ser un ancla inexistente; en uno con preámbulo, el error de un ancla inexistente DEBE listarla la primera entre las válidas. El plan de áreas del alta (RF-HUB-11) DEBE proponer, detrás de las áreas H2 de cada documento que tiene preámbulo, el área `<documento>#:preambulo` con el título «Preámbulo» y su recuento de unidades, de modo que adoptar todas las áreas de un documento cubra todas sus unidades. Los identificadores ajenos del texto anterior al primer encabezado DEBEN contar como de la primera unidad del documento, para que no desaparezcan del inventario; la huella por ancla de esa unidad no cambia.
+
+#### Scenario: El plan propone el preámbulo
+- **DADO** un origen con el H1 «Requisitos», una introducción y las secciones H2 «Gestión de usuarios» e «Informes»
+- **CUANDO** se calcula el plan de áreas
+- **ENTONCES** propone las dos áreas H2 y, detrás, `<documento>#:preambulo` con el título «Preámbulo» y una unidad
+
+#### Scenario: Inventariar el preámbulo
+- **DADO** un documento con H1, introducción y dos secciones H2
+- **CUANDO** se ejecuta `axiom archive adopt scan --source '<documento>#:preambulo' --change <cambio>`
+- **ENTONCES** el inventario lleva solo la unidad H1 y el alcance `<documento>#:preambulo`
+- **Y** editar una sección H2 no desactualiza ese inventario, y editar la introducción sí
+
+#### Scenario: Sin preámbulo no hay ancla
+- **DADO** un documento sin secciones H2, o que empieza por una H2 y no tiene nada fuera de ellas
+- **CUANDO** se pide `--source <documento>#:preambulo`
+- **ENTONCES** la orden falla como con un ancla inexistente, sin escribir nada, y `#:preambulo` no figura entre las anclas válidas
+
+#### Scenario: El texto anterior al primer encabezado no se pierde
+- **DADO** un documento que cita `RF-009` antes de su primer encabezado
+- **CUANDO** se inventaría
+- **ENTONCES** `RF-009` figura entre los identificadores ajenos de su primera unidad
+

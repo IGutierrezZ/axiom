@@ -169,9 +169,10 @@ roles:
 	}
 }
 
-// H-96: doctor avisa de lo que sdd.legacy_sources no puede leer o inventariar bien (carpeta de
-// más de 2000 ficheros, binarios), sin convertirlo en un fallo.
-func TestCheckWorkspaceConfigWarnsLegacySources(t *testing.T) {
+// H-149 (y H-96): doctor informa de lo que sdd.legacy_sources no puede inventariar de una vez
+// (carpeta de más de 2000 ficheros, binarios) en project:legacy_sources, que pasa: el legado
+// declarado no degrada project:workspace ni el estado de doctor.
+func TestLegacySourcesAreInformativeAndDoNotDegradeTheWorkspace(t *testing.T) {
 	stubDoctorWorld(t)
 	home, root := t.TempDir(), t.TempDir()
 	t.Chdir(t.TempDir())
@@ -181,13 +182,40 @@ func TestCheckWorkspaceConfigWarnsLegacySources(t *testing.T) {
 	}
 	writeWorkspaceDoctorFile(t, filepath.Join(root, "docs", "plan.docx"), "x")
 
-	r := runDoctorChecks(t, doctor.Options{Home: home, Root: root})[doctor.CheckProjectWorkspace]
-	if r.Status != doctor.StatusWarn {
-		t.Fatalf("workspace = %+v, want warn", r)
+	got := runDoctorChecks(t, doctor.Options{Home: home, Root: root})
+	if r := got[doctor.CheckProjectWorkspace]; r.Status != doctor.StatusPass || strings.Contains(r.Detail, "legacy") {
+		t.Fatalf("workspace = %+v, want pass sin los avisos del legado", r)
 	}
-	for _, want := range []string{"`grande`", "más de 2000", "docs/plan.docx"} {
+	r := got[doctor.CheckProjectLegacySources]
+	if r.Status != doctor.StatusPass || r.Scope != doctor.ScopeProject || r.Remedy != nil {
+		t.Fatalf("legacy_sources = %+v, want pass informativo", r)
+	}
+	for _, want := range []string{"2 legacy sources declared", "informative", "`grande`", "más de 2000", "docs/plan.docx"} {
 		if !strings.Contains(r.Detail, want) {
 			t.Errorf("el detalle no contiene %q: %s", want, r.Detail)
 		}
+	}
+}
+
+// H-149: una entrada de sdd.legacy_sources que no existe sí es un aviso, con su remedio, en
+// project:legacy_sources; y sin la clave la comprobación no aparece.
+func TestLegacySourcesWarnsAMissingEntry(t *testing.T) {
+	stubDoctorWorld(t)
+	home, root := t.TempDir(), t.TempDir()
+	t.Chdir(t.TempDir())
+	writeWorkspaceDoctorFile(t, filepath.Join(root, "axiom.yaml"), "workspace:\n  name: demo\n  topology: monorepo-embedded\n  specs_repository: .\nroles:\n  dev:\n    name: Dev\n    repositories:\n      - path: .\nsdd:\n  legacy_sources:\n    - ausente\n")
+
+	got := runDoctorChecks(t, doctor.Options{Home: home, Root: root})
+	if r := got[doctor.CheckProjectWorkspace]; r.Status != doctor.StatusPass {
+		t.Fatalf("workspace = %+v, want pass", r)
+	}
+	if r := got[doctor.CheckProjectLegacySources]; r.Status != doctor.StatusWarn || r.Remedy == nil || !strings.Contains(r.Detail, "ausente") {
+		t.Fatalf("legacy_sources = %+v, want warn con remedio que nombra la entrada", r)
+	}
+
+	bare := t.TempDir()
+	writeWorkspaceDoctorFile(t, filepath.Join(bare, "axiom.yaml"), "workspace:\n  name: demo\n  topology: monorepo-embedded\n  specs_repository: .\nroles:\n  dev:\n    name: Dev\n    repositories:\n      - path: .\n")
+	if r, ok := runDoctorChecks(t, doctor.Options{Home: home, Root: bare})[doctor.CheckProjectLegacySources]; ok {
+		t.Fatalf("sin sdd.legacy_sources no hay comprobación: %+v", r)
 	}
 }

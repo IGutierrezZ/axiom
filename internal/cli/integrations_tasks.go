@@ -51,11 +51,12 @@ Banderas:
   --estimate <rol>=<horas>   Estimación del rol: decimal con punto, positiva, de dos decimales como mucho y
                              de 1000 como máximo (repetible, un rol una sola vez)
   --cwd <ruta>               Directorio de partida (por defecto, el directorio de trabajo)
-  --dry-run                  Muestra las escrituras previstas (plannedWrites) sin crear Tasks ni vínculos; el rol sale dry_run
+  --dry-run                  Muestra las escrituras previstas (plannedWrites) sin crear Tasks ni vínculos; el rol
+                             que se crearía o cambiaría sale dry_run y el verbo, status dry_run
   --json                     Imprime el resultado como ` + integrationsTasksSchema + `
 
-Sale con 0 si todo quedó hecho o no aplica; con 1 si algún rol se rechazó (status partial o refused);
-con 2 por un error de uso.
+Sale con 0 si todo quedó hecho, no aplica o es un dry-run sin rechazos; con 1 si algún rol se
+rechazó (status partial o refused); con 2 por un error de uso.
 `
 
 const integrationsTasksBindHelp = `Uso: axiom integrations tasks bind --change <cambio> --role <rol>=<id> [--estimate <rol>=<horas>] [--replace] [--cwd <ruta>] [--json]
@@ -147,6 +148,9 @@ func (o *tasksJSON) finalizeStatus() {
 		o.Status = trackerStatusRefused
 	case refused > 0:
 		o.Status = trackerStatusPartial
+	case o.DryRun:
+		// Como summary push, time record y archive close (H-153a): nada se ha escrito.
+		o.Status = trackerStatusDryRun
 	default:
 		o.Status = trackerStatusDone
 	}
@@ -207,8 +211,8 @@ func taskRef(id, url string) *trackerItemRef {
 	return &trackerItemRef{ID: id, URL: url}
 }
 
-// printTasksOutput imprime la salida y devuelve el código de salida: 0 con done o not_applicable, 1 con
-// refused o partial.
+// printTasksOutput imprime la salida y devuelve el código de salida: 0 con done, dry_run o
+// not_applicable, 1 con refused o partial.
 func printTasksOutput(out *tasksJSON, asJSON bool, stdout, stderr io.Writer) int {
 	out.finalizeStatus()
 	if asJSON {
@@ -244,7 +248,7 @@ func printTasksOutput(out *tasksJSON, asJSON bool, stdout, stderr io.Writer) int
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable {
+	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

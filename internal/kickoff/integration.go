@@ -42,6 +42,8 @@ type Evidence struct {
 // revisions compared — neither path ever reaches Verified: true.
 func VerifyIntegrationEvidence(ctx context.Context, ev Evidence, checker AncestryChecker) (Evidence, error) {
 	if ev.Kind != EvidencePRMerged {
+		// Only pr_merged is checked against a base branch: any other kind records none (H-114).
+		ev.BaseRef = ""
 		ev.Verified = false
 		return ev, nil
 	}

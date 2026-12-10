@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
@@ -76,9 +77,31 @@ func editTargetTokens(line string, workspaceRoot string) []string {
 	return tokens
 }
 
+// planCheckbox is one real checkbox of a task plan: its original line, which
+// editTargetTokens and taskWorkUnitKey read, and what multirole.ScanTaskLines
+// made of it.
+type planCheckbox struct {
+	raw  string
+	task multirole.TaskLine
+}
+
+// planCheckboxes reads a task plan's checkboxes with the single task analyzer
+// the role barrier, the dashboard and `axiom sdd status` share (H-85), so a
+// checkbox inside a fenced code block is an example and never an edit target
+// (H-116).
+func planCheckboxes(tasksText string) []planCheckbox {
+	lines := strings.Split(tasksText, "\n")
+	tasks := multirole.ScanTaskLines(tasksText)
+	boxes := make([]planCheckbox, 0, len(tasks))
+	for _, task := range tasks {
+		boxes = append(boxes, planCheckbox{raw: lines[task.Line-1], task: task})
+	}
+	return boxes
+}
+
 // detectUnauthorizedEditRoots scans tasks text (both status paths have text;
 // the Engram store has no tasks.md path) for path-like tokens in checkbox
-// lines, resolves each against workspaceRoot to its nearest existing
+// lines outside fenced code blocks, resolves each against workspaceRoot to its nearest existing
 // ancestor, and reports every resolved edit root outside allowedEditRoots.
 // Targets in a different Git repository are represented by that repository's
 // Git root; targets sharing the planning repository are narrowed by
@@ -107,8 +130,8 @@ func detectUnauthorizedEditRoots(tasksText string, base string, allowedEditRoots
 	}
 
 	unauthorized := map[string]bool{}
-	for _, line := range strings.Split(tasksText, "\n") {
-		for _, token := range editTargetTokens(line, base) {
+	for _, box := range planCheckboxes(tasksText) {
+		for _, token := range editTargetTokens(box.raw, base) {
 			resolved := token
 			if !filepath.IsAbs(resolved) {
 				resolved = filepath.Join(base, resolved)
@@ -426,15 +449,16 @@ func taskWorkUnitKey(line string) (unit int, ok bool) {
 // separately from the future work units' own roots, which are informational
 // only.
 func detectUnauthorizedEditRootsForCurrentWorkUnit(tasksText, base string, allowedEditRoots []string, rebase func(string) string) (blocking []string, future []string) {
-	lines := strings.Split(tasksText, "\n")
+	// Only the plan's real checkboxes count (H-116): an example inside a fenced
+	// code block neither picks the current work unit nor names an edit target.
+	boxes := planCheckboxes(tasksText)
 
 	currentUnit, hasCurrent := 0, false
-	for _, line := range lines {
-		state := taskCheckbox.FindStringSubmatch(line)
-		if state == nil || state[1] != " " {
+	for _, box := range boxes {
+		if box.task.Checked {
 			continue
 		}
-		unit, ok := taskWorkUnitKey(line)
+		unit, ok := taskWorkUnitKey(box.raw)
 		if !ok {
 			continue
 		}
@@ -444,18 +468,17 @@ func detectUnauthorizedEditRootsForCurrentWorkUnit(tasksText, base string, allow
 	}
 
 	var inScope, outOfScope []string
-	for _, line := range lines {
-		state := taskCheckbox.FindStringSubmatch(line)
+	for _, box := range boxes {
 		belongsToLaterUnit := false
-		if hasCurrent && state != nil && state[1] == " " {
-			if unit, ok := taskWorkUnitKey(line); ok && unit != currentUnit {
+		if hasCurrent && !box.task.Checked {
+			if unit, ok := taskWorkUnitKey(box.raw); ok && unit != currentUnit {
 				belongsToLaterUnit = true
 			}
 		}
 		if belongsToLaterUnit {
-			outOfScope = append(outOfScope, line)
+			outOfScope = append(outOfScope, box.raw)
 		} else {
-			inScope = append(inScope, line)
+			inScope = append(inScope, box.raw)
 		}
 	}
 

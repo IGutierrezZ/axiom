@@ -74,7 +74,8 @@ func planSummary(wi WorkItem, req integrations.SummaryRequest) (integrations.Sum
 			Message: fmt.Sprintf("la descripción tiene las marcas %s y %s incompletas, repetidas o desordenadas; no se toca: déjalas una vez cada una, en orden, o bórralas para que el resumen se añada al final",
 				summaryStartMarker, summaryEndMarker),
 		})
-	} else if description != currentDescription {
+	} else if !sameHTMLContent(description, currentDescription) {
+		// Se compara el contenido, no los bytes (H-66): el servicio guarda el bloque normalizado.
 		ops = append(ops, PatchOp{Op: "add", Path: "/fields/" + fieldDescription, Value: description})
 		result.DescriptionChanged = true
 	}

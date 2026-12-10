@@ -342,3 +342,70 @@ func TestSyncGuardRejectionSkipsTheFolderAndKeepsTheQueue(t *testing.T) {
 		t.Fatal("la cola sigue ahí")
 	}
 }
+
+// H-108: sync --dry-run entrega en ensayo lo que reintentaría, en orden, sin tocar la cola ni los
+// vínculos ni contar intentos; las abandonadas solo entran con RetryAbandoned.
+func TestSyncDryRunPreviewsTheRetryWithoutWritingAnything(t *testing.T) {
+	f, plugin, d := setup(t)
+	plugin.setLinks(Link{Kind: "work_item", ID: "12345"})
+	seedOutbox(t, f.Folder(), eventOf(manifest.EventGateSpecApproved, "k1"), eventOf(manifest.EventGateDesignApproved, "k2"), eventOf(manifest.EventArchive, "k3"))
+	ob, _ := readOutbox(f.Folder())
+	ob.Operations[1].State, ob.Operations[1].Attempts = StateAbandoned, MaxAttempts
+	if err := writeOutbox(f.Folder(), ob); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(f.Folder().path(outboxName))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := d.Sync(context.Background(), SyncOptions{DryRun: true})
+	if err != nil || len(report.Changes) != 1 {
+		t.Fatalf("Sync: %+v %v", report, err)
+	}
+	change := report.Changes[0]
+	if len(change.Preview) != 2 || change.Preview[0].Key != "k1" || change.Preview[1].Key != "k3" ||
+		change.Preview[0].Result != PreviewNoWrites || len(change.Delivered)+len(change.Pending) != 0 {
+		t.Fatalf("ensayo = %+v", change)
+	}
+	if len(change.Abandoned) != 1 || change.Abandoned[0].Key != "k2" || !report.Remaining {
+		t.Fatalf("la abandonada no se reactiva y quedaría: %+v, remaining %v", change.Abandoned, report.Remaining)
+	}
+
+	report, err = d.Sync(context.Background(), SyncOptions{DryRun: true, RetryAbandoned: true, Discard: []string{"k3"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	change = report.Changes[0]
+	if len(change.Preview) != 2 || change.Preview[0].Key != "k1" || change.Preview[1].Key != "k2" ||
+		len(change.Discarded) != 1 || change.Discarded[0].Key != "k3" || report.Remaining {
+		t.Fatalf("con --retry-abandoned y --discard: %+v, remaining %v", change, report.Remaining)
+	}
+
+	after, err := os.ReadFile(f.Folder().path(outboxName))
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("el dry-run no cambia la cola: %v\nantes:\n%s\ndespués:\n%s", err, before, after)
+	}
+	if fileExists(f.Folder().path(LinksFile)) {
+		t.Fatal("el dry-run no fusiona vínculos")
+	}
+}
+
+func TestSyncDryRunFailureIsReportedAndCountsNoAttempt(t *testing.T) {
+	f, plugin, d := setup(t)
+	plugin.setFailAlways(errors.New("tracker caído"))
+	seedOutbox(t, f.Folder(), eventOf(manifest.EventGateSpecApproved, "k1"))
+
+	report, err := d.Sync(context.Background(), SyncOptions{DryRun: true})
+
+	if err != nil || !report.Remaining || len(report.Changes[0].Preview) != 1 {
+		t.Fatalf("informe = %+v, %v", report, err)
+	}
+	if op := report.Changes[0].Preview[0]; op.Result != PreviewFailed || !strings.Contains(op.Error, "tracker caído") {
+		t.Fatalf("operación = %+v", op)
+	}
+	ob, _ := readOutbox(f.Folder())
+	if len(ob.Operations) != 1 || ob.Operations[0].Attempts != 0 || ob.Operations[0].LastError != "" {
+		t.Fatalf("el dry-run no cuenta intentos: %+v", ob.Operations)
+	}
+}

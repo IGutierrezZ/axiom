@@ -10,12 +10,18 @@
 #                          Antes de subir la rama ejecuta el scripts/pre-pr-check.sh del worktree (gofmt,
 #                          guardas transversales y deadcode); si falla, no sube la rama ni crea la PR
 #   wait <slug> [--lane l]            espera a que GitHub deje fusionar la PR de la rama del cambio
-#                          (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS). Termina con error si la PR tiene
-#                          conflictos, está desfasada o es borrador, si falla un check obligatorio o si se
-#                          agotan las consultas (una cada AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto;
-#                          AXIOM_WORKTREE_WAIT_LIMIT consultas, 180 por defecto). `gh pr checks --required
-#                          --watch` no basta: un check obligatorio agregado (`Unit Tests`) no existe hasta
-#                          que terminan los jobs de los que depende
+#                          (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS) o la PR ya está fusionada. Termina
+#                          con error si la PR tiene conflictos, está desfasada, es borrador o está cerrada, si
+#                          falla un check obligatorio o si se agotan las consultas (una cada
+#                          AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto; AXIOM_WORKTREE_WAIT_LIMIT consultas, 180
+#                          por defecto). `gh pr checks --required --watch` no basta: un check obligatorio
+#                          agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende.
+#                          Si gh dice que no hay PR, termina con error; cualquier otro fallo de gh (un error
+#                          del servidor) se reintenta hasta AXIOM_WORKTREE_ERROR_LIMIT fallos seguidos (5)
+#   --archive             en new, pr y wait: la rama de archivado de un cambio SDD ya fusionado en lugar de la
+#                          del cambio (`axiom branch ensure --archive` y la rama `kind: archive` de
+#                          `axiom branch status`). Solo en el carril sdd; done no la necesita: con el mismo
+#                          <slug> procesa la rama de archivado que guarda el registro
 #   done <slug> [--lane l] [--force]  axiom branch done --cwd <checkout principal> --change <slug> --lane l --fetch y,
 #                          después, el avance rápido de main. `--fetch` trae origin antes de confirmar
 #                          la fusión: sin él, un squash recién fusionado no se ve y da merge_not_confirmed. La rama sale del registro local que escribe
@@ -37,9 +43,10 @@ SLUG="${2:-}"
 PREFIX=""
 LANE="sdd"
 FORCE=0
+ARCHIVE=0
 
 usage() {
-    echo "Uso: $0 {new|pr|wait|done} <slug> [feat|inc|fix|refactor] [--lane sdd|odd] [--force]"
+    echo "Uso: $0 {new|pr|wait|done} <slug> [feat|inc|fix|refactor] [--lane sdd|odd] [--archive] [--force]"
     exit 1
 }
 
@@ -58,6 +65,7 @@ ARGS=("$@")
 for ((i = 2; i < ${#ARGS[@]}; i++)); do
     case "${ARGS[$i]}" in
         --force|-f) FORCE=1 ;;
+        --archive) ARCHIVE=1 ;;
         --lane)
             if [ $((i + 1)) -ge ${#ARGS[@]} ]; then
                 echo "ERROR: --lane necesita un valor (sdd u odd)." >&2
@@ -79,6 +87,20 @@ case "$VERB" in
     new|pr|wait|done) ;;
     *) echo "ERROR: Verbo desconocido '$VERB'. Usa 'new', 'pr', 'wait' o 'done'." >&2; exit 1 ;;
 esac
+
+# El carril odd no archiva: su rama de archivado no existe (`archive_branch_not_applicable`).
+if [ "$ARCHIVE" -eq 1 ] && [ "$LANE" != "sdd" ]; then
+    echo "ERROR: --archive solo vale en el carril sdd: un cambio ODD no tiene rama de archivado." >&2
+    exit 1
+fi
+if [ "$ARCHIVE" -eq 1 ] && [ "$VERB" = "done" ]; then
+    echo "[AVISO] --archive no se aplica a done: con el mismo <slug> procesa la rama de archivado que guarda el registro."
+fi
+# Banderas que repiten los avisos para la siguiente orden del mismo cambio.
+LANE_FLAGS="--lane $LANE"
+if [ "$ARCHIVE" -eq 1 ]; then
+    LANE_FLAGS="$LANE_FLAGS --archive"
+fi
 
 if ! [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
     echo "ERROR: Slug inválido '$SLUG'. Usa kebab-case en minúsculas (ej. worktree-and-pr-governance)." >&2
@@ -122,18 +144,26 @@ json_paths() {
 }
 
 # Rama del cambio según el plan del producto (`axiom branch status`): imprime nombre, worktree
-# y base del PR (`prTarget`) separados por \001, o termina con error si no la encuentra.
+# y base del PR (`prTarget`) separados por \001, o termina con error si no la encuentra. Con
+# --archive, la rama de archivado (`kind: archive`), que `status` lista junto a la del cambio.
 change_branch() {
-    local status found
+    local status found want="change"
+    if [ "$ARCHIVE" -eq 1 ]; then
+        want="archive"
+    fi
     status="$(axiom branch status --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --json)"
-    found="$(printf '%s\n' "$status" | awk '
+    found="$(printf '%s\n' "$status" | awk -v want="$want" '
         /^          "name": "/    { name=$0; sub(/^ *"name": "/, "", name); sub(/",?$/, "", name); kind=""; wt="" }
         /^          "kind": "/    { kind=$0; sub(/^ *"kind": "/, "", kind); sub(/",?$/, "", kind) }
         /^          "worktree": "/ { wt=$0; sub(/^ *"worktree": "/, "", wt); sub(/",?$/, "", wt); gsub(/\\\\/, "\\", wt) }
         /^          "prTarget": "/ {
             target=$0; sub(/^ *"prTarget": "/, "", target); sub(/",?$/, "", target)
-            if (kind == "change") { print name "\001" wt "\001" target; exit }
+            if (kind == want) { print name "\001" wt "\001" target; exit }
         }')"
+    if [ -z "$found" ] && [ "$ARCHIVE" -eq 1 ]; then
+        echo "ERROR: axiom branch status no encontró la rama de archivado del cambio '$SLUG'. Créala con: scripts/axiom-worktree.sh new $SLUG --archive" >&2
+        exit 1
+    fi
     if [ -z "$found" ]; then
         echo "ERROR: axiom branch status no encontró la rama del cambio '$SLUG'. Créala con: scripts/axiom-worktree.sh new $SLUG --lane $LANE" >&2
         exit 1
@@ -147,11 +177,39 @@ gh_repo() {
         sed -E 's#^([a-zA-Z][a-zA-Z0-9+.-]*://)?([^@/]+@)?([^/:]+)[:/]#\3/#'
 }
 
+# `axiom branch done` del cambio: confirma la fusión y desmonta el worktree y la rama local del plan.
+# `--fetch` trae origin antes de evaluar: una PR fusionada con squash solo se confirma por árbol
+# equivalente contra un origin/main que ya contenga ese commit.
+branch_done() {
+    axiom branch done --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --fetch ${FORCE_ARGS[@]+"${FORCE_ARGS[@]}"}
+}
+
+# Retira la carpeta de cada worktree del cambio (una por línea) que `done` dejó vacía, y la del
+# cambio en `-wt` si también queda vacía. Una carpeta con contenido no se toca; una vacía que no se
+# puede borrar (abierta como directorio actual de otro proceso) se avisa.
+remove_empty_worktree_dirs() {
+    local path
+    while IFS= read -r path; do
+        if [ -z "$path" ] || [ ! -d "$path" ] || [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
+            continue
+        fi
+        if rmdir "$path" 2>/dev/null; then
+            rmdir "$(dirname "$path")" 2>/dev/null || true
+        else
+            echo "[AVISO] Queda la carpeta vacía $path: la tiene abierta otro proceso (una sesión o un editor con ella como directorio actual). Ciérralo y bórrala."
+        fi
+    done <<< "$1"
+}
+
 case "$VERB" in
     new)
         PREFIX_ARGS=()
         if [ -n "$PREFIX" ]; then
             PREFIX_ARGS=(--prefix "$PREFIX")
+        fi
+        # La rama de archivado sale de la integración, que ya contiene el cambio fusionado.
+        if [ "$ARCHIVE" -eq 1 ]; then
+            PREFIX_ARGS+=(--archive)
         fi
 
         # `--mode worktree`: la política local exige un worktree propio y un checkout principal
@@ -171,7 +229,7 @@ case "$VERB" in
             echo "[OK] Worktree: $path"
         done <<< "$WORKTREES"
         echo "[INFO] Trabaja con rutas absolutas dentro de esos directorios (--cwd y git -C)."
-        echo "[INFO] Al verificar, ejecuta: scripts/axiom-worktree.sh pr $SLUG --lane $LANE"
+        echo "[INFO] Al verificar, ejecuta: scripts/axiom-worktree.sh pr $SLUG $LANE_FLAGS"
         ;;
 
     pr)
@@ -200,7 +258,7 @@ case "$VERB" in
         if [ -f "$PRE_CHECK" ]; then
             echo "[INFO] Comprobación previa a la PR (gofmt, guardas transversales y deadcode)..."
             if ! "$BASH" "$PRE_CHECK"; then
-                echo "ERROR: La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.sh pr $SLUG --lane $LANE" >&2
+                echo "ERROR: La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.sh pr $SLUG $LANE_FLAGS" >&2
                 exit 1
             fi
         else
@@ -218,7 +276,7 @@ case "$VERB" in
             echo "[INFO] Creando Pull Request mediante gh CLI (base: $PR_TARGET)..."
             (cd "$WT_PATH" && gh pr create --repo "$GH_REPO" --base "$PR_TARGET" --head "$BRANCH" --fill)
             echo "[OK] Pull Request creado exitosamente."
-            echo "[INFO] Para esperar a que se pueda fusionar: scripts/axiom-worktree.sh wait $SLUG --lane $LANE"
+            echo "[INFO] Para esperar a que se pueda fusionar: scripts/axiom-worktree.sh wait $SLUG $LANE_FLAGS"
         else
             echo "[AVISO] gh CLI no disponible o no autenticado. Abre el PR manualmente en GitHub:"
             echo "$COMPARE_URL"
@@ -239,14 +297,49 @@ case "$VERB" in
         fi
         POLL="${AXIOM_WORKTREE_POLL_SECONDS:-30}"
         LIMIT="${AXIOM_WORKTREE_WAIT_LIMIT:-180}"
+        ERROR_LIMIT="${AXIOM_WORKTREE_ERROR_LIMIT:-5}"
         STATE=""
+        ERRORS=0
+        VIEW_ERR="$(mktemp)"
+        trap 'rm -f "$VIEW_ERR"' EXIT
         echo "[INFO] Esperando a que la PR de $BRANCH se pueda fusionar (consulta cada $POLL s)..."
         for ((i = 1; i <= LIMIT; i++)); do
-            if ! STATE="$(gh pr view "$BRANCH" --repo "$GH_REPO" --json mergeStateStatus --jq .mergeStateStatus 2>/dev/null)"; then
-                echo "ERROR: gh no encontró la PR de $BRANCH en $GH_REPO. Créala con: scripts/axiom-worktree.sh pr $SLUG --lane $LANE" >&2
-                exit 1
+            # `state` distingue una PR abierta de una fusionada o cerrada, cuyo `mergeStateStatus`
+            # nunca llega a CLEAN: sin él, `wait` agotaba las consultas sin decir nada.
+            if ! VIEW="$(gh pr view "$BRANCH" --repo "$GH_REPO" --json mergeStateStatus,state --jq '.mergeStateStatus, .state' 2>"$VIEW_ERR")"; then
+                # H-136: solo «no hay PR» es definitivo. Cualquier otro fallo de gh (un 503, un corte
+                # de red) se reintenta en la consulta siguiente, hasta ERROR_LIMIT fallos seguidos.
+                REASON="$(tr -s '[:space:]' ' ' < "$VIEW_ERR" | sed 's/ *$//')"
+                if grep -qE 'no pull requests found|Could not resolve to a PullRequest' "$VIEW_ERR"; then
+                    echo "ERROR: No existe ninguna PR de $BRANCH en $GH_REPO. Créala con: scripts/axiom-worktree.sh pr $SLUG $LANE_FLAGS" >&2
+                    exit 1
+                fi
+                ERRORS=$((ERRORS + 1))
+                if [ "$ERRORS" -ge "$ERROR_LIMIT" ]; then
+                    echo "ERROR: gh falló $ERRORS veces seguidas al consultar la PR de $BRANCH en $GH_REPO: $REASON" >&2
+                    exit 1
+                fi
+                echo "[AVISO] gh falló al consultar la PR de $BRANCH ($ERRORS de $ERROR_LIMIT fallos seguidos): $REASON. Se reintenta."
+                if [ "$i" -lt "$LIMIT" ]; then sleep "$POLL"; fi
+                continue
             fi
-            STATE="$(printf '%s' "$STATE" | tr -d '[:space:]')"
+            ERRORS=0
+            PREVIOUS="$STATE"
+            read -r STATE PR_STATE _ <<< "$(printf '%s' "$VIEW" | tr -s '[:space:]' ' ')" || true
+            PR_STATE="${PR_STATE:-OPEN}"
+            case "$PR_STATE" in
+                MERGED)
+                    echo "[OK] La PR de $BRANCH ya está fusionada. Sigue con: scripts/axiom-worktree.sh done $SLUG --lane $LANE"
+                    exit 0
+                    ;;
+                CLOSED)
+                    echo "ERROR: La PR de $BRANCH está cerrada sin fusionar: reábrela o crea otra con: scripts/axiom-worktree.sh pr $SLUG $LANE_FLAGS" >&2
+                    exit 1
+                    ;;
+            esac
+            if [ "$STATE" != "$PREVIOUS" ]; then
+                echo "[INFO] Consulta $i de $LIMIT: mergeStateStatus $STATE."
+            fi
             case "$STATE" in
                 CLEAN|UNSTABLE|HAS_HOOKS)
                     echo "[OK] La PR de $BRANCH se puede fusionar (mergeStateStatus: $STATE). Un check informativo fallido no la bloquea."
@@ -281,9 +374,11 @@ case "$VERB" in
         # lectura). Una rama creada fuera de `ensure` no está en el registro y `done` no la ve: sin
         # esta comprobación el script daría por desmantelado un cambio que sigue montado.
         EXISTING=""
+        WORKTREES=""
         INTEGRATION="main"
         if STATUS="$(axiom branch status --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --json 2>/dev/null)"; then
             EXISTING="$(printf '%s\n' "$STATUS" | grep -c '^ *"exists": true' || true)"
+            WORKTREES="$(printf '%s\n' "$STATUS" | json_paths worktree || true)"
             # La rama de integración sale del plan del producto; sin ella rige main.
             INTEGRATION="$(printf '%s\n' "$STATUS" | json_paths integrationBranch | head -n 1)"
             INTEGRATION="${INTEGRATION:-main}"
@@ -294,9 +389,17 @@ case "$VERB" in
         # `axiom branch done` confirma la fusión y desmonta el worktree y la rama local del plan.
         # `--fetch` trae origin antes de evaluar: una PR fusionada con squash solo se confirma
         # por árbol equivalente contra un origin/main que ya contenga ese commit.
-        if ! axiom branch done --cwd "$MAIN_ROOT" --change "$SLUG" --lane "$LANE" --fetch ${FORCE_ARGS[@]+"${FORCE_ARGS[@]}"}; then
-            echo "ERROR: axiom branch done no desmanteló por completo el cambio '$SLUG' (revisa el mensaje anterior)." >&2
-            exit 1
+        if ! branch_done; then
+            # H-125: si otra sesión o un editor tiene el worktree como directorio actual, `git worktree
+            # remove` vacía la carpeta pero no puede borrarla («Permission denied») y deja su registro
+            # huérfano. Podarlo y repetir `done` una vez completa el desmontaje.
+            echo "[AVISO] axiom branch done falló: se podan los worktrees de git y se repite una vez."
+            git -C "$MAIN_ROOT" worktree prune
+            if ! branch_done; then
+                remove_empty_worktree_dirs "$WORKTREES"
+                echo "ERROR: axiom branch done no desmanteló por completo el cambio '$SLUG' ni tras podar los worktrees (revisa el mensaje anterior). Si una sesión o un editor tiene abierto el worktree, ciérralo y repite: scripts/axiom-worktree.sh done $SLUG --lane $LANE" >&2
+                exit 1
+            fi
         fi
 
         CURRENT_BRANCH="$(git -C "$MAIN_ROOT" rev-parse --abbrev-ref HEAD)"
@@ -307,6 +410,7 @@ case "$VERB" in
         fi
 
         git -C "$MAIN_ROOT" worktree prune
+        remove_empty_worktree_dirs "$WORKTREES"
         if [ "$EXISTING" = "0" ]; then
             echo "[AVISO] axiom branch done no encontró ninguna rama del cambio '$SLUG': no había nada que desmantelar."
             echo "[AVISO] Si la rama se creó fuera de 'ensure' (sin registro local), retira a mano con git su worktree y su rama local."
