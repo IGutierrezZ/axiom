@@ -147,6 +147,43 @@ func TestAutoRegisterReplacesTheFolderName(t *testing.T) {
 	}
 }
 
+// H-151c: `axiom init` sin --name sobre un axiom.yaml adoptado registra workspace.name, no el
+// nombre de la carpeta; con --name manda el explícito.
+func TestInitWithoutNameRegistersTheDeclaredName(t *testing.T) {
+	ws := workspacetest.Embedded(t, "")
+	if filepath.Base(ws.Master) == "ejemplo-embebido" {
+		t.Fatal("la carpeta del fixture no debe llamarse como workspace.name")
+	}
+	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := NewInitializer(mgr, nil).Init(InitOptions{Path: ws.Master})
+	if err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if res.Record.Name != "ejemplo-embebido" {
+		t.Errorf("init sin --name: nombre = %q; quiero workspace.name %q", res.Record.Name, "ejemplo-embebido")
+	}
+
+	res, err = NewInitializer(nil, nil).Init(InitOptions{Path: ws.Master})
+	if err != nil {
+		t.Fatalf("Init sin hub: %v", err)
+	}
+	if res.Record.Name != "ejemplo-embebido" {
+		t.Errorf("init sin hub ni --name: nombre = %q; quiero workspace.name", res.Record.Name)
+	}
+
+	res, err = NewInitializer(mgr, nil).Init(InitOptions{Path: ws.Master, Name: "Local"})
+	if err != nil {
+		t.Fatalf("Init con --name: %v", err)
+	}
+	if res.Record.Name != "Local" {
+		t.Errorf("init con --name: nombre = %q; quiero %q", res.Record.Name, "Local")
+	}
+}
+
 // Sin configuración efectiva el alta conserva la topología propuesta.
 func TestRegisterWithoutConfigKeepsTheProposedTopology(t *testing.T) {
 	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))

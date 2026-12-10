@@ -175,6 +175,10 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		return nil, fmt.Errorf("ruta de inicialización inválida: %w", err)
 	}
 
+	// El hub registra solo el nombre que dio la persona (H-151c): sin él, el registro toma
+	// workspace.name del axiom.yaml efectivo, el adoptado o el recién escrito, que lleva el de
+	// la carpeta.
+	explicitName := strings.TrimSpace(opts.Name)
 	if opts.Name == "" {
 		opts.Name = filepath.Base(absPath)
 	}
@@ -310,16 +314,20 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	// 3. Registrar en el catálogo global si el gestor está provisto
 	var record WorkspaceRecord
 	if ini.manager != nil {
-		rec, err := ini.manager.RegisterWithWorktreePrefs(absPath, opts.Name, opts.Topology, opts.WorktreePrefs)
+		rec, err := ini.manager.RegisterWithWorktreePrefs(absPath, explicitName, opts.Topology, opts.WorktreePrefs)
 		if err != nil {
 			return nil, fmt.Errorf("proyecto configurado pero no pudo registrarse en el Hub: %w", err)
 		}
 		_, _ = ini.manager.SetActive(rec.ID)
 		record = *rec
 	} else {
+		name, _ := declaredIdentity(absPath, explicitName, opts.Topology)
+		if name == "" {
+			name = filepath.Base(absPath)
+		}
 		record = WorkspaceRecord{
-			ID:           slugify(opts.Name),
-			Name:         opts.Name,
+			ID:           slugify(name),
+			Name:         name,
 			Path:         absPath,
 			Topology:     opts.Topology,
 			IsConfigured: true,

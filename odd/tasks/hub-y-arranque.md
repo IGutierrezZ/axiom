@@ -72,8 +72,8 @@ Fuera de alcance: H-150b (`descartar`), H-151b (sin verificar, se comprueba en F
 
 ## Tareas
 
-- [x] **T1 · H-120** — inline. `upsertWorkspace` conserva el nombre de una entrada existente sin nombre explícito (el de la carpeta, comparado sin distinguir mayúsculas, cede ante `workspace.name`); pruebas `TestAutoRegisterKeepsACustomHubName` y `TestAutoRegisterReplacesTheFolderName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Delta de RF-HUB-18.
-- [ ] **T2 · H-151c** — inline. `Init` registra con el nombre explícito; prueba en `internal/hub`.
+- [x] **T1 · H-120** — inline. `upsertWorkspace` conserva el nombre de una entrada existente sin nombre explícito (el de la carpeta, comparado sin distinguir mayúsculas, cede ante `workspace.name`); pruebas `TestAutoRegisterKeepsACustomHubName` y `TestAutoRegisterReplacesTheFolderName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Delta de RF-HUB-18. Commit `85c0635a0`.
+- [x] **T2 · H-151c** — inline. `Init` registra con el nombre explícito (vacío sin `--name`) y el registro sin hub aplica `declaredIdentity`; prueba `TestInitWithoutNameRegistersTheDeclaredName` en `internal/hub/configured_test.go` (RED y GREEN en la CI). Cubierto por la delta de RF-HUB-18.
 - [ ] **T3 · H-151a** — inline. `printInitSummary` imprime el informe, las áreas por documento y la instrucción; prueba en `cmd/axiom`.
 - [ ] **T4 · H-150a** — inline. Función de resolución de la carpeta del panel con aviso; prueba en `cmd/axiom`.
 - [ ] **T5 · H-110** — inline. `hasWorkspaceConfig` y `hasProjectMarker` resuelven el puntero; pruebas en `cmd/axiom` y `internal/skillregistry`.
