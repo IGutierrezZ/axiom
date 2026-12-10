@@ -21,16 +21,24 @@ import (
 type UnappliedDeltaError struct {
 	// Section is ADDED, MODIFIED, REMOVED, RENAMED, DELTA, or CANONICAL (the
 	// last two describe a malformed input, not one named requirement).
-	Section     string
+	Section string
+	// Requirement es el título del bloque: un requisito o, en un documento tipado, una entrada.
 	Requirement string
 	Reason      string
+
+	// entry dice que el bloque es una entrada de un documento tipado (ComposeEntries).
+	entry bool
 }
 
 func (e *UnappliedDeltaError) Error() string {
 	if e.Requirement == "" {
 		return fmt.Sprintf("sdd-archive-compose: %s: %s", e.Section, e.Reason)
 	}
-	return fmt.Sprintf("sdd-archive-compose: unapplied %s delta for requirement %q: %s", e.Section, e.Requirement, e.Reason)
+	noun := "requirement"
+	if e.entry {
+		noun = "entry"
+	}
+	return fmt.Sprintf("sdd-archive-compose: unapplied %s delta for %s %q: %s", e.Section, noun, e.Requirement, e.Reason)
 }
 
 // UnknownRequirementIDError es el rechazo de un MODIFIED, un REMOVED o el nombre antiguo de un
@@ -68,15 +76,45 @@ type ProvisionalIDError struct {
 	Section     string
 	Requirement string
 	Token       string
+
+	entry bool
 }
 
 func (e *ProvisionalIDError) Error() string {
+	if e.entry {
+		return fmt.Sprintf("la entrada %q de %s contiene el identificador provisional %s, que no puede llegar a la spec viva; asigna los números definitivos antes de componer", e.Requirement, e.Section, e.Token)
+	}
 	return fmt.Sprintf("el requisito %q de %s contiene el identificador provisional %s, que no puede llegar a la spec viva; asigna los números definitivos antes de componer", e.Requirement, e.Section, e.Token)
 }
 
 var openSpecReqHeadingLine = regexp.MustCompile(`(?m)^### Requirement:[ \t]*(.+?)[ \t]*$`)
 var openSpecH2Heading = regexp.MustCompile(`(?m)^## \S`)
 var openSpecDeltaSectionHeading = regexp.MustCompile(`(?m)^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements[ \t]*$`)
+
+// Gramática de los documentos tipados (H-95): entradas `### <Título>` y secciones
+// `## <OP> Entries`.
+var openSpecEntryHeadingLine = regexp.MustCompile(`(?m)^###[ \t]+(.+?)[ \t]*$`)
+var openSpecEntrySectionHeading = regexp.MustCompile(`(?m)^## (ADDED|MODIFIED|REMOVED|RENAMED) Entries[ \t]*$`)
+
+// blockGrammar es la forma de los bloques que compone el compositor: requisitos
+// `### Requirement:` de un spec.md o entradas `### <Título>` de un documento tipado.
+type blockGrammar struct {
+	heading *regexp.Regexp // la línea de encabezado del bloque; el grupo 1 es el nombre
+	section *regexp.Regexp // la sección de la delta; el grupo 1 es la operación
+	prefix  string         // con lo que se reescribe el encabezado al renombrar
+	entry   bool           // entradas: por título exacto, sin superación ni canónica obligatoria
+}
+
+var (
+	requirementGrammar = blockGrammar{heading: openSpecReqHeadingLine, section: openSpecDeltaSectionHeading, prefix: "### Requirement: "}
+	entryGrammar       = blockGrammar{heading: openSpecEntryHeadingLine, section: openSpecEntrySectionHeading, prefix: "### ", entry: true}
+)
+
+// unapplied construye el rechazo con el sustantivo de la gramática.
+func (g blockGrammar) unapplied(section, name, reason string) *UnappliedDeltaError {
+	return &UnappliedDeltaError{Section: section, Requirement: name, Reason: reason, entry: g.entry}
+}
+
 var openSpecRenameArrow = regexp.MustCompile(`[ \t]*(?:\x{2192}|->)[ \t]*`)
 var openSpecReasonNote = regexp.MustCompile(`(?m)^\(Reason:.+\)[ \t]*$`)
 
@@ -169,14 +207,14 @@ func insideAnyRange(ranges [][2]int, pos int) bool {
 	return false
 }
 
-// parseSpecDocument partitions a spec at every "### Requirement:" and "## "
-// heading boundary that sits outside a fenced code block. Every byte of the
-// input belongs to exactly one segment.
-func parseSpecDocument(text string) specDocument {
+// parseBlockDocument parte un documento con la gramática g (requisitos o entradas) en cada
+// encabezado de bloque y cada encabezado "## " fuera de una valla de código. Cada byte de la
+// entrada pertenece a exactamente un segmento.
+func parseBlockDocument(g blockGrammar, text string) specDocument {
 	fences := fencedRanges(text)
 
 	var reqMatches [][]int
-	for _, m := range openSpecReqHeadingLine.FindAllStringSubmatchIndex(text, -1) {
+	for _, m := range g.heading.FindAllStringSubmatchIndex(text, -1) {
 		if !insideAnyRange(fences, m[0]) {
 			reqMatches = append(reqMatches, m)
 		}
@@ -222,12 +260,12 @@ type openSpecDelta struct {
 	Added, Modified, Removed, Renamed []specRequirementBlock
 }
 
-// parseOpenSpecDelta splits a delta spec into its ADDED/MODIFIED/REMOVED/
-// RENAMED requirement blocks (skills/_shared/openspec-convention.md).
-func parseOpenSpecDelta(text string) openSpecDelta {
+// parseBlockDelta divide una delta en sus bloques ADDED/MODIFIED/REMOVED/RENAMED con la
+// gramática g (skills/_shared/openspec-convention.md).
+func parseBlockDelta(g blockGrammar, text string) openSpecDelta {
 	fences := fencedRanges(text)
 	var sections [][]int
-	for _, m := range openSpecDeltaSectionHeading.FindAllStringSubmatchIndex(text, -1) {
+	for _, m := range g.section.FindAllStringSubmatchIndex(text, -1) {
 		if !insideAnyRange(fences, m[0]) {
 			sections = append(sections, m)
 		}
@@ -238,7 +276,7 @@ func parseOpenSpecDelta(text string) openSpecDelta {
 		if i+1 < len(sections) {
 			end = sections[i+1][0]
 		}
-		blocks := parseDeltaRequirementBlocks(text[start:end], fences, start)
+		blocks := parseDeltaBlocks(g, text[start:end], fences, start)
 		for j := range blocks {
 			blocks[j].Offset += start
 		}
@@ -256,11 +294,11 @@ func parseOpenSpecDelta(text string) openSpecDelta {
 	return delta
 }
 
-// parseDeltaRequirementBlocks recibe las vallas del documento completo y el desplazamiento de
-// text dentro de él para descartar los encabezados que empiezan dentro de una valla.
-func parseDeltaRequirementBlocks(text string, fences [][2]int, base int) []specRequirementBlock {
+// parseDeltaBlocks recibe las vallas del documento completo y el desplazamiento de text
+// dentro de él para descartar los encabezados que empiezan dentro de una valla.
+func parseDeltaBlocks(g blockGrammar, text string, fences [][2]int, base int) []specRequirementBlock {
 	var matches [][]int
-	for _, m := range openSpecReqHeadingLine.FindAllStringSubmatchIndex(text, -1) {
+	for _, m := range g.heading.FindAllStringSubmatchIndex(text, -1) {
 		if !insideAnyRange(fences, base+m[0]) {
 			matches = append(matches, m)
 		}
@@ -286,14 +324,14 @@ func splitRenamePair(name string) (oldName, newName string, ok bool) {
 	return oldName, newName, oldName != "" && newName != ""
 }
 
-func renameRequirementHeading(text, newName string) string {
+func renameBlockHeading(g blockGrammar, text, newName string) string {
 	replaced := false
-	return openSpecReqHeadingLine.ReplaceAllStringFunc(text, func(line string) string {
+	return g.heading.ReplaceAllStringFunc(text, func(line string) string {
 		if replaced {
 			return line
 		}
 		replaced = true
-		return "### Requirement: " + newName
+		return g.prefix + newName
 	})
 }
 
@@ -412,14 +450,33 @@ func annotateRequirementSuperseded(text, name, reason string) string {
 // opts permite además la preservación de requisitos deprecados
 // ([SUPERSEDED / DEPRECADO]) para poda progresiva.
 func Compose(canonical, delta string, opts ComposeOptions) (string, error) {
-	canonicalDoc := parseSpecDocument(canonical)
-	if !canonicalDoc.hasRequirement() {
+	return composeBlocks(requirementGrammar, canonical, delta, opts)
+}
+
+// ComposeEntries compone la delta de un documento de spec tipado (H-95: secciones
+// `## ADDED|MODIFIED|REMOVED|RENAMED Entries` con bloques `### <Título>`) sobre su documento
+// canónico, con la misma mecánica que Compose: mismo orden de operaciones, mismas notas
+// `(Reason: ...)`, mismo separador y mismo rechazo de provisionales, sin composición
+// parcial. Difiere en tres cosas: las entradas se emparejan por título exacto (no llevan
+// identificador), no hay superación y la canónica puede no tener entradas (un ADDED va
+// entonces al final del documento).
+func ComposeEntries(canonical, delta string) (string, error) {
+	return composeBlocks(entryGrammar, canonical, delta, ComposeOptions{})
+}
+
+func composeBlocks(g blockGrammar, canonical, delta string, opts ComposeOptions) (string, error) {
+	canonicalDoc := parseBlockDocument(g, canonical)
+	if !g.entry && !canonicalDoc.hasRequirement() {
 		return "", &UnappliedDeltaError{Section: "CANONICAL", Reason: `canonical spec has no "### Requirement:" headings to compose against`}
 	}
 
-	deltaDoc := parseOpenSpecDelta(delta)
+	deltaDoc := parseBlockDelta(g, delta)
 	if len(deltaDoc.Added) == 0 && len(deltaDoc.Modified) == 0 && len(deltaDoc.Removed) == 0 && len(deltaDoc.Renamed) == 0 {
-		return "", &UnappliedDeltaError{Section: "DELTA", Reason: "delta spec declares no ADDED, MODIFIED, REMOVED, or RENAMED requirements"}
+		plural := "requirements"
+		if g.entry {
+			plural = "entries"
+		}
+		return "", g.unapplied("DELTA", "", "delta spec declares no ADDED, MODIFIED, REMOVED, or RENAMED "+plural)
 	}
 
 	// Un provisional en el nombre o el cuerpo de cualquier requisito se rechaza antes de
@@ -431,7 +488,7 @@ func Compose(canonical, delta string, opts ComposeOptions) (string, error) {
 	}{{"RENAMED", deltaDoc.Renamed}, {"MODIFIED", deltaDoc.Modified}, {"REMOVED", deltaDoc.Removed}, {"ADDED", deltaDoc.Added}} {
 		for _, r := range group.blocks {
 			if spans := reqid.ScanProvisionalRefs(r.Text); len(spans) > 0 {
-				return "", &ProvisionalIDError{Section: group.section, Requirement: r.Name, Token: spans[0].Token}
+				return "", &ProvisionalIDError{Section: group.section, Requirement: r.Name, Token: spans[0].Token, entry: g.entry}
 			}
 		}
 	}
@@ -439,101 +496,146 @@ func Compose(canonical, delta string, opts ComposeOptions) (string, error) {
 	// segments re-emits the whole document, including non-requirement spans
 	// between requirement blocks, so nothing but a targeted delta edit ever
 	// changes a byte of it.
-	segments := append([]specSegment(nil), canonicalDoc.Segments...)
-	indexOf := func(name string) int {
-		for i, s := range segments {
-			if s.IsRequirement && s.Name == name {
-				return i
-			}
-		}
-		return -1
+	c := &blockComposer{g: g, opts: opts, segments: append([]specSegment(nil), canonicalDoc.Segments...)}
+	if err := c.renamed(deltaDoc.Renamed); err != nil {
+		return "", err
 	}
-	// resolve empareja el nombre de una delta con un requisito de la canónica por
-	// identificador, con vuelta al título exacto (RF-ARC-11). Devuelve el índice del
-	// segmento y, si no hay emparejamiento, la causa para el rechazo.
-	resolve := func(section, name, display string) (int, error) {
-		var names []string
-		var at []int
-		for i, s := range segments {
-			if s.IsRequirement {
-				names = append(names, s.Name)
-				at = append(at, i)
-			}
-		}
-		k, match := opts.IDPattern.Resolve(names, name)
-		switch match {
-		case reqid.MatchFound:
-			return at[k], nil
-		case reqid.MatchAmbiguous:
-			return -1, &UnappliedDeltaError{Section: section, Requirement: display, Reason: ambiguousReason(segments, name, opts.IDPattern)}
-		}
-		if id := opts.IDPattern.InTitle(name); id != "" {
-			return -1, &UnknownRequirementIDError{Section: section, Requirement: display, ID: id, name: name}
-		}
-		return -1, &UnappliedDeltaError{Section: section, Requirement: display, Reason: fmt.Sprintf("no canonical requirement named %q", name)}
+	if err := c.modified(deltaDoc.Modified); err != nil {
+		return "", err
 	}
-	lastRequirementIndex := func() int {
-		last := -1
-		for i, s := range segments {
-			if s.IsRequirement {
-				last = i
-			}
-		}
-		return last
-	}
-
-	for _, r := range deltaDoc.Renamed {
-		oldName, newName, ok := splitRenamePair(r.Name)
-		if !ok {
-			return "", &UnappliedDeltaError{Section: "RENAMED", Requirement: r.Name, Reason: `heading must state "Old Name → New Name"`}
-		}
-		i, err := resolve("RENAMED", oldName, r.Name)
-		if err != nil {
-			return "", err
-		}
-		if !openSpecReasonNote.MatchString(r.Text) {
-			return "", &UnappliedDeltaError{Section: "RENAMED", Requirement: r.Name, Reason: `missing required "(Reason: ...)" note`}
-		}
-		if j := indexOf(newName); j != -1 && j != i {
-			return "", &UnappliedDeltaError{Section: "RENAMED", Requirement: newName, Reason: "target name already exists"}
-		}
-		segments[i].Text = renameRequirementHeading(segments[i].Text, newName)
-		segments[i].Name = newName
-	}
-
-	for _, r := range deltaDoc.Modified {
-		i, err := resolve("MODIFIED", r.Name, r.Name)
-		if err != nil {
-			return "", err
-		}
-		segments[i].Text = keepSeparatorTail(segments[i].Text, ensureTrailingNewline(r.Text))
-		// El segmento toma el nombre de la delta: las operaciones siguientes de la misma
-		// delta lo ven con el título nuevo (RF-ARC-11).
-		segments[i].Name = r.Name
-	}
-
 	// addAnchor is "insert the next ADDED requirement right after this
 	// index". It starts at the last requirement segment and is adjusted as
 	// REMOVED deletes segments, so a REMOVE-then-ADD on the last remaining
 	// requirement falls back to the non-requirement segment that preceded
 	// it (e.g. the "## Requirements" heading) instead of index 0.
-	addAnchor := lastRequirementIndex()
+	addAnchor := c.lastBlockIndex()
+	if g.entry && addAnchor == -1 {
+		// Un documento tipado sin entradas: el ADDED va al final.
+		addAnchor = len(c.segments) - 1
+	}
+	addAnchor, err := c.removed(deltaDoc.Removed, addAnchor)
+	if err != nil {
+		return "", err
+	}
+	c.supersedeExplicit()
+	if err := c.added(deltaDoc.Added, addAnchor); err != nil {
+		return "", err
+	}
+	return c.render(), nil
+}
 
-	for _, r := range deltaDoc.Removed {
-		if !openSpecReasonNote.MatchString(r.Text) {
-			return "", &UnappliedDeltaError{Section: "REMOVED", Requirement: r.Name, Reason: `missing required "(Reason: ...)" note`}
+// blockComposer aplica las secciones de una delta sobre los segmentos de la canónica.
+type blockComposer struct {
+	g        blockGrammar
+	opts     ComposeOptions
+	segments []specSegment
+}
+
+func (c *blockComposer) indexOf(name string) int {
+	for i, s := range c.segments {
+		if s.IsRequirement && s.Name == name {
+			return i
 		}
-		i, err := resolve("REMOVED", r.Name, r.Name)
+	}
+	return -1
+}
+
+func (c *blockComposer) lastBlockIndex() int {
+	last := -1
+	for i, s := range c.segments {
+		if s.IsRequirement {
+			last = i
+		}
+	}
+	return last
+}
+
+// resolve empareja el nombre de una delta con un requisito de la canónica por
+// identificador, con vuelta al título exacto (RF-ARC-11). Devuelve el índice del
+// segmento y, si no hay emparejamiento, la causa para el rechazo.
+func (c *blockComposer) resolve(section, name, display string) (int, error) {
+	if c.g.entry {
+		// Las entradas no llevan identificador: solo el título exacto.
+		if i := c.indexOf(name); i != -1 {
+			return i, nil
+		}
+		return -1, c.g.unapplied(section, display, fmt.Sprintf("no canonical entry named %q", name))
+	}
+	var names []string
+	var at []int
+	for i, s := range c.segments {
+		if s.IsRequirement {
+			names = append(names, s.Name)
+			at = append(at, i)
+		}
+	}
+	p := c.opts.IDPattern
+	k, match := p.Resolve(names, name)
+	switch match {
+	case reqid.MatchFound:
+		return at[k], nil
+	case reqid.MatchAmbiguous:
+		return -1, &UnappliedDeltaError{Section: section, Requirement: display, Reason: ambiguousReason(c.segments, name, p)}
+	}
+	if id := p.InTitle(name); id != "" {
+		return -1, &UnknownRequirementIDError{Section: section, Requirement: display, ID: id, name: name}
+	}
+	return -1, &UnappliedDeltaError{Section: section, Requirement: display, Reason: fmt.Sprintf("no canonical requirement named %q", name)}
+}
+
+func (c *blockComposer) renamed(blocks []specRequirementBlock) error {
+	for _, r := range blocks {
+		oldName, newName, ok := splitRenamePair(r.Name)
+		if !ok {
+			return c.g.unapplied("RENAMED", r.Name, `heading must state "Old Name → New Name"`)
+		}
+		i, err := c.resolve("RENAMED", oldName, r.Name)
 		if err != nil {
-			return "", err
+			return err
 		}
-		if opts.SupersedeRemoved {
+		if !openSpecReasonNote.MatchString(r.Text) {
+			return c.g.unapplied("RENAMED", r.Name, `missing required "(Reason: ...)" note`)
+		}
+		if j := c.indexOf(newName); j != -1 && j != i {
+			return c.g.unapplied("RENAMED", newName, "target name already exists")
+		}
+		c.segments[i].Text = renameBlockHeading(c.g, c.segments[i].Text, newName)
+		c.segments[i].Name = newName
+	}
+	return nil
+}
+
+func (c *blockComposer) modified(blocks []specRequirementBlock) error {
+	for _, r := range blocks {
+		i, err := c.resolve("MODIFIED", r.Name, r.Name)
+		if err != nil {
+			return err
+		}
+		c.segments[i].Text = keepSeparatorTail(c.segments[i].Text, ensureTrailingNewline(r.Text))
+		// El segmento toma el nombre de la delta: las operaciones siguientes de la misma
+		// delta lo ven con el título nuevo (RF-ARC-11).
+		c.segments[i].Name = r.Name
+	}
+	return nil
+}
+
+// removed aplica REMOVED y devuelve el ancla de ADDED ajustada a los segmentos borrados.
+func (c *blockComposer) removed(blocks []specRequirementBlock, addAnchor int) (int, error) {
+	for _, r := range blocks {
+		if !openSpecReasonNote.MatchString(r.Text) {
+			return addAnchor, c.g.unapplied("REMOVED", r.Name, `missing required "(Reason: ...)" note`)
+		}
+		i, err := c.resolve("REMOVED", r.Name, r.Name)
+		if err != nil {
+			return addAnchor, err
+		}
+		if c.opts.SupersedeRemoved {
 			// La anotación usa el nombre del segmento de la canónica, que puede diferir del
 			// de la delta cuando el requisito se resolvió por identificador.
 			reason := extractReason(r.Text)
-			canonicalName := segments[i].Name
-			segments[i].Text = annotateRequirementSuperseded(segments[i].Text, canonicalName, reason)
-			segments[i].Name = canonicalName + reqid.SupersededSuffix
+			canonicalName := c.segments[i].Name
+			c.segments[i].Text = annotateRequirementSuperseded(c.segments[i].Text, canonicalName, reason)
+			c.segments[i].Name = canonicalName + reqid.SupersededSuffix
 			continue
 		}
 		switch {
@@ -542,34 +644,44 @@ func Compose(canonical, delta string, opts ComposeOptions) (string, error) {
 		case i < addAnchor:
 			addAnchor--
 		}
-		segments = append(segments[:i], segments[i+1:]...)
+		c.segments = append(c.segments[:i], c.segments[i+1:]...)
 	}
+	return addAnchor, nil
+}
 
-	for _, name := range opts.ExplicitSuperseded {
-		i := indexOf(name)
-		if i != -1 {
-			segments[i].Text = annotateRequirementSuperseded(segments[i].Text, name, "Superado por consolidación de arquitectura")
-			segments[i].Name = name + reqid.SupersededSuffix
+func (c *blockComposer) supersedeExplicit() {
+	for _, name := range c.opts.ExplicitSuperseded {
+		if i := c.indexOf(name); i != -1 {
+			c.segments[i].Text = annotateRequirementSuperseded(c.segments[i].Text, name, "Superado por consolidación de arquitectura")
+			c.segments[i].Name = name + reqid.SupersededSuffix
 		}
 	}
+}
 
-	for _, r := range deltaDoc.Added {
-		if indexOf(r.Name) != -1 {
-			return "", &UnappliedDeltaError{Section: "ADDED", Requirement: r.Name, Reason: fmt.Sprintf("a requirement named %q already exists in the canonical spec", r.Name)}
+func (c *blockComposer) added(blocks []specRequirementBlock, addAnchor int) error {
+	for _, r := range blocks {
+		if c.indexOf(r.Name) != -1 {
+			if c.g.entry {
+				return c.g.unapplied("ADDED", r.Name, fmt.Sprintf("an entry named %q already exists in the canonical document", r.Name))
+			}
+			return &UnappliedDeltaError{Section: "ADDED", Requirement: r.Name, Reason: fmt.Sprintf("a requirement named %q already exists in the canonical spec", r.Name)}
 		}
 		insertAt := addAnchor + 1
 		newSegment := specSegment{IsRequirement: true, Name: r.Name, Text: ensureTrailingNewline(r.Text)}
-		segments = append(segments[:insertAt], append([]specSegment{newSegment}, segments[insertAt:]...)...)
+		c.segments = append(c.segments[:insertAt], append([]specSegment{newSegment}, c.segments[insertAt:]...)...)
 		addAnchor = insertAt
 	}
+	return nil
+}
 
+func (c *blockComposer) render() string {
 	var b strings.Builder
-	for _, s := range segments {
+	for _, s := range c.segments {
 		if s.IsRequirement {
 			b.WriteString(ensureTrailingNewline(s.Text))
 			continue
 		}
 		b.WriteString(s.Text)
 	}
-	return b.String(), nil
+	return b.String()
 }

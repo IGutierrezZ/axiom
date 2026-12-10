@@ -12,6 +12,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
 	"github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // Kind es el tipo de trabajo que declara la cabecera del documento ODD.
@@ -55,6 +56,9 @@ type FeatureDoc struct {
 	Kind    Kind
 	// Capabilities son las capacidades de `## Spec viva`, en el orden del documento.
 	Capabilities []CapabilityDelta
+	// Documents son las vallas `openspec <tipo>` de los documentos de spec tipados (H-95,
+	// prov:SPD:5), en el orden del documento.
+	Documents []DocumentDelta
 	// Impact es la sección `## Impacto en la spec`; nil si el documento no la tiene.
 	Impact *Impact
 	// SpecSection dice si el documento tiene la sección `## Spec viva`, aunque esté vacía.
@@ -65,8 +69,9 @@ type FeatureDoc struct {
 	text string
 }
 
-// HasDelta dice si el documento aporta alguna capacidad con delta.
-func (d FeatureDoc) HasDelta() bool { return len(d.Capabilities) > 0 }
+// HasDelta dice si el documento aporta alguna capacidad con delta, de requisitos o de un
+// documento tipado.
+func (d FeatureDoc) HasDelta() bool { return len(d.Capabilities) > 0 || len(d.Documents) > 0 }
 
 // CapabilityDelta es la delta OpenSpec de una capacidad.
 type CapabilityDelta struct {
@@ -226,7 +231,7 @@ func ParseFeatureDoc(feature string, data []byte) (FeatureDoc, error) {
 				continue
 			}
 			seenSpec, doc.SpecSection = true, true
-			doc.Capabilities = parseCapabilities(section, add)
+			doc.Capabilities, doc.Documents = parseCapabilities(feature, section, add)
 		case impactSectionHeading:
 			if seenImpact {
 				add("section_duplicate", section.line, "## "+impactSectionHeading, "el documento tiene dos secciones `## Impacto en la spec`; deja una sola")
@@ -243,8 +248,18 @@ func ParseFeatureDoc(feature string, data []byte) (FeatureDoc, error) {
 	return doc, nil
 }
 
-// parseCapabilities lee los subapartados `### Capacidad:` de la sección `## Spec viva`.
-func parseCapabilities(section docSection, add func(code string, line int, subject, message string)) []CapabilityDelta {
+// fencedBlock es una valla `openspec` de primer nivel de una capacidad: docType vacío para
+// la delta de requisitos, o el tipo de documento de spec de una valla `openspec <tipo>`.
+type fencedBlock struct {
+	docType string
+	open    int // línea de apertura
+	lines   []docLine
+}
+
+// parseCapabilities lee los subapartados `### Capacidad:` de la sección `## Spec viva`: la
+// valla `openspec` con la delta de requisitos de cada capacidad y sus vallas
+// `openspec <tipo>` de documentos tipados (prov:SPD:5).
+func parseCapabilities(feature string, section docSection, add func(code string, line int, subject, message string)) ([]CapabilityDelta, []DocumentDelta) {
 	type group struct {
 		name  string
 		line  int
@@ -263,6 +278,7 @@ func parseCapabilities(section docSection, add func(code string, line int, subje
 	}
 
 	var capabilities []CapabilityDelta
+	var documents []DocumentDelta
 	seen := map[string]bool{}
 	for _, g := range groups {
 		if !capabilityName.MatchString(g.name) {
@@ -276,32 +292,40 @@ func parseCapabilities(section docSection, add func(code string, line int, subje
 		seen[g.name] = true
 
 		// Los bloques vallados de primer nivel con etiqueta `openspec`; el resto se ignora.
-		var blocks [][]docLine
-		var inBlock bool
-		var current []docLine
+		var blocks, typed []fencedBlock
+		var current *fencedBlock
 		unclosed := false
 		for _, l := range g.lines {
 			switch {
 			case l.open:
-				inBlock, current = false, nil
+				current = nil
 				if fields := strings.Fields(l.info); len(fields) > 0 && fields[0] == openspecFenceLabel {
-					inBlock = true
+					current = &fencedBlock{open: l.n}
+					if len(fields) > 1 {
+						if _, ok := workspace.LookupSpecDocumentType(fields[1]); ok {
+							current.docType = fields[1]
+						}
+					}
 					unclosed = true
 				}
 			case l.close:
-				if inBlock {
-					blocks = append(blocks, current)
-					inBlock, unclosed = false, false
+				if current != nil {
+					if current.docType == "" {
+						blocks = append(blocks, *current)
+					} else {
+						typed = append(typed, *current)
+					}
+					current, unclosed = nil, false
 				}
-			case inBlock:
-				current = append(current, l)
+			case current != nil:
+				current.lines = append(current.lines, l)
 			}
 		}
 		switch {
 		case unclosed:
 			add("unclosed_fence", g.line, g.name, fmt.Sprintf("el bloque `openspec` de la capacidad %s no se cierra; cierra la valla con la misma clase de marca y una longitud no menor", g.name))
 			continue
-		case len(blocks) == 0:
+		case len(blocks) == 0 && len(typed) == 0:
 			add("no_fence", g.line, g.name, fmt.Sprintf("la capacidad %s no tiene un bloque de código vallado con la etiqueta `openspec` (```openspec); la delta va dentro de la valla", g.name))
 			continue
 		case len(blocks) > 1:
@@ -309,34 +333,92 @@ func parseCapabilities(section docSection, add func(code string, line int, subje
 			continue
 		}
 
-		var text strings.Builder
-		for _, l := range blocks[0] {
-			text.WriteString(l.text)
-			text.WriteString("\n")
+		if len(blocks) == 1 {
+			if c, ok := parseRequirementBlock(g.name, g.line, blocks[0], add); ok {
+				capabilities = append(capabilities, c)
+			}
 		}
-		delta := openspecdoc.ParseDelta(text.String())
+		documents = append(documents, parseDocumentBlocks(feature, g.name, g.line, typed, add)...)
+	}
+	return capabilities, documents
+}
+
+// blockText es el contenido de una valla, sin las vallas, con LF.
+func blockText(block fencedBlock) string {
+	var text strings.Builder
+	for _, l := range block.lines {
+		text.WriteString(l.text)
+		text.WriteString("\n")
+	}
+	return text.String()
+}
+
+// checkboxLine devuelve la primera línea de la valla con una casilla de tarea.
+func checkboxLine(block fencedBlock) (docLine, bool) {
+	for _, l := range block.lines {
+		if checkboxInText.MatchString(l.text) {
+			return l, true
+		}
+	}
+	return docLine{}, false
+}
+
+// textLineOf es la línea en la que empieza el contenido de la valla.
+func textLineOf(block fencedBlock) int {
+	if len(block.lines) > 0 {
+		return block.lines[0].n
+	}
+	return block.open + 1
+}
+
+// parseRequirementBlock valida la valla `openspec` con la delta de requisitos de una capacidad.
+func parseRequirementBlock(name string, line int, block fencedBlock, add func(code string, line int, subject, message string)) (CapabilityDelta, bool) {
+	text := blockText(block)
+	delta := openspecdoc.ParseDelta(text)
+	if delta.Empty() {
+		add("delta_unparseable", line, name, fmt.Sprintf("el bloque `openspec` de la capacidad %s no se puede analizar como delta: necesita `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements` o `## RENAMED Requirements` con `### Requirement:`", name))
+		return CapabilityDelta{}, false
+	}
+	if len(delta.Unknown) > 0 {
+		add("delta_unknown_section", line, name, fmt.Sprintf("la delta de la capacidad %s tiene secciones que no son una operación (%s) y se perderían; quítalas o muévelas fuera de la valla", name, strings.Join(delta.Unknown, ", ")))
+		return CapabilityDelta{}, false
+	}
+	if l, ok := checkboxLine(block); ok {
+		add("checkbox_in_delta", l.n, name, fmt.Sprintf("la delta de la capacidad %s contiene una casilla (%s) y el listado del documento la contaría como tarea; reescríbela sin `- [ ]` ni `- [x]`", name, strings.TrimSpace(l.text)))
+		return CapabilityDelta{}, false
+	}
+	return CapabilityDelta{Name: name, Line: line, Delta: delta, Text: text, TextLine: textLineOf(block)}, true
+}
+
+// parseDocumentBlocks valida las vallas `openspec <tipo>` de una capacidad: una por tipo, cada
+// una con una delta `Entries` sin otras secciones ni casillas.
+func parseDocumentBlocks(feature, name string, line int, typed []fencedBlock, add func(code string, line int, subject, message string)) []DocumentDelta {
+	var out []DocumentDelta
+	seen := map[string]bool{}
+	for _, block := range typed {
+		subject := name + "/" + block.docType
+		if seen[block.docType] {
+			add("document_duplicate", block.open, subject, fmt.Sprintf("la capacidad %s tiene dos vallas `openspec %s`; reúne las entradas de ese documento en una sola", name, block.docType))
+			continue
+		}
+		seen[block.docType] = true
+		text := blockText(block)
+		delta := openspecdoc.ParseEntryDelta(text)
 		if delta.Empty() {
-			add("delta_unparseable", g.line, g.name, fmt.Sprintf("el bloque `openspec` de la capacidad %s no se puede analizar como delta: necesita `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements` o `## RENAMED Requirements` con `### Requirement:`", g.name))
+			add("document_unparseable", block.open, subject, fmt.Sprintf("la valla `openspec %s` de la capacidad %s no se puede analizar como delta: necesita `## ADDED Entries`, `## MODIFIED Entries`, `## REMOVED Entries` o `## RENAMED Entries` con entradas `### <Título>`", block.docType, name))
 			continue
 		}
 		if len(delta.Unknown) > 0 {
-			add("delta_unknown_section", g.line, g.name, fmt.Sprintf("la delta de la capacidad %s tiene secciones que no son una operación (%s) y se perderían; quítalas o muévelas fuera de la valla", g.name, strings.Join(delta.Unknown, ", ")))
+			add("document_unknown_section", block.open, subject, fmt.Sprintf("la valla `openspec %s` de la capacidad %s tiene secciones que no son una operación (%s) y se perderían; quítalas o muévelas fuera de la valla", block.docType, name, strings.Join(delta.Unknown, ", ")))
 			continue
 		}
-		checkbox := false
-		for _, l := range blocks[0] {
-			if checkboxInText.MatchString(l.text) {
-				checkbox = true
-				add("checkbox_in_delta", l.n, g.name, fmt.Sprintf("la delta de la capacidad %s contiene una casilla (%s) y el listado del documento la contaría como tarea; reescríbela sin `- [ ]` ni `- [x]`", g.name, strings.TrimSpace(l.text)))
-				break
-			}
-		}
-		if checkbox {
+		if l, ok := checkboxLine(block); ok {
+			add("checkbox_in_delta", l.n, subject, fmt.Sprintf("la valla `openspec %s` de la capacidad %s contiene una casilla (%s) y el listado del documento la contaría como tarea; reescríbela sin `- [ ]` ni `- [x]`", block.docType, name, strings.TrimSpace(l.text)))
 			continue
 		}
-		capabilities = append(capabilities, CapabilityDelta{Name: g.name, Line: g.line, Delta: delta, Text: text.String(), TextLine: blocks[0][0].n})
+		out = append(out, DocumentDelta{Capability: name, Type: block.docType, Text: text, File: oddDocRel(feature), Line: line, TextLine: textLineOf(block)})
 	}
-	return capabilities
+	return out
 }
 
 // parseImpact lee el marcador de la sección `## Impacto en la spec`: la línea exacta

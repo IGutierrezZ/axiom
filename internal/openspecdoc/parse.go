@@ -47,8 +47,21 @@ func toRequirements(text string, blocks []specRequirementBlock) []Requirement {
 // ParseDelta divide una delta OpenSpec en sus requisitos ADDED, MODIFIED, REMOVED y
 // RENAMED con el mismo análisis que usa la composición.
 func ParseDelta(text string) Delta {
+	return parseDeltaWith(requirementGrammar, text)
+}
+
+// ParseEntryDelta divide la delta de un documento de spec tipado (H-95) en sus entradas
+// ADDED, MODIFIED, REMOVED y RENAMED (secciones `## <OP> Entries`) con el mismo análisis que
+// usa ComposeEntries. Cada entrada se devuelve como un Requirement: Name es el título tras
+// `### ` y Body el bloque completo. Unknown lista los encabezados `## ` que no son una
+// operación sobre entradas.
+func ParseEntryDelta(text string) Delta {
+	return parseDeltaWith(entryGrammar, text)
+}
+
+func parseDeltaWith(g blockGrammar, text string) Delta {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
-	parsed := parseOpenSpecDelta(text)
+	parsed := parseBlockDelta(g, text)
 	delta := Delta{
 		Added:    toRequirements(text, parsed.Added),
 		Modified: toRequirements(text, parsed.Modified),
@@ -66,7 +79,7 @@ func ParseDelta(text string) Delta {
 			line = text[m[0] : m[0]+end]
 		}
 		line = strings.TrimRight(line, " \t")
-		if !openSpecDeltaSectionHeading.MatchString(line) {
+		if !g.section.MatchString(line) {
 			delta.Unknown = append(delta.Unknown, line)
 		}
 	}
@@ -76,10 +89,20 @@ func ParseDelta(text string) Delta {
 // ParseCanonical devuelve los requisitos de una especificación canónica, en orden. Un
 // encabezado dentro de una valla no cuenta.
 func ParseCanonical(text string) []Requirement {
+	return parseBlocksWith(requirementGrammar, text)
+}
+
+// ParseEntries devuelve las entradas `### <Título>` de un documento de spec tipado (H-95),
+// en orden. Un encabezado dentro de una valla no cuenta.
+func ParseEntries(text string) []Requirement {
+	return parseBlocksWith(entryGrammar, text)
+}
+
+func parseBlocksWith(g blockGrammar, text string) []Requirement {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	var reqs []Requirement
 	offset := 0
-	for _, segment := range parseSpecDocument(text).Segments {
+	for _, segment := range parseBlockDocument(g, text).Segments {
 		if segment.IsRequirement {
 			reqs = append(reqs, Requirement{Name: segment.Name, Body: segment.Text, Line: lineOf(text, offset)})
 		}

@@ -30,12 +30,17 @@ func readCanonical(loc workspace.Location, capability, retry string) (path, text
 }
 
 // capabilityFenceLines son las líneas del documento que ocupa el contenido de las vallas
-// `openspec` de las capacidades.
+// `openspec` de las capacidades, las de requisitos y las de documentos tipados.
 func capabilityFenceLines(doc FeatureDoc) map[int]bool {
 	fenced := map[int]bool{}
 	for _, c := range doc.Capabilities {
 		for i := 0; i < strings.Count(c.Text, "\n"); i++ {
 			fenced[c.TextLine+i] = true
+		}
+	}
+	for _, d := range doc.Documents {
+		for i := 0; i < strings.Count(d.Text, "\n"); i++ {
+			fenced[d.TextLine+i] = true
 		}
 	}
 	return fenced

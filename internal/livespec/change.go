@@ -38,6 +38,9 @@ type ChangeIntegration struct {
 	Change       string
 	Check        bool
 	Capabilities []CapabilityPlan
+	// Documents son los documentos de spec tipados del cambio (H-95); vacío sin
+	// `sdd.spec_documents`.
+	Documents []DocumentPlan
 	// Requirements son los requisitos que las deltas del cambio tocan y crean.
 	Requirements openspecdoc.Declaration
 	Assignments  []PlannedEntry
@@ -123,6 +126,10 @@ func PlanChange(loc workspace.Location, change string, opts ChangeOptions, reg *
 		plan.Requirements.Modifies = append(plan.Requirements.Modifies, declared.Modifies...)
 		plan.Requirements.Creates = append(plan.Requirements.Creates, declared.Creates...)
 	}
+	documents, err := changeDocuments(loc, specsDir, names, relative)
+	if err != nil {
+		return ChangeIntegration{}, err
+	}
 
 	tracePath := filepath.Join(changeRoot, traceFileName)
 	traceData, err := readOptional(tracePath)
@@ -173,7 +180,27 @@ func PlanChange(loc workspace.Location, change string, opts ChangeOptions, reg *
 		return ChangeIntegration{}, err
 	}
 
+	var documentFiles []fileWrite
+	for _, d := range documents {
+		substituted := d.Text
+		if idPlan.Map.Count() > 0 {
+			substituted = idPlan.Map.Substitute(d.Text)
+			if substituted != d.Text {
+				deltaFiles = append(deltaFiles, fileWrite{Path: filepath.Join(loc.WorkspaceRoot, filepath.FromSlash(d.File)), Content: []byte(substituted), Name: d.Capability + "/" + d.Type})
+			}
+		}
+		step, err := planDocument(loc, d, substituted, "el cambio SDD `"+change+"`")
+		if err != nil {
+			return ChangeIntegration{}, err
+		}
+		plan.Documents = append(plan.Documents, step)
+		if step.Outcome != OutcomeAlready {
+			documentFiles = append(documentFiles, fileWrite{Path: step.Path, Content: []byte(step.Content), Name: step.Capability + "/" + step.Type})
+		}
+	}
+
 	plan.files = append(plan.files, specFiles...)
+	plan.files = append(plan.files, documentFiles...)
 	plan.files = append(plan.files, deltaFiles...)
 	if idPlan.Map.Count() > 0 {
 		for _, a := range artifacts {
@@ -195,6 +222,36 @@ func PlanChange(loc workspace.Location, change string, opts ChangeOptions, reg *
 		plan.files = append(plan.files, fileWrite{Path: tracePath, Content: rendered, Name: traceFileName})
 	}
 	return plan, nil
+}
+
+// changeDocuments lee las deltas de los documentos de spec tipados del cambio (H-95,
+// prov:SPD:4): en cada `specs/<capacidad>/`, el fichero `<tipo>.md` de cada tipo de la lista
+// cerrada. Sin `sdd.spec_documents` no lee nada; un tipo no activado es
+// spec_document_disabled.
+func changeDocuments(loc workspace.Location, specsDir string, capabilities []string, relative func(string) string) ([]DocumentDelta, error) {
+	enabled := specDocumentsEnabled(loc)
+	if enabled == nil {
+		return nil, nil
+	}
+	var out []DocumentDelta
+	for _, capability := range capabilities {
+		for _, t := range workspace.SpecDocumentTypes() {
+			path := filepath.Join(specsDir, capability, t.Name+".md")
+			data, err := readOptional(path)
+			if err != nil {
+				return nil, err
+			}
+			if data == nil {
+				continue
+			}
+			d := DocumentDelta{Capability: capability, Type: t.Name, Text: string(data), File: relative(path)}
+			if !enabled[t.Name] {
+				return nil, disabledDocument(d)
+			}
+			out = append(out, d)
+		}
+	}
+	return out, nil
 }
 
 // changeArtifact es un fichero de tareas o un informe de verify del cambio.
@@ -366,6 +423,7 @@ type ChangeReport struct {
 	Change             string                   `json:"change"`
 	Check              bool                     `json:"check"`
 	Capabilities       []ChangeCapabilityReport `json:"capabilities"`
+	Documents          []DocumentReport         `json:"documents,omitempty"`
 	Requirements       openspecdoc.Declaration  `json:"requirements"`
 	Assignments        []AssignmentReport       `json:"assignments"`
 	Duplicates         []Duplicate              `json:"duplicates"`
@@ -411,6 +469,7 @@ func (c ChangeIntegration) Report(written []string) ChangeReport {
 	for _, p := range c.Capabilities {
 		report.Capabilities = append(report.Capabilities, ChangeCapabilityReport{Name: p.Name, Path: c.relative(p.Path), Outcome: p.Outcome, Skipped: p.Skipped})
 	}
+	report.Documents = documentReports(c.Documents, c.relative)
 	if c.Requirements.Modifies != nil {
 		report.Requirements.Modifies = c.Requirements.Modifies
 	}
@@ -465,7 +524,11 @@ func projectError(err error) *ReportError {
 	var diverged *DivergentRequirementError
 	var collision *CollisionError
 	var capErr *CapabilityError
+	var docErr *DocumentError
 	switch {
+	case errors.As(err, &docErr):
+		return &ReportError{Code: docErr.Code, Capability: docErr.Capability, Requirement: docErr.Entry, File: docErr.File,
+			Reason: docErr.Reason, Continuation: docErr.Continuation}
 	case errors.As(err, &planErr):
 		return &ReportError{Code: planErr.Code, Capability: planErr.Capability, Section: planErr.Section, Requirement: planErr.Requirement,
 			Token: planErr.Token, File: planErr.File, Line: planErr.Line, Reason: planErr.Reason, Continuation: planErr.Continuation}
@@ -479,11 +542,21 @@ func projectError(err error) *ReportError {
 			Continuation: "mueve el requisito a MODIFIED o alinea la delta con la spec viva; si editaste lo ya integrado, restaura `openspec/specs/<capacidad>/spec.md` desde la base y reintegra"}
 	case errors.As(err, &collision):
 		return &ReportError{Code: "id_collision", Token: collision.ID, Reason: err.Error(),
-			Continuation: "usa el siguiente número libre de la serie: " + collision.NextFree}
+			Continuation: collisionContinuation(collision)}
 	case errors.As(err, &capErr):
 		return &ReportError{Code: "composition_failed", Capability: capErr.Capability, Reason: err.Error(),
 			Continuation: "corrige la delta de esa capacidad y vuelve a ejecutar la integración"}
 	default:
 		return &ReportError{Code: "integration_failed", Reason: err.Error(), Continuation: "corrige la causa y vuelve a ejecutar la integración"}
 	}
+}
+
+// collisionContinuation es la continuación de id_collision: con el legado, además de
+// renumerar, el requisito puede adoptarlo con una línea `Origen:` (H-76).
+func collisionContinuation(c *CollisionError) string {
+	next := "usa el siguiente número libre de la serie: " + c.NextFree
+	if c.Legacy {
+		return "si adopta el requisito del legado, añade a su cuerpo una línea `Origen: <ruta>#<ancla> (<ID original>)`; si no, " + next
+	}
+	return next
 }
