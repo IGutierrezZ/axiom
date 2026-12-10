@@ -541,7 +541,10 @@
                   </div>
                   <div class="field">
                     <label for="input-worktree-prefs-root">Raíz de worktrees (ruta absoluta)</label>
-                    <input type="text" id="input-worktree-prefs-root" class="form-input" placeholder="por defecto: «carpeta»-wt junto a la carpeta del proyecto" autocomplete="off">
+                    <div class="field-row">
+                      <input type="text" id="input-worktree-prefs-root" class="form-input" placeholder="por defecto: «carpeta»-wt junto a la carpeta del proyecto" autocomplete="off">
+                      <button type="button" id="btn-browse-worktree-prefs-root" class="btn btn-sm" aria-label="Examinar una carpeta local para la raíz de worktrees" title="Examinar una carpeta local"><i data-icon="folder" data-size="14"></i></button>
+                    </div>
                   </div>
                 </div>
                 <div class="eco-wt-actions">
@@ -680,7 +683,10 @@
         </div>
         <div class="field">
           <label for="input-project-worktree-root">Raíz de worktrees (ruta absoluta)</label>
-          <input type="text" id="input-project-worktree-root" class="form-input" placeholder="por defecto: «carpeta»-wt junto a la carpeta del proyecto" autocomplete="off">
+          <div class="field-row">
+            <input type="text" id="input-project-worktree-root" class="form-input" placeholder="por defecto: «carpeta»-wt junto a la carpeta del proyecto" autocomplete="off">
+            <button type="button" id="btn-browse-project-worktree-root" class="btn btn-sm" aria-label="Examinar una carpeta local para la raíz de worktrees" title="Examinar una carpeta local"><i data-icon="folder" data-size="14"></i></button>
+          </div>
         </div>
       </div>
       <label class="check" id="field-project-autofetch" hidden><input type="checkbox" id="input-project-autofetch"><span>Traer el remoto de specs automáticamente (autofetch)</span></label>

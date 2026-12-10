@@ -296,3 +296,20 @@ func TestAddProjectModalOffersTheJoinMode(t *testing.T) {
 		}
 	}
 }
+
+// prov:WEB:1: la raíz de worktrees del alta y de las preferencias personales tiene explorador.
+func TestWorktreeRootFieldsOfferTheFolderPicker(t *testing.T) {
+	t.Parallel()
+	html, projects, ajustes := readAsset(t, "index.html"), readAsset(t, "js/projects.js"), readAsset(t, "js/screens/ajustes.js")
+	for _, id := range []string{"btn-browse-project-worktree-root", "btn-browse-worktree-prefs-root"} {
+		if !strings.Contains(html, `id="`+id+`"`) {
+			t.Errorf("index.html no tiene el botón %s", id)
+		}
+	}
+	if !strings.Contains(projects, "#btn-browse-project-worktree-root") {
+		t.Error("projects.js no enlaza el explorador de la raíz de worktrees del alta")
+	}
+	if !strings.Contains(ajustes, "#btn-browse-worktree-prefs-root") || !strings.Contains(ajustes, "[data-browse-for]") {
+		t.Error("ajustes.js no enlaza los exploradores de Ajustes")
+	}
+}

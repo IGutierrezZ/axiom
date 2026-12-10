@@ -8,7 +8,7 @@ import (
 )
 
 // prov:WEB:1: el catálogo marca las claves que son rutas de carpeta con su base y el GET publica
-// las carpetas base, para que el panel ofrezca el explorador y relativice la ruta elegida.
+// la carpeta base, para que el panel ofrezca el explorador y relativice la ruta elegida.
 func TestSettingsGetMarksFolderKeysAndPublishesTheirBases(t *testing.T) {
 	t.Parallel()
 	root := newSettingsProject(t, settingsProjectYAML)
@@ -18,7 +18,6 @@ func TestSettingsGetMarksFolderKeysAndPublishesTheirBases(t *testing.T) {
 		t.Fatalf("GET /api/settings = %d: %s", rr.Code, rr.Body.String())
 	}
 	var dto struct {
-		MasterDir     string `json:"masterDir"`
 		WorkspaceRoot string `json:"workspaceRoot"`
 		Entries       []struct {
 			Key        string `json:"key"`
@@ -28,12 +27,12 @@ func TestSettingsGetMarksFolderKeysAndPublishesTheirBases(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &dto); err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Clean(dto.MasterDir) != filepath.Clean(root) || dto.WorkspaceRoot == "" {
-		t.Errorf("masterDir = %q, workspaceRoot = %q; quiero la carpeta del proyecto y su raíz", dto.MasterDir, dto.WorkspaceRoot)
+	if filepath.Clean(dto.WorkspaceRoot) != filepath.Clean(root) {
+		t.Errorf("workspaceRoot = %q; quiero la carpeta del proyecto embebido %q", dto.WorkspaceRoot, root)
 	}
 	want := map[string]string{
-		"workspace.specs_repository": "master",
-		"workspace.root":             "master",
+		"workspace.specs_repository": "",
+		"workspace.root":             "",
 		"sdd.legacy_sources":         "workspace",
 		"workspace.name":             "",
 		"git.integration_branch":     "",

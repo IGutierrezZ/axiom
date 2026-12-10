@@ -46,8 +46,8 @@ type Entry struct {
 	Max            *int      // cota superior inclusiva de un entero del manifiesto
 	Line           int       // línea de la clave en axiom.yaml (solo lectura declarada); 0 si no se conoce
 	// FolderBase, si no está vacío, marca la clave como ruta de carpeta que se elige con el
-	// explorador: FolderMaster si es relativa a la carpeta maestra, FolderWorkspace si lo es a la
-	// raíz del workspace (la carpeta del axiom.yaml efectivo).
+	// explorador y dice respecto a qué carpeta es relativa: FolderWorkspace, la raíz del workspace
+	// (la carpeta del axiom.yaml efectivo).
 	FolderBase string
 }
 
@@ -55,11 +55,9 @@ type Entry struct {
 // reescribe lo que ya está en curso.
 const onlyNewChanges = "Solo afecta a cambios nuevos."
 
-// Bases de las claves que son rutas de carpeta (Entry.FolderBase).
-const (
-	FolderMaster    = "master"
-	FolderWorkspace = "workspace"
-)
+// FolderWorkspace es la base de las rutas de carpeta relativas a la raíz del workspace
+// (Entry.FolderBase).
+const FolderWorkspace = "workspace"
 
 const (
 	topologyMonorepo = string(workspace.TopologyMonorepoEmbedded)
@@ -151,8 +149,8 @@ var editableSpecs = []keySpec{
 // readOnlySpecs son las claves que el catálogo muestra sin permitir editarlas.
 var readOnlySpecs = []keySpec{
 	{key: "workspace.topology", section: "workspace", label: "Topología", description: "Organización de repositorios del proyecto.", typ: TypeString},
-	{key: "workspace.specs_repository", section: "workspace", label: "Repositorio de specs", description: "Carpeta o repositorio donde viven las especificaciones.", typ: TypeString, folderBase: FolderMaster},
-	{key: "workspace.root", section: "workspace", label: "Raíz del proyecto", description: "Ruta base del proyecto.", typ: TypeString, folderBase: FolderMaster},
+	{key: "workspace.specs_repository", section: "workspace", label: "Repositorio de specs", description: "Carpeta o repositorio donde viven las especificaciones.", typ: TypeString},
+	{key: "workspace.root", section: "workspace", label: "Raíz del proyecto", description: "Ruta base del proyecto.", typ: TypeString},
 	{key: "workspace.skill_roots", section: "workspace", label: "Carpetas de skills", description: "Carpetas versionadas con skills canónicas.", typ: TypeStringList},
 	{key: "technical_context", section: "technical_context", label: "Contexto técnico", description: "Documentación técnica mantenida del proyecto.", typ: TypeYAML},
 	minVersionSpec,

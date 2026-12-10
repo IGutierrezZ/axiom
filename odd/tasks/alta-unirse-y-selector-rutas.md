@@ -12,7 +12,7 @@ Que una persona del equipo que clona un proyecto ya configurado con Axiom lo inc
 - El registro de proyectos es personal (`~/.axiom/workspaces.json`): clonar no registra nada.
 - El modal «Añadir proyecto» siempre llama a `/api/projects/init` y pide topología, repositorio de specs, roles y adaptadores aunque `axiom.yaml` ya los declare; `init` los ignora. `/api/projects/add` existe pero ninguna pantalla lo usa.
 - El alta automática del dashboard (`NewService`) registra siempre `monorepo-embedded` y solo detecta un `axiom.yaml` directo, no el puntero `.axiom-workspace` de un multirepo. `axiom project add` también registra la topología de su opción (por defecto `monorepo-embedded`).
-- Sin explorador: raíz de worktrees (alta y Ajustes › Preferencias personales), `workspace.specs_repository`, `workspace.root` y `sdd.legacy_sources` en Ajustes.
+- Sin explorador: raíz de worktrees (alta y Ajustes › Preferencias personales) y `sdd.legacy_sources` en Ajustes. `workspace.specs_repository` y `workspace.root` son de solo lectura en Ajustes: se editan en `axiom.yaml`.
 
 ## Alcance autorizado
 
@@ -36,8 +36,8 @@ Fuera de alcance: secretos de integraciones (siguen en la pantalla Integraciones
 - [x] **T1 · El registro usa la topología declarada** (inline): `hub.register` resuelve con `workspace.LocateAt` y, con configuración, usa su topología y, sin nombre, `workspace.name`. `NewService` autorregistra también con puntero y sin topología fija. Pruebas en `internal/hub` e `internal/dashboard`.
 - [x] **T2 · API para unirse** (inline): `GET /api/projects/inspect?path=` describe lo compartido de una carpeta; `POST /api/projects/add` admite `adapters` y `autofetch` y devuelve el resultado de la instalación. Pruebas en `internal/dashboard`.
 - [x] **T3 · Modo «unirse» en el modal** (inline): al elegir una carpeta configurada, el modal muestra lo compartido en solo lectura, oculta topología, specs y roles, ofrece autofetch y llama a `/api/projects/add`. Lógica pura en `core/projectform.js` con pruebas `node --test`.
-- [x] **T4 · Explorador en las claves de ruta de Ajustes** (inline): el catálogo marca `workspace.specs_repository`, `workspace.root` y `sdd.legacy_sources` con selector de carpeta y su base; el control pinta el botón y relativiza la ruta elegida. Pruebas Go y `node --test`.
-- [ ] **T5 · Explorador en la raíz de worktrees** (inline): botón en el alta y en Ajustes › Preferencias personales.
+- [x] **T4 · Explorador en las claves de ruta de Ajustes** (inline): el catálogo marca `sdd.legacy_sources` (la única clave de ruta editable) con selector de carpeta y su base; el control pinta el botón y relativiza la ruta elegida. Pruebas Go y `node --test`.
+- [x] **T5 · Explorador en la raíz de worktrees** (inline): botón en el alta y en Ajustes › Preferencias personales. Se corrige T4: `workspace.specs_repository` y `workspace.root` son de solo lectura en Ajustes (no llevan control ni botón), así que la marca de carpeta queda solo en `sdd.legacy_sources` y desaparece la base «carpeta maestra».
 - [ ] **T6 · Cierre**: spec viva integrada con `axiom archive integrate --odd`, comprobaciones focalizadas.
 
 ## Criterios de aceptación
@@ -97,15 +97,15 @@ Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, 
 
 ### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (prov:WEB:1)
 
-Cada campo editable del panel que pide una ruta de carpeta DEBE ofrecer un botón que abre el explorador de carpetas: la carpeta del proyecto, los repositorios de los roles y la raíz de worktrees del alta, la raíz de worktrees de las preferencias personales y las claves de ruta del catálogo de ajustes (`workspace.specs_repository`, `workspace.root` y `sdd.legacy_sources`). El catálogo DEBE declarar qué claves son rutas de carpeta y respecto a qué carpeta son relativas (la maestra o la raíz del workspace); al elegir una carpeta dentro de esa base, el campo DEBE recibir la ruta relativa y, fuera de ella, la absoluta. En una lista de rutas, la carpeta elegida DEBE añadirse como una línea nueva si no estaba.
-
-#### Scenario: Elegir el repositorio de specs desde Ajustes
-- **DADO** un proyecto multirepo en `C:\repos\p` abierto en Ajustes
-- **CUANDO** el usuario pulsa explorar en `workspace.specs_repository` y elige `C:\repos\p\specs`
-- **ENTONCES** el campo queda con `specs`
+Cada campo editable del panel que pide una ruta de carpeta DEBE ofrecer un botón que abre el explorador de carpetas: la carpeta del proyecto, los repositorios de los roles y la raíz de worktrees del alta, la raíz de worktrees de las preferencias personales y las claves de ruta editables del catálogo de ajustes (hoy, `sdd.legacy_sources`). El catálogo DEBE declarar qué claves son rutas de carpeta y respecto a qué carpeta son relativas (la raíz del workspace), y `GET /api/settings` DEBE publicar esa carpeta base; al elegir una carpeta dentro de la base, el campo DEBE recibir la ruta relativa y, fuera de ella, la absoluta. Una clave de solo lectura no lleva el botón. En una lista de rutas, la carpeta elegida DEBE añadirse como una línea nueva si no estaba.
 
 #### Scenario: Añadir una ruta de legado
-- **DADO** `sdd.legacy_sources` con una línea
-- **CUANDO** el usuario elige otra carpeta con el explorador
-- **ENTONCES** la lista gana una línea con esa ruta
+- **DADO** un proyecto en `C:\repos\p` con `sdd.legacy_sources` de una línea, abierto en Ajustes
+- **CUANDO** el usuario pulsa explorar en esa clave y elige `C:\repos\p\docs\legado`
+- **ENTONCES** la lista gana la línea `docs/legado`
+
+#### Scenario: Elegir la raíz de worktrees
+- **DADO** el modal de alta o las preferencias personales de Ajustes
+- **CUANDO** el usuario pulsa explorar junto a la raíz de worktrees y elige una carpeta
+- **ENTONCES** el campo queda con su ruta absoluta
 ```

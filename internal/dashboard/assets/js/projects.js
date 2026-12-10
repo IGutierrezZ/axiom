@@ -622,6 +622,14 @@ function initAddProject() {
     openFolderPicker({ initialPath: inputPath.value.trim(), onSelect: fillFromPicker });
   });
 
+  // La raíz de worktrees es una ruta absoluta: se guarda tal cual la elige el explorador.
+  $('#btn-browse-project-worktree-root').addEventListener('click', () => {
+    openFolderPicker({
+      initialPath: inputWorktreeRoot.value.trim() || inputPath.value.trim(),
+      onSelect: (selectedPath) => { inputWorktreeRoot.value = selectedPath; }
+    });
+  });
+
   // Explorar desde el popover: elige la carpeta y abre el modal ya rellenado.
   $('#btn-browse-header-project').addEventListener('click', () => {
     closePopover();

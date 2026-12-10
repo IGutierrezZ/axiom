@@ -233,7 +233,7 @@ async function copyPath(button) {
 function browseFolder(button) {
   const field = document.getElementById(button.dataset.browseFor);
   if (!field || !current) return;
-  const base = button.dataset.folderBase === 'workspace' ? current.workspaceRoot : current.masterDir;
+  const base = button.dataset.folderBase === 'workspace' ? current.workspaceRoot : '';
   openFolderPicker({
     initialPath: base || '',
     onSelect: chosen => {
@@ -241,6 +241,15 @@ function browseFolder(button) {
       field.dispatchEvent(new Event('input', { bubbles: true }));
       field.focus();
     }
+  });
+}
+
+// browseWorktreeRoot elige con el explorador la raíz personal de worktrees, que es absoluta.
+function browseWorktreeRoot() {
+  const field = $('#input-worktree-prefs-root');
+  openFolderPicker({
+    initialPath: field.value.trim(),
+    onSelect: chosen => { field.value = chosen; field.focus(); }
   });
 }
 
@@ -258,5 +267,6 @@ export function initSettings() {
     if (copy) copyPath(copy);
     const browse = event.target.closest('[data-browse-for]');
     if (browse) browseFolder(browse);
+    if (event.target.closest('#btn-browse-worktree-prefs-root')) browseWorktreeRoot();
   });
 }

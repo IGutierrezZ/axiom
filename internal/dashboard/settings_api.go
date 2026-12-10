@@ -116,8 +116,8 @@ func (s *Service) GetSettings() (*SettingsDTO, error) {
 	return readSettingsDTO(loc)
 }
 
-// readSettingsDTO lee el catálogo del axiom.yaml efectivo de loc. MasterDir y WorkspaceRoot son
-// las bases de las claves que son rutas de carpeta (SettingDTO.FolderBase).
+// readSettingsDTO lee el catálogo del axiom.yaml efectivo de loc. WorkspaceRoot es la base de
+// las claves que son rutas de carpeta (SettingDTO.FolderBase).
 func readSettingsDTO(loc workspace.Location) (*SettingsDTO, error) {
 	snap, err := settings.Read(loc.ConfigPath)
 	if err != nil {
@@ -125,7 +125,6 @@ func readSettingsDTO(loc workspace.Location) (*SettingsDTO, error) {
 	}
 	dto := &SettingsDTO{
 		ConfigPath:         snap.ConfigPath,
-		MasterDir:          loc.Master,
 		WorkspaceRoot:      loc.WorkspaceRoot,
 		Revision:           snap.Revision,
 		Topology:           string(snap.Topology),
