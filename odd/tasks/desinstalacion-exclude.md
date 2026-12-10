@@ -43,8 +43,8 @@ Motivo: ningún requisito de `openspec/specs/` regula qué retira `axiom uninsta
 
 ## Tareas
 
-- [x] **T1 · Retirar contexto y `.gates.lock` al desinstalar.** `internal/state/project_ignore.go`, sus pruebas, `internal/components/uninstall/scope.go`, `docs/usage.md`. Ruta: inline (cambio pequeño y entendido).
-- [ ] **T2 · Cierre.** `axiom archive integrate --odd desinstalacion-exclude` y documento cerrado.
+- [x] **T1 · Retirar contexto y `.gates.lock` al desinstalar.** `internal/state/project_ignore.go`, sus pruebas, `internal/components/uninstall/scope.go`, `docs/usage.md`. Ruta: inline (cambio pequeño y entendido). Commit `8b5d98807`.
+- [x] **T2 · Cierre.** `axiom archive integrate --odd desinstalacion-exclude` y documento cerrado.
 
 ## Criterios de aceptación
 
@@ -65,3 +65,4 @@ No hace falta (solo pruebas, según la ficha).
 
 - Exploración hecha; documento creado.
 - T1: RED observado con `go test ./internal/state/ -run TestRemoveProject` (solo se retiraban las dos líneas del estado; en el segundo caso quedaban el contexto y `.gates.lock`). GREEN: `go test ./internal/state/ -run "TestRemoveProject|TestEnsureChangeContext|TestEnsureProjectState"` ok; `go test ./internal/cli/ -run TestUninstallWorkspace` ok (la prueba de extremo a extremo añade contexto y `.gates.lock` antes de desinstalar); `go test ./internal/components/uninstall/` ok; `go vet` y `gofmt` limpios.
+- T2: `axiom archive integrate --odd desinstalacion-exclude` → «No había nada que integrar: la spec viva no cambia» (sin impacto en la spec). Siguiente paso: PR, `wait`, merge y `done`.
