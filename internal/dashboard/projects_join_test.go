@@ -126,13 +126,3 @@ func TestProjectsAddRejectsAnUnknownAdapterBeforeRegistering(t *testing.T) {
 		t.Error("el alta rechazada no debe registrar el proyecto")
 	}
 }
-
-// El alta solo la acepta el propio dashboard.
-func TestProjectsAddRejectsAForeignOrigin(t *testing.T) {
-	dir := newProjectDir(t, "clonado")
-	router, _, _ := newPrefsServer(t, t.TempDir())
-	rr := requestFrom(router, http.MethodPost, "/api/projects/add", `{"path":`+quoteJSON(dir)+`}`, "evil.example", "http://evil.example")
-	if rr.Code != http.StatusForbidden {
-		t.Fatalf("POST /api/projects/add desde un origen ajeno = %d; quiero 403", rr.Code)
-	}
-}

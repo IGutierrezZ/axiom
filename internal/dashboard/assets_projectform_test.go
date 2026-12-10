@@ -280,7 +280,7 @@ func TestAddProjectModalOffersAdapters(t *testing.T) {
 	}
 }
 
-// prov:HUB:1: el modal de alta pregunta qué comparte la carpeta y, si ya está configurada, pasa a
+// RF-HUB-18: el modal de alta pregunta qué comparte la carpeta y, si ya está configurada, pasa a
 // modo «unirse»: oculta lo compartido, ofrece autofetch y registra con /api/projects/add.
 func TestAddProjectModalOffersTheJoinMode(t *testing.T) {
 	t.Parallel()
@@ -297,7 +297,7 @@ func TestAddProjectModalOffersTheJoinMode(t *testing.T) {
 	}
 }
 
-// prov:WEB:1: la raíz de worktrees del alta y de las preferencias personales tiene explorador.
+// RF-WEB-64: la raíz de worktrees del alta y de las preferencias personales tiene explorador.
 func TestWorktreeRootFieldsOfferTheFolderPicker(t *testing.T) {
 	t.Parallel()
 	html, projects, ajustes := readAsset(t, "index.html"), readAsset(t, "js/projects.js"), readAsset(t, "js/screens/ajustes.js")

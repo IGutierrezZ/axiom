@@ -38,7 +38,7 @@ Fuera de alcance: secretos de integraciones (siguen en la pantalla Integraciones
 - [x] **T3 · Modo «unirse» en el modal** (inline): al elegir una carpeta configurada, el modal muestra lo compartido en solo lectura, oculta topología, specs y roles, ofrece autofetch y llama a `/api/projects/add`. Lógica pura en `core/projectform.js` con pruebas `node --test`.
 - [x] **T4 · Explorador en las claves de ruta de Ajustes** (inline): el catálogo marca `sdd.legacy_sources` (la única clave de ruta editable) con selector de carpeta y su base; el control pinta el botón y relativiza la ruta elegida. Pruebas Go y `node --test`.
 - [x] **T5 · Explorador en la raíz de worktrees** (inline): botón en el alta y en Ajustes › Preferencias personales. Se corrige T4: `workspace.specs_repository` y `workspace.root` son de solo lectura en Ajustes (no llevan control ni botón), así que la marca de carpeta queda solo en `sdd.legacy_sources` y desaparece la base «carpeta maestra».
-- [ ] **T6 · Cierre**: spec viva integrada con `axiom archive integrate --odd`, comprobaciones focalizadas.
+- [x] **T6 · Cierre**: spec viva integrada con `axiom archive integrate --odd` (RF-HUB-18 y RF-WEB-64), comprobaciones focalizadas. La guarda de tamaño exigió no crecer `server.go`, `service.go` y `types.go`: lo del alta «unirse» (`handleProjectsAdd`, `handleProjectsInspect`, `AddProject`, `autoRegister`, `ProjectAddRequest`) pasa a `internal/dashboard/projects_join.go` y se baja `.size-baseline.txt`. Se retira la guarda local de origen añadida en T2 a `add`: el middleware `withHeaders` ya rechaza mutaciones de origen ajeno (`security_headers_test.go`).
 
 ## Criterios de aceptación
 
@@ -57,10 +57,20 @@ Fuera de alcance: secretos de integraciones (siguen en la pantalla Integraciones
 ## Progreso
 
 - Worktree: `C:\repos\axiom-wt\alta-unirse-y-selector-rutas\axiom`, rama `feat/alta-unirse-y-selector-rutas`.
+- Commits: T1 `e6df2554c`, T2 `05cd534dd`, T3 `0a7370307`, T4 `ad6ecf7b3`, T5 `6d52ca152`, T6 el commit de cierre.
+
+## Evidencia
+
+- `go test ./internal/hub/ ./internal/settings/` → ok.
+- `go test ./internal/dashboard/ -run 'TestProjects|TestAutoRegister|TestDashboard|TestAdapters|AddProject|Canary|Secrets|Security|TestEvery|TestSettings|Asset|Worktree|ProjectForm'` → ok.
+- `go test ./cmd/axiom/ -run 'ProjectAdd|Init'` → ok.
+- `node --test internal/dashboard/jstest/projectform.test.mjs internal/dashboard/jstest/settings.test.mjs` → 24 pass, 0 fail.
+- `bash scripts/pre-pr-check.sh` → todo en verde (gofmt, guardas, deadcode).
+- Pendiente: no se ha probado en el navegador (no se compila un binario suelto en local); la CI pasa la batería completa.
 
 ## Siguiente paso
 
-T1.
+Revisar en el panel y, si se aprueba, abrir la PR con `scripts/axiom-worktree.ps1 pr alta-unirse-y-selector-rutas -Lane odd`.
 
 ## Spec viva
 
@@ -69,7 +79,7 @@ T1.
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Unirse a un Proyecto ya Configurado sin Reconfigurar lo Compartido (prov:HUB:1)
+### Requirement: Unirse a un Proyecto ya Configurado sin Reconfigurar lo Compartido (RF-HUB-18)
 
 Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, `axiom init` o el alta automática del dashboard) DEBE tomar la topología del `axiom.yaml` efectivo de esa carpeta (directo o a través del puntero `.axiom-workspace`) cuando lo hay, y no la que proponga quien registra; sin nombre explícito, el nombre DEBE ser `workspace.name` de ese fichero. El alta automática del dashboard DEBE registrar también una carpeta maestra con puntero. `GET /api/projects/inspect?path=<carpeta>` DEBE describir, sin escribir nada, si la carpeta tiene una configuración efectiva y, si la tiene, su nombre, topología, repositorio de specs, roles, ruta del `axiom.yaml`, si declara integraciones y si ya está registrada. `POST /api/projects/add` DEBE admitir, además de las preferencias de worktree, los adaptadores que se instalan en modo workspace y el interruptor personal de autofetch. El modal de alta del panel DEBE detectar una carpeta configurada y pasar a modo «unirse»: muestra lo compartido en solo lectura, no pide topología, repositorio de specs ni roles, pide solo lo personal (nombre local, modo y raíz de worktrees, autofetch y adaptadores), registra con `POST /api/projects/add` y NO DEBE escribir `axiom.yaml`.
 
@@ -95,7 +105,7 @@ Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, 
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (prov:WEB:1)
+### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-64)
 
 Cada campo editable del panel que pide una ruta de carpeta DEBE ofrecer un botón que abre el explorador de carpetas: la carpeta del proyecto, los repositorios de los roles y la raíz de worktrees del alta, la raíz de worktrees de las preferencias personales y las claves de ruta editables del catálogo de ajustes (hoy, `sdd.legacy_sources`). El catálogo DEBE declarar qué claves son rutas de carpeta y respecto a qué carpeta son relativas (la raíz del workspace), y `GET /api/settings` DEBE publicar esa carpeta base; al elegir una carpeta dentro de la base, el campo DEBE recibir la ruta relativa y, fuera de ella, la absoluta. Una clave de solo lectura no lleva el botón. En una lista de rutas, la carpeta elegida DEBE añadirse como una línea nueva si no estaba.
 
@@ -108,4 +118,20 @@ Cada campo editable del panel que pide una ruta de carpeta DEBE ofrecer un botó
 - **DADO** el modal de alta o las preferencias personales de Ajustes
 - **CUANDO** el usuario pulsa explorar junto a la raíz de worktrees y elige una carpeta
 - **ENTONCES** el campo queda con su ruta absoluta
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:HUB:1
+    definitive: RF-HUB-18
+    capability: multi-project-hub
+    requirement: Unirse a un Proyecto ya Configurado sin Reconfigurar lo Compartido (RF-HUB-18)
+  - provisional: prov:WEB:1
+    definitive: RF-WEB-64
+    capability: local-web-dashboard
+    requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-64)
 ```

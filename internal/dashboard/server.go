@@ -408,51 +408,6 @@ func (s *Server) handleProjectsSwitch(w http.ResponseWriter, r *http.Request) {
 	s.respondJSON(w, http.StatusOK, ws)
 }
 
-func (s *Server) handleProjectsAdd(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	// El alta puede instalar adaptadores: solo la acepta el propio dashboard.
-	if !s.isLocalRequest(r) {
-		s.respondJSON(w, http.StatusForbidden, map[string]string{"error": "Petición rechazada: solo se admiten peticiones del propio dashboard"})
-		return
-	}
-	var req ProjectAddRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido"})
-		return
-	}
-
-	if err := validateWorktreePrefs(req.WorktreeMode, req.WorktreeRoot); err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-
-	rec, err := s.service.AddProject(req)
-	if err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-
-	s.respondJSON(w, http.StatusOK, rec)
-}
-
-// handleProjectsInspect responde `GET /api/projects/inspect?path=` con lo que la carpeta ya
-// comparte por su axiom.yaml efectivo. Es de solo lectura.
-func (s *Server) handleProjectsInspect(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	dto, err := s.service.InspectProject(r.URL.Query().Get("path"))
-	if err != nil {
-		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
-	}
-	s.respondJSON(w, http.StatusOK, dto)
-}
-
 func (s *Server) handleProjectsInit(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)

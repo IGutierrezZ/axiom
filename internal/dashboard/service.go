@@ -143,19 +143,6 @@ func NewService(rootPath string) *Service {
 	return s
 }
 
-// autoRegister registra rootPath en el hub cuando es una carpeta configurada (axiom.yaml propio o
-// puntero .axiom-workspace que resuelve a uno) y no un worktree enlazado. El nombre y la
-// topología los decide el hub a partir de la configuración declarada.
-func autoRegister(hubMgr *hub.Manager, rootPath string) {
-	if hub.IsGitWorktree(rootPath) {
-		return
-	}
-	if loc, err := workspace.LocateAt(rootPath); err != nil || loc.ConfigPath == "" {
-		return
-	}
-	_, _ = hubMgr.Register(rootPath, "", "")
-}
-
 // NewServiceWithHub instancia el servicio inyectando explícitamente el gestor de Hub.
 func NewServiceWithHub(rootPath string, hubMgr *hub.Manager) *Service {
 	if rootPath == "" {
@@ -962,38 +949,6 @@ func (s *Service) GetProjects() (*ProjectListDTO, error) {
 		ActiveWorkspace: activeID,
 		Projects:        projInterfaces,
 	}, nil
-}
-
-// AddProject registra un proyecto existente en el Hub sin escribir su axiom.yaml: es el alta de
-// quien se une a un proyecto ya configurado. Guarda las preferencias personales (worktree y
-// autofetch) y, si se piden, instala los adaptadores en modo workspace.
-func (s *Service) AddProject(req ProjectAddRequest) (*ProjectAddResponse, error) {
-	if err := s.ensureHubManager(); err != nil {
-		return nil, err
-	}
-
-	path, err := panelDir(req.Path, "debes especificar la ruta del proyecto ('path')")
-	if err != nil {
-		return nil, err
-	}
-	// Los adaptadores inválidos se rechazan antes de registrar nada.
-	if violations := adapterViolations(req.Adapters); len(violations) > 0 {
-		return nil, &hub.InitValidationError{Violations: violations}
-	}
-
-	// El hub rechaza los worktrees enlazados con un mensaje que nombra su checkout principal.
-	rec, err := s.hubManager.RegisterWithWorktreePrefs(path, req.Name, req.Topology, hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot})
-	if err != nil {
-		return nil, err
-	}
-	if req.Autofetch != nil {
-		updated, _, err := s.hubManager.SetAutofetch(rec.Path, *req.Autofetch)
-		if err != nil {
-			return nil, err
-		}
-		rec = updated
-	}
-	return &ProjectAddResponse{WorkspaceRecord: *rec, Adapters: installRequestedAdapters(rec.Path, req.Adapters)}, nil
 }
 
 // InitProject inicializa un proyecto con axiom.yaml y lo registra.
