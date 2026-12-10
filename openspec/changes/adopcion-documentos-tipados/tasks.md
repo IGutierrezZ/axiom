@@ -60,3 +60,16 @@ Superficie prohibida: `internal/openspecdoc/**`, `internal/livespec/**`, `intern
 
 - [ ] 5.1 `gofmt -l` y `bash scripts/deadcode-ratchet.sh`; `git push -u origin inc/adopcion-documentos-tipados` y `gh pr create` a mano.
 - [ ] 5.2 CI en verde (RED y GREEN observados en la CI); corregir y volver a subir.
+
+## Evidencia
+
+Sin `go test`, `go build` ni `go run` en local (Cortex XDR, decisión del 2026-12-10): RED y GREEN de las pruebas nuevas quedan para la CI de la PR; las casillas RED/GREEN se marcan con el código escrito y `go vet` limpio.
+
+| Unidad | Commit | Observado en local |
+|--------|--------|--------------------|
+| 1 | d1646f21c | `go vet ./internal/adoption/... ./internal/cli/` sin salida; `gofmt -l internal` sin salida |
+| 2 | c1611e958 | `go vet ./internal/adoption/... ./internal/cli/` sin salida; `gofmt -l internal` sin salida |
+| 3 | e01a3ef41 | `go vet ./internal/adoption/... ./internal/cli/` sin salida; `gofmt -l internal` sin salida; `bash scripts/deadcode-ratchet.sh`: «no new unreachable functions» |
+| 4 | d4298f0ae | `go vet ./internal/assets/` sin salida; `gofmt -l internal` sin salida |
+
+Pendiente de la CI: `TestProposeKinds`, `TestScan_`, `TestReadClaims`, `TestAdoptionStatus`, `TestCheck`, `TestArchiveAdopt*`, `TestOpenSpecAdoptionGuideMigratesGlossary` y los golden de `internal/components`.
