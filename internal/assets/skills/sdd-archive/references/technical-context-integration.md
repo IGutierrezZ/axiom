@@ -30,7 +30,7 @@ The causes native commands report, with their continuation:
 | (b) The context delta is invalid | Fix the field, anchor or action the message names |
 | (c) A git precondition fails (an affected document is not in a git repository, has uncommitted changes or is untracked) | Commit, stash or discard those changes, or put the repository under git |
 | (d) The composition of a delta spec or `axiom archive context verify` fails | Fix what the message names |
-| (e) The declaration in `axiom.yaml` is invalid, or it still carries the retired block reported as `baseline_retired` | `axiom workspace validate`; for a retired block, migrate its requirements with `axiom archive adopt scan --path "<workspaceRoot>" --change {change-name}` |
+| (e) The declaration in `axiom.yaml` is invalid, or it still carries the retired block reported as `baseline_retired` | `axiom workspace validate`; for a retired block, migrate its requirements with `axiom archive adopt scan --path "<workspaceRoot>" --change {change-name}` (`axiom archive adopt status` reports the progress read-only) |
 | (f) A maintained context is declared and the artifact store is `engram` or `none` | Declare `artifact_store: openspec` or `hybrid` in `openspec/config.yaml`, or remove the declaration |
 
 A rejection that names `axiom archive context verify` or `axiom archive context show` as its continuation (the context is already integrated) is a resume signal: do not edit again and continue from that step.

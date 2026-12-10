@@ -18,7 +18,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
-// Las pruebas de `axiom archive adopt <scan|check>` (RF-ADP-01 a RF-ADP-06). Todos los
+// Las pruebas de `axiom archive adopt <scan|check|status>` (RF-ADP-01 a RF-ADP-06 y RF-ADP-08). Todos los
 // textos son inventados.
 
 const (
@@ -356,7 +356,7 @@ func TestArchiveAdoptRejectsBadArgumentsNamingTheContinuation(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"sin verbo", nil, []string{"scan o check", "axiom archive adopt --help"}},
+		{"sin verbo", nil, []string{"scan, check o status", "axiom archive adopt --help"}},
 		{"verbo desconocido", []string{"borrar"}, []string{`"borrar"`, "axiom archive adopt --help"}},
 		{"check sin --change", []string{"check", "--path", ws.Master}, []string{"--change", "axiom archive adopt check --change"}},
 		{"cambio con ruta", []string{"scan", "--path", ws.Master, "--change", "../x"}, []string{"no es un nombre de cambio válido", "axiom archive adopt scan"}},
@@ -385,7 +385,7 @@ func TestArchiveAdoptHelp(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}
-		for _, want := range []string{"Uso: axiom archive adopt <scan|check>", "adoption-inventory.yaml", "--path", "--cwd", "--change"} {
+		for _, want := range []string{"Uso: axiom archive adopt <scan|check|status>", "adoption-inventory.yaml", "--path", "--cwd", "--change"} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("la ayuda %v debe contener %q:\n%s", args, want, stdout)
 			}

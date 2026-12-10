@@ -201,6 +201,7 @@ La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por ár
 3. `sdd-spec` escribe la delta; `axiom archive adopt check --change <cambio>` comprueba forma y cobertura **solo dentro del área**.
 4. En la compuerta `spec`, una persona aprueba que la migración es fiel al documento. Ninguna orden juzga la fidelidad.
 5. Archiva el cambio y retira el área de `sdd.legacy_sources`.
+6. Consulta el avance con `axiom archive adopt status`: por documento, cuántas unidades están adoptadas (con su cambio y requisito), descartadas o pendientes. Solo lee, sale con `0` aunque quede lo pendiente (es progreso, no un fallo) y solo cuenta cambios archivados y la spec viva, de modo que el área de un cambio sin archivar aparece pendiente hasta el archivado. Un ancla adoptada que ya no existe en el documento sale como aviso: no reordenes ni renombres los encabezados del legado mientras lo adoptas.
 
 ### El área antes que sus bugs
 
@@ -274,6 +275,7 @@ Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E cont
 - [ ] Las skills de dominio están en `skill_roots`, sin duplicados, y las instrucciones de proceso del SDD previo están retiradas o neutralizadas.
 - [ ] `git:`, `repositories:` y `branch_template` reproducen el modelo de ramas, y ninguna plantilla depende de `{task_ref}` o `{ref}` mientras el plugin esté desactivado.
 - [ ] `sdd.id_pattern` lista todas las series y `sdd.legacy_sources` todo el legado sin adoptar.
+- [ ] `axiom archive adopt status` no lista avisos de anclas desaparecidas y sus pendientes coinciden con las áreas que aún declara `sdd.legacy_sources`.
 - [ ] El área de cada bug está adoptada antes de convertirlo.
 - [ ] Cada elemento convertido lleva `legacy_ref` y el original está marcado como migrado.
 - [ ] El contexto técnico no usa alias.

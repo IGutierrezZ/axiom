@@ -4,7 +4,7 @@ Read this reference when `openspec/changes/{change-name}/adoption-inventory.yaml
 
 ## Who checks what
 
-- Go (`axiom archive adopt scan` and `axiom archive adopt check`) verifies form and coverage: format against the project's identifier pattern, unique identifiers, that the client's identifier is kept, scenarios, resolvable `Origen:` lines, and that every inventory unit is migrated or discarded with a reason.
+- Go (`axiom archive adopt scan`, `axiom archive adopt check` and, read-only, `axiom archive adopt status`, which counts per legacy document the units adopted, discarded or pending by archived changes and the living spec) verifies form and coverage: format against the project's identifier pattern, unique identifiers, that the client's identifier is kept, scenarios, resolvable `Origen:` lines, and that every inventory unit is migrated or discarded with a reason.
 - A human approves, at the `spec` gate, that the migration is **faithful** to its sources. No command judges semantic fidelity: a requirement can pass every check and still misstate its source. `adopt check` never records or replaces a gate decision.
 
 ## Flow

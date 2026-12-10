@@ -18,21 +18,22 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
-// RunArchiveAdopt es el punto de entrada de la CLI de `axiom archive adopt <scan|check>`
-// (RF-ADP-01 a RF-ADP-06). Es un adaptador fino: resuelve el workspaceRoot con
+// RunArchiveAdopt es el punto de entrada de la CLI de `axiom archive adopt <scan|check|status>`
+// (RF-ADP-01 a RF-ADP-06 y RF-ADP-08). Es un adaptador fino: resuelve el workspaceRoot con
 // workspace.Locate (en multirepo, el repositorio de specs, RF-ADP-06) y entrega todo a
 // el paquete adoption, que es dueño de cada decisión.
 //
 // `scan` inventaría los orígenes de requisitos previos y solo escribe con `--change`, y
 // entonces únicamente <cambio>/adoption-inventory.yaml, tras consultar la guarda A en el
 // contexto ordinario (RF-BRA-20). `check` verifica el cambio de adopción sin escribir ni
-// registrar ninguna decisión de compuerta (RF-ADP-05).
+// registrar ninguna decisión de compuerta (RF-ADP-05). `status` informa, de solo lectura, el
+// avance de la adopción por documento del legado (RF-ADP-08).
 func RunArchiveAdopt(args []string, stdout io.Writer) error {
 	if hasGovernanceHelpFlag(args) {
 		return renderArchiveAdoptHelp(stdout)
 	}
 	if len(args) == 0 {
-		return errors.New("archive adopt requiere un subcomando: scan o check; ejecuta `axiom archive adopt --help`")
+		return errors.New("archive adopt requiere un subcomando: scan, check o status; ejecuta `axiom archive adopt --help`")
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
@@ -40,14 +41,16 @@ func RunArchiveAdopt(args []string, stdout io.Writer) error {
 		return runArchiveAdoptScan(rest, stdout)
 	case "check":
 		return runArchiveAdoptCheck(rest, stdout)
+	case "status":
+		return runArchiveAdoptStatus(rest, stdout)
 	default:
-		return fmt.Errorf("subcomando %q no reconocido para archive adopt; opciones: scan, check; ejecuta `axiom archive adopt --help`", sub)
+		return fmt.Errorf("subcomando %q no reconocido para archive adopt; opciones: scan, check, status; ejecuta `axiom archive adopt --help`", sub)
 	}
 }
 
 func renderArchiveAdoptHelp(stdout io.Writer) error {
 	lines := []string{
-		"Uso: axiom archive adopt <scan|check> [argumentos]",
+		"Uso: axiom archive adopt <scan|check|status> [argumentos]",
 		"  scan  [--path <ruta>] [--source <documento|carpeta|documento#ancla>]... [--exclude <ruta>]... [--no-default-excludes] [--change <cambio>] [--json]",
 		"        Inventaría los orígenes de requisitos previos (ficheros .md, .markdown, .txt, .docx, .xlsx y .pdf fuera de openspec/), sus unidades",
 		"        (encabezados H1–H3 con su ancla), los identificadores ajenos (RF-120…) y los candidatos a technical_context,",
@@ -71,6 +74,11 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 		"        se mide por sección (editar otra sección del documento no lo desactualiza; un ancla desaparecida es `inventory_stale`) y un Origen: a otra sección",
 		"        del mismo documento, fuera del alcance, es un fallo `origin`. Lista todos los fallos y sale con 1 si hay alguno.",
 		"        La fidelidad semántica de la migración la aprueba un humano en la compuerta `spec`; esta orden no la juzga.",
+		"  status [--path <ruta>] [--json]",
+		"        Informa el avance de la adopción por documento del legado (los de sdd.legacy_sources y los que citan los inventarios y los Origen: de los cambios archivados):",
+		"        cuántas unidades están adoptadas (con su cambio y requisito), descartadas o pendientes. Solo lee, no escribe nada y sale con 0 aunque haya pendientes: lo",
+		"        pendiente es progreso (lo que un cambio activo aún adopta cuenta como pendiente). Un ancla reclamada que ya no existe, un documento ausente o uno de más de 32 MiB",
+		"        son avisos. No acepta --change, --source ni --exclude. Con --json emite `axiom.openspec-adoption-status/v1`.",
 		"  --path <ruta>  Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual). --cwd es un alias.",
 		"  --json         Emite el informe en JSON.",
 		"  En multirepo opera sobre el repositorio de especificaciones; en monorepo-embedded, sobre el repositorio actual.",
@@ -90,8 +98,11 @@ type adoptArgs struct {
 }
 
 func adoptCommandLine(verb string) string {
-	if verb == "check" {
+	switch verb {
+	case "check":
 		return "axiom archive adopt check --change <cambio> --path <ruta>"
+	case "status":
+		return "axiom archive adopt status --path <ruta>"
 	}
 	return "axiom archive adopt scan --path <ruta> [--change <cambio>]"
 }
@@ -101,7 +112,11 @@ func parseAdoptArgs(verb string, args []string) (adoptArgs, error) {
 	flags.SetOutput(io.Discard)
 	path := flags.String("path", "", "Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual)")
 	cwd := flags.String("cwd", "", "Alias de --path")
-	change := flags.String("change", "", "Nombre del cambio de adopción")
+	// `status` no registra --change: informa el proyecto entero, sin un cambio.
+	change := new(string)
+	if verb != "status" {
+		change = flags.String("change", "", "Nombre del cambio de adopción")
+	}
 	asJSON := flags.Bool("json", false, "Emite el informe en JSON")
 	var sources, excludes branchRepeatedFlag
 	noDefaultExcludes := new(bool)

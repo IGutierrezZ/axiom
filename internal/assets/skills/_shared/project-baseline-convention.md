@@ -6,7 +6,7 @@ A project may declare in its `axiom.yaml` a technical context: documentation tha
 
 - Read the `technicalContext` locators from the status (`axiom sdd status <change> --json`); never read or interpret `axiom.yaml`.
 - `technicalContext.maintained` and `technicalContext.reference` are two independent modes. Each one has absolute `paths` and an optional `entry` file.
-- A field that is absent from the status means there is no valid declaration of it. Never guess paths. If `notes` report a declaration cause, the declaration is invalid, not absent: report that cause and `axiom workspace validate`. A cause coded `baseline_retired` means `axiom.yaml` still carries a retired block: report it and its continuation, `axiom archive adopt scan`; archive stays blocked until the block is gone.
+- A field that is absent from the status means there is no valid declaration of it. Never guess paths. If `notes` report a declaration cause, the declaration is invalid, not absent: report that cause and `axiom workspace validate`. A cause coded `baseline_retired` means `axiom.yaml` still carries a retired block: report it and its continuation, `axiom archive adopt scan` (`axiom archive adopt status` reports the adoption progress read-only); archive stays blocked until the block is gone.
 - Paths in the status are absolute; resolve any other relative artifact path against `actionContext.workspaceRoot`, as `sdd-phase-common.md` section G states.
 
 ## 2. Reading

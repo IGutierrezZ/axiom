@@ -765,6 +765,12 @@ La adopción es un cambio SDD ordinario (kickoff, compuertas y archivado) cuya f
 5. **Compuerta `spec`.** Axiom comprueba la forma y la cobertura; **un humano aprueba que la migración es fiel** a sus orígenes. Ninguna orden juzga la fidelidad semántica.
 6. **Archivado.** `axiom sdd archive-integrate --change <cambio>` integra la delta como en cualquier cambio: la spec viva conserva los identificadores del cliente y cada línea `Origen:` tal cual, y un provisional recibe el siguiente número tras el más alto de su serie.
 
+7. **Consultar el avance.** En cualquier momento, y sin escribir nada:
+   ```bash
+   axiom archive adopt status
+   ```
+   Cuenta, por cada documento del legado (los de `sdd.legacy_sources` y los que citan los inventarios y los `Origen:` de los cambios archivados), cuántas unidades están **adoptadas** (con su cambio y su requisito, según los `Origen:` de los cambios archivados y de la spec viva), **descartadas** (`## Descartado` de un cambio archivado) y **pendientes**; la orden no tiene columna de cambios activos: lo que un cambio sin archivar está adoptando aparece como pendiente. Lo pendiente es progreso, no un fallo: sale con `0` aunque queden unidades. Un ancla reclamada que ya no existe en el documento (por ejemplo, un encabezado renombrado), un documento ausente, uno de más de 32 MiB o una entrada inválida de `sdd.legacy_sources` son avisos. `--json` emite el esquema `axiom.openspec-adoption-status/v1`, con los documentos ordenados por ruta. No acepta `--change`, `--source` ni `--exclude`; en `multirepo` opera sobre el repositorio de especificaciones.
+
 Los documentos de origen no se modifican. La propuesta de `technical_context` que sugiere el inventario la decide la persona.
 
 ### Contexto Técnico (`technical_context:`)

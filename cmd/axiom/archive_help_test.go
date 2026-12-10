@@ -108,7 +108,7 @@ func TestArchiveAdoptIsDispatchedToTheCLI(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := runArchive([]string{"adopt", "--help"}, &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "Uso: axiom archive adopt <scan|check>") {
+	if code := runArchive([]string{"adopt", "--help"}, &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "Uso: axiom archive adopt <scan|check|status>") {
 		t.Errorf("archive adopt --help = %d\n%s", code, stdout.String())
 	}
 }

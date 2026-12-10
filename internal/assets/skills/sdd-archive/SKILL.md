@@ -132,7 +132,7 @@ The maintained context is integrated only through the native `axiom archive cont
 axiom archive context prepare --path "<workspaceRoot>" --change "{change-name}" --json
 ```
 
-STOP and report `blocked` when the status marks the archive as blocked (`dependencies.archive`, `blockedReasons`, `notes`) or when `axiom archive context prepare` rejects. That includes a maintained context declared with an artifact store that keeps no files (`engram` or `none`, case (f)) and a retired block reported as `baseline_retired`, whose continuation is `axiom archive adopt scan`. Quote the cause literally and name the continuation the message gives. Do not deduce or change the artifact store, do not fall back to a manual edit, and do not move the change to the archive.
+STOP and report `blocked` when the status marks the archive as blocked (`dependencies.archive`, `blockedReasons`, `notes`) or when `axiom archive context prepare` rejects. That includes a maintained context declared with an artifact store that keeps no files (`engram` or `none`, case (f)) and a retired block reported as `baseline_retired`, whose continuation is `axiom archive adopt scan` (`axiom archive adopt status` reports the adoption progress read-only). Quote the cause literally and name the continuation the message gives. Do not deduce or change the artifact store, do not fall back to a manual edit, and do not move the change to the archive.
 
 **IF `technicalContext.maintained` is not projected:** the default flow below applies unchanged, followed by the master catalog refresh that precedes Step 3.
 
