@@ -30,6 +30,8 @@ const (
 	RuleDiscardReason    = "discard_reason"
 	RuleInventoryMissing = "inventory_missing"
 	RuleInventoryStale   = "inventory_stale"
+	// RuleUnitAlreadyAdopted: otro cambio o la spec viva ya cubren la unidad del alcance.
+	RuleUnitAlreadyAdopted = "unit_already_adopted"
 	// Reglas de conservación del ID del cliente (RF-ADP-03 f).
 	RuleOriginID          = "origin_id"
 	RulePatternUndeclared = "pattern_undeclared"
@@ -94,6 +96,9 @@ func Check(loc workspace.Location, change string, pattern reqid.Pattern) (CheckR
 	}
 	c.checkScenarios()
 	c.loadInventory()
+	if err := c.checkAlreadyAdopted(); err != nil {
+		return CheckReport{}, err
+	}
 	covered := c.checkOrigins()
 	c.checkOriginIDs()
 	discards, err := adoption.ReadDiscards(changeRoot)
