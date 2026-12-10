@@ -35,3 +35,25 @@ func TestDefaultSkillsForStackFiltersStackSkillsByDeclaredTech(t *testing.T) {
 		})
 	}
 }
+
+// H-74: una lista explícita no se filtra, pero se puede saber qué skills de stack
+// de esa lista no pide ninguna tecnología declarada, para avisar en doctor.
+func TestUnaskedStackSkillsNamesStackSkillsNoTechAsksFor(t *testing.T) {
+	selected := []model.SkillID{model.SkillGoTesting, model.SkillID("skill-creator")}
+	for _, tt := range []struct {
+		name string
+		tech []string
+		want []model.SkillID
+	}{
+		{name: "sin tecnologías declaradas", tech: nil, want: nil},
+		{name: "stack sin Go", tech: []string{"angular", "dotnet"}, want: []model.SkillID{model.SkillGoTesting}},
+		{name: "Go con mayúscula", tech: []string{" Go "}, want: nil},
+		{name: "golang", tech: []string{"golang"}, want: nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := UnaskedStackSkills(selected, tt.tech); !slices.Equal(got, tt.want) {
+				t.Fatalf("UnaskedStackSkills(%q) = %v, quiero %v", tt.tech, got, tt.want)
+			}
+		})
+	}
+}

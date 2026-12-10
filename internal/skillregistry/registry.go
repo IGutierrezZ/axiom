@@ -113,7 +113,10 @@ func ProjectSkillDirs(cwd string) []string {
 		filepath.Join(cwd, ".atl", "skills"),
 	)
 
-	// Multirrepo: repositorio de especificaciones y repositorios de los roles.
+	// Multirrepo: repositorio de especificaciones y repositorios de los roles. De
+	// ellos solo se lee skills/: sus carpetas de agente (.github/skills, ...) se
+	// incorporan declarándolas en workspace.skill_roots, que es el camino oficial
+	// (H-73); setup y sync proponen las que encuentran.
 	if cfg != nil {
 		specsRepo := strings.TrimSpace(cfg.Workspace.SpecsRepository)
 		if specsRepo != "" && specsRepo != "." {
@@ -321,6 +324,20 @@ func List(cwd, home string) []SkillEntry {
 		}
 	}
 	return dedupeBySkillName(entries, cwd)
+}
+
+// SkillNames devuelve los nombres con los que el registro indexaría las skills de
+// dirs: el mismo escaneo de un nivel y las mismas exclusiones que Regenerate. Sirve
+// para saber si una carpeta aporta alguna skill que el índice aún no tiene (H-99).
+func SkillNames(dirs []string) map[string]bool {
+	files, _ := findAllSkillFiles(uniqueExistingDirs(dirs))
+	names := make(map[string]bool, len(files))
+	for _, file := range files {
+		if entry, ok := LoadSkill(file); ok {
+			names[entry.Name] = true
+		}
+	}
+	return names
 }
 
 func EnsureATLIgnored(cwd string) error {

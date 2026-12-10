@@ -168,3 +168,40 @@ func TestRegenerateDeclaredRootListsCanonicalSkill(t *testing.T) {
 	}
 	assertCanonicalA("with untracked .gemini copy")
 }
+
+// H-73: de los repositorios de rol solo se lee skills/; sus carpetas de agente
+// entran en el índice solo declaradas en skill_roots, que es el camino oficial.
+func TestRoleRepositoryAgentSkillsNeedDeclaredRoot(t *testing.T) {
+	cwd := t.TempDir()
+	writeRoles := func(skillRoots ...string) {
+		cfg := workspace.WorkspaceConfig{
+			Workspace: workspace.WorkspaceSection{
+				Name:            "RoleRepos",
+				Topology:        workspace.TopologyMultirepo,
+				SpecsRepository: "Specs",
+				SkillRoots:      skillRoots,
+			},
+			Roles: map[string]workspace.RoleConfig{
+				"front": {Name: "Front", Repositories: []workspace.RepositoryEntry{{Path: "Front"}}},
+			},
+		}
+		data, err := yaml.Marshal(&cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeSkill(t, filepath.Join(cwd, "axiom.yaml"), string(data))
+	}
+	writeSkill(t, filepath.Join(cwd, "Front", "skills", "lint", "SKILL.md"), "---\nname: lint\n---\n")
+	writeSkill(t, filepath.Join(cwd, "Front", ".github", "skills", "front-tests", "SKILL.md"), "---\nname: front-tests\n---\n")
+
+	writeRoles()
+	names := SkillNames(ProjectSkillDirs(cwd))
+	if !names["lint"] || names["front-tests"] {
+		t.Fatalf("sin skill_roots se indexa skills/ del rol y no su .github/skills: %v", names)
+	}
+
+	writeRoles("Front/.github/skills")
+	if names := SkillNames(ProjectSkillDirs(cwd)); !names["front-tests"] {
+		t.Fatalf("con la raíz declarada, front-tests debe indexarse: %v", names)
+	}
+}

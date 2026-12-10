@@ -19,6 +19,7 @@ const (
 	CheckProjectSpecsRepo       CheckID = "project:specs_repo"
 	CheckProjectConfigVersioned CheckID = "project:config_versioned"
 	CheckProjectSkills          CheckID = "project:skills"
+	CheckProjectSkillStack      CheckID = "project:skill_stack"
 	CheckProjectMCPApproval     CheckID = "project:mcp_approval"
 	CheckProjectGitIdentity     CheckID = "project:git_identity"
 	CheckProjectCodeWorkspace   CheckID = "project:code_workspace"
@@ -41,19 +42,20 @@ const (
 type RemedyID string
 
 const (
-	RemedyInstallTool      RemedyID = "install-tool"
-	RemedyRemoveDuplicates RemedyID = "remove-duplicate-tools"
-	RemedyReorderPath      RemedyID = "reorder-path"
-	RemedyInstall          RemedyID = "install"
-	RemedyRepairState      RemedyID = "repair-state"
-	RemedySync             RemedyID = "sync"
-	RemedyStartEngram      RemedyID = "start-engram"
-	RemedyInspectEngram    RemedyID = "inspect-engram"
-	RemedyFreeDiskSpace    RemedyID = "free-disk-space"
-	RemedyFixWorkspace     RemedyID = "fix-workspace"
-	RemedyFixSkills        RemedyID = "fix-skills"
-	RemedyApproveMCP       RemedyID = "approve-mcp"
-	RemedySetGitIdentity   RemedyID = "set-git-identity"
+	RemedyInstallTool       RemedyID = "install-tool"
+	RemedyRemoveDuplicates  RemedyID = "remove-duplicate-tools"
+	RemedyReorderPath       RemedyID = "reorder-path"
+	RemedyInstall           RemedyID = "install"
+	RemedyRepairState       RemedyID = "repair-state"
+	RemedySync              RemedyID = "sync"
+	RemedyStartEngram       RemedyID = "start-engram"
+	RemedyInspectEngram     RemedyID = "inspect-engram"
+	RemedyFreeDiskSpace     RemedyID = "free-disk-space"
+	RemedyFixWorkspace      RemedyID = "fix-workspace"
+	RemedyFixSkills         RemedyID = "fix-skills"
+	RemedyApproveMCP        RemedyID = "approve-mcp"
+	RemedySetGitIdentity    RemedyID = "set-git-identity"
+	RemedyFixSkillSelection RemedyID = "fix-skill-selection"
 )
 
 // RemedyCategory groups remedies by the resource they concern.
@@ -120,6 +122,8 @@ func NewRemedy(id RemedyID, description string) *Remedy {
 		r.Category, r.EligibilityReason = RemedyCategoryConfiguration, "approving a server belongs to the person, in the agent"
 	case RemedyFixSkills:
 		r.Category, r.EligibilityReason = RemedyCategoryConfiguration, "skill content is user-owned"
+	case RemedyFixSkillSelection:
+		r.Category, r.EligibilityReason = RemedyCategoryConfiguration, "the explicit skill selection is user-owned"
 	case RemedyFixWorkspace:
 		r.Category, r.EligibilityReason = RemedyCategoryConfiguration, "the workspace layout is user-owned"
 	case RemedyFreeDiskSpace:
