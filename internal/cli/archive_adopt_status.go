@@ -77,7 +77,7 @@ func adoptStatusText(root string, report adoption.Status) string {
 }
 
 // adoptUnitState describe el estado de una unidad: quién la adopta (cambio, capacidad y
-// requisito), quién la descarta (cambio y motivo) o que está pendiente.
+// requisito o entrada), quién la descarta (cambio y motivo) o que está pendiente.
 func adoptUnitState(unit adoption.UnitStatus) string {
 	switch unit.State {
 	case adoption.StateAdopted:
@@ -86,6 +86,10 @@ func adoptUnitState(unit adoption.UnitStatus) string {
 			who := "la spec viva"
 			if a.Change != "" {
 				who = "cambio " + a.Change
+			}
+			if a.Document != "" {
+				parts[i] = fmt.Sprintf("%s, capacidad %s, entrada «%s» de %s", who, a.Capability, a.Requirement, a.Document)
+				continue
 			}
 			parts[i] = fmt.Sprintf("%s, capacidad %s, requisito «%s»", who, a.Capability, a.Requirement)
 		}

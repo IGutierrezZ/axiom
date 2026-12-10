@@ -157,3 +157,37 @@ func TestReadClaims_FicheroIlegibleEsError(t *testing.T) {
 		t.Fatalf("un fichero ilegible debe ser un error que lo nombre: %v", err)
 	}
 }
+
+func entryDelta(op, title, origin string) string {
+	return "# Delta\n\n## " + op + " Entries\n\n### " + title + "\n\nDefinición de prueba.\n\nOrigen: " + origin + "\n"
+}
+
+func TestReadClaims_EntradasTipadas(t *testing.T) {
+	home := t.TempDir()
+	writeTree(t, home, map[string]string{
+		"changes/archive/2026-12-01-adopcion-g/specs/proyecto/glosario.md": entryDelta("ADDED", "Paciente", "docs/00_Glosario.md#paciente"),
+		"changes/adopcion-m/specs/proyecto/glosario.md":                    entryDelta("MODIFIED", "Cita", "docs/00_Glosario.md#cita"),
+		"specs/proyecto/modelo-datos.md":                                   "# Modelo de datos\n\n### Cliente\n\nEntidad de prueba.\n\nOrigen: docs/modelo.md#cliente\n",
+		"changes/adopcion-m/specs/proyecto/otro.md":                        entryDelta("ADDED", "Ajeno", "docs/x.md#x"),
+	})
+	got, err := ReadClaims(home, ClaimOptions{IncludeActive: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct{ anchor, change, capability, document, requirement string }
+	var rows []row
+	for _, c := range got {
+		rows = append(rows, row{c.Path + "#" + c.Anchor, c.Change, c.Capability, c.Document, c.Requirement})
+	}
+	want := []row{
+		{"docs/00_Glosario.md#cita", "adopcion-m", "proyecto", "glosario", "Cita"},
+		{"docs/00_Glosario.md#paciente", "adopcion-g", "proyecto", "glosario", "Paciente"},
+		{"docs/modelo.md#cliente", "", "proyecto", "modelo-datos", "Cliente"},
+	}
+	if !reflect.DeepEqual(rows, want) {
+		t.Fatalf("reclamaciones = %+v\nquería %+v", rows, want)
+	}
+	if !got[1].Archived || got[0].Archived || got[2].Archived {
+		t.Fatalf("archivado mal marcado: %+v", got)
+	}
+}

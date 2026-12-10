@@ -32,10 +32,10 @@ Superficie prohibida: `internal/openspecdoc/**`, `internal/livespec/**`, `intern
 
 ## Fase 2: reclamaciones de entradas (unidad 2)
 
-- [ ] 2.1 RED: en `internal/adoption/claims_test.go`, `TestReadClaims_EntradasTipadas` (archivado con `specs/proyecto/glosario.md` `## ADDED Entries` / `### Paciente` / `Origen: docs/00_Glosario.md#paciente`; activo con `## MODIFIED Entries`; spec viva `openspec/specs/proyecto/modelo-datos.md` con `### Cliente` y `Origen:`): cada reclamación con `Document`, `Capability` y `Requirement` = título. En `internal/adoption/status_test.go`, `TestAdoptionStatus_EntradaDeLaSpecVivaCuentaComoAdoptada` (`Document: glosario`). En `internal/cli/archive_adopt_status_test.go`, `TestArchiveAdoptStatusNamesTypedEntry` (texto «entrada «Paciente» de glosario»).
-- [ ] 2.2 GREEN: `Claim.Document` y lectura de `<tipo>.md` en `specClaims` (`internal/adoption/claims.go`), con `Document` en la clave y el orden de `sortedClaims`; `UnitAdoption.Document` (`json:"document,omitempty"`) en `internal/adoption/status.go`; `adoptUnitState` en `internal/cli/archive_adopt_status.go`; `describeClaim` en `internal/adoption/adoptcheck/check_claims.go`.
-- [ ] 2.3 Documentación en el mismo commit: ayuda de `adopt status` si nombra «requisito».
-- [ ] 2.4 Verificar en local: `go vet ./internal/adoption/... ./internal/cli/`. Commit de la unidad 2.
+- [x] 2.1 RED: en `internal/adoption/claims_test.go`, `TestReadClaims_EntradasTipadas` (archivado con `specs/proyecto/glosario.md` `## ADDED Entries` / `### Paciente` / `Origen: docs/00_Glosario.md#paciente`; activo con `## MODIFIED Entries`; spec viva `openspec/specs/proyecto/modelo-datos.md` con `### Cliente` y `Origen:`): cada reclamación con `Document`, `Capability` y `Requirement` = título. En `internal/adoption/status_test.go`, `TestAdoptionStatus_EntradaDeLaSpecVivaCuentaComoAdoptada` (`Document: glosario`). En `internal/cli/archive_adopt_status_test.go`, `TestArchiveAdoptStatusNamesTypedEntry` (texto «entrada «Paciente» de glosario»).
+- [x] 2.2 GREEN: `Claim.Document` y lectura de `<tipo>.md` en `specClaims` (`internal/adoption/claims.go`), con `Document` en la clave y el orden de `sortedClaims`; `UnitAdoption.Document` (`json:"document,omitempty"`) en `internal/adoption/status.go`; `adoptUnitState` en `internal/cli/archive_adopt_status.go`; `describeClaim` en `internal/adoption/adoptcheck/check_claims.go`.
+- [x] 2.3 Documentación en el mismo commit: ayuda de `adopt status` si nombra «requisito».
+- [x] 2.4 Verificar en local: `go vet ./internal/adoption/... ./internal/cli/`. Commit de la unidad 2.
   Cubre: RF-ADP-03, RF-ADP-08
 
 ## Fase 3: `adopt check` con entradas (unidad 3)

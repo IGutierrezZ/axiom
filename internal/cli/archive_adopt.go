@@ -78,7 +78,7 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 		"        La fidelidad semántica de la migración la aprueba un humano en la compuerta `spec`; esta orden no la juzga.",
 		"  status [--path <ruta>] [--json]",
 		"        Informa el avance de la adopción por documento del legado (los de sdd.legacy_sources y los que citan los inventarios y los Origen: de los cambios archivados):",
-		"        cuántas unidades están adoptadas (con su cambio y requisito), descartadas o pendientes. Solo lee, no escribe nada y sale con 0 aunque haya pendientes: lo",
+		"        cuántas unidades están adoptadas (con su cambio y requisito o entrada de documento tipado), descartadas o pendientes. Solo lee, no escribe nada y sale con 0 aunque haya pendientes: lo",
 		"        pendiente es progreso (lo que un cambio activo aún adopta cuenta como pendiente). Un ancla reclamada que ya no existe, un documento ausente o uno de más de 32 MiB",
 		"        son avisos. No acepta --change, --source ni --exclude. Con --json emite `axiom.openspec-adoption-status/v1`.",
 		"  --path <ruta>  Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual). --cwd es un alias.",

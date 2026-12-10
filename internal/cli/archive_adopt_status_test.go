@@ -165,3 +165,21 @@ func TestArchiveAdoptStatusRejectsChangeFlag(t *testing.T) {
 		}
 	}
 }
+
+func TestArchiveAdoptStatusNamesTypedEntry(t *testing.T) {
+	ws := adoptStatusWorkspace(t)
+	archived := filepath.Join(ws.Home, "changes", "archive", "2026-12-01-adopcion-a")
+	workspacetest.WriteFile(t, filepath.Join(archived, "specs", "cap-a", "glosario.md"),
+		"# Delta\n\n## ADDED Entries\n\n### Paciente\n\nDefinición de prueba.\n\nOrigen: docs/req.md#area-c\n")
+
+	stdout, err := runArchiveAdoptCLI(t, "status", "--path", ws.Master)
+	if err != nil {
+		t.Fatalf("archive adopt status: %v\n%s", err, stdout)
+	}
+	if want := "adoptada: cambio adopcion-a, capacidad cap-a, entrada «Paciente» de glosario"; !strings.Contains(stdout, want) {
+		t.Errorf("la salida debe contener %q:\n%s", want, stdout)
+	}
+	if !strings.Contains(stdout, "requisito «Area A (RF-001)»") {
+		t.Errorf("el requisito de spec.md conserva su texto:\n%s", stdout)
+	}
+}
