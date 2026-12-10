@@ -7,8 +7,12 @@ import { api, escapeHtml } from '../core/api.js';
 import { $, stateEmpty, stateError, stateLoading } from '../core/components.js';
 import { formatDateTime, formatDay, formatNumber, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
+import { ADOPTION_EMPTY_TEXT, ADOPTION_EMPTY_TITLE, ADOPTION_NOTE, adoptionView, catalogDocumentTotals, domainMetaParts, specDocuments } from '../core/livingspec.js';
+import { renderMarkdown } from '../core/markdown.js';
 import { hrefFor } from '../core/router.js';
 import { renderSpec } from '../core/spec.js';
+
+const adoption = { token: 0 };  // descarta respuestas del avance obsoletas
 
 const ctx = {
   catalog: null,
@@ -35,6 +39,8 @@ function renderSummary() {
     plural(c.total_requirements || 0, 'requisito', 'requisitos'),
     plural(c.total_scenarios || 0, 'escenario', 'escenarios')
   ];
+  const typed = catalogDocumentTotals(c).documents;
+  if (typed > 0) parts.push(plural(typed, 'documento tipado', 'documentos tipados'));
   const read = formatDateTime(c.last_sync);
   if (read) parts.push(`leído el ${read}`);
   el.textContent = parts.join(' · ');
@@ -83,11 +89,12 @@ function renderList() {
   }
   list.innerHTML = `<ul class="kn-domains">${domains.map((d) => {
     const reqs = d.requirements ? d.requirements.length : 0;
+    const meta = domainMetaParts(d).join(' · ');
     const showTitle = d.title && d.title !== d.domain;
     return `<li><a class="kn-domain" href="${escapeHtml(hrefFor('specs', { domain: d.domain }))}" data-domain="${escapeHtml(d.domain)}"${d.domain === ctx.domain ? ' aria-current="page"' : ''}>
       <span class="kn-domain-top"><span class="mono kn-domain-name">${escapeHtml(d.domain)}</span><span class="mono kn-domain-count" aria-label="${escapeHtml(plural(reqs, 'requisito', 'requisitos'))}">${formatNumber(reqs)}</span></span>
       ${showTitle ? `<span class="kn-domain-title">${escapeHtml(d.title)}</span>` : ''}
-      <span class="kn-domain-meta">${escapeHtml(plural(reqs, 'requisito', 'requisitos'))} · ${escapeHtml(plural(d.total_scenarios || 0, 'escenario', 'escenarios'))}</span>
+      <span class="kn-domain-meta">${escapeHtml(meta)}</span>
     </a></li>`;
   }).join('')}</ul>`;
 }
@@ -130,6 +137,23 @@ function viewerShell(title, inner) {
   return `<div class="kn-viewer-head"><h2 id="livingdoc-detail-title" class="kn-viewer-title mono" tabindex="-1">${escapeHtml(title)}</h2></div>${inner}`;
 }
 
+// typedDocumentHtml pinta un documento tipado tras spec.md: título, ruta, entradas y contenido.
+function typedDocumentHtml(doc) {
+  const entries = doc.entries.length
+    ? `<ul class="kn-typed-entries">${doc.entries.map(e => `<li>${escapeHtml(e.title)} <span class="kn-typed-line mono">línea ${formatNumber(e.line)}</span></li>`).join('')}</ul>`
+    : '';
+  let content = '';
+  if (doc.content.trim()) {
+    content = ctx.raw
+      ? `<pre class="md-raw" tabindex="0" aria-label="${escapeHtml(doc.title)} en Markdown">${escapeHtml(doc.content)}</pre>`
+      : `<div class="md" tabindex="0" aria-label="${escapeHtml(doc.title)} renderizado">${renderMarkdown(doc.content)}</div>`;
+  }
+  return `<section class="kn-typed" aria-label="${escapeHtml(doc.title)}">
+      <div class="kn-typed-head"><h3 class="kn-typed-title">${escapeHtml(doc.title)}</h3><span class="kn-path mono">${escapeHtml(doc.path)}</span></div>
+      ${entries}${content}
+    </section>`;
+}
+
 function renderViewer() {
   const el = $('#livingdoc-viewer');
   const d = ctx.detail;
@@ -154,10 +178,12 @@ function renderViewer() {
   const modified = formatDay(entry.last_modified);
   const meta = [plural(reqs, 'requisito', 'requisitos'), plural(entry.total_scenarios || 0, 'escenario', 'escenarios')];
   if (modified) meta.push(`actualizado el ${modified}`);
+  const docs = specDocuments(entry);
   let body;
-  if (!content.trim()) body = stateEmpty('Especificación vacía', 'El documento existe, pero no tiene contenido.', 'file');
+  if (!content.trim()) body = docs.length ? '' : stateEmpty('Especificación vacía', 'El documento existe, pero no tiene contenido.', 'file');
   else if (ctx.raw) body = `<pre class="md-raw" tabindex="0" aria-label="Especificación en Markdown">${escapeHtml(content)}</pre>`;
   else body = `<div class="spec-doc">${renderSpec(content)}</div>`;
+  body += docs.map(typedDocumentHtml).join('');
   el.innerHTML = `<div class="kn-viewer-head">
       <h2 id="livingdoc-detail-title" class="kn-viewer-title mono" tabindex="-1">${escapeHtml(entry.domain || ctx.domain)}</h2>
       <span class="kn-meta">${escapeHtml(meta.join(' · '))}</span>
@@ -220,10 +246,50 @@ export function enterSpecs(route) {
   }
 }
 
+// ---- Avance de la adopción ----------------------------------------------------------------------
+
+function adoptionHtml(view) {
+  const warnings = view.warnings.length
+    ? `<ul class="kn-notice-list">${view.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>`
+    : '';
+  const note = `<p class="kn-hint">${escapeHtml(ADOPTION_NOTE)}</p>`;
+  if (view.empty) return `${stateEmpty(ADOPTION_EMPTY_TITLE, ADOPTION_EMPTY_TEXT, 'book')}${warnings}${note}`;
+  const docs = view.documents.map(d => `<section class="kn-adoption-doc" aria-label="${escapeHtml(d.path)}">
+      <div class="kn-typed-head"><span class="kn-path mono">${escapeHtml(d.path)}</span><span class="kn-meta">${escapeHtml(d.summary)}</span></div>
+      ${d.note ? `<p class="kn-hint">${escapeHtml(d.note)}</p>` : ''}
+      <ul class="kn-adoption-units">${d.units.map(u => `<li class="kn-adoption-unit" data-tone="${escapeHtml(u.tone)}">
+        <span class="kn-adoption-label">${escapeHtml(u.label)}</span>
+        <span>${escapeHtml(u.title)} <span class="kn-typed-line mono">${escapeHtml(u.ref)}</span></span>
+        ${u.detail ? `<span class="kn-hint">${escapeHtml(u.detail)}</span>` : ''}
+      </li>`).join('')}</ul>
+    </section>`).join('');
+  return `<p class="kn-meta">${escapeHtml(view.totals.summary)}</p>${warnings}${docs}${note}`;
+}
+
+// loadAdoption pide el avance en cada apertura del panel: nunca al cargar el catálogo ni en el sondeo.
+async function loadAdoption() {
+  const body = $('#specs-adoption-body');
+  const token = ++adoption.token;
+  body.innerHTML = stateLoading('Leyendo el avance de la adopción…');
+  try {
+    const status = await api('/api/archive/adoption');
+    if (token !== adoption.token) return;
+    body.innerHTML = adoptionHtml(adoptionView(status));
+  } catch (err) {
+    if (token !== adoption.token) return;
+    body.innerHTML = stateError(err.message, 'No se pudo leer el avance de la adopción');
+  }
+}
+
 // ---- Montaje -----------------------------------------------------------------------------------
 
 export function initLivingDocs() {
   renderViewer();
+
+  $('#specs-adoption').addEventListener('toggle', (event) => {
+    if (event.target.open) loadAdoption();
+    else adoption.token += 1;
+  });
 
   $('#specs-filter').addEventListener('input', (event) => {
     ctx.filter = event.target.value;

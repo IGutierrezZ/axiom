@@ -233,7 +233,7 @@ func runArchiveAdoptScan(args []string, stdout io.Writer) error {
 	inv, err := adoption.Scan(loc.WorkspaceRoot, adoption.ScanOptions{
 		Sources:           parsed.sources,
 		Exclude:           parsed.excludes,
-		ContextPaths:      technicalContextPaths(loc.Declarations.TechnicalContext),
+		ContextPaths:      loc.Declarations.TechnicalContext.DeclaredPaths(),
 		NoDefaultExcludes: parsed.noDefaultExcludes,
 	})
 	var limit *adoption.LimitError
@@ -478,25 +478,6 @@ func adoptChangeFlag(change string) string {
 		return ""
 	}
 	return " --change " + pathquote.ShellWord(change)
-}
-
-// technicalContextPaths devuelve las rutas declaradas en technical_context (sus `paths` y
-// su `entry`), que `scan` no recorre por defecto: son contexto, no requisitos.
-func technicalContextPaths(ctx *workspace.TechnicalContextConfig) []string {
-	if ctx == nil {
-		return nil
-	}
-	var paths []string
-	for _, mode := range []*workspace.ContextMode{ctx.Maintained, ctx.Reference} {
-		if mode == nil {
-			continue
-		}
-		paths = append(paths, mode.Paths...)
-		if mode.Entry != "" {
-			paths = append(paths, mode.Entry)
-		}
-	}
-	return paths
 }
 
 // proposalDeclared dice si todas las plantillas propuestas por el escaneo están en la lista

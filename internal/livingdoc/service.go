@@ -2,7 +2,9 @@ package livingdoc
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -64,9 +66,18 @@ func (s *Service) indexerFor(loc workspace.Location) (*Indexer, string) {
 		}
 		warning := fmt.Sprintf("El patrón de identificadores de requisito no es accesible (%v); se indexa con el patrón por defecto %s hasta que lo corrijas con `axiom workspace validate --path %s`",
 			err, reqid.Default().Template(), pathquote.Quote(master))
-		return s.indexer.WithPattern(reqid.Default()), warning
+		return s.indexer.WithPattern(reqid.Default()).WithSpecDocuments(specDocumentTypesOf(loc)), warning
 	}
-	return s.indexer.WithPattern(pattern), ""
+	return s.indexer.WithPattern(pattern).WithSpecDocuments(specDocumentTypesOf(loc)), ""
+}
+
+// specDocumentTypesOf devuelve los tipos de `sdd.spec_documents`, o nil sin bloque `sdd:`
+// válido (H-95).
+func specDocumentTypesOf(loc workspace.Location) []string {
+	if loc.Declarations.SDD == nil {
+		return nil
+	}
+	return loc.Declarations.SDD.SpecDocuments
 }
 
 func specsRootOf(loc workspace.Location) string {
@@ -118,16 +129,24 @@ func (s *Service) GetSpecDetail(domain string) (*LivingSpecEntry, string, error)
 		return nil, "", fmt.Errorf("dominio de especificación viva no válido: %w", err)
 	}
 	specPath := filepath.Join(domainDir, "spec.md")
+	indexer, _ := s.indexerFor(loc)
 	contentBytes, err := os.ReadFile(specPath)
 	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			// Una capacidad solo tipada no tiene spec.md (prov:LDO:2).
+			if docs, _ := indexer.readTypedDocuments(specsRootOf(loc), domain, true); len(docs) > 0 {
+				entry := typedOnlyEntry(domain, docs)
+				return &entry, "", nil
+			}
+		}
 		return nil, "", fmt.Errorf("especificación viva para dominio '%s' no encontrada: %w", domain, err)
 	}
 
 	fi, _ := os.Stat(specPath)
 	modTime := fi.ModTime()
 
-	indexer, _ := s.indexerFor(loc)
 	entry, _ := indexer.ParseSpecContent(string(contentBytes), domain, specPath, modTime)
+	entry.Documents, _ = indexer.readTypedDocuments(specsRootOf(loc), domain, true)
 	return entry, string(contentBytes), nil
 }
 

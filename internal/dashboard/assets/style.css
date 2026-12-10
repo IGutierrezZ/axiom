@@ -875,6 +875,24 @@ h5.md-h, h6.md-h { font-size: 13px; }
 .kn-viewer-title { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
 .kn-viewer-sub { padding: 12px 20px 0; color: var(--text-2); }
 .kn-main > .kn-path { padding: 4px 20px 0; }
+
+/* Documentos tipados de una capacidad y avance de la adopción (solo lectura). */
+.kn-typed { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.kn-typed-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.kn-typed-title { font-size: 14px; font-weight: 650; }
+.kn-typed-entries { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); }
+.kn-typed-line { color: var(--text-3); }
+.kn-adoption { margin-bottom: 16px; border-radius: var(--radius-2xl); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.kn-adoption > summary { cursor: pointer; padding: 12px 16px; font-weight: 650; color: var(--text); }
+.kn-adoption-body { display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; }
+.kn-adoption-doc { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kn-adoption-units { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.kn-adoption-unit { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-2); border-left: 3px solid var(--border-strong); }
+.kn-adoption-unit[data-tone="ok"] { border-left-color: var(--ok); }
+.kn-adoption-unit[data-tone="progress"] { border-left-color: var(--accent); }
+.kn-adoption-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.kn-adoption-unit[data-tone="ok"] .kn-adoption-label { color: var(--ok); }
+.kn-adoption-unit[data-tone="progress"] .kn-adoption-label { color: var(--accent-text); }
 .kn-viewer-body { padding: 18px 20px 26px; }
 .spec-doc { display: flex; flex-direction: column; gap: 14px; }
 .spec-req { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius-xl); background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }

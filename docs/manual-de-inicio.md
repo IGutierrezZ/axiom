@@ -705,7 +705,7 @@ Axiom adopta y potencia el estándar **OpenSpec**:
   ```bash
   axiom archive coldstart <nombre-cambio>
   ```
-* **Visor Web:** En `axiom ui`, la pestaña **Especificaciones** ofrece un árbol de navegación, buscador y visor con renderizado Markdown en tiempo real.
+* **Visor Web:** En `axiom ui`, la pestaña **Especificaciones** ofrece un árbol de navegación, buscador y visor con renderizado Markdown en tiempo real. Con `sdd.spec_documents` declarada, lista también los [documentos tipados](#la-spec-viva-es-openspec) de cada capacidad con sus entradas (una capacidad que solo tiene documentos tipados aparece igual) y su visor muestra cada documento junto a `spec.md`; un fichero de un tipo de la lista cerrada que el proyecto no activa no se lista y deja un aviso. Sin la clave, la pestaña es la de siempre. `axiom archive list` y `axiom archive show` leen el mismo catálogo.
 
 ### Identificadores de requisito únicos (`check-ids`)
 
@@ -777,7 +777,7 @@ La adopción es un cambio SDD ordinario (kickoff, compuertas y archivado) cuya f
    ```bash
    axiom archive adopt status
    ```
-   Cuenta, por cada documento del legado (los de `sdd.legacy_sources` y los que citan los inventarios y los `Origen:` de los cambios archivados), cuántas unidades están **adoptadas** (con su cambio y su requisito o entrada de documento tipado, según los `Origen:` de los cambios archivados y de la spec viva), **descartadas** (`## Descartado` de un cambio archivado) y **pendientes**; la orden no tiene columna de cambios activos: lo que un cambio sin archivar está adoptando aparece como pendiente. Lo pendiente es progreso, no un fallo: sale con `0` aunque queden unidades. Un ancla reclamada que ya no existe en el documento (por ejemplo, un encabezado renombrado), un documento ausente, uno de más de 32 MiB o una entrada inválida de `sdd.legacy_sources` son avisos. `--json` emite el esquema `axiom.openspec-adoption-status/v1`, con los documentos ordenados por ruta. No acepta `--change`, `--source` ni `--exclude`; en `multirepo` opera sobre el repositorio de especificaciones.
+   Cuenta, por cada documento del legado (los de `sdd.legacy_sources` y los que citan los inventarios y los `Origen:` de los cambios archivados), cuántas unidades están **adoptadas** (con su cambio y su requisito o entrada de documento tipado, según los `Origen:` de los cambios archivados y de la spec viva), **descartadas** (`## Descartado` de un cambio archivado) y **pendientes**; la orden no tiene columna de cambios activos: lo que un cambio sin archivar está adoptando aparece como pendiente. Lo pendiente es progreso, no un fallo: sale con `0` aunque queden unidades. Un ancla reclamada que ya no existe en el documento (por ejemplo, un encabezado renombrado), un documento ausente, uno de más de 32 MiB o una entrada inválida de `sdd.legacy_sources` son avisos. `--json` emite el esquema `axiom.openspec-adoption-status/v1`, con los documentos ordenados por ruta. No acepta `--change`, `--source` ni `--exclude`; en `multirepo` opera sobre el repositorio de especificaciones. En `axiom ui`, el panel plegable **Avance de la adopción** de la pestaña **Especificaciones** muestra el mismo informe (`GET /api/archive/adoption`): se calcula solo al abrirlo, no escribe nada y presenta lo pendiente como avance.
 
 Los documentos de origen no se modifican. La propuesta de `technical_context` que sugiere el inventario la decide la persona.
 

@@ -22,7 +22,7 @@ func runArchiveAdoptStatus(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	opts := adoption.StatusOptions{ContextPaths: technicalContextPaths(loc.Declarations.TechnicalContext)}
+	opts := adoption.StatusOptions{ContextPaths: loc.Declarations.TechnicalContext.DeclaredPaths()}
 	if loc.Declarations.SDD != nil {
 		opts.LegacySources = loc.Declarations.SDD.LegacySources
 	}

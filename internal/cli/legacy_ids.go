@@ -19,7 +19,7 @@ func legacyRequirementIDs(loc workspace.Location, pattern reqid.Pattern) ([]stri
 	if loc.Declarations.SDD == nil || len(loc.Declarations.SDD.LegacySources) == 0 {
 		return nil, nil, nil
 	}
-	read, err := adoption.LegacyIDs(loc.WorkspaceRoot, loc.Declarations.SDD.LegacySources, technicalContextPaths(loc.Declarations.TechnicalContext), pattern)
+	read, err := adoption.LegacyIDs(loc.WorkspaceRoot, loc.Declarations.SDD.LegacySources, loc.Declarations.TechnicalContext.DeclaredPaths(), pattern)
 	if err != nil {
 		return nil, nil, fmt.Errorf("los requisitos del legado declarados en sdd.legacy_sources (axiom.yaml) no se pueden leer: %w; corrige esa ruta en sdd.legacy_sources, o retírala de la lista si esa área ya se adoptó", err)
 	}
@@ -46,5 +46,5 @@ func LegacySourceWarnings(loc workspace.Location) []string {
 	if loc.Declarations.SDD == nil || len(loc.Declarations.SDD.LegacySources) == 0 {
 		return nil
 	}
-	return adoption.AuditLegacy(loc.WorkspaceRoot, loc.Declarations.SDD.LegacySources, technicalContextPaths(loc.Declarations.TechnicalContext))
+	return adoption.AuditLegacy(loc.WorkspaceRoot, loc.Declarations.SDD.LegacySources, loc.Declarations.TechnicalContext.DeclaredPaths())
 }

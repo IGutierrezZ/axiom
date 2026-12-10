@@ -21,6 +21,8 @@ type LivingSpecEntry struct {
 	Requirements   []RequirementMeta `json:"requirements"`
 	TotalScenarios int               `json:"total_scenarios"`
 	LastModified   time.Time         `json:"last_modified"`
+	// Documents son los documentos tipados activados (sdd.spec_documents) de la capacidad.
+	Documents []SpecDocument `json:"documents,omitempty"`
 }
 
 // LivingCatalog agrupa todas las especificaciones vivas consolidadas en el workspace.

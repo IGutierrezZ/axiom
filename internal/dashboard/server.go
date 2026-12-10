@@ -156,6 +156,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/skills/reject", s.handleSkillsReject)
 	s.mux.HandleFunc("/api/archive/specs", s.handleArchiveSpecs)
 	s.mux.HandleFunc("/api/archive/specs/", s.handleArchiveSpecDetail)
+	s.mux.HandleFunc("/api/archive/adoption", s.handleArchiveAdoption)
 	s.mux.HandleFunc("/api/ecosystem/doctor", s.handleEcosystemDoctor)
 	s.mux.HandleFunc("/api/ecosystem/doctor/action", s.handleEcosystemDoctorAction)
 	s.mux.HandleFunc("/api/ecosystem/doctor/bundle", s.handleEcosystemDoctorBundle)
@@ -843,39 +844,6 @@ func (s *Server) handleSkillsScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.respondJSON(w, http.StatusOK, report)
-}
-
-func (s *Server) handleArchiveSpecs(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	catalog, err := s.service.GetLivingSpecs(r.Context())
-	if err != nil {
-		s.respondError(w, http.StatusInternalServerError, "living_specs_unreadable", err)
-		return
-	}
-	s.respondJSON(w, http.StatusOK, catalog)
-}
-
-func (s *Server) handleArchiveSpecDetail(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-	domain, ok := s.panelName(w, strings.TrimPrefix(r.URL.Path, "/api/archive/specs/"), "Dominio de especificación requerido")
-	if !ok {
-		return
-	}
-	entry, content, err := s.service.GetLivingSpecDetail(domain)
-	if err != nil {
-		s.respondJSON(w, nameErrorStatus(err, http.StatusNotFound), map[string]string{"error": err.Error()})
-		return
-	}
-	s.respondJSON(w, http.StatusOK, map[string]interface{}{
-		"entry":   entry,
-		"content": content,
-	})
 }
 
 func (s *Server) handleEcosystemSync(w http.ResponseWriter, r *http.Request) {
