@@ -1072,7 +1072,7 @@ func TestResolveRoutesToAwaitGateWhenABlockReviewGateIsPending(t *testing.T) {
 	if status.NextRecommended != "await-gate" {
 		t.Fatalf("NextRecommended = %q, want await-gate", status.NextRecommended)
 	}
-	if !strings.Contains(strings.Join(status.BlockedReasons, "\n"), `gate "spec"`) {
+	if !strings.Contains(strings.Join(status.BlockedReasons, "\n"), `compuerta de revisión "spec"`) {
 		t.Fatalf("BlockedReasons = %v, want a genuine reason naming the pending spec gate", status.BlockedReasons)
 	}
 	if status.Dependencies.Archive != DependencyBlocked {
