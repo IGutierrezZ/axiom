@@ -13,7 +13,7 @@
 
 import { api, escapeHtml } from './core/api.js';
 import { $, button, toast, setBusy } from './core/components.js';
-import { brandVersionTag, restartButtonView } from './core/ecosystem.js';
+import { brandVersionTag, restartButtonView, servedVersionChanged } from './core/ecosystem.js';
 import { icon } from './core/icons.js';
 import { state, set, on } from './core/state.js';
 
@@ -34,6 +34,14 @@ const PHASE_LABEL = {
 
 let pollTimer = null;
 let pollErrors = 0;
+
+// Reinicio desde fuera del panel: si el servidor pasa a servir otra versión (otro binario
+// instalado, otro `axiom ui`), esta página sigue con el HTML y el JS anteriores. Se vigila
+// GET /api/health, que es barato, cada SERVER_WATCH_MS y al volver a la pestaña, y se ofrece
+// recargar. loadedVersion es la versión que servía el servidor al cargar la página.
+const SERVER_WATCH_MS = 30000;
+let loadedVersion = '';
+let servedVersion = '';
 
 // «Actualizar» de Ecosistema usa el mismo trabajo (kind «ecosystem»). Si lo lanzó
 // esta página, su avance y su resultado se pintan en la tarjeta de Ecosistema y el
@@ -122,6 +130,14 @@ function renderJob(banner, job) {
 export function renderUpdateBanner() {
   const banner = $('#update-banner');
   if (!banner) return;
+  if (servedVersion) {
+    banner.className = 'alert alert-warn update-banner';
+    banner.setAttribute('role', 'status');
+    banner.hidden = false;
+    banner.innerHTML = `${icon('refresh', 18)}<p class="grow">El dashboard se ha reiniciado con Axiom <strong class="mono">${escapeHtml(servedVersion)}</strong> y esta página sigue con la <span class="mono">${escapeHtml(loadedVersion)}</span>. Recarga para usar la versión que sirve ahora.</p>`
+      + button({ label: 'Recargar', iconName: 'refresh', variant: 'primary', size: 'sm', attrs: 'data-action="update-reload"' });
+    return;
+  }
   const job = state.updateJob;
   if (job && job.phase && job.phase !== 'idle' && !ownedByEcosystem(job) && (job.running || !isDismissed(job))) {
     banner.hidden = false;
@@ -184,9 +200,44 @@ async function recheck(btn) {
   const info = await checkVersion({ refresh: true });
   restore();
   if (info && (info.below_project_min || info.status === 'update_available' || info.status === 'restart_required')) return;
-  if (info && info.status === 'up_to_date') toast('Axiom ya está en la última versión.', 'ok');
+  if (info && info.status === 'up_to_date') toast(UP_TO_DATE_MESSAGE, 'ok');
   else if (info && info.status === 'dev_build') toast('Esta es una compilación de desarrollo: no se compara con las releases.', 'warn');
   else toast('No se pudo comprobar la versión nueva. Inténtalo más tarde.', 'bad');
+}
+
+// El aviso compara con releases publicadas, no con main: lo dice para que nadie espere ver ahí
+// los cambios recién fusionados.
+const UP_TO_DATE_MESSAGE = 'Axiom ya está en la última release publicada. Para traer lo último de main, usa «Buscar en main» en Ecosistema.';
+
+// watchServedVersion compara la versión que sirve el servidor con la de la carga. No avisa
+// mientras esta página sigue su propia actualización o reinicio: ese camino ya recarga solo.
+async function watchServedVersion() {
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    if (!response.ok) return;
+    const health = await response.json();
+    const served = (health && typeof health.version === 'string') ? health.version : '';
+    if (!loadedVersion) {
+      loadedVersion = served;
+      return;
+    }
+    if (updateStarted || restartFrom !== null || served === servedVersion) return;
+    if (servedVersionChanged(loadedVersion, served)) {
+      servedVersion = served;
+      renderUpdateBanner();
+    }
+  } catch (err) {
+    // el servidor se está reiniciando o no hay red: se vuelve a mirar en la siguiente vuelta
+  }
+}
+
+function startServerWatch() {
+  watchServedVersion();
+  window.setInterval(watchServedVersion, SERVER_WATCH_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') watchServedVersion();
+  });
+  window.addEventListener('focus', watchServedVersion);
 }
 
 function stopPolling() {
@@ -431,8 +482,10 @@ export function initUpdate() {
       if (target.dataset.action === 'update-recheck') recheck(target);
       if (target.dataset.action === 'update-now') startUpdate(target);
       if (target.dataset.action === 'update-dismiss') dismiss();
+      if (target.dataset.action === 'update-reload') window.location.reload();
     });
   }
   checkVersion();
   resumeUpdate();
+  startServerWatch();
 }

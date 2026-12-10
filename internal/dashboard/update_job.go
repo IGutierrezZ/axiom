@@ -241,7 +241,7 @@ func (s *Service) runUpdateJob(force bool) {
 		s.restartWithInstalled(info)
 		return
 	case info.Status == versionStatusUpToDate:
-		j.finish(updatePhaseDone, "Axiom ya está en la última versión.", "", nil)
+		j.finish(updatePhaseDone, "Axiom ya está en la última release publicada. Para traer lo último de main, usa «Buscar en main» en Ecosistema.", "", nil)
 		return
 	case info.Status == versionStatusDevBuild:
 		j.finish(updatePhaseDone, "Esta es una compilación de desarrollo: no se actualiza automáticamente.", "", nil)
