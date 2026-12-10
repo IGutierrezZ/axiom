@@ -5,8 +5,17 @@ import assert from 'node:assert/strict';
 import {
   doctorSections, statusView, categoryText, sortChecks, healthSummary, formatBytes,
   formatEcosystemUpgradeSequence, upgradeJobResult, presentUpgradeError, mainCheckView, visibleAgents,
-  brandVersionTag, restartButtonView, failureParts, backupSourceLabel, operationOutcome, upgradeVersionInput, upgradeVersionConfirm
+  brandVersionTag, restartButtonView, failureParts, backupSourceLabel, operationOutcome, upgradeVersionInput, upgradeVersionConfirm,
+  servedVersionChanged
 } from '../assets/js/core/ecosystem.js';
+
+test('servedVersionChanged solo avisa cuando el servidor sirve otra versión conocida', () => {
+  assert.equal(servedVersionChanged('v4.1.1-0.20261210164301-cfe2bf217a67', 'v4.1.1-0.20261210210417-e26b40863a28'), true);
+  assert.equal(servedVersionChanged('v4.1.1', 'v4.1.1'), false);
+  assert.equal(servedVersionChanged('', 'v4.1.1'), false);
+  assert.equal(servedVersionChanged('v4.1.1', ''), false);
+  assert.equal(servedVersionChanged('v4.1.1', undefined), false);
+});
 
 test('statusView y categoryText traducen y dejan pasar lo desconocido', () => {
   assert.deepEqual(statusView('warning'), { text: 'Aviso', tone: 'warn', icon: 'alert' });

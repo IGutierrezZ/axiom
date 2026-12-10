@@ -215,3 +215,31 @@ func TestUpdateJobUIShowsThePostUpdateSyncResult(t *testing.T) {
 		}
 	}
 }
+
+// Si el dashboard se reinicia desde fuera de la página (otro binario instalado, otro
+// `axiom ui`), la página abierta lo detecta por la versión que publica /api/health y ofrece
+// recargar en lugar de seguir con el HTML y el JS anteriores.
+func TestUpdateBannerOffersReloadWhenTheServerRestartsOutsideThePage(t *testing.T) {
+	t.Parallel()
+	src := readAsset(t, "js/update.js")
+	watch := funcBody(t, src, "watchServedVersion")
+	for _, marker := range []string{"fetch('/api/health'", "servedVersionChanged(loadedVersion, served)", "updateStarted || restartFrom !== null"} {
+		if !strings.Contains(watch, marker) {
+			t.Errorf("watchServedVersion no contiene %q", marker)
+		}
+	}
+	start := funcBody(t, src, "startServerWatch")
+	for _, marker := range []string{"setInterval(watchServedVersion", "'visibilitychange'", "'focus', watchServedVersion"} {
+		if !strings.Contains(start, marker) {
+			t.Errorf("startServerWatch no contiene %q", marker)
+		}
+	}
+	for _, marker := range []string{"data-action=\"update-reload\"", "'update-reload') window.location.reload()", "startServerWatch();"} {
+		if !strings.Contains(src, marker) {
+			t.Errorf("js/update.js no contiene %q", marker)
+		}
+	}
+	if !strings.Contains(src, "última release publicada") || !strings.Contains(src, "Buscar en main") {
+		t.Error("el aviso de «al día» debe decir que compara con releases y remitir a «Buscar en main»")
+	}
+}

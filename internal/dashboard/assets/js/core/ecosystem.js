@@ -216,6 +216,14 @@ export function restartButtonView(info) {
   return { emphasis: false, label: 'Reiniciar', title: 'Reinicia el dashboard con el Axiom instalado. Si hay una versión publicada más reciente, la instala antes.' };
 }
 
+// servedVersionChanged dice si el servidor sirve ya otra versión de Axiom que la que había al
+// cargar la página: pasa cuando el dashboard se reinicia desde fuera (otro `axiom ui`, otro
+// binario instalado) y la página sigue con el HTML y el JS anteriores. Sin las dos versiones
+// no se afirma nada.
+export function servedVersionChanged(loaded, served) {
+  return typeof loaded === 'string' && typeof served === 'string' && loaded !== '' && served !== '' && loaded !== served;
+}
+
 // ---- Última operación ------------------------------------------------------------------
 
 export const OPERATION_LABEL = {
