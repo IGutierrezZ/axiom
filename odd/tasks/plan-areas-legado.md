@@ -129,7 +129,8 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 - 2026-12-10: exploración hecha y documento creado.
 - 2026-12-10: T1 hecha (`8ea9441e9`). Local: `gofmt -l` y `go vet ./internal/adoption/ ./internal/hub/` limpios; RED/GREEN de Go en la CI de la PR.
 - 2026-12-10: T2 hecha (`85e6335b9`). `go vet` de `internal/adoption`, `internal/hub` e `internal/dashboard` y `gofmt -l` limpios; se actualiza la prueba del panel `internal/dashboard/projects_adoption_test.go` a la instrucción por secciones.
-- 2026-12-10: T3 hecha. `node --test internal/dashboard/jstest/projectform.test.mjs`: 14/14 en verde; `node --check` de `projects.js` limpio; `go vet ./internal/dashboard/` limpio; `axiom archive integrate --odd plan-areas-legado` compuso `multi-project-hub` (RF-HUB-10 y RF-HUB-11 modificados).
+- 2026-12-10: T3 hecha (`4edd4845b`). `node --test internal/dashboard/jstest/projectform.test.mjs`: 14/14 en verde; `node --check` de `projects.js` limpio; `go vet ./internal/dashboard/` limpio; `axiom archive integrate --odd plan-areas-legado` compuso `multi-project-hub` (RF-HUB-10 y RF-HUB-11 modificados).
+- 2026-12-10: ajuste del trinquete de tamaños (`TestProductionSizesDoNotGrow`): el informe de adopción sale de `Initializer.Init` a `initAdoptionReport`; `Init` baja de 191 a 181 líneas y `.size-baseline.txt` baja con él. `gofmt` y `go vet ./internal/hub/` limpios.
 
 ## Siguiente paso
 

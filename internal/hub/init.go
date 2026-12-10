@@ -326,26 +326,8 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		}
 	}
 
-	// 4. Informe de adopción (RF-HUB-11): el plan del legado del repositorio de
-	// especificaciones (`sdd.legacy_sources` del axiom.yaml resultante, si lo declara), de
-	// solo lectura, y la instrucción para lanzar la adopción desde el agente. No ejecuta nada
-	// ni crea el cambio de adopción. Un fallo del escaneo deja el informe ausente.
-	var adoptionReport *adoption.Summary
-	var areas []AdoptionArea
-	adoptionInstruction := ""
-	var legacy []string
-	if decl := workspace.ReadDeclarations(configPath); decl.SDD != nil {
-		legacy = decl.SDD.LegacySources
-	}
-	if summary, planned, ok := adoptionSummary(workspaceRoot, legacy); ok {
-		if !summary.Empty() {
-			adoptionReport = &summary
-			if summary.SourceCount > 0 {
-				areas = adoptionAreas(planned)
-				adoptionInstruction = adoptionInstructionFor(absPath, areas)
-			}
-		}
-	}
+	// 4. Informe de adopción (RF-HUB-11), de solo lectura: no ejecuta nada ni crea el cambio.
+	adoptionReport, areas, adoptionInstruction := initAdoptionReport(absPath, workspaceRoot, configPath)
 
 	return &InitResult{
 		ConfigPath:          configPath,
@@ -463,6 +445,27 @@ func buildAxiomYamlWithRoles(name, topology, specsRepo, root, domainContext stri
 	}
 
 	return sb.String()
+}
+
+// initAdoptionReport compone el informe de adopción del alta (RF-HUB-11): el plan del legado
+// del repositorio de especificaciones (`sdd.legacy_sources` del axiom.yaml resultante, si lo
+// declara), sus áreas con el cambio propuesto y la instrucción para lanzar la adopción desde
+// el agente. Sin orígenes ni candidatos no hay informe; sin orígenes no hay áreas ni
+// instrucción; un fallo del escaneo deja el informe ausente.
+func initAdoptionReport(masterPath, workspaceRoot, configPath string) (*adoption.Summary, []AdoptionArea, string) {
+	var legacy []string
+	if decl := workspace.ReadDeclarations(configPath); decl.SDD != nil {
+		legacy = decl.SDD.LegacySources
+	}
+	summary, planned, ok := adoptionSummary(workspaceRoot, legacy)
+	if !ok || summary.Empty() {
+		return nil, nil, ""
+	}
+	if summary.SourceCount == 0 {
+		return &summary, nil, ""
+	}
+	areas := adoptionAreas(planned)
+	return &summary, areas, adoptionInstructionFor(masterPath, areas)
 }
 
 // maxAdoptionAreas es el número de áreas que la instrucción del alta enumera.
