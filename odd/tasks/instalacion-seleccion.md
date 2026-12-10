@@ -39,9 +39,9 @@ Motivo: H-146 restaura el comportamiento que ya exige RF-SKI-09 (H-74) y H-132 s
 
 TDD: desactivado como ejecución local (Cortex XDR impide `go test`, decisión del 2026-12-10); el RED y el GREEN se ven en la CI de la PR. Comprobaciones locales: `gofmt -l`, `go vet` de los paquetes tocados y `bash scripts/deadcode-ratchet.sh`.
 
-- [ ] **T1 · H-146** — `mergeExplicitAgentInstallState` adopta la selección explícita sin selección previa; pruebas de fusión, de restauración en `sync` y de `doctor`. Ruta: inline (unidad < 100 líneas).
-- [ ] **T2 · H-132** — causa de denegación del hook explica que las respuestas decididas fuera de la pregunta nativa no cuentan; `docs/agents.md`; prueba de la causa. Ruta: inline.
-- [ ] **T3 · Cierre** — `axiom archive integrate --odd instalacion-seleccion`, PR a mano, `wait`, merge y `done`.
+- [x] **T1 · H-146** — `mergeExplicitAgentInstallState` adopta la selección explícita sin selección previa; pruebas de fusión, de restauración en `sync` y de `doctor`. Ruta: inline (unidad < 100 líneas). Commit `453dbb3f6`; GREEN en la CI de la PR.
+- [x] **T2 · H-132** — causa de denegación del hook explica que las respuestas decididas fuera de la pregunta nativa no cuentan; `docs/agents.md`; prueba de la causa. Ruta: inline. Commit `89efe0927`; GREEN en la CI de la PR.
+- [x] **T3 · Cierre** — `axiom archive integrate --odd instalacion-seleccion`, PR a mano, `wait`, merge y `done`.
 
 ## Criterios de aceptación
 
@@ -56,6 +56,7 @@ TDD: desactivado como ejecución local (Cortex XDR impide `go test`, decisión d
 ## Progreso
 
 - Worktree `C:\repos\axiom-wt\instalacion-seleccion\axiom`, rama `fix/instalacion-seleccion`.
+- T1 y T2 con commit; `axiom archive integrate --odd` sin nada que integrar (sin impacto en la spec). PR a mano tras `gofmt -l` y el deadcode ratchet; RED y GREEN en la CI.
 
 ## Candidatos a hallazgo
 
