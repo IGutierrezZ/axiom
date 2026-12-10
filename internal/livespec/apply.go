@@ -117,6 +117,11 @@ func (i Integration) Apply() ([]string, error) {
 			files = append(files, fileWrite{Path: c.Path, Content: []byte(c.Content), Name: c.Name})
 		}
 	}
+	for _, d := range i.Documents {
+		if d.Outcome != OutcomeAlready {
+			files = append(files, fileWrite{Path: d.Path, Content: []byte(d.Content), Name: d.Capability + "/" + d.Type})
+		}
+	}
 	if i.docText != "" {
 		// El documento ODD reescrito va en el mismo conjunto atómico, el último (RF-OLS-02).
 		files = append(files, fileWrite{Path: i.docPath, Content: []byte(i.docText), Name: "documento ODD " + i.Feature})

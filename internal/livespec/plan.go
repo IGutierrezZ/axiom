@@ -64,7 +64,9 @@ type Integration struct {
 	Impact       string
 	Reason       string // el motivo del marcador, cuando Impact es ImpactNone
 	Capabilities []CapabilityPlan
-	Context      *ContextReport
+	// Documents son los documentos de spec tipados del documento ODD (prov:SPD:5).
+	Documents []DocumentPlan
+	Context   *ContextReport
 	// Assignments es el mapa de provisional a definitivo con el estado de cada entrada
 	// (RF-RID-14); vacío sin provisionales.
 	Assignments []PlannedEntry
@@ -87,6 +89,11 @@ type Integration struct {
 func (i Integration) NothingToIntegrate() bool {
 	for _, c := range i.Capabilities {
 		if c.Outcome != OutcomeAlready {
+			return false
+		}
+	}
+	for _, d := range i.Documents {
+		if d.Outcome != OutcomeAlready {
 			return false
 		}
 	}
@@ -200,6 +207,12 @@ func PlanIntegration(loc workspace.Location, doc FeatureDoc, reg *Registry) (Int
 		plan.Requirements.Modifies = append(plan.Requirements.Modifies, declared.Modifies...)
 		plan.Requirements.Creates = append(plan.Requirements.Creates, declared.Creates...)
 	}
+	enabled := specDocumentsEnabled(loc)
+	for _, d := range doc.Documents {
+		if !enabled[d.Type] {
+			return Integration{}, disabledDocument(d)
+		}
+	}
 	idPlan, err := PlanIDs(IDPlanInput{Pattern: pattern, Capabilities: sources, Registry: reg, Trace: trace, Citations: citations})
 	if err != nil {
 		return Integration{}, err
@@ -244,6 +257,17 @@ func PlanIntegration(loc workspace.Location, doc FeatureDoc, reg *Registry) (Int
 	}
 	if plan.Duplicates, err = checkDuplicates(reg, resulting, idPlan.Written); err != nil {
 		return Integration{}, err
+	}
+	for _, d := range doc.Documents {
+		text := d.Text
+		if idPlan.Map.Count() > 0 {
+			text = idPlan.Map.Substitute(text)
+		}
+		step, err := planDocument(loc, d, text, "el documento ODD `"+docRel+"`")
+		if err != nil {
+			return Integration{}, err
+		}
+		plan.Documents = append(plan.Documents, step)
 	}
 
 	if doc.text != "" {

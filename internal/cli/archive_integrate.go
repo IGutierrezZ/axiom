@@ -124,6 +124,7 @@ func renderArchiveIntegrateHelp(stdout io.Writer) error {
 		"  con la misma composición que el archivado SDD. Cada capacidad lleva su delta en un bloque ```openspec bajo `### Capacidad: <dominio>`.",
 		"  Todo o nada: valida y compone todas las capacidades en memoria antes de escribir ninguna. Es idempotente: repetirla no cambia nada.",
 		fmt.Sprintf("  Un `### Requirement:` ADDED lleva su `(%s)` en el título; si el identificador ya existe en openspec/specs/ o en la delta de un cambio activo, se rechaza con el siguiente número libre.", reqid.Default().Compact()),
+		"  Con `sdd.spec_documents` en axiom.yaml, una capacidad puede traer además una valla ```openspec <tipo> por documento de spec tipado (glosario, modelo-datos, flujos, interfaz, integraciones o seguridad) con `## ADDED|MODIFIED|REMOVED|RENAMED Entries`: se compone por título en openspec/specs/<dominio>/<tipo>.md; un tipo no activado se rechaza.",
 		"  Un documento con `Tipo: bug` declara su impacto: una `## Spec viva` con delta, o una sección `## Impacto en la spec` con la línea exacta `Sin impacto en la spec` y una línea `Motivo: <una línea>`.",
 		"  Con `technical_context` en axiom.yaml, rechaza que la rama modifique rutas de referencia (modo reference) o no se pueda determinar su base, e informa de las rutas mantenidas que tocó.",
 		"  Un ADDED puede llevar un identificador provisional `(" + reqid.ProvisionalText("<serie>", "<ordinal>") + ")` en lugar del número: la orden asigna el siguiente número libre de la serie y reescribe el propio documento ODD (la valla `openspec` de `## Spec viva` y sus líneas `Cubre:`) en el mismo conjunto atómico, y deja el mapa en la sección `## Identificadores asignados` y en el informe.",
@@ -214,6 +215,7 @@ func oddIntegrateReportText(report livespec.Report) string {
 			fmt.Fprintf(&b, "  - %s: %s (%s)\n", c.Name, c.Outcome, c.Path)
 		}
 	}
+	b.WriteString(livespec.DocumentLines(report.Documents))
 	if len(report.Assignments) > 0 {
 		b.WriteString("\nIdentificadores asignados:\n")
 		for _, a := range report.Assignments {

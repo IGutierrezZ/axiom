@@ -38,6 +38,9 @@ type DocumentDelta struct {
 	// Line es la línea (desde 1) de origen en File: la `### Capacidad:` de un documento ODD;
 	// 0 en un fichero propio.
 	Line int
+	// TextLine es, en un documento ODD, la línea (desde 1) en la que empieza Text, la
+	// siguiente a la de apertura de la valla; 0 en un fichero propio.
+	TextLine int
 }
 
 // DocumentPlan es la integración calculada de un documento tipado.
