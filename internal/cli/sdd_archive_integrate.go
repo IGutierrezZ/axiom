@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -31,6 +32,12 @@ import (
 // `--check` ejecuta lo mismo salvo la guarda y la escritura, y sobre un cambio ya archivado
 // comprueba que cada definitivo de su traza aparece una sola vez en su capacidad.
 func RunSDDArchiveIntegrate(args []string, stdout io.Writer) error {
+	return runSDDArchiveIntegrate(args, stdout, os.Stderr)
+}
+
+// runSDDArchiveIntegrate es RunSDDArchiveIntegrate con la salida de error inyectable: con
+// `--json` los avisos de la lectura del legado salen por stderr para no romper el JSON.
+func runSDDArchiveIntegrate(args []string, stdout, stderr io.Writer) error {
 	if hasGovernanceHelpFlag(args) {
 		return renderSDDArchiveIntegrateHelp(stdout)
 	}
@@ -106,10 +113,11 @@ func RunSDDArchiveIntegrate(args []string, stdout io.Writer) error {
 		}
 	}
 
-	legacy, _, err := legacyRequirementIDs(loc, pattern)
+	legacy, legacyWarnings, err := legacyRequirementIDs(loc, pattern)
 	if err != nil {
 		return fmt.Errorf("sdd archive-integrate: %w y vuelve a ejecutar `%s`; no se ha escrito nada", err, retry)
 	}
+	writeLegacyWarnings(stdout, stderr, *asJSON, legacyWarnings)
 	registry, err := livespec.LoadRegistry(loc.PlanningHome, livespec.RegistryOptions{Pattern: pattern, ExcludeChange: *change, Legacy: legacy})
 	if err != nil {
 		return fmt.Errorf("sdd archive-integrate: %w; vuelve a ejecutar `%s` cuando se pueda leer; no se ha escrito nada", err, retry)

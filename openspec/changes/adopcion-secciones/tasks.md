@@ -80,9 +80,9 @@ Superficie prohibida (no se edita): `internal/workspace/sdd.go`, `internal/lives
 
 ## Fase 6: Avisos de archive-integrate (unidad 6)
 
-- [ ] 6.1 RED en `internal/cli/archive_integrate_legacy_test.go`: `TestArchiveIntegrateWarnsLegacyBinariesOnStdout`, `TestArchiveIntegrateJSONWarnsLegacyBinariesOnStderr` (el stdout sigue siendo JSON válido) y `TestSDDArchiveIntegrateWarnsLegacyBinaries`. Observar RED.
-- [ ] 6.2 GREEN: `runArchiveIntegrate(args, stdout, stderr io.Writer)` en `internal/cli/archive_integrate.go` (la pública `RunArchiveIntegrate` delega con `os.Stderr`) y `runSDDArchiveIntegrate` en `internal/cli/sdd_archive_integrate.go` (la pública delega con `os.Stderr`), con el precedente de `runSDDArchiveComposeWithStderr`; cada aviso sale como `Aviso: <texto>` por stdout sin `--json` o por stderr con `--json`; el archivo no se bloquea. Las firmas públicas y el despacho de `cmd/axiom` no cambian.
-- [ ] 6.3 Verificar: `go test ./internal/cli -count=1 -run 'TestArchiveIntegrate|TestSDDArchiveIntegrate'` y `go vet ./internal/cli/`. Documentar los avisos en `docs/migracion-sdd-propio.md`. Commit de la unidad 6.
+- [x] 6.1 RED en `internal/cli/archive_integrate_legacy_test.go`: `TestArchiveIntegrateWarnsLegacyBinariesOnStdout`, `TestArchiveIntegrateJSONWarnsLegacyBinariesOnStderr` (el stdout sigue siendo JSON válido) y `TestSDDArchiveIntegrateWarnsLegacyBinaries`. Observar RED.
+- [x] 6.2 GREEN: `runArchiveIntegrate(args, stdout, stderr io.Writer)` en `internal/cli/archive_integrate.go` (la pública `RunArchiveIntegrate` delega con `os.Stderr`) y `runSDDArchiveIntegrate` en `internal/cli/sdd_archive_integrate.go` (la pública delega con `os.Stderr`), con el precedente de `runSDDArchiveComposeWithStderr`; cada aviso sale como `Aviso: <texto>` por stdout sin `--json` o por stderr con `--json`; el archivo no se bloquea. Las firmas públicas y el despacho de `cmd/axiom` no cambian.
+- [x] 6.3 Verificar: `go test ./internal/cli -count=1 -run 'TestArchiveIntegrate|TestSDDArchiveIntegrate'` y `go vet ./internal/cli/`. Documentar los avisos en `docs/migracion-sdd-propio.md`. Commit de la unidad 6.
   Cubre: RF-RID-18
 
 ## Fase 7: adopt status (unidad 7)

@@ -34,6 +34,12 @@ import (
 // última comprobación. Con `--check` (RF-OLS-10) recorre exactamente la misma secuencia
 // salvo la guarda de rama y la escritura: no escribe nada.
 func RunArchiveIntegrate(args []string, stdout io.Writer) error {
+	return runArchiveIntegrate(args, stdout, os.Stderr)
+}
+
+// runArchiveIntegrate es RunArchiveIntegrate con la salida de error inyectable: con `--json`
+// los avisos de la lectura del legado salen por stderr para no romper el JSON de stdout.
+func runArchiveIntegrate(args []string, stdout, stderr io.Writer) error {
 	if hasGovernanceHelpFlag(args) {
 		return renderArchiveIntegrateHelp(stdout)
 	}
@@ -89,10 +95,11 @@ func RunArchiveIntegrate(args []string, stdout io.Writer) error {
 		return fmt.Errorf("archive integrate: %w; corrige el documento y vuelve a ejecutar `%s`; no se ha escrito nada", err, command)
 	}
 
-	legacy, _, err := legacyRequirementIDs(loc, pattern)
+	legacy, legacyWarnings, err := legacyRequirementIDs(loc, pattern)
 	if err != nil {
 		return fmt.Errorf("archive integrate: %w y vuelve a ejecutar `%s`; no se ha escrito nada", err, command)
 	}
+	writeLegacyWarnings(stdout, stderr, parsed.asJSON, legacyWarnings)
 	registry, err := livespec.LoadRegistry(loc.PlanningHome, livespec.RegistryOptions{Pattern: pattern, Legacy: legacy})
 	if err != nil {
 		return fmt.Errorf("archive integrate: %w; vuelve a ejecutar `axiom archive integrate --odd %s` cuando se pueda leer; no se ha escrito nada", err, pathquote.ShellWord(parsed.feature))

@@ -185,7 +185,7 @@ La spec antigua pasa a `openspec/specs/` con cambios de adopción, **uno por ár
        - "requisitos/"
    ```
 
-2. **Declara en `sdd.legacy_sources` todo el legado aún no adoptado.** Así la numeración de cualquier cambio nuevo salta los identificadores que ya usa el documento antiguo y no los repite. Cuando un área se adopta, retira su ruta de la lista. El legado se lee entero: todo fichero de texto de hasta 32 MiB aporta sus identificadores, sin el tope de 2000 ficheros ni el filtro de nombre de `adopt scan`, y sin las rutas de `technical_context`; la ruta no admite ancla `#`.
+2. **Declara en `sdd.legacy_sources` todo el legado aún no adoptado.** Así la numeración de cualquier cambio nuevo salta los identificadores que ya usa el documento antiguo y no los repite. Cuando un área se adopta, retira su ruta de la lista. El legado se lee entero: todo fichero de texto de hasta 32 MiB aporta sus identificadores, sin el tope de 2000 ficheros ni el filtro de nombre de `adopt scan`, y sin las rutas de `technical_context`; la ruta no admite ancla `#`. Un binario (`.docx`, `.pdf`, imágenes) y un fichero de más de 32 MiB no se leen: `archive integrate` y `sdd archive-integrate` lo avisan con una línea `Aviso: ...` (por stdout en texto, por stderr con `--json`, de modo que el JSON de stdout sigue siendo válido) y nunca bloquean el archivo; convierte ese documento a texto o divídelo si sus requisitos deben ocupar números.
 3. **Decide las áreas.** El alta desde el panel (`axiom ui`) propone una por carpeta o documento, con su nombre de cambio (`adopcion-<área>`). Un documento de más de 2 MiB es un área por sí mismo.
 
 ### Cada área

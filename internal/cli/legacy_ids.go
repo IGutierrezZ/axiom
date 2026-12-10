@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
 	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
@@ -23,6 +24,19 @@ func legacyRequirementIDs(loc workspace.Location, pattern reqid.Pattern) ([]stri
 		return nil, nil, fmt.Errorf("los requisitos del legado declarados en sdd.legacy_sources (axiom.yaml) no se pueden leer: %w; corrige esa ruta en sdd.legacy_sources, o retírala de la lista si esa área ya se adoptó", err)
 	}
 	return read.IDs, read.Warnings, nil
+}
+
+// writeLegacyWarnings escribe los avisos de la lectura del legado, uno por línea con el prefijo
+// `Aviso: `: por stdout en texto y por stderr con `--json`, para que el JSON de stdout siga
+// siendo válido. Nunca bloquea el archivo (RF-RID-18).
+func writeLegacyWarnings(stdout, stderr io.Writer, asJSON bool, warnings []string) {
+	target := stdout
+	if asJSON {
+		target = stderr
+	}
+	for _, warning := range warnings {
+		_, _ = fmt.Fprintln(target, "Aviso: "+warning)
+	}
 }
 
 // LegacySourceWarnings audita `sdd.legacy_sources` sin leer contenido y devuelve los avisos de
