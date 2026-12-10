@@ -151,3 +151,25 @@ func SectionDigest(text string, anchors []string) (string, error) {
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
+
+// ScopeAnchors devuelve, ordenadas y sin repetir, las anclas que el alcance de un inventario
+// (las entradas de `scan --source`) pide del documento rel. Una entrada `rel#<ancla>` aporta
+// su ancla; si el alcance nombra el documento entero (`rel`), o no lo nombra con ancla,
+// devuelve nil: el documento se toma entero.
+func ScopeAnchors(scope []string, rel string) []string {
+	var anchors []string
+	seen := map[string]bool{}
+	for _, entry := range scope {
+		if entry == rel {
+			return nil
+		}
+		anchor, ok := strings.CutPrefix(entry, rel+"#")
+		if !ok || anchor == "" || seen[anchor] {
+			continue
+		}
+		seen[anchor] = true
+		anchors = append(anchors, anchor)
+	}
+	sort.Strings(anchors)
+	return anchors
+}

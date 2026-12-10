@@ -43,11 +43,11 @@ Superficie prohibida (no se edita): `internal/workspace/sdd.go`, `internal/lives
 
 ## Fase 2: Vigencia y cobertura por sección en check (unidad 2)
 
-- [ ] 2.1 RED: crear `internal/adoption/adoptcheck/check_scope_test.go` con `TestCheck_AlcanceDeSeccionSoloExigeEsaSeccion` (control sin ancla: falla `coverage`/`foreign_id_conflict`), `TestCheck_EditarOtraSeccionNoDesactualizaElInventario`, `TestCheck_EditarLaSeccionDelAlcanceLaDesactualiza`, `TestCheck_AnclaDelAlcanceDesaparecidaEsInventoryStale`, `TestCheck_OrigenDeOtraSeccionDelMismoDocumentoSeRechaza` y `TestCheck_ContinuacionRepiteLasAnclas`. Observar RED.
-- [ ] 2.2 GREEN: añadir `ScopeAnchors(scope []string, rel string) []string` a `internal/adoption/section.go` (nil significa documento entero).
-- [ ] 2.3 GREEN: en `internal/adoption/adoptcheck/check.go`, `checkCoverage` usa `ScopeAnchors` y `SectionDigest` para la vigencia (un ancla desaparecida es `inventory_stale` con la continuación que repite los `--source` con su ancla) y `checkOrigin` falla con `origin` cuando el ancla existe en el documento pero queda fuera del alcance (decisión 6, continuación con `SourceFlags`).
-- [ ] 2.4 Documentación en el mismo commit: ayuda de `check` en `internal/cli/archive_adopt.go` (alcance con anclas y `origin` de otra sección) y `internal/assets/skills/sdd-spec/references/openspec-adoption.md` (sin tocar la línea 20).
-- [ ] 2.5 Verificar: `go test ./internal/adoption/adoptcheck -count=1 -run 'TestCheck_Alcance|TestCheck_Editar|TestCheck_Ancla|TestCheck_Origen|TestCheck_Continuacion'`, `go test ./internal/cli -count=1 -run 'TestArchiveAdoptCheck'` y `go vet ./internal/adoption/...`. Commit de la unidad 2.
+- [x] 2.1 RED: crear `internal/adoption/adoptcheck/check_scope_test.go` con `TestCheck_AlcanceDeSeccionSoloExigeEsaSeccion` (control sin ancla: falla `coverage`/`foreign_id_conflict`), `TestCheck_EditarOtraSeccionNoDesactualizaElInventario`, `TestCheck_EditarLaSeccionDelAlcanceLaDesactualiza`, `TestCheck_AnclaDelAlcanceDesaparecidaEsInventoryStale`, `TestCheck_OrigenDeOtraSeccionDelMismoDocumentoSeRechaza` y `TestCheck_ContinuacionRepiteLasAnclas`. Observar RED.
+- [x] 2.2 GREEN: añadir `ScopeAnchors(scope []string, rel string) []string` a `internal/adoption/section.go` (nil significa documento entero).
+- [x] 2.3 GREEN: en `internal/adoption/adoptcheck/check.go`, `checkCoverage` usa `ScopeAnchors` y `SectionDigest` para la vigencia (un ancla desaparecida es `inventory_stale` con la continuación que repite los `--source` con su ancla) y `checkOrigin` falla con `origin` cuando el ancla existe en el documento pero queda fuera del alcance (decisión 6, continuación con `SourceFlags`).
+- [x] 2.4 Documentación en el mismo commit: ayuda de `check` en `internal/cli/archive_adopt.go` (alcance con anclas y `origin` de otra sección) y `internal/assets/skills/sdd-spec/references/openspec-adoption.md` (sin tocar la línea 20).
+- [x] 2.5 Verificar: `go test ./internal/adoption/adoptcheck -count=1 -run 'TestCheck_Alcance|TestCheck_Editar|TestCheck_Ancla|TestCheck_Origen|TestCheck_Continuacion'`, `go test ./internal/cli -count=1 -run 'TestArchiveAdoptCheck'` y `go vet ./internal/adoption/...`. Commit de la unidad 2.
   Cubre: RF-ADP-03, RF-ADP-07
 
 ## Fase 3: unit_already_adopted (unidad 3)

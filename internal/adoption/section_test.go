@@ -137,3 +137,19 @@ func TestSectionDigest_IgnoraElFinDeLinea(t *testing.T) {
 		t.Fatalf("la huella con CRLF (%s) debe igualar la de LF (%s), err = %v", crlf, lf, err)
 	}
 }
+
+func TestScopeAnchors(t *testing.T) {
+	scope := []string{"docs/a.md#b", "docs/a.md#a", "docs/otro.md#z", "docs/a.md#b", "docs/c.md"}
+	if got := ScopeAnchors(scope, "docs/a.md"); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("anclas de docs/a.md = %v", got)
+	}
+	if got := ScopeAnchors(scope, "docs/c.md"); got != nil {
+		t.Fatalf("documento entero debe dar nil, da %v", got)
+	}
+	if got := ScopeAnchors(append(scope, "docs/a.md"), "docs/a.md"); got != nil {
+		t.Fatalf("el documento entero absorbe sus anclas, da %v", got)
+	}
+	if got := ScopeAnchors(nil, "docs/a.md"); got != nil {
+		t.Fatalf("sin alcance debe dar nil, da %v", got)
+	}
+}

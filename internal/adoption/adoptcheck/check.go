@@ -391,6 +391,12 @@ func (c *checker) checkOrigin(a addedRequirement, o adoption.Origin) string {
 		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s»: el ancla `#%s` no existe en %s; copia el ancla del inventario (%s)", a.req.Name, o.Anchor, rel, adoption.InventoryFileName)
 		return rel
 	}
+	if _, inScope := c.invUnits[unitKey(rel, o.Anchor)]; c.inv != nil && c.invPaths[rel] && !inScope {
+		widened := adoption.SourceFlags(append(append([]string{}, c.inv.Scope...), rel+"#"+o.Anchor))
+		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» cita `#%s`, que existe en %s pero está fuera del alcance del inventario (%s); cita una unidad del alcance o amplía el alcance con `axiom archive adopt scan --change %s%s`",
+			a.req.Name, o.Anchor, rel, strings.Join(c.inv.Scope, ", "), pathquote.ShellWord(c.change), widened)
+		return rel
+	}
 	return rel
 }
 
@@ -445,11 +451,36 @@ func (c *checker) checkCoverage(origins map[string]bool, discards []adoption.Dis
 				c.fail(RuleInventoryStale, src.Path, "el origen del inventario ya no se puede leer (%v); vuelve a generar el inventario con `%s`", readErr, c.scanCommand)
 				continue
 			}
-			sum := sha256.Sum256(data)
-			if hex.EncodeToString(sum[:]) != src.SHA256 {
-				c.fail(RuleInventoryStale, src.Path, "el contenido del origen cambió desde que se generó el inventario (SHA-256 distinto); vuelve a generar el inventario con `%s`", c.scanCommand)
-			}
+			c.checkSourceFresh(src, data)
 		}
+	}
+}
+
+// checkSourceFresh aplica la vigencia de un origen del inventario. Con un alcance por
+// sección (`documento#ancla`) compara solo la huella de esas secciones, de modo que editar
+// otra área del documento no desactualiza el inventario; sin ancla compara el SHA-256 del
+// fichero entero. Un ancla del alcance que ya no existe es `inventory_stale`.
+func (c *checker) checkSourceFresh(src adoption.Source, data []byte) {
+	if anchors := adoption.ScopeAnchors(c.inv.Scope, src.Path); len(anchors) > 0 {
+		digest, err := adoption.SectionDigest(string(data), anchors)
+		var anchorErr *adoption.AnchorError
+		switch {
+		case errors.As(err, &anchorErr):
+			missing := make([]string, len(anchorErr.Missing))
+			for i, a := range anchorErr.Missing {
+				missing[i] = "`#" + a + "`"
+			}
+			c.fail(RuleInventoryStale, src.Path, "el ancla %s del alcance ya no existe en %s; vuelve a generar el inventario con `%s`", strings.Join(missing, ", "), src.Path, c.scanCommand)
+		case err != nil:
+			c.fail(RuleInventoryStale, src.Path, "no se puede calcular la huella de las secciones del alcance (%v); vuelve a generar el inventario con `%s`", err, c.scanCommand)
+		case digest != src.SHA256:
+			c.fail(RuleInventoryStale, src.Path, "el contenido de las secciones del alcance (%s) cambió desde que se generó el inventario (SHA-256 distinto); vuelve a generar el inventario con `%s`", strings.Join(anchors, ", "), c.scanCommand)
+		}
+		return
+	}
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) != src.SHA256 {
+		c.fail(RuleInventoryStale, src.Path, "el contenido del origen cambió desde que se generó el inventario (SHA-256 distinto); vuelve a generar el inventario con `%s`", c.scanCommand)
 	}
 }
 
