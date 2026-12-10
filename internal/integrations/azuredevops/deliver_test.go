@@ -193,6 +193,27 @@ func TestDeliverRoleApplyApprovedMovesToTechReview(t *testing.T) {
 	}
 }
 
+// H-82: con un DryRun en el contexto (`emit --dry-run`), la entrega anota el PATCH de la Task sin
+// enviarlo y devuelve ErrDryRun, que no es permanente.
+func TestDeliverRoleEventDryRunPlansThePatchWithoutMovingTheTask(t *testing.T) {
+	e := newTaskEnv(t)
+	e.seedLifecycleTask("Active", nil)
+	dry := &integrations.DryRun{}
+
+	_, err := e.p.Deliver(integrations.WithDryRun(context.Background(), dry), e.delivery(roleEvent(manifest.EventRoleApplyApproved, "Ana Gil"), nil, taskLink()))
+
+	if !errors.Is(err, integrations.ErrDryRun) || integrations.IsPermanent(err) {
+		t.Fatalf("error = %v", err)
+	}
+	writes := dry.Writes()
+	if len(writes) != 1 || writes[0].Method != "PATCH" || !strings.Contains(string(writes[0].Body), "Tech Review") {
+		t.Fatalf("escrituras previstas = %+v", writes)
+	}
+	if got := e.read(t, taskID).State; got != "Active" || e.srv.AppliedPatches(taskID) != 0 {
+		t.Fatalf("estado = %q, PATCH = %d", got, e.srv.AppliedPatches(taskID))
+	}
+}
+
 func TestDeliverUnsupportedEventsArePermanentAndTouchNoNetwork(t *testing.T) {
 	for _, kind := range []manifest.EventType{manifest.EventChangeStart, manifest.EventGateSpecApproved, manifest.EventGateDesignApproved} {
 		t.Run(string(kind), func(t *testing.T) {

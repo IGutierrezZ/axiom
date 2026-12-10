@@ -54,7 +54,7 @@ Tipo: bug
 Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escritor delegado). Previsión: ~300 líneas.
 
 - [x] **T1 · H-107** `createRole` no vincula en dry-run; prueba «Task existente por marca + dry-run» (resultado `found_by_mark`, `integrations.yaml` sin cambios). RED observado: `TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking` falló con el vínculo `kind: task` 101 añadido. GREEN: `go test ./internal/cli/ -run TestIntegrationsTasksCreate` en verde. Commit: ver Progreso.
-- [ ] **T2 · H-82** `Dispatcher.Preview` y `emit --dry-run`, con el doble respetando el dry-run, prueba del paquete, prueba de CLI y prueba de `Deliver` de Azure DevOps en dry-run; ayuda de `emit`.
+- [x] **T2 · H-82** `Dispatcher.Preview` (`internal/integrations/preview.go`; `validate` y `newDelivery` compartidos con `Dispatch`) y `emit --dry-run` (`printEmitPreview`), con el doble `integrationstest.Fake` respetando el dry-run; ayuda de `emit`, manual (`docs/manual-de-inicio.md`, «Simulación») y delta de RF-INT-35. RED observado: `TestIntegrationsEmitDryRun*` no compilaba (sin `dryRun` ni `preview` en `emit`). Las pruebas del paquete (`TestPreview*`) y la de `Deliver` en dry-run (`TestDeliverRoleEventDryRunPlansThePatchWithoutMovingTheTask`, que caracteriza el comportamiento ya existente del adaptador) se escribieron junto a `Preview` y pasaron a la primera. GREEN: `go test ./internal/integrations/...` y `./internal/cli/ -run 'TestIntegrationsEmit|DryRun|TestIntegrationsE2E|Help'` en verde. Commit: ver Progreso.
 - [x] **T3 · H-66** No se reproduce con `adotest` (ver Exploración); sin cambios de código.
 - [ ] **T4 · Cierre** `axiom archive integrate --odd integraciones-dry-run` y documento cerrado.
 
@@ -67,7 +67,56 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 
 ### Capacidad: integration-plugins
 
-(Se completa en T2.)
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
+
+`axiom integrations summary push`, `axiom integrations tasks create`, `axiom integrations time record --hours` y `axiom integrations emit` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push` y `time record` salen con `status: dry_run` y `tasks create` marca `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`, tampoco cuando el tracker no necesita ninguna escritura (una Task que ya existe y se encuentra por su marca sale con su resultado, `found_by_mark`, sin vínculo). `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`). `emit --dry-run` DEBE aplicar las mismas validaciones que `emit` y entregar el evento a cada plugin activo que lo escucha con las escrituras anotadas en vez de enviadas; NO DEBE tomar el cerrojo, encolar en `.integrations-outbox.yaml`, contar intentos ni fusionar vínculos. Su salida DEBE llevar, por plugin, en `preview`, la clave, el plugin y un resultado (`planned` si anotó escrituras, `no_writes` si habría terminado sin escribir, `failed` con el error saneado, o `plugin_not_configured`), y DEBE salir con `1` si alguna entrega fallaría o no tiene plugin, y con `0` en otro caso. Las emisiones automáticas de los verbos (`gate record`, `branch ensure --role`, el archivo) no tienen simulación.
+(Previously: `emit` no admitía `--dry-run`, y `tasks create --dry-run` registraba el vínculo de una Task encontrada por su marca)
+
+#### Scenario: `summary push --dry-run`
+
+- **DADO** un cambio con deltas de spec y su work item vinculado
+- **CUANDO** se ejecuta `axiom integrations summary push --change x --dry-run --json`
+- **ENTONCES** sale con `0`, `status: dry_run` y un `PATCH` previsto sobre el work item con la descripción
+- **Y** el servidor no recibe ningún `PATCH` y no se escribe `.tracker-notes.yaml`
+
+#### Scenario: `tasks create --dry-run`
+
+- **DADO** un cambio con estimación en `design.md` y sin Task vinculada
+- **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
+- **ENTONCES** el rol sale `dry_run` con un `POST` previsto de una Task
+- **Y** no se crea la Task ni el vínculo
+
+#### Scenario: `tasks create --dry-run` con la Task ya creada
+
+- **DADO** la Task del rol ya creada en el tracker, con su marca, y sin vínculo en `integrations.yaml`
+- **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
+- **ENTONCES** el rol sale `found_by_mark` con código `0`
+- **Y** `integrations.yaml` no cambia y no se crea otra Task
+
+#### Scenario: `time record --dry-run`
+
+- **DADO** el rol con su Task vinculada e iniciada
+- **CUANDO** se ejecuta `axiom integrations time record --change x --role fullstack --hours 2 --dry-run --json`
+- **ENTONCES** sale con `status: dry_run` y un `PATCH` previsto de la Task
+- **Y** no se escriben horas, imputación ni intención
+
+#### Scenario: `emit --dry-run`
+
+- **DADO** un plugin activo que escucha `role.start` y el rol `fullstack` en el roster sellado
+- **CUANDO** se ejecuta `axiom integrations emit --change x --event role.start --role fullstack --dry-run --json`
+- **ENTONCES** sale con `0`, `dryRun: true`, el plugin en `preview` con `planned` y su escritura en `plannedWrites`
+- **Y** el plugin no registra ninguna entrega y no se escriben `.integrations-outbox.yaml` ni `integrations.yaml`
+
+#### Scenario: `emit --dry-run` con una entrega que fallaría
+
+- **DADO** el mismo plugin fallando
+- **CUANDO** se ejecuta `axiom integrations emit --change x --event role.start --role fullstack --dry-run --json`
+- **ENTONCES** sale con `1` y el plugin en `preview` con `failed` y el error saneado
+- **Y** no se encola nada
+```
 
 ## Verificación en F7
 

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -126,6 +127,56 @@ func TestIntegrationsTimeRecordDryRunOnlyWithHours(t *testing.T) {
 
 	if code != integrationsExitUsage || !strings.Contains(errOut, "--dry-run") {
 		t.Fatalf("código %d, stderr %q", code, errOut)
+	}
+}
+
+// H-82: `emit --dry-run` entrega el evento en ensayo: lista las escrituras previstas, no entrega
+// nada al plugin, no encola y no escribe integrations.yaml.
+func TestIntegrationsEmitDryRunPlansWithoutDeliveringOrQueueing(t *testing.T) {
+	root, changeRoot, fake := integrationsWorkspace(t, fakeBlock)
+	sealForGateTest(t, root, "x")
+	fake.ReturnLinks(integrations.Link{Kind: "work_item", ID: "42"})
+
+	code, out, errOut := runIntegrationsCLI(t, "", "emit", "--cwd", root, "--change", "x", "--event", "role.start", "--role", "fullstack", "--dry-run", "--json")
+
+	var got integrationsEmitJSON
+	if err := json.Unmarshal([]byte(out), &got); err != nil || code != 0 || !got.DryRun {
+		t.Fatalf("código %d, salida %s, stderr %q, %v", code, out, errOut, err)
+	}
+	if len(got.Preview) != 1 || got.Preview[0].Plugin != "fake" || got.Preview[0].Result != integrations.PreviewPlanned ||
+		got.Preview[0].Key != "role.start/x/fullstack" {
+		t.Fatalf("vista previa = %+v", got.Preview)
+	}
+	assertPlannedWrite(t, got.PlannedWrites, "POST", "entregar role.start/x/fullstack")
+	if len(fake.Delivered()) != 0 || len(got.Delivered)+len(got.Pending)+len(got.Abandoned) != 0 {
+		t.Errorf("el dry-run no entrega: %v, salida %+v", fake.DeliveredKeys(), got)
+	}
+	for _, name := range []string{".integrations-outbox.yaml", integrations.LinksFile} {
+		if fileExistsCLI(filepath.Join(changeRoot, name)) {
+			t.Errorf("el dry-run no escribe %s", name)
+		}
+	}
+
+	code, text, _ := runIntegrationsCLI(t, "", "emit", "--cwd", root, "--change", "x", "--event", "role.start", "--role", "fullstack", "--dry-run")
+	if code != 0 || !strings.Contains(text, "no se ha escrito nada") || !strings.Contains(text, "fake: planned") {
+		t.Fatalf("texto: %d %q", code, text)
+	}
+}
+
+func TestIntegrationsEmitDryRunFailureExitsOneWithoutQueueing(t *testing.T) {
+	root, changeRoot, fake := integrationsWorkspace(t, fakeBlock)
+	sealForGateTest(t, root, "x")
+	fake.FailAlways(errors.New("tracker caído"))
+
+	code, out, errOut := runIntegrationsCLI(t, "", "emit", "--cwd", root, "--change", "x", "--event", "role.start", "--role", "fullstack", "--dry-run", "--json")
+
+	var got integrationsEmitJSON
+	if err := json.Unmarshal([]byte(out), &got); err != nil || code != 1 || len(got.Preview) != 1 ||
+		got.Preview[0].Result != integrations.PreviewFailed || !strings.Contains(got.Preview[0].Error, "tracker caído") {
+		t.Fatalf("código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	if fileExistsCLI(filepath.Join(changeRoot, ".integrations-outbox.yaml")) {
+		t.Error("el dry-run no encola la entrega fallida")
 	}
 }
 

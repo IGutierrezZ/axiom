@@ -8,6 +8,7 @@ package integrationstest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -192,6 +193,11 @@ func (f *Fake) Deliver(ctx context.Context, d integrations.Delivery) (integratio
 
 	if out, seen := f.byKey[d.Event.IdempotencyKey]; seen {
 		return cloneOutcome(out), nil // idempotente por clave: no se registra otra vez
+	}
+	// En dry-run (H-82) la entrega anota la escritura que haría y no la registra como entregada.
+	if dry := integrations.DryRunFrom(ctx); dry != nil {
+		body, _ := json.Marshal(map[string]string{"event": string(d.Event.Type), "key": d.Event.IdempotencyKey})
+		return integrations.Outcome{}, dry.Hold(integrations.PlannedWrite{Method: "POST", Operation: "entregar " + d.Event.IdempotencyKey, Body: body})
 	}
 	out := integrations.Outcome{Links: append([]integrations.Link(nil), f.links...)}
 	f.byKey[d.Event.IdempotencyKey] = out
