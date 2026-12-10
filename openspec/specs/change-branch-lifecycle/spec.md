@@ -747,13 +747,21 @@ La ruta del worktree de cada rama DEBE ser `<raíz de worktrees>/<cambio>[-<rol>
 ---
 ### Requirement: Excepciones por Cambio `--prefix`, `--branch` y `--base` (RF-BRA-12)
 
-`ensure` DEBE admitir `--prefix`, `--branch` y `--base` como excepciones por cambio a la política del proyecto. `--prefix` sustituye el prefijo; `--branch` sustituye el nombre completo de la rama del cambio (la rama de seguimiento si hay ramas de rol, y las ramas de rol derivan como `<--branch>-<rol>`) y se aplica a todos los repositorios del plan, que `--repo` PUEDE acotar; `--base` sustituye la base de todos los repositorios del plan. `--kind`, que solo admite `feature` o `fix` (otro valor es un error de uso), fija el valor de `{kind}` de la plantilla (RF-BRA-42) cuando el cambio no tiene work item de origen; con work item manda su tipo y un `--kind` que lo contradice se rechaza con `plan_conflict` (RF-BRA-43). Las excepciones DEBEN registrarse en el registro local y, cuando el cambio se selle, reflejarse en la instantánea del `kickoff.yaml` (RF-KOF-06) para que ejecuciones posteriores y las guardas usen los mismos nombres. Una invocación posterior cuyas excepciones contradigan las ya materializadas DEBE rechazarse con `plan_conflict`. Con `--archive` (RF-BRA-13) solo se admite `--prefix`, que fija el prefijo de la rama de archivado sin contradecir el del cambio; `--branch`, `--base` y `--kind` se rechazan con `plan_conflict` (supuesto S-16). Sin `--prefix`, la rama de archivado deriva de la rama del cambio registrada como `<rama del cambio>-archive`.
+`ensure` DEBE admitir `--prefix`, `--branch` y `--base` como excepciones por cambio a la política del proyecto. `--prefix` sustituye el prefijo; `--branch` sustituye el nombre completo de la rama del cambio (la rama de seguimiento si hay ramas de rol, y las ramas de rol derivan como `<--branch>-<rol>`) y se aplica a todos los repositorios del plan, que `--repo` PUEDE acotar; `--branch <repo>=<rama>`, repetible y con la gramática de `--promotion` (H-79), sustituye solo el de la rama del cambio del repositorio del plan con ese nombre y gana en él al `--branch` sin cualificar, que solo se admite una vez; un valor con «=» siempre se lee como `<repo>=<rama>`, un repositorio repetido o un valor sin repositorio o sin rama es un error de uso, y un repositorio que no es del plan se rechaza con `invalid_name` sin crear nada; `--base` sustituye la base de todos los repositorios del plan. `--kind`, que solo admite `feature` o `fix` (otro valor es un error de uso), fija el valor de `{kind}` de la plantilla (RF-BRA-42) cuando el cambio no tiene work item de origen; con work item manda su tipo y un `--kind` que lo contradice se rechaza con `plan_conflict` (RF-BRA-43). Las excepciones DEBEN registrarse en el registro local y, cuando el cambio se selle, reflejarse en la instantánea del `kickoff.yaml` (RF-KOF-06) para que ejecuciones posteriores y las guardas usen los mismos nombres. Una invocación posterior cuyas excepciones contradigan las ya materializadas DEBE rechazarse con `plan_conflict`. Con `--archive` (RF-BRA-13) solo se admite `--prefix`, que fija el prefijo de la rama de archivado sin contradecir el del cambio; `--branch`, `--base` y `--kind` se rechazan con `plan_conflict` (supuesto S-16). Sin `--prefix`, la rama de archivado deriva de la rama del cambio registrada como `<rama del cambio>-archive`.
 (Previously: no había `--kind`, y sin work item `{kind}` valía siempre `feature`)
 
 #### Scenario: `--branch` fija el nombre de la rama del cambio
 - **DADO** un monorepo con un rol
 - **CUANDO** se ejecuta `ensure --change x --branch inc/inc-25-x`
 - **ENTONCES** la rama del cambio es `inc/inc-25-x` y no `feat/x`
+
+#### Scenario: `--branch <repo>=<rama>` nombra la rama de un solo repositorio
+
+- **DADO** un `multirepo` con los repositorios de código `repo-backend` y `repo-frontend`
+- **CUANDO** se ejecuta `axiom branch ensure --change x --branch repo-backend=fix/5978`
+- **ENTONCES** la rama del cambio de `repo-backend` es `fix/5978` y la de `repo-frontend` es la de la política
+- **Y** la excepción queda registrada para `repo-backend` y las invocaciones de las continuaciones la repiten
+- **Y** con `--branch repo-nope=fix/a`, cuyo repositorio no es del plan, se rechaza con `invalid_name`, nombra los repositorios del plan y no se crea ninguna rama
 
 #### Scenario: `--branch` con ramas de rol deriva los nombres
 - **DADO** un cambio con los roles `core` y `qa` sobre el mismo repositorio
@@ -1775,7 +1783,7 @@ Si el registro de puertas o el kickoff integrados no pueden leerse, el cambio DE
 - **Y** el código de salida es `0` y no se ejecuta ninguna operación remota
 ### Requirement: `ensure` Adopta la Rama Publicada si Existe como Referencia Remota Local (RF-BRA-27)
 
-Si la rama de un cambio (rama del cambio, rama de rol o rama de archivado) NO existe como rama local y SÍ existe la referencia local `refs/remotes/origin/<rama>`, `axiom branch ensure` DEBE crear la rama local desde esa referencia, con `origin/<rama>` como rama de seguimiento (upstream), en lugar de crearla desde la base de integración, y DEBE materializar su worktree o hacer su checkout según el modo de trabajo (RF-BRA-08). El JSON DEBE indicarlo en la entrada de esa rama de `branches[]` con `createdFrom: remote` y `createdFromRef: refs/remotes/origin/<rama>` (tokens estables en inglés, con su etiqueta legible en castellano); `base.ref`, `base.sha` y `base.source` NO cambian de semántica y siguen describiendo la base de integración. La adopción solo usa lecturas locales: NO DEBE ejecutar `fetch`, `pull` ni `ls-remote` por defecto; solo con `--fetch` explícito y autorizado (RF-BRA-10) se ejecuta el `fetch` previo, y entonces la adopción usa la referencia ya actualizada. Si la rama local ya existe, se reutiliza sin moverla (RF-BRA-07), aunque exista la referencia remota. Si no existe la referencia remota, `ensure` DEBE comportarse como hasta ahora (crear desde la base) y el resultado DEBE sugerir `--fetch` (con la salvedad de que requiere autorización de la persona). La adopción NO DEBE alterar el kickoff sellado ni modificar la referencia remota. En `monorepo-embedded`, una cesión publicada (RF-GAT-11 de `sdd-block-review-gates`) ya NO exige una PR fusionada para que otra persona continúe: basta `git fetch` (o `ensure --fetch`) y `ensure`.
+Si la rama de un cambio (rama del cambio, rama de rol o rama de archivado) NO existe como rama local y SÍ existe la referencia local `refs/remotes/origin/<rama>`, `axiom branch ensure` DEBE crear la rama local desde esa referencia, con `origin/<rama>` como rama de seguimiento (upstream), en lugar de crearla desde la base de integración, y DEBE materializar su worktree o hacer su checkout según el modo de trabajo (RF-BRA-08). El JSON DEBE indicarlo en la entrada de esa rama de `branches[]` con `createdFrom: remote` y `createdFromRef: refs/remotes/origin/<rama>` (tokens estables en inglés, con su etiqueta legible en castellano); `base.ref`, `base.sha` y `base.source` NO cambian de semántica y siguen describiendo la base de integración. La adopción solo usa lecturas locales: NO DEBE ejecutar `fetch`, `pull` ni `ls-remote` por defecto; solo con `--fetch` explícito y autorizado (RF-BRA-10) se ejecuta el `fetch` previo, y entonces la adopción usa la referencia ya actualizada. Si la rama local ya existe, se reutiliza sin moverla (RF-BRA-07), aunque exista la referencia remota. Si no existe la referencia remota, `ensure` DEBE comportarse como hasta ahora (crear desde la base) y el resultado DEBE sugerir `--fetch` (con la salvedad de que requiere autorización de la persona). La adopción NO DEBE alterar el kickoff sellado ni modificar la referencia remota. Antes de adoptar, `ensure` DEBE comprobar que `origin/<rama>` comparte historia con la base del repositorio: que tiene un punto de bifurcación en la línea de primeros padres de la base, la misma regla que `axiom branch scope` (RF-BRA-35). Si no lo tiene (historias sin relación o un clon superficial), DEBE rechazar con `branch_not_from_base`, sin crear ninguna rama ni worktree, nombrando la rama remota y la base; la continuación propone comprobar la rama, borrar la remota la persona si no es del cambio o nombrar otra rama con `--branch` (H-80). Una rama que se quedó atrás porque la base avanzó comparte historia y se adopta. Es un límite conocido que una rama sacada de otra base que comparte historia con ella (por ejemplo, `develop`) se adopta sin aviso. En `monorepo-embedded`, una cesión publicada (RF-GAT-11 de `sdd-block-review-gates`) ya NO exige una PR fusionada para que otra persona continúe: basta `git fetch` (o `ensure --fetch`) y `ensure`.
 
 #### Scenario: Adopta la rama publicada sin rama local
 
@@ -1847,6 +1855,20 @@ Si la rama de un cambio (rama del cambio, rama de rol o rama de archivado) NO ex
 - **CUANDO** otra persona ejecuta `git fetch` y `axiom branch ensure --change x`
 - **ENTONCES** obtiene la rama `inc/x` con los documentos aprobados
 - **Y** `axiom sdd status` proyecta la fase siguiente cedida
+
+#### Scenario: Una rama publicada sin historia común con la base no se adopta
+
+- **DADO** un repositorio con `origin/inc/x` traída, sin rama local `inc/x`, cuya historia no tiene relación con la base `origin/main`
+- **CUANDO** se ejecuta `axiom branch ensure --change x`
+- **ENTONCES** se rechaza con `branch_not_from_base`, nombrando `origin/inc/x` y `origin/main`
+- **Y** no se crea ninguna rama ni worktree
+- **Y** la continuación propone comprobar la rama, borrarla del remoto la persona o nombrar otra con `--branch`
+
+#### Scenario: Una rama publicada que se quedó atrás se adopta
+
+- **DADO** `origin/inc/x` publicada desde `main` y, después, `main` avanzó en el remoto
+- **CUANDO** la persona trae las referencias y ejecuta `axiom branch ensure --change x`
+- **ENTONCES** la rama local `inc/x` se crea desde `origin/inc/x` con `createdFrom: remote`
 
 ### Requirement: Modo de Promoción por Repositorio y por Cambio (RF-BRA-28)
 

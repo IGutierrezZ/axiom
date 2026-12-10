@@ -47,7 +47,7 @@ Tipo: bug
 - [x] **T1 · H-112** · inline (unidad < 200 líneas, sin motivo para delegar). Estado `foreign_unpublished` en el motor, el status, el panel y los activos, con RF-PUB-11 MODIFIED. RED: `TestPublicationStateForeignDocsAreNotCode`, `TestProjectPublication` (2 casos), `TestGatePublishPreconditions`, `TestGateUnpublishedRebuiltFromPublicationState`, `TestPendingPublicationDoctrineAndStatusContract`. GREEN: los mismos más `go test ./internal/sddpublish -run Publication` y `./internal/assets`.
 - [x] **T2 · H-79** · inline (sin motivo para delegar). `--branch <repo>=<rama>` en la CLI, el planificador, el registro, la instantánea, la guarda y las continuaciones, con RF-BRA-12 MODIFIED y el manual de inicio. RED: `TestParseBranchRequests`, `TestExceptionsBranchFor`, `TestEnsureInvocationKeepsTheRepositoryBranches`, `TestValidateExceptionsRejectsAnInvalidRepositoryBranch`, `TestUnknownBranchRepository` y los dos subtests de `TestPlanExceptionsPrevailOverTheWholePolicy` (sin compilar antes del cambio). GREEN: `./internal/branch`, `./internal/kickoff`, `./internal/branch/registry`, `./internal/cli -run "TestBranchEnsure|TestBranchPromotion"`, `./internal/branch/engine -run "TestEnsureException|Snapshot|Verdict|Guard|Archive|Promotion|TestEnsureAdopt|Template"` (incluye `TestEnsureExceptionBranchPerRepositoryInAMultirepo`, escrita tras el cambio).
 - [x] **T3 · H-80** · inline. Negativa `branch_not_from_base` al adoptar una rama remota sin historia común con la base, con RF-BRA-27 MODIFIED y el manual. RED: `TestEnsureRefusesToAdoptAPublishedBranchThatDoesNotDescendFromTheBase` (con la guarda desactivada: `ready`). GREEN: `./internal/branch/engine -run Adopt` (incluye `TestEnsureAdoptsAPublishedBranchLeftBehindByTheBase`).
-- [ ] **T4 · Cierre** · `axiom archive integrate --odd ramas-base`.
+- [x] **T4 · Cierre** · `axiom archive integrate --odd ramas-base` (RF-PUB-11, RF-BRA-12 y RF-BRA-27 en `openspec/specs/`).
 
 TDD: activo por regla de la sesión (RED antes de corregir); ejecutor `go test` localizado por paquete y `-run`.
 
@@ -59,7 +59,7 @@ TDD: activo por regla de la sesión (RED antes de corregir); ejecutor `go test` 
 ## Progreso
 
 - 2026-12-10: worktree creado, exploración hecha, pregunta de H-80 enviada a la coordinadora.
-- 2026-12-10: T1 cerrada en `48db459`; T2 cerrada en `8c270c6`; respuesta de la coordinadora sobre H-80: opción B.
+- 2026-12-10: T1 cerrada en `48db459`; T2 cerrada en `0b0ae52`; T3 cerrada en `c140e9b`; T4 en el commit de integración de la spec viva; respuesta de la coordinadora sobre H-80: opción B.
 
 ## Spec viva
 
