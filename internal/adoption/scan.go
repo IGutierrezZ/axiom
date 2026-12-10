@@ -174,6 +174,10 @@ type sourceKind struct {
 // scanSources son las entradas de `adopt scan --source`, que admiten ancla.
 var scanSources = sourceKind{label: "--source", anchors: true}
 
+// legacySources son las entradas de `sdd.legacy_sources`: sin anclas (el legado se lee
+// entero) y con la clave de axiom.yaml en los mensajes.
+var legacySources = sourceKind{label: LegacySourcesKey, anchors: false}
+
 // resolveSources valida y normaliza ScanOptions.Sources: cada ruta existe, queda dentro del
 // workspace (también tras resolver enlaces), fuera de los directorios que Scan nunca
 // recorre y, si es un documento, con una extensión admitida. Con kind.anchors, una entrada
@@ -204,7 +208,11 @@ func resolveSources(absRoot, realRoot string, raw []string, kind sourceKind) ([]
 			return nil, fmt.Errorf("%s %s queda fuera del workspace %s; indica una ruta dentro de él", label, trimmed, absRoot)
 		}
 		if rel == "." {
-			return nil, fmt.Errorf("%s %s es el workspace entero; indica un documento o una carpeta concretos (sin --source se recorre todo el workspace)", label, trimmed)
+			hint := ""
+			if kind == scanSources {
+				hint = " (sin --source se recorre todo el workspace)"
+			}
+			return nil, fmt.Errorf("%s %s es el workspace entero; indica un documento o una carpeta concretos%s", label, trimmed, hint)
 		}
 		rel = filepath.ToSlash(rel)
 		for _, part := range strings.Split(rel, "/") {
@@ -224,8 +232,8 @@ func resolveSources(absRoot, realRoot string, raw []string, kind sourceKind) ([]
 		if !src.isDir {
 			name := path.Base(rel)
 			ext := strings.ToLower(path.Ext(name))
-			supported := ext == ".md" || ext == ".markdown" || ext == ".txt" || ext == ".docx" || ext == ".xlsx" || ext == ".pdf"
-			if !supported || (ext == ".txt" && toolingTextNames.MatchString(name)) || !info.Mode().IsRegular() {
+			textual, binary := candidateKind(name)
+			if !(textual || binary) || !info.Mode().IsRegular() {
 				return nil, fmt.Errorf("%s %s no es un documento admitido; indica un fichero .md, .markdown, .txt, .docx, .xlsx o .pdf, o una carpeta", label, trimmed)
 			}
 			if hasAnchor && (ext == ".docx" || ext == ".xlsx" || ext == ".pdf") {
@@ -387,13 +395,13 @@ func (s *scanner) walk(start string) error {
 		name := d.Name()
 
 		if d.IsDir() {
-			if excludedDirs[strings.ToLower(name)] || strings.HasPrefix(name, ".") {
+			if neverWalked(name) {
 				return filepath.SkipDir
 			}
 			if c, ok := contextCandidate(rel, true); ok {
 				s.addContext(c)
 			}
-			if s.exclude[strings.ToLower(rel)] || (!s.opts.NoDefaultExcludes && defaultExcludedDirs[strings.ToLower(name)]) {
+			if skipDir(rel, name, s.exclude, s.opts.NoDefaultExcludes) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -414,13 +422,8 @@ func (s *scanner) walk(start string) error {
 			s.addContext(c)
 		}
 
-		ext := strings.ToLower(path.Ext(name))
-		textual := ext == ".md" || ext == ".markdown" || ext == ".txt"
-		binary := ext == ".docx" || ext == ".xlsx" || ext == ".pdf"
+		textual, binary := candidateKind(name)
 		if !textual && !binary {
-			return nil
-		}
-		if ext == ".txt" && toolingTextNames.MatchString(name) {
 			return nil
 		}
 		s.candidates++
@@ -468,6 +471,31 @@ func (s *scanner) walk(start string) error {
 		return fmt.Errorf("no se pudo recorrer %s: %w", start, walkErr)
 	}
 	return nil
+}
+
+// neverWalked dice si un directorio no se recorre nunca: los de excludedDirs y los ocultos.
+func neverWalked(name string) bool {
+	return excludedDirs[strings.ToLower(name)] || strings.HasPrefix(name, ".")
+}
+
+// skipDir dice si un recorrido no entra en un directorio (rel relativa al workspaceRoot, con
+// `/`): los de neverWalked, las rutas de exclude y, salvo noDefaults, los de
+// defaultExcludedDirs. La carpeta de partida del recorrido nunca se pregunta. Lo comparten
+// scanner.walk y walkLegacy para que ambos recorridos excluyan lo mismo.
+func skipDir(rel, name string, exclude map[string]bool, noDefaults bool) bool {
+	return neverWalked(name) || exclude[strings.ToLower(rel)] || (!noDefaults && defaultExcludedDirs[strings.ToLower(name)])
+}
+
+// candidateKind clasifica un fichero por su extensión: de texto (.md, .markdown, .txt) o
+// binario (.docx, .xlsx, .pdf). Los .txt de herramientas (toolingTextNames) no son candidatos.
+func candidateKind(name string) (textual, binary bool) {
+	ext := strings.ToLower(path.Ext(name))
+	textual = ext == ".md" || ext == ".markdown" || ext == ".txt"
+	binary = ext == ".docx" || ext == ".xlsx" || ext == ".pdf"
+	if ext == ".txt" && toolingTextNames.MatchString(name) {
+		return false, false
+	}
+	return textual, binary
 }
 
 // ResolveInside resuelve un enlace simbólico y solo lo acepta si su destino está dentro

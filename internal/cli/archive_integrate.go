@@ -89,7 +89,7 @@ func RunArchiveIntegrate(args []string, stdout io.Writer) error {
 		return fmt.Errorf("archive integrate: %w; corrige el documento y vuelve a ejecutar `%s`; no se ha escrito nada", err, command)
 	}
 
-	legacy, err := legacyRequirementIDs(loc, pattern)
+	legacy, _, err := legacyRequirementIDs(loc, pattern)
 	if err != nil {
 		return fmt.Errorf("archive integrate: %w y vuelve a ejecutar `%s`; no se ha escrito nada", err, command)
 	}

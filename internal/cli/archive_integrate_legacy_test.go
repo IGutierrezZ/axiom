@@ -47,7 +47,7 @@ func TestArchiveIntegrateRefusesAMissingLegacySource(t *testing.T) {
 	f.writeDoc(t, oddProvDoc(oddProvDelta))
 
 	_, err := f.run(t, "--json")
-	if err == nil || !strings.Contains(err.Error(), "sdd.legacy_sources") || !strings.Contains(err.Error(), "docs/no-existe.md") {
+	if err == nil || !strings.Contains(err.Error(), "sdd.legacy_sources") || !strings.Contains(err.Error(), "docs/no-existe.md") || strings.Contains(err.Error(), "--source") {
 		t.Fatalf("un origen del legado que no existe debe negarse nombrando sdd.legacy_sources: %v", err)
 	}
 	if doc := readODDFile(t, f.docPath(oddFeature)); !strings.Contains(doc, "prov:31:1") {

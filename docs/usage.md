@@ -462,6 +462,7 @@ La pantalla **Ajustes** (`#/ajustes`, también desde el selector de proyecto) ed
 **Claves editables**
 
 - Siempre: `workspace.name`, `git.integration_branch`, `git.branch_prefix`, `git.main_branch`, `git.promotion`, `git.branch_template`, `workflow.lane`, `delivery.split_hint_lines`, `sdd.iso`, `sdd.id_pattern`, `sdd.legacy_sources` y `sdd.explainer_html`.
+- `sdd.legacy_sources` se lee entero: todo fichero de texto de hasta 32 MiB aporta sus identificadores (sin el tope de 2000 ficheros ni el filtro de nombre de `adopt scan`, y sin las rutas de `technical_context`); sus rutas no admiten ancla `#`.
 - Solo en `multirepo`: `repositories[<ruta>].integration_branch`, `.branch_prefix`, `.promotion` y `.branch_template`, `roles[<id>].branch_template`, `acceptance_tests.enabled`, `acceptance_tests.environments` y `roles[<id>].gate_policy` (`blocking`, `deferred` u `optional`).
 - Los vocabularios cerrados (`promotion`, `lane`, `explainer_html`, `gate_policy`) salen de las constantes del esquema: una opción nueva aparece sin tocar la pantalla. En un proyecto ISO (`sdd.iso: true`), `workflow.lane` no ofrece `odd`.
 - `sdd.iso` hace que todo el trabajo pase por SDD y que `verify` sea obligatorio antes de archivar. `sdd.id_pattern` se edita como lista, una plantilla por línea: se reconocen todas y la primera es la canónica, la que siguen los requisitos nuevos (los existentes no se renombran). Con una sola plantilla se guarda como texto.

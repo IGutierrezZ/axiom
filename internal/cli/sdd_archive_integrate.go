@@ -106,7 +106,7 @@ func RunSDDArchiveIntegrate(args []string, stdout io.Writer) error {
 		}
 	}
 
-	legacy, err := legacyRequirementIDs(loc, pattern)
+	legacy, _, err := legacyRequirementIDs(loc, pattern)
 	if err != nil {
 		return fmt.Errorf("sdd archive-integrate: %w y vuelve a ejecutar `%s`; no se ha escrito nada", err, retry)
 	}

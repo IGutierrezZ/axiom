@@ -10,7 +10,7 @@ import (
 // sddLegacySources lee `sdd.legacy_sources`: una lista no vacía de textos no vacíos y sin
 // repetir, cada uno un documento o una carpeta relativos al workspaceRoot con requisitos
 // del legado aún no adoptados. Que existan y queden dentro del workspace lo comprueba quien
-// los lee, al integrar (las mismas reglas que `adopt scan --source`).
+// los lee, al integrar (resuelve entradas con las mismas reglas de ruta que `adopt scan --source`, sin anclas; el legado se lee entero, sin tope de ficheros).
 func sddLegacySources(line int, node *yaml.Node) ([]string, error) {
 	node = resolveAlias(node)
 	const usage = "debe ser una lista no vacía de rutas (documentos o carpetas relativos al workspaceRoot con los requisitos del legado aún no adoptados), por ejemplo [\"docs/requisitos.md\"]; si ya no queda legado por adoptar, retira la clave"
