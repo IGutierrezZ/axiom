@@ -108,7 +108,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 	if err != nil {
 		return refused(refuse(Code(branch.CodeConfigInvalid),
 			fmt.Sprintf("las rutas de documentación declaradas en axiom.yaml no son válidas: %v", err),
-			"corrige `baseline` y `technical_context` en axiom.yaml y comprueba con `axiom workspace validate`", nil))
+			"corrige `technical_context` y `sdd.legacy_sources` en axiom.yaml y comprueba con `axiom workspace validate`", nil))
 	}
 	if !found {
 		deleted, err := p.Git.DirtyPaths(ctx, dir, []string{path.Join(target.PlanningRel, "changes", req.Change)})

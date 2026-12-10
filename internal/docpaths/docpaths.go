@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -29,14 +30,25 @@ type Set struct {
 	config      string         // <ws>/axiom.yaml, la configuración versionada
 	maintained  []string
 	reference   []string
+	legacy      []string // `sdd.legacy_sources`: el legado aún sin adoptar (H-144)
+}
+
+// Declared son las rutas que declara axiom.yaml y que la lista cerrada reconoce: las de
+// `technical_context.maintained` y `technical_context.reference`, y las de `sdd.legacy_sources`
+// (H-144: el marcado del original como migrado se publica con el cambio). Una ruta de Reference
+// nunca es documentación, aunque caiga bajo Maintained o Legacy.
+type Declared struct {
+	Maintained []string
+	Reference  []string
+	Legacy     []string
 }
 
 // New compone el conjunto. planningRel es el planning home relativo a la raíz git
-// ("" si es la raíz, como en el repositorio de specs de un multirepo); maintained y reference son las rutas declaradas en axiom.yaml, ya relativas a la
-// raíz git (las que caen fuera de ella se descartan antes de llamar). Devuelve un
-// error si el cambio no es un nombre de carpeta simple o si una ruta declarada es
-// vacía, absoluta, sale de la raíz o es la raíz misma.
-func New(planningRel, change string, maintained, reference []string) (Set, error) {
+// ("" si es la raíz, como en el repositorio de specs de un multirepo); declared son las rutas
+// declaradas en axiom.yaml, ya relativas a la raíz git (las que caen fuera de ella se descartan
+// antes de llamar). Devuelve un error si el cambio no es un nombre de carpeta simple o si una ruta
+// declarada es vacía, absoluta, sale de la raíz o es la raíz misma.
+func New(planningRel, change string, declared Declared) (Set, error) {
 	if change == "" || change == "." || change == ".." || strings.ContainsAny(change, `/\`) {
 		return Set{}, fmt.Errorf("el nombre de cambio %q no es un nombre de carpeta simple", change)
 	}
@@ -58,8 +70,9 @@ func New(planningRel, change string, maintained, reference []string) (Set, error
 		in   []string
 		out  *[]string
 	}{
-		{"technical_context.maintained", maintained, &set.maintained},
-		{"technical_context.reference", reference, &set.reference},
+		{"technical_context.maintained", declared.Maintained, &set.maintained},
+		{"technical_context.reference", declared.Reference, &set.reference},
+		{"sdd.legacy_sources", declared.Legacy, &set.legacy},
 	} {
 		for _, raw := range group.in {
 			clean, err := normalizeRoot(raw, false)
@@ -117,8 +130,8 @@ func underAny(rel string, dirs []string) bool {
 }
 
 // Root devuelve la raíz de pathspec que cubre rel (la carpeta del cambio, la carpeta
-// archivada, `<p>/specs` o la ruta
-// mantenida declarada) y false si rel no es documentación. Una ruta bajo
+// archivada, `<p>/specs`, la ruta mantenida declarada o la entrada de `sdd.legacy_sources`)
+// y false si rel no es documentación. Una ruta bajo
 // `technical_context.reference` nunca lo es, aunque coincida con otra regla.
 func (s Set) Root(rel string) (string, bool) {
 	if s.changeDir == "" || !valid(rel) || underAny(rel, s.reference) {
@@ -135,7 +148,7 @@ func (s Set) Root(rel string) (string, bool) {
 	case under(rel, s.specsDir):
 		return s.specsDir, true
 	}
-	for _, root := range s.maintained {
+	for _, root := range slices.Concat(s.maintained, s.legacy) {
 		if rel == root || under(rel, root) {
 			return root, true
 		}
@@ -198,6 +211,7 @@ func (s Set) Candidates() []string {
 	}
 	roots := []string{s.changeDir, s.archiveDir, s.specsDir}
 	roots = append(roots, s.maintained...)
+	roots = append(roots, s.legacy...)
 	seen := make(map[string]bool, len(roots))
 	var unique []string
 	for _, root := range roots {
@@ -263,15 +277,19 @@ func (s Set) LocalStateGlobs() []string {
 }
 
 // FromWorkspace compone el conjunto a partir de lo que declara axiom.yaml: las rutas de
-// `technical_context` son relativas al workspaceRoot y se convierten aquí a relativas a la raíz
+// `technical_context` y de `sdd.legacy_sources` son relativas al workspaceRoot y se convierten aquí a relativas a la raíz
 // git. planningRel es el planning home relativo a la raíz git, que siempre es
 // `<workspaceRoot>/openspec`, así que el workspaceRoot se deriva de él. Las rutas declaradas que
 // caen fuera de la raíz git o son la propia raíz se descartan. Es el único punto que compone la
 // lista cerrada: `axiom sdd publish` y el estado de publicación del status la comparten, de modo
 // que no pueden divergir.
-func FromWorkspace(planningRel, change string, maintained, reference []string) (Set, error) {
+func FromWorkspace(planningRel, change string, declared Declared) (Set, error) {
 	wsRel := workspaceRelative(planningRel)
-	return New(planningRel, change, rebase(wsRel, maintained), rebase(wsRel, reference))
+	return New(planningRel, change, Declared{
+		Maintained: rebase(wsRel, declared.Maintained),
+		Reference:  rebase(wsRel, declared.Reference),
+		Legacy:     rebase(wsRel, declared.Legacy),
+	})
 }
 
 // rebase convierte cada ruta declarada a relativa a la raíz git y descarta las que no caben.

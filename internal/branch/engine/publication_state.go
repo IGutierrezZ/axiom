@@ -36,7 +36,7 @@ func (e *Engine) PublicationState(ctx context.Context, req branch.PublicationReq
 		return branch.PublicationState{}, &branch.Refusal{
 			Code:         branch.CodeConfigInvalid,
 			Message:      fmt.Sprintf("las rutas de documentación declaradas en axiom.yaml no son válidas: %v", err),
-			Continuation: "corrige `technical_context` en axiom.yaml y comprueba con `axiom workspace validate`",
+			Continuation: "corrige `technical_context` y `sdd.legacy_sources` en axiom.yaml y comprueba con `axiom workspace validate`",
 		}
 	}
 

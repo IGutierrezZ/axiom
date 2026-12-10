@@ -8,7 +8,7 @@ import (
 
 func mustNew(t *testing.T, planning, change string, maintained, reference []string) Set {
 	t.Helper()
-	set, err := New(planning, change, maintained, reference)
+	set, err := New(planning, change, Declared{Maintained: maintained, Reference: reference})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -213,15 +213,16 @@ func TestDocPathsCandidatesAreStableAndUnique(t *testing.T) {
 
 func TestDocPathsNewRejectsUnusableInput(t *testing.T) {
 	for name, call := range map[string]func() error{
-		"cambio vacío":          func() error { _, err := New("openspec", "", nil, nil); return err },
-		"cambio con barra":      func() error { _, err := New("openspec", "a/b", nil, nil); return err },
-		"cambio punto punto":    func() error { _, err := New("openspec", "..", nil, nil); return err },
-		"planning fuera":        func() error { _, err := New("../x", "x", nil, nil); return err },
-		"maintained absoluta":   func() error { _, err := New("", "x", []string{"/etc/passwd"}, nil); return err },
-		"maintained raíz":       func() error { _, err := New("", "x", []string{"."}, nil); return err },
-		"reference fuera":       func() error { _, err := New("", "x", nil, []string{"../a"}); return err },
-		"maintained con unidad": func() error { _, err := New("", "x", []string{`C:\a`}, nil); return err },
-		"maintained vacía":      func() error { _, err := New("", "x", []string{""}, nil); return err },
+		"cambio vacío":          func() error { _, err := New("openspec", "", Declared{}); return err },
+		"cambio con barra":      func() error { _, err := New("openspec", "a/b", Declared{}); return err },
+		"cambio punto punto":    func() error { _, err := New("openspec", "..", Declared{}); return err },
+		"planning fuera":        func() error { _, err := New("../x", "x", Declared{}); return err },
+		"maintained absoluta":   func() error { _, err := New("", "x", Declared{Maintained: []string{"/etc/passwd"}}); return err },
+		"maintained raíz":       func() error { _, err := New("", "x", Declared{Maintained: []string{"."}}); return err },
+		"reference fuera":       func() error { _, err := New("", "x", Declared{Reference: []string{"../a"}}); return err },
+		"maintained con unidad": func() error { _, err := New("", "x", Declared{Maintained: []string{`C:\a`}}); return err },
+		"maintained vacía":      func() error { _, err := New("", "x", Declared{Maintained: []string{""}}); return err },
+		"legacy fuera":          func() error { _, err := New("", "x", Declared{Legacy: []string{"../legado"}}); return err },
 	} {
 		if call() == nil {
 			t.Errorf("%s: se esperaba un error", name)
@@ -286,7 +287,7 @@ func TestFromWorkspaceRebasesDeclaredPathsOntoTheGitRoot(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			set, err := FromWorkspace(tc.planning, "x", tc.maintained, tc.reference)
+			set, err := FromWorkspace(tc.planning, "x", Declared{Maintained: tc.maintained, Reference: tc.reference})
 			if err != nil {
 				t.Fatalf("FromWorkspace: %v", err)
 			}
@@ -315,7 +316,7 @@ func TestFromWorkspaceRebasesDeclaredPathsOntoTheGitRoot(t *testing.T) {
 }
 
 func TestFromWorkspaceRejectsAnUnusableChangeName(t *testing.T) {
-	if _, err := FromWorkspace("openspec", "a/b", nil, nil); err == nil {
+	if _, err := FromWorkspace("openspec", "a/b", Declared{}); err == nil {
 		t.Fatal("FromWorkspace aceptó un nombre de cambio con barra")
 	}
 }

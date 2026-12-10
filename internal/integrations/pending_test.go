@@ -109,7 +109,7 @@ func TestPendingTimeInArchivedFolderIsRefused(t *testing.T) {
 }
 
 func TestLocalJournalsAreLocalStateAndNotIntegrationsTemporaries(t *testing.T) {
-	set, err := docpaths.New("openspec", "x", nil, nil)
+	set, err := docpaths.New("openspec", "x", docpaths.Declared{})
 	if err != nil {
 		t.Fatal(err)
 	}

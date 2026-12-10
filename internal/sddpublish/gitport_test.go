@@ -465,7 +465,7 @@ func TestCommitExcludesArchivedLocalState(t *testing.T) {
 	ctx := context.Background()
 	repo := newRepo(t)
 	port := NewGit()
-	set, err := docpaths.New("openspec", "x", nil, nil)
+	set, err := docpaths.New("openspec", "x", docpaths.Declared{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -514,7 +514,7 @@ func TestCommitPublishesAChangeWhoseContextIsIgnored(t *testing.T) {
 	ctx := context.Background()
 	repo := newRepo(t)
 	port := NewGit()
-	set, err := docpaths.New("openspec", "x", nil, nil)
+	set, err := docpaths.New("openspec", "x", docpaths.Declared{})
 	if err != nil {
 		t.Fatal(err)
 	}

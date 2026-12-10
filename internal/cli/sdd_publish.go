@@ -27,7 +27,7 @@ var errPublishRefused = errors.New("publicación rechazada") // refusal:by-desig
 const sddPublishHelp = `Uso: axiom sdd publish --cwd <ruta> --change <nombre> [--archive] [--branch <rama>] [--json]
 
 Publica los documentos de un cambio SDD: confirma solo las rutas de documentación del cambio
-(carpeta del cambio, specs, índice y las rutas de baseline y de contexto mantenido declaradas en
+(carpeta del cambio, specs y las rutas de contexto mantenido y de sdd.legacy_sources declaradas en
 axiom.yaml) y sube solo la rama del cambio a origin, sin forzar y sin saltarse hooks. No sube código,
 no abre PR y no hace fetch: si hay commits de código sin subir, los informa y los sube la persona.
 

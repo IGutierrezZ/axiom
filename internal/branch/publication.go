@@ -152,20 +152,24 @@ func PublicationWrongBranch(change, master string, repo RepoPlan, current string
 }
 
 // DocPaths compone la lista cerrada de documentación del cambio (RF-PUB-01) en el repositorio del
-// destino: desempaqueta `technical_context` de las declaraciones de axiom.yaml, cuyas rutas son
-// relativas al workspaceRoot, y delega en `docpaths.FromWorkspace`. Es el único punto de
-// composición, compartido por `axiom sdd publish` y por el estado de publicación del status.
+// destino: desempaqueta `technical_context` y `sdd.legacy_sources` (H-144) de las declaraciones de
+// axiom.yaml, cuyas rutas son relativas al workspaceRoot, y delega en `docpaths.FromWorkspace`. Es el
+// único punto de composición, compartido por `axiom sdd publish` y por el estado de publicación del
+// status.
 func (t PublicationTarget) DocPaths(declarations workspace.Declarations, change string) (docpaths.Set, error) {
-	var maintained, reference []string
+	var declared docpaths.Declared
 	if technical := declarations.TechnicalContext; technical != nil {
 		if technical.Maintained != nil {
-			maintained = technical.Maintained.Paths
+			declared.Maintained = technical.Maintained.Paths
 		}
 		if technical.Reference != nil {
-			reference = technical.Reference.Paths
+			declared.Reference = technical.Reference.Paths
 		}
 	}
-	return docpaths.FromWorkspace(t.PlanningRel, change, maintained, reference)
+	if sdd := declarations.SDD; sdd != nil {
+		declared.Legacy = sdd.LegacySources
+	}
+	return docpaths.FromWorkspace(t.PlanningRel, change, declared)
 }
 
 // PublicationCodeRangeUnknown es el código con el que `axiom sdd publish` se niega cuando no existe
