@@ -153,12 +153,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context, changeRoot string, ev Event, 
 	folder := Folder{WorkspaceRoot: d.WorkspaceRoot, Root: changeRoot}
 	report := Report{Change: folder.Change(), Folder: changeRoot}
 
-	if !manifest.ValidEvent(ev.Type) {
-		report.Err = &UnknownEventError{Name: string(ev.Type)}
-		return report
-	}
-	if ev.IdempotencyKey == "" {
-		report.Err = errors.New("el evento no lleva clave de idempotencia")
+	if err := d.validate(ev); err != nil {
+		report.Err = err
 		return report
 	}
 	listening := d.listening(ev.Type)
@@ -292,6 +288,24 @@ func call(ctx context.Context, plugin Plugin, delivery Delivery) callResult {
 	}
 }
 
+// newDelivery construye la entrega de ev al plugin: copia de su configuración y de los vínculos, y
+// secretos acotados a su manifiesto.
+func (d *Dispatcher) newDelivery(ev Event, cfg workspace.IntegrationPluginConfig, plugin Plugin, links []Link, tracker *secretTracker) Delivery {
+	values := make(map[string]any, len(cfg.Values))
+	for k, v := range cfg.Values {
+		values[k] = v
+	}
+	return Delivery{
+		Event:   ev,
+		Config:  values,
+		Links:   append([]Link(nil), links...),
+		Secrets: newScopedSecrets(plugin.Manifest(), d.Secrets, tracker),
+
+		Deliverer:  d.Deliverer,
+		Identities: d.Identities,
+	}
+}
+
 // attempt intenta entregar una operación y actualiza su contabilidad. Devuelve true si se entregó
 // (y los vínculos, si toca, ya están en integrations.yaml): quien llama la retira de la cola. Un
 // plugin que ya no está configurado, activo o registrado deja la operación pendiente con el motivo
@@ -324,21 +338,8 @@ func (d *Dispatcher) attempt(ctx context.Context, folder Folder, op *Operation, 
 	if err != nil {
 		return fail(err)
 	}
-	values := make(map[string]any, len(cfg.Values))
-	for k, v := range cfg.Values {
-		values[k] = v
-	}
-	delivery := Delivery{
-		Event:   op.Event,
-		Config:  values,
-		Links:   append([]Link(nil), links.Links...),
-		Secrets: newScopedSecrets(plugin.Manifest(), d.Secrets, tracker),
 
-		Deliverer:  d.Deliverer,
-		Identities: d.Identities,
-	}
-
-	result := call(ctx, plugin, delivery)
+	result := call(ctx, plugin, d.newDelivery(op.Event, cfg, plugin, links.Links, tracker))
 	if result.err != nil {
 		return fail(result.err)
 	}

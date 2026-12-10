@@ -71,7 +71,7 @@ Banderas:
 Sale con 0 solo si no queda ninguna operación pendiente ni abandonada; con 1 si queda alguna.
 `
 
-const integrationsEmitHelp = `Uso: axiom integrations emit --change <cambio> --event <tipo> [--role <rol>] [--actor <id>] [--cwd <ruta>] [--json]
+const integrationsEmitHelp = `Uso: axiom integrations emit --change <cambio> --event <tipo> [--role <rol>] [--actor <id>] [--cwd <ruta>] [--dry-run] [--json]
 
 Emite a mano un evento del ciclo de vida a los plugins configurados que lo escuchan. Los eventos de
 compuerta (gate.spec.approved, gate.design.approved, role.apply.approved) exigen que la última
@@ -85,10 +85,13 @@ Banderas:
   --role <rol>        Rol del roster sellado, para los eventos de rol
   --actor <id>        Actor; por defecto el del registro de la compuerta o la identidad git
   --cwd <ruta>        Directorio de partida (por defecto, el directorio de trabajo)
+  --dry-run           Ensaya la entrega: cada plugin hace sus lecturas y anota sus escrituras sin
+                      enviarlas (plannedWrites) y preview da su resultado (planned, no_writes, failed
+                      o plugin_not_configured); no encola nada ni escribe integrations.yaml
   --json              Imprime el resultado como ` + integrationsEmitSchema + `
 
 Sale con 0 si se entregó todo o si ningún plugin activo escucha el evento; con 1 si algo queda
-pendiente o abandonado.
+pendiente o abandonado. Con --dry-run, con 1 si alguna entrega fallaría.
 `
 
 const integrationsSecretHelp = `Uso: axiom integrations secret <set|status|delete> --plugin <id> [--name <secreto>]
@@ -319,6 +322,10 @@ type integrationsEmitJSON struct {
 	Pending     []integrations.OperationReport `json:"pending"`
 	Abandoned   []integrations.OperationReport `json:"abandoned"`
 	NothingToDo bool                           `json:"nothing_to_do"`
+	// DryRun, PlannedWrites y Preview solo aparecen con `emit --dry-run` (H-82).
+	DryRun        bool                            `json:"dryRun,omitempty"`
+	PlannedWrites []integrations.PlannedWrite     `json:"plannedWrites,omitempty"`
+	Preview       []integrations.PreviewOperation `json:"preview,omitempty"`
 }
 
 func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
@@ -328,6 +335,7 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 	eventName := flags.String("event", "", "evento del catálogo")
 	role := flags.String("role", "", "rol del roster sellado")
 	actorFlag := flags.String("actor", "", "actor")
+	dryRun := flags.Bool("dry-run", false, dryRunFlagUsage)
 	asJSON := flags.Bool("json", false, "imprime el resultado como JSON")
 	if code, done := parseIntegrationsFlags(flags, args, integrationsEmitHelp, stdout, stderr); done {
 		return code
@@ -352,7 +360,7 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 	}
 
 	out := integrationsEmitJSON{Schema: integrationsEmitSchema, Change: *change, Event: string(ev.Type), Key: ev.IdempotencyKey,
-		Delivered: []integrations.OperationReport{}, Pending: []integrations.OperationReport{}, Abandoned: []integrations.OperationReport{}}
+		Delivered: []integrations.OperationReport{}, Pending: []integrations.OperationReport{}, Abandoned: []integrations.OperationReport{}, DryRun: *dryRun}
 	if !integrations.HasListeners(loc.Declarations.Integrations, ev.Type) {
 		out.NothingToDo = true
 		if *asJSON {
@@ -367,6 +375,9 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "Error: %v\n", err)
 		return integrationsExitFail
+	}
+	if *dryRun {
+		return printEmitPreview(out, dispatcher.Preview(context.Background(), root, ev), *asJSON, stdout, stderr)
 	}
 	report := dispatcher.Dispatch(context.Background(), root, ev, integrations.DispatchOptions{Durable: true, PersistOutcome: integrations.PolicyFor(ev.Type).PersistOutcome})
 	if report.Err != nil {
@@ -391,6 +402,33 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 			}
 			fmt.Fprintf(stderr, "Queda %s (%s, plugin %s, intentos %d)%s; cola: %s\n", op.Key, op.State, op.Plugin, op.Attempts, errorSuffix(detail), report.QueuePath)
 		}
+		return integrationsExitFail
+	}
+	return integrationsExitOK
+}
+
+// printEmitPreview imprime la vista previa de `emit --dry-run` (H-82) y devuelve el código: 0 si
+// ninguna entrega habría fallado, 1 en otro caso. Nada se ha escrito ni encolado.
+func printEmitPreview(out integrationsEmitJSON, report integrations.PreviewReport, asJSON bool, stdout, stderr io.Writer) int {
+	if report.Err != nil {
+		fmt.Fprintf(stderr, "Error: no se ha podido ensayar el evento %s: %v\n", out.Event, report.Err)
+		return integrationsExitFail
+	}
+	out.Preview, out.PlannedWrites = report.Operations, report.Writes
+	if asJSON {
+		writeIntegrationsJSON(stdout, out)
+	} else {
+		fmt.Fprintf(stdout, "Evento %s del cambio %s (clave %s), en ensayo:\n", out.Event, out.Change, out.Key)
+		for _, op := range out.Preview {
+			fmt.Fprintf(stdout, "  %s: %s%s\n", op.Plugin, op.Result, errorSuffix(op.Error))
+		}
+		for _, warning := range report.Warnings {
+			fmt.Fprintf(stdout, "  Aviso: %s\n", warning)
+		}
+		printPlannedWrites(stdout, out.PlannedWrites)
+	}
+	if report.Failed() {
+		fmt.Fprintf(stderr, "La entrega real del evento %s fallaría o quedaría pendiente; no se ha encolado nada.\n", out.Event)
 		return integrationsExitFail
 	}
 	return integrationsExitOK
