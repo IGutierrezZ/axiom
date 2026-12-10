@@ -542,11 +542,21 @@ func projectError(err error) *ReportError {
 			Continuation: "mueve el requisito a MODIFIED o alinea la delta con la spec viva; si editaste lo ya integrado, restaura `openspec/specs/<capacidad>/spec.md` desde la base y reintegra"}
 	case errors.As(err, &collision):
 		return &ReportError{Code: "id_collision", Token: collision.ID, Reason: err.Error(),
-			Continuation: "usa el siguiente número libre de la serie: " + collision.NextFree}
+			Continuation: collisionContinuation(collision)}
 	case errors.As(err, &capErr):
 		return &ReportError{Code: "composition_failed", Capability: capErr.Capability, Reason: err.Error(),
 			Continuation: "corrige la delta de esa capacidad y vuelve a ejecutar la integración"}
 	default:
 		return &ReportError{Code: "integration_failed", Reason: err.Error(), Continuation: "corrige la causa y vuelve a ejecutar la integración"}
 	}
+}
+
+// collisionContinuation es la continuación de id_collision: con el legado, además de
+// renumerar, el requisito puede adoptarlo con una línea `Origen:` (H-76).
+func collisionContinuation(c *CollisionError) string {
+	next := "usa el siguiente número libre de la serie: " + c.NextFree
+	if c.Legacy {
+		return "si adopta el requisito del legado, añade a su cuerpo una línea `Origen: <ruta>#<ancla> (<ID original>)`; si no, " + next
+	}
+	return next
 }

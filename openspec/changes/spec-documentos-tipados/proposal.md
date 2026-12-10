@@ -13,7 +13,7 @@ Este cambio es la ola 1 del diseño: el modelo, la composición y la integració
 3. **Deltas** `openspec/changes/<c>/specs/<dominio>/<tipo>.md` con `## ADDED Entries`, `## MODIFIED Entries`, `## REMOVED Entries` y `## RENAMED Entries`, compuestas con el mismo compositor que los requisitos (`internal/openspecdoc/compose.go`), con clave por título.
 4. **Integración en el archivo**: `axiom sdd archive-integrate` (SDD) y `axiom archive integrate --odd` (ODD, con vallas `openspec <tipo>` bajo `### Capacidad:`), todo o nada junto con los `spec.md`, idempotente.
 5. **Registro y `check-ids`** ignoran las entradas tipadas: no son requisitos ni llevan identificador.
-6. **H-76**: un ADDED con identificador definitivo escrito a mano que coincide con uno del legado (`sdd.legacy_sources`) deja de pasar sin aviso (alcance exacto pendiente de la respuesta del coordinador; ver «Riesgos»).
+6. **H-76**: un ADDED con identificador definitivo escrito a mano que coincide con uno del legado (`sdd.legacy_sources`) deja de pasar sin aviso salvo que lo adopte con una línea `Origen:` (decisión del usuario del 2026-12-10; ver «Riesgos»).
 
 ## Fuera de alcance
 
@@ -30,4 +30,4 @@ Este cambio es la ola 1 del diseño: el modelo, la composición y la integració
 ## Riesgos
 
 - **Compatibilidad**: sin la clave no cambia nada; las pruebas existentes de `openspecdoc` y `livespec` deben seguir en verde sin tocarlas.
-- **H-76 frente a RF-RID-18**: RF-RID-18 dice hoy que un ID del legado no rechaza un ADDED que lo reutiliza, porque adoptar un requisito con su ID es legítimo. Contar siempre el legado como duplicado rompería la adopción de un documento compartido. Se ha preguntado al coordinador; la propuesta es rechazar solo el ADDED sin línea `Origen:`.
+- **H-76 frente a RF-RID-18**: RF-RID-18 dice hoy que un ID del legado no rechaza un ADDED que lo reutiliza, porque adoptar un requisito con su ID es legítimo. Contar siempre el legado como duplicado rompería la adopción de un documento compartido. El usuario eligió el 2026-12-10 rechazar solo el ADDED sin línea `Origen:` y modificar RF-RID-18.

@@ -36,7 +36,6 @@ internal/dashboard/service.go	1736
 internal/dashboard/service.go	Service.inspectIncrement	196
 internal/dashboard/types.go	1021
 internal/hub/init.go	Initializer.Init	191
-internal/livespec/ids.go	846
 internal/opencode/background.go	887
 internal/releasepolicy/policy.go	847
 internal/releasepolicy/policy.go	validateArtifacts	177

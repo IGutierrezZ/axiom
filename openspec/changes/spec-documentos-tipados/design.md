@@ -50,9 +50,9 @@ El diseño de referencia no fija la sintaxis ODD. Se elige la etiqueta de la val
 
 No cambian: solo leen `spec.md`. Se fija con pruebas que una entrada tipada cuyo título tiene la forma de un identificador no es una aparición.
 
-### D7. H-76 — pendiente de la respuesta del coordinador
+### D7. H-76 — el legado frente a un ADDED definitivo
 
-`checkDuplicates` (`internal/livespec/ids.go:800`) solo mira el registro de la spec viva; los IDs del legado entran en el asignador (`registry.go:82`) pero no en `byID`. RF-RID-18 declara legítimo reutilizar un ID del legado al adoptar. Se propone: el plan de identificadores conserva el conjunto de IDs del legado, y un ADDED con ID definitivo que coincide con uno del legado y **no** tiene ninguna línea `Origen:` se rechaza con `id_collision`, con el siguiente libre; con `Origen:` es una adopción y pasa. RF-RID-18 se modifica con una delta MODIFIED. El detalle se cierra cuando el coordinador responda; si elige otra regla, se ajusta esta decisión antes de implementar la tarea.
+Decisión del usuario del 2026-12-10 (opción a, registrada en el triaje). El registro guarda las identidades (serie y número) del legado de `sdd.legacy_sources`, además de ocuparlas en el asignador, sin convertirlas en apariciones. `checkDefinitiveAdded` (`internal/livespec/ids.go`) rechaza con `CollisionError{Legacy: true}` (código `id_collision`, siguiente libre incluido) un ADDED con ID definitivo que coincide con uno del legado y no tiene ninguna línea `Origen:` fuera de vallas; con ella es una adopción y pasa. La línea se reconoce con `adoption.ParseOrigins`, la misma regla que el comprobador de adopción, sin modificar `internal/adoption`. El rechazo vive en `checkDefinitiveAdded` y no en `checkDuplicates`, que solo ve la spec viva resultante: así comparte el siguiente libre y el código de la colisión con el registro. RF-RID-18 se modifica con una delta MODIFIED.
 
 ## Compatibilidad y riesgos
 

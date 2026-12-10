@@ -108,9 +108,15 @@ type CollisionError struct {
 	Where string
 	// NextFree es el siguiente número libre de la serie del identificador.
 	NextFree string
+	// Legacy dice que el identificador lo usa el legado aún no adoptado y el ADDED no lo
+	// adopta: su cuerpo no tiene ninguna línea `Origen:` (H-76).
+	Legacy bool
 }
 
 func (e *CollisionError) Error() string {
+	if e.Legacy {
+		return fmt.Sprintf("el identificador %s de un requisito ADDED lo usa %s y el requisito no lo adopta; si adopta ese requisito del legado, añade a su cuerpo una línea `Origen: <ruta>#<ancla> (<ID original>)`; si es un requisito nuevo, usa el siguiente número libre de su serie, %s, y vuelve a ejecutar la integración", e.ID, e.Where, e.NextFree)
+	}
 	return fmt.Sprintf("el identificador %s de un requisito ADDED ya existe en %s; elige el siguiente número libre de su serie, %s, y vuelve a ejecutar la integración", e.ID, e.Where, e.NextFree)
 }
 

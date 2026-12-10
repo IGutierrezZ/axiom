@@ -36,4 +36,4 @@ Barandillas: trinquete de código muerto (toda función nueva con llamante de pr
 
 ## Fase 4: H-76
 
-- [ ] 4.1 Legado frente a un ADDED definitivo (D7, delta de RF-RID-18). Pendiente de la respuesta del coordinador sobre el alcance.
+- [x] 4.1 Legado frente a un ADDED definitivo (D7, delta de RF-RID-18): sin `Origen:` es `id_collision`; con `Origen:` es adopción.
