@@ -59,6 +59,18 @@ axiom init --name "Proyecto" --topology multirepo \
 - **El alta confirma `axiom.yaml` con un commit local** que solo lleva ese fichero. El push es tuyo, y conviene hacerlo antes de publicar ningún cambio: lo que suba `axiom sdd publish` depende de esa configuración. Mientras siga sin versionar, `axiom sdd status` y `axiom doctor` lo avisan.
 - **Comprueba la estructura** con `axiom workspace validate --path proyecto`. Avisa si la spec o un repositorio de rol no están en ningún repositorio git.
 - **`.gates.lock`** (el cerrojo de `gates.yaml`) va solo a `.git/info/exclude`: no hace falta ignorarlo a mano.
+- **Si el equipo trabaja con Azure DevOps, declara el plugin completo desde el alta**, aunque lo dejes desactivado mientras pruebas la migración. Sus tres claves obligatorias son `organization`, `project` y `team`:
+
+  ```yaml
+  integrations:
+    azure-devops:
+      enabled: false          # quítala (o pon true) al activar el plugin
+      organization: <organization>
+      project: <project>
+      team: <team>
+  ```
+
+  Con `enabled: false`, `axiom workspace validate` no exige las claves obligatorias, así que un bloque sin `team` pasa la validación y solo falla al activar el plugin («`integrations.azure-devops.team` es obligatoria y falta»). El PAT nunca va en `axiom.yaml`. Detalle: [Integraciones con Trackers](manual-de-inicio.md#integraciones-con-trackers-integrations).
 
 Las rutas de `roles` y `repositories` son relativas a la carpeta maestra; las de `technical_context`, relativas a la carpeta del `axiom.yaml` (`context/arquitectura.md`, no `repo-specs/context/arquitectura.md`). Detalle: [Para un Multirepo](manual-de-inicio.md#2-para-un-multirepo) y [Contexto Técnico](manual-de-inicio.md#contexto-técnico-technical_context).
 
