@@ -54,7 +54,7 @@ Que la propuesta de `workspace.skill_roots` de `setup` y `sync` y el diagnóstic
 
 ## Tareas
 
-- [ ] **T1 · H-99.** `projectSkillRootsNotes` omite las candidatas que no aportan ningún nombre nuevo al índice del proyecto (ni respecto de las ya propuestas). `skillregistry.SkillNames` da los nombres con el mismo escaneo y exclusiones que el registro. Pruebas: caso nuevo y fixtures con nombres distintos. Docs: manual. Delta RF-SKI-08.
+- [ ] **T1 · H-99.** (commit `79c376653`) `projectSkillRootsNotes` omite las candidatas que no aportan ningún nombre nuevo al índice del proyecto (ni respecto de las ya propuestas). `skillregistry.SkillNames` da los nombres con el mismo escaneo y exclusiones que el registro. Pruebas: caso nuevo y fixtures con nombres distintos. Docs: manual. Delta RF-SKI-08.
 - [ ] **T2 · H-73.** Documentar `skill_roots` como camino oficial para las carpetas de agente de los repositorios de specs y de rol (manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`); frase en el delta de RF-SKI-08.
 - [ ] **T3 · H-74.** `skills.UnaskedStackSkills`, comprobación `project:skill_stack` con remedio `fix-skill-selection`, pruebas de `doctor` y del paquete `skills`, `docs/usage.md`, requisito nuevo `prov:SKI:1`; `axiom archive integrate --odd skills-sugerencias`.
 
@@ -81,7 +81,7 @@ H-99 y H-73 precisan RF-SKI-08; H-74 añade un requisito de diagnóstico.
 
 ### Requirement: Skills de Stack Según `roles.*.tech` y Propuesta de `skill_roots` (RF-SKI-08)
 
-En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una lista persistida), `setup` y `sync` DEBEN leer `roles.*.tech` de `axiom.yaml` y omitir del conjunto por defecto las skills de stack que ninguna tecnología declarada pide: `go-testing` solo se instala si algún rol declara `go` o `golang`, sin distinguir mayúsculas. Sin tecnologías declaradas, o sin `axiom.yaml` legible, DEBE instalarse el conjunto por defecto completo. Una lista de skills explícita NO DEBE filtrarse. Además, la salida de `setup` y `sync` DEBE proponer para `skill_roots` cada carpeta con skills (`<carpeta>/<skill>/SKILL.md`) que el registro no indexa y `workspace.skill_roots` no declara. Se examinan el repositorio de specs, los de rol, las entradas de `repositories:` y, en `multirepo`, cada repositorio git situado directamente bajo la carpeta maestra; en cada uno, las carpetas de agente (`.github/skills`, `.claude/skills`, `.agents/skills`, `.opencode/skills`, `.cursor/skills`, `.gemini/skills`, `.codex/skills`) y, si el repositorio no es el de specs ni uno de rol, `skills/`. En la propia carpeta maestra, en cualquier topología, se examinan `skills/` y esas carpetas de agente. Como el registro lee un solo nivel, las skills agrupadas por categorías (`<carpeta>/<categoría>/<skill>/SKILL.md`) DEBEN proponerse categoría a categoría; en la maestra solo se proponen categorías, porque el registro ya indexa sus skills directas. NO DEBE proponerse una carpeta cuyas skills ya indexa el registro por nombre desde las carpetas del proyecto, raíces declaradas incluidas (las skills de usuario no cuentan), y, entre dos carpetas sin declarar con las mismas skills, DEBE proponerse solo la primera en el orden de examen. La propuesta es informativa: NO DEBE modificar `axiom.yaml`.
+En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una lista persistida), `setup` y `sync` DEBEN leer `roles.*.tech` de `axiom.yaml` y omitir del conjunto por defecto las skills de stack que ninguna tecnología declarada pide: `go-testing` solo se instala si algún rol declara `go` o `golang`, sin distinguir mayúsculas. Sin tecnologías declaradas, o sin `axiom.yaml` legible, DEBE instalarse el conjunto por defecto completo. Una lista de skills explícita NO DEBE filtrarse. Además, la salida de `setup` y `sync` DEBE proponer para `skill_roots` cada carpeta con skills (`<carpeta>/<skill>/SKILL.md`) que el registro no indexa y `workspace.skill_roots` no declara. El registro solo lee `skills/` del repositorio de specs y de los de rol: sus carpetas de agente se incorporan al índice declarándolas en `workspace.skill_roots`, que es el camino oficial, y NO DEBEN leerse sin declararlas. Se examinan el repositorio de specs, los de rol, las entradas de `repositories:` y, en `multirepo`, cada repositorio git situado directamente bajo la carpeta maestra; en cada uno, las carpetas de agente (`.github/skills`, `.claude/skills`, `.agents/skills`, `.opencode/skills`, `.cursor/skills`, `.gemini/skills`, `.codex/skills`) y, si el repositorio no es el de specs ni uno de rol, `skills/`. En la propia carpeta maestra, en cualquier topología, se examinan `skills/` y esas carpetas de agente. Como el registro lee un solo nivel, las skills agrupadas por categorías (`<carpeta>/<categoría>/<skill>/SKILL.md`) DEBEN proponerse categoría a categoría; en la maestra solo se proponen categorías, porque el registro ya indexa sus skills directas. NO DEBE proponerse una carpeta cuyas skills ya indexa el registro por nombre desde las carpetas del proyecto, raíces declaradas incluidas (las skills de usuario no cuentan), y, entre dos carpetas sin declarar con las mismas skills, DEBE proponerse solo la primera en el orden de examen. La propuesta es informativa: NO DEBE modificar `axiom.yaml`.
 
 #### Scenario: Proyecto sin Go
 
@@ -125,12 +125,20 @@ En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una l
 - **ENTONCES** la salida no propone `Legacy/.agents/skills` ni `Legacy/.claude/skills`
 - **Y** propone `Old/.claude/skills` y no `Old/.agents/skills`
 - **Y** una carpeta con alguna skill que el índice aún no tiene se sigue proponiendo
+
+#### Scenario: Carpetas de agente de un repositorio de rol
+
+- **DADO** un multirepo con el rol `Front`, `Front/skills/lint/SKILL.md` y `Front/.github/skills/front-tests/SKILL.md`, sin `skill_roots`
+- **CUANDO** se ejecuta `axiom skill index refresh`
+- **ENTONCES** el índice incluye `lint` y no `front-tests`
+- **Y** con `workspace.skill_roots: ["Front/.github/skills"]` el índice incluye `front-tests`
 ```
 
 ## Progreso
 
 - 2026-12-10: worktree creado, exploración hecha, documento creado.
 - 2026-12-10: T1 implementada (inline). `gofmt -l` limpio y `go vet ./internal/cli/ ./internal/skillregistry/` sin salida. RED y GREEN pendientes de la CI de la PR.
+- 2026-12-10: T2 implementada (inline): manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`, prueba `TestRoleRepositoryAgentSkillsNeedDeclaredRoot` y escenario en el delta. `gofmt` y `go vet ./internal/skillregistry/` limpios; GREEN pendiente de CI.
 
 ## Candidatos a hallazgo
 

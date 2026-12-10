@@ -113,7 +113,10 @@ func ProjectSkillDirs(cwd string) []string {
 		filepath.Join(cwd, ".atl", "skills"),
 	)
 
-	// Multirrepo: repositorio de especificaciones y repositorios de los roles.
+	// Multirrepo: repositorio de especificaciones y repositorios de los roles. De
+	// ellos solo se lee skills/: sus carpetas de agente (.github/skills, ...) se
+	// incorporan declarándolas en workspace.skill_roots, que es el camino oficial
+	// (H-73); setup y sync proponen las que encuentran.
 	if cfg != nil {
 		specsRepo := strings.TrimSpace(cfg.Workspace.SpecsRepository)
 		if specsRepo != "" && specsRepo != "." {

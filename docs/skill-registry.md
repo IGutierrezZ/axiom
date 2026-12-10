@@ -63,6 +63,8 @@ Each entry must be a relative path that stays inside the project. Absolute paths
 
 Each root is scanned one level deep (`<root>/<skill>/SKILL.md`). Skills grouped by category (`<root>/<category>/<skill>/SKILL.md`) need one entry per category. In workspace scope, `axiom setup` and `axiom sync` print a note with the undeclared roots they find in every project repository (specs, roles, `repositories:` and, in multirepo, every git repository directly under the master folder) and the categories inside the master folder's own skill directories (`skills/`, `.github/skills`, ...), one per category; the note never edits `axiom.yaml`.
 
+`skill_roots` is the official way to index the skills of the other project repositories. In the master folder the registry reads `skills/` and every per-agent directory; in the specs repository and the role repositories it reads only `skills/`. Their per-agent directories (for example `Front/.github/skills`) are never scanned on their own: declare them in `skill_roots`, one entry per category when they group skills. This keeps the choice of the canonical copy with the person when a repository holds the same skill in several per-agent directories, and the shared `AGENTS.md` index never changes without a declaration. The `setup`/`sync` note skips any folder whose skills are already indexed by name (from the project directories, declared roots included), and between two undeclared folders with the same skills it proposes only the first one examined.
+
 ## Versioned View
 
 One scan feeds two views, because the destinations have different audiences:
