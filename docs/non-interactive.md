@@ -24,6 +24,8 @@ go run ./cmd/axiom install [flags]
 | `AXIOM_INSTALL_SCOPE` | `workspace` | Sets the install scope without a flag. Useful in CI. Only `workspace` is accepted: `global` is refused with an error and the global scope must be requested explicitly with `--scope global`. Default: `workspace`. |
 | `AXIOM_NO_PERSISTENT_PATH` | `1` | On Windows, skips every write to the persistent user `PATH` (`HKCU\Environment`) and logs a short diagnostic instead; the current process `PATH` is still updated. Meant for test harnesses and CI that run the real binary. Only the exact value `1` enables it. |
 
+With `--agent`, the install merges into the state already saved: the other agents and model assignments are kept. When the saved state already records a selection, only the fields given explicitly (`--component`, `--skills`, `--sdd-mode`) replace it. When it records none (for example, a new project seeded from the global state), any of those flags saves the whole selection of the run, so `sync` restores it and `doctor` can check an explicit `--skills` list (`project:skill_stack`). An `--agent` run without them saves no selection.
+
 `workspace` scope applies to the selected agents' agent-scoped files such as system prompts, skills, SDD agents, and the persona file. Global-only integrations, like package installs or agent settings that must live in the tool's global config, remain global.
 
 ## Platform behavior

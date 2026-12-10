@@ -430,7 +430,16 @@ func mergeExplicitAgentInstallState(store state.Store, newState state.InstallSta
 	if newState.CodexPhaseModelAssignments != nil {
 		merged.CodexPhaseModelAssignments = newState.CodexPhaseModelAssignments
 	}
-	if merged.SelectionConfigured {
+	explicitSelection := len(flags.Components) > 0 || len(flags.Skills) > 0 || flags.SDDMode != ""
+	if !merged.SelectionConfigured && explicitSelection && newState.SelectionConfigured {
+		// Sin selección previa no hay nada que conservar campo a campo: se adopta la
+		// selección completa de esta ejecución, que es lo que se acaba de instalar,
+		// para que sync la restaure y doctor vea la lista explícita (H-146).
+		merged.SelectionConfigured = true
+		merged.Components = append([]model.ComponentID(nil), newState.Components...)
+		merged.Skills = append([]model.SkillID(nil), newState.Skills...)
+		merged.SDDMode, merged.StrictTDD = newState.SDDMode, newState.StrictTDD
+	} else if merged.SelectionConfigured {
 		if len(flags.Components) > 0 {
 			merged.Components = newState.Components
 		}

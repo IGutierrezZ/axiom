@@ -81,3 +81,27 @@ func TestDoctorSkipsSkillStackWithoutExplicitListOrTech(t *testing.T) {
 		})
 	}
 }
+
+// H-146: en un proyecto nuevo cuya semilla global no tiene selección configurada,
+// `setup --agent ... --skills ...` guarda la lista y doctor presenta la comprobación.
+func TestDoctorShowsSkillStackAfterExplicitAgentInstallWithoutPriorSelection(t *testing.T) {
+	stubDoctorWorld(t)
+	home, root := t.TempDir(), t.TempDir()
+	t.Chdir(t.TempDir())
+	seedSkillStackProject(t, home, root, "    tech: [\"Go\"]\n")
+	if err := state.Write(home, state.InstallState{InstalledAgents: []string{"opencode"}}); err != nil {
+		t.Fatal(err)
+	}
+	var fresh state.InstallState
+	fresh.InstalledAgents = []string{"claude-code"}
+	fresh.SetSelection(model.Selection{Components: model.DefaultComponents(), Skills: []model.SkillID{model.SkillGoTesting}})
+	flags := InstallFlags{Agents: []string{"claude-code"}, Skills: []string{"go-testing"}, Scope: "workspace"}
+	if err := persistInstallState(state.ProjectStore(home, root), fresh, []string{"claude-code"}, flags, "digest"); err != nil {
+		t.Fatal(err)
+	}
+
+	r, ok := runDoctorChecks(t, doctor.Options{Home: home, Root: root})[doctor.CheckProjectSkillStack]
+	if !ok || r.Status != doctor.StatusPass {
+		t.Fatalf("project:skill_stack = %+v (presente %v), se esperaba pass", r, ok)
+	}
+}
