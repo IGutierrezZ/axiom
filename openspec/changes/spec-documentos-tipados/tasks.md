@@ -31,7 +31,7 @@ Barandillas: trinquete de código muerto (toda función nueva con llamante de pr
 
 ## Fase 3: Integración
 
-- [ ] 3.1 SDD (prov:SPD:2, prov:SPD:4, D3, D4, D6). RED: `internal/livespec/typed_test.go` (crear, componer, ya integrado, reanudar, `document_missing`, `entry_diverged`, `spec_document_disabled`, sin la clave no se lee, capacidad sin `spec.md`, registro que ignora entradas) y una prueba de la orden con `--json`. GREEN: `typed.go`, `PlanChange`, `ChangeReport.Documents`, `projectError`, `renderChangeReport`; documentación de `docs/usage.md`.
+- [x] 3.1 SDD (prov:SPD:2, prov:SPD:4, D3, D4, D6). RED: `internal/livespec/typed_test.go` (crear, componer, ya integrado, reanudar, `document_missing`, `entry_diverged`, `spec_document_disabled`, sin la clave no se lee, capacidad sin `spec.md`, registro que ignora entradas) y una prueba de la orden con `--json`. GREEN: `typed.go`, `PlanChange`, `ChangeReport.Documents`, `projectError`, `renderChangeReport`; documentación en `docs/manual-de-inicio.md` (sección «La Spec Viva es OpenSpec»).
 - [ ] 3.2 ODD (prov:SPD:5, D5). RED: pruebas de `ParseFeatureDoc` (valla tipada, duplicada, ilegible, casilla, capacidad solo tipada) y de `PlanIntegration` (crear, ya integrado, tipo no activado) y de la orden. GREEN: `FeatureDoc.Documents`, `parseCapabilities`, `PlanIntegration`, `Apply`, `NothingToIntegrate`, `Report.Documents`, texto de la orden y su ayuda; documentación.
 
 ## Fase 4: H-76

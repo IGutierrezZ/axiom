@@ -401,6 +401,12 @@ func compose(feature string, item classified, pattern reqid.Pattern) (Capability
 
 // reducedDelta es la delta con solo lo pendiente, en el formato que consume Compose.
 func reducedDelta(d openspecdoc.Delta) string {
+	return renderDelta(d, "Requirements")
+}
+
+// renderDelta escribe una delta con secciones `## <OP> <noun>`: Requirements para Compose,
+// Entries para ComposeEntries.
+func renderDelta(d openspecdoc.Delta, noun string) string {
 	var b strings.Builder
 	for _, section := range []struct {
 		name string
@@ -409,7 +415,7 @@ func reducedDelta(d openspecdoc.Delta) string {
 		if len(section.reqs) == 0 {
 			continue
 		}
-		fmt.Fprintf(&b, "## %s Requirements\n\n", section.name)
+		fmt.Fprintf(&b, "## %s %s\n\n", section.name, noun)
 		for _, r := range section.reqs {
 			b.WriteString(strings.TrimRight(strings.ReplaceAll(r.Body, "\r\n", "\n"), " \t\n"))
 			b.WriteString("\n\n")
