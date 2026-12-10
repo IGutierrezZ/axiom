@@ -142,6 +142,7 @@ En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved`
 
 - 2026-12-11: worktree creado, CodeGraph inicializado, exploración completa.
 - 2026-12-11: T1 (`085e950ab`), T2 (`7186aa3ff`), T3 (`c06cfa0e1`) y cierre con la integración de la spec viva. Siguiente paso: PR a mano, `wait`, merge commit y `done`.
+- 2026-12-11: PR #503. La CI falló en `TestResolveRoutesToAwaitGateWhenABlockReviewGateIsPending` (`internal/sddstatus/status_test.go:1075` buscaba el motivo en inglés, `gate "spec"`; la búsqueda previa de textos fijados por pruebas buscaba frases completas y no lo vio). Commit corrector de la prueba, sin rebase: la PR es `MERGEABLE` y la CI de la PR prueba el merge con `main`.
 
 ## Identificadores asignados
 
