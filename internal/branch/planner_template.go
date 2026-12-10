@@ -66,12 +66,12 @@ func (n repoNaming) changeBranch() (namedBranch, *Refusal) {
 	}
 	frozen, _ := n.frozen(KindChange, "")
 	named := ResolveChangeBranch(n.in.Change, "",
-		NamedBranch("--branch", n.in.Exceptions.Branch),
+		NamedBranch("--branch", n.in.Exceptions.BranchFor(n.repository)),
 		NamedBranch("instantánea", snapshotName),
 		NamedBranch("registro", frozen.Name))
 	switch {
 	case named == "":
-	case n.in.Exceptions.Branch != "":
+	case n.in.Exceptions.BranchFor(n.repository) != "":
 		return namedBranch{name: named}, nil
 	case snapshotName != "":
 		return namedBranch{name: named, template: snapshotBranchTemplate(n.snapshot, KindChange, "")}, nil

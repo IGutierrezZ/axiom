@@ -116,9 +116,9 @@ func tasksGateOpen(in Inputs) bool {
 // roleApplyGateOpen implements the "role-apply:<role>" row of D-08's
 // table: the role must have an explicit, recorded pending-task count of
 // exactly zero. A role missing from RolePending is treated as unknown, not
-// as zero — CountTasks always returns a value for a role it actually
-// inspected, so a missing entry means the caller never inspected this role
-// at all.
+// as zero — sddstatus fills RolePending with a value for every role whose
+// tasks file it actually read (governance.go, countTaskProgress), so a
+// missing entry means the caller never inspected this role at all.
 func roleApplyGateOpen(role string, in Inputs) bool {
 	pending, tracked := in.RolePending[role]
 	return tracked && pending == 0

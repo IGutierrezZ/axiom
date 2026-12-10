@@ -94,6 +94,9 @@ type Service struct {
 	syncFlight       flight[*SpecsSyncStatusDTO]
 	inboxFlight      flight[[]SkillProposalDTO]
 	inspections      inspectionCache
+	// listingStatusBudget es el límite de tiempo de la consulta del status nativo en una ronda del
+	// listado (increment_next.go, H-62); cero es listingStatusBudgetDefault. Lo fijan las pruebas.
+	listingStatusBudget time.Duration
 	// listing es la caché del motor para los worktrees ODD y los pendientes de archivar.
 	listing engine.ListingCache
 
@@ -134,9 +137,15 @@ func NewService(rootPath string) *Service {
 		instance:         newServerInstance(),
 	}
 
-	// Si el directorio tiene axiom.yaml y tenemos hubManager, auto-registrarlo (solo si no es un worktree)
-	if hubMgr != nil && !hub.IsGitWorktree(rootPath) && fileExists(filepath.Join(rootPath, "axiom.yaml")) {
-		_, _ = hubMgr.Register(rootPath, filepath.Base(rootPath), "monorepo-embedded")
+	// Un proyecto configurado (axiom.yaml propio o puntero .axiom-workspace, con la regla del hub) se
+	// da de alta al arrancar, salvo en un worktree, con su topología efectiva: el alta sobrescribe la
+	// registrada (H-61).
+	if hubMgr != nil && !hub.IsGitWorktree(rootPath) && hub.IsConfiguredAt(rootPath) {
+		topology := ""
+		if _, cfg, err := s.effectiveConfig(); err == nil {
+			topology = string(cfg.Workspace.Topology)
+		}
+		_, _ = hubMgr.Register(rootPath, filepath.Base(rootPath), topology)
 	}
 
 	return s
@@ -198,9 +207,7 @@ func (s *Service) displayPath(path string) string {
 // GetWorkspace obtiene la información del espacio de trabajo y su estado de cumplimiento.
 func (s *Service) GetWorkspace() (*WorkspaceDTO, error) {
 	curPath := s.getRootPath()
-	configPath := filepath.Join(curPath, "axiom.yaml")
-
-	cfg, err := workspace.LoadConfig(configPath)
+	loc, cfg, err := s.effectiveConfig()
 	if err != nil {
 		// Proyecto sin axiom.yaml: proveer información descriptiva para el Zero-Config Welcome
 		detected, _ := s.hubDetector.Detect(curPath)
@@ -219,7 +226,8 @@ func (s *Service) GetWorkspace() (*WorkspaceDTO, error) {
 		}, nil
 	}
 
-	valReport, valErr := workspace.Validate(workspace.DefaultFS(), cfg, curPath)
+	// Las rutas de axiom.yaml son relativas a la carpeta maestra, como en `doctor` y en los Ajustes.
+	valReport, valErr := workspace.Validate(workspace.DefaultFS(), cfg, loc.Master)
 	compliant := (valErr == nil && valReport != nil && valReport.Valid)
 	message := "Workspace conforme con la topología declarada"
 	if !compliant {
@@ -292,9 +300,12 @@ func (s *Service) listIncrements(rootPath string) ([]IncrementSummaryDTO, []stri
 		return nil, nil, err
 	}
 	seen := map[string]bool{}
+	// La consulta del status nativo de toda la ronda comparte un límite de tiempo (H-62).
+	statusCtx, cancel := context.WithTimeout(context.Background(), s.statusBudget())
+	defer cancel()
 	inspect := func(path, name, kind string) IncrementSummaryDTO {
-		return s.inspections.summary(path, name, kind, seen, func() IncrementSummaryDTO {
-			return s.withNextRecommended(withExternalRef(s.inspectIncrement(path, name, kind), path), path)
+		return s.inspections.summary(path, name, kind, seen, func() (IncrementSummaryDTO, bool) {
+			return s.withNextRecommended(statusCtx, withExternalRef(s.inspectIncrement(path, name, kind), path), path)
 		})
 	}
 	root := loc.PlanningHome
@@ -606,7 +617,6 @@ func (s *Service) GetIncrementDetail(name string) (*IncrementDetailDTO, error) {
 	}
 	path, kind := location.path, location.kind
 
-	root := s.getRootPath()
 	summary := s.inspectIncrement(path, filepath.Base(path), kind)
 	summary.WorktreePath = location.worktreePath
 	summary.Branch = location.branch
@@ -640,7 +650,7 @@ func (s *Service) GetIncrementDetail(name string) (*IncrementDetailDTO, error) {
 	}
 
 	// Cargar barrera multi-rol si es posible
-	cfg, errCfg := workspace.LoadConfig(filepath.Join(root, "axiom.yaml"))
+	_, cfg, errCfg := s.effectiveConfig()
 	if errCfg == nil && dto.HasDesign {
 		roles, errRoles := multirole.DetectRoles(filepath.Join(path, "design.md"), cfg)
 		if errRoles == nil {
@@ -694,8 +704,7 @@ func (s *Service) GetRoleStatus(changeName string) (*multirole.BarrierReport, er
 		return nil, err
 	}
 
-	root := s.getRootPath()
-	cfg, err := workspace.LoadConfig(filepath.Join(root, "axiom.yaml"))
+	_, cfg, err := s.effectiveConfig()
 	if err != nil {
 		return nil, fmt.Errorf("error cargando configuración de roles: %w", err)
 	}
@@ -1056,24 +1065,24 @@ func (s *Service) MigrateIncompleteTasksToCumulative(changeName, role string) (i
 		if err != nil {
 			continue
 		}
+		// Solo migran las pendientes corrientes del analizador único (H-84, H-85): una `[diferida: …]`
+		// sigue intacta en su plan (RF-ARC-20) y una casilla de un bloque de código es un ejemplo.
 		lines := strings.Split(string(data), "\n")
-		var modifiedLines []string
 		fileChanged := false
-		for _, line := range lines {
-			trimmed := strings.TrimSpace(line)
-			if strings.HasPrefix(trimmed, "- [ ]") {
-				incompleteTasks = append(incompleteTasks, trimmed)
-				taskText := strings.TrimPrefix(trimmed, "- [ ]")
-				taskText = strings.TrimSpace(taskText)
-				indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
-				modifiedLines = append(modifiedLines, fmt.Sprintf("%s- [x] ~~(migrada a acumulativo %s)~~ %s", indent, role, taskText))
-				fileChanged = true
-			} else {
-				modifiedLines = append(modifiedLines, line)
+		for _, task := range multirole.ScanTaskLines(string(data)) {
+			if !task.Pending() {
+				continue
 			}
+			line := lines[task.Line-1]
+			trimmed := strings.TrimSpace(line)
+			incompleteTasks = append(incompleteTasks, trimmed)
+			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+			bullet := strings.Replace(multirole.TaskCheckbox.FindString(trimmed), "[ ]", "[x]", 1)
+			lines[task.Line-1] = fmt.Sprintf("%s%s ~~(migrada a acumulativo %s)~~ %s", indent, bullet, role, task.Text)
+			fileChanged = true
 		}
 		if fileChanged {
-			_ = os.WriteFile(tf, []byte(strings.Join(modifiedLines, "\n")), 0644)
+			_ = os.WriteFile(tf, []byte(strings.Join(lines, "\n")), 0644)
 		}
 	}
 
@@ -1558,21 +1567,6 @@ func (s *Service) GetModelAssignments() (*ModelAssignmentsDTO, error) {
 		dto.Adapters = blocks
 	}
 	return dto, nil
-}
-
-// specsRepoDir resuelve la carpeta del repositorio de especificaciones: la raíz del proyecto o el
-// repositorio de specs declarado en axiom.yaml.
-func (s *Service) specsRepoDir() (root, specsDir string) {
-	root = s.getRootPath()
-	specsDir = root
-	if cfg, err := workspace.LoadConfig(filepath.Join(root, "axiom.yaml")); err == nil && cfg.Workspace.SpecsRepository != "" {
-		if filepath.IsAbs(cfg.Workspace.SpecsRepository) {
-			specsDir = cfg.Workspace.SpecsRepository
-		} else {
-			specsDir = filepath.Join(root, cfg.Workspace.SpecsRepository)
-		}
-	}
-	return root, specsDir
 }
 
 // GetSpecsSyncStatus consulta el estado de sincronización Git del repositorio de especificaciones

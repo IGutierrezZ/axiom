@@ -35,6 +35,19 @@ func (p *Publisher) codeTouching(ctx context.Context, dir string, set docpaths.S
 	return commits, paths, nil
 }
 
+// codeVoice es lo que el código del rol sin subir significa para lo que se publica: en el camino
+// ordinario los documentos dan por hecho ese trabajo y la publicación se niega; en la publicación
+// acotada de las marcas solo se avisa (H-67).
+type codeVoice struct {
+	effect string // qué implica para lo que se publica
+	after  string // cola de la continuación, tras las órdenes de push
+}
+
+var (
+	docsVoice  = codeVoice{"los documentos que se publicarían dan por hecho ese trabajo", ", y repite la publicación; la publicación no deshace la aprobación"}
+	marksVoice = codeVoice{"las marcas de pruebas se publican igualmente, pero ese código sigue sin subir", "; este aviso no impide publicar las marcas"}
+)
+
 // codeBranchUnpublished son los commits sin subir de una rama de código de un multirepo.
 type codeBranchUnpublished struct {
 	branch  branch.PublicationCodeBranch
@@ -47,7 +60,7 @@ type codeBranchUnpublished struct {
 // rama con la regla compartida con el estado del status (`PublicationCodeBranch.Range`), solo con
 // lecturas locales. Una rama que no existe en local no tiene código que mirar. Devuelve nil si no
 // falta nada por subir; un fallo de git es error.
-func (p *Publisher) codeBranchesRefusal(ctx context.Context, target branch.PublicationTarget, committed bool) (*Refusal, error) {
+func (p *Publisher) codeBranchesRefusal(ctx context.Context, target branch.PublicationTarget, committed bool, voice codeVoice) (*Refusal, error) {
 	var pending []codeBranchUnpublished
 	for _, code := range target.CodeBranches {
 		codeRange, err := code.Range(func(ref string) (bool, error) {
@@ -83,13 +96,13 @@ func (p *Publisher) codeBranchesRefusal(ctx context.Context, target branch.Publi
 	if len(pending) == 0 {
 		return nil, nil
 	}
-	return p.roleCodeRefusal(ctx, pending, committed)
+	return p.roleCodeRefusal(ctx, pending, committed, voice)
 }
 
 // roleCodeRefusal compone la negativa `code_commits_unpublished` de las ramas de código: nombra cada
 // repositorio con su rama y sus commits, las rutas que tocan (con el repositorio delante) y el push
 // de cada rama, que hace la persona.
-func (p *Publisher) roleCodeRefusal(ctx context.Context, pending []codeBranchUnpublished, committed bool) (*Refusal, error) {
+func (p *Publisher) roleCodeRefusal(ctx context.Context, pending []codeBranchUnpublished, committed bool, voice codeVoice) (*Refusal, error) {
 	var commits, paths, parts, pushes []string
 	var repositories []map[string]any
 	for _, entry := range pending {
@@ -120,12 +133,12 @@ func (p *Publisher) roleCodeRefusal(ctx context.Context, pending []codeBranchUnp
 	if more > 0 {
 		message += fmt.Sprintf(" y %d rutas más", more)
 	}
-	message += "; los documentos que se publicarían dan por hecho ese trabajo"
+	message += "; " + voice.effect
 	if committed {
 		message += "; el commit de los documentos se conserva en local"
 	}
 	message += "; Axiom no sube código"
 	details := map[string]any{"commits": commits, "paths": shown, "pathCount": len(paths), "repositories": repositories}
 	return refuse(CodeCodeCommitsUnpublished, message,
-		fmt.Sprintf("sube tú, con el código revisado, %s, y repite la publicación; la publicación no deshace la aprobación", strings.Join(pushes, " y ")), details), nil
+		fmt.Sprintf("sube tú, con el código revisado, %s%s", strings.Join(pushes, " y "), voice.after), details), nil
 }

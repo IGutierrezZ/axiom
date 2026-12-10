@@ -133,7 +133,7 @@ func CheckArchiveRequest(in PlanInput) *Refusal {
 	case in.Topology == workspace.TopologyMultirepo:
 		integration := repoPolicy(in.Policy, in.PlanningRepo).IntegrationBranch
 		return ArchiveBranchNotApplicable(in, fmt.Sprintf("en un multirepo no existe rama de archivado: el archive se hace in situ en la rama de integración «%s» del repositorio de specs", integration))
-	case in.Exceptions.Branch != "" || in.Exceptions.Base != "" || in.Exceptions.Kind != "":
+	case in.Exceptions.HasBranch() || in.Exceptions.Base != "" || in.Exceptions.Kind != "":
 		return ArchiveOptionsConflict(in)
 	}
 	return nil

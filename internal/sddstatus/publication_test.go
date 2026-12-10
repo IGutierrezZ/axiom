@@ -267,6 +267,18 @@ func TestProjectPublication(t *testing.T) {
 			s.CodeBranches = []branch.PublicationCodeState{{Branch: backend, RangeTooBig: true}}
 		}),
 			&PublicationProjection{State: "code_unpublished", Reasons: []string{"range_too_big"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", PushCommand: backendPush}},
+		// H-112: documentos de otro cambio o la configuración sin subir; `publish` se niega con
+		// `foreign_docs_unpublished` antes de confirmar nada, así que el estado no es `pending` ni
+		// propone la orden de push de la rama.
+		{"documentos de otro cambio sin subir", state(func(s *branch.PublicationState) {
+			s.Unpushed, s.ForeignCommits, s.ForeignChanges = 1, []string{"aaa1111"}, []string{"otro"}
+		}),
+			&PublicationProjection{State: "foreign_unpublished", Reasons: []string{"foreign_docs"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", ForeignCommits: []string{"aaa1111"}, ForeignChanges: []string{"otro"}}},
+		{"configuración sin subir, con documentación sin confirmar y código", state(func(s *branch.PublicationState) {
+			s.DirtyDocs, s.Unpushed, s.RemoteBranch = docs, 2, false
+			s.ForeignCommits, s.ForeignConfig, s.CodeCommits = []string{"aaa1111"}, "axiom.yaml", []string{"abc1234"}
+		}),
+			&PublicationProjection{State: "foreign_unpublished", Reasons: []string{"foreign_docs", "docs_uncommitted", "code_commits", "remote_branch_missing"}, Remote: "origin", Branch: "feat/x", PRTarget: "main", ForeignCommits: []string{"aaa1111"}, ForeignConfig: "axiom.yaml"}},
 		{"nada que confirmar ni subir", state(func(*branch.PublicationState) {}), nil},
 		{"sin rama remota pero sin nada que subir", state(func(s *branch.PublicationState) { s.RemoteBranch = false }), nil},
 	}

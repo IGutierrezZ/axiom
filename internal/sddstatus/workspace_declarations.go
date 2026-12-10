@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
@@ -134,7 +135,8 @@ const contextImpactFile = "context-impact.md"
 // almacén sin ficheros con un contexto mantenido. Cada causa bloquea solo el
 // archivado (dependencies.archive en blocked) y se informa por dos canales:
 //
-//   - notes, siempre;
+//   - notes, siempre salvo la del delta de contexto, que solo avisa cuando el
+//     delta ya debería existir (contextDeltaNoteDue, H-72);
 //   - blockedReasons, solo cuando, sin las causas, la ruta sería archive. El
 //     contrato de los consumidores prohíbe apply con blockedReasons no vacío, así
 //     que una declaración mal escrita no puede bloquear la planificación ni la
@@ -147,12 +149,16 @@ func blockArchiveOnDeclarations(status *Status, location workspace.Location) boo
 	if status.ChangeName == nil || status.Archived != nil {
 		return false
 	}
-	causes := declarationCauses(status, location)
+	causes, deltaCause := declarationCauses(status, location)
 	if len(causes) == 0 {
 		return false
 	}
 	status.Dependencies.Archive = DependencyBlocked
-	status.Notes = append(status.Notes, causes...)
+	for _, cause := range causes {
+		if cause != deltaCause || contextDeltaNoteDue(status) {
+			status.Notes = append(status.Notes, cause)
+		}
+	}
 	if status.NextRecommended == string(PhaseArchive) {
 		status.BlockedReasons = append(status.BlockedReasons, causes...)
 		status.NextRecommended = "resolve-blockers"
@@ -160,11 +166,23 @@ func blockArchiveOnDeclarations(status *Status, location workspace.Location) boo
 	return true
 }
 
+// contextDeltaNoteDue indica si la falta del delta de contexto merece una nota
+// (H-72): el delta lo escribe sdd-design (RF-CTX-06), así que antes de que design
+// esté hecho no puede existir todavía, y en la parada design ya avisa
+// designGateContextNote (RF-GAT-36). La causa bloquea el archivo en todo caso.
+func contextDeltaNoteDue(status *Status) bool {
+	if status.Artifacts["design"] != ArtifactDone {
+		return false
+	}
+	gate, open := firstOpenGate(status.Governance)
+	return !open || gate.Key != kickoff.GateDesign
+}
+
 // declarationCauses devuelve, con los textos de cara al usuario, las causas que
-// impiden archivar. Sin axiom.yaml, o con uno que no declara los bloques nuevos,
-// no hay ninguna: un proyecto solo de openspec/ nunca se bloquea por esta vía (R1).
-func declarationCauses(status *Status, location workspace.Location) []string {
-	var causes []string
+// impiden archivar y, aparte, cuál de ellas es la del delta de contexto ("" si no
+// la hay). Sin axiom.yaml, o con uno que no declara los bloques nuevos, no hay
+// ninguna: un proyecto solo de openspec/ nunca se bloquea por esta vía (R1).
+func declarationCauses(status *Status, location workspace.Location) (causes []string, deltaCause string) {
 	declarations := location.Declarations
 
 	if invalid := invalidDeclarationErrors(declarations); len(invalid) > 0 {
@@ -175,16 +193,17 @@ func declarationCauses(status *Status, location workspace.Location) []string {
 
 	maintained := status.TechnicalContext != nil && status.TechnicalContext.Maintained != nil
 	if !maintained {
-		return causes
+		return causes, ""
 	}
 	store := effectiveArtifactStore(status, location)
 	switch store {
 	case ArtifactStoreOpenSpec, ArtifactStoreHybrid:
 		if maintained && status.ChangeRoot != nil {
 			if delta, missing := contextDeltaMissing(*status.ChangeRoot); missing {
-				causes = append(causes, fmt.Sprintf(
+				deltaCause = fmt.Sprintf(
 					"Falta el delta de contexto %s: registra las entradas del impacto o «Sin impacto: <motivo>».",
-					pathquote.Quote(delta)))
+					pathquote.Quote(delta))
+				causes = append(causes, deltaCause)
 			}
 		}
 	case ArtifactStoreEngram, ArtifactStoreNone:
@@ -192,7 +211,7 @@ func declarationCauses(status *Status, location workspace.Location) []string {
 			"El contexto técnico mantenido (`technical_context.maintained`) exige un almacén de ficheros y el almacén es `%s`: declara `artifact_store: openspec` o `hybrid` en `openspec/config.yaml`, o retira la declaración.",
 			store))
 	}
-	return causes
+	return causes, deltaCause
 }
 
 // effectiveArtifactStore es el almacén de REQ-24.62: el que declara

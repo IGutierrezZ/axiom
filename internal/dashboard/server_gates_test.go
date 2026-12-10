@@ -504,6 +504,18 @@ func TestGatePublishPreconditions(t *testing.T) {
 		t.Fatalf("details = %v", r.details())
 	}
 
+	// H-112: documentos de otro cambio sin subir; la negativa nombra el cambio y no da ninguna
+	// orden de push.
+	e.gw.stop.Publication = &sddstatus.PublicationProjection{State: "foreign_unpublished", ForeignCommits: []string{"aaa1111"}, ForeignChanges: []string{"otro"}, ForeignConfig: "axiom.yaml"}
+	r = e.post("/api/increments/gate/publish", gatePublishBody())
+	e.wantRefusal(r, http.StatusConflict, codePublicationForeign)
+	if changes, _ := r.details()["changes"].([]any); len(changes) != 1 || changes[0] != "otro" || r.details()["config"] != "axiom.yaml" {
+		t.Fatalf("details = %v", r.details())
+	}
+	if strings.Contains(r.Raw, "push origin") {
+		t.Fatalf("la negativa de lo ajeno no debe proponer push: %s", r.Raw)
+	}
+
 	e.gw.stop.Publication = &sddstatus.PublicationProjection{State: "unavailable", Unavailable: "wrong_branch"}
 	r = e.post("/api/increments/gate/publish", gatePublishBody())
 	e.wantRefusal(r, http.StatusConflict, codePublicationNA)

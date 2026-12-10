@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
@@ -42,8 +43,8 @@ func (e *Engine) Snapshot(ctx context.Context, loc workspace.Location, change st
 
 	policy := branch.ResolvePolicy(loc.Config)
 	snapshot := &kickoff.GitSnapshot{IntegrationBranch: policy.IntegrationBranch, BranchPrefix: policy.BranchPrefix, MainBranch: policy.MainBranch}
-	if exceptions := facts.input.Exceptions; exceptions != (branch.Exceptions{}) {
-		snapshot.Exceptions = &kickoff.GitExceptions{Prefix: exceptions.Prefix, Branch: exceptions.Branch, Base: exceptions.Base, Kind: exceptions.Kind}
+	if exceptions := facts.input.Exceptions; !exceptions.IsZero() {
+		snapshot.Exceptions = &kickoff.GitExceptions{Prefix: exceptions.Prefix, Branch: exceptions.Branch, Base: exceptions.Base, Kind: exceptions.Kind, Branches: maps.Clone(exceptions.Branches)}
 	}
 
 	archive, refusal := archiveBranchOf(facts, plan)

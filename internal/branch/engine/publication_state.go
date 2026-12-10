@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
+	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
 )
 
 // PublicationState calcula, solo con lecturas, los hechos de la publicación pendiente de un cambio:
@@ -114,6 +115,12 @@ func (e *Engine) PublicationState(ctx context.Context, req branch.PublicationReq
 				return failed("leer las rutas que resolvió la fusión "+shortSHA(commits[i].SHA), err)
 			}
 		}
+		// Lo ajeno va primero, con la regla de `publish` (H-106, H-112): un commit con alguna ruta
+		// de otro cambio o de la configuración es ajeno aunque toque también código.
+		if foreignCommit(&state, set, paths) {
+			state.ForeignCommits = append(state.ForeignCommits, shortSHA(commits[i].SHA))
+			continue
+		}
 		if slices.ContainsFunc(paths, func(rel string) bool { return !set.Contains(rel) }) {
 			state.CodeCommits = append(state.CodeCommits, shortSHA(commits[i].SHA))
 		}
@@ -130,6 +137,26 @@ func (e *Engine) PublicationState(ctx context.Context, req branch.PublicationReq
 		}
 	}
 	return state, nil
+}
+
+// foreignCommit dice si alguna de las rutas de un commit es ajena al cambio (`docpaths.Set.Foreign`)
+// y anota en el estado los otros cambios y la configuración que toca.
+func foreignCommit(state *branch.PublicationState, set docpaths.Set, paths []string) bool {
+	foreign := false
+	for _, rel := range paths {
+		change, ok := set.Foreign(rel)
+		if !ok {
+			continue
+		}
+		foreign = true
+		switch {
+		case change == "":
+			state.ForeignConfig = rel
+		case !slices.Contains(state.ForeignChanges, change):
+			state.ForeignChanges = append(state.ForeignChanges, change)
+		}
+	}
+	return foreign
 }
 
 // codeBranchState mide lo que falta por subir de una rama de código con la regla compartida

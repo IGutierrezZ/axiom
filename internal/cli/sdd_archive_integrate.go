@@ -178,6 +178,7 @@ func renderChangeReport(stdout io.Writer, asJSON bool, report livespec.ChangeRep
 			}
 		}
 	}
+	b.WriteString(livespec.DocumentLines(report.Documents))
 	if len(report.Assignments) > 0 {
 		b.WriteString("\nIdentificadores asignados:\n")
 		for _, a := range report.Assignments {

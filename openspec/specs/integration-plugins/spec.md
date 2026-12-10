@@ -1188,7 +1188,8 @@ Los verbos `tasks create`, `tasks bind`, `summary push`, `time propose` y `time 
 
 ### Requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
 
-`axiom integrations summary push`, `axiom integrations tasks create` y `axiom integrations time record --hours` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push` y `time record` salen con `status: dry_run` y `tasks create` marca `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`. `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`).
+`axiom integrations summary push`, `axiom integrations tasks create`, `axiom integrations time record --hours` y `axiom integrations emit` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push` y `time record` salen con `status: dry_run` y `tasks create` marca `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`, tampoco cuando el tracker no necesita ninguna escritura (una Task que ya existe y se encuentra por su marca sale con su resultado, `found_by_mark`, sin vínculo). `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`). `emit --dry-run` DEBE aplicar las mismas validaciones que `emit` y entregar el evento a cada plugin activo que lo escucha con las escrituras anotadas en vez de enviadas; NO DEBE tomar el cerrojo, encolar en `.integrations-outbox.yaml`, contar intentos ni fusionar vínculos. Su salida DEBE llevar, por plugin, en `preview`, la clave, el plugin y un resultado (`planned` si anotó escrituras, `no_writes` si habría terminado sin escribir, `failed` con el error saneado, o `plugin_not_configured`), y DEBE salir con `1` si alguna entrega fallaría o no tiene plugin, y con `0` en otro caso. Las emisiones automáticas de los verbos (`gate record`, `branch ensure --role`, el archivo) no tienen simulación.
+(Previously: `emit` no admitía `--dry-run`, y `tasks create --dry-run` registraba el vínculo de una Task encontrada por su marca)
 
 #### Scenario: `summary push --dry-run`
 
@@ -1204,12 +1205,33 @@ Los verbos `tasks create`, `tasks bind`, `summary push`, `time propose` y `time 
 - **ENTONCES** el rol sale `dry_run` con un `POST` previsto de una Task
 - **Y** no se crea la Task ni el vínculo
 
+#### Scenario: `tasks create --dry-run` con la Task ya creada
+
+- **DADO** la Task del rol ya creada en el tracker, con su marca, y sin vínculo en `integrations.yaml`
+- **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
+- **ENTONCES** el rol sale `found_by_mark` con código `0`
+- **Y** `integrations.yaml` no cambia y no se crea otra Task
+
 #### Scenario: `time record --dry-run`
 
 - **DADO** el rol con su Task vinculada e iniciada
 - **CUANDO** se ejecuta `axiom integrations time record --change x --role fullstack --hours 2 --dry-run --json`
 - **ENTONCES** sale con `status: dry_run` y un `PATCH` previsto de la Task
 - **Y** no se escriben horas, imputación ni intención
+
+#### Scenario: `emit --dry-run`
+
+- **DADO** un plugin activo que escucha `role.start` y el rol `fullstack` en el roster sellado
+- **CUANDO** se ejecuta `axiom integrations emit --change x --event role.start --role fullstack --dry-run --json`
+- **ENTONCES** sale con `0`, `dryRun: true`, el plugin en `preview` con `planned` y su escritura en `plannedWrites`
+- **Y** el plugin no registra ninguna entrega y no se escriben `.integrations-outbox.yaml` ni `integrations.yaml`
+
+#### Scenario: `emit --dry-run` con una entrega que fallaría
+
+- **DADO** el mismo plugin fallando
+- **CUANDO** se ejecuta `axiom integrations emit --change x --event role.start --role fullstack --dry-run --json`
+- **ENTONCES** sale con `1` y el plugin en `preview` con `failed` y el error saneado
+- **Y** no se encola nada
 
 ### Requirement: Códigos de Salida de `secret status` y Autoría de las Escrituras (RF-INT-36)
 

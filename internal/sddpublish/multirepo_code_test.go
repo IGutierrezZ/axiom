@@ -127,3 +127,50 @@ func TestPublicationStateSeesTheRoleCodePublishRefuses(t *testing.T) {
 		t.Errorf("publish nombra %v y el estado %v", refusal.Details["commits"], state.CodeBranches[0].Commits)
 	}
 }
+
+// H-67: la publicación acotada de las marcas no da por hecho el código del rol, así que no se niega
+// por él; pero avisa, sin bloquear, del código del rol sin subir.
+func TestOnlyWarnsAboutRoleCodeWithoutBlocking(t *testing.T) {
+	master, specs, bare := newMultirepoSpecs(t)
+	sealBackend(t, specs)
+	_, _, name, short := withBackendCommit(t, master)
+	writeMarks(t, specs, marksFile(t, nil, "P-01"))
+
+	result := run(t, master, onlyRequest())
+
+	wantPublished(t, result)
+	if got := runGit(t, bare, "rev-parse", "refs/heads/main"); got != runGit(t, specs, "rev-parse", "HEAD") {
+		t.Errorf("las marcas se suben igual: el remoto tiene %s", got)
+	}
+	if len(result.Warnings) != 1 {
+		t.Fatalf("se esperaba un aviso, hay %+v", result.Warnings)
+	}
+	warning := result.Warnings[0]
+	if warning.Code != CodeCodeCommitsUnpublished || warning.Label == "" || warning.Continuation == "" {
+		t.Errorf("aviso = %+v", warning)
+	}
+	for _, want := range []string{"repo-backend", name, short, "marcas"} {
+		if !strings.Contains(warning.Message, want) {
+			t.Errorf("el aviso debe nombrar %q: %s", want, warning.Message)
+		}
+	}
+	if strings.Contains(warning.Message, "dan por hecho") {
+		t.Errorf("las marcas no dan por hecho el código del rol: %s", warning.Message)
+	}
+	if !strings.Contains(warning.Continuation, "push origin "+name+":"+name) {
+		t.Errorf("la continuación debe dar el push de la rama del rol: %s", warning.Continuation)
+	}
+}
+
+// El camino ordinario no lleva avisos: con código del rol sin subir se niega (H-40).
+func TestPublishCarriesNoWarnings(t *testing.T) {
+	master, specs, _ := newMultirepoSpecs(t)
+	sealBackend(t, specs)
+	withBackendCommit(t, master)
+	editDesignAt(t, specs, "diseño\n")
+	result := run(t, master, Request{})
+	wantRefused(t, result, CodeCodeCommitsUnpublished)
+	if len(result.Warnings) != 0 {
+		t.Errorf("warnings = %+v", result.Warnings)
+	}
+}

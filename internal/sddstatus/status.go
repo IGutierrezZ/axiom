@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
@@ -910,6 +911,9 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 	status.ContextFiles = artifactPaths
 	status.Artifacts = artifacts
 	status.TaskProgress = taskProgress
+	// H-87: the plan is the tasks observation's text, not a file decorateDeferredTasks could read.
+	// Without governance (see above) a deferred task stays pending.
+	status.DeferredTasks = deferredTasksOf([]planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}}, nil)
 	status.Dependencies = dependencies
 	status.ApplyState = applyState
 	if _, archived := artifactsByType["archive-report"]; archived {
@@ -1518,7 +1522,9 @@ func hasContent(path string) bool {
 	return err == nil && strings.TrimSpace(string(content)) != ""
 }
 
-var taskCheckbox = regexp.MustCompile(`^\s*(?:[-*]|\d+[.)])\s+\[([ xX])\]`)
+// taskCheckbox is the single checkbox grammar of a task plan (H-85), the one multirole.ScanTaskLines
+// counts with; the edit-authority detector reads its plan lines with it too.
+var taskCheckbox = multirole.TaskCheckbox
 
 func countTaskProgress(tasksPath string) (TaskProgress, error) {
 	if tasksPath == "" {
@@ -1529,20 +1535,6 @@ func countTaskProgress(tasksPath string) (TaskProgress, error) {
 		return TaskProgress{}, err
 	}
 	return countTaskProgressText(string(content)), nil
-}
-
-// fencedCodeRun returns the leading run of three or more backticks or tildes
-// that opens or closes a fenced code block, or "" when the line is not a fence.
-func fencedCodeRun(line string) string {
-	trimmed := strings.TrimLeft(line, " \t")
-	if trimmed == "" || (trimmed[0] != '`' && trimmed[0] != '~') {
-		return ""
-	}
-	run := strings.TrimLeft(trimmed, string(trimmed[0]))
-	if len(trimmed)-len(run) < 3 {
-		return ""
-	}
-	return trimmed[:len(trimmed)-len(run)]
 }
 
 func artifactBlockedReasons(artifacts map[string]ArtifactState, taskProgress TaskProgress, changeName string, governance *Governance) blockerReasons {

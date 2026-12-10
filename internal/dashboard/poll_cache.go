@@ -100,12 +100,15 @@ type inspectionEntry struct {
 }
 
 // summary devuelve la evaluación de la carpeta path, de la caché si su huella no cambió. seen recoge
-// las rutas consultadas en esta ronda para retain.
-func (c *inspectionCache) summary(path, name, kind string, seen map[string]bool, inspect func() IncrementSummaryDTO) IncrementSummaryDTO {
+// las rutas consultadas en esta ronda para retain. inspect dice además si su evaluación está completa:
+// una incompleta (el límite de tiempo de la ronda cortó la consulta del status, H-62) se devuelve sin
+// guardarse, para que la ronda siguiente la repita.
+func (c *inspectionCache) summary(path, name, kind string, seen map[string]bool, inspect func() (IncrementSummaryDTO, bool)) IncrementSummaryDTO {
 	seen[path] = true
 	stamp, ok := folderStamp(path)
 	if !ok {
-		return inspect()
+		summary, _ := inspect()
+		return summary
 	}
 	c.mu.Lock()
 	entry, hit := c.entries[path]
@@ -113,7 +116,10 @@ func (c *inspectionCache) summary(path, name, kind string, seen map[string]bool,
 	if hit && entry.name == name && entry.kind == kind && entry.stamp == stamp {
 		return cloneSummary(entry.summary)
 	}
-	summary := inspect()
+	summary, complete := inspect()
+	if !complete {
+		return summary
+	}
 	c.mu.Lock()
 	if c.entries == nil {
 		c.entries = map[string]inspectionEntry{}

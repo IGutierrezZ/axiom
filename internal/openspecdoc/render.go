@@ -19,3 +19,19 @@ func RenderNewSpec(capability, origin string, added []Requirement) string {
 	}
 	return b.String()
 }
+
+// RenderNewDocument escribe un documento de spec tipado que aún no existe (H-95) a partir
+// de las entradas ADDED de una delta: el encabezado `# <title>`, una línea con el origen y
+// las entradas, en su orden, separadas por una línea en blanco. El resultado se puede
+// componer después con ComposeEntries.
+func RenderNewDocument(title, origin string, added []Requirement) string {
+	var b strings.Builder
+	b.WriteString("# " + title + "\n\n")
+	b.WriteString("Integrado desde " + origin + ".\n")
+	for _, r := range added {
+		b.WriteString("\n")
+		b.WriteString(strings.TrimRight(strings.ReplaceAll(r.Body, "\r\n", "\n"), " \t\n"))
+		b.WriteString("\n")
+	}
+	return b.String()
+}

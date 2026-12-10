@@ -87,7 +87,7 @@ func snapshotPending(repo kickoff.GitSnapshotRepo, kind BranchKind, role string)
 // instantánea no cambia, así que quien retome el cambio en otro checkout, sin este registro local,
 // calcularía la rama de la instantánea. Vacío sin `--branch`, sin instantánea o si coinciden.
 func snapshotOverrideWarning(in PlanInput, facts RepoFacts, repository string) string {
-	exception := in.Exceptions.Branch
+	exception := in.Exceptions.BranchFor(repository)
 	if exception == "" {
 		return ""
 	}

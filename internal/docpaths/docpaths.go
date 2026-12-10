@@ -25,6 +25,8 @@ type Set struct {
 	archiveDir  string         // <p>/changes/archive
 	archiveName *regexp.Regexp // <fecha>-<x>, nombre completo de la carpeta archivada
 	specsDir    string         // <p>/specs
+	changesDir  string         // <p>/changes
+	config      string         // <ws>/axiom.yaml, la configuración versionada
 	maintained  []string
 	reference   []string
 }
@@ -48,6 +50,8 @@ func New(planningRel, change string, maintained, reference []string) (Set, error
 		archiveDir:  join(home, "changes", "archive"),
 		archiveName: regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-` + regexp.QuoteMeta(change) + `$`),
 		specsDir:    join(home, "specs"),
+		changesDir:  join(home, "changes"),
+		config:      join(workspaceRelative(home), configFile),
 	}
 	for _, group := range []struct {
 		name string
@@ -144,6 +148,43 @@ func (s Set) Root(rel string) (string, bool) {
 func (s Set) Contains(rel string) bool {
 	_, ok := s.Root(rel)
 	return ok
+}
+
+// configFile es la configuración versionada del workspace.
+const configFile = "axiom.yaml"
+
+// archivedName reconoce el nombre de una carpeta archivada, `AAAA-MM-DD-<cambio>`.
+var archivedName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-(.+)$`)
+
+// Foreign dice si rel es un documento ajeno al cambio (H-106): un fichero de la carpeta de otro
+// cambio (`<p>/changes/<otro>/…`), de la carpeta archivada de otro cambio
+// (`<p>/changes/archive/AAAA-MM-DD-<otro>/…`) o la configuración versionada (`<ws>/axiom.yaml`).
+// Devuelve el nombre del otro cambio, o "" para la configuración. Lo ajeno no es documentación del
+// cambio (Contains lo rechaza) ni código: no se publica con este cambio, pero tampoco es trabajo de
+// código que la persona deba subir. Una ruta bajo `technical_context.reference` nunca es ajena.
+func (s Set) Foreign(rel string) (string, bool) {
+	if s.changeDir == "" || !valid(rel) || underAny(rel, s.reference) || s.Contains(rel) {
+		return "", false
+	}
+	if rel == s.config {
+		return "", true
+	}
+	if !under(rel, s.changesDir) {
+		return "", false
+	}
+	name, rest, nested := strings.Cut(strings.TrimPrefix(rel, s.changesDir+"/"), "/")
+	if !nested {
+		return "", false
+	}
+	if name != "archive" {
+		return name, true
+	}
+	folder, _, nested := strings.Cut(rest, "/")
+	match := archivedName.FindStringSubmatch(folder)
+	if !nested || match == nil {
+		return "", false
+	}
+	return match[1], true
 }
 
 // Candidates devuelve las raíces de pathspec donde puede haber documentación sucia:

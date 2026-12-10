@@ -164,6 +164,7 @@ function bindMarks(panel, ctx) {
       const where = res.commit ? `${res.commit} en ${res.remote}/${res.branch}` : `${res.remote}/${res.branch}`;
       toast(`Marcas: ${res.status} (${where})`);
       (res.uncommittedDocs || []).forEach(d => toast(`Documento sin publicar: ${d}`, 'warn'));
+      (res.warnings || []).forEach(w => toast(`${w.label}: ${w.message}. ${w.continuation}`, 'warn'));
       if (res.marks) repaint(res.marks);
     } catch (err) { fail(err); }
   };

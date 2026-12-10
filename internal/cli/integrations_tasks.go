@@ -474,6 +474,11 @@ func (r *tasksRun) createRole(role string, link *integrations.Link, design map[s
 	default:
 		result.Result = tasksResultCreated
 	}
+	// Una Task encontrada por su marca no anota ninguna escritura del tracker, pero el dry-run tampoco
+	// registra su vínculo local (H-107).
+	if ctx.DryRun != nil {
+		return result, warnings
+	}
 	bound := integrations.Link{Plugin: ctx.PluginID, Kind: integrations.TaskLinkKind, ID: created.Task.ID, URL: created.Task.URL,
 		Role: role, Source: integrations.TasksCreateSource, EstimateHours: hoursPtr(estimate)}
 	if _, err := trackerBindTask(ctx.Folder, ctx.PluginID, bound, time.Now().UTC()); err != nil {

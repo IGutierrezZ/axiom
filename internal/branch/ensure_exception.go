@@ -3,6 +3,8 @@ package branch
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
@@ -20,8 +22,14 @@ func ensureInvocation(operation, change, cwd string, lane Lane, exceptions Excep
 	if lane == LaneODD {
 		builder.WriteString(" --lane " + string(lane))
 	}
+	if exceptions.Prefix != "" {
+		builder.WriteString(" --prefix " + exceptions.Prefix)
+	}
+	for _, value := range branchFlagValues(exceptions) {
+		builder.WriteString(" --branch " + value)
+	}
 	for _, flag := range []struct{ name, value string }{
-		{"--prefix", exceptions.Prefix}, {"--branch", exceptions.Branch}, {"--base", exceptions.Base}, {"--kind", exceptions.Kind},
+		{"--base", exceptions.Base}, {"--kind", exceptions.Kind},
 	} {
 		if flag.value != "" {
 			builder.WriteString(" " + flag.name + " " + flag.value)
@@ -70,6 +78,21 @@ func ExceptionConflict(operation, change, cwd string, lane Lane, materialized, r
 		}
 		fields = append(fields, field.name)
 		parts = append(parts, fmt.Sprintf("%s: registrada %s, pedida «%s»", field.flag, registered, field.asked))
+	}
+	// `--branch <repo>=<rama>` (H-79), por orden de repositorio.
+	for _, repository := range slices.Sorted(maps.Keys(requested.Branches)) {
+		asked, registered := requested.Branches[repository], materialized.Branches[repository]
+		if asked == registered {
+			continue
+		}
+		shown := "la de la política"
+		if registered != "" {
+			shown = "«" + registered + "»"
+		}
+		if !slices.Contains(fields, "branch") {
+			fields = append(fields, "branch")
+		}
+		parts = append(parts, fmt.Sprintf("--branch %s=: registrada %s, pedida «%s»", repository, shown, asked))
 	}
 	return &Refusal{
 		Code: CodePlanConflict,
@@ -138,4 +161,21 @@ func specsIntegrationMissingContinuation(repo RepoPlan, current, repeat string) 
 	}
 	return fmt.Sprintf("la rama de integración %s no existe en el repositorio de specs: fija la suya en Ajustes del panel (`axiom ui`, ajuste `repositories[%s].integration_branch`) o en axiom.yaml con `repositories: [{path: %s, integration_branch: %s}]`, y repite `%s`",
 		repo.IntegrationBranch, path, path, value, repeat)
+}
+
+// BranchNotFromBase es el rechazo `branch_not_from_base` de `ensure` al adoptar `origin/<rama>`
+// (H-80): la rama publicada no tiene un punto de bifurcación en la línea de primeros padres de la
+// base (historias sin relación o un clon superficial). Una rama que solo se quedó atrás se adopta.
+// No se ha creado nada; la continuación es comprobar la rama, borrar la remota si no es del cambio
+// o elegir otro nombre con `--branch`. Axiom no ejecuta ninguna de esas órdenes.
+func BranchNotFromBase(operation, cwd string, repo RepoPlan, name, base string) *Refusal {
+	remote := "origin/" + name
+	return &Refusal{
+		Code: CodeBranchNotFromBase,
+		Message: fmt.Sprintf("la rama publicada %s del repositorio %s no comparte historia con la base %s (no tiene punto de bifurcación en ella: historias sin relación o un clon superficial), así que no se adopta como rama del cambio; no se ha creado ninguna rama ni worktree",
+			remote, repo.Name, base),
+		Continuation: fmt.Sprintf("comprueba la rama con `git -C %s log --oneline -10 %s` (en un clon superficial, `git fetch --unshallow`); si no es del cambio, bórrala del remoto tú con `git -C %s push origin --delete %s` y repite `axiom branch %s`, o nombra otra rama con `--branch <rama>`",
+			pathquote.Quote(repo.GitRoot), remote, pathquote.Quote(repo.GitRoot), name, operation),
+		Details: map[string]string{"repository": repo.GitRoot, "branch": name, "remote": remote, "base": base, "cwd": cwd},
+	}
 }

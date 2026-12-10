@@ -39,6 +39,32 @@ func TestValidateGateRecordArgs(t *testing.T) {
 			a.EvidenceKind = EvidenceAttestation
 			a.Evidence = "probado a mano en preproducción"
 		}), ""},
+		// H-81: deployment cierra las tareas diferidas; sin texto no quedaría rastro del entorno.
+		{"deployment sin evidencia", with(func(a *GateRecordArgs) { a.Gate = GateIntegration; a.EvidenceKind = EvidenceDeployment }), deploymentNeedsEvidence},
+		{"deployment con evidencia en blanco", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceDeployment
+			a.Evidence = " \t"
+		}), deploymentNeedsEvidence},
+		{"deployment con evidencia", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceDeployment
+			a.Evidence = "https://deploys.example/42"
+		}), ""},
+		// H-102: --commit solo lo usa pr_merged; con otra clase (o sin clase) el SHA se perdía.
+		{"commit con attestation", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceAttestation
+			a.Evidence = "merges locales"
+			a.Commit = "abc"
+		}), commitOnlyWithPRMerged("attestation")},
+		{"commit con deployment", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceDeployment
+			a.Evidence = "pre"
+			a.Commit = "abc"
+		}), commitOnlyWithPRMerged("deployment")},
+		{"commit sin clase", with(func(a *GateRecordArgs) { a.Commit = "abc" }), commitOnlyWithPRMerged("")},
 		{"hand-off con rejected", with(func(a *GateRecordArgs) { a.HandOff = true; a.Decision = DecisionRejected; a.Reason = "x" }), "`--hand-off` solo acompaña a `--decision approved`; para iterar usa `axiom sdd gate record --change inc-99-example --gate spec --decision rejected --reason <motivo>` sin `--hand-off`"},
 		{"hand-off en integration", with(func(a *GateRecordArgs) { a.HandOff = true; a.Gate = GateIntegration }), ""},
 		{"hand-off válido", with(func(a *GateRecordArgs) { a.HandOff = true }), ""},
@@ -67,4 +93,14 @@ func TestValidateGateRecordArgs(t *testing.T) {
 
 // attestationNeedsEvidence es el rechazo de una atestación sin texto (H-57): Axiom no la puede
 // comprobar, así que el texto es lo único que queda registrado como evidencia.
+func commitOnlyWithPRMerged(kind string) string {
+	got := "sin `--evidence-kind`"
+	if kind != "" {
+		got = "con `--evidence-kind " + kind + "`"
+	}
+	return "`--commit` solo acompaña a `--evidence-kind pr_merged`, la única evidencia que comprueba un commit, y " + got + " se perdería sin registrarse; repite `axiom sdd gate record` sin `--commit` y nombra los commits en `--evidence`, o usa `--evidence-kind pr_merged --commit <sha>`"
+}
+
+const deploymentNeedsEvidence = "gate record --evidence-kind deployment requiere --evidence \"<entorno o URL>\" con el despliegue comprobado: Axiom no puede verificar un despliegue, el texto es la única evidencia que queda registrada y esta aprobación cierra las tareas diferidas"
+
 const attestationNeedsEvidence = "gate record --evidence-kind attestation requiere --evidence \"<texto>\" con lo que se comprobó: Axiom no puede verificar una atestación y el texto es la única evidencia que queda registrada"

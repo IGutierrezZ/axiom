@@ -398,6 +398,43 @@ func TestRunSDDGateRecordIntegrationPRMergedWithoutConfirmedAncestorAppendsNothi
 	}
 }
 
+// TestRunSDDGateRecordRefusesEvidenceTheLedgerWouldLose fija H-81 y H-102: una evidencia que Axiom
+// no puede comprobar necesita su texto, y una bandera que la clase no guarda (--commit fuera de
+// pr_merged) no se descarta en silencio; en los dos casos `gate record` rechaza nombrando la bandera
+// y no escribe gates.yaml.
+func TestRunSDDGateRecordRefusesEvidenceTheLedgerWouldLose(t *testing.T) {
+	cases := []struct {
+		name  string
+		extra []string
+		want  string
+	}{
+		{"deployment sin evidence", []string{"--evidence-kind", "deployment"}, "--evidence-kind deployment requiere --evidence"},
+		// H-102: el SHA de --commit solo lo guarda pr_merged.
+		{"commit con attestation", []string{"--evidence-kind", "attestation", "--evidence", "merges locales", "--commit", "abc1234"}, "`--commit` solo acompaña a `--evidence-kind pr_merged`"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
+			args := append([]string{
+				"record", "--cwd", root, "--change", "inc-99-example",
+				"--gate", "integration", "--decision", "approved",
+			}, tc.extra...)
+			var out bytes.Buffer
+			err := RunSDDGate(args, &out)
+			if err == nil || !strings.Contains(err.Error()+out.String(), tc.want) {
+				t.Fatalf("RunSDDGate() error = %v, salida %q; se esperaba un rechazo con %q", err, out.String(), tc.want)
+			}
+			ledger, loadErr := kickoff.LoadGates(changeRoot)
+			if loadErr != nil {
+				t.Fatalf("kickoff.LoadGates() error = %v", loadErr)
+			}
+			if len(ledger.Records) != 0 {
+				t.Fatalf("gates.yaml records = %d, se esperaba ninguno", len(ledger.Records))
+			}
+		})
+	}
+}
+
 // TestRunSDDGateRecordIntegrationDeploymentAndAttestationRecordVerifiedFalse
 // is task 21.1's third case: deployment and attestation evidence, without
 // --commit, always exit 0 with verified: false and the actor/reason/

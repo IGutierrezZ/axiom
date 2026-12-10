@@ -37,7 +37,7 @@ func ArchiveBranchNotApplicable(in PlanInput, reason string) *Refusal {
 // continuación repite `ensure --archive` con el `--prefix` pedido, si lo hay.
 func ArchiveOptionsConflict(in PlanInput) *Refusal {
 	var flags []string
-	if in.Exceptions.Branch != "" {
+	if in.Exceptions.HasBranch() {
 		flags = append(flags, "--branch")
 	}
 	if in.Exceptions.Base != "" {

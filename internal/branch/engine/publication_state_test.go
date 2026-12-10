@@ -152,6 +152,57 @@ func TestPublicationStateUnpushedCommitsAndCodeCommits(t *testing.T) {
 	}
 }
 
+// H-112: los commits con documentos de otro cambio (activo o archivado) o con `axiom.yaml` son
+// ajenos, como en `publish` (H-106): no cuentan como código. Un commit que mezcla lo ajeno con
+// código cuenta como ajeno, porque lo ajeno se resuelve primero.
+func TestPublicationStateForeignDocsAreNotCode(t *testing.T) {
+	t.Parallel()
+	_, worktree, _ := stateWorktree(t)
+	request := branch.PublicationRequest{CWD: worktree, Change: "x"}
+	commitFiles := func(message string, rels ...string) string {
+		for _, rel := range rels {
+			file := filepath.Join(worktree, filepath.FromSlash(rel))
+			content := message + "\n"
+			if rel == "axiom.yaml" {
+				// La configuración tiene que seguir siendo válida: se le añade un comentario.
+				previous, err := os.ReadFile(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				content = string(previous) + "# " + content
+			}
+			writeFile(t, file, content)
+			runGit(t, worktree, "add", "--", rel)
+		}
+		commit(t, worktree, message)
+		return runGit(t, worktree, "rev-parse", "--short=7", "HEAD")
+	}
+
+	other := commitFiles("documento de otro cambio", "openspec/changes/otro/proposal.md")
+	archived := commitFiles("archivo de otro cambio", "openspec/changes/archive/2026-01-02-viejo/tasks.md")
+	config := commitFiles("configuración", "axiom.yaml")
+	mixed := commitFiles("mezcla", "openspec/changes/otro/design.md", "requirements.txt")
+	code := commitFiles("código", "main.go")
+	commitFiles("documento propio", "openspec/changes/x/design.md")
+
+	state := wantPublicationState(t, request)
+	if want := []string{other, archived, config, mixed}; !slices.Equal(state.ForeignCommits, want) {
+		t.Errorf("ForeignCommits = %v, se esperaba %v", state.ForeignCommits, want)
+	}
+	if want := []string{"otro", "viejo"}; !slices.Equal(state.ForeignChanges, want) {
+		t.Errorf("ForeignChanges = %v, se esperaba %v", state.ForeignChanges, want)
+	}
+	if state.ForeignConfig != "axiom.yaml" {
+		t.Errorf("ForeignConfig = %q, se esperaba axiom.yaml", state.ForeignConfig)
+	}
+	if want := []string{code}; !slices.Equal(state.CodeCommits, want) {
+		t.Errorf("CodeCommits = %v, se esperaba solo %v: lo ajeno no es código", state.CodeCommits, want)
+	}
+	if state.Unpushed != 6 {
+		t.Errorf("Unpushed = %d, se esperaban 6", state.Unpushed)
+	}
+}
+
 func TestPublicationStateWithoutOriginIsRemoteMissing(t *testing.T) {
 	t.Parallel()
 	repo := handOffMonorepo(t, "core")

@@ -156,7 +156,7 @@ La raíz del proyecto es la misma que usa `install` (el `axiom.yaml` más cercan
 | Cursor | Su carpeta de proyecto gestionada (`.cursor/`) con el mismo criterio | Lo del equipo |
 | Kiro | `.kiro/steering/axiom.md`, los 14 agentes de `.kiro/agents`, las skills de `.kiro/skills`, `.kiro/hooks/axiom-skill-registry.json` (solo si no lo editaste; si lo editaste se conserva con aviso) y las entradas `engram` y `context7` de `.kiro/settings/mcp.json` | Tus agentes, steering, hooks y servidores MCP; el `AGENTS.md` del equipo |
 | Skills compartidas | Las skills de Axiom de `.agents/skills` y `.claude/skills` (solo mientras ningún otro agente instalado en el proyecto use esa carpeta) | Tus skills |
-| Estado del proyecto | `.axiom/state.json` y su cerrojo cuando ya no queda ningún agente instalado, y las líneas que Axiom añadió a `.git/info/exclude` | El resto de `.axiom/` |
+| Estado del proyecto | `.axiom/state.json` y su cerrojo cuando ya no queda ningún agente instalado, y las líneas que Axiom añadió a `.git/info/exclude` para el proyecto (estado y contexto importado de work items), con sus cabeceras si ya nadie las usa; `.gates.lock`, común a todo el repositorio, solo si no queda ninguna línea de otro proyecto | El resto de `.axiom/` |
 
 Reglas generales:
 
@@ -344,7 +344,7 @@ axiom ui --print-url     # imprime el enlace de sesión (un solo uso, 60 s) en l
 axiom ui --rotate-secret # regenera el secreto del panel (invalida todas las sesiones) y arranca con una sesión nueva
 ```
 
-Es idempotente: si ya hay un Axiom propio escuchando en el puerto, solo abre la ventana con una sesión nueva. Si lo ocupa otra aplicación, falla con un error que sugiere `--port`. Si lo atiende un dashboard de Axiom que no acepta tu sesión (de otro usuario de la máquina o de una versión anterior), tampoco lo abre y sugiere `--port`.
+Es idempotente: si ya hay un Axiom propio escuchando en el puerto, solo abre la ventana con una sesión nueva; si ese panel sirve otro espacio de trabajo (`GET /api/health` publica su ruta en `workspace`), avisa antes, nombrando ambos, y sugiere cambiar de proyecto en el panel o abrir uno propio con `--port`, también con `--print-url`. Si lo ocupa otra aplicación, falla con un error que sugiere `--port`. Si lo atiende un dashboard de Axiom que no acepta tu sesión (de otro usuario de la máquina o de una versión anterior), tampoco lo abre y sugiere `--port`.
 
 #### Sesión del panel
 
@@ -461,7 +461,7 @@ La pantalla **Ajustes** (`#/ajustes`, también desde el selector de proyecto) ed
 
 **Claves editables**
 
-- Siempre: `workspace.name`, `git.integration_branch`, `git.branch_prefix`, `git.main_branch`, `git.promotion`, `git.branch_template`, `workflow.lane`, `delivery.split_hint_lines`, `sdd.iso`, `sdd.id_pattern`, `sdd.legacy_sources` y `sdd.explainer_html`.
+- Siempre: `workspace.name`, `git.integration_branch`, `git.branch_prefix`, `git.main_branch`, `git.promotion`, `git.branch_template`, `workflow.lane`, `delivery.split_hint_lines`, `sdd.iso`, `sdd.id_pattern`, `sdd.legacy_sources`, `sdd.spec_documents` y `sdd.explainer_html`.
 - `sdd.legacy_sources` se lee entero: todo fichero de texto de hasta 32 MiB aporta sus identificadores (sin el tope de 2000 ficheros ni el filtro de nombre de `adopt scan`, y sin las rutas de `technical_context`); sus rutas no admiten ancla `#`. `workspace validate` y `doctor` avisan, sin fallar, de una entrada con más de 2000 ficheros candidatos, de los binarios del legado (no se leen) y de una ruta ausente. `axiom archive adopt scan --source documento#ancla` acota el inventario a una sección y `axiom archive adopt status` informa el avance por documento.
 - Solo en `multirepo`: `repositories[<ruta>].integration_branch`, `.branch_prefix`, `.promotion` y `.branch_template`, `roles[<id>].branch_template`, `acceptance_tests.enabled`, `acceptance_tests.environments` y `roles[<id>].gate_policy` (`blocking`, `deferred` u `optional`).
 - Los vocabularios cerrados (`promotion`, `lane`, `explainer_html`, `gate_policy`) salen de las constantes del esquema: una opción nueva aparece sin tocar la pantalla. En un proyecto ISO (`sdd.iso: true`), `workflow.lane` no ofrece `odd`.
@@ -733,7 +733,8 @@ deferred, not removed: keep its checkbox unchecked and add `[diferida: <motivo>]
 (or `[deferred: <motivo>]`) to the line. It stays in the plan's total but not in
 the pending count, so `role-apply`, verify and archive are not held back by it.
 `axiom sdd status` lists it in `taskProgress.deferredTasks` as `pending` until the
-`integration` gate is approved with `--evidence-kind deployment`, and as `closed`
+`integration` gate is approved with `--evidence-kind deployment --evidence "<environment or URL>"`
+(the reference is mandatory), and as `closed`
 afterwards; verify and the archive report list it with its state. Removing the
 checkbox is never the way to defer a task: the line becomes loose text that no
 count, report or archive remembers.

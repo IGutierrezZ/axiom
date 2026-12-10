@@ -62,6 +62,9 @@ type Registry struct {
 	byID    map[string][]IDRef
 	byKey   map[identityKey][]IDRef
 	alloc   *reqid.Allocator
+	// legacy son las identidades del legado aún no adoptado (`sdd.legacy_sources`): ocupan
+	// números sin ser apariciones (RF-RID-18).
+	legacy map[identityKey]bool
 }
 
 // identityKey es la identidad de un ID para el patrón del registro: su serie y su número,
@@ -78,9 +81,12 @@ func (r *Registry) Pattern() reqid.Pattern { return r.pattern }
 // SpecsOnly, de <planningHome>/changes/*/specs/*/spec.md. Una carpeta que no existe no
 // es un error: el registro queda vacío en esa parte.
 func LoadRegistry(planningHome string, opts RegistryOptions) (*Registry, error) {
-	reg := &Registry{pattern: opts.Pattern, byID: map[string][]IDRef{}, byKey: map[identityKey][]IDRef{}, alloc: reqid.NewAllocator(opts.Pattern)}
+	reg := &Registry{pattern: opts.Pattern, byID: map[string][]IDRef{}, byKey: map[identityKey][]IDRef{}, alloc: reqid.NewAllocator(opts.Pattern), legacy: map[identityKey]bool{}}
 	for _, id := range opts.Legacy {
 		_ = reg.alloc.Occupy(id) // un ID no válido para el patrón no ocupa nada
+		if key, ok := reg.keyOf(id); ok {
+			reg.legacy[key] = true
+		}
 	}
 
 	specsDir := filepath.Join(planningHome, "specs")
@@ -221,4 +227,10 @@ func readOptional(path string) ([]byte, error) {
 		return nil, fmt.Errorf("no se puede leer %s: %w; comprueba los permisos del fichero", path, err)
 	}
 	return data, nil
+}
+
+// isLegacy dice si id es, por identidad, un identificador del legado aún no adoptado.
+func (r *Registry) isLegacy(id string) bool {
+	key, ok := r.keyOf(id)
+	return ok && r.legacy[key]
 }

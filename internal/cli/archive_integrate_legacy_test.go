@@ -171,3 +171,48 @@ func TestSDDArchiveIntegrateSkipsTheNumbersOfTheDeclaredLegacy(t *testing.T) {
 		t.Fatalf("el provisional debe saltar REQ-30.3 y REQ-30.4 del legado: %v", got)
 	}
 }
+
+// H-76: un ADDED con el identificador de un requisito del legado solo se integra si lo
+// adopta con una línea `Origen:`; sin ella es id_collision con las dos salidas.
+func TestSDDArchiveIntegrateLegacyIDNeedsAnOrigin(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		collides   bool
+	}{
+		{"sin Origen", "El sistema DEBE cobrar en efectivo.\n", true},
+		{"con Origen", "El sistema DEBE cobrar en efectivo.\n\nOrigen: docs/legado.md#cobro-en-efectivo (REQ-30.3)\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := sddIntegrateFiles()
+			delete(files, "changes/x/specs/nuevo/spec.md")
+			delete(files, "changes/x/verify-report.md")
+			files["changes/x/tasks.md"] = "- [ ] 1.1 Hacer\n"
+			files["changes/x/specs/pagos/spec.md"] = "## ADDED Requirements\n\n### Requirement: Cobro en efectivo (REQ-30.3)\n\n" + tc.body
+			ws := sddIntegrateProject(t, files)
+			config := filepath.Join(ws.Master, "axiom.yaml")
+			data, err := os.ReadFile(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			workspacetest.WriteFile(t, config, string(data)+"sdd:\n  legacy_sources:\n    - docs/legado.md\n")
+			workspacetest.WriteFile(t, filepath.Join(ws.Master, "docs", "legado.md"), "# Legado\n\n## REQ-30.3 Cobro en efectivo\n")
+
+			out, err := runSDDIntegrate(t, ws, "--json")
+			report := decodeSDDReport(t, out)
+			if !tc.collides {
+				if err != nil || report.Error != nil {
+					t.Fatalf("la adopción con `Origen:` debe integrarse: %v %+v", err, report.Error)
+				}
+				return
+			}
+			if err == nil || report.Error == nil || report.Error.Code != "id_collision" || report.Error.Token != "REQ-30.3" {
+				t.Fatalf("sin `Origen:` debe ser id_collision: %v %+v", err, report.Error)
+			}
+			for _, want := range []string{"Origen:", "REQ-30.4"} {
+				if !strings.Contains(report.Error.Continuation, want) {
+					t.Errorf("la continuación debe nombrar %q: %s", want, report.Error.Continuation)
+				}
+			}
+		})
+	}
+}

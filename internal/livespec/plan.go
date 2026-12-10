@@ -64,7 +64,9 @@ type Integration struct {
 	Impact       string
 	Reason       string // el motivo del marcador, cuando Impact es ImpactNone
 	Capabilities []CapabilityPlan
-	Context      *ContextReport
+	// Documents son los documentos de spec tipados del documento ODD (prov:SPD:5).
+	Documents []DocumentPlan
+	Context   *ContextReport
 	// Assignments es el mapa de provisional a definitivo con el estado de cada entrada
 	// (RF-RID-14); vacío sin provisionales.
 	Assignments []PlannedEntry
@@ -90,6 +92,11 @@ func (i Integration) NothingToIntegrate() bool {
 			return false
 		}
 	}
+	for _, d := range i.Documents {
+		if d.Outcome != OutcomeAlready {
+			return false
+		}
+	}
 	return i.docText == ""
 }
 
@@ -101,9 +108,15 @@ type CollisionError struct {
 	Where string
 	// NextFree es el siguiente número libre de la serie del identificador.
 	NextFree string
+	// Legacy dice que el identificador lo usa el legado aún no adoptado y el ADDED no lo
+	// adopta: su cuerpo no tiene ninguna línea `Origen:` (H-76).
+	Legacy bool
 }
 
 func (e *CollisionError) Error() string {
+	if e.Legacy {
+		return fmt.Sprintf("el identificador %s de un requisito ADDED lo usa %s y el requisito no lo adopta; si adopta ese requisito del legado, añade a su cuerpo una línea `Origen: <ruta>#<ancla> (<ID original>)`; si es un requisito nuevo, usa el siguiente número libre de su serie, %s, y vuelve a ejecutar la integración", e.ID, e.Where, e.NextFree)
+	}
 	return fmt.Sprintf("el identificador %s de un requisito ADDED ya existe en %s; elige el siguiente número libre de su serie, %s, y vuelve a ejecutar la integración", e.ID, e.Where, e.NextFree)
 }
 
@@ -200,6 +213,12 @@ func PlanIntegration(loc workspace.Location, doc FeatureDoc, reg *Registry) (Int
 		plan.Requirements.Modifies = append(plan.Requirements.Modifies, declared.Modifies...)
 		plan.Requirements.Creates = append(plan.Requirements.Creates, declared.Creates...)
 	}
+	enabled := specDocumentsEnabled(loc)
+	for _, d := range doc.Documents {
+		if !enabled[d.Type] {
+			return Integration{}, disabledDocument(d)
+		}
+	}
 	idPlan, err := PlanIDs(IDPlanInput{Pattern: pattern, Capabilities: sources, Registry: reg, Trace: trace, Citations: citations})
 	if err != nil {
 		return Integration{}, err
@@ -244,6 +263,17 @@ func PlanIntegration(loc workspace.Location, doc FeatureDoc, reg *Registry) (Int
 	}
 	if plan.Duplicates, err = checkDuplicates(reg, resulting, idPlan.Written); err != nil {
 		return Integration{}, err
+	}
+	for _, d := range doc.Documents {
+		text := d.Text
+		if idPlan.Map.Count() > 0 {
+			text = idPlan.Map.Substitute(text)
+		}
+		step, err := planDocument(loc, d, text, "el documento ODD `"+docRel+"`")
+		if err != nil {
+			return Integration{}, err
+		}
+		plan.Documents = append(plan.Documents, step)
 	}
 
 	if doc.text != "" {
@@ -401,6 +431,12 @@ func compose(feature string, item classified, pattern reqid.Pattern) (Capability
 
 // reducedDelta es la delta con solo lo pendiente, en el formato que consume Compose.
 func reducedDelta(d openspecdoc.Delta) string {
+	return renderDelta(d, "Requirements")
+}
+
+// renderDelta escribe una delta con secciones `## <OP> <noun>`: Requirements para Compose,
+// Entries para ComposeEntries.
+func renderDelta(d openspecdoc.Delta, noun string) string {
 	var b strings.Builder
 	for _, section := range []struct {
 		name string
@@ -409,7 +445,7 @@ func reducedDelta(d openspecdoc.Delta) string {
 		if len(section.reqs) == 0 {
 			continue
 		}
-		fmt.Fprintf(&b, "## %s Requirements\n\n", section.name)
+		fmt.Fprintf(&b, "## %s %s\n\n", section.name, noun)
 		for _, r := range section.reqs {
 			b.WriteString(strings.TrimRight(strings.ReplaceAll(r.Body, "\r\n", "\n"), " \t\n"))
 			b.WriteString("\n\n")

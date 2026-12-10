@@ -1,0 +1,23 @@
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:SPD:1
+    definitive: RF-SPD-01
+    capability: spec-typed-documents
+    requirement: Clave `sdd.spec_documents` con la Lista Cerrada de Seis Tipos (RF-SPD-01)
+  - provisional: prov:SPD:2
+    definitive: RF-SPD-02
+    capability: spec-typed-documents
+    requirement: Documento de Spec Tipado con Entradas `### <Título>` (RF-SPD-02)
+  - provisional: prov:SPD:3
+    definitive: RF-SPD-03
+    capability: spec-typed-documents
+    requirement: Deltas `## ADDED|MODIFIED|REMOVED|RENAMED Entries` Compuestas por Título (RF-SPD-03)
+  - provisional: prov:SPD:4
+    definitive: RF-SPD-04
+    capability: spec-typed-documents
+    requirement: Integración de los Documentos Tipados en el Archivo SDD (RF-SPD-04)
+  - provisional: prov:SPD:5
+    definitive: RF-SPD-05
+    capability: spec-typed-documents
+    requirement: Integración de los Documentos Tipados desde el Documento ODD (RF-SPD-05)

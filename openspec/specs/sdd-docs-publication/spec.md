@@ -188,9 +188,12 @@ La publicación admite un modo de **lista exacta de rutas** (`Request.Only`), re
 
 Antes de subir, `publish` DEBE calcular los commits sin subir de la rama contra `refs/remotes/origin/<rama>` local o, si esa referencia no existe, contra la base de integración local (`origin/<integración>` si existe y si no, la rama de integración local), solo con lecturas locales. Si alguno de esos commits modifica una ruta que no pertenece a la lista de rutas de documentación, `publish` DEBE negarse sin subir y sin deshacer el commit de documentación que ya hubiera creado, con el código tipado `code_commits_unpublished`, nombrando los commits y las rutas de código, e incluir la orden de push exacta (`git push origin <rama>:<rama>`) para que la persona decida. La negativa es informativa: NO DEBE considerarse un fallo de la aprobación de una parada ni de ningún otro registro previo.
 
+Los documentos ajenos al cambio no son código ni documentación del cambio: los ficheros de la carpeta de otro cambio (`<p>/changes/<otro>/`), los de la carpeta archivada de otro cambio (`<p>/changes/archive/AAAA-MM-DD-<otro>/`) y la configuración versionada (`axiom.yaml` del workspace). Antes de confirmar nada, si algún commit sin subir de la rama toca un documento ajeno, `publish` DEBE negarse con el código tipado `foreign_docs_unpublished`, sin crear ningún commit y sin subir nada, nombrando los commits, los cambios ajenos y las rutas; la continuación DEBE llevar a publicar antes cada cambio ajeno con su propia orden (`axiom sdd publish --change <otro>`) o, para la configuración, a revisar esos commits y subirlos la persona. NO DEBE proponer la orden de push de la rama, que subiría lo ajeno saltándose su guarda, ni publicar nunca lo ajeno. Esta negativa precede a `code_commits_unpublished`. La lista de rutas de documentación no cambia, de modo que el estado de publicación del status sigue aplicando la misma regla.
+
 En el repositorio de specs de un `multirepo`, `publish` DEBE examinar además cada rama que el plan del cambio da en los repositorios de código y que existe en local: sus commits sin subir son los que no alcanza ninguna referencia remota existente de la propia rama, de la rama de la que sale, de la base del repositorio o de su integración (y, sin ninguna, la integración local). Todos esos commits cuentan como código: con alguno, `publish` DEBE negarse con `code_commits_unpublished` antes de subir, aunque el repositorio de specs no tenga nada que subir, nombrando cada repositorio con su rama y sus commits, e incluir la orden de push de cada rama. Una rama de código sin referencia con la que comparar DEBE dar `unpublished_range_unknown`. El estado de publicación del status DEBE aplicar la misma regla y proyectar `publication.state: code_unpublished` con esos commits y esas órdenes.
 
 Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los commits que subió y NO DEBE listarlos en `unpublishedCommits`, que queda para los commits que siguen sin subir cuando la publicación se niega.
+(Previously: los documentos de otro cambio y `axiom.yaml` contaban como código y la negativa proponía subir la rama a mano)
 
 #### Scenario: Un commit de código sin subir impide el push
 
@@ -219,6 +222,22 @@ Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los comm
 - **DADO** una rama `inc/x` nueva, sin `refs/remotes/origin/inc/x`, con un commit de código desde la base de integración
 - **CUANDO** se ejecuta `publish --change x`
 - **ENTONCES** se niega con `code_commits_unpublished`
+
+#### Scenario: Los documentos de otro cambio sin subir no son código
+
+- **DADO** el repositorio de specs de un `multirepo` en `main` con un commit sin subir que solo toca `openspec/changes/y/` y documentación modificada del cambio `x`
+- **CUANDO** se ejecuta `publish --change x`
+- **ENTONCES** se niega con `foreign_docs_unpublished`, nombrando el commit y el cambio `y`, y la continuación incluye `axiom sdd publish --change y`
+- **Y** la continuación no incluye ninguna orden de push de la rama
+- **Y** no se crea ningún commit y los documentos de `x` siguen sin confirmar
+- **Y** tras publicar `y`, `publish --change x` publica sin que nadie suba `main` a mano
+
+#### Scenario: La configuración sin subir no es código
+
+- **DADO** la rama `inc/x` con un commit sin subir que solo modifica `axiom.yaml`
+- **CUANDO** se ejecuta `publish --change x`
+- **ENTONCES** se niega con `foreign_docs_unpublished` nombrando `axiom.yaml`, sin cambio ajeno, y la continuación lleva a revisar esos commits
+- **Y** no se crea ningún commit ni se sube nada
 
 #### Scenario: El código de un rol sin subir en un multirepo impide publicar
 
@@ -465,20 +484,22 @@ El despacho de `archive` NO DEBE modificar `integrations.yaml` de la carpeta arc
 
 **Condición (b).** Con (a) cumplida, `publication` se proyecta solo si hay algo que `publish` haría: documentación sin confirmar (rutas de la lista cerrada de RF-PUB-01, con el estado local con punto excluido) o al menos un commit sin subir (mismo rango que RF-PUB-04). La ausencia de `refs/remotes/origin/<rama>` (primera publicación) es solo un **motivo** (`remote_branch_missing`) y NO basta por sí sola: sin documentación sin confirmar y sin commits sin subir, `publish` respondería `up_to_date` y NO DEBE proyectarse nada.
 
-**Estados.** El campo lleva `state` con uno de tres valores, `reasons` (cuando procede), `remote`, `branch`, `prTarget` (informativo, vacío en la integración in situ) y `archive` (en el momento de archivado). Se aplica la primera regla que se cumpla:
+**Estados.** El campo lleva `state` con uno de cuatro valores, `reasons` (cuando procede), `remote`, `branch`, `prTarget` (informativo, vacío en la integración in situ) y `archive` (en el momento de archivado). Se aplica la primera regla que se cumpla:
 
 | Hechos | `state` | `reasons` | Campos propios |
 |--------|---------|-----------|----------------|
 | Negativa del cálculo del destino de publicación o fallo de lectura de git | `unavailable` | — | código (`git_failed` en una lectura de git, o el código de la negativa) |
 | Ni `origin/<integración>` ni la integración local existen | `unavailable` | — | `unpublished_range_unknown` |
+| Algún commit sin subir toca documentos ajenos: de otro cambio (activo o archivado) o la configuración versionada `axiom.yaml` (H-112) | `foreign_unpublished` | `foreign_docs` y, si procede, `docs_uncommitted`, `code_commits` y `remote_branch_missing` | `foreignCommits`, `foreignChanges` y `foreignConfig` |
 | Documentación sin confirmar | `pending` | `docs_uncommitted` y, si procede, `branch_ahead`, `remote_branch_missing` y `code_commits` | `invocation` |
 | Más de 500 commits sin subir | `code_unpublished` | `range_too_big` | `pushCommand` |
-| Algún commit sin subir toca rutas que no son documentación (código) | `code_unpublished` | `code_commits` y, si procede, `remote_branch_missing` | `pushCommand` y `codeCommits` (SHA cortos) |
+| Algún commit sin subir toca rutas que no son documentación (código) y ninguno toca documentos ajenos | `code_unpublished` | `code_commits` y, si procede, `remote_branch_missing` | `pushCommand` y `codeCommits` (SHA cortos) |
 | Solo commits de documentación sin subir | `pending` | `branch_ahead` y, si procede, `remote_branch_missing` | `invocation` |
 | Nada que confirmar ni subir | (campo ausente) | | |
 
 - `pending`: la `invocation` DEBE ser idéntica, byte a byte, a `gateQuestion.publication.invocation` (RF-GAT-15) cuando ambas aparecen; en el momento de archivado es esa invocación más `--archive`.
 - `code_unpublished` (estado informativo, decisión de producto D1): `publish` se negaría siempre con `code_commits_unpublished` (RF-PUB-04). Lleva `pushCommand` (`git -C <raíz> push origin <rama>:<rama>`, con las rutas citadas) solo para la persona y NO lleva `invocation`. Nadie DEBE ejecutarlo salvo la persona.
+- `foreign_unpublished` (estado informativo, H-112): `publish` se negaría con `foreign_docs_unpublished` (RF-PUB-04) antes de confirmar nada, así que precede a la documentación sin confirmar. Un commit con alguna ruta ajena (la misma regla que `publish`: un fichero de la carpeta de otro cambio, de la carpeta archivada de otro cambio o `axiom.yaml`) es ajeno y NO DEBE contar en `codeCommits` aunque toque también código. Lleva `foreignCommits` (SHA cortos), `foreignChanges` (los cambios que hay que publicar antes, cada uno con su propia `axiom sdd publish --change <otro>`) y `foreignConfig` (la ruta de la configuración, si algún commit la toca). NO DEBE llevar `pushCommand` ni `invocation`: la orden de push de la rama subiría lo ajeno saltándose su guarda.
 - `unavailable`: informativo; lleva el código y nunca hace fallar el status.
 - Con documentación sin confirmar y commits de código a la vez, el estado es `pending` (con el motivo `code_commits`) para que `publish` confirme en local; el status siguiente proyecta `code_unpublished`.
 
@@ -486,7 +507,7 @@ El despacho de `archive` NO DEBE modificar `integrations.yaml` de la carpeta arc
 
 **Multirepo.** En el repositorio de specs de un `multirepo`, la rama de publicación es su rama de integración in situ (RF-PUB-03) y el adelanto se mide contra `origin/<integración>`.
 
-**Una sola lista de rutas.** La clasificación de una ruta como documentación o código DEBE usar la misma lista cerrada de RF-PUB-01 que `publish`, compuesta en un único punto y sin duplicarla. `kickoff.yaml` y `gates.yaml` son documentación; el estado local con punto de la raíz de la carpeta del cambio no lo es. Las carpetas sin seguimiento se evalúan fichero a fichero, no como una sola entrada de directorio. El comportamiento de `axiom sdd publish` NO DEBE cambiar.
+**Una sola lista de rutas.** La clasificación de una ruta como documentación, documento ajeno o código DEBE usar la misma lista cerrada de RF-PUB-01 y la misma regla de lo ajeno que `publish`, compuesta en un único punto y sin duplicarla. `kickoff.yaml` y `gates.yaml` son documentación; el estado local con punto de la raíz de la carpeta del cambio no lo es. Las carpetas sin seguimiento se evalúan fichero a fichero, no como una sola entrada de directorio. El comportamiento de `axiom sdd publish` NO DEBE cambiar.
 
 #### Scenario: Compuerta aprobada con documentación sin confirmar
 
@@ -562,6 +583,14 @@ El despacho de `archive` NO DEBE modificar `integrations.yaml` de la carpeta arc
 - **CUANDO** se consulta el status
 - **ENTONCES** `publication.state` es `code_unpublished` con el motivo `code_commits`
 - **Y** lleva `pushCommand` (`git -C <raíz> push origin <rama>:<rama>`) y `codeCommits`, y no lleva `invocation`
+
+#### Scenario: Documentos de otro cambio sin subir proyectan un estado propio sin orden de push
+
+- **DADO** una compuerta aprobada y, en la rama publicada, commits sin subir con documentos de otro cambio `<otro>` (o con `axiom.yaml`), con o sin documentación propia sin confirmar
+- **CUANDO** se consulta el status
+- **ENTONCES** `publication.state` es `foreign_unpublished` con el motivo `foreign_docs`, `foreignChanges` contiene `<otro>` (o `foreignConfig` es `axiom.yaml`) y `foreignCommits` lista esos commits
+- **Y** no lleva `pushCommand` ni `invocation`, y esos commits no aparecen en `codeCommits`
+- **Y** `axiom sdd publish --change <x>` se niega con `foreign_docs_unpublished` sin confirmar nada
 
 #### Scenario: Documentación sin confirmar prevalece sobre el código sin subir
 
@@ -723,7 +752,8 @@ Cuando el status proyecta `publication` con `state: pending`, la doctrina del or
 - **ENTONCES** no ejecuta `publish` por esta regla
 ### Requirement: Publicación de Marcas en la Integración del Repositorio de Specs, Acotada a `pruebas-estado.yaml` (RF-PUB-13)
 
-El publicador de marcas DEBE confirmar y subir únicamente `pruebas-estado.yaml` del cambio, mediante la lista exacta de rutas del modo acotado (RF-PUB-01 modificado), sobre la rama de integración del repositorio de specs de un `multirepo`. DEBE exigir un destino de publicación en el propio repositorio (`InPlace`) y NO DEBE usar ningún worktree registrado. Cualquier otro documento sucio del repositorio de specs NO DEBE bloquear la publicación ni confirmarse ni alterarse (ni en el árbol de trabajo ni en el índice): DEBE informarse como aviso. Sin identidad git (`user.name`, `user.email`), sin remoto `origin` o con la rama distinta de la integración, DEBE rechazar con los códigos tipados existentes antes de crear ningún commit. Tras agotar el reintento (RF-PUB-14), DEBE devolver un rechazo tipado con etiqueta en castellano y continuación, conservando las entradas en el fichero local. En monorepo NO DEBE publicar nada.
+El publicador de marcas DEBE confirmar y subir únicamente `pruebas-estado.yaml` del cambio, mediante la lista exacta de rutas del modo acotado (RF-PUB-01 modificado), sobre la rama de integración del repositorio de specs de un `multirepo`. DEBE exigir un destino de publicación en el propio repositorio (`InPlace`) y NO DEBE usar ningún worktree registrado. Cualquier otro documento sucio del repositorio de specs NO DEBE bloquear la publicación ni confirmarse ni alterarse (ni en el árbol de trabajo ni en el índice): DEBE informarse como aviso. Las marcas no dan por hechas las tareas de código: el código sin subir de las ramas de los roles NO DEBE bloquear la publicación, pero DEBE informarse en `warnings` con el código `code_commits_unpublished`, cada repositorio con su rama y sus commits, y la orden de push de cada rama, y el panel DEBE mostrarlo como aviso. Sin identidad git (`user.name`, `user.email`), sin remoto `origin` o con la rama distinta de la integración, DEBE rechazar con los códigos tipados existentes antes de crear ningún commit. Tras agotar el reintento (RF-PUB-14), DEBE devolver un rechazo tipado con etiqueta en castellano y continuación, conservando las entradas en el fichero local. En monorepo NO DEBE publicar nada.
+(Previously: el código sin subir de los roles no se examinaba ni se avisaba)
 
 #### Scenario: Solo se confirma `pruebas-estado.yaml`
 - **DADO** entradas pendientes y otros documentos modificados del repositorio de specs
@@ -731,6 +761,12 @@ El publicador de marcas DEBE confirmar y subir únicamente `pruebas-estado.yaml`
 - **ENTONCES** el commit contiene solo `pruebas-estado.yaml` del cambio
 - **Y** los demás ficheros siguen modificados e intactos
 - **Y** el resultado incluye un aviso que los nombra
+
+#### Scenario: El código de un rol sin subir se avisa sin bloquear
+- **DADO** un `multirepo` cuyo rol `backend` tiene en `repo-backend` la rama del cambio con un commit sin subir, y entradas pendientes
+- **CUANDO** el publicador de marcas publica
+- **ENTONCES** las marcas se confirman y se suben
+- **Y** `warnings` lleva `code_commits_unpublished` nombrando `repo-backend`, la rama y el commit, con su orden de push
 
 #### Scenario: Publica en la integración, no en un worktree
 - **DADO** un worktree registrado obsoleto del cambio y el repositorio de specs en su rama de integración
