@@ -142,7 +142,7 @@ func TestArchiveAdoptHelpDescribesTheDeclaredPattern(t *testing.T) {
 		"un identificador del patrón declarado (sdd.id_pattern; sin declaración, (REQ-n.m))",
 		"o un provisional (prov:<clave>:<ordinal>)",
 		"el ID del cliente conservado (origin_id)", "el patrón declarado (pattern_undeclared)",
-		"propone el patrón de identificadores (sdd.id_pattern), sin escribir axiom.yaml",
+		"propone el patrón de identificadores (sdd.id_pattern) como lista, una plantilla por esquema, sin escribir axiom.yaml",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("la ayuda debe contener %q:\n%s", want, out.String())
