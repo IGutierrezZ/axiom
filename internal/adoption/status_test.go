@@ -193,3 +193,23 @@ func TestAdoptionStatus_SinDocumentosYDeterminista(t *testing.T) {
 		t.Errorf("un binario es una unidad de fichero entero: %+v", bin)
 	}
 }
+
+func TestAdoptionStatus_EntradaDeLaSpecVivaCuentaComoAdoptada(t *testing.T) {
+	root, home := statusFixture(t, map[string]string{
+		"docs/req.md":                      statusDoc,
+		"openspec/specs/cap-v/glosario.md": "# Glosario\n\n### Area C\n\nDefinición de prueba.\n\nOrigen: docs/req.md#area-c\n",
+	})
+	st, err := AdoptionStatus(root, home, StatusOptions{LegacySources: []string{"docs/req.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := findDoc(t, st, "docs/req.md")
+	if doc.Adopted != 1 || doc.Pending != 3 {
+		t.Fatalf("recuentos = %+v", doc)
+	}
+	c := doc.Units[2]
+	if c.State != StateAdopted || len(c.Adoptions) != 1 || c.Adoptions[0].Document != "glosario" ||
+		c.Adoptions[0].Capability != "cap-v" || c.Adoptions[0].Requirement != "Area C" || c.Adoptions[0].Change != "" {
+		t.Errorf("area-c = %+v", c)
+	}
+}

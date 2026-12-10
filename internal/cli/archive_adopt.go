@@ -55,6 +55,8 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 		"        Inventaría los orígenes de requisitos previos (ficheros .md, .markdown, .txt, .docx, .xlsx y .pdf fuera de openspec/), sus unidades",
 		"        (encabezados H1–H3 con su ancla), los identificadores ajenos (RF-120…) y los candidatos a technical_context,",
 		"        y propone el patrón de identificadores (sdd.id_pattern) como lista, una plantilla por esquema, sin escribir axiom.yaml. Solo lee, es determinista y no exige openspec/.",
+		"        Propone además un tipo de destino por unidad (`kind`: requisito, glosario, modelo-datos, flujos, interfaz, integraciones o seguridad) según su título, el nombre",
+		"        del fichero y sus identificadores; es solo una propuesta y `check` no la impone.",
 		"        Con --change escribe únicamente <cambio>/adoption-inventory.yaml, solo en la rama del cambio; sin orígenes informa y sale con 0.",
 		"        Adopción por áreas: --source (repetible, relativo al workspaceRoot) limita el inventario a ese documento o carpeta y lo guarda",
 		"        como alcance; `check` solo exige entonces la cobertura de ese origen. `documento#ancla` lo acota a una sección: desde ese encabezado",
@@ -73,10 +75,13 @@ func renderArchiveAdoptHelp(stdout io.Writer) error {
 		"        de otro cambio no reclama nada): acota el alcance a lo pendiente con `scan --source <documento>#<ancla>`. Con un alcance `documento#ancla`, la vigencia del inventario",
 		"        se mide por sección (editar otra sección del documento no lo desactualiza; un ancla desaparecida es `inventory_stale`) y un Origen: a otra sección",
 		"        del mismo documento, fuera del alcance, es un fallo `origin`. Lista todos los fallos y sale con 1 si hay alguno.",
+		"        Documentos tipados: con `sdd.spec_documents` declarado, el cambio puede adoptar secciones del legado como entradas de specs/<capacidad>/<tipo>.md (glosario,",
+		"        modelo-datos, flujos, interfaz, integraciones, seguridad), solo con `## ADDED Entries`: cada `### <Título>` lleva su `Origen: <ruta>#<ancla>` y no exige identificador",
+		"        ni escenarios; un tipo no activado, un `## MODIFIED Entries` o un título repetido o ya integrado en la spec viva es un fallo, y una unidad que solo migra a entradas no exige sdd.id_pattern.",
 		"        La fidelidad semántica de la migración la aprueba un humano en la compuerta `spec`; esta orden no la juzga.",
 		"  status [--path <ruta>] [--json]",
 		"        Informa el avance de la adopción por documento del legado (los de sdd.legacy_sources y los que citan los inventarios y los Origen: de los cambios archivados):",
-		"        cuántas unidades están adoptadas (con su cambio y requisito), descartadas o pendientes. Solo lee, no escribe nada y sale con 0 aunque haya pendientes: lo",
+		"        cuántas unidades están adoptadas (con su cambio y requisito o entrada de documento tipado), descartadas o pendientes. Solo lee, no escribe nada y sale con 0 aunque haya pendientes: lo",
 		"        pendiente es progreso (lo que un cambio activo aún adopta cuenta como pendiente). Un ancla reclamada que ya no existe, un documento ausente o uno de más de 32 MiB",
 		"        son avisos. No acepta --change, --source ni --exclude. Con --json emite `axiom.openspec-adoption-status/v1`.",
 		"  --path <ruta>  Directorio desde el que resolver el workspaceRoot (por defecto, el directorio actual). --cwd es un alias.",
@@ -377,6 +382,9 @@ func adoptScanText(root string, report adoptScanReport, change string) string {
 				fmt.Fprintf(&b, "      %s  %s", ref, unit.Title)
 				if len(unit.ForeignIDs) > 0 {
 					fmt.Fprintf(&b, "  [%s]", strings.Join(unit.ForeignIDs, ", "))
+				}
+				if unit.Kind != "" {
+					fmt.Fprintf(&b, "  (tipo propuesto: %s)", unit.Kind)
 				}
 				b.WriteString("\n")
 			}

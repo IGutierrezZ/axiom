@@ -51,11 +51,12 @@ type UnitStatus struct {
 	Discard   *UnitDiscard   `json:"discard,omitempty"`
 }
 
-// UnitAdoption es un requisito que cita la unidad en un `Origen:`. Change va vacío si lo cita
+// UnitAdoption es un requisito, o una entrada de un documento tipado (Document), que cita la unidad en un `Origen:`. Change va vacío si lo cita
 // la spec viva.
 type UnitAdoption struct {
 	Change      string `json:"change,omitempty"`
 	Capability  string `json:"capability"`
+	Document    string `json:"document,omitempty"`
 	Requirement string `json:"requirement"`
 }
 
@@ -193,7 +194,7 @@ func unitState(u Unit, claimed []Claim) UnitStatus {
 	for _, c := range claimed {
 		switch c.Kind {
 		case ClaimOrigin:
-			out.Adoptions = append(out.Adoptions, UnitAdoption{Change: c.Change, Capability: c.Capability, Requirement: c.Requirement})
+			out.Adoptions = append(out.Adoptions, UnitAdoption{Change: c.Change, Capability: c.Capability, Document: c.Document, Requirement: c.Requirement})
 		case ClaimDiscard:
 			if out.Discard == nil {
 				out.Discard = &UnitDiscard{Change: c.Change, Reason: c.Reason}

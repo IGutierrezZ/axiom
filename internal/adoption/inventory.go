@@ -67,6 +67,10 @@ type Unit struct {
 	Title      string   `yaml:"title" json:"title"`
 	Line       int      `yaml:"line" json:"line"`
 	ForeignIDs []string `yaml:"foreign_ids,omitempty" json:"foreign_ids,omitempty"`
+	// Kind es el tipo de destino que el escaneo propone para la unidad: `requisito` o un
+	// documento de spec tipado (glosario, modelo-datos…); vacío sin propuesta. Es aditivo al
+	// formato v1 y `adopt check` no lo impone.
+	Kind string `yaml:"kind,omitempty" json:"kind,omitempty"`
 	// level es el nivel del encabezado (1–3 para H1–H3; 0 para la unidad de fichero
 	// entero). No se serializa: delimita las secciones que acota `--source documento#ancla`.
 	level int

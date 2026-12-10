@@ -46,7 +46,7 @@ func (c *checker) checkAlreadyAdopted() error {
 }
 
 // describeClaim redacta quién reclama una unidad y cómo: el cambio y su estado, y el origen
-// (capacidad y requisito) o el descarte (con su motivo).
+// (capacidad y requisito o entrada) o el descarte (con su motivo).
 func describeClaim(claim adoption.Claim) string {
 	who := "la spec viva"
 	if claim.Change != "" {
@@ -62,6 +62,9 @@ func describeClaim(claim adoption.Claim) string {
 			reason = ": " + claim.Reason
 		}
 		return fmt.Sprintf("%s la descarta en su adoption.md%s", who, reason)
+	}
+	if claim.Document != "" {
+		return fmt.Sprintf("%s la cita en un `Origen:` (capacidad `%s`, entrada «%s» de `%s`)", who, claim.Capability, claim.Requirement, claim.Document)
 	}
 	return fmt.Sprintf("%s la cita en un `Origen:` (capacidad `%s`, requisito «%s»)", who, claim.Capability, claim.Requirement)
 }
