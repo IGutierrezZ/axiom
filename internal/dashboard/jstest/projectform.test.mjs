@@ -127,6 +127,24 @@ test('adoptionPanel resume el informe y solo ofrece la instrucción con orígene
   assert.equal(onlyContext.unitCount, 9);
   assert.equal(onlyContext.instruction, '');
   assert.deepEqual(onlyContext.candidates.map(c => c.modeLabel), ['mantenida', 'raro']);
+  assert.deepEqual(onlyContext.documents, []);
+});
+
+test('adoptionPanel agrupa las áreas propuestas por documento (H-32)', () => {
+  const panel = adoptionPanel({
+    adoption: { sources: [{ path: 'specs/01.md', units: 3 }, { path: 'specs/00.md', units: 1 }] },
+    adoption_areas: [
+      { source: 'specs/01.md#usuarios', document: 'specs/01.md', title: 'Usuarios', units: 2, change: 'adopcion-usuarios' },
+      { source: 'specs/00.md', document: 'specs/00.md', title: '00.md', units: '1', change: 'adopcion-00' },
+      { source: 'specs/01.md#informes', document: 'specs/01.md', title: 'Informes', units: 1, change: 'adopcion-informes' }
+    ],
+    adoption_instruction: 'axiom adopt'
+  });
+  assert.deepEqual(panel.documents.map(doc => [doc.path, doc.areas.map(area => area.change)]), [
+    ['specs/01.md', ['adopcion-usuarios', 'adopcion-informes']],
+    ['specs/00.md', ['adopcion-00']]
+  ]);
+  assert.deepEqual(panel.documents[1].areas[0], { source: 'specs/00.md', title: '00.md', units: 1, change: 'adopcion-00' });
 });
 
 test('joinSummary describe lo compartido de una carpeta configurada', () => {

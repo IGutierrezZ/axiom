@@ -158,7 +158,8 @@ export function adapterWarning(response) {
 const MODE_LABELS = { maintained: 'mantenida', reference: 'de referencia' };
 
 // adoptionPanel convierte el informe de adopción de la respuesta del alta (RF-HUB-11) en el
-// modelo del panel, o null si no hay nada que mostrar. La instrucción solo se ofrece si el
+// modelo del panel, o null si no hay nada que mostrar. `documents` agrupa por documento las
+// áreas propuestas (`adoption_areas`). La instrucción solo se ofrece si el
 // informe lista algún origen de requisitos: sin orígenes no hay nada que migrar. El dashboard
 // solo muestra el informe y la instrucción; no ejecuta nada.
 export function adoptionPanel(response) {
@@ -175,10 +176,30 @@ export function adoptionPanel(response) {
     reason: String(item.reason || '')
   }));
   if (!sources.length && !candidates.length) return null;
+  // Las áreas propuestas (una por sección H2 o por documento, H-32) se agrupan por documento,
+  // en el orden en que llegan.
+  const documents = [];
+  const byDocument = new Map();
+  for (const item of Array.isArray(response?.adoption_areas) ? response.adoption_areas : []) {
+    const path = String(item.document || item.source);
+    let group = byDocument.get(path);
+    if (!group) {
+      group = { path, areas: [] };
+      byDocument.set(path, group);
+      documents.push(group);
+    }
+    group.areas.push({
+      source: String(item.source),
+      title: String(item.title || ''),
+      units: Number(item.units) || 0,
+      change: String(item.change || '')
+    });
+  }
   return {
     sourceCount: sources.length,
     unitCount: Number(report.unit_count) || sources.reduce((total, item) => total + item.units, 0),
     sources,
+    documents,
     candidates,
     warnings: (Array.isArray(report.warnings) ? report.warnings : []).map(String),
     instruction: sources.length ? String(response?.adoption_instruction || '') : ''

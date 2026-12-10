@@ -746,7 +746,15 @@ function showAdoptionPanel(panel) {
   const body = $('#adoption-body');
   if (!dialog || !body) return;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const sources = panel.sources.length
+  const areaCount = panel.documents.reduce((total, doc) => total + doc.areas.length, 0);
+  // Con áreas propuestas (H-32), el informe se agrupa por documento: cada uno con sus áreas,
+  // su `--source` y el cambio que se propone para cada una.
+  const sources = areaCount
+    ? `<h3 class="field-label">Áreas de adopción propuestas</h3>
+       <p class="field-hint">${escapeHtml(plural(panel.sourceCount, 'origen', 'orígenes'))}, ${escapeHtml(plural(panel.unitCount, 'unidad', 'unidades'))} y ${escapeHtml(plural(areaCount, 'área', 'áreas'))}: un cambio SDD por área.</p>
+       <ul class="adoption-list">${panel.documents.map(doc => `<li><code>${escapeHtml(doc.path)}</code> <span class="field-hint">· ${escapeHtml(plural(doc.areas.length, 'área', 'áreas'))}</span>
+         <ul class="adoption-list">${doc.areas.map(area => `<li>${escapeHtml(area.title)} <span class="field-hint">· ${escapeHtml(plural(area.units, 'unidad', 'unidades'))} · <code>--source ${escapeHtml(area.source)}</code> · cambio <code>${escapeHtml(area.change)}</code></span></li>`).join('')}</ul></li>`).join('')}</ul>`
+    : panel.sources.length
     ? `<h3 class="field-label">Orígenes de requisitos previos</h3>
        <p class="field-hint">${escapeHtml(plural(panel.sourceCount, 'origen', 'orígenes'))} y ${escapeHtml(plural(panel.unitCount, 'unidad', 'unidades'))} que se pueden migrar a OpenSpec.</p>
        <ul class="adoption-list">${panel.sources.map(item => `<li><code>${escapeHtml(item.path)}</code> <span class="field-hint">· ${escapeHtml(plural(item.units, 'unidad', 'unidades'))}</span></li>`).join('')}</ul>`
