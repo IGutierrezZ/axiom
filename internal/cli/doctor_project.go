@@ -27,14 +27,14 @@ func projectDoctorChecks(opts doctor.Options, store state.Store) []doctor.Check 
 	if strings.TrimSpace(opts.Root) == "" || !store.IsProject() {
 		return nil
 	}
-	return []doctor.Check{
+	return append([]doctor.Check{
 		{ID: doctor.CheckProjectAssets, Scope: doctor.ScopeProject, Run: func(context.Context) doctor.Result {
 			return checkProjectAssets(store)
 		}},
 		{ID: doctor.CheckProjectAdapters, Scope: doctor.ScopeProject, Run: func(context.Context) doctor.Result {
 			return checkProjectAdapters(opts.Root, store)
 		}},
-	}
+	}, skillStackDoctorChecks(opts, store)...)
 }
 
 // checkProjectAssets compara el digest de los assets gestionados que escribió la

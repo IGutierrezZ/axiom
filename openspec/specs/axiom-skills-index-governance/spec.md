@@ -159,7 +159,7 @@ El conjunto de skills que Axiom instala por defecto DEBE contener únicamente sk
 
 ### Requirement: Skills de Stack Según `roles.*.tech` y Propuesta de `skill_roots` (RF-SKI-08)
 
-En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una lista persistida), `setup` y `sync` DEBEN leer `roles.*.tech` de `axiom.yaml` y omitir del conjunto por defecto las skills de stack que ninguna tecnología declarada pide: `go-testing` solo se instala si algún rol declara `go` o `golang`, sin distinguir mayúsculas. Sin tecnologías declaradas, o sin `axiom.yaml` legible, DEBE instalarse el conjunto por defecto completo. Una lista de skills explícita NO DEBE filtrarse. Además, la salida de `setup` y `sync` DEBE proponer para `skill_roots` cada carpeta con skills (`<carpeta>/<skill>/SKILL.md`) que el registro no indexa y `workspace.skill_roots` no declara. Se examinan el repositorio de specs, los de rol, las entradas de `repositories:` y, en `multirepo`, cada repositorio git situado directamente bajo la carpeta maestra; en cada uno, las carpetas de agente (`.github/skills`, `.claude/skills`, `.agents/skills`, `.opencode/skills`, `.cursor/skills`, `.gemini/skills`, `.codex/skills`) y, si el repositorio no es el de specs ni uno de rol, `skills/`. En la propia carpeta maestra, en cualquier topología, se examinan `skills/` y esas carpetas de agente. Como el registro lee un solo nivel, las skills agrupadas por categorías (`<carpeta>/<categoría>/<skill>/SKILL.md`) DEBEN proponerse categoría a categoría; en la maestra solo se proponen categorías, porque el registro ya indexa sus skills directas. La propuesta es informativa: NO DEBE modificar `axiom.yaml`.
+En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una lista persistida), `setup` y `sync` DEBEN leer `roles.*.tech` de `axiom.yaml` y omitir del conjunto por defecto las skills de stack que ninguna tecnología declarada pide: `go-testing` solo se instala si algún rol declara `go` o `golang`, sin distinguir mayúsculas. Sin tecnologías declaradas, o sin `axiom.yaml` legible, DEBE instalarse el conjunto por defecto completo. Una lista de skills explícita NO DEBE filtrarse. Además, la salida de `setup` y `sync` DEBE proponer para `skill_roots` cada carpeta con skills (`<carpeta>/<skill>/SKILL.md`) que el registro no indexa y `workspace.skill_roots` no declara. El registro solo lee `skills/` del repositorio de specs y de los de rol: sus carpetas de agente se incorporan al índice declarándolas en `workspace.skill_roots`, que es el camino oficial, y NO DEBEN leerse sin declararlas. Se examinan el repositorio de specs, los de rol, las entradas de `repositories:` y, en `multirepo`, cada repositorio git situado directamente bajo la carpeta maestra; en cada uno, las carpetas de agente (`.github/skills`, `.claude/skills`, `.agents/skills`, `.opencode/skills`, `.cursor/skills`, `.gemini/skills`, `.codex/skills`) y, si el repositorio no es el de specs ni uno de rol, `skills/`. En la propia carpeta maestra, en cualquier topología, se examinan `skills/` y esas carpetas de agente. Como el registro lee un solo nivel, las skills agrupadas por categorías (`<carpeta>/<categoría>/<skill>/SKILL.md`) DEBEN proponerse categoría a categoría; en la maestra solo se proponen categorías, porque el registro ya indexa sus skills directas. NO DEBE proponerse una carpeta cuyas skills ya indexa el registro por nombre desde las carpetas del proyecto, raíces declaradas incluidas (las skills de usuario no cuentan), y, entre dos carpetas sin declarar con las mismas skills, DEBE proponerse solo la primera en el orden de examen. La propuesta es informativa: NO DEBE modificar `axiom.yaml`.
 
 #### Scenario: Proyecto sin Go
 
@@ -193,4 +193,44 @@ En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una l
 - **CUANDO** se ejecuta `axiom setup`
 - **ENTONCES** la salida propone `.github/skills/back` y `skills/dominio`
 - **Y** no propone `.claude/skills`, que el registro ya indexa
+
+#### Scenario: Copias de skills ya indexadas
+
+- **DADO** un multirepo con `workspace.skill_roots: ["Legacy/.github/skills/back"]`, la skill `api` en esa raíz y copias de `api` en `Legacy/.agents/skills` y `Legacy/.claude/skills`
+- **Y** `Old/.claude/skills/dominio` y `Old/.agents/skills/dominio` en otro repositorio git bajo la maestra, sin declarar
+- **CUANDO** se ejecuta `axiom setup`
+- **ENTONCES** la salida no propone `Legacy/.agents/skills` ni `Legacy/.claude/skills`
+- **Y** propone `Old/.claude/skills` y no `Old/.agents/skills`
+- **Y** una carpeta con alguna skill que el índice aún no tiene se sigue proponiendo
+
+#### Scenario: Carpetas de agente de un repositorio de rol
+
+- **DADO** un multirepo con el rol `Front`, `Front/skills/lint/SKILL.md` y `Front/.github/skills/front-tests/SKILL.md`, sin `skill_roots`
+- **CUANDO** se ejecuta `axiom skill index refresh`
+- **ENTONCES** el índice incluye `lint` y no `front-tests`
+- **Y** con `workspace.skill_roots: ["Front/.github/skills"]` el índice incluye `front-tests`
+
+### Requirement: Aviso de `doctor` ante una Lista de Skills Explícita que no Casa con el Stack (RF-SKI-09)
+
+Cuando el estado de instalación del proyecto guarda una lista de skills explícita (`--skills`) y `axiom.yaml` declara algún `roles.*.tech`, `axiom doctor` DEBE incluir la comprobación `project:skill_stack`, de ámbito proyecto. DEBE avisar, nombrando cada una y las tecnologías declaradas, de las skills de stack de la lista que ninguna tecnología declarada pide (`go-testing` sin `go` ni `golang`, sin distinguir mayúsculas), con un remedio manual que indica repetir `setup` con la lista sin ellas si no hacen falta; con la lista coherente DEBE pasar. Sin lista explícita o sin tecnologías declaradas, la comprobación NO DEBE añadirse. El aviso es informativo: NO DEBE filtrar la lista explícita ni cambiar la instalación (RF-SKI-08).
+
+#### Scenario: Lista explícita con `go-testing` en un stack sin Go
+
+- **DADO** un proyecto cuyo estado guarda `skills: [go-testing, skill-creator]` y cuyos roles declaran `tech: ["angular", "dotnet"]`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:skill_stack` es un aviso que nombra `go-testing` y las tecnologías `angular, dotnet`, con el remedio `fix-skill-selection`
+- **Y** no nombra `skill-creator`, que no es de stack
+- **Y** un `axiom sync` posterior sigue instalando `go-testing`
+
+#### Scenario: Lista coherente
+
+- **DADO** la lista `skills: [go-testing]` y un rol con `tech: ["Go"]`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:skill_stack` pasa
+
+#### Scenario: Sin lista explícita o sin tecnologías
+
+- **DADO** un proyecto sin lista de skills explícita, u otro con lista pero sin `roles.*.tech`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** no hay comprobación `project:skill_stack`
 

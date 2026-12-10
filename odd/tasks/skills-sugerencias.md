@@ -14,7 +14,7 @@ Que la propuesta de `workspace.skill_roots` de `setup` y `sync` y el diagnóstic
 
 ## Alcance y restricciones
 
-- Toca `internal/cli/project_skill_hints.go`, `internal/skillregistry/registry.go`, `internal/components/skills/stack.go`, `internal/cli/doctor.go`, un fichero nuevo para la comprobación de `doctor`, `internal/doctor/doctor.go` (ID y remedio), sus pruebas y la documentación (`docs/manual-de-inicio.md`, `docs/skill-registry.md`, `docs/usage.md`).
+- Toca `internal/cli/project_skill_hints.go`, `internal/skillregistry/registry.go`, `internal/components/skills/stack.go`, `internal/cli/doctor_project.go`, un fichero nuevo para la comprobación de `doctor`, `internal/doctor/doctor.go` (ID y remedio), sus pruebas y la documentación (`docs/manual-de-inicio.md`, `docs/skill-registry.md`, `docs/usage.md`).
 - No toca `internal/cli/doctor_workspace.go`.
 - Sin `go test`, `go build` ni `go run` en local (regla del usuario del 2026-12-10, Cortex XDR): RED y GREEN se observan en la CI de la PR. Localmente, `gofmt`, `go vet` y `scripts/deadcode-ratchet.sh`.
 - Fixtures sintéticos; ningún dato de KVP25.
@@ -48,14 +48,14 @@ Que la propuesta de `workspace.skill_roots` de `setup` y `sync` y el diagnóstic
 - Causa confirmada: `selectedSkillIDs` (`internal/cli/project_skill_hints.go:20-30`) devuelve la lista explícita sin filtrar; el filtro por `roles.*.tech` solo se aplica al conjunto por defecto (`internal/components/skills/stack.go:15-37`). Es lo que manda RF-SKI-08 («Una lista de skills explícita NO DEBE filtrarse»).
 - La lista explícita persiste en el estado del proyecto (`internal/state/state.go:103,293,302`; `RestorePersistedSelection`, `internal/cli/sync.go:439-448`), así que cada `sync` la repite. `doctor` no la mira: `buildDoctorChecks` lee el estado (`internal/cli/doctor.go:100-110`) pero ninguna comprobación compara `Skills` con `roles.*.tech`.
 - RED razonado: con estado de proyecto `skills: [go-testing, skill-creator]` y roles `tech: [angular]`, `BuildDoctorChecks` no devuelve `project:skill_stack`; la prueba nueva exige un aviso que nombre `go-testing`.
-- Diseño: comprobación nueva `project:skill_stack` (ámbito proyecto) en un fichero propio, añadida desde `buildDoctorChecks` (`doctor.go`, no `doctor_workspace.go`). Solo existe con estado de proyecto, lista explícita y algún `roles.*.tech`; `pass` si la lista casa, `warn` si instala skills de stack que nadie pide. Remedio manual nuevo `fix-skill-selection`. El aviso es informativo: no cambia la orden ni la instalación.
+- Diseño: comprobación nueva `project:skill_stack` (ámbito proyecto) en un fichero propio, añadida desde `projectDoctorChecks` (`doctor_project.go`, no `doctor_workspace.go`; `doctor.go` está en `.size-baseline.txt` con 834 líneas). Solo existe con estado de proyecto, lista explícita y algún `roles.*.tech`; `pass` si la lista casa, `warn` si instala skills de stack que nadie pide. Remedio manual nuevo `fix-skill-selection`. El aviso es informativo: no cambia la orden ni la instalación.
 - ¿Dónde más? `DefaultSkillsForStack` es el único sitio con la tabla `stackSkills`; la comparación se expone desde el mismo paquete para no duplicarla.
 - Decisión del triaje (aviso en `doctor`, no filtrar una orden explícita): válida.
 
 ## Tareas
 
 - [ ] **T1 · H-99.** (commit `79c376653`) `projectSkillRootsNotes` omite las candidatas que no aportan ningún nombre nuevo al índice del proyecto (ni respecto de las ya propuestas). `skillregistry.SkillNames` da los nombres con el mismo escaneo y exclusiones que el registro. Pruebas: caso nuevo y fixtures con nombres distintos. Docs: manual. Delta RF-SKI-08.
-- [ ] **T2 · H-73.** Documentar `skill_roots` como camino oficial para las carpetas de agente de los repositorios de specs y de rol (manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`); frase en el delta de RF-SKI-08.
+- [ ] **T2 · H-73.** (commit `57265945a`) Documentar `skill_roots` como camino oficial para las carpetas de agente de los repositorios de specs y de rol (manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`); frase en el delta de RF-SKI-08.
 - [ ] **T3 · H-74.** `skills.UnaskedStackSkills`, comprobación `project:skill_stack` con remedio `fix-skill-selection`, pruebas de `doctor` y del paquete `skills`, `docs/usage.md`, requisito nuevo `prov:SKI:1`; `axiom archive integrate --odd skills-sugerencias`.
 
 ## Criterios de aceptación
@@ -132,6 +132,32 @@ En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una l
 - **CUANDO** se ejecuta `axiom skill index refresh`
 - **ENTONCES** el índice incluye `lint` y no `front-tests`
 - **Y** con `workspace.skill_roots: ["Front/.github/skills"]` el índice incluye `front-tests`
+
+## ADDED Requirements
+
+### Requirement: Aviso de `doctor` ante una Lista de Skills Explícita que no Casa con el Stack (RF-SKI-09)
+
+Cuando el estado de instalación del proyecto guarda una lista de skills explícita (`--skills`) y `axiom.yaml` declara algún `roles.*.tech`, `axiom doctor` DEBE incluir la comprobación `project:skill_stack`, de ámbito proyecto. DEBE avisar, nombrando cada una y las tecnologías declaradas, de las skills de stack de la lista que ninguna tecnología declarada pide (`go-testing` sin `go` ni `golang`, sin distinguir mayúsculas), con un remedio manual que indica repetir `setup` con la lista sin ellas si no hacen falta; con la lista coherente DEBE pasar. Sin lista explícita o sin tecnologías declaradas, la comprobación NO DEBE añadirse. El aviso es informativo: NO DEBE filtrar la lista explícita ni cambiar la instalación (RF-SKI-08).
+
+#### Scenario: Lista explícita con `go-testing` en un stack sin Go
+
+- **DADO** un proyecto cuyo estado guarda `skills: [go-testing, skill-creator]` y cuyos roles declaran `tech: ["angular", "dotnet"]`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:skill_stack` es un aviso que nombra `go-testing` y las tecnologías `angular, dotnet`, con el remedio `fix-skill-selection`
+- **Y** no nombra `skill-creator`, que no es de stack
+- **Y** un `axiom sync` posterior sigue instalando `go-testing`
+
+#### Scenario: Lista coherente
+
+- **DADO** la lista `skills: [go-testing]` y un rol con `tech: ["Go"]`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:skill_stack` pasa
+
+#### Scenario: Sin lista explícita o sin tecnologías
+
+- **DADO** un proyecto sin lista de skills explícita, u otro con lista pero sin `roles.*.tech`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** no hay comprobación `project:skill_stack`
 ```
 
 ## Progreso
@@ -139,9 +165,22 @@ En ámbito workspace, cuando la selección no nombra skills (`--skills` ni una l
 - 2026-12-10: worktree creado, exploración hecha, documento creado.
 - 2026-12-10: T1 implementada (inline). `gofmt -l` limpio y `go vet ./internal/cli/ ./internal/skillregistry/` sin salida. RED y GREEN pendientes de la CI de la PR.
 - 2026-12-10: T2 implementada (inline): manual, `docs/skill-registry.md`, comentario de `ProjectSkillDirs`, prueba `TestRoleRepositoryAgentSkillsNeedDeclaredRoot` y escenario en el delta. `gofmt` y `go vet ./internal/skillregistry/` limpios; GREEN pendiente de CI.
+- 2026-12-10: T3 implementada (inline): `skills.UnaskedStackSkills`, `project:skill_stack` (`internal/cli/doctor_skill_stack.go`, enganchada en `projectDoctorChecks`, `internal/cli/doctor_project.go`, porque `internal/cli/doctor.go` está en la línea base del trinquete de tamaños), remedio `fix-skill-selection`, pruebas, `docs/usage.md` y manual, requisito `prov:SKI:1`. `gofmt` y `go vet` de `internal/cli`, `internal/doctor` e `internal/components/skills` limpios. Integración con `axiom archive integrate --odd skills-sugerencias` en este commit.
 
 ## Candidatos a hallazgo
 
 ## Siguiente paso
 
 T1.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:SKI:1
+    definitive: RF-SKI-09
+    capability: axiom-skills-index-governance
+    requirement: Aviso de `doctor` ante una Lista de Skills Explícita que no Casa con el Stack (RF-SKI-09)
+```

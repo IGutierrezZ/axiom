@@ -16,24 +16,53 @@ var stackSkills = map[model.SkillID][]string{
 // las tecnologías declaradas pide (H-09, RF-SKI-08). Sin tecnologías declaradas no se sabe
 // el stack y devuelve el conjunto por defecto completo.
 func DefaultSkillsForStack(tech []string) []model.SkillID {
-	declared := map[string]struct{}{}
-	for _, item := range tech {
-		if name := strings.ToLower(strings.TrimSpace(item)); name != "" {
-			declared[name] = struct{}{}
-		}
-	}
+	declared := declaredTech(tech)
 	defaults := DefaultSkills()
 	if len(declared) == 0 {
 		return defaults
 	}
 	kept := make([]model.SkillID, 0, len(defaults))
 	for _, id := range defaults {
-		if wanted, ok := stackSkills[id]; ok && !anyDeclared(declared, wanted) {
+		if unasked(id, declared) {
 			continue
 		}
 		kept = append(kept, id)
 	}
 	return kept
+}
+
+// UnaskedStackSkills devuelve, en su orden, las skills de stack de selected que
+// ninguna de las tecnologías declaradas pide. Una lista explícita no se filtra
+// (RF-SKI-08): esto solo sirve para avisar de la incoherencia (H-74). Sin
+// tecnologías declaradas no se sabe el stack y no devuelve ninguna.
+func UnaskedStackSkills(selected []model.SkillID, tech []string) []model.SkillID {
+	declared := declaredTech(tech)
+	if len(declared) == 0 {
+		return nil
+	}
+	var out []model.SkillID
+	for _, id := range selected {
+		if unasked(id, declared) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func declaredTech(tech []string) map[string]struct{} {
+	declared := map[string]struct{}{}
+	for _, item := range tech {
+		if name := strings.ToLower(strings.TrimSpace(item)); name != "" {
+			declared[name] = struct{}{}
+		}
+	}
+	return declared
+}
+
+// unasked dice si id es una skill de stack que ninguna tecnología declarada pide.
+func unasked(id model.SkillID, declared map[string]struct{}) bool {
+	wanted, ok := stackSkills[id]
+	return ok && !anyDeclared(declared, wanted)
 }
 
 func anyDeclared(declared map[string]struct{}, names []string) bool {
