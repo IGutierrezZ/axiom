@@ -15,6 +15,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	componentuninstall "github.com/IGutierrezZ/axiom/v4/internal/components/uninstall"
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
 
@@ -327,6 +328,14 @@ func TestUninstallWorkspaceRemovesProjectStateAndGitExcludeLines(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(excludePath); string(got) == string(excludeBefore) {
 		t.Fatalf("la instalación debe añadir el estado a .git/info/exclude")
+	}
+	// H-83: lo que añaden `change start --adopt` (contexto importado) y `gate record` (cerrojo de
+	// compuertas) también se retira.
+	if err := state.EnsureChangeContextIgnored(workspace); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.EnsureGatesLockIgnored(workspace, kickoff.GatesLockFileName); err != nil {
+		t.Fatal(err)
 	}
 	globalBefore := permissionsTreeSnapshot(t, stateDir)
 

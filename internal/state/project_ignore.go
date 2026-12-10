@@ -152,12 +152,17 @@ func projectStateExcludeEntries(prefix string) []string {
 	return []string{prefix + ".axiom/" + stateFile, prefix + ".axiom/" + stateFile + ".lock"}
 }
 
-// RemoveProjectStateIgnored deshace EnsureProjectStateIgnored: retira de
-// `.git/info/exclude` las dos líneas que Axiom añadió para el estado de root y su
-// cabecera, y deja el resto del fichero como estaba. No hace nada si root no está
-// en un repositorio git, si el fichero no existe o si no hay nada que retirar.
-// Devuelve las líneas que quitó. Es idempotente.
-func RemoveProjectStateIgnored(root string) (excludePath string, removed []string, err error) {
+// RemoveProjectIgnored deshace EnsureProjectStateIgnored, EnsureChangeContextIgnored y
+// EnsureGatesLockIgnored para el proyecto de root: retira de `.git/info/exclude` las líneas ancladas
+// con su prefijo (las dos del estado y las cuatro del contexto importado) y deja el resto del fichero
+// como estaba. Cada cabecera se retira solo si no queda debajo ninguna línea de su grupo de otro
+// proyecto del repositorio. gatesLockName (`.gates.lock`) es un patrón sin anclar, común a todo el
+// repositorio: se retira, con su cabecera, solo si tampoco queda ninguna línea de estado ni de
+// contexto de otro proyecto; si otro proyecto registra compuertas sin dejar ninguna, su siguiente
+// `gate record` lo vuelve a escribir. No hace nada si root no está en un repositorio git, si el
+// fichero no existe o si no hay nada que retirar. Devuelve las líneas de patrón que quitó (no las
+// cabeceras). Es idempotente.
+func RemoveProjectIgnored(root, gatesLockName string) (excludePath string, removed []string, err error) {
 	excludePath, prefix, ok, err := projectExcludeTarget(root)
 	if err != nil || !ok {
 		return "", nil, err
@@ -175,7 +180,7 @@ func RemoveProjectStateIgnored(root string) (excludePath string, removed []strin
 		eol = "\r\n"
 	}
 	owned := map[string]bool{}
-	for _, entry := range projectStateExcludeEntries(prefix) {
+	for _, entry := range append(projectStateExcludeEntries(prefix), changeContextExcludeEntries(prefix)...) {
 		owned[entry] = true
 	}
 
@@ -189,32 +194,59 @@ func RemoveProjectStateIgnored(root string) (excludePath string, removed []strin
 		}
 		kept = append(kept, line)
 	}
-	if len(removed) == 0 {
+
+	// Lo que siguen usando otros proyectos del mismo repositorio se lee del propio fichero: una
+	// cabecera se queda mientras quede alguna línea de su grupo.
+	stateInUse, contextInUse := false, false
+	for _, line := range kept {
+		trimmed := strings.TrimSpace(line)
+		stateInUse = stateInUse || strings.Contains(trimmed, ".axiom/"+stateFile)
+		contextInUse = contextInUse || isChangeContextExcludeEntry(trimmed)
+	}
+	drop := map[string]bool{}
+	if !stateInUse {
+		drop[excludeHeader] = true
+	}
+	if !contextInUse {
+		drop[contextExcludeHeader] = true
+	}
+	if !stateInUse && !contextInUse && gatesLockName != "" {
+		drop[gatesLockExcludeHeader] = true
+		drop[gatesLockName] = true
+	}
+	final := kept[:0:0]
+	for _, line := range kept {
+		trimmed := strings.TrimSpace(line)
+		if drop[trimmed] {
+			if !strings.HasPrefix(trimmed, "#") {
+				removed = append(removed, trimmed)
+			}
+			continue
+		}
+		final = append(final, line)
+	}
+	if len(final) == len(lines) {
 		return "", nil, nil
 	}
-	// La cabecera solo se retira si ya no quedan patrones de Axiom debajo: otro
-	// proyecto del mismo repositorio puede seguir usándola.
-	stillOwned := false
-	for _, line := range kept {
-		if strings.Contains(line, ".axiom/"+stateFile) {
-			stillOwned = true
-			break
-		}
-	}
-	if !stillOwned {
-		withoutHeader := kept[:0:0]
-		for _, line := range kept {
-			if strings.TrimSpace(line) != excludeHeader {
-				withoutHeader = append(withoutHeader, line)
-			}
-		}
-		kept = withoutHeader
-	}
-	updated := strings.Join(kept, eol)
+	updated := strings.Join(final, eol)
 	if _, err := filemerge.WriteFileAtomic(excludePath, []byte(updated), 0o644); err != nil {
 		return "", nil, fmt.Errorf("escribir %s: %w", excludePath, err)
 	}
 	return excludePath, removed, nil
+}
+
+// isChangeContextExcludeEntry reconoce una línea del contexto importado de cualquier proyecto del
+// repositorio: una de sus cuatro entradas con un prefijo anclado cualquiera.
+func isChangeContextExcludeEntry(line string) bool {
+	if !strings.HasPrefix(line, "/") {
+		return false
+	}
+	for _, entry := range changeContextExcludeEntries("/") {
+		if strings.HasSuffix(line, entry) {
+			return true
+		}
+	}
+	return false
 }
 
 func excludeCoveredLines(content string) map[string]bool {

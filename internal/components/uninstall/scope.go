@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
 )
@@ -92,7 +93,7 @@ func (s *Service) updateState(toRemove []model.AgentID, result *Result) ([]model
 	if err := os.Remove(filepath.Dir(path)); err == nil {
 		result.RemovedDirectories = append(result.RemovedDirectories, filepath.Dir(path))
 	}
-	excludePath, lines, err := state.RemoveProjectStateIgnored(s.workspaceDir)
+	excludePath, lines, err := state.RemoveProjectIgnored(s.workspaceDir, kickoff.GatesLockFileName)
 	if err != nil {
 		return removed, err
 	}
