@@ -600,3 +600,23 @@ Cuando el alta (por `axiom init` o por el dashboard) escribe un `axiom.yaml` den
 - **CUANDO** se ejecuta `axiom sdd status`
 - **ENTONCES** el seguimiento se lee del índice de git sin lanzar procesos; un índice que no se puede interpretar (dividido, SHA-256) o inexistente no produce aviso
 
+### Requirement: Unirse a un Proyecto ya Configurado sin Reconfigurar lo Compartido (RF-HUB-18)
+
+Registrar una carpeta en el hub (`axiom project add`, `POST /api/projects/add`, `axiom init` o el alta automática del dashboard) DEBE tomar la topología del `axiom.yaml` efectivo de esa carpeta (directo o a través del puntero `.axiom-workspace`) cuando lo hay, y no la que proponga quien registra; sin nombre explícito, el nombre DEBE ser `workspace.name` de ese fichero. El alta automática del dashboard DEBE registrar también una carpeta maestra con puntero. `GET /api/projects/inspect?path=<carpeta>` DEBE describir, sin escribir nada, si la carpeta tiene una configuración efectiva y, si la tiene, su nombre, topología, repositorio de specs, roles, ruta del `axiom.yaml`, si declara integraciones y si ya está registrada. `POST /api/projects/add` DEBE admitir, además de las preferencias de worktree, los adaptadores que se instalan en modo workspace y el interruptor personal de autofetch. El modal de alta del panel DEBE detectar una carpeta configurada y pasar a modo «unirse»: muestra lo compartido en solo lectura, no pide topología, repositorio de specs ni roles, pide solo lo personal (nombre local, modo y raíz de worktrees, autofetch y adaptadores), registra con `POST /api/projects/add` y NO DEBE escribir `axiom.yaml`.
+
+#### Scenario: Un multirepo clonado se registra con su topología
+- **DADO** una carpeta maestra con `.axiom-workspace` que apunta a un `axiom.yaml` multirepo
+- **CUANDO** se registra con `axiom project add` sin `--topology`
+- **ENTONCES** el hub guarda la topología `multirepo`
+
+#### Scenario: El modal pasa a modo unirse
+- **DADO** una carpeta clonada con `axiom.yaml`
+- **CUANDO** el usuario la elige en el modal de alta
+- **ENTONCES** el modal muestra la topología y los roles declarados en solo lectura
+- **Y** al confirmar llama a `POST /api/projects/add` con las preferencias personales, sin tocar `axiom.yaml`
+
+#### Scenario: Inspeccionar una carpeta sin configurar
+- **DADO** una carpeta sin `axiom.yaml` ni puntero
+- **CUANDO** el cliente envía `GET /api/projects/inspect` con esa ruta
+- **ENTONCES** la respuesta dice que no está configurada y el modal sigue ofreciendo inicializarla
+

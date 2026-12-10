@@ -384,6 +384,7 @@ func (d *document) entries(topology workspace.TopologyType, iso bool) []Entry {
 			Required:    spec.required,
 			Declared:    node != nil,
 			Value:       valueOf(node, spec.typ),
+			FolderBase:  spec.folderBase,
 		}
 		if text, ok := entry.Value.(string); ok && spec.oneAsText && node.Kind == yaml.ScalarNode {
 			entry.Value = []string{text}

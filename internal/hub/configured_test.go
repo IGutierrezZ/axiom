@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
@@ -57,5 +58,53 @@ func TestWorkspaceWithABrokenPointerIsNotConfigured(t *testing.T) {
 	}
 	if isConfiguredAt(t.TempDir()) {
 		t.Error("una carpeta vacía no es un proyecto configurado")
+	}
+}
+
+// Un proyecto clonado se registra con lo que declara su axiom.yaml: la topología propuesta no
+// manda sobre la declarada y, sin nombre, se usa workspace.name.
+func TestRegisterTakesTopologyAndNameFromTheDeclaredConfig(t *testing.T) {
+	ws := workspacetest.Canonical(t)
+	loc, err := workspace.LocateAt(ws.Master)
+	if err != nil || loc.Config == nil {
+		t.Fatalf("el fixture canónico no resuelve su configuración: %v", err)
+	}
+	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := mgr.Register(ws.Master, "", "monorepo-embedded")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := string(loc.Config.Workspace.Topology); rec.Topology != want {
+		t.Errorf("topología = %q; quiero la declarada %q", rec.Topology, want)
+	}
+	if want := loc.Config.Workspace.Name; want != "" && rec.Name != want {
+		t.Errorf("nombre = %q; quiero workspace.name %q", rec.Name, want)
+	}
+
+	rec, err = mgr.Register(ws.Master, "Local", "monorepo-embedded")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Name != "Local" {
+		t.Errorf("un nombre explícito se conserva: nombre = %q", rec.Name)
+	}
+}
+
+// Sin configuración efectiva el alta conserva la topología propuesta.
+func TestRegisterWithoutConfigKeepsTheProposedTopology(t *testing.T) {
+	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := mgr.Register(t.TempDir(), "Sin config", "multirepo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Topology != "multirepo" {
+		t.Errorf("topología = %q; quiero la propuesta", rec.Topology)
 	}
 }

@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  groupBySection, settingId, controlHtml, editorHref, pathActionsHtml, readOnlyHtml, collectChanges, errorView
+  groupBySection, settingId, controlHtml, editorHref, pathActionsHtml, readOnlyHtml, collectChanges, errorView,
+  relativeFolder, withFolder
 } from '../assets/js/core/settings.js';
 
 test('groupBySection respeta el orden de secciones y deja al final las nuevas', () => {
@@ -87,4 +88,30 @@ test('errorView presenta violaciones y ofrece recargar ante revision_mismatch', 
   assert.match(html, /^<div class="alert alert-bad" role="alert"><p>No válido <button [^>]*data-settings-reload>Recargar<\/button><\/p>/);
   assert.match(html, /<li>&lt;a&gt;<\/li>/);
   assert.equal(errorView(null), '<div class="alert alert-bad" role="alert"><p>No se pudieron guardar los ajustes</p></div>');
+});
+
+test('controlHtml añade el explorador a una ruta de carpeta editable', () => {
+  const entry = { key: 'workspace.specs_repository', label: 'Repositorio de specs', type: 'string', editable: true, value: 'specs', folderBase: 'master' };
+  const html = controlHtml(entry, 'k-1');
+  assert.match(html, /data-browse-for="k-1"/);
+  assert.match(html, /data-folder-base="master"/);
+  assert.doesNotMatch(controlHtml(entry, 'k-1', { disabled: true }), /data-browse-for/);
+  assert.doesNotMatch(controlHtml({ ...entry, folderBase: '' }, 'k-1'), /data-browse-for/);
+});
+
+test('relativeFolder relativiza dentro de la base y deja tal cual lo de fuera', () => {
+  assert.equal(relativeFolder('C:\\repos\\p', 'C:\\repos\\p\\specs'), 'specs');
+  assert.equal(relativeFolder('C:\\repos\\p\\', 'c:\\Repos\\P\\docs\\legado'), 'docs/legado');
+  assert.equal(relativeFolder('C:\\repos\\p', 'C:\\repos\\p'), '.');
+  assert.equal(relativeFolder('C:\\repos\\p', 'C:\\repos\\pq'), 'C:\\repos\\pq');
+  assert.equal(relativeFolder('/home/u/p', '/home/u/p/specs'), 'specs');
+  assert.equal(relativeFolder('/home/u/p', '/home/u/P/specs'), '/home/u/P/specs');
+  assert.equal(relativeFolder('', '/x'), '/x');
+});
+
+test('withFolder sustituye una ruta y añade a una lista sin repetir', () => {
+  assert.equal(withFolder('viejo', 'nuevo', false), 'nuevo');
+  assert.equal(withFolder('a\n\nb', 'c', true), 'a\nb\nc');
+  assert.equal(withFolder('a\nb', 'a', true), 'a\nb');
+  assert.equal(withFolder('', 'a', true), 'a');
 });

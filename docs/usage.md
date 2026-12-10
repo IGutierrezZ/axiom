@@ -373,6 +373,16 @@ Los adaptadores se instalan después de escribir el proyecto, en su carpeta y co
 
 `POST /api/projects/init` solo acepta peticiones del propio dashboard (`127.0.0.1` o `localhost` en su puerto): con un `Origin` o `Host` ajenos responde `403` sin hacer nada.
 
+#### Unirse a un proyecto que ya está configurado
+
+La lista de proyectos es personal (`~/.axiom/workspaces.json`): clonar un repositorio que ya tiene `axiom.yaml` no lo añade. Al elegir su carpeta en el modal de alta, el panel consulta `GET /api/projects/inspect` y, si encuentra una configuración efectiva (un `axiom.yaml` propio o el puntero `.axiom-workspace` de un multirepo), pasa a modo **unirse**:
+
+- Muestra lo que comparte el repositorio (topología, repositorio de especificaciones, roles e integraciones) sin dejar editarlo.
+- Pide solo lo tuyo: el nombre local, el modo y la raíz de worktrees, el autofetch y los adaptadores que se instalan en tu máquina.
+- Registra la carpeta con `POST /api/projects/add`, la deja activa y no escribe `axiom.yaml`. Si el proyecto declara integraciones, te recuerda que configures tus credenciales en la pantalla Integraciones.
+
+El registro siempre toma la topología del `axiom.yaml` de la carpeta y, sin nombre, su `workspace.name`, también con `axiom project add` y al arrancar el panel desde la carpeta, que la añade sola si está configurada. `POST /api/projects/add` también solo acepta peticiones del propio dashboard.
+
 #### Pantalla Ecosistema
 
 Ecosistema tiene una franja fija con la salud de Axiom y cinco pestañas, cada una con su ruta, así que atrás y adelante cambian de pestaña:
@@ -465,6 +475,7 @@ La pantalla **Ajustes** (`#/ajustes`, también desde el selector de proyecto) ed
 - Solo en `multirepo`: `repositories[<ruta>].integration_branch`, `.branch_prefix`, `.promotion` y `.branch_template`, `roles[<id>].branch_template`, `acceptance_tests.enabled`, `acceptance_tests.environments` y `roles[<id>].gate_policy` (`blocking`, `deferred` u `optional`).
 - Los vocabularios cerrados (`promotion`, `lane`, `explainer_html`, `gate_policy`) salen de las constantes del esquema: una opción nueva aparece sin tocar la pantalla. En un proyecto ISO (`sdd.iso: true`), `workflow.lane` no ofrece `odd`.
 - `sdd.iso` hace que todo el trabajo pase por SDD y que `verify` sea obligatorio antes de archivar. `sdd.id_pattern` se edita como lista, una plantilla por línea: se reconocen todas y la primera es la canónica, la que siguen los requisitos nuevos (los existentes no se renombran). Con una sola plantilla se guarda como texto.
+- `sdd.legacy_sources` tiene un botón que abre el explorador de carpetas: la carpeta elegida se añade como una línea nueva, relativa a la raíz del workspace si está dentro de ella. La raíz de worktrees de las preferencias personales y la del alta también tienen explorador.
 
 **Claves de solo lectura**, con el enlace «Abrir en el editor» (VS Code, en la línea de la clave si está declarada) y el botón «Copiar ruta»: `workspace.topology`, `workspace.specs_repository`, `workspace.root`, `workspace.skill_roots`, `axiom.min_version`, `engram.capture_prompts`, `technical_context` y las claves de `governance`. `artifact_store` y los controles de RDD no se ofrecen. El bloque `integrations` no aparece en esta pantalla: se edita en [Integraciones](#integraciones-desde-el-dashboard), donde las claves `integrations[<plugin>].<clave>` se derivan del manifiesto de cada plugin (los secretos nunca son claves editables).
 

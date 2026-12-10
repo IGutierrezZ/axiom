@@ -2051,3 +2051,17 @@ El formulario de evidencia de la compuerta `integration` del panel DEBE mostrar 
 - **ENTONCES** el campo Commit está oculto
 - **Y** la evidencia enviada no lleva `commit`
 
+### Requirement: Todo Campo de Ruta del Panel Ofrece el Explorador de Carpetas (RF-WEB-66)
+
+Cada campo editable del panel que pide una ruta de carpeta DEBE ofrecer un botón que abre el explorador de carpetas: la carpeta del proyecto, los repositorios de los roles y la raíz de worktrees del alta, la raíz de worktrees de las preferencias personales y las claves de ruta editables del catálogo de ajustes (hoy, `sdd.legacy_sources`). El catálogo DEBE declarar qué claves son rutas de carpeta y respecto a qué carpeta son relativas (la raíz del workspace), y `GET /api/settings` DEBE publicar esa carpeta base; al elegir una carpeta dentro de la base, el campo DEBE recibir la ruta relativa y, fuera de ella, la absoluta. Una clave de solo lectura no lleva el botón. En una lista de rutas, la carpeta elegida DEBE añadirse como una línea nueva si no estaba.
+
+#### Scenario: Añadir una ruta de legado
+- **DADO** un proyecto en `C:\repos\p` con `sdd.legacy_sources` de una línea, abierto en Ajustes
+- **CUANDO** el usuario pulsa explorar en esa clave y elige `C:\repos\p\docs\legado`
+- **ENTONCES** la lista gana la línea `docs/legado`
+
+#### Scenario: Elegir la raíz de worktrees
+- **DADO** el modal de alta o las preferencias personales de Ajustes
+- **CUANDO** el usuario pulsa explorar junto a la raíz de worktrees y elige una carpeta
+- **ENTONCES** el campo queda con su ruta absoluta
+
