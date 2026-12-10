@@ -57,3 +57,16 @@ func TestUIBaseDirWarnsWhenItUsesTheActiveHubProject(t *testing.T) {
 		t.Errorf("sin hub: uiBaseDir = %q, aviso %q; quiero la carpeta actual y ningún aviso", got, out.String())
 	}
 }
+
+// H-110 (RF-WEB-62): un puntero .axiom-workspace que no resuelve a un axiom.yaml existente no
+// es configuración, así que `axiom ui` desde esa carpeta usa el proyecto activo del hub.
+func TestHasWorkspaceConfigIgnoresABrokenPointer(t *testing.T) {
+	broken := workspacetest.Canonical(t)
+	workspacetest.WriteFile(t, filepath.Join(broken.Master, ".axiom-workspace"), "config: repo-inexistente/axiom.yaml\n")
+	if hasWorkspaceConfig(broken.Master) {
+		t.Error("una carpeta con un puntero roto no está configurada")
+	}
+	if valid := workspacetest.Canonical(t); !hasWorkspaceConfig(valid.Master) {
+		t.Error("una carpeta con un puntero que resuelve está configurada")
+	}
+}

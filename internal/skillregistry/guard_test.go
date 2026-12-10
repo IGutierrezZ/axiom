@@ -375,3 +375,17 @@ func TestFilesystemRootThroughALinkIsRefused(t *testing.T) {
 		t.Fatalf("RefreshSkip(%q) = %q, want %q", link, got, SkipFilesystemRoot)
 	}
 }
+
+// H-110: a .axiom-workspace pointer is a project marker only when it resolves to
+// an existing axiom.yaml; a broken pointer is not.
+func TestHasProjectMarkerRequiresAResolvingPointer(t *testing.T) {
+	valid := workspacetest.Canonical(t)
+	if !hasProjectMarker(valid.Master) {
+		t.Errorf("a master folder whose pointer resolves must be a project root: %s", valid.Master)
+	}
+	broken := workspacetest.Canonical(t)
+	workspacetest.WriteFile(t, filepath.Join(broken.Master, ".axiom-workspace"), "config: missing-repo/axiom.yaml\n")
+	if hasProjectMarker(broken.Master) {
+		t.Errorf("a broken pointer must not be a project marker: %s", broken.Master)
+	}
+}
