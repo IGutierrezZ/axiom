@@ -72,7 +72,7 @@ func TestSectionUnits_AnclaInexistenteDevuelveLasValidas(t *testing.T) {
 	if !reflect.DeepEqual(anchorErr.Missing, []string{"area-z"}) {
 		t.Fatalf("Missing = %v", anchorErr.Missing)
 	}
-	if want := []string{"doc", "area-a", "a1", "area-b", "b1"}; !reflect.DeepEqual(anchorErr.Valid, want) {
+	if want := []string{PreambleAnchor, "doc", "area-a", "a1", "area-b", "b1"}; !reflect.DeepEqual(anchorErr.Valid, want) {
 		t.Fatalf("Valid = %v, quería %v", anchorErr.Valid, want)
 	}
 
@@ -151,5 +151,93 @@ func TestScopeAnchors(t *testing.T) {
 	}
 	if got := ScopeAnchors(nil, "docs/a.md"); got != nil {
 		t.Fatalf("sin alcance debe dar nil, da %v", got)
+	}
+}
+
+// H-134: el preámbulo son las unidades fuera de toda sección H2 (cada H1 y las H3 que cuelgan
+// de una H1 antes de su primera H2); `#:preambulo` las selecciona sin arrastrar las H2.
+const preambuloDoc = "Texto previo RF-009.\n\n# T1\n\nIntro RF-010.\n\n### Nota\n\nNota.\n\n## A\n\nTexto A.\n\n### A1\n\nTexto A1.\n\n# T2\n\nOtra intro.\n\n## B\n\nTexto B.\n"
+
+func TestSectionUnits_PreambuloSeleccionaLasUnidadesFueraDeLasH2(t *testing.T) {
+	units := Units(preambuloDoc, "doc.md")
+	got, err := SectionUnits(units, []string{PreambleAnchor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"t1", "nota", "t2"}; !reflect.DeepEqual(anchorsOf(got), want) {
+		t.Fatalf("preámbulo = %v, quería %v", anchorsOf(got), want)
+	}
+	// Combinado con una sección, la unión va en orden de documento.
+	got, err = SectionUnits(units, []string{"a", PreambleAnchor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"t1", "nota", "a", "a1", "t2"}; !reflect.DeepEqual(anchorsOf(got), want) {
+		t.Fatalf("unión = %v, quería %v", anchorsOf(got), want)
+	}
+	// El documento de las otras pruebas: su preámbulo es el H1.
+	if got, err := SectionUnits(Units(seccionesDoc, "doc.md"), []string{PreambleAnchor}); err != nil || !reflect.DeepEqual(anchorsOf(got), []string{"doc"}) {
+		t.Fatalf("preámbulo de seccionesDoc = %v, err = %v", anchorsOf(got), err)
+	}
+}
+
+// H-134: sin H2, o sin nada fuera de ellas, no hay preámbulo: `#:preambulo` es un ancla
+// inexistente y no figura entre las válidas; con preámbulo encabeza la lista.
+func TestSectionUnits_PreambuloSoloExisteConH2YAlgoFueraDeEllas(t *testing.T) {
+	var anchorErr *AnchorError
+	for _, doc := range []string{"# Doc\n\nTexto.\n\n### Detalle\n", "## A\n\nTexto.\n\n### A1\n\n## B\n", "Solo texto.\n"} {
+		_, err := SectionUnits(Units(doc, "doc.md"), []string{PreambleAnchor})
+		if !errors.As(err, &anchorErr) || slicesContains(anchorErr.Valid, PreambleAnchor) {
+			t.Errorf("%q: error = %v, quería un ancla inexistente sin %s entre las válidas", doc, err, PreambleAnchor)
+		}
+	}
+	_, err := SectionUnits(Units(seccionesDoc, "doc.md"), []string{"area-z"})
+	if !errors.As(err, &anchorErr) || len(anchorErr.Valid) == 0 || anchorErr.Valid[0] != PreambleAnchor {
+		t.Fatalf("con preámbulo, %s encabeza las anclas válidas: %v", PreambleAnchor, err)
+	}
+}
+
+func slicesContains(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+// H-134: la huella del preámbulo cubre las líneas fuera de toda H2, también las anteriores al
+// primer encabezado, y ninguna de las secciones H2; la de una H2 no cambia.
+func TestSectionDigest_PreambuloCubreSoloElTextoFueraDeLasH2(t *testing.T) {
+	digest := func(doc, anchor string) string {
+		t.Helper()
+		d, err := SectionDigest(doc, []string{anchor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	base, area := digest(preambuloDoc, PreambleAnchor), digest(preambuloDoc, "a")
+	for _, edit := range []struct{ old, new string }{{"Texto previo", "Texto anterior"}, {"Intro RF-010", "Intro cambiada"}, {"Otra intro", "Otra"}} {
+		changed := strings.Replace(preambuloDoc, edit.old, edit.new, 1)
+		if digest(changed, PreambleAnchor) == base {
+			t.Errorf("editar %q debe cambiar la huella del preámbulo", edit.old)
+		}
+		if digest(changed, "a") != area {
+			t.Errorf("editar %q no debe cambiar la huella de la sección A", edit.old)
+		}
+	}
+	for _, old := range []string{"Texto A.", "Texto A1.", "Texto B."} {
+		if digest(strings.Replace(preambuloDoc, old, "Cambiado.", 1), PreambleAnchor) != base {
+			t.Errorf("editar %q (dentro de una H2) no debe cambiar la huella del preámbulo", old)
+		}
+	}
+}
+
+// H-134: los identificadores del texto anterior al primer encabezado pasan a la primera unidad.
+func TestUnits_ElTextoAnteriorAlPrimerEncabezadoVaALaPrimeraUnidad(t *testing.T) {
+	units := Units(preambuloDoc, "doc.md")
+	if want := []string{"RF-009", "RF-010"}; !reflect.DeepEqual(units[0].ForeignIDs, want) {
+		t.Fatalf("identificadores de la primera unidad = %v, quería %v", units[0].ForeignIDs, want)
 	}
 }

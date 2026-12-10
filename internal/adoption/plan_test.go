@@ -109,7 +109,8 @@ func TestPlanReadsLargeFirstLevelDocuments(t *testing.T) {
 	}
 }
 
-// H-32: un área por sección H2, con sus H3; un documento sin H2 es un área entera.
+// H-32: un área por sección H2, con sus H3; un documento sin H2 es un área entera. H-134: el
+// preámbulo (el H1 «Requisitos» y su introducción) es un área más, detrás de las H2.
 func TestPlanAreasProposesOneAreaPerH2Section(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{
@@ -124,6 +125,7 @@ func TestPlanAreasProposesOneAreaPerH2Section(t *testing.T) {
 	want := []Area{
 		{Source: "specs/01_requisitos.md#gestión-de-usuarios", Document: "specs/01_requisitos.md", Title: "Gestión de usuarios", Units: 3},
 		{Source: "specs/01_requisitos.md#informes", Document: "specs/01_requisitos.md", Title: "Informes", Units: 2},
+		{Source: "specs/01_requisitos.md#:preambulo", Document: "specs/01_requisitos.md", Title: "Preámbulo", Units: 1},
 		{Source: "specs/02_glosario.md", Document: "specs/02_glosario.md", Title: "02_glosario.md", Units: 1},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {

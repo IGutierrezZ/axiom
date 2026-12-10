@@ -170,7 +170,7 @@ func TestScan_SourceConAnclaInexistente(t *testing.T) {
 	if err == nil {
 		t.Fatal("un ancla inexistente debe dar error")
 	}
-	for _, want := range []string{"--source docs/req.md#area-z", "#area-z", "#area-a", "#b1", "5 en total"} {
+	for _, want := range []string{"--source docs/req.md#area-z", "#area-z", "#:preambulo", "#area-a", "#b1", "6 en total"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("el error no contiene %q: %v", want, err)
 		}
@@ -255,5 +255,24 @@ func TestScan_SinAnclaElSHA256EsElDelFichero(t *testing.T) {
 	sum := sha256.Sum256([]byte(areasDoc))
 	if inv.Sources[0].SHA256 != hex.EncodeToString(sum[:]) {
 		t.Fatalf("SHA256 = %s, quería el del fichero", inv.Sources[0].SHA256)
+	}
+}
+
+// H-134: `--source documento#:preambulo` inventaría las unidades fuera de toda H2, guarda el
+// alcance con el ancla reservada y su huella es la del preámbulo.
+func TestScan_SourceDelPreambulo(t *testing.T) {
+	inv, err := scanAreas(t, "docs/req.md#"+PreambleAnchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(inv.Scope, []string{"docs/req.md#:preambulo"}) {
+		t.Fatalf("scope = %v", inv.Scope)
+	}
+	if got := anchorsOf(inv.Sources[0].Units); !reflect.DeepEqual(got, []string{"doc"}) {
+		t.Fatalf("unidades = %v, quería [doc]", got)
+	}
+	want, err := SectionDigest(areasDoc, []string{PreambleAnchor})
+	if err != nil || inv.Sources[0].SHA256 != want {
+		t.Fatalf("SHA256 = %s, quería la huella del preámbulo %s (err %v)", inv.Sources[0].SHA256, want, err)
 	}
 }

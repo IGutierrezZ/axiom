@@ -30,7 +30,8 @@ Base: `main` en `6834b8e59`.
 ## Decisiones
 
 - **Selector del preámbulo.** `--source <documento>#:preambulo`. Un ancla generada nunca empieza por `:` (`Slug` descarta la puntuación, `internal/adoption/slug.go:12-23`), así que no choca con ningún encabezado. Selecciona las unidades que no están dentro de ninguna sección H2 (las H1 y las H3 que cuelgan directamente de una H1 o del principio), y su huella cubre todas las líneas fuera de las secciones H2, también el texto anterior al primer encabezado. Solo existe en un documento con alguna H2 y alguna unidad fuera de ellas; si no, es un ancla inexistente y el error la omite de la lista de anclas válidas.
-- **Plan.** `PlanAreas` antepone el área «Preámbulo» (`<doc>#:preambulo`) a las H2 de un documento que la tiene. El hub deriva `adopcion-preambulo` (o `adopcion-<doc>-preambulo` si se repite) sin cambios.
+- **Plan.** `PlanAreas` añade el área «Preámbulo» (`<doc>#:preambulo`) **detrás** de las H2 de un documento que la tiene: así la primera área, la del ejemplo de la instrucción del alta, no cambia. El hub deriva `adopcion-preambulo` (o `adopcion-<doc>-preambulo` si se repite) sin cambios de código.
+- **Pruebas ajenas.** El área nueva cambia el recuento de áreas que afirman `internal/hub/init_test.go:100,108` (fuera de la ficha) y la prueba nueva de S31 `cmd/axiom/init_adoption_output_test.go:35`. Consultado a la coordinadora de la ronda 3 el 2026-12-11, que autorizó la opción (a): **excepción de superficie**, se ajustan solo las expectativas de recuento de `internal/hub/init_test.go:100,108` (6 → 9 áreas) y, si S31 fusiona antes, las de su `cmd/axiom/init_adoption_output_test.go` al rebasar sobre `origin/main`; ningún código de `internal/hub` ni de `cmd/axiom/main.go`.
 - **Texto anterior al primer encabezado.** Sus identificadores ajenos pasan a la primera unidad del documento, para que no desaparezcan del inventario. La huella por ancla de esa unidad no cambia (empieza en su encabezado), para no desactualizar los inventarios con alcance ya escritos; la huella del preámbulo sí cubre ese texto.
 - **Sin ancla.** `status` avisa una vez por documento y forma (`Origen:` o descarte) y `check` añade la causa al fallo `coverage` de cada sección afectada; no hay regla nueva ni cambio de código de salida.
 
@@ -49,7 +50,7 @@ Base: `main` en `6834b8e59`.
 
 ## Tareas
 
-- [ ] **T1 · H-134: el preámbulo es un área** — selector `#:preambulo` en `section.go`, área en `PlanAreas`, texto inicial en `Units`, ADDED en `openspec-adoption`. Ruta: inline (unidad única, sin motivo de delegación). Pruebas: `internal/adoption/section_test.go`, `plan_test.go`, `scan_source_test.go`, `internal/adoption/adoptcheck/check_scope_test.go`.
+- [x] **T1 · H-134: el preámbulo es un área** — `PreambleAnchor` (`#:preambulo`) en `section.go` (`preambleMask`, `preambleSpans`, `anchorError` la lista la primera), área «Preámbulo» detrás de las H2 en `PlanAreas`, texto anterior al primer encabezado en la primera unidad de `Units`; ADDED `prov:ADP:2`; guía (`docs/manual-de-inicio.md`) y referencia de la skill `sdd-spec`; cierre con `axiom archive integrate --odd adopcion-ronda-3`. Ruta: inline (unidad única, sin motivo de delegación). Pruebas: `TestSectionUnits_PreambuloSeleccionaLasUnidadesFueraDeLasH2`, `…_PreambuloSoloExisteConH2YAlgoFueraDeEllas`, `TestSectionDigest_PreambuloCubreSoloElTextoFueraDeLasH2`, `TestUnits_ElTextoAnteriorAlPrimerEncabezadoVaALaPrimeraUnidad` (`section_test.go`), `TestScan_SourceDelPreambulo` (`scan_source_test.go`), `TestPlanAreasProposesOneAreaPerH2Section` (`plan_test.go`); expectativas ajustadas: anclas válidas (`section_test.go`, `scan_source_test.go`) y recuento de áreas (`internal/hub/init_test.go`, excepción autorizada). RED y GREEN en la CI.
 - [x] **T2 · H-127: `Origen:` sin ancla explicado** — aviso en `AdoptionStatus` (`warnAnchorless`) y causa en el fallo `coverage` de `check` (`anchorlessHint`); ADDED `prov:ADP:1` en `openspec-adoption`. Ruta: inline. Pruebas: `TestAdoptionStatus_ReclamacionSinAnclaDeUnDocumentoConSeccionesAvisa` y `…DeUnFicheroEnteroNoAvisa` (`internal/adoption/status_test.go`), `TestCheck_OrigenSinAnclaExplicaLaCoberturaQueFalta` (`internal/adoption/adoptcheck/check_claims_test.go`); RED y GREEN en la CI.
 - [x] **T3 · H-129: una sola lista de prefijos** — `foreignIDPrefixes` alimenta `foreignIDPattern` e `idShape`; la guía (`docs/manual-de-inicio.md`, paso 1 de la adopción) enumera la lista y explica por qué es cerrada. Ruta: inline. Prueba: `TestIDShapeUsaLaListaCerradaDePrefijos` (`internal/adoption/pattern_test.go`; RED con `AB-001`, `ISO-9001`… que hoy acepta `idShape`); RED y GREEN en la CI. Sin impacto en la spec.
 - [x] **T4 · H-149: `project:legacy_sources` informativa** — `AuditLegacy` devuelve `LegacyAudit` (problemas y notas); `LegacySourceAudit` en `cli`; `doctor` añade `project:legacy_sources` (solo con la clave) y `project:workspace` deja de sumar el legado; `validate` no cambia; MODIFIED RF-RID-18; `docs/usage.md`, `docs/manual-de-inicio.md`, `docs/migracion-sdd-propio.md`. Ruta: inline. Pruebas: `TestAuditLegacy_CarpetaGrande` y `…_BinariosYAusentes` (`internal/adoption/legacy_test.go`), `TestLegacySourcesAreInformativeAndDoNotDegradeTheWorkspace` y `TestLegacySourcesWarnsAMissingEntry` (`internal/cli/doctor_workspace_test.go`, sustituyen a `TestCheckWorkspaceConfigWarnsLegacySources`); RED y GREEN en la CI.
@@ -63,7 +64,7 @@ H-134 y H-127 añaden requisitos a `openspec-adoption`; H-149 modifica RF-RID-18
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Una Reclamación sin Ancla de un Documento con Secciones se Explica (prov:ADP:1)
+### Requirement: Una Reclamación sin Ancla de un Documento con Secciones se Explica (RF-ADP-09)
 
 Un `Origen:` o un descarte de `## Descartado` sin ancla (`<documento>` en lugar de `<documento>#<ancla>`) solo reclama la unidad de fichero entero, que solo existe en un documento sin encabezados H1–H3 o en un binario. Cuando reclama así un documento con secciones, `axiom archive adopt status` DEBE seguir contando sus secciones como pendientes y DEBE añadir un aviso por cada reclamación sin ancla que nombre el documento, la forma (`Origen:` o descarte), quién reclama (el cambio archivado o la spec viva), el número de secciones y que cada una se cita como `<documento>#<ancla>`. `axiom archive adopt check` DEBE añadir la misma causa al fallo `coverage` de cada sección del alcance que queda sin cubrir cuando el documento se cita sin ancla en un `Origen:` o en `## Descartado` del cambio, con el `<documento>#<ancla>` que la cubriría. Ninguno de los dos cambia el estado de una unidad, las reglas ni el código de salida. Un `Origen:` sin ancla de un fichero sin encabezados es la forma correcta y no avisa.
 
@@ -82,6 +83,31 @@ Un `Origen:` o un descarte de `## Descartado` sin ancla (`<documento>` en lugar 
 - **DADO** un documento del legado sin encabezados citado con `Origen: docs/notas.md (RF-001)`
 - **CUANDO** se ejecuta `axiom archive adopt status`
 - **ENTONCES** su unidad de fichero entero está adoptada y no hay aviso
+
+### Requirement: El Preámbulo de un Documento es un Área de Adopción (RF-ADP-10)
+
+El **preámbulo** de un documento Markdown son sus unidades que no caen en ninguna sección H2: cada H1 y las H3 que cuelgan de una H1 antes de su primera H2. Solo existe en un documento que tiene alguna sección H2 y alguna unidad fuera de ellas. `axiom archive adopt scan` DEBE admitir el ancla reservada `--source <documento>#:preambulo`, que ningún encabezado genera (las anclas no llevan `:`), para inventariar solo esas unidades; su huella DEBE cubrir todas las líneas fuera de las secciones H2, también las anteriores al primer encabezado, de modo que editar una sección H2 no desactualiza un inventario del preámbulo ni editar el preámbulo desactualiza el de una sección. El alcance la guarda como `<documento>#:preambulo` y `axiom archive adopt check` la vuelve a calcular igual. En un documento sin preámbulo, `#:preambulo` DEBE ser un ancla inexistente; en uno con preámbulo, el error de un ancla inexistente DEBE listarla la primera entre las válidas. El plan de áreas del alta (RF-HUB-11) DEBE proponer, detrás de las áreas H2 de cada documento que tiene preámbulo, el área `<documento>#:preambulo` con el título «Preámbulo» y su recuento de unidades, de modo que adoptar todas las áreas de un documento cubra todas sus unidades. Los identificadores ajenos del texto anterior al primer encabezado DEBEN contar como de la primera unidad del documento, para que no desaparezcan del inventario; la huella por ancla de esa unidad no cambia.
+
+#### Scenario: El plan propone el preámbulo
+- **DADO** un origen con el H1 «Requisitos», una introducción y las secciones H2 «Gestión de usuarios» e «Informes»
+- **CUANDO** se calcula el plan de áreas
+- **ENTONCES** propone las dos áreas H2 y, detrás, `<documento>#:preambulo` con el título «Preámbulo» y una unidad
+
+#### Scenario: Inventariar el preámbulo
+- **DADO** un documento con H1, introducción y dos secciones H2
+- **CUANDO** se ejecuta `axiom archive adopt scan --source '<documento>#:preambulo' --change <cambio>`
+- **ENTONCES** el inventario lleva solo la unidad H1 y el alcance `<documento>#:preambulo`
+- **Y** editar una sección H2 no desactualiza ese inventario, y editar la introducción sí
+
+#### Scenario: Sin preámbulo no hay ancla
+- **DADO** un documento sin secciones H2, o que empieza por una H2 y no tiene nada fuera de ellas
+- **CUANDO** se pide `--source <documento>#:preambulo`
+- **ENTONCES** la orden falla como con un ancla inexistente, sin escribir nada, y `#:preambulo` no figura entre las anclas válidas
+
+#### Scenario: El texto anterior al primer encabezado no se pierde
+- **DADO** un documento que cita `RF-009` antes de su primer encabezado
+- **CUANDO** se inventaría
+- **ENTONCES** `RF-009` figura entre los identificadores ajenos de su primera unidad
 ```
 
 ### Capacidad: requirement-identifiers
@@ -217,7 +243,25 @@ _(ninguno todavía)_
 ## Progreso
 
 - 2026-12-11: exploración hecha y documento creado.
+- 2026-12-11: T2 (`24a59f80c`), T3 (`b8569bcfd`) y T4 (`b87945a2b`) hechas; local: `gofmt -l` y `go vet` de `internal/adoption/...`, `internal/cli`, `internal/doctor` y `cmd/axiom` limpios. T1 implementada sin commit, a la espera de la decisión de la coordinadora sobre las pruebas de `internal/hub` y de S31.
+- 2026-12-11: la coordinadora autoriza ajustar solo los recuentos de `internal/hub/init_test.go`. T1 cerrada en el commit de cierre con `axiom archive integrate --odd adopcion-ronda-3` (RF-ADP-09 y RF-ADP-10; RF-RID-18 modificado). RED y GREEN, en la CI de la PR (sin `go test` local).
 
 ## Siguiente paso
 
-- T1.
+- PR a mano, CI (`wait`), merge con merge commit y `done`; después, las dos comprobaciones de F7.3.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ADP:1
+    definitive: RF-ADP-09
+    capability: openspec-adoption
+    requirement: Una Reclamación sin Ancla de un Documento con Secciones se Explica (RF-ADP-09)
+  - provisional: prov:ADP:2
+    definitive: RF-ADP-10
+    capability: openspec-adoption
+    requirement: El Preámbulo de un Documento es un Área de Adopción (RF-ADP-10)
+```

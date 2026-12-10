@@ -567,7 +567,8 @@ func foreignIDs(text string) []string {
 
 // Units devuelve las unidades de un documento Markdown: sus encabezados ATX H1–H3 fuera
 // de vallas, cada uno con su ancla y los identificadores ajenos de su sección (hasta el
-// siguiente encabezado H1–H3). Sin encabezados, el fichero entero es una unidad de ancla
+// siguiente encabezado H1–H3); la primera unidad suma los del texto anterior al primer
+// encabezado. Sin encabezados, el fichero entero es una unidad de ancla
 // vacía y título fallbackTitle. Lo comparten Scan y Check, de modo que el ancla de un
 // `Origen:` se resuelve con el mismo algoritmo que la generó.
 func Units(text, fallbackTitle string) []Unit {
@@ -576,6 +577,7 @@ func Units(text, fallbackTitle string) []Unit {
 	slugs := newSlugger()
 	var units []Unit
 	var sections []*strings.Builder
+	var lead strings.Builder // texto anterior al primer encabezado
 	fence := ""
 	for i, line := range lines {
 		if m := fenceLine.FindStringSubmatch(line); m != nil {
@@ -596,6 +598,9 @@ func Units(text, fallbackTitle string) []Unit {
 		if len(sections) > 0 {
 			sections[len(sections)-1].WriteString(line)
 			sections[len(sections)-1].WriteByte('\n')
+		} else {
+			lead.WriteString(line)
+			lead.WriteByte('\n')
 		}
 	}
 	if len(units) == 0 {
@@ -604,6 +609,9 @@ func Units(text, fallbackTitle string) []Unit {
 	for i := range units {
 		units[i].ForeignIDs = foreignIDs(sections[i].String())
 	}
+	// El texto anterior al primer encabezado no es de ninguna sección: sus identificadores
+	// van a la primera unidad para que no desaparezcan del inventario (H-134).
+	units[0].ForeignIDs = foreignIDs(lead.String() + sections[0].String())
 	return units
 }
 
