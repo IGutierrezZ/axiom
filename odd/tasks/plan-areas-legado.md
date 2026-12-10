@@ -99,7 +99,7 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 #### Scenario: Informe e instrucción por áreas tras el alta
 - **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
 - **CUANDO** el alta termina con éxito
-- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source docs/requisitos.md#rf-001-alta-de-usuario --change adopcion-rf-001-alta-de-usuario`
+- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source 'docs/requisitos.md#rf-001-alta-de-usuario' --change adopcion-rf-001-alta-de-usuario` (el `#` va entrecomillado para la shell)
 - **Y** no se crea ningún cambio de adopción ni se ejecuta ningún modelo
 
 #### Scenario: Varias áreas, un cambio por área
@@ -131,6 +131,7 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 - 2026-12-10: T2 hecha (`85e6335b9`). `go vet` de `internal/adoption`, `internal/hub` e `internal/dashboard` y `gofmt -l` limpios; se actualiza la prueba del panel `internal/dashboard/projects_adoption_test.go` a la instrucción por secciones.
 - 2026-12-10: T3 hecha (`4edd4845b`). `node --test internal/dashboard/jstest/projectform.test.mjs`: 14/14 en verde; `node --check` de `projects.js` limpio; `go vet ./internal/dashboard/` limpio; `axiom archive integrate --odd plan-areas-legado` compuso `multi-project-hub` (RF-HUB-10 y RF-HUB-11 modificados).
 - 2026-12-10: ajuste del trinquete de tamaños (`TestProductionSizesDoNotGrow`): el informe de adopción sale de `Initializer.Init` a `initAdoptionReport`; `Init` baja de 191 a 181 líneas y `.size-baseline.txt` baja con él. `gofmt` y `go vet ./internal/hub/` limpios.
+- 2026-12-10: CI de la PR #491 (`0dd39deb1`): `Go Tests (rest)` falló en `TestInitReturnsTheAdoptionReportAndInstruction` (`internal/hub/init_test.go:33`) y `TestProjectsInitReturnsTheAdoptionReportAndInstruction` (`internal/dashboard/projects_adoption_test.go:65`): `pathquote.ShellWord` entrecomilla el `#` del `--source` y las pruebas lo esperaban sin comillas; se corrigen las pruebas y el escenario de RF-HUB-11 (reintegrado). CodeQL señaló tres `go/path-injection` en `internal/adoption/plan.go` (`os.ReadDir`, `os.Stat`, `os.ReadFile`); el plan pasa cada ruta por `pathsafe.LocalPath`, la barrera modelada en `.github/codeql/extensions/axiom-pathsafe`, antes de tocar disco. `go vet ./internal/adoption/` y `gofmt` limpios.
 
 ## Siguiente paso
 

@@ -390,7 +390,7 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 #### Scenario: Informe e instrucción por áreas tras el alta
 - **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
 - **CUANDO** el alta termina con éxito
-- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source docs/requisitos.md#rf-001-alta-de-usuario --change adopcion-rf-001-alta-de-usuario`
+- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source 'docs/requisitos.md#rf-001-alta-de-usuario' --change adopcion-rf-001-alta-de-usuario` (el `#` va entrecomillado para la shell)
 - **Y** no se crea ningún cambio de adopción ni se ejecuta ningún modelo
 
 #### Scenario: Varias áreas, un cambio por área

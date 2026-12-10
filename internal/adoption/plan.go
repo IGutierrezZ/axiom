@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/pathsafe"
 )
 
 var (
@@ -93,8 +95,13 @@ func Plan(root string, opts PlanOptions) (Inventory, error) {
 }
 
 // visit toma los documentos de primer nivel de dir y baja a sus subcarpetas si no tiene
-// ninguno, o siempre con descend (la raíz del workspace).
+// ninguno, o siempre con descend (la raíz del workspace). dir es absoluta y está dentro del
+// workspace que eligió la persona (pathsafe.LocalPath).
 func (p *planner) visit(dir string, descend bool) {
+	dir, err := pathsafe.LocalPath(dir)
+	if err != nil {
+		return
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -164,6 +171,10 @@ func (p *planner) addDocument(rel, read string, declared bool) bool {
 	textual, binary := candidateKind(name)
 	nameMatch := sourceNamePattern.MatchString(name)
 	if !declared && binary && !nameMatch {
+		return false
+	}
+	read, err := pathsafe.LocalPath(read)
+	if err != nil {
 		return false
 	}
 	stat, err := os.Stat(read)

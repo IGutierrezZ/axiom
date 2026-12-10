@@ -28,7 +28,7 @@ func TestInitReturnsTheAdoptionReportAndInstruction(t *testing.T) {
 	if len(res.Adoption.ContextCandidates) != 1 || res.Adoption.ContextCandidates[0].Path != "ARCHITECTURE.md" {
 		t.Fatalf("candidatos = %+v", res.Adoption.ContextCandidates)
 	}
-	for _, want := range []string{"por áreas", "axiom archive adopt scan --path", root, "--source docs/requisitos.md#rf-001-alta-de-usuario --change adopcion-rf-001-alta-de-usuario", "axiom archive adopt check", "sdd-spec"} {
+	for _, want := range []string{"por áreas", "axiom archive adopt scan --path", root, "--source 'docs/requisitos.md#rf-001-alta-de-usuario' --change adopcion-rf-001-alta-de-usuario", "axiom archive adopt check", "sdd-spec"} {
 		if !strings.Contains(res.AdoptionInstruction, want) {
 			t.Errorf("la instrucción debe contener %q: %s", want, res.AdoptionInstruction)
 		}
