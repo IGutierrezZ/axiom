@@ -56,7 +56,7 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 - [x] **T1 · H-107** `createRole` no vincula en dry-run; prueba «Task existente por marca + dry-run» (resultado `found_by_mark`, `integrations.yaml` sin cambios). RED observado: `TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking` falló con el vínculo `kind: task` 101 añadido. GREEN: `go test ./internal/cli/ -run TestIntegrationsTasksCreate` en verde. Commit: ver Progreso.
 - [x] **T2 · H-82** `Dispatcher.Preview` (`internal/integrations/preview.go`; `validate` y `newDelivery` compartidos con `Dispatch`) y `emit --dry-run` (`printEmitPreview`), con el doble `integrationstest.Fake` respetando el dry-run; ayuda de `emit`, manual (`docs/manual-de-inicio.md`, «Simulación») y delta de RF-INT-35. RED observado: `TestIntegrationsEmitDryRun*` no compilaba (sin `dryRun` ni `preview` en `emit`). Las pruebas del paquete (`TestPreview*`) y la de `Deliver` en dry-run (`TestDeliverRoleEventDryRunPlansThePatchWithoutMovingTheTask`, que caracteriza el comportamiento ya existente del adaptador) se escribieron junto a `Preview` y pasaron a la primera. GREEN: `go test ./internal/integrations/...` y `./internal/cli/ -run 'TestIntegrationsEmit|DryRun|TestIntegrationsE2E|Help'` en verde. Commit: ver Progreso.
 - [x] **T3 · H-66** No se reproduce con `adotest` (ver Exploración); sin cambios de código.
-- [ ] **T4 · Cierre** `axiom archive integrate --odd integraciones-dry-run` y documento cerrado.
+- [x] **T4 · Cierre** `axiom archive integrate --odd integraciones-dry-run --path .` compuso RF-INT-35 en `integration-plugins` (23 líneas añadidas, 1 cambiada); `--check` da `already_integrated`. Documento cerrado.
 
 ## Criterios de aceptación
 
@@ -126,8 +126,10 @@ Ruta: directa en línea para todas (unidades pequeñas y entendidas; sin escrito
 
 ## Candidatos a hallazgo
 
-(Ninguno por ahora.)
+- **H-108 (propuesto).** `integrations sync` reintenta lo encolado sin modo de ensayo; si se quiere ensayar un reintento, haría falta `sync --dry-run` sobre `Dispatcher.Preview`. Decisión de producto; no se toca.
+- **H-109 (propuesto).** `adotest` solo simula la retirada de comentarios y de los atributos `id`, `class` y `data-*`; no normaliza entidades, espacios ni envoltorios. Si F7 reabre H-66, conviene ampliar el simulador antes de tocar `planSummary`.
 
 ## Progreso
 
 - 2026-12-10: worktree creado y exploración hecha; H-66 descartado por no reproducirse.
+- 2026-12-10: T1 `ae111108a` (H-107), T2 `c11ad47aa` (H-82), T4 cierre con la spec integrada. Siguiente: PR, `wait`, merge y `done`.
