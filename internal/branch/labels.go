@@ -58,6 +58,9 @@ var labels = map[string]string{
 	string(CodeBranchTemplateNotApplicable): "plantilla no aplicable",
 	PendingReasonAwaitingRole:               "pendiente de la entrada del rol",
 
+	// Adopción de una rama publicada que no desciende de la base (H-80).
+	string(CodeBranchNotFromBase): "rama publicada fuera de la base",
+
 	// Modo de trabajo materializado y su origen (RF-BRA-16, design §4.4).
 	string(ModeWorktree): "un worktree por rama",
 	string(ModeInPlace):  "en la carpeta del proyecto",

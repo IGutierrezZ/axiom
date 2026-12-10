@@ -33,18 +33,20 @@ Tipo: bug
 ### H-80
 
 - Causa confirmada: `startPoint` (`internal/branch/engine/ensure.go:612-631`) adopta `refs/remotes/origin/<rama>` con `adopt=true` sin mirar la base. `IsAncestor` está en el puerto (`internal/branch/ports.go:34`) y `firstParentFork` (`internal/branch/engine/scope.go:311-324`) ya calcula el punto de bifurcación sobre la línea de primeros padres de la base.
-- Duda abierta a la coordinadora (2026-12-10): «desciende de la base» como (A) la punta de la base es ancestro de la rama (rechaza también una rama publicada que quedó atrás cuando `main` avanzó, y rompe el relevo tras publicar) o (B) comparte historia con la base (solo rechaza historias sin relación). Recomendación: B.
+- Pregunta a la coordinadora (2026-12-10): «desciende de la base» como (A) la punta de la base es ancestro de la rama (rechaza también una rama publicada que quedó atrás cuando `main` avanzó, y rompe el relevo tras publicar) o (B) comparte historia con la base. **Decisión del usuario (2026-12-10): B.**
+- ¿Dónde más se adopta una rama remota? Solo en `startPoint`, para las ramas del cambio, de rol y de archivado; `--branch` (RF-BRA-48) adopta por el mismo camino, así que queda cubierto.
 
 ## Decisiones
 
 - **H-112.** `branch.PublicationState` gana `ForeignCommits`, `ForeignChanges` y `ForeignConfig`; un commit con alguna ruta ajena es ajeno (y no cuenta como código), como en `publish`. El status proyecta `state: foreign_unpublished`, motivo `foreign_docs` (y, si procede, `docs_uncommitted`, `code_commits` y `remote_branch_missing`), con `foreignCommits`, `foreignChanges` y `foreignConfig`, sin `invocation` ni `pushCommand`. Precede a `pending` por documentación sin confirmar, como en `publish`. El panel se niega con `publication_foreign_unpublished`.
+- **H-80 (decisión B).** Antes de adoptar `origin/<rama>`, `startPoint` calcula `firstParentFork(base, rama)`; sin punto de bifurcación, negativa `branch_not_from_base` sin crear nada, con la continuación de comprobar la rama, borrar la remota (la persona) o nombrar otra con `--branch`. **Límite conocido:** una rama sacada de otra base que comparte historia con ella (por ejemplo, `develop`) se adopta sin aviso.
 - **H-79.** `--branch` es repetible: un valor sin cualificar como hoy (una sola vez) y `<repo>=<rama>` por repositorio (sin repetir repositorio). El cualificado gana sobre el sin cualificar en su repositorio. El nombre del repositorio es el del plan (el de `--promotion`); uno que no es del plan es `invalid_name`.
 
 ## Tareas
 
 - [x] **T1 · H-112** · inline (unidad < 200 líneas, sin motivo para delegar). Estado `foreign_unpublished` en el motor, el status, el panel y los activos, con RF-PUB-11 MODIFIED. RED: `TestPublicationStateForeignDocsAreNotCode`, `TestProjectPublication` (2 casos), `TestGatePublishPreconditions`, `TestGateUnpublishedRebuiltFromPublicationState`, `TestPendingPublicationDoctrineAndStatusContract`. GREEN: los mismos más `go test ./internal/sddpublish -run Publication` y `./internal/assets`.
 - [x] **T2 · H-79** · inline (sin motivo para delegar). `--branch <repo>=<rama>` en la CLI, el planificador, el registro, la instantánea, la guarda y las continuaciones, con RF-BRA-12 MODIFIED y el manual de inicio. RED: `TestParseBranchRequests`, `TestExceptionsBranchFor`, `TestEnsureInvocationKeepsTheRepositoryBranches`, `TestValidateExceptionsRejectsAnInvalidRepositoryBranch`, `TestUnknownBranchRepository` y los dos subtests de `TestPlanExceptionsPrevailOverTheWholePolicy` (sin compilar antes del cambio). GREEN: `./internal/branch`, `./internal/kickoff`, `./internal/branch/registry`, `./internal/cli -run "TestBranchEnsure|TestBranchPromotion"`, `./internal/branch/engine -run "TestEnsureException|Snapshot|Verdict|Guard|Archive|Promotion|TestEnsureAdopt|Template"` (incluye `TestEnsureExceptionBranchPerRepositoryInAMultirepo`, escrita tras el cambio).
-- [ ] **T3 · H-80** · inline. Negativa al adoptar una rama remota que no desciende de la base (pendiente del criterio).
+- [x] **T3 · H-80** · inline. Negativa `branch_not_from_base` al adoptar una rama remota sin historia común con la base, con RF-BRA-27 MODIFIED y el manual. RED: `TestEnsureRefusesToAdoptAPublishedBranchThatDoesNotDescendFromTheBase` (con la guarda desactivada: `ready`). GREEN: `./internal/branch/engine -run Adopt` (incluye `TestEnsureAdoptsAPublishedBranchLeftBehindByTheBase`).
 - [ ] **T4 · Cierre** · `axiom archive integrate --odd ramas-base`.
 
 TDD: activo por regla de la sesión (RED antes de corregir); ejecutor `go test` localizado por paquete y `-run`.
@@ -57,7 +59,7 @@ TDD: activo por regla de la sesión (RED antes de corregir); ejecutor `go test` 
 ## Progreso
 
 - 2026-12-10: worktree creado, exploración hecha, pregunta de H-80 enviada a la coordinadora.
-- 2026-12-10: T1 cerrada en `48db459`.
+- 2026-12-10: T1 cerrada en `48db459`; T2 cerrada en `8c270c6`; respuesta de la coordinadora sobre H-80: opción B.
 
 ## Spec viva
 
@@ -376,6 +378,95 @@ TDD: activo por regla de la sesión (RED antes de corregir); ejecutor `go test` 
 - **CUANDO** se ejecuta `ensure --change x --kind bug`
 - **ENTONCES** la orden termina con código `2` y un error que nombra `--kind` y sus valores, sin efectos
 
+
+### Requirement: `ensure` Adopta la Rama Publicada si Existe como Referencia Remota Local (RF-BRA-27)
+
+Si la rama de un cambio (rama del cambio, rama de rol o rama de archivado) NO existe como rama local y SÍ existe la referencia local `refs/remotes/origin/<rama>`, `axiom branch ensure` DEBE crear la rama local desde esa referencia, con `origin/<rama>` como rama de seguimiento (upstream), en lugar de crearla desde la base de integración, y DEBE materializar su worktree o hacer su checkout según el modo de trabajo (RF-BRA-08). El JSON DEBE indicarlo en la entrada de esa rama de `branches[]` con `createdFrom: remote` y `createdFromRef: refs/remotes/origin/<rama>` (tokens estables en inglés, con su etiqueta legible en castellano); `base.ref`, `base.sha` y `base.source` NO cambian de semántica y siguen describiendo la base de integración. La adopción solo usa lecturas locales: NO DEBE ejecutar `fetch`, `pull` ni `ls-remote` por defecto; solo con `--fetch` explícito y autorizado (RF-BRA-10) se ejecuta el `fetch` previo, y entonces la adopción usa la referencia ya actualizada. Si la rama local ya existe, se reutiliza sin moverla (RF-BRA-07), aunque exista la referencia remota. Si no existe la referencia remota, `ensure` DEBE comportarse como hasta ahora (crear desde la base) y el resultado DEBE sugerir `--fetch` (con la salvedad de que requiere autorización de la persona). La adopción NO DEBE alterar el kickoff sellado ni modificar la referencia remota. Antes de adoptar, `ensure` DEBE comprobar que `origin/<rama>` comparte historia con la base del repositorio: que tiene un punto de bifurcación en la línea de primeros padres de la base, la misma regla que `axiom branch scope` (RF-BRA-35). Si no lo tiene (historias sin relación o un clon superficial), DEBE rechazar con `branch_not_from_base`, sin crear ninguna rama ni worktree, nombrando la rama remota y la base; la continuación propone comprobar la rama, borrar la remota la persona si no es del cambio o nombrar otra rama con `--branch` (H-80). Una rama que se quedó atrás porque la base avanzó comparte historia y se adopta. Es un límite conocido que una rama sacada de otra base que comparte historia con ella (por ejemplo, `develop`) se adopta sin aviso. En `monorepo-embedded`, una cesión publicada (RF-GAT-11 de `sdd-block-review-gates`) ya NO exige una PR fusionada para que otra persona continúe: basta `git fetch` (o `ensure --fetch`) y `ensure`.
+
+#### Scenario: Adopta la rama publicada sin rama local
+
+- **DADO** un monorepo cuyo remoto `origin` tiene `inc/x` con documentos del cambio, la persona ha hecho `git fetch` y no existe la rama local `inc/x`
+- **CUANDO** ejecuta `axiom branch ensure --change x --json`
+- **ENTONCES** la rama local `inc/x` apunta al SHA de `origin/inc/x`
+- **Y** su upstream es `origin/inc/x`
+- **Y** la entrada de `inc/x` en `branches[]` indica `createdFrom: remote` y `createdFromRef: refs/remotes/origin/inc/x`
+- **Y** `base.source` sigue describiendo la base de integración
+- **Y** los artefactos publicados están disponibles en el worktree
+
+#### Scenario: Sin referencia remota se comporta como hasta ahora
+
+- **DADO** un repositorio sin `refs/remotes/origin/inc/x` ni rama local `inc/x`
+- **CUANDO** se ejecuta `ensure --change x --json`
+- **ENTONCES** `inc/x` se crea desde la base de integración
+- **Y** el resultado sugiere `--fetch` indicando que requiere autorización de la persona
+
+#### Scenario: Ningún fetch implícito
+
+- **DADO** un observador instalado en el único punto del producto que ejecuta git
+- **CUANDO** se ejecuta `ensure --change x` sin `--fetch`, con y sin referencia remota de la rama
+- **ENTONCES** el observador no registra `fetch`, `pull`, `push` ni `ls-remote`
+- **Y** el JSON devuelve `fetched: false`
+
+#### Scenario: Con `--fetch` se adopta la referencia actualizada
+
+- **DADO** un remoto con `inc/x` que la persona aún no ha traído y la orden `ensure --change x --fetch` autorizada
+- **CUANDO** se ejecuta
+- **ENTONCES** se ejecuta el `fetch`, `fetched` es `true` y la rama local se crea desde `origin/inc/x`
+- **Y** la entrada de `inc/x` en `branches[]` indica `createdFrom: remote`
+
+#### Scenario: Una rama local existente no se mueve
+
+- **DADO** una rama local `inc/x` con commits propios y una referencia `origin/inc/x` distinta
+- **CUANDO** se ejecuta `ensure --change x`
+- **ENTONCES** la rama local no cambia de commit
+- **Y** la entrada de `inc/x` en `branches[]` no indica `createdFrom: remote`
+
+#### Scenario: Adopta también la rama de rol en multirepo
+
+- **DADO** un multirepo con dos roles sobre el mismo repositorio de código y la referencia remota local `inc/x-core` sin rama local
+- **CUANDO** se ejecuta `ensure --change x`
+- **ENTONCES** la rama local `inc/x-core` se crea desde su referencia remota
+- **Y** su entrada en `branches[]` indica `createdFrom: remote` con su `createdFromRef`
+
+#### Scenario: Adopta también la rama de archivado en monorepo
+
+- **DADO** un monorepo y la referencia remota local `inc/x-archive` sin rama local
+- **CUANDO** se ejecuta `ensure --change x --archive`
+- **ENTONCES** la rama local `inc/x-archive` se crea desde su referencia remota
+- **Y** su entrada en `branches[]` indica `createdFrom: remote` con su `createdFromRef`
+
+#### Scenario: En modo `in_place` se adopta y se hace checkout
+
+- **DADO** un proyecto en modo `in_place`, árbol limpio y `origin/inc/x` presente sin rama local
+- **CUANDO** se ejecuta `ensure --change x`
+- **ENTONCES** se crea `inc/x` desde `origin/inc/x` y se hace su checkout en el propio repositorio
+
+#### Scenario: Idempotencia tras adoptar
+
+- **DADO** un cambio ya adoptado
+- **CUANDO** se ejecuta de nuevo `ensure --change x --json`
+- **ENTONCES** el JSON es idéntico y no cambia ninguna rama ni worktree
+
+#### Scenario: Quien continúa un relevo no necesita una PR fusionada
+
+- **DADO** una compuerta `spec` aprobada con la salida 2 y publicada en `origin/inc/x`, sin PR fusionada
+- **CUANDO** otra persona ejecuta `git fetch` y `axiom branch ensure --change x`
+- **ENTONCES** obtiene la rama `inc/x` con los documentos aprobados
+- **Y** `axiom sdd status` proyecta la fase siguiente cedida
+
+#### Scenario: Una rama publicada sin historia común con la base no se adopta
+
+- **DADO** un repositorio con `origin/inc/x` traída, sin rama local `inc/x`, cuya historia no tiene relación con la base `origin/main`
+- **CUANDO** se ejecuta `axiom branch ensure --change x`
+- **ENTONCES** se rechaza con `branch_not_from_base`, nombrando `origin/inc/x` y `origin/main`
+- **Y** no se crea ninguna rama ni worktree
+- **Y** la continuación propone comprobar la rama, borrarla del remoto la persona o nombrar otra con `--branch`
+
+#### Scenario: Una rama publicada que se quedó atrás se adopta
+
+- **DADO** `origin/inc/x` publicada desde `main` y, después, `main` avanzó en el remoto
+- **CUANDO** la persona trae las referencias y ejecuta `axiom branch ensure --change x`
+- **ENTONCES** la rama local `inc/x` se crea desde `origin/inc/x` con `createdFrom: remote`
 ```
 
 ## Candidatos a hallazgo
@@ -385,3 +476,5 @@ TDD: activo por regla de la sesión (RED antes de corregir); ejecutor `go test` 
 ## Verificación en F7
 
 - F7.2: con documentos de otro cambio sin subir en `main`, `sdd status` proyecta `foreign_unpublished` con el cambio ajeno y no propone `push origin main:main`.
+- Convertir BUG-5978 con `--branch <repo>=<rama>` por repositorio y comprobar los nombres en `ensure` y en `kickoff.yaml`.
+- Adoptar una rama publicada que se quedó atrás de `main`: se adopta; una sin historia común: `branch_not_from_base`.

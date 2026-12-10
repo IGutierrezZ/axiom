@@ -617,9 +617,22 @@ func occupied(path string) string {
 // la primera de la lista). Solo lee referencias locales: nunca hay red.
 func (e *Engine) startPoint(ctx context.Context, operation, cwd string, repo branch.RepoPlan, planned branch.BranchPlan, base baseReference, step *ensureStep) *branch.Refusal {
 	remote := "refs/remotes/" + originRemote + "/" + planned.Name
-	_, published, err := e.git.ResolveCommit(ctx, repo.GitRoot, remote)
+	remoteSHA, published, err := e.git.ResolveCommit(ctx, repo.GitRoot, remote)
 	if err != nil {
 		return gitRefusal(operation, cwd, "resolver la rama publicada "+originRemote+"/"+planned.Name, err)
+	}
+	if published && base.sha != "" {
+		// H-80: solo se adopta una rama que comparte historia con la base, la misma regla que
+		// `branch scope`: un punto de bifurcación en la línea de primeros padres de la base. Una
+		// rama que se quedó atrás porque la base avanzó se adopta; una historia sin relación o un
+		// clon superficial, no.
+		_, determined, err := e.firstParentFork(ctx, repo.GitRoot, base.sha, remoteSHA)
+		if err != nil {
+			return gitRefusal(operation, cwd, "comparar "+originRemote+"/"+planned.Name+" con la base "+base.ref, err)
+		}
+		if !determined {
+			return branch.BranchNotFromBase(operation, cwd, repo, planned.Name, base.ref)
+		}
 	}
 	switch {
 	case published:

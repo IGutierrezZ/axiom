@@ -140,6 +140,9 @@ const (
 	CodeMergeNotConfirmed          Code = "merge_not_confirmed"
 	CodeChangeNotIntegrated        Code = "change_not_integrated"
 	CodeArchiveBranchNotApplicable Code = "archive_branch_not_applicable"
+	// CodeBranchNotFromBase es el rechazo de `ensure` al adoptar una `origin/<rama>` que no
+	// desciende de la base del repositorio (H-80): no se crea nada.
+	CodeBranchNotFromBase Code = "branch_not_from_base"
 	// CodeDetachedHead e CodeIntegrationBranch son los rechazos de la publicación de documentos
 	// (RF-PUB-03): el repositorio no está en ninguna rama, o está en la de integración de un
 	// repositorio donde no se publica. Los devuelve `Engine.PublicationTarget`.
