@@ -61,7 +61,11 @@ type PublicationProjection struct {
 	ForeignCommits []string `json:"foreignCommits,omitempty"`
 	ForeignChanges []string `json:"foreignChanges,omitempty"`
 	ForeignConfig  string   `json:"foreignConfig,omitempty"`
-	Unavailable    string   `json:"unavailable,omitempty"` // unavailable only
+	// pending and code_unpublished (H-152): the unpushed commits of the versioned configuration
+	// that `publish` carries with this change, with a warning, because no other change has
+	// unpushed documents on the branch. Informative: the warning before publishing.
+	ConfigCommits []string `json:"configCommits,omitempty"`
+	Unavailable   string   `json:"unavailable,omitempty"` // unavailable only
 }
 
 // publicationEngine is the branch engine the status reads from: the test variable when a test
@@ -268,6 +272,9 @@ func projectPublication(state branch.PublicationState, workspaceRoot, change str
 		projection.Reasons = remoteBranchMissing([]string{publicationReasonBranchAhead})
 	default:
 		return nil
+	}
+	if projection.State == publicationPending || projection.State == publicationCodeUnpublished {
+		projection.ConfigCommits = slices.Clone(state.ConfigCommits)
 	}
 	if projection.State == publicationPending {
 		projection.Invocation = target.Invocation

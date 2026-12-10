@@ -155,6 +155,11 @@ func PublishChange(ctx context.Context, req sddgate.ChangePublishRequest) (sddga
 	if err != nil {
 		return sddgate.ChangePublishResult{Notices: notices}, err
 	}
+	// Los avisos de la publicación (H-152: la configuración que subió con el cambio) llegan al panel
+	// como avisos de la compuerta.
+	for _, warning := range result.Warnings {
+		notices = append(notices, sddgate.GateNotice{Source: "publish", Text: warning.Message + "; " + warning.Continuation})
+	}
 	out := sddgate.ChangePublishResult{
 		Status: string(result.Status), Remote: result.Remote, Branch: result.Branch,
 		UncommittedDocs: result.UncommittedDocs, Resume: result.Resume, Notices: notices,
@@ -218,6 +223,10 @@ func writePublishText(stdout io.Writer, result sddpublish.Result) {
 		_, _ = fmt.Fprintf(stdout, "Publicación de %s%s%s:\n", subject, target, repository)
 		if result.Commit != nil {
 			_, _ = fmt.Fprintf(stdout, "  Commit %s: %s (%d rutas)\n", publishShortSHA(result.Commit.SHA), result.Commit.Message, len(result.Commit.Paths))
+		}
+		for _, warning := range result.Warnings {
+			_, _ = fmt.Fprintf(stdout, "  Aviso: %s (%s): %s\n", warning.Label, warning.Code, warning.Message)
+			_, _ = fmt.Fprintf(stdout, "    %s\n", warning.Continuation)
 		}
 		if result.Push != nil {
 			created := ""

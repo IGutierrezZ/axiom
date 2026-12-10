@@ -196,11 +196,16 @@ type PublicationState struct {
 	CodeCommits   []string // SHA cortos (7) de los commits sin subir que tocan código, del más antiguo al más reciente
 	// ForeignCommits son los commits sin subir que tocan documentos ajenos al cambio (H-112, con la
 	// regla de `docpaths.Set.Foreign` que aplica `publish`, H-106): de otro cambio o la configuración
-	// versionada. Un commit ajeno no cuenta en CodeCommits aunque toque también código.
+	// versionada. Un commit ajeno no cuenta en CodeCommits aunque toque también código. La
+	// configuración solo es ajena cuando el rango tiene también documentos de otro cambio.
 	ForeignCommits []string
 	ForeignChanges []string // los otros cambios, sin repetir y en el orden en que aparecen
-	ForeignConfig  string   // la ruta de la configuración, si algún commit sin subir la toca
-	RangeTooBig    bool     // Unpushed > PublicationMaxUnpushed
+	ForeignConfig  string   // la ruta de la configuración, si algún commit ajeno la toca
+	// ConfigCommits son los commits sin subir que tocan la configuración versionada cuando el rango no
+	// tiene documentos de otro cambio: `publish` los sube con este cambio y avisa (H-152). No son
+	// ajenos; uno que toca también código cuenta además en CodeCommits.
+	ConfigCommits []string
+	RangeTooBig   bool // Unpushed > PublicationMaxUnpushed
 	// CodeBranches son las ramas de código de Target.CodeBranches con commits sin subir o con un
 	// rango que no se puede examinar; las demás no aparecen.
 	CodeBranches []PublicationCodeState

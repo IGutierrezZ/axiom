@@ -108,6 +108,8 @@ func (e *Engine) PublicationState(ctx context.Context, req branch.PublicationReq
 		return state, nil
 	}
 	// CommitFiles devuelve del más reciente al más antiguo; el estado los da en el orden contrario.
+	touched := make([][]string, 0, len(commits))
+	otherChange := false
 	for i := len(commits) - 1; i >= 0; i-- {
 		paths := commits[i].Paths
 		if len(commits[i].Parents) > 1 {
@@ -115,14 +117,31 @@ func (e *Engine) PublicationState(ctx context.Context, req branch.PublicationReq
 				return failed("leer las rutas que resolvió la fusión "+shortSHA(commits[i].SHA), err)
 			}
 		}
+		touched = append(touched, paths)
+		otherChange = otherChange || slices.ContainsFunc(paths, func(rel string) bool {
+			change, foreign := set.Foreign(rel)
+			return foreign && change != ""
+		})
+	}
+	for i, paths := range touched {
+		sha := shortSHA(commits[len(commits)-1-i].SHA)
+		// Sin documentos de otro cambio en el rango, la configuración sube con este cambio, como en
+		// `publish` (H-152): no es ajena ni código, y el commit se avisa en ConfigCommits.
+		if !otherChange && configCommit(set, paths) {
+			state.ConfigCommits = append(state.ConfigCommits, sha)
+			if slices.ContainsFunc(paths, func(rel string) bool { _, foreign := set.Foreign(rel); return !foreign && !set.Contains(rel) }) {
+				state.CodeCommits = append(state.CodeCommits, sha)
+			}
+			continue
+		}
 		// Lo ajeno va primero, con la regla de `publish` (H-106, H-112): un commit con alguna ruta
 		// de otro cambio o de la configuración es ajeno aunque toque también código.
 		if foreignCommit(&state, set, paths) {
-			state.ForeignCommits = append(state.ForeignCommits, shortSHA(commits[i].SHA))
+			state.ForeignCommits = append(state.ForeignCommits, sha)
 			continue
 		}
 		if slices.ContainsFunc(paths, func(rel string) bool { return !set.Contains(rel) }) {
-			state.CodeCommits = append(state.CodeCommits, shortSHA(commits[i].SHA))
+			state.CodeCommits = append(state.CodeCommits, sha)
 		}
 	}
 
@@ -137,6 +156,14 @@ func (e *Engine) PublicationState(ctx context.Context, req branch.PublicationReq
 		}
 	}
 	return state, nil
+}
+
+// configCommit dice si alguna de las rutas de un commit es la configuración versionada.
+func configCommit(set docpaths.Set, paths []string) bool {
+	return slices.ContainsFunc(paths, func(rel string) bool {
+		change, foreign := set.Foreign(rel)
+		return foreign && change == ""
+	})
 }
 
 // foreignCommit dice si alguna de las rutas de un commit es ajena al cambio (`docpaths.Set.Foreign`)

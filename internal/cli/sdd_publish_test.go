@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddpublish"
 )
 
 // Pruebas de `axiom sdd publish` (DD-10, RF-PUB-01, RF-CLI-09, RF-PUB-03, RF-PUB-05) en proceso, con git
@@ -148,6 +149,22 @@ func TestSDDPublishHelpDocumentsTheVerb(t *testing.T) {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("la ayuda no menciona %q:\n%s", want, stdout)
 		}
+	}
+}
+
+// H-152: el aviso de la configuración que subió con el cambio aparece en el texto, antes del push.
+func TestSDDPublishTextPrintsTheWarningsBeforeThePush(t *testing.T) {
+	var out strings.Builder
+	writePublishText(&out, sddpublish.Result{
+		Change: "x", Context: sddpublish.ContextChange, Status: sddpublish.StatusPublished, Remote: "origin", Branch: "main",
+		Push:     &sddpublish.PushResult{Refspec: "refs/heads/main:refs/heads/main", SHA: "abcdef0123"},
+		Warnings: []sddpublish.Warning{{Code: sddpublish.CodeConfigCommitsIncluded, Label: "la configuración sube con este cambio", Message: "la rama main tenía commits sin subir (ccc1111) con la configuración (axiom.yaml)", Continuation: "revisa lo subido con `git show --stat ccc1111`"}},
+		Resume:   sddpublish.ResumeSteps("x"),
+	})
+	text := out.String()
+	warning, push := strings.Index(text, "Aviso: la configuración sube con este cambio (config_commits_included)"), strings.Index(text, "Push: ")
+	if warning < 0 || push < 0 || warning > push || !strings.Contains(text, "git show --stat ccc1111") {
+		t.Errorf("el aviso, con su continuación, va antes del push:\n%s", text)
 	}
 }
 

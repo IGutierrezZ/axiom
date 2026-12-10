@@ -12,7 +12,9 @@ import (
 )
 
 // codeTouching devuelve, de los commits sin subir de la rama publicada, los que tocan alguna ruta
-// fuera de la lista cerrada de documentación (SHA cortos) y esas rutas, sin repetir.
+// fuera de la lista cerrada de documentación (SHA cortos) y esas rutas, sin repetir. La configuración
+// versionada no es código: cuando se llega aquí, el paso 5b ya la ha aceptado para que suba con este
+// cambio (H-152); un commit que además toca código sigue contando como código.
 func (p *Publisher) codeTouching(ctx context.Context, dir string, set docpaths.Set, unpublished []string) (commits, paths []string, err error) {
 	for _, sha := range unpublished {
 		touched, err := p.Git.CommitPaths(ctx, dir, sha)
@@ -21,7 +23,7 @@ func (p *Publisher) codeTouching(ctx context.Context, dir string, set docpaths.S
 		}
 		offending := false
 		for _, rel := range touched {
-			if !set.Contains(rel) {
+			if other, foreign := set.Foreign(rel); !set.Contains(rel) && (!foreign || other != "") {
 				offending = true
 				if !slices.Contains(paths, rel) {
 					paths = append(paths, rel)
