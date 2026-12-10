@@ -279,3 +279,20 @@ func TestAddProjectModalOffersAdapters(t *testing.T) {
 		t.Errorf("la petición de alta debe seguir enviando las preferencias y los adaptadores:\n%s", submit)
 	}
 }
+
+// prov:HUB:1: el modal de alta pregunta qué comparte la carpeta y, si ya está configurada, pasa a
+// modo «unirse»: oculta lo compartido, ofrece autofetch y registra con /api/projects/add.
+func TestAddProjectModalOffersTheJoinMode(t *testing.T) {
+	t.Parallel()
+	html, js := readAsset(t, "index.html"), readAsset(t, "js/projects.js")
+	for _, id := range []string{`id="project-join-summary"`, `id="field-project-topology"`, `id="field-project-autofetch"`, `id="input-project-autofetch"`} {
+		if !strings.Contains(html, id) {
+			t.Errorf("index.html no contiene %s", id)
+		}
+	}
+	for _, want := range []string{"/api/projects/inspect?path=", "/api/projects/add", "joinRequest(", "joinSummary("} {
+		if !strings.Contains(js, want) {
+			t.Errorf("projects.js no usa %s", want)
+		}
+	}
+}

@@ -647,12 +647,14 @@
           <button type="button" id="btn-browse-project-path" class="btn" title="Examinar y buscar una carpeta del disco local"><i data-icon="folder"></i>Examinar…</button>
         </div>
       </div>
+      <!-- Modo «unirse»: la carpeta ya tiene axiom.yaml (o el puntero de un multirepo). Lo compartido solo se muestra; se pide lo personal -->
+      <div class="alert alert-ok" id="project-join-summary" role="status" hidden></div>
       <div class="field-grid">
         <div class="field">
           <label for="input-project-name">Nombre descriptivo</label>
           <input type="text" id="input-project-name" class="form-input" placeholder="Ej. Ludeka, MiServicio…" autocomplete="off">
         </div>
-        <div class="field">
+        <div class="field" id="field-project-topology">
           <label for="select-project-topology">Topología</label>
           <select id="select-project-topology" class="form-select">
             <option value="monorepo-embedded">Monorepo embebido</option>
@@ -681,6 +683,7 @@
           <input type="text" id="input-project-worktree-root" class="form-input" placeholder="por defecto: «carpeta»-wt junto a la carpeta del proyecto" autocomplete="off">
         </div>
       </div>
+      <label class="check" id="field-project-autofetch" hidden><input type="checkbox" id="input-project-autofetch"><span>Traer el remoto de specs automáticamente (autofetch)</span></label>
       <p class="field-hint">Preferencias personales: se guardan en tu Hub, no en <code>axiom.yaml</code>. Si dejas la raíz vacía se usa la ruta por defecto.</p>
       <!-- Solo en multirepo: monorepo-embedded solo admite el rol fullstack -->
       <div class="form-stack form-stack--divided" id="field-project-roles" hidden>

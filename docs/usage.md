@@ -373,6 +373,16 @@ Los adaptadores se instalan después de escribir el proyecto, en su carpeta y co
 
 `POST /api/projects/init` solo acepta peticiones del propio dashboard (`127.0.0.1` o `localhost` en su puerto): con un `Origin` o `Host` ajenos responde `403` sin hacer nada.
 
+#### Unirse a un proyecto que ya está configurado
+
+La lista de proyectos es personal (`~/.axiom/workspaces.json`): clonar un repositorio que ya tiene `axiom.yaml` no lo añade. Al elegir su carpeta en el modal de alta, el panel consulta `GET /api/projects/inspect` y, si encuentra una configuración efectiva (un `axiom.yaml` propio o el puntero `.axiom-workspace` de un multirepo), pasa a modo **unirse**:
+
+- Muestra lo que comparte el repositorio (topología, repositorio de especificaciones, roles e integraciones) sin dejar editarlo.
+- Pide solo lo tuyo: el nombre local, el modo y la raíz de worktrees, el autofetch y los adaptadores que se instalan en tu máquina.
+- Registra la carpeta con `POST /api/projects/add`, la deja activa y no escribe `axiom.yaml`. Si el proyecto declara integraciones, te recuerda que configures tus credenciales en la pantalla Integraciones.
+
+El registro siempre toma la topología del `axiom.yaml` de la carpeta y, sin nombre, su `workspace.name`, también con `axiom project add` y al arrancar el panel desde la carpeta, que la añade sola si está configurada. `POST /api/projects/add` también solo acepta peticiones del propio dashboard.
+
 #### Pantalla Ecosistema
 
 Ecosistema tiene una franja fija con la salud de Axiom y cinco pestañas, cada una con su ruta, así que atrás y adelante cambian de pestaña:

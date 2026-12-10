@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 
 import {
   splitList, roleKeyFor, repoPathProblem, buildRoles, specsRepositoryProblem,
-  validateProjectForm, violationsFromError, adapterOptions, adapterWarning, adoptionPanel
+  validateProjectForm, violationsFromError, adapterOptions, adapterWarning, adoptionPanel,
+  joinSummary, joinRequest
 } from '../assets/js/core/projectform.js';
 
 test('splitList limpia espacios y entradas vacías', () => {
@@ -126,4 +127,31 @@ test('adoptionPanel resume el informe y solo ofrece la instrucción con orígene
   assert.equal(onlyContext.unitCount, 9);
   assert.equal(onlyContext.instruction, '');
   assert.deepEqual(onlyContext.candidates.map(c => c.modeLabel), ['mantenida', 'raro']);
+});
+
+test('joinSummary describe lo compartido de una carpeta configurada', () => {
+  assert.equal(joinSummary(null), null);
+  assert.equal(joinSummary({ configured: false }), null);
+  const summary = joinSummary({
+    configured: true, name: 'Ludeka', topology: 'multirepo', specs_repository: 'repo-specs',
+    roles: ['api', 'web'], integrations: ['azure-devops'], registered: true, config_path: '/p/repo-specs/axiom.yaml'
+  });
+  assert.equal(summary.name, 'Ludeka');
+  assert.equal(summary.registered, true);
+  assert.deepEqual(summary.integrations, ['azure-devops']);
+  assert.deepEqual(summary.rows, [
+    ['Topología', 'Multirepo'],
+    ['Repositorio de specs', 'repo-specs'],
+    ['Roles', 'api, web'],
+    ['Integraciones', 'azure-devops']
+  ]);
+  assert.deepEqual(joinSummary({ configured: true, roles: [] }).rows, [['Topología', 'Monorepo embebido'], ['Roles', 'fullstack']]);
+});
+
+test('joinRequest envía solo lo personal, sin topología', () => {
+  assert.deepEqual(
+    joinRequest({ path: ' /p ', name: ' Mío ', prefs: { worktree_mode: 'in_place' }, autofetch: true, adapters: ['claude-code', ''] }),
+    { path: '/p', worktree_mode: 'in_place', autofetch: true, name: 'Mío', adapters: ['claude-code'] }
+  );
+  assert.deepEqual(joinRequest({ path: '/p' }), { path: '/p', autofetch: false });
 });

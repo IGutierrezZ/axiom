@@ -3,7 +3,7 @@
 
 import { api, escapeHtml } from './core/api.js';
 import { defaultWorktreeRoot, registrationPrefs } from './core/branches.js';
-import { adapterOptions, adapterWarning, adoptionPanel, validateProjectForm, violationsFromError } from './core/projectform.js';
+import { adapterOptions, adapterWarning, adoptionPanel, joinRequest, joinSummary, validateProjectForm, violationsFromError } from './core/projectform.js';
 import { $, openDialog, closeDialog, toast, setBusy, iconButton } from './core/components.js';
 import { icon } from './core/icons.js';
 import { resetProjectData } from './core/overview.js';
@@ -481,6 +481,15 @@ async function loadAdapters() {
   }
 }
 
+// joinSummaryHtml pinta, en el modo «unirse», lo que la carpeta ya comparte (joinSummary).
+function joinSummaryHtml(summary) {
+  const rows = summary.rows.map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`).join('');
+  const registered = summary.registered ? '<p>Ya está en tu lista de proyectos: al unirte se actualizan tus preferencias.</p>' : '';
+  const problem = summary.problem ? `<p>Aviso: ${escapeHtml(summary.problem)}</p>` : '';
+  const where = summary.configPath ? ` (<code>${escapeHtml(summary.configPath)}</code>)` : '';
+  return `${icon('check', 16)}<div class="grow"><p><strong>Esta carpeta ya está configurada con Axiom.</strong> Lo compartido llega con el repositorio${where}; aquí solo eliges lo tuyo.</p><dl class="kn-dl">${rows}</dl>${registered}${problem}</div>`;
+}
+
 function showError(id, message) {
   const box = document.getElementById(id);
   if (!box) return;
@@ -532,6 +541,52 @@ function initAddProject() {
   inputPath.addEventListener('input', updateWorktreeRootPlaceholder);
   inputPath.addEventListener('change', updateWorktreeRootPlaceholder);
 
+  // El repositorio de especificaciones solo existe en multirepo.
+  // Los roles especializados también: monorepo-embedded solo admite fullstack.
+  const fieldRoles = $('#field-project-roles');
+  let joining = null; // resumen de lo compartido en modo «unirse»; null al inicializar
+  const updateTopologyFields = () => {
+    const multirepo = selectTopology.value === 'multirepo';
+    fieldSpecs.hidden = !multirepo || Boolean(joining);
+    fieldRoles.hidden = !multirepo || Boolean(joining);
+  };
+  selectTopology.addEventListener('change', updateTopologyFields);
+
+  // Modo «unirse»: la carpeta ya tiene una configuración efectiva. Lo compartido (topología,
+  // repositorio de specs, roles) se muestra sin editar y solo se pide lo personal.
+  let inspectSeq = 0;
+  const title = $('#add-project-title');
+  const initTitle = title.textContent;
+  const submitLabel = $('#btn-submit-add-project').textContent;
+  const summaryBox = $('#project-join-summary');
+  const inputAutofetch = $('#input-project-autofetch');
+  const applyMode = (summary) => {
+    joining = summary;
+    title.textContent = summary ? 'Unirse a un proyecto ya configurado' : initTitle;
+    $('#btn-submit-add-project').textContent = summary ? 'Unirse al proyecto' : submitLabel;
+    $('#field-project-topology').hidden = Boolean(summary);
+    $('#field-project-autofetch').hidden = !summary;
+    updateTopologyFields();
+    summaryBox.hidden = !summary;
+    summaryBox.innerHTML = summary ? joinSummaryHtml(summary) : '';
+    if (summary && summary.name && !inputName.value.trim()) inputName.value = summary.name;
+  };
+  // inspectPath pregunta al servidor qué comparte la carpeta. Solo vale la última respuesta: una
+  // anterior que llegue tarde se descarta.
+  const inspectPath = async () => {
+    const seq = ++inspectSeq;
+    const path = inputPath.value.trim();
+    if (!path) { applyMode(null); return; }
+    let summary = null;
+    try {
+      summary = joinSummary(await api('/api/projects/inspect?path=' + encodeURIComponent(path)));
+    } catch {
+      summary = null;
+    }
+    if (seq === inspectSeq) applyMode(summary);
+  };
+  inputPath.addEventListener('change', inspectPath);
+
   const fillFromPicker = (selectedPath) => {
     inputPath.value = selectedPath;
     if (!inputName.value.trim()) {
@@ -539,19 +594,12 @@ function initAddProject() {
       if (base) inputName.value = base;
     }
     updateWorktreeRootPlaceholder();
+    inspectPath();
   };
-
-  // El repositorio de especificaciones solo existe en multirepo.
-  // Los roles especializados también: monorepo-embedded solo admite fullstack.
-  const fieldRoles = $('#field-project-roles');
-  const updateTopologyFields = () => {
-    const multirepo = selectTopology.value === 'multirepo';
-    fieldSpecs.hidden = !multirepo;
-    fieldRoles.hidden = !multirepo;
-  };
-  selectTopology.addEventListener('change', updateTopologyFields);
 
   const openAdd = () => {
+    inspectSeq++;
+    applyMode(null);
     selectTopology.value = 'monorepo-embedded';
     inputSpecs.value = '';
     updateTopologyFields();
@@ -559,6 +607,7 @@ function initAddProject() {
     inputName.value = '';
     selectWorktreeMode.value = 'worktree';
     inputWorktreeRoot.value = '';
+    inputAutofetch.checked = false;
     updateWorktreeRootPlaceholder();
     $('#roles-builder-container').innerHTML = '';
     showError('add-project-error', '');
@@ -586,8 +635,51 @@ function initAddProject() {
   });
 
   const submit = $('#btn-submit-add-project');
+  // joinProject registra la carpeta configurada con solo lo personal y la deja activa. No escribe
+  // axiom.yaml: lo compartido llega con el repositorio.
+  const joinProject = async (pathVal) => {
+    const adapters = Array.from(document.querySelectorAll('#adapters-container .adapter-input:checked')).map(box => box.value);
+    const summary = joining;
+    const restore = setBusy(submit, 'Procesando…');
+    try {
+      const response = await api('/api/projects/add', {
+        body: joinRequest({
+          path: pathVal,
+          name: inputName.value,
+          prefs: registrationPrefs(selectWorktreeMode.value, inputWorktreeRoot.value),
+          autofetch: inputAutofetch.checked,
+          adapters
+        })
+      });
+      await api('/api/projects/switch', { body: { path: response.path || pathVal } });
+      resetProjectData();
+      closeDialog(dialog);
+      await loadProjects();
+      await onSwitched();
+      if (response.adapters && response.adapters.error) {
+        toast(`Te has unido al proyecto, pero no se pudieron instalar los adaptadores (${response.adapters.error}). Puedes instalarlos más tarde con «axiom install --scope workspace».`, 'warn');
+      }
+      if (summary && summary.integrations.length) {
+        toast('El proyecto usa integraciones: configura tus credenciales en Integraciones.', 'warn');
+      }
+    } catch (err) {
+      showViolations('add-project-error', violationsFromError(err));
+    } finally {
+      restore();
+    }
+  };
+
   submit.addEventListener('click', async () => {
     const pathVal = inputPath.value.trim();
+    if (joining) {
+      if (!pathVal) {
+        showError('add-project-error', 'Indica la carpeta del proyecto.');
+        inputPath.focus();
+        return;
+      }
+      await joinProject(pathVal);
+      return;
+    }
     // Se adelantan en cliente los errores que no necesitan el disco; el servidor
     // vuelve a validar y devuelve la lista completa si algo más falla.
     const cards = Array.from($('#roles-builder-container').querySelectorAll('.role-builder-card')).map(card => ({
