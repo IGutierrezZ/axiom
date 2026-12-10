@@ -364,12 +364,17 @@ type ProjectSwitchRequest struct {
 
 // ProjectAddRequest representa la solicitud para registrar un proyecto en el Hub. Las
 // preferencias personales de worktree (RF-HUB-07) son opcionales: vacías, no se guarda ninguna.
+// Con un axiom.yaml efectivo en la carpeta, la topología la decide lo declarado. Adapters son los
+// adaptadores que se instalan en modo workspace y Autofetch, si viene, el interruptor personal del
+// autofetch (RF-HUB-13).
 type ProjectAddRequest struct {
-	Path         string `json:"path"`
-	Name         string `json:"name,omitempty"`
-	Topology     string `json:"topology,omitempty"`
-	WorktreeMode string `json:"worktree_mode,omitempty"`
-	WorktreeRoot string `json:"worktree_root,omitempty"`
+	Path         string   `json:"path"`
+	Name         string   `json:"name,omitempty"`
+	Topology     string   `json:"topology,omitempty"`
+	WorktreeMode string   `json:"worktree_mode,omitempty"`
+	WorktreeRoot string   `json:"worktree_root,omitempty"`
+	Adapters     []string `json:"adapters,omitempty"`
+	Autofetch    *bool    `json:"autofetch,omitempty"`
 }
 
 // ProjectInitRequest representa la solicitud para inicializar un proyecto.

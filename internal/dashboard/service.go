@@ -964,8 +964,10 @@ func (s *Service) GetProjects() (*ProjectListDTO, error) {
 	}, nil
 }
 
-// AddProject registra un proyecto existente en el Hub.
-func (s *Service) AddProject(req ProjectAddRequest) (*hub.WorkspaceRecord, error) {
+// AddProject registra un proyecto existente en el Hub sin escribir su axiom.yaml: es el alta de
+// quien se une a un proyecto ya configurado. Guarda las preferencias personales (worktree y
+// autofetch) y, si se piden, instala los adaptadores en modo workspace.
+func (s *Service) AddProject(req ProjectAddRequest) (*ProjectAddResponse, error) {
 	if err := s.ensureHubManager(); err != nil {
 		return nil, err
 	}
@@ -974,9 +976,24 @@ func (s *Service) AddProject(req ProjectAddRequest) (*hub.WorkspaceRecord, error
 	if err != nil {
 		return nil, err
 	}
+	// Los adaptadores inválidos se rechazan antes de registrar nada.
+	if violations := adapterViolations(req.Adapters); len(violations) > 0 {
+		return nil, &hub.InitValidationError{Violations: violations}
+	}
 
 	// El hub rechaza los worktrees enlazados con un mensaje que nombra su checkout principal.
-	return s.hubManager.RegisterWithWorktreePrefs(path, req.Name, req.Topology, hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot})
+	rec, err := s.hubManager.RegisterWithWorktreePrefs(path, req.Name, req.Topology, hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot})
+	if err != nil {
+		return nil, err
+	}
+	if req.Autofetch != nil {
+		updated, _, err := s.hubManager.SetAutofetch(rec.Path, *req.Autofetch)
+		if err != nil {
+			return nil, err
+		}
+		rec = updated
+	}
+	return &ProjectAddResponse{WorkspaceRecord: *rec, Adapters: installRequestedAdapters(rec.Path, req.Adapters)}, nil
 }
 
 // InitProject inicializa un proyecto con axiom.yaml y lo registra.
@@ -995,7 +1012,6 @@ func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, err
 		Roles:           req.Roles,
 		WorktreePrefs:   hub.WorktreePrefs{Mode: req.WorktreeMode, Root: req.WorktreeRoot},
 	}
-	adapters := uniqueAdapterIDs(req.Adapters)
 	// Los adaptadores inválidos se rechazan antes de escribir nada.
 	if err := checkRequest(ini, opts, req.Adapters); err != nil {
 		return nil, err
@@ -1008,20 +1024,8 @@ func (s *Service) InitProject(req ProjectInitRequest) (*ProjectInitResponse, err
 	// Conmutar automáticamente el workspace activo al inicializado
 	_, _ = s.SwitchWorkspace(targetPath)
 
-	response := &ProjectInitResponse{InitResult: res}
-	if len(adapters) > 0 {
-		// El proyecto ya está creado: un fallo de la instalación se informa como
-		// fallo parcial y no lo deshace.
-		outcome := &AdaptersOutcome{Requested: adapters, Installed: []string{}}
-		installed, installErr := installAdapters(res.Record.Path, adapters)
-		if installErr != nil {
-			outcome.Error = installErr.Error()
-		} else {
-			outcome.Installed = installed
-		}
-		response.Adapters = outcome
-	}
-	return response, nil
+	// El proyecto ya está creado: un fallo de la instalación se informa como fallo parcial.
+	return &ProjectInitResponse{InitResult: res, Adapters: installRequestedAdapters(res.Record.Path, req.Adapters)}, nil
 }
 
 // MigrateIncompleteTasksToCumulative transfiere tareas pendientes de un rol no bloqueante a su incremento acumulativo correspondiente.

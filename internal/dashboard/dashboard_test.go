@@ -516,6 +516,7 @@ func TestProjectsEndpoints(t *testing.T) {
 		Name: "Proyecto 2",
 	})
 	reqAdd := httptest.NewRequest(http.MethodPost, "/api/projects/add", bytes.NewReader(addBody))
+	reqAdd.Host = "127.0.0.1" // el alta solo la acepta el propio dashboard
 	rrAdd := httptest.NewRecorder()
 	router.ServeHTTP(rrAdd, reqAdd)
 

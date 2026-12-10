@@ -112,6 +112,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/projects", s.handleProjects)
 	s.mux.HandleFunc("/api/projects/switch", s.handleProjectsSwitch)
 	s.mux.HandleFunc("/api/projects/add", s.handleProjectsAdd)
+	s.mux.HandleFunc("/api/projects/inspect", s.handleProjectsInspect)
 	s.mux.HandleFunc("/api/projects/init", s.handleProjectsInit)
 	s.mux.HandleFunc("/api/adapters", s.handleAdapters)
 	s.mux.HandleFunc("/api/agents", s.handleAgents)
@@ -412,6 +413,11 @@ func (s *Server) handleProjectsAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
+	// El alta puede instalar adaptadores: solo la acepta el propio dashboard.
+	if !s.isLocalRequest(r) {
+		s.respondJSON(w, http.StatusForbidden, map[string]string{"error": "Petición rechazada: solo se admiten peticiones del propio dashboard"})
+		return
+	}
 	var req ProjectAddRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": "JSON inválido"})
@@ -430,6 +436,21 @@ func (s *Server) handleProjectsAdd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.respondJSON(w, http.StatusOK, rec)
+}
+
+// handleProjectsInspect responde `GET /api/projects/inspect?path=` con lo que la carpeta ya
+// comparte por su axiom.yaml efectivo. Es de solo lectura.
+func (s *Server) handleProjectsInspect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	dto, err := s.service.InspectProject(r.URL.Query().Get("path"))
+	if err != nil {
+		s.respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	s.respondJSON(w, http.StatusOK, dto)
 }
 
 func (s *Server) handleProjectsInit(w http.ResponseWriter, r *http.Request) {

@@ -48,6 +48,7 @@ var excludedRoutes = map[string]string{
 	"/api/projects/switch":                "mutación (POST): cambia el proyecto activo",
 	"/api/projects/add":                   "mutación (POST): registra un proyecto en el hub",
 	"/api/projects/init":                  "mutación (POST): inicializa un proyecto",
+	"/api/projects/inspect":               "describe una carpeta para el alta: del bloque integrations: solo devuelve los identificadores de los plugins activos, nunca sus valores; no consulta el almacén de secretos",
 	"/api/adapters":                       "lista los adaptadores de agentes del sistema; no lee el proyecto",
 	"/api/agents/install":                 "mutación (POST): instala un agente en el proyecto",
 	"/api/projects/active/worktree-prefs": "preferencias personales de worktrees del hub",
