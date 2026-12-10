@@ -74,9 +74,9 @@ Supuesto: el inventario con `--change` es la referencia de cobertura de RF-ADP-0
 - **Y** no se modifica ningún fichero
 
 #### Scenario: El orden de las plantillas es por frecuencia y después alfabético
-- **DADO** un origen con tres identificadores `RNF-001` a `RNF-003`, tres `RF-001` a `RF-003` y uno `AB-001`
+- **DADO** un origen con tres identificadores `RNF-001` a `RNF-003`, tres `RF-001` a `RF-003` y uno `HU-001`
 - **CUANDO** se ejecuta `adopt scan --json` dos veces
-- **ENTONCES** `templates` es `["RF-<NNN>", "RNF-<NNN>", "AB-<NNN>"]` en las dos salidas
+- **ENTONCES** `templates` es `["RF-<NNN>", "RNF-<NNN>", "HU-<NNN>"]` en las dos salidas
 - **Y** la igualdad de frecuencia entre `RF` y `RNF` se resuelve alfabéticamente
 
 #### Scenario: Un esquema que ninguna plantilla válida expresa es un conflicto

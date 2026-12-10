@@ -105,9 +105,9 @@ Superficie prohibida (no se edita): `internal/workspace/sdd.go`, `internal/lives
 
 ## Fase 9: Spec viva y documentación residual (unidad 9)
 
-- [ ] 9.1 Editar a mano el título (línea 1) y la tabla «Requerimientos de un vistazo» (líneas 23-32) de `openspec/specs/openspec-adoption/spec.md` para añadir RF-ADP-07 y RF-ADP-08 (decisión 14; `Compose` conserva literalmente lo que no es `### Requirement:`).
-- [ ] 9.2 Repasar los manuales y skills que queden con la lista antigua de verbos o con el límite anterior (`docs/manual-de-inicio.md`, `docs/migracion-sdd-propio.md`, `docs/usage.md` y las skills nombradas en las fases 1-8), sin tocar la línea 20 de `internal/assets/skills/sdd-spec/references/openspec-adoption.md`.
-- [ ] 9.3 Verificar: `go test ./internal/assets ./internal/settings -count=1 -run 'Skill|Catalog'` y `axiom sdd archive-integrate --check --cwd C:\repos\axiom-wt\adopcion-secciones\axiom --change adopcion-secciones`. Commit de la unidad 9.
+- [x] 9.1 Editar a mano el título (línea 1) y la tabla «Requerimientos de un vistazo» (líneas 23-32) de `openspec/specs/openspec-adoption/spec.md` para añadir RF-ADP-07 y RF-ADP-08 (decisión 14; `Compose` conserva literalmente lo que no es `### Requirement:`).
+- [x] 9.2 Repasar los manuales y skills que queden con la lista antigua de verbos o con el límite anterior (`docs/manual-de-inicio.md`, `docs/migracion-sdd-propio.md`, `docs/usage.md` y las skills nombradas en las fases 1-8), sin tocar la línea 20 de `internal/assets/skills/sdd-spec/references/openspec-adoption.md`.
+- [x] 9.3 Verificar: `go test ./internal/assets ./internal/settings -count=1 -run 'Skill|Catalog'` y `axiom sdd archive-integrate --check --cwd C:\repos\axiom-wt\adopcion-secciones\axiom --change adopcion-secciones`. Commit de la unidad 9. Nota: `go test` de assets/settings no se ejecutó en local (veto del EDR); queda para la CI.
   Cubre: RF-ADP-07, prov:ADP:1
 
 ## Fase 10: Cierre
