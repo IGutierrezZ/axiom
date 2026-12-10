@@ -152,7 +152,8 @@ case "$1 $2" in
 esac
 `
 	// `pr view` devuelve, consulta a consulta, los estados de AXIOM_STUB_MERGE_STATES (el
-	// último se repite) y `pr checks` los nombres de AXIOM_STUB_FAILED_CHECKS.
+	// último se repite) y `pr checks` los nombres de AXIOM_STUB_FAILED_CHECKS. Un estado
+	// `X:Y` imprime `mergeStateStatus` y `state` en dos líneas, como `--jq '.mergeStateStatus, .state'`.
 	gh := `#!/usr/bin/env bash
 echo "gh $*" >> "$AXIOM_STUB_LOG"
 case "$1 $2" in
@@ -160,7 +161,7 @@ case "$1 $2" in
     [ -n "${AXIOM_STUB_MERGE_STATES:-}" ] || exit 1
     n=$(( $(cat "$AXIOM_STUB_LOG.view" 2>/dev/null || echo 0) + 1 ))
     echo "$n" > "$AXIOM_STUB_LOG.view"
-    echo "$AXIOM_STUB_MERGE_STATES" | awk -v n="$n" '{ print (n <= NF) ? $n : $NF }' ;;
+    echo "$AXIOM_STUB_MERGE_STATES" | awk -v n="$n" '{ print (n <= NF) ? $n : $NF }' | tr ':' '\n' ;;
   "pr checks")
     if [ -n "${AXIOM_STUB_FAILED_CHECKS:-}" ]; then echo "$AXIOM_STUB_FAILED_CHECKS"; fi ;;
 esac
@@ -193,7 +194,7 @@ if ($args[0] -eq 'pr' -and $args[1] -eq 'view') {
     $n = 1
     if (Test-Path -LiteralPath $counter) { $n = [int](Get-Content -LiteralPath $counter) + 1 }
     Set-Content -LiteralPath $counter -Value $n
-    $states[[Math]::Min($n, $states.Count) - 1]
+    $states[[Math]::Min($n, $states.Count) - 1] -split ':'
 }
 if ($args[0] -eq 'pr' -and $args[1] -eq 'checks' -and $env:AXIOM_STUB_FAILED_CHECKS) { $env:AXIOM_STUB_FAILED_CHECKS }
 exit 0

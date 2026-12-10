@@ -14,12 +14,16 @@
                              del worktree (gofmt, guardas transversales y deadcode); si falla, no sube
                              la rama ni crea la PR
     wait <slug> [-Lane l]           espera a que GitHub deje fusionar la PR de la rama del cambio
-                             (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS). Termina con error si la PR
-                             tiene conflictos, está desfasada o es borrador, si falla un check obligatorio o
-                             si se agotan las consultas (una cada AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto;
-                             AXIOM_WORKTREE_WAIT_LIMIT consultas, 180 por defecto). `gh pr checks --required
-                             --watch` no basta: un check obligatorio agregado (`Unit Tests`) no existe hasta
-                             que terminan los jobs de los que depende
+                             (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS) o la PR ya está fusionada.
+                             Termina con error si la PR tiene conflictos, está desfasada, es borrador o está
+                             cerrada, si falla un check obligatorio o si se agotan las consultas (una cada
+                             AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto; AXIOM_WORKTREE_WAIT_LIMIT consultas,
+                             180 por defecto). `gh pr checks --required --watch` no basta: un check obligatorio
+                             agregado (`Unit Tests`) no existe hasta que terminan los jobs de los que depende
+    -Archive                 en new, pr y wait: la rama de archivado de un cambio SDD ya fusionado en lugar de
+                             la del cambio (`axiom branch ensure --archive` y la rama `kind: archive` de
+                             `axiom branch status`). Solo en el carril sdd; done no lo necesita: con el mismo
+                             <slug> procesa la rama de archivado que guarda el registro
     done <slug> [-Lane l] [-Force]  axiom branch done --cwd <checkout principal> --change <slug> --lane l --fetch y,
                              después, el avance rápido de main. `--fetch` trae origin antes de confirmar
                              la fusión: sin él, un squash recién fusionado no se ve y da merge_not_confirmed. La rama sale del registro local que escribe
@@ -36,9 +40,9 @@
     Necesita un `axiom` con el verbo `axiom branch` en el PATH (`go install ./cmd/axiom`).
 
 .USAGE
-    scripts/axiom-worktree.ps1 new <slug> [-Lane sdd|odd] [-Prefix feat|inc|fix|refactor]
-    scripts/axiom-worktree.ps1 pr <slug> [-Lane sdd|odd]
-    scripts/axiom-worktree.ps1 wait <slug> [-Lane sdd|odd]
+    scripts/axiom-worktree.ps1 new <slug> [-Lane sdd|odd] [-Prefix feat|inc|fix|refactor] [-Archive]
+    scripts/axiom-worktree.ps1 pr <slug> [-Lane sdd|odd] [-Archive]
+    scripts/axiom-worktree.ps1 wait <slug> [-Lane sdd|odd] [-Archive]
     scripts/axiom-worktree.ps1 done <slug> [-Lane sdd|odd] [-Force]
 #>
 param(
@@ -60,7 +64,11 @@ param(
     [string]$Lane = 'sdd',
 
     [Parameter(Mandatory = $false)]
-    [switch]$Force
+    [switch]$Force,
+
+    # Rama de archivado de un cambio SDD ya fusionado (new, pr y wait).
+    [Parameter(Mandatory = $false)]
+    [switch]$Archive
 )
 
 $ErrorActionPreference = 'Continue'
@@ -107,8 +115,10 @@ function Find-GitBash {
 }
 
 # Rama del cambio según el plan del producto (`axiom branch status`): nombre, worktree y base
-# del PR (`prTarget`).
+# del PR (`prTarget`). Con -Archive, la rama de archivado (`kind: archive`), que `status` lista
+# junto a la del cambio.
 function Get-ChangeBranch {
+    $kind = if ($Archive) { 'archive' } else { 'change' }
     $lines = & axiom branch status --cwd $mainRoot --change $Slug --lane $Lane --json 2>&1
     $exitCode = $LASTEXITCODE
     $text = ($lines | ForEach-Object { "$_" }) -join "`n"
@@ -123,8 +133,11 @@ function Get-ChangeBranch {
     }
     foreach ($repository in @($status.repositories)) {
         foreach ($b in @($repository.branches)) {
-            if ($b.kind -eq 'change') { return $b }
+            if ($b.kind -eq $kind) { return $b }
         }
+    }
+    if ($Archive) {
+        Fail "axiom branch status no encontró la rama de archivado del cambio '$Slug'. Créala con: scripts/axiom-worktree.ps1 new $Slug -Archive"
     }
     Fail "axiom branch status no encontró la rama del cambio '$Slug'. Créala con: scripts/axiom-worktree.ps1 new $Slug -Lane $Lane"
 }
@@ -140,6 +153,17 @@ function Get-GhRepo {
 if ($Slug -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') {
     Fail "Slug inválido '$Slug'. Usa kebab-case en minúsculas (ej. worktree-and-pr-governance)."
 }
+
+# El carril odd no archiva: su rama de archivado no existe (`archive_branch_not_applicable`).
+if ($Archive -and $Lane -ne 'sdd') {
+    Fail "-Archive solo vale en el carril sdd: un cambio ODD no tiene rama de archivado."
+}
+if ($Archive -and $Verb -eq 'done') {
+    Warn "-Archive no se aplica a done: con el mismo <slug> procesa la rama de archivado que guarda el registro."
+}
+# Banderas que repiten los avisos para la siguiente orden del mismo cambio.
+$laneFlags = "-Lane $Lane"
+if ($Archive) { $laneFlags += ' -Archive' }
 
 git -C $repoRoot rev-parse --is-inside-work-tree 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { Fail "No es un repositorio git: $repoRoot" }
@@ -159,6 +183,8 @@ switch ($Verb) {
     'new' {
         $ensureArgs = @('--mode', 'worktree')
         if ($Prefix) { $ensureArgs += @('--prefix', $Prefix) }
+        # La rama de archivado sale de la integración, que ya contiene el cambio fusionado.
+        if ($Archive) { $ensureArgs += '--archive' }
 
         # `--mode worktree`: la política local exige un worktree propio y un checkout principal
         # siempre en main, sea cual sea la preferencia personal del hub.
@@ -186,7 +212,7 @@ switch ($Verb) {
         }
         foreach ($path in $worktrees) { Ok "Worktree: $path" }
         Info 'Trabaja con rutas absolutas dentro de esos directorios (--cwd y git -C).'
-        Info "Al verificar, ejecuta: scripts/axiom-worktree.ps1 pr $Slug -Lane $Lane"
+        Info "Al verificar, ejecuta: scripts/axiom-worktree.ps1 pr $Slug $laneFlags"
     }
 
     'pr' {
@@ -217,7 +243,7 @@ switch ($Verb) {
             Info "Comprobación previa a la PR (gofmt, guardas transversales y deadcode)..."
             & $bash ($preCheck -replace '\\', '/')
             if ($LASTEXITCODE -ne 0) {
-                Fail "La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.ps1 pr $Slug -Lane $Lane"
+                Fail "La comprobación previa falló: no se ha subido la rama ni creado el PR. Corrige lo anterior, haz commit y repite: scripts/axiom-worktree.ps1 pr $Slug $laneFlags"
             }
         }
         else {
@@ -245,7 +271,7 @@ switch ($Verb) {
                     & gh pr create --repo $ghRepo --base $prTarget --head $branch --fill
                     if ($LASTEXITCODE -eq 0) {
                         Ok "Pull Request creado exitosamente."
-                        Info "Para esperar a que se pueda fusionar: scripts/axiom-worktree.ps1 wait $Slug -Lane $Lane"
+                        Info "Para esperar a que se pueda fusionar: scripts/axiom-worktree.ps1 wait $Slug $laneFlags"
                         return
                     }
                 }
@@ -276,11 +302,27 @@ switch ($Verb) {
         $poll  = if ($env:AXIOM_WORKTREE_POLL_SECONDS) { [int]$env:AXIOM_WORKTREE_POLL_SECONDS } else { 30 }
         $limit = if ($env:AXIOM_WORKTREE_WAIT_LIMIT) { [int]$env:AXIOM_WORKTREE_WAIT_LIMIT } else { 180 }
         Info "Esperando a que la PR de $branch se pueda fusionar (consulta cada $poll s)..."
+        $state = ''
         for ($i = 1; $i -le $limit; $i++) {
-            $state = ([string](& gh pr view $branch --repo $ghRepo --json mergeStateStatus --jq .mergeStateStatus 2>$null)).Trim()
+            # `state` distingue una PR abierta de una fusionada o cerrada, cuyo `mergeStateStatus`
+            # nunca llega a CLEAN: sin él, `wait` agotaba las consultas sin decir nada. La expresión
+            # de `--jq` no lleva comillas, que PowerShell 5.1 no pasa intactas a un ejecutable.
+            $view = ([string](& gh pr view $branch --repo $ghRepo --json 'mergeStateStatus,state' --jq '.mergeStateStatus, .state' 2>$null)).Trim()
             if ($LASTEXITCODE -ne 0) {
-                Fail "gh no encontró la PR de $branch en $ghRepo. Créala con: scripts/axiom-worktree.ps1 pr $Slug -Lane $Lane"
+                Fail "gh no encontró la PR de $branch en $ghRepo. Créala con: scripts/axiom-worktree.ps1 pr $Slug $laneFlags"
             }
+            $fields = @($view -split '\s+')
+            $previous = $state
+            $state = $fields[0]
+            $prState = if ($fields.Count -gt 1) { $fields[1] } else { 'OPEN' }
+            if ($prState -eq 'MERGED') {
+                Ok "La PR de $branch ya está fusionada. Sigue con: scripts/axiom-worktree.ps1 done $Slug -Lane $Lane"
+                exit 0
+            }
+            if ($prState -eq 'CLOSED') {
+                Fail "La PR de $branch está cerrada sin fusionar: reábrela o crea otra con: scripts/axiom-worktree.ps1 pr $Slug $laneFlags"
+            }
+            if ($state -ne $previous) { Info "Consulta $i de $limit`: mergeStateStatus $state." }
             switch ($state) {
                 { $_ -in 'CLEAN', 'UNSTABLE', 'HAS_HOOKS' } {
                     Ok "La PR de $branch se puede fusionar (mergeStateStatus: $state). Un check informativo fallido no la bloquea."

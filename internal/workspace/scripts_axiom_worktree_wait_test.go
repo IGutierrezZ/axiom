@@ -31,6 +31,9 @@ func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
 		{"un obligatorio fallido termina con error", "BLOCKED", "Unit Tests", "5", 1, 1, "Unit Tests"},
 		{"conflictos con la base", "DIRTY", "", "5", 1, 1, "conflictos"},
 		{"se agotan las consultas", "BLOCKED", "", "2", 1, 2, "tras 2 consultas"},
+		// H-124: una PR ya fusionada o cerrada nunca llega a CLEAN; `wait` no debe agotar las consultas.
+		{"ya fusionada", "UNKNOWN:MERGED", "", "5", 0, 1, "ya está fusionada"},
+		{"cerrada sin fusionar", "UNKNOWN:CLOSED", "", "5", 1, 1, "cerrada sin fusionar"},
 	}
 
 	for name, run := range map[string]runner{"sh": shell, "ps1": powershell} {
