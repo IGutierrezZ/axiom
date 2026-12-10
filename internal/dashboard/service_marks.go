@@ -131,7 +131,26 @@ type MarksPublished struct {
 	Pushed          string              `json:"pushed,omitempty"`
 	Replayed        bool                `json:"replayed"`
 	UncommittedDocs []string            `json:"uncommittedDocs"`
+	Warnings        []MarksWarningDTO   `json:"warnings"`
 	Marks           *AcceptanceMarksDTO `json:"marks"`
+}
+
+// MarksWarningDTO es un aviso que no impidió publicar las marcas (H-67): el código de un rol sin
+// subir, con su código, etiqueta, mensaje y continuación.
+type MarksWarningDTO struct {
+	Code         string `json:"code"`
+	Label        string `json:"label"`
+	Message      string `json:"message"`
+	Continuation string `json:"continuation"`
+}
+
+// marksWarnings traduce los avisos del publicador; sin avisos devuelve una lista vacía, no null.
+func marksWarnings(warnings []marks.MarksPublishWarning) []MarksWarningDTO {
+	out := make([]MarksWarningDTO, 0, len(warnings))
+	for _, w := range warnings {
+		out = append(out, MarksWarningDTO{Code: w.Code, Label: w.Label, Message: w.Message, Continuation: w.Continuation})
+	}
+	return out
 }
 
 // marksClockState es el reloj de las marcas: `at` en UTC con milisegundos y nunca repetido ni
@@ -520,11 +539,11 @@ func (s *Service) PublishMarks(ctx context.Context, req PublishMarksRequest) (*M
 		return nil, marksFileRefusal(snap.errCode, snap.errMsg, mc.changeRoot)
 	}
 	if len(snap.entries) == 0 {
-		return &MarksPublished{Status: "nothing_to_publish", Remote: marksRemote, UncommittedDocs: []string{}, Marks: s.marksDTO(mc)}, nil
+		return &MarksPublished{Status: "nothing_to_publish", Remote: marksRemote, UncommittedDocs: []string{}, Warnings: []MarksWarningDTO{}, Marks: s.marksDTO(mc)}, nil
 	}
 	if snap.res.PendingKnown && len(snap.res.Pending) == 0 {
 		return &MarksPublished{Status: "nothing_to_publish", Remote: snap.res.Remote, Branch: snap.res.Branch,
-			UncommittedDocs: []string{}, Marks: s.marksDTO(mc)}, nil
+			UncommittedDocs: []string{}, Warnings: []MarksWarningDTO{}, Marks: s.marksDTO(mc)}, nil
 	}
 	if refusal := snap.res.PendingRefusal; refusal != nil {
 		return nil, &MarksRefusal{HTTPStatus: http.StatusConflict, Status: marksStatusRefused, Code: string(refusal.Code),
@@ -542,5 +561,5 @@ func (s *Service) PublishMarks(ctx context.Context, req PublishMarksRequest) (*M
 		docs = []string{}
 	}
 	return &MarksPublished{Status: result.Status, Remote: result.Remote, Branch: result.Branch, Commit: result.Commit,
-		Pushed: result.PushedSHA, Replayed: result.Replayed, UncommittedDocs: docs, Marks: s.marksDTO(mc)}, nil
+		Pushed: result.PushedSHA, Replayed: result.Replayed, UncommittedDocs: docs, Warnings: marksWarnings(result.Warnings), Marks: s.marksDTO(mc)}, nil
 }

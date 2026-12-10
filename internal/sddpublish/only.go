@@ -176,6 +176,26 @@ func (p *Publisher) runOnly(ctx context.Context, o onlyRun) Result {
 	return p.published(ctx, o, result)
 }
 
+// withRoleCodeWarning añade a una publicación acotada que no se negó el aviso del código de los roles
+// sin subir (H-67). Las marcas no dan por hechas las tareas de código, así que ese código no impide
+// publicarlas, pero la persona debe saber que sigue en local. Solo lee; un fallo de git al leer las
+// ramas de código también se avisa, nunca bloquea.
+func (p *Publisher) withRoleCodeWarning(ctx context.Context, target branch.PublicationTarget, result Result) Result {
+	if result.Status == StatusRefused {
+		return result
+	}
+	refusal, err := p.codeBranchesRefusal(ctx, target, false, marksVoice)
+	if err != nil {
+		refusal = refuse(Code(branch.CodeGitFailed),
+			fmt.Sprintf("no se pudo examinar el código de los roles sin subir: %v; las marcas se han publicado igualmente", err),
+			"comprueba que git funciona en los repositorios de código del cambio", nil)
+	}
+	if refusal != nil {
+		result.Warnings = append(result.Warnings, Warning(*refusal))
+	}
+	return result
+}
+
 // published cierra una publicación con éxito: resuelve el commit subido y rellena Push.
 func (p *Publisher) published(ctx context.Context, o onlyRun, result Result) Result {
 	pushed, _, err := p.Git.ResolveCommit(ctx, o.dir, "HEAD")

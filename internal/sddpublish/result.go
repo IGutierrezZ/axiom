@@ -66,6 +66,7 @@ const (
 	CodeCommitFailed            Code = "commit_failed"
 	CodeUnpublishedRangeTooBig  Code = "unpublished_range_too_large"
 	CodeCodeCommitsUnpublished  Code = "code_commits_unpublished"
+	CodeForeignDocsUnpublished  Code = "foreign_docs_unpublished"
 	CodePushNonFastForward      Code = "push_non_fast_forward"
 	CodePushHookRejected        Code = "push_hook_rejected"
 	CodeRemoteUnavailable       Code = "remote_unavailable"
@@ -87,6 +88,7 @@ var labels = map[Code]string{
 	CodeCommitFailed:            "el commit falló",
 	CodeUnpublishedRangeTooBig:  "más de 500 commits sin subir",
 	CodeCodeCommitsUnpublished:  "commits de código sin subir",
+	CodeForeignDocsUnpublished:  "documentos de otro cambio sin subir",
 	CodePushNonFastForward:      "el remoto avanzó",
 	CodePushHookRejected:        "un hook (local o remoto) rechazó el push",
 	CodeRemoteUnavailable:       "remoto inalcanzable o sin credenciales",
@@ -180,9 +182,17 @@ type Result struct {
 	// publicación acotada no tocó. Solo aparece con Only.
 	UncommittedDocs []string `json:"uncommittedDocs,omitempty"`
 	// Replayed dice que el push se hizo tras la reproducción única. Solo aparece con Only y Replay.
-	Replayed bool     `json:"replayed,omitempty"`
-	Refusal  *Refusal `json:"refusal"`
+	Replayed bool `json:"replayed,omitempty"`
+	// Warnings son avisos que no impiden publicar (H-67): hoy, el código de un rol sin subir en la
+	// publicación acotada de las marcas, que no da por hecho ese trabajo. Solo aparecen con Only y
+	// sin negativa.
+	Warnings []Warning `json:"warnings,omitempty"`
+	Refusal  *Refusal  `json:"refusal"`
 }
+
+// Warning es un aviso que no bloquea: lleva el mismo código, etiqueta, mensaje y continuación que la
+// negativa equivalente.
+type Warning Refusal
 
 // ExitCode es el código de salida de la orden: 0 con `published` y `up_to_date`, 1 con `refused`.
 func (r Result) ExitCode() int {
