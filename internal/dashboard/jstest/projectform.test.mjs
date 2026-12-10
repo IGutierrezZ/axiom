@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   splitList, roleKeyFor, repoPathProblem, buildRoles, specsRepositoryProblem,
   validateProjectForm, violationsFromError, adapterOptions, adapterWarning, adoptionPanel,
-  joinSummary, joinRequest
+  joinSummary, joinRequest, topologyLabel
 } from '../assets/js/core/projectform.js';
 
 test('splitList limpia espacios y entradas vacías', () => {
@@ -163,7 +163,14 @@ test('joinSummary describe lo compartido de una carpeta configurada', () => {
     ['Roles', 'api, web'],
     ['Integraciones', 'azure-devops']
   ]);
-  assert.deepEqual(joinSummary({ configured: true, roles: [] }).rows, [['Topología', 'Monorepo embebido'], ['Roles', 'fullstack']]);
+  assert.deepEqual(joinSummary({ configured: true, roles: [] }).rows, [['Topología', 'Monorepo'], ['Roles', 'fullstack']]);
+});
+
+test('topologyLabel muestra «Monorepo» sin cambiar el valor de axiom.yaml', () => {
+  assert.equal(topologyLabel('monorepo-embedded'), 'Monorepo');
+  assert.equal(topologyLabel('multirepo'), 'Multirepo');
+  assert.equal(topologyLabel('otra'), 'otra');
+  assert.equal(topologyLabel(undefined), '');
 });
 
 test('joinRequest envía solo lo personal, sin topología', () => {

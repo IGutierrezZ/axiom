@@ -91,6 +91,7 @@ func TestRestartLatestButtonIsWired(t *testing.T) {
 		`id="btn-axiom-restart" class="btn btn-sm btn-ghost"`,
 		`</i>Reiniciar</button>`,
 		`id="axiom-running-version"`,
+		`id="axiom-brand-version" hidden`,
 	} {
 		if !strings.Contains(index, marker) {
 			t.Errorf("index.html no contiene %q", marker)
@@ -105,6 +106,7 @@ func TestRestartLatestButtonIsWired(t *testing.T) {
 		"on('version', renderRunningVersion)",
 		"on('version', renderRestartButton)",
 		"restartButtonView(state.version)",
+		"brandVersionTag(current)",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("js/update.js no contiene %q", marker)

@@ -16,6 +16,7 @@ import { api, escapeHtml } from '../core/api.js';
 import { effectivePrefsText } from '../core/branches.js';
 import { $, copyText, setBusy, stateEmpty, stateError, toast } from '../core/components.js';
 import { collectChanges, controlHtml, errorView, groupBySection, pathActionsHtml, readOnlyHtml, relativeFolder, settingId, withFolder } from '../core/settings.js';
+import { topologyLabel } from '../core/projectform.js';
 import { loadProjects, openFolderPicker } from '../projects.js';
 
 let current = null; // último GET /api/settings pintado
@@ -58,7 +59,7 @@ function renderSettings(data) {
       : readOnlyHtml(entry, data.configPath))).join('');
     return `<fieldset class="settings-group"><legend class="eco-sub">${escapeHtml(group.label)}</legend><div class="field-grid">${fields}</div></fieldset>`;
   }).join('');
-  const topology = `<p class="eco-note">Topología <code>${escapeHtml(data.topology)}</code>${data.iso ? ' · proyecto ISO' : ''}. Archivo: <code>${escapeHtml(data.configPath)}</code> ${pathActionsHtml(data.configPath)}</p>`;
+  const topology = `<p class="eco-note">Topología: ${escapeHtml(topologyLabel(data.topology))}${data.iso ? ' · proyecto ISO' : ''}. Archivo: <code>${escapeHtml(data.configPath)}</code> ${pathActionsHtml(data.configPath)}</p>`;
   const save = data.writable
     ? '<div class="eco-wt-actions"><button type="submit" id="btn-save-settings" class="btn btn-primary">Guardar ajustes</button><span class="eco-note">Se escribe en axiom.yaml y queda sin confirmar en git.</span></div>'
     : '';
