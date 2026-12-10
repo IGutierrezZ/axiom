@@ -212,7 +212,11 @@ func TestAuditLegacy_CarpetaGrande(t *testing.T) {
 	}
 	writeLegacyFiles(t, root, files)
 
-	got := AuditLegacy(root, []string{"grande", "pequena"}, nil)
+	audit := AuditLegacy(root, []string{"grande", "pequena"}, nil)
+	if len(audit.Problems) != 0 {
+		t.Fatalf("una carpeta grande no es un problema: %q", audit.Problems)
+	}
+	got := audit.Notes
 	if len(got) != 1 {
 		t.Fatalf("avisos = %q, quería uno solo (la carpeta pequeña no avisa)", got)
 	}
@@ -229,7 +233,7 @@ func TestAuditLegacy_CarpetaGrande(t *testing.T) {
 		atLimit[fmt.Sprintf("justo/n%04d.md", i)] = ""
 	}
 	writeLegacyFiles(t, exact, atLimit)
-	if got := AuditLegacy(exact, []string{"justo"}, nil); len(got) != 0 {
+	if got := AuditLegacy(exact, []string{"justo"}, nil).Warnings(); len(got) != 0 {
 		t.Fatalf("con %d candidatos no debe avisar: %q", maxFiles, got)
 	}
 }
@@ -247,7 +251,11 @@ func TestAuditLegacy_BinariosYAusentes(t *testing.T) {
 		"solo/ok.md":            "# Ok\n",
 	})
 
-	got := AuditLegacy(root, []string{"legado", "no-existe", "solo", "../fuera"}, nil)
+	audit := AuditLegacy(root, []string{"legado", "no-existe", "solo", "../fuera"}, nil)
+	if len(audit.Problems) != 2 || len(audit.Notes) != 1 || !strings.Contains(audit.Notes[0], "4 binarios") {
+		t.Fatalf("problemas = %q (ausente e inválida), notas = %q (binarios)", audit.Problems, audit.Notes)
+	}
+	got := audit.Warnings()
 	if len(got) != 3 {
 		t.Fatalf("avisos = %q, quería binarios, ausente e inválida (la carpeta sana no avisa)", got)
 	}
@@ -260,7 +268,7 @@ func TestAuditLegacy_BinariosYAusentes(t *testing.T) {
 	if strings.Contains(joined, "`solo`") || strings.Contains(joined, "solo/ok.md") {
 		t.Errorf("una entrada sana no avisa:\n%s", joined)
 	}
-	if got := AuditLegacy(root, nil, nil); got != nil {
+	if got := AuditLegacy(root, nil, nil).Warnings(); got != nil {
 		t.Fatalf("sin entradas no hay avisos: %q", got)
 	}
 }

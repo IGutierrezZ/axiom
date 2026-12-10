@@ -23,6 +23,9 @@ const (
 	CheckProjectMCPApproval     CheckID = "project:mcp_approval"
 	CheckProjectGitIdentity     CheckID = "project:git_identity"
 	CheckProjectCodeWorkspace   CheckID = "project:code_workspace"
+	// CheckProjectLegacySources informa de `sdd.legacy_sources` aparte de project:workspace
+	// (H-149): solo una entrada que no existe o no se puede recorrer es un aviso.
+	CheckProjectLegacySources CheckID = "project:legacy_sources"
 )
 
 // ToolCheckID returns the stable check identifier for a tool binary.

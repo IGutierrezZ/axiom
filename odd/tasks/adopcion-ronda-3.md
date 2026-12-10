@@ -52,7 +52,7 @@ Base: `main` en `6834b8e59`.
 - [ ] **T1 · H-134: el preámbulo es un área** — selector `#:preambulo` en `section.go`, área en `PlanAreas`, texto inicial en `Units`, ADDED en `openspec-adoption`. Ruta: inline (unidad única, sin motivo de delegación). Pruebas: `internal/adoption/section_test.go`, `plan_test.go`, `scan_source_test.go`, `internal/adoption/adoptcheck/check_scope_test.go`.
 - [x] **T2 · H-127: `Origen:` sin ancla explicado** — aviso en `AdoptionStatus` (`warnAnchorless`) y causa en el fallo `coverage` de `check` (`anchorlessHint`); ADDED `prov:ADP:1` en `openspec-adoption`. Ruta: inline. Pruebas: `TestAdoptionStatus_ReclamacionSinAnclaDeUnDocumentoConSeccionesAvisa` y `…DeUnFicheroEnteroNoAvisa` (`internal/adoption/status_test.go`), `TestCheck_OrigenSinAnclaExplicaLaCoberturaQueFalta` (`internal/adoption/adoptcheck/check_claims_test.go`); RED y GREEN en la CI.
 - [x] **T3 · H-129: una sola lista de prefijos** — `foreignIDPrefixes` alimenta `foreignIDPattern` e `idShape`; la guía (`docs/manual-de-inicio.md`, paso 1 de la adopción) enumera la lista y explica por qué es cerrada. Ruta: inline. Prueba: `TestIDShapeUsaLaListaCerradaDePrefijos` (`internal/adoption/pattern_test.go`; RED con `AB-001`, `ISO-9001`… que hoy acepta `idShape`); RED y GREEN en la CI. Sin impacto en la spec.
-- [ ] **T4 · H-149: `project:legacy_sources` informativa** — `AuditLegacy` separa problemas y notas; `doctor` con comprobación propia; MODIFIED RF-RID-18; docs; cierre con `axiom archive integrate --odd adopcion-ronda-3`. Ruta: inline. Pruebas: `internal/adoption/legacy_test.go`, `internal/cli/legacy_ids_test.go`, `internal/cli/doctor_legacy_sources_test.go`.
+- [x] **T4 · H-149: `project:legacy_sources` informativa** — `AuditLegacy` devuelve `LegacyAudit` (problemas y notas); `LegacySourceAudit` en `cli`; `doctor` añade `project:legacy_sources` (solo con la clave) y `project:workspace` deja de sumar el legado; `validate` no cambia; MODIFIED RF-RID-18; `docs/usage.md`, `docs/manual-de-inicio.md`, `docs/migracion-sdd-propio.md`. Ruta: inline. Pruebas: `TestAuditLegacy_CarpetaGrande` y `…_BinariosYAusentes` (`internal/adoption/legacy_test.go`), `TestLegacySourcesAreInformativeAndDoNotDegradeTheWorkspace` y `TestLegacySourcesWarnsAMissingEntry` (`internal/cli/doctor_workspace_test.go`, sustituyen a `TestCheckWorkspaceConfigWarnsLegacySources`); RED y GREEN en la CI.
 
 ## Spec viva
 
@@ -82,6 +82,127 @@ Un `Origen:` o un descarte de `## Descartado` sin ancla (`<documento>` en lugar 
 - **DADO** un documento del legado sin encabezados citado con `Origen: docs/notas.md (RF-001)`
 - **CUANDO** se ejecuta `axiom archive adopt status`
 - **ENTONCES** su unidad de fichero entero está adoptada y no hay aviso
+```
+
+### Capacidad: requirement-identifiers
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Los Identificadores del Legado Aún no Adoptado Ocupan Números al Integrar (`sdd.legacy_sources`) (RF-RID-18)
+
+El bloque `sdd:` de `axiom.yaml` PUEDE declarar la clave `legacy_sources`: una lista no vacía de rutas sin repetir, cada una un documento o una carpeta relativos al workspaceRoot con requisitos del sistema anterior aún no adoptados. Un valor que no sea una lista no vacía de textos no vacíos, o una ruta repetida, DEBE ser un error de `axiom workspace validate` que nombre `sdd.legacy_sources` y la línea.
+
+Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-integrate` DEBEN leer esos orígenes con un recorrido propio, distinto del de `axiom archive adopt scan`, que solo lee identificadores: recorre todos los ficheros de texto del origen sin tope de ficheros candidatos y sin el filtro de nombre de requisitos del escaneo (un documento cuyo nombre no casa con el patrón de requisitos también se lee), con las mismas exclusiones que el escaneo (directorios por defecto, ocultos, de dependencias y las rutas declaradas en `technical_context`). Reconocen en esos orígenes los identificadores válidos para el patrón del proyecto (todas las plantillas de `sdd.id_pattern`) y los dan por ocupados en la numeración: el siguiente número libre de una serie y la numeración de los provisionales DEBEN saltarlos. Esos identificadores NO DEBEN contar como apariciones de la spec viva: ni rechazan un ADDED que reutiliza el mismo identificador (adoptar un requisito del legado con su identificador es legítimo) ni son repetidos. Un fichero de texto por encima del límite de tamaño del escaneo se omite con aviso, nunca con error. Los orígenes `.docx`, `.xlsx` y `.pdf` no aportan identificadores. El archivo NUNCA DEBE bloquearse por el tamaño de una carpeta del legado. Una ruta que no existe o sale del workspace DEBE hacer que la integración se niegue sin escribir nada, nombrando la clave `sdd.legacy_sources` de `axiom.yaml` y la ruta (y nunca la bandera `--source`), con la continuación de corregirla o retirarla si esa área ya se adoptó.
+
+**Avisos, sin fallo.** `axiom workspace validate` DEBE avisar, sin fallar, cuando una ruta declarada en `sdd.legacy_sources` no existe, sale del workspace o no se puede recorrer, cuando alcanza el tope de 2000 ficheros candidatos del escaneo (el recuento no lee el contenido) y cuando incluye binarios (`.docx`, `.xlsx`, `.pdf`) cuyos identificadores no se leen. `axiom doctor` DEBE informar de lo mismo en una comprobación propia, `project:legacy_sources`, que solo aparece con la clave declarada, y NO DEBE sumarlo a `project:workspace`: una ruta que no existe, sale del workspace o no se puede recorrer es un aviso de esa comprobación, con un remedio que pide corregirla o retirarla; el tope de 2000 ficheros y los binarios son información que la comprobación muestra en su detalle sin dejar de pasar, de modo que un legado bien declarado, que la guía de adopción pide declarar entero mientras dura la migración, no degrada el estado de `doctor`. `axiom archive integrate --odd` y `axiom sdd archive-integrate` DEBEN avisar también de los binarios: como línea de texto, y con `--json` por la salida de errores (stderr), de modo que la salida JSON no cambie. Estos avisos NO DEBEN cambiar el código de salida ni impedir el archivo. Sin la clave, la integración no cambia.
+(Previously: `axiom doctor` sumaba estos avisos a `project:workspace`, que pasaba a aviso con el remedio genérico de la topología, y `doctor` quedaba degradado durante toda la migración por un legado bien declarado.)
+
+#### Scenario: Un provisional salta los números del legado
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, el patrón `RF-<DOM>-<NNN>`, un `docs/legado.md` que usa `RF-TIM-002` y `RF-TIM-003` y una spec viva con `RF-TIM-001`
+- **CUANDO** se integra un documento ODD con el provisional `prov:TIM:1`
+- **ENTONCES** el provisional se numera `RF-TIM-004`
+
+#### Scenario: El carril SDD también salta los números del legado
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/legado.md]}`, el patrón `RF-<DOM>-<NNN>` y un `docs/legado.md` que usa `RF-PAG-001` a `RF-PAG-004`
+- **CUANDO** se ejecuta `axiom sdd archive-integrate` sobre un cambio con el provisional `prov:PAG:1`
+- **ENTONCES** el provisional se numera `RF-PAG-005`
+
+#### Scenario: Un origen del legado que no existe niega la integración
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [docs/no-existe.md]}`
+- **CUANDO** se ejecuta `axiom archive integrate --odd <feature>`
+- **ENTONCES** la orden termina con error que nombra `sdd.legacy_sources` y `docs/no-existe.md`
+- **Y** no se escribe nada
+
+#### Scenario: Los identificadores del legado no son repetidos
+
+- **DADO** un legado declarado que usa `RF-TIM-001`
+- **CUANDO** se integra la adopción de ese requisito con su mismo identificador
+- **ENTONCES** no se rechaza por repetido ni por colisión con el legado
+
+#### Scenario: Una carpeta de más de 2000 ficheros no bloquea el archivo
+
+- **DADO** un proyecto con `sdd: {legacy_sources: [legado]}`, una carpeta `legado/` con más de 2000 ficheros de texto y `RF-PAG-009` en uno de ellos
+- **CUANDO** se ejecuta `axiom sdd archive-integrate` sobre un cambio con el provisional `prov:PAG:1`
+- **ENTONCES** la integración se completa y el provisional se numera tras `RF-PAG-009`
+- **Y** ningún error menciona el tope de ficheros
+
+#### Scenario: Se leen los identificadores de un documento sin nombre de requisitos
+
+- **DADO** un `legado/notas-de-cliente.md` cuyo nombre no casa con el patrón de requisitos del escaneo y que usa `RF-PAG-007`
+- **CUANDO** se integra un cambio con el provisional `prov:PAG:1`
+- **ENTONCES** el provisional se numera tras `RF-PAG-007`
+
+#### Scenario: Se leen los identificadores de un prefijo propio
+
+- **DADO** `sdd.id_pattern: HU-<NNN>`, un legado declarado que usa `HU-004` y un provisional de la serie `HU`
+- **CUANDO** se integra el cambio
+- **ENTONCES** el provisional se numera `HU-005`
+
+#### Scenario: Las rutas de `technical_context` quedan excluidas del legado
+
+- **DADO** `legacy_sources: [docs]` y `technical_context` que declara `docs/tecnico` con un documento que usa `RF-PAG-050`
+- **CUANDO** se integra un cambio con el provisional `prov:PAG:1`
+- **ENTONCES** `RF-PAG-050` NO ocupa número y el provisional se numera sin saltarlo por esa causa
+
+#### Scenario: Un fichero demasiado grande se omite con aviso
+
+- **DADO** un origen del legado con un fichero de texto por encima del límite de tamaño
+- **CUANDO** se integra un cambio
+- **ENTONCES** el fichero se omite con un aviso, sin error
+- **Y** la integración se completa
+
+#### Scenario: El error de un origen nombra la clave y no `--source`
+
+- **DADO** `sdd: {legacy_sources: [../fuera]}` con una ruta que sale del workspace
+- **CUANDO** se ejecuta `axiom sdd archive-integrate`
+- **ENTONCES** la orden termina con error que nombra `sdd.legacy_sources` y la ruta
+- **Y** el texto del error NO contiene `--source`
+- **Y** no se escribe nada
+
+#### Scenario: `validate` avisa y `doctor` informa de una carpeta grande
+
+- **DADO** `sdd: {legacy_sources: [legado]}` y una carpeta `legado/` que alcanza 2000 ficheros candidatos
+- **CUANDO** se ejecutan `axiom workspace validate` y `axiom doctor`
+- **ENTONCES** `validate` emite un aviso que nombra `sdd.legacy_sources` y la ruta `legado`
+- **Y** `doctor` lo muestra en el detalle de `project:legacy_sources`, que pasa, y `project:workspace` no cambia
+- **Y** ninguna falla ni queda degradada por ese motivo
+
+#### Scenario: `validate` avisa y `doctor` informa de los binarios del legado
+
+- **DADO** `sdd: {legacy_sources: [legado]}` y un `legado/requisitos.docx`
+- **CUANDO** se ejecutan `axiom workspace validate` y `axiom doctor`
+- **ENTONCES** `validate` emite un aviso que indica que los identificadores de `legado/requisitos.docx` no se leen, y `doctor` lo muestra en el detalle de `project:legacy_sources`, que pasa
+- **Y** el código de salida no cambia por el aviso
+
+#### Scenario: `doctor` avisa de una ruta del legado que no existe
+
+- **DADO** `sdd: {legacy_sources: [docs/no-existe.md]}`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:legacy_sources` es un aviso que nombra `docs/no-existe.md`, con el remedio de corregir o retirar la entrada
+- **Y** `project:workspace` no cambia
+
+#### Scenario: Sin la clave, `doctor` no tiene la comprobación del legado
+
+- **DADO** un proyecto sin `sdd.legacy_sources`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** no aparece `project:legacy_sources`
+
+#### Scenario: `archive-integrate` avisa de los binarios sin alterar la salida JSON
+
+- **DADO** el mismo legado con un `.docx` y un cambio con un provisional
+- **CUANDO** se ejecuta `axiom sdd archive-integrate` sin `--json`
+- **ENTONCES** la salida incluye una línea de aviso sobre el binario y la integración se completa
+- **Y** con `--json`, el aviso sale por stderr y la salida JSON por stdout es idéntica a la de un legado sin binarios
+
+#### Scenario: Sin la clave, la integración no cambia
+
+- **DADO** un proyecto sin `sdd.legacy_sources`
+- **CUANDO** se integra un cambio con un provisional
+- **ENTONCES** la numeración y la salida son las de siempre y no se emite ningún aviso del legado
 ```
 
 ## Candidatos a hallazgo
