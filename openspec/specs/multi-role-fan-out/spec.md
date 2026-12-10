@@ -96,13 +96,20 @@ El motor DEBE evaluar la barrera de sincronización (*Fan-In*) examinando el est
 
 ### Requirement: Trazabilidad y Migración de Tareas Diferidas (RF-FAN-05)
 
-El motor DEBE ser capaz de extraer las tareas no concluidas de roles con política `deferred` al momento de archivar y formatearlas para su migración al incremento acumulativo continuo (`openspec/changes/e2e-cumulative/tasks.md`), preservando el vínculo de trazabilidad con el incremento de origen (`[Ref: <cambio>]`).
+El motor DEBE ser capaz de extraer las tareas no concluidas de roles con política `deferred` al momento de archivar y formatearlas para su migración al incremento acumulativo continuo (`openspec/changes/e2e-cumulative/tasks.md`), preservando el vínculo de trazabilidad con el incremento de origen (`[Ref: <cambio>]`). Solo se extraen y migran las tareas pendientes corrientes: una tarea marcada `[diferida: <motivo>]` NO DEBE extraerse ni migrarse, ni por la barrera ni por la migración del panel, y su línea de origen NO DEBE cambiar, porque sigue en su plan hasta que `integration` se aprueba con evidencia `deployment` (RF-ARC-20). Las casillas se reconocen con la misma gramática que `axiom sdd status`, así que una casilla dentro de un bloque de código no es una tarea.
+(Previously: se extraía y migraba toda casilla sin marcar, también una tarea diferida, que en el origen quedaba marcada como completada)
 
 #### Scenario: Formateo de tarea diferida con referencia al incremento archivado
 - **DADO** un rol `e2e` en el cambio `inc-02-auth` con una tarea pendiente `- [ ] Probar flujo OAuth2 con Google`
 - **CUANDO** el motor extrae las tareas diferidas
 - **ENTONCES** la tarea generada incluye la referencia `[Ref: inc-02-auth] Probar flujo OAuth2 con Google`
 - **Y** vincula la ruta de la especificación archivada correspondiente
+
+#### Scenario: Una tarea diferida no se migra al acumulativo
+- **DADO** un rol `qa` con `- [ ] 1.2 pendiente` y `- [ ] QA-10 E2E en pre [diferida: despliegue]` en su plan
+- **CUANDO** se migran sus tareas no concluidas al acumulativo
+- **ENTONCES** solo `1.2 pendiente` pasa al acumulativo y queda marcada como migrada en el origen
+- **Y** la línea de `QA-10` sigue sin cambios en el plan de origen
 
 ---
 

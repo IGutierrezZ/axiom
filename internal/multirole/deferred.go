@@ -5,9 +5,6 @@ import (
 	"strings"
 )
 
-// uncheckedTaskLine reconoce una casilla de tarea sin marcar: viñeta `-`, `*` o numerada y `[ ]`.
-var uncheckedTaskLine = regexp.MustCompile(`^\s*(?:[-*]|\d+[.)])\s+\[ \]`)
-
 // deferredTag es la marca de tarea diferida: `[diferida: <motivo>]` o `[deferred: <motivo>]`.
 var deferredTag = regexp.MustCompile(`(?i)\[(?:diferida|deferred):([^\]]*)\]`)
 
@@ -16,7 +13,7 @@ var deferredTag = regexp.MustCompile(`(?i)\[(?:diferida|deferred):([^\]]*)\]`)
 // tarea sigue en el plan, pero no cuenta como pendiente: espera a un entorno desplegado. Una casilla
 // marcada con la etiqueta es una tarea completada y no es diferida.
 func DeferredReason(line string) (string, bool) {
-	if !uncheckedTaskLine.MatchString(line) {
+	if checkbox := TaskCheckbox.FindStringSubmatch(line); checkbox == nil || checkbox[1] != " " {
 		return "", false
 	}
 	match := deferredTag.FindStringSubmatch(line)

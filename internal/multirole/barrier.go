@@ -12,18 +12,18 @@ var (
 	verdictRegex = regexp.MustCompile(`(?m)^verdict:\s*([a-zA-Z_]+)`)
 )
 
-// CountTasks analiza el contenido de un archivo de tareas markdown y calcula el total, completadas y pendientes.
+// CountTasks analiza el contenido de un archivo de tareas markdown y calcula el total, completadas,
+// pendientes y diferidas con el analizador único ScanTaskLines (H-85): cuenta igual que `axiom sdd
+// status`.
 func CountTasks(content string) RoleTaskProgress {
-	lines := strings.Split(content, "\n")
 	var completed, pending, deferred int
-
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "- [x]") || strings.HasPrefix(trimmed, "- [X]") {
+	for _, task := range ScanTaskLines(content) {
+		switch {
+		case task.Checked:
 			completed++
-		} else if _, ok := DeferredReason(trimmed); ok {
+		case task.Deferred():
 			deferred++
-		} else if strings.HasPrefix(trimmed, "- [ ]") {
+		default:
 			pending++
 		}
 	}
@@ -43,28 +43,25 @@ func CountTasks(content string) RoleTaskProgress {
 	}
 }
 
-// ExtractPendingTasks extrae las tareas incompletas de un contenido markdown asociándoles la referencia del cambio de origen.
+// ExtractPendingTasks extrae las tareas pendientes corrientes de un contenido markdown asociándoles
+// la referencia del cambio de origen, para migrarlas al incremento acumulativo. Una tarea
+// `[diferida: …]` no se extrae (H-84): sigue en su plan, que la cierra cuando `integration` se
+// aprueba con evidencia `deployment` (RF-ARC-20), y no cuenta como pendiente en la barrera.
 func ExtractPendingTasks(changeName, role, specRef, changeDirRef, content string) []DeferredTask {
-	lines := strings.Split(content, "\n")
-	var deferred []DeferredTask
-
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "- [ ]") {
-			taskText := strings.TrimSpace(trimmed[5:])
-			if taskText != "" {
-				deferred = append(deferred, DeferredTask{
-					Change:       changeName,
-					Role:         role,
-					TaskText:     taskText,
-					SpecRef:      specRef,
-					ChangeDirRef: changeDirRef,
-				})
-			}
+	var pending []DeferredTask
+	for _, task := range ScanTaskLines(content) {
+		if !task.Pending() || task.Text == "" {
+			continue
 		}
+		pending = append(pending, DeferredTask{
+			Change:       changeName,
+			Role:         role,
+			TaskText:     task.Text,
+			SpecRef:      specRef,
+			ChangeDirRef: changeDirRef,
+		})
 	}
-
-	return deferred
+	return pending
 }
 
 // FormatDeferredTaskMarkdown genera la representación markdown de una tarea diferida para el incremento acumulativo.
