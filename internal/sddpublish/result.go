@@ -182,9 +182,17 @@ type Result struct {
 	// publicación acotada no tocó. Solo aparece con Only.
 	UncommittedDocs []string `json:"uncommittedDocs,omitempty"`
 	// Replayed dice que el push se hizo tras la reproducción única. Solo aparece con Only y Replay.
-	Replayed bool     `json:"replayed,omitempty"`
-	Refusal  *Refusal `json:"refusal"`
+	Replayed bool `json:"replayed,omitempty"`
+	// Warnings son avisos que no impiden publicar (H-67): hoy, el código de un rol sin subir en la
+	// publicación acotada de las marcas, que no da por hecho ese trabajo. Solo aparecen con Only y
+	// sin negativa.
+	Warnings []Warning `json:"warnings,omitempty"`
+	Refusal  *Refusal  `json:"refusal"`
 }
+
+// Warning es un aviso que no bloquea: lleva el mismo código, etiqueta, mensaje y continuación que la
+// negativa equivalente.
+type Warning Refusal
 
 // ExitCode es el código de salida de la orden: 0 con `published` y `up_to_date`, 1 con `refused`.
 func (r Result) ExitCode() int {

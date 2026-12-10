@@ -149,11 +149,11 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 	}
 
 	if len(req.Only) > 0 {
-		return p.runOnly(ctx, onlyRun{
+		return p.withRoleCodeWarning(ctx, target, p.runOnly(ctx, onlyRun{
 			req: req, result: result, target: target, set: set, dir: dir, exclude: exclude,
 			remoteBranchExists: remoteBranchExists,
 			rangeBase:          rangeBase,
-		})
+		}))
 	}
 
 	// 6. Conjunto de documentación sucio: lo que la lista cerrada acepta, sin el estado local.
@@ -221,7 +221,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 	}
 	// 8b. Ramas de código de un multirepo (H-40): su código no va en este push, pero los documentos
 	// dan su trabajo por hecho; mientras falte por subir, la publicación se niega.
-	if codeRefusal, err := p.codeBranchesRefusal(ctx, target, result.Commit != nil); err != nil || codeRefusal != nil {
+	if codeRefusal, err := p.codeBranchesRefusal(ctx, target, result.Commit != nil, docsVoice); err != nil || codeRefusal != nil {
 		if err != nil {
 			return gitFailed("examinar las ramas de código del cambio", err)
 		}

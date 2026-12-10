@@ -26,5 +26,15 @@ type MarksPublishResult struct {
 	Status, Remote, Branch, GitRoot, Commit, PushedSHA string
 	Replayed                                           bool
 	UncommittedDocs                                    []string
+	Warnings                                           []MarksPublishWarning
 	Refusal                                            *MarksPublishRefusal
+}
+
+// MarksPublishWarning es un aviso que no impide publicar las marcas (H-67): el código de un rol sin
+// subir, con el código, la etiqueta, el mensaje y la continuación que da sddpublish.
+type MarksPublishWarning struct {
+	Code         string
+	Label        string
+	Message      string
+	Continuation string
 }
