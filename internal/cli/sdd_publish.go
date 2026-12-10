@@ -30,6 +30,11 @@ Publica los documentos de un cambio SDD: confirma solo las rutas de documentaci�
 (carpeta del cambio, specs y las rutas de contexto mantenido y de sdd.legacy_sources declaradas en
 axiom.yaml) y sube solo la rama del cambio a origin, sin forzar y sin saltarse hooks. No sube código,
 no abre PR y no hace fetch: si hay commits de código sin subir, los informa y los sube la persona.
+Si la rama tiene commits sin subir de axiom.yaml y ningún documento de otro cambio, los sube con este
+cambio y lo avisa (config_commits_included).
+
+No consulta compuertas: publica los documentos tal como están en disco, aprobados o no. La
+aprobación de una parada la registra axiom sdd gate record; publish no la exige ni la cambia.
 
   --cwd <ruta>       directorio de partida (por defecto, el actual)
   --change <nombre>  cambio que se publica (obligatorio)

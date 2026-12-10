@@ -128,8 +128,9 @@ Siguen siendo válidas con el código de `main`. El legado se rebasa a la raíz 
   `sddstatus`, `TestSDDPublishTextPrintsTheWarningsBeforeThePush` y el marcador `pub.configCommits`. Sustituye a
   `TestPublishRefusesUnpublishedConfigAsForeign`. Local: `gofmt -l`, `go vet` y `node --check` limpios; RED/GREEN en
   la CI.
-- [ ] **T3 · H-153b** — la ayuda de `sdd publish` dice que no consulta compuertas y publica los documentos tal como
-  están; prueba de la ayuda. Ruta: inline.
+- [x] **T3 · H-153b** — la ayuda de `sdd publish` dice que no consulta compuertas y publica los documentos tal como
+  están; prueba de la ayuda. Ruta: inline. La ayuda nombra también `config_commits_included` (H-152) y el manual
+  repite la frase. Prueba: `TestSDDPublishHelpDocumentsTheVerb` ampliada. RED/GREEN en la CI.
 - [ ] **T4 · Cierre** — `axiom archive integrate --odd publicacion-legado`.
 
 ## Spec viva

@@ -145,7 +145,7 @@ func TestSDDPublishHelpDocumentsTheVerb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"axiom sdd publish", "--cwd", "--change", "--archive", "--branch", "--json", "No sube código"} {
+	for _, want := range []string{"axiom sdd publish", "--cwd", "--change", "--archive", "--branch", "--json", "No sube código", "No consulta compuertas", "aprobados o no", "config_commits_included"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("la ayuda no menciona %q:\n%s", want, stdout)
 		}
