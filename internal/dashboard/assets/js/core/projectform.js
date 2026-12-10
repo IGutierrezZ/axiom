@@ -206,7 +206,14 @@ export function adoptionPanel(response) {
   };
 }
 
-const TOPOLOGY_LABELS = { 'monorepo-embedded': 'Monorepo embebido', multirepo: 'Multirepo' };
+const TOPOLOGY_LABELS = { 'monorepo-embedded': 'Monorepo', multirepo: 'Multirepo' };
+
+// topologyLabel es el nombre que el panel muestra de una topología. El valor de axiom.yaml
+// (`monorepo-embedded`) no cambia: solo su presentación. Lo desconocido se muestra tal cual.
+export function topologyLabel(topology) {
+  const value = String(topology || '');
+  return TOPOLOGY_LABELS[value] || value;
+}
 
 // joinSummary convierte la respuesta de `GET /api/projects/inspect` en el modelo del modo
 // «unirse», o null si la carpeta no tiene una configuración efectiva (entonces el modal ofrece
@@ -216,7 +223,7 @@ export function joinSummary(inspect) {
   const roles = (Array.isArray(inspect.roles) ? inspect.roles : []).map(String);
   const integrations = (Array.isArray(inspect.integrations) ? inspect.integrations : []).map(String);
   const topology = String(inspect.topology || 'monorepo-embedded');
-  const rows = [['Topología', TOPOLOGY_LABELS[topology] || topology]];
+  const rows = [['Topología', topologyLabel(topology)]];
   if (inspect.specs_repository) rows.push(['Repositorio de specs', String(inspect.specs_repository)]);
   rows.push(['Roles', roles.length ? roles.join(', ') : 'fullstack']);
   if (integrations.length) rows.push(['Integraciones', integrations.join(', ')]);
