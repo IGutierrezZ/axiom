@@ -24,3 +24,13 @@ func legacyRequirementIDs(loc workspace.Location, pattern reqid.Pattern) ([]stri
 	}
 	return read.IDs, read.Warnings, nil
 }
+
+// LegacySourceWarnings audita `sdd.legacy_sources` sin leer contenido y devuelve los avisos de
+// `workspace validate` y `doctor`: carpeta de más de 2000 ficheros, binarios y rutas ausentes
+// (H-96). Sin la clave devuelve nil. Nunca es un fallo: `archive-integrate` lee el legado entero.
+func LegacySourceWarnings(loc workspace.Location) []string {
+	if loc.Declarations.SDD == nil || len(loc.Declarations.SDD.LegacySources) == 0 {
+		return nil
+	}
+	return adoption.AuditLegacy(loc.WorkspaceRoot, loc.Declarations.SDD.LegacySources, technicalContextPaths(loc.Declarations.TechnicalContext))
+}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -165,5 +166,28 @@ roles:
 	r := got[doctor.CheckProjectWorkspace]
 	if r.Status != doctor.StatusFail || !strings.Contains(r.Detail, "specs") || r.Remedy == nil {
 		t.Fatalf("specs ausente = %+v, want fail que explica la causa", r)
+	}
+}
+
+// H-96: doctor avisa de lo que sdd.legacy_sources no puede leer o inventariar bien (carpeta de
+// más de 2000 ficheros, binarios), sin convertirlo en un fallo.
+func TestCheckWorkspaceConfigWarnsLegacySources(t *testing.T) {
+	stubDoctorWorld(t)
+	home, root := t.TempDir(), t.TempDir()
+	t.Chdir(t.TempDir())
+	writeWorkspaceDoctorFile(t, filepath.Join(root, "axiom.yaml"), "workspace:\n  name: demo\n  topology: monorepo-embedded\n  specs_repository: .\nroles:\n  dev:\n    name: Dev\n    repositories:\n      - path: .\nsdd:\n  legacy_sources:\n    - grande\n    - docs\n")
+	for i := 0; i < 2001; i++ {
+		writeWorkspaceDoctorFile(t, filepath.Join(root, "grande", fmt.Sprintf("n%04d.md", i)), "")
+	}
+	writeWorkspaceDoctorFile(t, filepath.Join(root, "docs", "plan.docx"), "x")
+
+	r := runDoctorChecks(t, doctor.Options{Home: home, Root: root})[doctor.CheckProjectWorkspace]
+	if r.Status != doctor.StatusWarn {
+		t.Fatalf("workspace = %+v, want warn", r)
+	}
+	for _, want := range []string{"`grande`", "más de 2000", "docs/plan.docx"} {
+		if !strings.Contains(r.Detail, want) {
+			t.Errorf("el detalle no contiene %q: %s", want, r.Detail)
+		}
 	}
 }

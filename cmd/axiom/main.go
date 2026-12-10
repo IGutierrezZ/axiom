@@ -520,7 +520,7 @@ func runWorkspaceValidate(args []string) {
 
 	// Las declaraciones de baseline y de contexto técnico se validan contra el
 	// sistema de ficheros real y el almacén declarado, fuera de Validate (m9).
-	declarationErrors, declarationWarnings := workspace.ValidateDeclarationPaths(cfg, baseDir)
+	declarationErrors, declarationWarnings := validateDeclarations(cfg, baseDir)
 	report.Errors = append(report.Errors, declarationErrors...)
 	report.Warnings = append(report.Warnings, declarationWarnings...)
 	if len(declarationErrors) > 0 {

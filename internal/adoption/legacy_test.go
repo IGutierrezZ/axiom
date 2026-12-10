@@ -202,3 +202,65 @@ func TestLegacyWalkYScanCompartenExclusiones(t *testing.T) {
 		t.Fatalf("walkLegacy = %q, scan = %q: deben excluir lo mismo", fromWalk, fromScan)
 	}
 }
+
+// H-96: una carpeta con más de maxFiles candidatos avisa, sin leer contenido y sin fallar.
+func TestAuditLegacy_CarpetaGrande(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{"pequena/a.md": "# A\n"}
+	for i := 0; i < maxFiles+1; i++ {
+		files[fmt.Sprintf("grande/n%04d.md", i)] = ""
+	}
+	writeLegacyFiles(t, root, files)
+
+	got := AuditLegacy(root, []string{"grande", "pequena"}, nil)
+	if len(got) != 1 {
+		t.Fatalf("avisos = %q, quería uno solo (la carpeta pequeña no avisa)", got)
+	}
+	for _, want := range []string{"sdd.legacy_sources", "`grande`", "2000", "archive-integrate", "--source"} {
+		if !strings.Contains(got[0], want) {
+			t.Errorf("el aviso %q no contiene %q", got[0], want)
+		}
+	}
+
+	// Justo en el tope no avisa: es la misma condición que LimitError en el escaneo.
+	exact := t.TempDir()
+	atLimit := map[string]string{}
+	for i := 0; i < maxFiles; i++ {
+		atLimit[fmt.Sprintf("justo/n%04d.md", i)] = ""
+	}
+	writeLegacyFiles(t, exact, atLimit)
+	if got := AuditLegacy(exact, []string{"justo"}, nil); len(got) != 0 {
+		t.Fatalf("con %d candidatos no debe avisar: %q", maxFiles, got)
+	}
+}
+
+// H-96 y H-78: los binarios se listan y una entrada ausente o inválida es un aviso por entrada.
+func TestAuditLegacy_BinariosYAusentes(t *testing.T) {
+	root := t.TempDir()
+	writeLegacyFiles(t, root, map[string]string{
+		"legado/a.docx":         "x",
+		"legado/sub/b.pdf":      "x",
+		"legado/sub/c.xlsx":     "x",
+		"legado/sub/d.pdf":      "x",
+		"legado/notas.md":       "# Notas\n",
+		"legado/ctx/excluida.d": "x",
+		"solo/ok.md":            "# Ok\n",
+	})
+
+	got := AuditLegacy(root, []string{"legado", "no-existe", "solo", "../fuera"}, nil)
+	if len(got) != 3 {
+		t.Fatalf("avisos = %q, quería binarios, ausente e inválida (la carpeta sana no avisa)", got)
+	}
+	joined := strings.Join(got, "\n")
+	for _, want := range []string{"4 binarios", "legado/a.docx", ", …", "no-existe", "../fuera", "sdd.legacy_sources"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("los avisos no contienen %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "`solo`") || strings.Contains(joined, "solo/ok.md") {
+		t.Errorf("una entrada sana no avisa:\n%s", joined)
+	}
+	if got := AuditLegacy(root, nil, nil); got != nil {
+		t.Fatalf("sin entradas no hay avisos: %q", got)
+	}
+}

@@ -157,13 +157,51 @@ func LegacyIDs(root string, sources, contextPaths []string, pattern reqid.Patter
 	}
 	sort.Strings(out.IDs)
 	if len(binaries) > 0 {
-		sort.Strings(binaries)
-		examples := binaries
-		more := ""
-		if len(examples) > maxLegacyBinaryExamples {
-			examples, more = examples[:maxLegacyBinaryExamples], ", …"
-		}
-		out.Warnings = append(out.Warnings, fmt.Sprintf("%d binarios del legado (.docx, .xlsx, .pdf) no se leen y sus requisitos no ocupan números: %s%s", len(binaries), strings.Join(examples, ", "), more))
+		out.Warnings = append(out.Warnings, legacyBinariesNote(binaries))
 	}
 	return out, nil
+}
+
+// legacyBinariesNote resume los binarios del legado: el recuento y hasta tres ejemplos.
+func legacyBinariesNote(binaries []string) string {
+	sort.Strings(binaries)
+	examples := binaries
+	more := ""
+	if len(examples) > maxLegacyBinaryExamples {
+		examples, more = examples[:maxLegacyBinaryExamples], ", …"
+	}
+	return fmt.Sprintf("%d binarios del legado (.docx, .xlsx, .pdf) no se leen y sus requisitos no ocupan números: %s%s", len(binaries), strings.Join(examples, ", "), more)
+}
+
+// AuditLegacy revisa cada entrada de `sdd.legacy_sources` por separado, sin leer contenido, y
+// devuelve los avisos ya redactados para `workspace validate` y `doctor`: una entrada ausente o
+// inválida, una carpeta con más de maxFiles candidatos (la condición con la que
+// `adopt scan --source` falla con LimitError; `archive-integrate` la lee entera, así que solo
+// avisa) y los binarios que no se leen. Cuenta los candidatos de cada entrada y deja de contar
+// al superar maxFiles, aunque sigue recorriendo para listar los binarios.
+func AuditLegacy(root string, sources, contextPaths []string) []string {
+	var warnings []string
+	for _, entry := range sources {
+		candidates := 0
+		var binaries []string
+		err := walkLegacy(root, []string{entry}, contextPaths, func(f legacyFile) {
+			if candidates <= maxFiles {
+				candidates++
+			}
+			if f.Binary {
+				binaries = append(binaries, f.Rel)
+			}
+		})
+		if err != nil {
+			warnings = append(warnings, err.Error())
+			continue
+		}
+		if candidates > maxFiles {
+			warnings = append(warnings, fmt.Sprintf("%s: `%s` tiene más de %d ficheros candidatos; `archive-integrate` la lee entera, pero `axiom archive adopt scan --source %s` no puede inventariarla de una vez: adóptala por subcarpetas o por secciones (`--source <documento>#<ancla>`)", LegacySourcesKey, entry, maxFiles, entry))
+		}
+		if len(binaries) > 0 {
+			warnings = append(warnings, fmt.Sprintf("%s: `%s`: %s", LegacySourcesKey, entry, legacyBinariesNote(binaries)))
+		}
+	}
+	return warnings
 }
