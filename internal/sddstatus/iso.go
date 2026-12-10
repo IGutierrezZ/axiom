@@ -118,10 +118,11 @@ func loadISOInputs(planningHome, changeRoot string, paths ArtifactPaths, artifac
 
 // readDeltaRequirements lee los requisitos de cada delta con openspecdoc.ParseDelta,
 // la misma función que usa el compositor de archivado. El dominio es el de la
-// carpeta `specs/<dominio>/`; una delta plana no tiene dominio.
+// carpeta `specs/<dominio>/`; una delta plana no tiene dominio. Solo lee los
+// `spec.md`: los documentos tipados de specFiles no declaran requisitos.
 func readDeltaRequirements(changeRoot string, specFiles []string) []isoevidence.Requirement {
 	var delta []isoevidence.Requirement
-	for _, path := range specFiles {
+	for _, path := range RequirementDeltaPaths(specFiles) {
 		domain := ""
 		if dir := filepath.Dir(path); filepath.Clean(dir) != filepath.Clean(changeRoot) {
 			domain = filepath.Base(dir)

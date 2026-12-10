@@ -102,7 +102,7 @@ func runSDDTestsCheck(args []string, stdout io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("sdd tests check: no se pueden leer los artefactos del cambio %q: %w; comprueba su carpeta y vuelve a ejecutar `axiom sdd tests check --cwd <dir> --change %s`", *change, err, *change)
 	}
-	if len(paths.Specs) == 0 {
+	if len(sddstatus.RequirementDeltaPaths(paths.Specs)) == 0 {
 		return fmt.Errorf("sdd tests check: el cambio %q no tiene specs delta contra las que cruzar %s; crea su spec con la fase sdd-spec y vuelve a ejecutar `axiom sdd tests check --cwd <dir> --change %s`", *change, acceptancetests.FileName, *change)
 	}
 

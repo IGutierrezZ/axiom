@@ -42,6 +42,6 @@ internal/releasepolicy/policy.go	validateArtifacts	177
 internal/reqid/template.go	compileTemplate	151
 internal/sddpublish/publish.go	Publisher.Run	217
 internal/sddstatus/runtime_ledger.go	1018
-internal/sddstatus/status.go	1988
+internal/sddstatus/status.go	1969
 internal/sddstatus/status.go	resolveByPreferenceOrder	263
 internal/update/upgrade/strategy.go	870
