@@ -51,7 +51,7 @@ La prueba de migración dejó huecos de documentación: una guía que no enseña
 
   > **Integraciones: el archivo ya no cambia estados en el tracker.** El evento `archive` solo avisa (`archive_close_manual`); los estados cambian con `axiom integrations archive close --change <cambio>`, con vista previa `--dry-run`. Un `archive` que quedó encolado con una versión anterior se entrega sin escribir nada y deja ese aviso: revisa esos cambios con `--dry-run` y aplica el cierre si procede.
 - [x] **T6 · H-68 y H-93.** `CONTRIBUTING.md`: `-timeout` para `internal/branch/engine` y el verbo `wait` en lugar de `gh pr checks --required`. Evidencia: commit de T6; la CI ejecuta `internal/branch/engine` en un grupo junto a `internal/components/sdd` (`.github/workflows/ci.yml:371`); `wait` en los dos envoltorios (`scripts/axiom-worktree.ps1:266`, `scripts/axiom-worktree.sh:12`); la prueba `TestScriptsAxiomWorktreePrPointsToWait` (`internal/workspace/scripts_axiom_worktree_wait_test.go:85`) solo vigila los scripts, no `CONTRIBUTING.md`.
-- [ ] **T7 · Cierre.** `axiom archive integrate --odd docs-ronda-2` y comprobaciones de entrega.
+- [x] **T7 · Cierre.** `axiom archive integrate --odd docs-ronda-2` y comprobaciones de entrega. Evidencia: commit de cierre; la integración no cambia la spec viva y `bash scripts/deadcode-ratchet.sh` se ejecuta antes de subir la rama.
 
 ## Criterios de aceptación
 
@@ -66,12 +66,18 @@ Motivo: solo documentación y una skill; el comportamiento descrito ya está en 
 
 ## Candidatos a hallazgo
 
-(ninguno todavía)
+Fuera de alcance: no se corrigen aquí.
+
+- **C1 · La spec de archivo sigue citando el verify favorable como precondición.** `openspec/specs/sdd-archive-lifecycle/spec.md:209` enumera «veredicto favorable de verificación» dentro de la precondición de RF-ARC-01 en `monorepo-embedded`, y los escenarios de RF-ARC-01 (`:17-27`) parten de un `verify-report.md` favorable. Choca con RF-ARC-10 (`:391`), que dice que fuera de ISO un verify ausente o fallido no bloquea el archivado, y con el código (`internal/kickoff/machine.go:281-290`). Es el mismo desajuste que H-71 en la spec viva.
+- **C2 · RF-GAT-35 no fija el caso sin roles `blocking`.** `openspec/specs/sdd-block-review-gates/spec.md:1242` abre `integration` «cuando todos los roles `blocking` tienen su `role-apply` aprobado», que sobre un conjunto vacío se cumpliría; el código exige al menos uno (`internal/kickoff/machine.go:183-205`). T4 documenta el comportamiento del código; falta decidir y fijarlo en la spec (H-70 lo dejaba abierto).
+- **C3 · Sin sitio para notas de versión que no sean retiradas.** `docs/releases/` solo admite notas de retirada (`docs/versionado.md:39-44`) y las notas generadas solo llevan el asunto de los commits. El aviso de H-94 depende de que quien publique la versión añada a mano el texto de T5.
 
 ## Progreso
 
 - 2026-12-10: worktree creado y exploración registrada.
+- 2026-12-10: T1–T6 cerradas con un commit cada una (`b97e0671c`, `a4d32f2f9`, `ac8138cb7`, `b21578b88`, `6fc3bb7d6`, `abc95a07e`).
+- 2026-12-10: T7, `axiom archive integrate --odd docs-ronda-2 --check`: sin impacto, nada que integrar. Sin `go test` local por la regla del EDR: valida la CI de la PR.
 
 ## Siguiente paso
 
-T1.
+PR, CI y fusión.
