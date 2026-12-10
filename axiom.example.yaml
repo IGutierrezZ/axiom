@@ -164,11 +164,18 @@ workspace:
 # 'legacy_sources' lista los documentos o carpetas (relativos al workspace) con
 # requisitos del sistema anterior aún no adoptados: al integrar, la numeración de
 # los requisitos nuevos salta sus identificadores. Retira cada ruta al adoptarla.
+#
+# 'spec_documents' activa los documentos de spec tipados: junto a 'spec.md', cada
+# capacidad puede tener '<tipo>.md' con entradas '### <Título>' de cuerpo libre, y
+# los cambios los modifican con deltas '## ADDED|MODIFIED|REMOVED|RENAMED Entries'.
+# Tipos (lista cerrada): glosario, modelo-datos, flujos, interfaz, integraciones y
+# seguridad. Sin la clave, la spec viva solo tiene requisitos.
 # sdd:
 #   iso: true
 #   id_pattern: "RF-<DOM>-<NN>"
 #   explainer_html: ask
 #   legacy_sources: ["docs/requisitos.md"]   # legado aún no adoptado
+#   spec_documents: [glosario, modelo-datos] # documentos de spec tipados
 
 # ------------------------------------------------------------------------------
 # Batería de Pruebas de Aceptación (opcional, solo multirepo)

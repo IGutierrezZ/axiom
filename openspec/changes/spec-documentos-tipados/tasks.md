@@ -23,7 +23,7 @@ Barandillas: trinquete de código muerto (toda función nueva con llamante de pr
 
 ## Fase 1: Configuración
 
-- [ ] 1.1 `sdd.spec_documents` (prov:SPD:1, D2). RED: pruebas en `internal/workspace/sdd_spec_documents_test.go` (lista válida, tipo desconocido, repetido, vacía, no lista). GREEN: `SpecDocumentTypes()`, `SDDConfig.SpecDocuments`, `sddSpecDocuments`, clave en `sddKeys` y en el mensaje del bloque; entrada del catálogo de ajustes; `axiom.example.yaml` y `docs/usage.md`.
+- [x] 1.1 `sdd.spec_documents` (prov:SPD:1, D2). RED: pruebas en `internal/workspace/sdd_spec_documents_test.go` (lista válida, tipo desconocido, repetido, vacía, no lista). GREEN: `SpecDocumentTypes()`, `SDDConfig.SpecDocuments`, `sddSpecDocuments`, clave en `sddKeys` y en el mensaje del bloque; entrada del catálogo de ajustes; `axiom.example.yaml` y `docs/usage.md`.
 
 ## Fase 2: Composición
 
