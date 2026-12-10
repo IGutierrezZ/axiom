@@ -40,11 +40,11 @@ Superficie prohibida: `internal/openspecdoc/**`, `internal/livespec/**`, `intern
 
 ## Fase 3: `adopt check` con entradas (unidad 3)
 
-- [ ] 3.1 RED: crear `internal/adoption/adoptcheck/check_entries_test.go` con `TestCheck_GlosarioYModeloDeDatosSinDescartarNada` (pasa sin `spec.md` ni `adoption.md`), `TestCheck_DeltaTipadaConModifiedSeRechaza`, `TestCheck_TipoNoActivadoSeRechaza`, `TestCheck_EntradaSinOrigenSeRechaza`, `TestCheck_TituloDeEntradaRepetidoOYaIntegrado`, `TestCheck_UnidadConIDsSoloEnEntradasNoExigePatron`, `TestCheck_UnidadYaAdoptadaPorUnaEntrada` (el detalle nombra la entrada y `glosario`), `TestCheck_OrigenDeEntradaFueraDelAlcance` y `TestCheck_SinDeltasTipadasElMensajeSinDeltaNoCambia`. Reutilizar los ayudantes de `helpers_test.go`.
-- [ ] 3.2 GREEN: `addedEntry`, `originHolder` y `entries` en `internal/adoption/adoptcheck/check.go`; `loadDeltas` lee `<tipo>.md` (Decisión 2); `checkOrigins` recorre requisitos y entradas y guarda `reqCovered`; `checkOrigin` y `outsideInventory` reciben `originHolder` con los mensajes de requisito sin cambios.
-- [ ] 3.3 GREEN: `internal/adoption/adoptcheck/check_entries.go` con `checkEntryTitles` (Decisión 3), llamado tras `checkScenarios`; `checkProjectIDs` excluye las unidades solo de entradas (Decisión 4).
-- [ ] 3.4 Documentación en el mismo commit: ayuda de `adopt check` en `internal/cli/archive_adopt.go` (deltas `<tipo>.md` con `## ADDED Entries`).
-- [ ] 3.5 Verificar en local: `go vet ./internal/adoption/...`, `gofmt -l` y `bash scripts/deadcode-ratchet.sh`. Commit de la unidad 3.
+- [x] 3.1 RED: crear `internal/adoption/adoptcheck/check_entries_test.go` con `TestCheck_GlosarioYModeloDeDatosSinDescartarNada` (pasa sin `spec.md` ni `adoption.md`), `TestCheck_DeltaTipadaConModifiedSeRechaza`, `TestCheck_TipoNoActivadoSeRechaza`, `TestCheck_EntradaSinOrigenSeRechaza`, `TestCheck_TituloDeEntradaRepetidoOYaIntegrado`, `TestCheck_UnidadConIDsSoloEnEntradasNoExigePatron`, `TestCheck_UnidadYaAdoptadaPorUnaEntrada` (el detalle nombra la entrada y `glosario`), `TestCheck_OrigenDeEntradaFueraDelAlcance` y `TestCheck_SinDeltasTipadasElMensajeSinDeltaNoCambia`. Reutilizar los ayudantes de `helpers_test.go`.
+- [x] 3.2 GREEN: `addedEntry`, `originHolder` y `entries` en `internal/adoption/adoptcheck/check.go`; `loadDeltas` lee `<tipo>.md` (Decisión 2); `checkOrigins` recorre requisitos y entradas y guarda `reqCovered`; `checkOrigin` y `outsideInventory` reciben `originHolder` con los mensajes de requisito sin cambios.
+- [x] 3.3 GREEN: `internal/adoption/adoptcheck/check_entries.go` con `checkEntryTitles` (Decisión 3), llamado tras `checkScenarios`; `checkProjectIDs` excluye las unidades solo de entradas (Decisión 4).
+- [x] 3.4 Documentación en el mismo commit: ayuda de `adopt check` en `internal/cli/archive_adopt.go` (deltas `<tipo>.md` con `## ADDED Entries`).
+- [x] 3.5 Verificar en local: `go vet ./internal/adoption/...`, `gofmt -l` y `bash scripts/deadcode-ratchet.sh`. Commit de la unidad 3.
   Cubre: RF-ADP-02, RF-ADP-03
 
 ## Fase 4: skills y documentación (unidad 4)

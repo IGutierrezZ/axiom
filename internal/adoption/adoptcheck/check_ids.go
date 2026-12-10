@@ -45,19 +45,19 @@ func (c *checker) scope() []string {
 // ruta existe pero no es un origen del inventario no se puede cotejar con él. Con un
 // inventario acotado, la continuación amplía el alcance; sin alcance, propone adoptar ese
 // origen por áreas. Sin inventario no hay nada que cotejar.
-func (c *checker) outsideInventory(a addedRequirement, ref, rel string) bool {
+func (c *checker) outsideInventory(h originHolder, ref, rel string) bool {
 	if c.inv == nil || c.invPaths[rel] {
 		return false
 	}
 	base := fmt.Sprintf("axiom archive adopt scan --change %s", pathquote.ShellWord(c.change))
 	if len(c.inv.Scope) > 0 {
 		widened := adoption.SourceFlags(append(append([]string{}, c.inv.Scope...), rel))
-		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» cita %s, que está fuera del alcance del inventario (%s); amplía el alcance con `%s%s` o cita una unidad del inventario",
-			a.req.Name, rel, strings.Join(c.inv.Scope, ", "), base, widened)
+		c.fail(RuleOrigin, ref, "el `Origen:` %s cita %s, que está fuera del alcance del inventario (%s); amplía el alcance con `%s%s` o cita una unidad del inventario",
+			h.label, rel, strings.Join(c.inv.Scope, ", "), base, widened)
 		return true
 	}
-	c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» cita %s, que no está en el inventario (el escaneo lo excluye o supera 2 MiB); adóptalo por áreas con `%s%s` o cita una unidad del inventario",
-		a.req.Name, rel, base, adoption.SourceFlags([]string{rel}))
+	c.fail(RuleOrigin, ref, "el `Origen:` %s cita %s, que no está en el inventario (el escaneo lo excluye o supera 2 MiB); adóptalo por áreas con `%s%s` o cita una unidad del inventario",
+		h.label, rel, base, adoption.SourceFlags([]string{rel}))
 	return true
 }
 
@@ -170,8 +170,9 @@ func (c *checker) checkOriginIDs() {
 }
 
 // checkProjectIDs aplica `pattern_undeclared` y `foreign_id_conflict` (D7) con los IDs
-// propios de las unidades del inventario que no están en `## Descartado`.
-func (c *checker) checkProjectIDs(discards []adoption.Discard) {
+// propios de las unidades del inventario que no están en `## Descartado` ni migran solo a
+// entradas de documentos tipados.
+func (c *checker) checkProjectIDs(discards []adoption.Discard, covered map[string]bool) {
 	if c.inv == nil {
 		return
 	}
@@ -184,6 +185,12 @@ func (c *checker) checkProjectIDs(discards []adoption.Discard) {
 	for _, src := range c.inv.Sources {
 		kept := adoption.Source{Path: src.Path, SHA256: src.SHA256, Kind: src.Kind}
 		for _, u := range src.Units {
+			key := unitKey(src.Path, u.Anchor)
+			// Una unidad que solo migran entradas de documentos tipados no conserva su ID como
+			// identidad de la spec viva (Decisión 4).
+			if covered[key] && !c.reqCovered[key] {
+				continue
+			}
 			if discarded[unitKey(src.Path, u.Anchor)] {
 				continue
 			}

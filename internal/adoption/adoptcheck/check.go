@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
@@ -73,6 +74,40 @@ type addedRequirement struct {
 	prov string // token provisional compatible del título, "" si no lleva uno
 }
 
+// addedEntry es una entrada ADDED de un documento tipado con la delta de la que sale. No
+// lleva identificador, provisional ni escenarios: comparte con los requisitos la procedencia
+// y la cobertura, no sus reglas de formato (Decisión 1).
+type addedEntry struct {
+	entry      openspecdoc.Requirement // Name = título, Body = bloque
+	file       string                  // specs/<capacidad>/<tipo>.md, relativo a la carpeta del cambio
+	capability string
+	document   string
+}
+
+// originHolder es el titular de un `Origen:` (un requisito o una entrada) para que la
+// procedencia se redacte igual en los dos.
+type originHolder struct {
+	label string // "del requisito «X»" o "de la entrada «X» (`<tipo>`)"
+	name  string // subject de los fallos
+	file  string // specs/<capacidad>/<fichero>, relativo al cambio
+	line  int
+	body  string
+}
+
+func requirementHolder(a addedRequirement) originHolder {
+	return originHolder{label: "del requisito «" + a.req.Name + "»", name: a.req.Name, file: a.file, line: a.req.Line, body: a.req.Body}
+}
+
+func entryHolder(e addedEntry) originHolder {
+	return originHolder{label: "de la entrada «" + e.entry.Name + "» (`" + e.document + "`)", name: e.entry.Name, file: e.file, line: e.entry.Line, body: e.entry.Body}
+}
+
+// noun es la parte genérica de la etiqueta: «del requisito» o «de la entrada».
+func (h originHolder) noun() string {
+	noun, _, _ := strings.Cut(h.label, " «")
+	return noun
+}
+
 // Check verifica de forma determinista, sin modelo y sin escribir, el cambio de adopción
 // de loc con el patrón de identificadores efectivo del proyecto (el declarado en
 // `sdd.id_pattern` o el defecto): formato, unicidad por serie y número, escenarios,
@@ -95,6 +130,9 @@ func Check(loc workspace.Location, change string, pattern reqid.Pattern) (CheckR
 		return CheckReport{}, err
 	}
 	c.checkScenarios()
+	if err := c.checkEntryTitles(); err != nil {
+		return CheckReport{}, err
+	}
 	c.loadInventory()
 	if err := c.checkAlreadyAdopted(); err != nil {
 		return CheckReport{}, err
@@ -106,7 +144,7 @@ func Check(loc workspace.Location, change string, pattern reqid.Pattern) (CheckR
 		return CheckReport{}, err
 	}
 	c.checkCoverage(covered, discards)
-	c.checkProjectIDs(discards)
+	c.checkProjectIDs(discards, covered)
 
 	report := CheckReport{
 		Change:            change,
@@ -129,6 +167,8 @@ type checker struct {
 	scanCommand string
 	pattern     reqid.Pattern
 	added       []addedRequirement
+	entries     []addedEntry
+	reqCovered  map[string]bool // unidades que cita algún requisito (no solo entradas)
 	failures    []Failure
 	units       map[string]map[string]bool // ruta → anclas existentes (nil si no se puede resolver)
 	inv         *adoption.Inventory        // inventario guardado, leído una sola vez (nil si no se lee)
@@ -141,7 +181,8 @@ func (c *checker) fail(rule, subject, format string, args ...any) {
 	c.failures = append(c.failures, Failure{Rule: rule, Subject: subject, Detail: fmt.Sprintf(format, args...)})
 }
 
-// loadDeltas lee specs/<capacidad>/spec.md del cambio y aplica la regla de formato.
+// loadDeltas lee specs/<capacidad>/spec.md del cambio y, después, los documentos tipados
+// specs/<capacidad>/<tipo>.md de la lista cerrada, y aplica la regla de formato.
 func (c *checker) loadDeltas() error {
 	specsDir := filepath.Join(c.changeRoot, "specs")
 	entries, err := os.ReadDir(specsDir)
@@ -155,38 +196,88 @@ func (c *checker) loadDeltas() error {
 		}
 		file := filepath.Join(specsDir, entry.Name(), "spec.md")
 		data, err := os.ReadFile(file)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("no se puede leer %s: %w; comprueba los permisos del fichero", file, err)
 		}
-		found = true
-		rel := "specs/" + entry.Name() + "/spec.md"
-		delta := openspecdoc.ParseDelta(string(data))
-		for _, section := range []struct {
-			name string
-			reqs []openspecdoc.Requirement
-		}{{"MODIFIED", delta.Modified}, {"REMOVED", delta.Removed}, {"RENAMED", delta.Renamed}} {
-			if len(section.reqs) > 0 {
-				c.fail(RuleFormat, rel+" ## "+section.name+" Requirements",
-					"la delta contiene `## %s Requirements` y un cambio de adopción solo admite `## ADDED Requirements`; mueve esos requisitos a ADDED o retíralos", section.name)
+		if err == nil {
+			found = true
+			c.loadRequirementDelta("specs/"+entry.Name()+"/spec.md", string(data))
+		}
+		for _, document := range workspace.SpecDocumentTypes() {
+			file := filepath.Join(specsDir, entry.Name(), document.Name+".md")
+			data, err := os.ReadFile(file)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
 			}
-		}
-		for _, heading := range delta.Unknown {
-			c.fail(RuleFormat, rel+" "+heading,
-				"el encabezado `%s` no es una sección de delta; un cambio de adopción solo admite `## ADDED Requirements`", heading)
-		}
-		for _, r := range delta.Added {
-			a := addedRequirement{req: r, file: rel}
-			a.id, a.prov = c.classifyTitle(a)
-			c.added = append(c.added, a)
+			if err != nil {
+				return fmt.Errorf("no se puede leer %s: %w; comprueba los permisos del fichero", file, err)
+			}
+			found = true
+			c.loadEntryDelta(entry.Name(), document.Name, string(data))
 		}
 	}
 	if !found {
-		c.fail(RuleFormat, "specs/<capacidad>/spec.md", "el cambio no tiene ninguna delta en specs/<capacidad>/spec.md; redacta la delta de adopción con `## ADDED Requirements`")
+		detail := "el cambio no tiene ninguna delta en specs/<capacidad>/spec.md"
+		if c.loc.Declarations.SDD != nil && len(c.loc.Declarations.SDD.SpecDocuments) > 0 {
+			detail += " ni en un documento tipado (`specs/<capacidad>/<tipo>.md` con `## ADDED Entries`)"
+		}
+		c.fail(RuleFormat, "specs/<capacidad>/spec.md", "%s; redacta la delta de adopción con `## ADDED Requirements`", detail)
 	}
 	return nil
+}
+
+// loadRequirementDelta aplica la regla de formato a una delta de requisitos y recoge sus ADDED.
+func (c *checker) loadRequirementDelta(rel, text string) {
+	delta := openspecdoc.ParseDelta(text)
+	for _, section := range []struct {
+		name string
+		reqs []openspecdoc.Requirement
+	}{{"MODIFIED", delta.Modified}, {"REMOVED", delta.Removed}, {"RENAMED", delta.Renamed}} {
+		if len(section.reqs) > 0 {
+			c.fail(RuleFormat, rel+" ## "+section.name+" Requirements",
+				"la delta contiene `## %s Requirements` y un cambio de adopción solo admite `## ADDED Requirements`; mueve esos requisitos a ADDED o retíralos", section.name)
+		}
+	}
+	for _, heading := range delta.Unknown {
+		c.fail(RuleFormat, rel+" "+heading,
+			"el encabezado `%s` no es una sección de delta; un cambio de adopción solo admite `## ADDED Requirements`", heading)
+	}
+	for _, r := range delta.Added {
+		a := addedRequirement{req: r, file: rel}
+		a.id, a.prov = c.classifyTitle(a)
+		c.added = append(c.added, a)
+	}
+}
+
+// loadEntryDelta aplica la regla de formato a la delta de un documento tipado (Decisión 2):
+// el tipo debe estar activado en `sdd.spec_documents` y solo admite `## ADDED Entries`.
+func (c *checker) loadEntryDelta(capability, document, text string) {
+	rel := "specs/" + capability + "/" + document + ".md"
+	if sdd := c.loc.Declarations.SDD; sdd == nil || !slices.Contains(sdd.SpecDocuments, document) {
+		c.fail(RuleFormat, rel,
+			"el documento tipado `%s` no está activado en `sdd.spec_documents` de axiom.yaml; actívalo en la rama de trabajo de la adopción (la lista es decisión de la persona) o mueve ese contenido a `spec.md` como requisitos", document)
+		return
+	}
+	delta := openspecdoc.ParseEntryDelta(text)
+	for _, section := range []struct {
+		name    string
+		entries []openspecdoc.Requirement
+	}{{"MODIFIED", delta.Modified}, {"REMOVED", delta.Removed}, {"RENAMED", delta.Renamed}} {
+		if len(section.entries) > 0 {
+			c.fail(RuleFormat, rel+" ## "+section.name+" Entries",
+				"la delta tipada contiene `## %s Entries`; un cambio de adopción solo admite `## ADDED Entries`; mueve esas entradas a ADDED o retíralas", section.name)
+		}
+	}
+	for _, heading := range delta.Unknown {
+		c.fail(RuleFormat, rel+" "+heading,
+			"el encabezado `%s` no es una sección de delta tipada; un cambio de adopción solo admite `## ADDED Entries`", heading)
+	}
+	if len(delta.Added) == 0 {
+		c.fail(RuleFormat, rel, "la delta tipada no tiene ninguna entrada en `## ADDED Entries`; añade `### <Título>` con su `Origen:` o retira el fichero")
+	}
+	for _, e := range delta.Added {
+		c.entries = append(c.entries, addedEntry{entry: e, file: rel, capability: capability, document: document})
+	}
 }
 
 // lastParen extrae el último "(…)" de un título, sin los paréntesis.
@@ -326,50 +417,71 @@ func countScenarios(body string) int {
 	return count
 }
 
-// checkOrigins aplica la regla de procedencia (RF-ADP-03 d) y devuelve las unidades que
-// citan los `Origen:` (clave `<ruta>#<ancla>`).
+// checkOrigins aplica la regla de procedencia (RF-ADP-03 d) a los requisitos y, después, a
+// las entradas de los documentos tipados, y devuelve las unidades que citan los `Origen:`
+// (clave `<ruta>#<ancla>`). Guarda en c.reqCovered las que cita algún requisito.
 func (c *checker) checkOrigins() map[string]bool {
 	covered := map[string]bool{}
+	c.reqCovered = map[string]bool{}
 	c.units = map[string]map[string]bool{}
 	for _, a := range c.added {
-		origins := adoption.ParseOrigins(a.req.Body)
-		if len(origins) == 0 {
-			c.fail(RuleOrigin, a.req.Name, "el requisito (%s, línea %d) no tiene ninguna línea `Origen: <ruta>#<ancla> (<ID original>)`; añade al menos una", a.file, a.req.Line)
-			continue
+		for _, key := range c.checkHolder(requirementHolder(a)) {
+			covered[key] = true
+			c.reqCovered[key] = true
 		}
-		for _, o := range origins {
-			rel := c.checkOrigin(a, o)
-			if rel != "" {
-				covered[unitKey(rel, o.Anchor)] = true
-			}
+	}
+	for _, e := range c.entries {
+		for _, key := range c.checkHolder(entryHolder(e)) {
+			covered[key] = true
 		}
 	}
 	return covered
 }
 
+// checkHolder resuelve los `Origen:` de un titular y devuelve las claves de las unidades
+// cuya ruta resolvió. Sin ninguno es un fallo `origin`.
+func (c *checker) checkHolder(h originHolder) []string {
+	origins := adoption.ParseOrigins(h.body)
+	if len(origins) == 0 {
+		if h.noun() == "de la entrada" {
+			c.fail(RuleOrigin, h.name, "la entrada «%s» (`%s`, línea %d) no tiene ninguna línea `Origen: <ruta>#<ancla>`; añade al menos una", h.name, h.file, h.line)
+			return nil
+		}
+		c.fail(RuleOrigin, h.name, "el requisito (%s, línea %d) no tiene ninguna línea `Origen: <ruta>#<ancla> (<ID original>)`; añade al menos una", h.file, h.line)
+		return nil
+	}
+	var keys []string
+	for _, o := range origins {
+		if rel := c.checkOrigin(h, o); rel != "" {
+			keys = append(keys, unitKey(rel, o.Anchor))
+		}
+	}
+	return keys
+}
+
 // checkOrigin resuelve un `Origen:` a un fichero y un ancla existentes. Devuelve la ruta
 // normalizada (con `/`), o "" si ni siquiera la ruta resolvió.
-func (c *checker) checkOrigin(a addedRequirement, o adoption.Origin) string {
+func (c *checker) checkOrigin(h originHolder, o adoption.Origin) string {
 	ref := o.Path
 	if o.Anchor != "" {
 		ref += "#" + o.Anchor
 	}
 	if strings.TrimSpace(o.Path) == "" {
-		c.fail(RuleOrigin, a.req.Name, "una línea `Origen:` del requisito (%s) no indica ninguna ruta; usa `Origen: <ruta>#<ancla> (<ID original>)`", a.file)
+		c.fail(RuleOrigin, h.name, "una línea `Origen:` %s (%s) no indica ninguna ruta; usa `Origen: <ruta>#<ancla> (<ID original>)`", h.noun(), h.file)
 		return ""
 	}
 	clean := filepath.Clean(filepath.FromSlash(o.Path))
 	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» apunta fuera del workspace (%s); usa una ruta relativa dentro de %s", a.req.Name, o.Path, pathquote.Quote(c.loc.WorkspaceRoot))
+		c.fail(RuleOrigin, ref, "el `Origen:` %s apunta fuera del workspace (%s); usa una ruta relativa dentro de %s", h.label, o.Path, pathquote.Quote(c.loc.WorkspaceRoot))
 		return ""
 	}
 	rel := filepath.ToSlash(clean)
 	file, ok := insideWorkspace(c.loc.WorkspaceRoot, clean)
 	if !ok {
-		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s»: la ruta %s no existe en el workspace (o queda fuera por un enlace simbólico); corrige la ruta", a.req.Name, rel)
+		c.fail(RuleOrigin, ref, "el `Origen:` %s: la ruta %s no existe en el workspace (o queda fuera por un enlace simbólico); corrige la ruta", h.label, rel)
 		return ""
 	}
-	if c.outsideInventory(a, ref, rel) {
+	if c.outsideInventory(h, ref, rel) {
 		return ""
 	}
 	if o.Anchor == "" {
@@ -389,17 +501,17 @@ func (c *checker) checkOrigin(a addedRequirement, o adoption.Origin) string {
 		c.units[rel] = anchors
 	}
 	if anchors == nil {
-		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» cita un ancla, pero %s es un fichero entero (o no se puede leer) y no admite ancla; quita `#%s`", a.req.Name, rel, o.Anchor)
+		c.fail(RuleOrigin, ref, "el `Origen:` %s cita un ancla, pero %s es un fichero entero (o no se puede leer) y no admite ancla; quita `#%s`", h.label, rel, o.Anchor)
 		return rel
 	}
 	if !anchors[o.Anchor] {
-		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s»: el ancla `#%s` no existe en %s; copia el ancla del inventario (%s)", a.req.Name, o.Anchor, rel, adoption.InventoryFileName)
+		c.fail(RuleOrigin, ref, "el `Origen:` %s: el ancla `#%s` no existe en %s; copia el ancla del inventario (%s)", h.label, o.Anchor, rel, adoption.InventoryFileName)
 		return rel
 	}
 	if _, inScope := c.invUnits[unitKey(rel, o.Anchor)]; c.inv != nil && c.invPaths[rel] && !inScope {
 		widened := adoption.SourceFlags(append(append([]string{}, c.inv.Scope...), rel+"#"+o.Anchor))
-		c.fail(RuleOrigin, ref, "el `Origen:` del requisito «%s» cita `#%s`, que existe en %s pero está fuera del alcance del inventario (%s); cita una unidad del alcance o amplía el alcance con `axiom archive adopt scan --change %s%s`",
-			a.req.Name, o.Anchor, rel, strings.Join(c.inv.Scope, ", "), pathquote.ShellWord(c.change), widened)
+		c.fail(RuleOrigin, ref, "el `Origen:` %s cita `#%s`, que existe en %s pero está fuera del alcance del inventario (%s); cita una unidad del alcance o amplía el alcance con `axiom archive adopt scan --change %s%s`",
+			h.label, o.Anchor, rel, strings.Join(c.inv.Scope, ", "), pathquote.ShellWord(c.change), widened)
 		return rel
 	}
 	return rel
