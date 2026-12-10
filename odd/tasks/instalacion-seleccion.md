@@ -57,7 +57,8 @@ TDD: desactivado como ejecución local (Cortex XDR impide `go test`, decisión d
 
 - Worktree `C:\repos\axiom-wt\instalacion-seleccion\axiom`, rama `fix/instalacion-seleccion`.
 - T1 y T2 con commit; `axiom archive integrate --odd` sin nada que integrar (sin impacto en la spec). PR a mano tras `gofmt -l` y el deadcode ratchet; RED y GREEN en la CI.
+- CI: `TestProductionSizesDoNotGrow` falló porque `run.go` creció (2974 → 2983); las funciones de fusión del estado pasan a `install_state_persist.go` y la línea base de `run.go` baja a 2881.
 
 ## Candidatos a hallazgo
 
-- (ninguno por ahora)
+- (ninguno)
