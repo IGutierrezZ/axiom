@@ -1,8 +1,6 @@
 package sddstatus
 
 import (
-	"strings"
-
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
@@ -32,39 +30,21 @@ func countTaskProgressText(content string) TaskProgress {
 }
 
 // scanTaskPlan counts the checkboxes of one task plan and returns its deferred tasks (H-42/H-45),
-// in file order, with their line, text and reason; File is left to the caller.
+// in file order, with their line, text and reason; File is left to the caller. The checkboxes come
+// from multirole.ScanTaskLines, the single task analyzer the role barrier and the dashboard share
+// (H-85), so every view counts a plan the same way.
 func scanTaskPlan(content string) (TaskProgress, []DeferredTask) {
 	var progress TaskProgress
 	var deferred []DeferredTask
-	fence := ""
-	for index, line := range strings.Split(content, "\n") {
-		// #2480: a checkbox row inside a ``` or ~~~ fence is an example. A fence
-		// closes on a same-character run at least as long as the opener, alone.
-		if run := fencedCodeRun(line); run != "" {
-			switch {
-			case fence == "":
-				fence = run
-			case run[0] == fence[0] && len(run) >= len(fence) && strings.TrimSpace(line) == run:
-				fence = ""
-			}
-			continue
-		}
-		if fence != "" {
-			continue
-		}
-		matches := taskCheckbox.FindStringSubmatch(line)
-		if len(matches) == 0 {
-			continue
-		}
+	for _, task := range multirole.ScanTaskLines(content) {
 		progress.Total++
-		if matches[1] == "x" || matches[1] == "X" {
+		switch {
+		case task.Checked:
 			progress.Completed++
-		} else if reason, ok := multirole.DeferredReason(line); ok {
+		case task.Deferred():
 			progress.Deferred++
-			deferred = append(deferred, DeferredTask{
-				Line: index + 1, Text: strings.TrimSpace(line[len(matches[0]):]), Reason: reason, State: DeferredPending,
-			})
-		} else {
+			deferred = append(deferred, DeferredTask{Line: task.Line, Text: task.Text, Reason: task.DeferredReason, State: DeferredPending})
+		default:
 			progress.Pending++
 		}
 	}

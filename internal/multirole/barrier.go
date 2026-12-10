@@ -12,18 +12,18 @@ var (
 	verdictRegex = regexp.MustCompile(`(?m)^verdict:\s*([a-zA-Z_]+)`)
 )
 
-// CountTasks analiza el contenido de un archivo de tareas markdown y calcula el total, completadas y pendientes.
+// CountTasks analiza el contenido de un archivo de tareas markdown y calcula el total, completadas,
+// pendientes y diferidas con el analizador único ScanTaskLines (H-85): cuenta igual que `axiom sdd
+// status`.
 func CountTasks(content string) RoleTaskProgress {
-	lines := strings.Split(content, "\n")
 	var completed, pending, deferred int
-
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "- [x]") || strings.HasPrefix(trimmed, "- [X]") {
+	for _, task := range ScanTaskLines(content) {
+		switch {
+		case task.Checked:
 			completed++
-		} else if _, ok := DeferredReason(trimmed); ok {
+		case task.Deferred():
 			deferred++
-		} else if strings.HasPrefix(trimmed, "- [ ]") {
+		default:
 			pending++
 		}
 	}
