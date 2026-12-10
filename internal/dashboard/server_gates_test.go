@@ -428,13 +428,34 @@ func TestGateRecordMapsTheRequestToTheCore(t *testing.T) {
 
 	e.gw.stop = gateStopFor(e.root, "integration")
 	integration := map[string]any{"change": "c", "gate": "integration", "digest": "sha256:visto", "decision": "approved", "confirm": true,
-		"evidence": map[string]any{"kind": "pr_merged", "commit": "abc123", "baseRef": "main", "text": "texto"}}
+		"evidence": map[string]any{"kind": "pr_merged", "commit": "abc123", "baseRef": "main"}}
 	if r := e.post("/api/increments/gate", integration); r.Code != http.StatusCreated {
 		t.Fatalf("integration = %d %s", r.Code, r.Raw)
 	}
 	in = e.gw.lastRecord
-	if in.EvidenceKind != kickoff.EvidencePRMerged || in.Commit != "abc123" || in.BaseRef != "main" || in.Evidence != "texto" {
+	if in.EvidenceKind != kickoff.EvidencePRMerged || in.Commit != "abc123" || in.BaseRef != "main" || in.Evidence != "" {
 		t.Fatalf("evidencia mapeada = %+v", in)
+	}
+	integration["evidence"] = map[string]any{"kind": "attestation", "text": "texto"}
+	if r := e.post("/api/increments/gate", integration); r.Code != http.StatusCreated {
+		t.Fatalf("integration attestation = %d %s", r.Code, r.Raw)
+	}
+	if in = e.gw.lastRecord; in.EvidenceKind != kickoff.EvidenceAttestation || in.Evidence != "texto" || in.Commit != "" || in.BaseRef != "" {
+		t.Fatalf("evidencia mapeada = %+v", in)
+	}
+
+	// H-113 y H-114: un campo que la clase no registra se rechaza como en la CLI, sin llamar.
+	for _, evidence := range []map[string]any{
+		{"kind": "pr_merged", "commit": "abc123", "text": "texto"},
+		{"kind": "deployment", "text": "pre", "baseRef": "main"},
+	} {
+		_, before, _ := e.gw.counts()
+		integration["evidence"] = evidence
+		r := e.post("/api/increments/gate", integration)
+		e.wantRefusal(r, http.StatusUnprocessableEntity, sddgate.GateCodeArgsInvalid)
+		if _, after, _ := e.gw.counts(); after != before {
+			t.Fatalf("la evidencia %v no debe llegar al núcleo", evidence)
+		}
 	}
 
 	// Nota 1: evidencia malformada (`pr_merged` sin commit) se rechaza como la CLI, sin llamar.

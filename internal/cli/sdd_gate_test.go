@@ -400,7 +400,7 @@ func TestRunSDDGateRecordIntegrationPRMergedWithoutConfirmedAncestorAppendsNothi
 
 // TestRunSDDGateRecordRefusesEvidenceTheLedgerWouldLose fija H-81 y H-102: una evidencia que Axiom
 // no puede comprobar necesita su texto, y una bandera que la clase no guarda (--commit fuera de
-// pr_merged) no se descarta en silencio; en los dos casos `gate record` rechaza nombrando la bandera
+// pr_merged, --base-ref fuera de pr_merged o --evidence con pr_merged, H-113 y H-114) no se descarta en silencio; en los dos casos `gate record` rechaza nombrando la bandera
 // y no escribe gates.yaml.
 func TestRunSDDGateRecordRefusesEvidenceTheLedgerWouldLose(t *testing.T) {
 	cases := []struct {
@@ -411,6 +411,10 @@ func TestRunSDDGateRecordRefusesEvidenceTheLedgerWouldLose(t *testing.T) {
 		{"deployment sin evidence", []string{"--evidence-kind", "deployment"}, "--evidence-kind deployment requiere --evidence"},
 		// H-102: el SHA de --commit solo lo guarda pr_merged.
 		{"commit con attestation", []string{"--evidence-kind", "attestation", "--evidence", "merges locales", "--commit", "abc1234"}, "`--commit` solo acompaña a `--evidence-kind pr_merged`"},
+		// H-113: pr_merged registra el commit, no el texto de --evidence.
+		{"evidence con pr_merged", []string{"--evidence-kind", "pr_merged", "--commit", "abc1234", "--evidence", "PR 12"}, "`--evidence` no acompaña a `--evidence-kind pr_merged`"},
+		// H-114: solo pr_merged se comprueba contra una rama base.
+		{"base-ref con deployment", []string{"--evidence-kind", "deployment", "--evidence", "pre", "--base-ref", "main"}, "`--base-ref` solo acompaña a `--evidence-kind pr_merged`"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -7,7 +7,7 @@
 
 import { api, escapeHtml } from '../core/api.js';
 import { confirmDialog, promptDialog, toast } from '../core/components.js';
-import { EVIDENCE_KINDS, evidenceAcceptsCommit, evidencePayload } from '../core/gate-evidence.js';
+import { EVIDENCE_KINDS, evidenceAccepts, evidencePayload } from '../core/gate-evidence.js';
 
 const COMMIT_REVIEW_LABEL = {
   notify: 'Avisar de cada commit y seguir (notify)',
@@ -113,10 +113,10 @@ function evidenceHtml(stop) {
   const kinds = EVIDENCE_KINDS.map(([v, l]) => `<option value="${escapeHtml(v)}"${v === 'pr_merged' ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('');
   return '<fieldset class="gate-form" data-gate-evidence><legend>Evidencia de la fusión</legend>'
     + `<label>Tipo <select name="kind" aria-label="Tipo de evidencia" required>${kinds}</select></label>`
-    // Solo `pr_merged` registra el commit: con otra clase el campo se oculta (syncEvidenceFields).
-    + '<label data-evidence-commit>Commit <input type="text" name="commit" class="form-input" autocomplete="off" spellcheck="false" placeholder="commit fusionado"></label>'
-    + '<label>Rama base <input type="text" name="baseRef" class="form-input" autocomplete="off" spellcheck="false" placeholder="rama base"></label>'
-    + '<label>Texto <input type="text" name="text" class="form-input" autocomplete="off" placeholder="texto de la evidencia"></label>'
+    // Cada clase registra sus campos: los demás se ocultan (syncEvidenceFields) y no se envían.
+    + '<label data-evidence-field="commit">Commit <input type="text" name="commit" class="form-input" autocomplete="off" spellcheck="false" placeholder="commit fusionado"></label>'
+    + '<label data-evidence-field="baseRef">Rama base <input type="text" name="baseRef" class="form-input" autocomplete="off" spellcheck="false" placeholder="rama base"></label>'
+    + '<label data-evidence-field="text">Texto <input type="text" name="text" class="form-input" autocomplete="off" placeholder="texto de la evidencia"></label>'
     + '</fieldset>';
 }
 
@@ -180,12 +180,15 @@ function evidenceValue(section) {
   return evidencePayload({ kind: val('kind'), commit: val('commit'), baseRef: val('baseRef'), text: val('text') });
 }
 
-// syncEvidenceFields muestra el campo Commit solo con la clase que lo registra (H-115).
+// syncEvidenceFields muestra cada campo solo con la clase que lo registra: Commit y Rama base con
+// `pr_merged`, Texto con `deployment` y `attestation` (H-113, H-114, H-115).
 function syncEvidenceFields(section) {
   const box = section.querySelector('[data-gate-evidence]');
   if (!box) return;
-  const commit = box.querySelector('[data-evidence-commit]');
-  if (commit) commit.hidden = !evidenceAcceptsCommit(box.querySelector('[name="kind"]').value);
+  const kind = box.querySelector('[name="kind"]').value;
+  box.querySelectorAll('[data-evidence-field]').forEach(label => {
+    label.hidden = !evidenceAccepts(kind, label.getAttribute('data-evidence-field'));
+  });
 }
 
 // exitFlow es el camino de las salidas que aprueban: UN diálogo, el registro y, solo si el registro

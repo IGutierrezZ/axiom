@@ -65,6 +65,40 @@ func TestValidateGateRecordArgs(t *testing.T) {
 			a.Commit = "abc"
 		}), commitOnlyWithPRMerged("deployment")},
 		{"commit sin clase", with(func(a *GateRecordArgs) { a.Commit = "abc" }), commitOnlyWithPRMerged("")},
+		// H-114: --base-ref solo lo usa pr_merged; con otra clase se guardaba sin significado.
+		{"base-ref con pr_merged", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidencePRMerged
+			a.Commit = "abc"
+			a.BaseRef = "develop"
+		}), ""},
+		{"base-ref con deployment", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceDeployment
+			a.Evidence = "pre"
+			a.BaseRef = "main"
+		}), baseRefOnlyWithPRMerged("deployment")},
+		{"base-ref con attestation", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidenceAttestation
+			a.Evidence = "merges locales"
+			a.BaseRef = "main"
+		}), baseRefOnlyWithPRMerged("attestation")},
+		{"base-ref sin clase", with(func(a *GateRecordArgs) { a.BaseRef = "main" }), baseRefOnlyWithPRMerged("")},
+		// H-113: pr_merged registra el commit; el texto de --evidence se perdía.
+		{"evidence con pr_merged", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidencePRMerged
+			a.Commit = "abc"
+			a.Evidence = "PR 12"
+		}), evidenceNotWithPRMerged},
+		{"evidence en blanco con pr_merged", with(func(a *GateRecordArgs) {
+			a.Gate = GateIntegration
+			a.EvidenceKind = EvidencePRMerged
+			a.Commit = "abc"
+			a.Evidence = "  "
+		}), ""},
+		{"evidence sin clase", with(func(a *GateRecordArgs) { a.Evidence = "PR 12" }), evidenceWithoutKind},
 		{"hand-off con rejected", with(func(a *GateRecordArgs) { a.HandOff = true; a.Decision = DecisionRejected; a.Reason = "x" }), "`--hand-off` solo acompaña a `--decision approved`; para iterar usa `axiom sdd gate record --change inc-99-example --gate spec --decision rejected --reason <motivo>` sin `--hand-off`"},
 		{"hand-off en integration", with(func(a *GateRecordArgs) { a.HandOff = true; a.Gate = GateIntegration }), ""},
 		{"hand-off válido", with(func(a *GateRecordArgs) { a.HandOff = true }), ""},
@@ -100,6 +134,18 @@ func commitOnlyWithPRMerged(kind string) string {
 	}
 	return "`--commit` solo acompaña a `--evidence-kind pr_merged`, la única evidencia que comprueba un commit, y " + got + " se perdería sin registrarse; repite `axiom sdd gate record` sin `--commit` y nombra los commits en `--evidence`, o usa `--evidence-kind pr_merged --commit <sha>`"
 }
+
+func baseRefOnlyWithPRMerged(kind string) string {
+	got := "sin `--evidence-kind`"
+	if kind != "" {
+		got = "con `--evidence-kind " + kind + "`"
+	}
+	return "`--base-ref` solo acompaña a `--evidence-kind pr_merged`: es la rama contra la que se comprueba su commit, y " + got + " no significaría nada; repite `axiom sdd gate record` sin `--base-ref`"
+}
+
+const evidenceNotWithPRMerged = "`--evidence` no acompaña a `--evidence-kind pr_merged`: su referencia es el commit de `--commit` y el texto se perdería sin registrarse; repite `axiom sdd gate record` sin `--evidence`, o usa `--evidence-kind attestation --evidence \"<texto>\"` si lo que acreditas es una comprobación"
+
+const evidenceWithoutKind = "`--evidence` solo acompaña a `--evidence-kind deployment` o `attestation`, y sin `--evidence-kind` se perdería sin registrarse; repite `axiom sdd gate record` sin `--evidence`, o añade `--evidence-kind deployment|attestation`"
 
 const deploymentNeedsEvidence = "gate record --evidence-kind deployment requiere --evidence \"<entorno o URL>\" con el despliegue comprobado: Axiom no puede verificar un despliegue, el texto es la única evidencia que queda registrada y esta aprobación cierra las tareas diferidas"
 

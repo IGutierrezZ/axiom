@@ -109,15 +109,16 @@ func TestGateUnpublishedRebuiltFromPublicationState(t *testing.T) {
 	}
 }
 
-// H-115 (RF-WEB-65): el campo Commit del formulario de `integration` solo se ve y se envía con
-// `pr_merged`. La regla vive en core/gate-evidence.js (jstest/gate-evidence.test.mjs); aquí se fija
-// que el formulario la usa al pintar, al cambiar de clase y al componer la evidencia.
+// H-113, H-114 y H-115 (RF-WEB-65): cada campo del formulario de `integration` solo se ve y se
+// envía con la clase que lo registra (Commit y Rama base con `pr_merged`, Texto con `deployment` y
+// `attestation`). La regla vive en core/gate-evidence.js (jstest/gate-evidence.test.mjs); aquí se
+// fija que el formulario la usa al pintar, al cambiar de clase y al componer la evidencia.
 func TestGateEvidenceCommitOnlyWithPRMerged(t *testing.T) {
 	t.Parallel()
 	src := readAsset(t, "js/screens/detalle-puerta.js")
 	for _, marker := range []string{
-		"from '../core/gate-evidence.js'", "data-evidence-commit", "syncEvidenceFields(view.section)",
-		"evidenceAcceptsCommit(", "return evidencePayload(",
+		"from '../core/gate-evidence.js'", `data-evidence-field="commit"`, `data-evidence-field="baseRef"`,
+		`data-evidence-field="text"`, "syncEvidenceFields(view.section)", "evidenceAccepts(", "return evidencePayload(",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("detalle-puerta.js no contiene %q", marker)

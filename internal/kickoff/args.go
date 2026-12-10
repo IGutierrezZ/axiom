@@ -591,11 +591,20 @@ func ValidateGateRecordArgs(parsed GateRecordArgs) error {
 	if parsed.Commit != "" && parsed.EvidenceKind != EvidencePRMerged {
 		// Solo pr_merged lee --commit (cli.evidenceRefFromArgs): con otra clase el SHA se perdía
 		// sin aviso (H-102). Se rechaza, como --commit-review fuera de su compuerta.
-		got := "sin `--evidence-kind`"
-		if parsed.EvidenceKind != "" {
-			got = fmt.Sprintf("con `--evidence-kind %s`", parsed.EvidenceKind)
-		}
-		return fmt.Errorf("`--commit` solo acompaña a `--evidence-kind pr_merged`, la única evidencia que comprueba un commit, y %s se perdería sin registrarse; repite `axiom sdd gate record` sin `--commit` y nombra los commits en `--evidence`, o usa `--evidence-kind pr_merged --commit <sha>`", got)
+		return fmt.Errorf("`--commit` solo acompaña a `--evidence-kind pr_merged`, la única evidencia que comprueba un commit, y %s se perdería sin registrarse; repite `axiom sdd gate record` sin `--commit` y nombra los commits en `--evidence`, o usa `--evidence-kind pr_merged --commit <sha>`", evidenceKindPhrase(parsed.EvidenceKind))
+	}
+	if strings.TrimSpace(parsed.BaseRef) != "" && parsed.EvidenceKind != EvidencePRMerged {
+		// --base-ref es la rama contra la que se comprueba el commit de pr_merged: con otra clase se
+		// guardaba en evidence_base_ref sin significado, y sin clase se perdía (H-114).
+		return fmt.Errorf("`--base-ref` solo acompaña a `--evidence-kind pr_merged`: es la rama contra la que se comprueba su commit, y %s no significaría nada; repite `axiom sdd gate record` sin `--base-ref`", evidenceKindPhrase(parsed.EvidenceKind))
+	}
+	if strings.TrimSpace(parsed.Evidence) != "" && parsed.EvidenceKind == EvidencePRMerged {
+		// pr_merged registra el commit (cli.evidenceRefFromArgs): el texto se perdía sin aviso (H-113).
+		return fmt.Errorf("`--evidence` no acompaña a `--evidence-kind pr_merged`: su referencia es el commit de `--commit` y el texto se perdería sin registrarse; repite `axiom sdd gate record` sin `--evidence`, o usa `--evidence-kind attestation --evidence \"<texto>\"` si lo que acreditas es una comprobación")
+	}
+	if strings.TrimSpace(parsed.Evidence) != "" && parsed.EvidenceKind == "" {
+		// Sin clase no se registra ninguna evidencia: el texto se perdía sin aviso (H-113).
+		return fmt.Errorf("`--evidence` solo acompaña a `--evidence-kind deployment` o `attestation`, y sin `--evidence-kind` se perdería sin registrarse; repite `axiom sdd gate record` sin `--evidence`, o añade `--evidence-kind deployment|attestation`")
 	}
 	if parsed.EvidenceKind == EvidencePRMerged {
 		if strings.TrimSpace(parsed.Commit) == "" {
@@ -605,6 +614,15 @@ func ValidateGateRecordArgs(parsed GateRecordArgs) error {
 		// completa quien lo conoce (design D-22; cli.completeGateBaseRef).
 	}
 	return nil
+}
+
+// evidenceKindPhrase nombra la clase de evidencia de una orden en los rechazos de una bandera que
+// esa clase no registra.
+func evidenceKindPhrase(kind EvidenceKind) string {
+	if kind == "" {
+		return "sin `--evidence-kind`"
+	}
+	return fmt.Sprintf("con `--evidence-kind %s`", kind)
 }
 
 // validateHandOffShape is the pure, shape-only validation of --hand-off (DD-01): it runs before
