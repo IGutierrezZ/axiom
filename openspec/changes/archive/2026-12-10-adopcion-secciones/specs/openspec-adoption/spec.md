@@ -440,7 +440,7 @@ Con un inventario que lleva `scope`, `axiom archive adopt check` DEBE exigir la 
 
 ## ADDED Requirements
 
-### Requirement: `axiom archive adopt status` Informa el Avance de la Adopción por Documento (prov:ADP:1)
+### Requirement: `axiom archive adopt status` Informa el Avance de la Adopción por Documento (RF-ADP-08)
 
 `axiom archive adopt status [--path <dir>] [--json]` DEBE informar, de solo lectura y de forma informativa, el avance de la adopción del proyecto por cada documento del legado. Los documentos del legado son los declarados en `sdd.legacy_sources` (recorridos con las reglas de RF-RID-18) más los documentos citados en los inventarios y en los `Origen:` de los cambios archivados. Para cada documento, DEBE contar sus unidades (las del fichero actual) como adoptadas, descartadas o pendientes:
 

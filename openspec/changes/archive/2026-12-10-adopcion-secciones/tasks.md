@@ -92,7 +92,7 @@ Superficie prohibida (no se edita): `internal/workspace/sdd.go`, `internal/lives
 - [x] 7.3 GREEN: crear `internal/cli/archive_adopt_status.go` con `runArchiveAdoptStatus` y `adoptStatusText`; en `internal/cli/archive_adopt.go` añadir `status` al `switch`, banderas por verbo en `parseAdoptArgs` (sin `--change`, `--source` ni `--exclude` para `status`), `adoptCommandLine("status")` y los mensajes y la ayuda; termina con `0`, no escribe nada y respeta `multirepo` como RF-ADP-06.
 - [x] 7.4 Documentación en el mismo commit: línea de ayuda de `archive adopt` en `cmd/axiom/main.go` (sin añadir líneas), `docs/manual-de-inicio.md` y `docs/migracion-sdd-propio.md` (consultar el avance y lista de verificación), y las menciones de `adopt scan|check` que pasan a incluir `status` en `internal/assets/skills/sdd-spec/SKILL.md`, `internal/assets/skills/sdd-propose/SKILL.md`, `internal/assets/skills/sdd-archive/SKILL.md`, `internal/assets/skills/sdd-archive/references/technical-context-integration.md` y `internal/assets/skills/_shared/project-baseline-convention.md`.
 - [x] 7.5 Verificar: `go test ./internal/adoption -count=1 -run 'TestAdoptionStatus'`, `go test ./internal/cli -count=1 -run 'TestArchiveAdoptStatus'`, `go test ./cmd/axiom -count=1 -run 'TestArchiveHelp'`, `go test ./internal/assets -count=1 -run 'Skill'` y `go vet ./internal/adoption/... ./internal/cli/ ./cmd/axiom/`. Commit de la unidad 7.
-  Cubre: prov:ADP:1
+  Cubre: RF-ADP-08
 
 ## Fase 8: Plantillas por esquema (unidad 8)
 
@@ -108,10 +108,10 @@ Superficie prohibida (no se edita): `internal/workspace/sdd.go`, `internal/lives
 - [x] 9.1 Editar a mano el título (línea 1) y la tabla «Requerimientos de un vistazo» (líneas 23-32) de `openspec/specs/openspec-adoption/spec.md` para añadir RF-ADP-07 y RF-ADP-08 (decisión 14; `Compose` conserva literalmente lo que no es `### Requirement:`).
 - [x] 9.2 Repasar los manuales y skills que queden con la lista antigua de verbos o con el límite anterior (`docs/manual-de-inicio.md`, `docs/migracion-sdd-propio.md`, `docs/usage.md` y las skills nombradas en las fases 1-8), sin tocar la línea 20 de `internal/assets/skills/sdd-spec/references/openspec-adoption.md`.
 - [x] 9.3 Verificar: `go test ./internal/assets ./internal/settings -count=1 -run 'Skill|Catalog'` y `axiom sdd archive-integrate --check --cwd C:\repos\axiom-wt\adopcion-secciones\axiom --change adopcion-secciones`. Commit de la unidad 9. Nota: `go test` de assets/settings no se ejecutó en local (veto del EDR); queda para la CI.
-  Cubre: RF-ADP-07, prov:ADP:1
+  Cubre: RF-ADP-07, RF-ADP-08
 
 ## Fase 10: Cierre
 
 - [x] 10.1 `gofmt -l` sobre `internal/adoption`, `internal/cli`, `cmd/axiom` e `internal/settings`: salida vacía. `go vet` de los paquetes tocados. No ejecutar `bash scripts/pre-pr-check.sh` (lo corre el verbo `pr`) ni la batería completa.
 - [x] 10.2 Comprobar `axiom sdd archive-integrate --check --cwd C:\repos\axiom-wt\adopcion-secciones\axiom --change adopcion-secciones` con todas las unidades hechas y confirmar que ningún fichero de la superficie prohibida figura en `git diff --name-only origin/main`.
-  Cubre: RF-ADP-07, prov:ADP:1
+  Cubre: RF-ADP-07, RF-ADP-08
