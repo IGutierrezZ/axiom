@@ -155,7 +155,7 @@ func (d *Detector) Detect(dirPath string) (*TechDetection, error) {
 	// 8. Orígenes de migración y candidatos a contexto técnico (RF-HUB-10): el inventario
 	// de `axiom archive adopt scan`, de solo lectura. Un fallo del escaneo no impide la
 	// detección: el informe queda ausente.
-	if summary, ok := adoptionSummary(absPath, nil); ok {
+	if summary, _, ok := adoptionSummary(absPath, nil); ok {
 		result.Adoption = &summary
 	}
 
@@ -444,15 +444,15 @@ func linkedWorktreeRefusal(path string) error {
 // entradas de `sdd.legacy_sources` (legacy) o, sin ellas, los documentos de primer nivel del
 // workspace, sin incrementos, bugs, prompts ni artefactos (H-97). Si el plan llega al tope de
 // ficheros, resume el inventario parcial y añade a sus avisos cómo acotarlo; con cualquier
-// otro fallo no hay informe.
-func adoptionSummary(root string, legacy []string) (adoption.Summary, bool) {
+// otro fallo no hay informe. Devuelve también las áreas del plan (adoption.PlanAreas).
+func adoptionSummary(root string, legacy []string) (adoption.Summary, []adoption.Area, bool) {
 	inv, err := adoption.Plan(root, adoption.PlanOptions{LegacySources: legacy})
 	var limit *adoption.LimitError
 	switch {
 	case errors.As(err, &limit):
 		inv.Warnings = append(inv.Warnings, limit.Error())
 	case err != nil:
-		return adoption.Summary{}, false
+		return adoption.Summary{}, nil, false
 	}
-	return adoption.Summarize(inv), true
+	return adoption.Summarize(inv), adoption.PlanAreas(inv), true
 }

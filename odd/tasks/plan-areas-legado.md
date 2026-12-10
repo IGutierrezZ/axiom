@@ -50,7 +50,7 @@ Que el plan de adopción por áreas que el alta (CLI y UI) propone tras registra
 ## Tareas
 
 - [x] **T1 · H-97: plan de orígenes desde el legado** — `adoption.Plan` (legacy_sources, documentos de primer nivel, exclusiones de trabajo, hasta 32 MiB) y `adoptionSummary` del alta y del detector sobre él. Ruta: inline (unidad única, sin motivo de delegación). Pruebas: `internal/adoption/plan_test.go`, `internal/hub/adoption_summary_test.go`.
-- [ ] **T2 · H-32: áreas por sección H2** — `adoption.PlanAreas`, `InitResult.AdoptionAreas` y la instrucción con `--source <doc>#<ancla>` y `adopcion-<sección>`. Ruta: inline. Pruebas: `internal/adoption/plan_test.go`, `internal/hub/init_test.go`.
+- [x] **T2 · H-32: áreas por sección H2** — `adoption.PlanAreas`, `InitResult.AdoptionAreas` y la instrucción con `--source <doc>#<ancla>` y `adopcion-<sección>`. Ruta: inline. Pruebas: `internal/adoption/plan_test.go`, `internal/hub/init_test.go`.
 - [ ] **T3 · H-32/H-97: modal agrupado por áreas y cierre** — `adoptionPanel` y `showAdoptionPanel` agrupan por documento; spec viva integrada con `axiom archive integrate --odd plan-areas-legado`. Ruta: inline. Pruebas: `internal/dashboard/jstest/projectform.test.mjs`.
 
 ## Spec viva
@@ -126,8 +126,9 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 ## Progreso
 
 - 2026-12-10: exploración hecha y documento creado.
-- 2026-12-10: T1 hecha. Local: `gofmt -l` y `go vet ./internal/adoption/ ./internal/hub/` limpios; RED/GREEN de Go en la CI de la PR.
+- 2026-12-10: T1 hecha (`8ea9441e9`). Local: `gofmt -l` y `go vet ./internal/adoption/ ./internal/hub/` limpios; RED/GREEN de Go en la CI de la PR.
+- 2026-12-10: T2 hecha. `go vet` de `internal/adoption`, `internal/hub` e `internal/dashboard` y `gofmt -l` limpios; se actualiza la prueba del panel `internal/dashboard/projects_adoption_test.go` a la instrucción por secciones.
 
 ## Siguiente paso
 
-- T2.
+- T3.

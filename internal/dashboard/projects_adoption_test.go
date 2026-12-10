@@ -60,12 +60,12 @@ func TestProjectsInitReturnsTheAdoptionReportAndInstruction(t *testing.T) {
 	if len(body.Adoption.ContextCandidates) != 1 || body.Adoption.ContextCandidates[0].Mode != "maintained" {
 		t.Fatalf("candidatos = %+v", body.Adoption.ContextCandidates)
 	}
-	for _, want := range []string{"axiom archive adopt scan --path", "--source docs --change adopcion-docs"} {
+	for _, want := range []string{"axiom archive adopt scan --path", "--source docs/requisitos.md#rf-001-alta --change adopcion-rf-001-alta"} {
 		if !strings.Contains(body.AdoptionInstruction, want) {
 			t.Errorf("la instrucción debe contener %q: %s", want, body.AdoptionInstruction)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "openspec", "changes", "adopcion-docs")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "openspec", "changes", "adopcion-rf-001-alta")); !os.IsNotExist(err) {
 		t.Errorf("el dashboard no crea el cambio de adopción (%v)", err)
 	}
 }

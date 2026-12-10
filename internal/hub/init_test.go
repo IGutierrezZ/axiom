@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
 )
 
 // Las pruebas del informe de adopción del alta de proyecto (RF-HUB-11): el alta devuelve el
@@ -26,13 +28,13 @@ func TestInitReturnsTheAdoptionReportAndInstruction(t *testing.T) {
 	if len(res.Adoption.ContextCandidates) != 1 || res.Adoption.ContextCandidates[0].Path != "ARCHITECTURE.md" {
 		t.Fatalf("candidatos = %+v", res.Adoption.ContextCandidates)
 	}
-	for _, want := range []string{"por áreas", "axiom archive adopt scan --path", root, "--source docs --change adopcion-docs", "axiom archive adopt check", "sdd-spec"} {
+	for _, want := range []string{"por áreas", "axiom archive adopt scan --path", root, "--source docs/requisitos.md#rf-001-alta-de-usuario --change adopcion-rf-001-alta-de-usuario", "axiom archive adopt check", "sdd-spec"} {
 		if !strings.Contains(res.AdoptionInstruction, want) {
 			t.Errorf("la instrucción debe contener %q: %s", want, res.AdoptionInstruction)
 		}
 	}
 	// El alta no ejecuta la adopción ni crea el cambio.
-	for _, rel := range []string{"openspec/changes/adopcion-docs", "openspec/changes/adopcion-docs/adoption-inventory.yaml"} {
+	for _, rel := range []string{"openspec/changes/adopcion-rf-001-alta-de-usuario", "openspec/changes/adopcion-rf-001-alta-de-usuario/adoption-inventory.yaml"} {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("el alta no debe crear %s (%v)", rel, err)
 		}
@@ -95,12 +97,50 @@ func TestInitAdoptionInstructionProposesOneChangePerArea(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	for _, want := range []string{"por áreas", "Áreas propuestas (3)", "`prd.md` (cambio `adopcion-prd`)", "`specs/Dominio A` (cambio `adopcion-specs-dominio-a`)", "`specs/dominio-b` (cambio `adopcion-specs-dominio-b`)", "--source <área>", "2 MiB"} {
+	for _, want := range []string{"por áreas", "Áreas propuestas (6)", "`prd.md#rf-001-alta-de-usuario` (cambio `adopcion-prd-rf-001-alta-de-usuario`)", "`specs/Dominio A/requisitos.md#rf-002-baja-de-usuario` (cambio `adopcion-specs-dominio-a-requisitos-rf-002-baja-de-usuario`)", "`specs/dominio-b/requisitos.md#rf-001-alta-de-usuario` (cambio `adopcion-specs-dominio-b-requisitos-rf-001-alta-de-usuario`)", "--source <área>", "avisos"} {
 		if !strings.Contains(res.AdoptionInstruction, want) {
 			t.Errorf("la instrucción debe contener %q: %s", want, res.AdoptionInstruction)
 		}
 	}
 	if strings.Contains(res.AdoptionInstruction, "adopcion-openspec") {
 		t.Errorf("la instrucción ya no propone un único cambio para todo: %s", res.AdoptionInstruction)
+	}
+	if len(res.AdoptionAreas) != 6 {
+		t.Fatalf("un área por sección H2 de los tres documentos: %+v", res.AdoptionAreas)
+	}
+	seen := map[string]bool{}
+	for _, area := range res.AdoptionAreas {
+		if seen[area.Change] || area.Units != 1 {
+			t.Errorf("área %+v: cambio repetido o unidades erróneas", area)
+		}
+		seen[area.Change] = true
+	}
+}
+
+// H-32: el cambio de cada área sale de su sección, sin tildes; si dos áreas darían el mismo
+// nombre se usa la ruta del documento y, si aún coinciden, un sufijo numérico.
+func TestAdoptionAreasNamesOneChangePerArea(t *testing.T) {
+	got := adoptionAreas([]adoption.Area{
+		{Source: "specs/01_requisitos.md#gestión-de-usuarios", Document: "specs/01_requisitos.md"},
+		{Source: "specs/01_requisitos.md#informes", Document: "specs/01_requisitos.md"},
+		{Source: "specs/02_rnf.md#informes", Document: "specs/02_rnf.md"},
+		{Source: "specs/00_Glosario.md", Document: "specs/00_Glosario.md"},
+		{Source: "a/requisitos.md", Document: "a/requisitos.md"},
+		{Source: "a-requisitos.md", Document: "a-requisitos.md"},
+		{Source: "b/requisitos.md", Document: "b/requisitos.md"},
+	})
+	want := []string{
+		"adopcion-gestion-de-usuarios",
+		"adopcion-specs-01-requisitos-informes",
+		"adopcion-specs-02-rnf-informes",
+		"adopcion-00-glosario",
+		"adopcion-a-requisitos",
+		"adopcion-a-requisitos-2",
+		"adopcion-b-requisitos",
+	}
+	for i, area := range got {
+		if area.Change != want[i] {
+			t.Errorf("área %s: cambio %q, quería %q", area.Source, area.Change, want[i])
+		}
 	}
 }

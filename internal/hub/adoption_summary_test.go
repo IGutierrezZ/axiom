@@ -21,7 +21,7 @@ func TestAdoptionSummaryKeepsThePartialInventoryAtTheFileLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	summary, ok := adoptionSummary(root, nil)
+	summary, _, ok := adoptionSummary(root, nil)
 	if !ok || summary.SourceCount != 2000 {
 		t.Fatalf("informe = %v (ok %v), quería el inventario parcial de 2000 orígenes", summary.SourceCount, ok)
 	}
@@ -39,11 +39,11 @@ func TestAdoptionSummaryStartsFromLegacySourcesAndSkipsIncrements(t *testing.T) 
 	writeHubFile(t, root, "legado/increments/US-1/spec.md", adoptionRequisitos)
 	writeHubFile(t, root, "legado/bugs/BUG-1.md", adoptionRequisitos)
 
-	summary, ok := adoptionSummary(root, []string{"legado"})
+	summary, _, ok := adoptionSummary(root, []string{"legado"})
 	if !ok || summary.SourceCount != 1 || summary.Sources[0].Path != "legado/01_requisitos.md" {
 		t.Fatalf("informe = %+v (ok %v), quería solo legado/01_requisitos.md", summary, ok)
 	}
-	summary, ok = adoptionSummary(root, nil)
+	summary, _, ok = adoptionSummary(root, nil)
 	if !ok || summary.SourceCount != 2 {
 		t.Fatalf("sin legado declarado, los documentos de primer nivel: %+v", summary.Sources)
 	}

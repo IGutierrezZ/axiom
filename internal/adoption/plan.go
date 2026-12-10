@@ -206,3 +206,33 @@ func (p *planner) addContext(c ContextCandidate) {
 		p.inv.ContextCandidates = append(p.inv.ContextCandidates, c)
 	}
 }
+
+// Area es un área de adopción del plan: una sección H2 de un documento Markdown
+// (`documento#ancla`) o un documento entero. Source es el valor de `--source`.
+type Area struct {
+	Source   string `json:"source"`
+	Document string `json:"document"`
+	Title    string `json:"title"`
+	Units    int    `json:"units"`
+}
+
+// PlanAreas propone las áreas de adopción de un inventario recién escaneado (H-32): una por
+// sección H2 de cada origen Markdown, con sus subsecciones, y una por documento entero cuando
+// no tiene secciones H2 o no es Markdown. Conserva el orden del inventario y de cada documento.
+func PlanAreas(inv Inventory) []Area {
+	areas := []Area{}
+	for _, src := range inv.Sources {
+		before := len(areas)
+		if src.Kind == KindMarkdown {
+			for i, u := range src.Units {
+				if u.level == 2 {
+					areas = append(areas, Area{Source: src.Path + "#" + u.Anchor, Document: src.Path, Title: u.Title, Units: sectionEnd(src.Units, i) - i})
+				}
+			}
+		}
+		if len(areas) == before {
+			areas = append(areas, Area{Source: src.Path, Document: src.Path, Title: path.Base(src.Path), Units: len(src.Units)})
+		}
+	}
+	return areas
+}

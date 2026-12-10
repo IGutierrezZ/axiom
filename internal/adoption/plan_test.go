@@ -108,3 +108,25 @@ func TestPlanReadsLargeFirstLevelDocuments(t *testing.T) {
 		t.Fatalf("inventario = %+v", inv)
 	}
 }
+
+// H-32: un área por sección H2, con sus H3; un documento sin H2 es un área entera.
+func TestPlanAreasProposesOneAreaPerH2Section(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"specs/01_requisitos.md": "# Requisitos\n\nIntro RF-000.\n\n## Gestión de usuarios\n\n### RF-001 Alta\n\n### RF-002 Baja\n\n## Informes\n\n### RF-003 Mensual\n",
+		"specs/02_glosario.md":   "# Glosario\n\nRF-004 término.\n",
+	})
+	inv, err := Plan(root, PlanOptions{})
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	got := PlanAreas(inv)
+	want := []Area{
+		{Source: "specs/01_requisitos.md#gestión-de-usuarios", Document: "specs/01_requisitos.md", Title: "Gestión de usuarios", Units: 3},
+		{Source: "specs/01_requisitos.md#informes", Document: "specs/01_requisitos.md", Title: "Informes", Units: 2},
+		{Source: "specs/02_glosario.md", Document: "specs/02_glosario.md", Title: "02_glosario.md", Units: 1},
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("áreas = %+v\nquería %+v", got, want)
+	}
+}

@@ -5,7 +5,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/adoption"
@@ -332,16 +331,18 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	// solo lectura, y la instrucción para lanzar la adopción desde el agente. No ejecuta nada
 	// ni crea el cambio de adopción. Un fallo del escaneo deja el informe ausente.
 	var adoptionReport *adoption.Summary
+	var areas []AdoptionArea
 	adoptionInstruction := ""
 	var legacy []string
 	if decl := workspace.ReadDeclarations(configPath); decl.SDD != nil {
 		legacy = decl.SDD.LegacySources
 	}
-	if summary, ok := adoptionSummary(workspaceRoot, legacy); ok {
+	if summary, planned, ok := adoptionSummary(workspaceRoot, legacy); ok {
 		if !summary.Empty() {
 			adoptionReport = &summary
 			if summary.SourceCount > 0 {
-				adoptionInstruction = adoptionInstructionFor(absPath, summary)
+				areas = adoptionAreas(planned)
+				adoptionInstruction = adoptionInstructionFor(absPath, areas)
 			}
 		}
 	}
@@ -355,6 +356,7 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		Notes:               notes,
 		SpecsSkipped:        !writeSpecs,
 		Adoption:            adoptionReport,
+		AdoptionAreas:       areas,
 		AdoptionInstruction: adoptionInstruction,
 	}, nil
 }
@@ -467,17 +469,17 @@ func buildAxiomYamlWithRoles(name, topology, specsRepo, root, domainContext stri
 const maxAdoptionAreas = 8
 
 // adoptionInstructionFor compone la orden y la frase para el agente (RF-HUB-11): adoptar por
-// áreas, un cambio SDD por documento o carpeta, con `scan --source`, porque un solo cambio
-// para todo el repositorio no es revisable ni pasa `adopt check` (H-32). La ruta es la
+// áreas, un cambio SDD por sección H2 o por documento, con `scan --source`, porque un solo
+// cambio para todo el repositorio no es revisable ni pasa `adopt check` (H-32). La ruta es la
 // carpeta maestra, que `axiom archive adopt` resuelve al repositorio de especificaciones.
-func adoptionInstructionFor(masterPath string, summary adoption.Summary) string {
-	areas := adoptionAreas(summary)
+// areas no está vacía.
+func adoptionInstructionFor(masterPath string, areas []AdoptionArea) string {
 	listed := make([]string, 0, maxAdoptionAreas)
 	for i, area := range areas {
 		if i == maxAdoptionAreas {
 			break
 		}
-		listed = append(listed, fmt.Sprintf("`%s` (cambio `%s`)", area, adoptionAreaChange(area)))
+		listed = append(listed, fmt.Sprintf("`%s` (cambio `%s`)", area.Source, area.Change))
 	}
 	more := ""
 	if extra := len(areas) - len(listed); extra > 0 {
@@ -485,37 +487,57 @@ func adoptionInstructionFor(masterPath string, summary adoption.Summary) string 
 	}
 	master := pathquote.Quote(masterPath)
 	first := areas[0]
-	return fmt.Sprintf("Adopta los requisitos previos de este proyecto en OpenSpec por áreas: un cambio SDD por documento o carpeta, no todo el repositorio en un solo cambio. Áreas propuestas (%d): %s%s. Para cada área, crea su cambio SDD, ejecuta `axiom archive adopt scan --path %s --source <área> --change <cambio>` (por ejemplo, `axiom archive adopt scan --path %s --source %s --change %s`) y redacta la delta siguiendo la referencia de adopción de la skill sdd-spec; comprueba el resultado con `axiom archive adopt check --path %s --change <cambio>`, que solo exige la cobertura de esa área, y somete la compuerta `spec` a aprobación humana. Un documento de más de 2 MiB que figure en los avisos es un área propia: adóptalo con `--source <documento>`.",
-		len(areas), strings.Join(listed, ", "), more, master, master, pathquote.ShellWord(first), adoptionAreaChange(first), master)
+	return fmt.Sprintf("Adopta los requisitos previos de este proyecto en OpenSpec por áreas: un cambio SDD por sección o documento, no todo el repositorio en un solo cambio. Áreas propuestas (%d): %s%s. Para cada área, crea su cambio SDD, ejecuta `axiom archive adopt scan --path %s --source <área> --change <cambio>` (por ejemplo, `axiom archive adopt scan --path %s --source %s --change %s`) y redacta la delta siguiendo la referencia de adopción de la skill sdd-spec; comprueba el resultado con `axiom archive adopt check --path %s --change <cambio>`, que solo exige la cobertura de esa área, y somete la compuerta `spec` a aprobación humana. Un documento que figure en los avisos es un área propia: adóptalo con `--source <documento>`.",
+		len(areas), strings.Join(listed, ", "), more, master, master, pathquote.ShellWord(first.Source), first.Change, master)
 }
 
-// adoptionAreas agrupa los orígenes del informe en áreas: la carpeta de cada origen, o el
-// propio documento si está en la raíz. Ordenadas y sin repetir; el informe tiene al menos un
-// origen.
-func adoptionAreas(summary adoption.Summary) []string {
-	seen := map[string]bool{}
-	var areas []string
-	for _, src := range summary.Sources {
-		area := path.Dir(src.Path)
-		if area == "." {
-			area = src.Path
+// adoptionAreas asigna a cada área del plan su cambio propuesto (H-32): `adopcion-` y la
+// sección (o el nombre del documento entero). Si dos áreas darían el mismo nombre, se usa la
+// ruta del documento (seguida de la sección) y, si aún coinciden, un sufijo numérico.
+func adoptionAreas(planned []adoption.Area) []AdoptionArea {
+	base := make([]string, len(planned))
+	count := map[string]int{}
+	for i, a := range planned {
+		base[i] = adoptionAreaSlug(a.Source[len(a.Document):])
+		if base[i] == "" {
+			base[i] = adoptionAreaSlug(path.Base(a.Document))
 		}
-		if !seen[area] {
-			seen[area] = true
-			areas = append(areas, area)
-		}
+		count[base[i]]++
 	}
-	sort.Strings(areas)
+	used := map[string]bool{}
+	areas := make([]AdoptionArea, 0, len(planned))
+	for i, a := range planned {
+		name := base[i]
+		if count[name] > 1 {
+			name = adoptionAreaSlug(a.Document)
+			if a.Source != a.Document {
+				name += "-" + base[i]
+			}
+		}
+		change := "adopcion-" + name
+		for n := 2; used[change]; n++ {
+			change = fmt.Sprintf("adopcion-%s-%d", name, n)
+		}
+		used[change] = true
+		areas = append(areas, AdoptionArea{Area: a, Change: change})
+	}
 	return areas
 }
 
-// adoptionAreaChange propone el nombre del cambio de un área: `adopcion-` y la ruta en
-// minúsculas, sin extensión, con cada tramo que no es letra ASCII ni dígito como un guion.
-func adoptionAreaChange(area string) string {
-	area = strings.TrimSuffix(area, path.Ext(area))
+// adoptionAreaSlug pasa un ancla o un nombre de documento a un tramo de nombre de cambio: en
+// minúsculas, sin extensión ni tildes, con cada tramo que no es letra ASCII ni dígito como un
+// guion.
+func adoptionAreaSlug(name string) string {
+	name = strings.TrimPrefix(name, "#")
+	if ext := path.Ext(name); ext != "" && !strings.ContainsAny(ext, " -") {
+		name = strings.TrimSuffix(name, ext)
+	}
 	var b strings.Builder
 	dash := false
-	for _, r := range strings.ToLower(area) {
+	for _, r := range strings.ToLower(name) {
+		if folded, ok := adoptionAccentFold[r]; ok {
+			r = folded
+		}
 		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
 			b.WriteRune(r)
 			dash = false
@@ -526,5 +548,13 @@ func adoptionAreaChange(area string) string {
 			dash = true
 		}
 	}
-	return "adopcion-" + strings.TrimSuffix(b.String(), "-")
+	return strings.TrimSuffix(b.String(), "-")
+}
+
+// adoptionAccentFold quita la tilde de las vocales y de la ñ y la ç al componer el nombre del
+// cambio, que solo admite ASCII.
+var adoptionAccentFold = map[rune]rune{
+	'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e',
+	'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i', 'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o',
+	'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u', 'ñ': 'n', 'ç': 'c',
 }

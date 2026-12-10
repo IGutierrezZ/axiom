@@ -117,7 +117,16 @@ type InitResult struct {
 	// Adoption es el informe de orígenes de migración y candidatos a technical_context del
 	// repositorio de especificaciones recién dado de alta (RF-HUB-11); nil si no hay ninguno.
 	Adoption *adoption.Summary `json:"adoption,omitempty"`
+	// AdoptionAreas son las áreas de adopción propuestas, una por sección H2 o por documento,
+	// con su cambio (H-32); vacías si el informe no lista ningún origen de requisitos.
+	AdoptionAreas []AdoptionArea `json:"adoption_areas,omitempty"`
 	// AdoptionInstruction es la orden y la frase para lanzar la adopción desde el agente; vacía
 	// si el informe no lista ningún origen de requisitos. El alta no ejecuta nada.
 	AdoptionInstruction string `json:"adoption_instruction,omitempty"`
+}
+
+// AdoptionArea es un área del plan de adopción con el cambio SDD que el alta propone para ella.
+type AdoptionArea struct {
+	adoption.Area
+	Change string `json:"change"`
 }
