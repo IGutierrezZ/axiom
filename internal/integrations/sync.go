@@ -19,6 +19,11 @@ type SyncOptions struct {
 	RetryAbandoned bool
 	// Discard retira las operaciones con esas claves, pendientes o abandonadas, sin entregarlas.
 	Discard []string
+	// DryRun ensaya el reintento (H-108): cada operación que se reintentaría se entrega a su plugin con
+	// un DryRun en el contexto, como en `emit --dry-run`. No toma el cerrojo, no escribe la cola ni
+	// integrations.yaml y no cuenta intentos; Discard y RetryAbandoned solo dicen qué se descartaría y
+	// qué se reactivaría.
+	DryRun bool
 }
 
 // ChangeReport es el resultado de sync sobre una carpeta.
@@ -33,6 +38,10 @@ type ChangeReport struct {
 	Warnings  []string
 	// Skipped indica que la guarda rechazó la carpeta: su cola no se ha tratado y sigue ahí.
 	Skipped bool
+	// Preview y Writes solo se rellenan en dry-run: el resultado del ensayo de cada operación que se
+	// reintentaría, en orden de encolado, y las escrituras que habrían enviado los plugins.
+	Preview []PreviewOperation
+	Writes  []PlannedWrite
 }
 
 // SyncReport es el resultado de sync. Remaining indica que queda alguna operación, pendiente o
@@ -54,7 +63,8 @@ func (d *Dispatcher) Sync(ctx context.Context, opts SyncOptions) (SyncReport, er
 			return report, err
 		}
 		report.Changes = append(report.Changes, change)
-		if change.Skipped || len(change.Pending) > 0 || len(change.Abandoned) > 0 {
+		// En dry-run, Remaining anticipa el sync real: quedaría algo si una entrega fallaría.
+		if change.Skipped || len(change.Pending) > 0 || len(change.Abandoned) > 0 || previewFailed(change.Preview) {
 			report.Remaining = true
 		}
 	}
@@ -120,6 +130,9 @@ func (d *Dispatcher) syncFolder(ctx context.Context, folder Folder, opts SyncOpt
 			report.Warnings = append(report.Warnings, fmt.Sprintf("se salta la cola de %s: %v", folder.Change(), err))
 			return report, nil
 		}
+	}
+	if opts.DryRun {
+		return d.previewFolder(ctx, folder, opts, report)
 	}
 
 	release, err := folder.acquire()
@@ -196,5 +209,56 @@ func (d *Dispatcher) syncFolder(ctx context.Context, folder Folder, opts SyncOpt
 	if err := writeOutbox(folder, outbox); err != nil {
 		return report, fmt.Errorf("actualizar la cola de %s: %w", folder.Change(), err)
 	}
+	return report, nil
+}
+
+// previewFolder es syncFolder en ensayo (H-108): lee la cola sin cerrojo, dice qué se descartaría y
+// entrega en ensayo, en orden de encolado, cada operación que el sync real reintentaría. Las
+// abandonadas que no se reactivarían quedan en Abandoned. No escribe nada.
+func (d *Dispatcher) previewFolder(ctx context.Context, folder Folder, opts SyncOptions, report ChangeReport) (ChangeReport, error) {
+	outbox, err := readOutbox(folder)
+	if err != nil {
+		return report, err
+	}
+
+	discarded := map[string]bool{}
+	for _, key := range opts.Discard {
+		found := false
+		for _, op := range outbox.Operations {
+			if op.Key == key && !discarded[op.Plugin+"\x00"+op.Key] {
+				discarded[op.Plugin+"\x00"+op.Key] = true
+				report.Discarded = append(report.Discarded, opReport(op, ReportDiscarded))
+				found = true
+			}
+		}
+		if !found {
+			report.Warnings = append(report.Warnings, fmt.Sprintf("no hay ninguna operación con la clave %q en la cola de %s", key, folder.Change()))
+		}
+	}
+
+	dry := &DryRun{}
+	links, linksErr := readLinks(folder)
+	for _, op := range outbox.Operations {
+		if discarded[op.Plugin+"\x00"+op.Key] {
+			continue
+		}
+		if op.State == StateAbandoned && !opts.RetryAbandoned {
+			report.Abandoned = append(report.Abandoned, opReport(op, ReportAbandoned))
+			continue
+		}
+		cfg, configured := d.activeConfig(op.Plugin)
+		switch {
+		case !configured:
+			report.Preview = append(report.Preview, PreviewOperation{Key: op.Key, Plugin: op.Plugin, Result: ReasonPluginNotConfigured})
+		case linksErr != nil:
+			report.Preview = append(report.Preview, PreviewOperation{Key: op.Key, Plugin: op.Plugin, Result: PreviewFailed,
+				Error: sanitizeError(linksErr, newSecretTracker())})
+		default:
+			opCtx, cancel := context.WithTimeout(WithDryRun(ctx, dry), d.perOp())
+			report.Preview = append(report.Preview, d.previewDelivery(opCtx, op.Event, cfg, links.Links, &report.Warnings))
+			cancel()
+		}
+	}
+	report.Writes = dry.Writes()
 	return report, nil
 }

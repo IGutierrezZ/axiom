@@ -190,3 +190,51 @@ func countWIQL(e *tasksEnv) int {
 	}
 	return n
 }
+
+// H-108: `sync --dry-run` ensaya el reintento de la cola: lista las escrituras previstas, no entrega
+// nada al plugin, no cambia la cola ni cuenta intentos; sale con 1 si el sync real dejaría algo.
+func TestIntegrationsSyncDryRunPlansTheRetryWithoutTouchingTheQueue(t *testing.T) {
+	root, changeRoot, fake := integrationsWorkspace(t, fakeBlock)
+	captureIntegrationWarnings(t)
+	fake.FailAlways(errors.New("tracker caído"))
+	dispatchIntegrationEvent(locateIntegrations(t, root), changeRoot, "gate.spec.approved", func() integrations.Event { return specEventFor("x") })
+	fake.Recover()
+	queue := filepath.Join(changeRoot, ".integrations-outbox.yaml")
+	before, err := os.ReadFile(queue)
+	if err != nil {
+		t.Fatalf("la entrega fallida queda en la cola: %v", err)
+	}
+
+	code, out, errOut := runIntegrationsCLI(t, "", "sync", "--cwd", root, "--dry-run", "--json")
+
+	var got integrationsSyncJSON
+	if err := json.Unmarshal([]byte(out), &got); err != nil || code != 0 || !got.DryRun || got.Remaining || len(got.Changes) != 1 {
+		t.Fatalf("código %d, salida %s, stderr %q, %v", code, out, errOut, err)
+	}
+	change := got.Changes[0]
+	if len(change.Preview) != 1 || change.Preview[0].Key != "gate.spec.approved/x/dabc" || change.Preview[0].Result != integrations.PreviewPlanned ||
+		len(change.Delivered) != 0 {
+		t.Fatalf("ensayo = %+v", change)
+	}
+	assertPlannedWrite(t, change.PlannedWrites, "POST", "entregar gate.spec.approved/x/dabc")
+	if after, err := os.ReadFile(queue); err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("el dry-run no cambia la cola: %v\nantes:\n%s\ndespués:\n%s", err, before, after)
+	}
+	if len(fake.Delivered()) != 0 || fileExistsCLI(filepath.Join(changeRoot, integrations.LinksFile)) {
+		t.Errorf("el dry-run no entrega ni vincula: %v", fake.DeliveredKeys())
+	}
+
+	code, text, _ := runIntegrationsCLI(t, "", "sync", "--cwd", root, "--dry-run")
+	if code != 0 || !strings.Contains(text, "en ensayo") || !strings.Contains(text, "no se ha escrito nada") || !strings.Contains(text, "planned") {
+		t.Fatalf("texto: %d %q", code, text)
+	}
+
+	fake.FailAlways(errors.New("tracker caído"))
+	code, _, errOut = runIntegrationsCLI(t, "", "sync", "--cwd", root, "--dry-run")
+	if code != 1 || !strings.Contains(errOut, "fallaría") || !strings.Contains(errOut, "tracker caído") {
+		t.Fatalf("una entrega que fallaría sale con 1: %d %q", code, errOut)
+	}
+	if after, _ := os.ReadFile(queue); !bytes.Equal(before, after) {
+		t.Fatal("el dry-run fallido tampoco cuenta intentos")
+	}
+}
