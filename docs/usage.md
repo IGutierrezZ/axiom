@@ -344,7 +344,7 @@ axiom ui --print-url     # imprime el enlace de sesión (un solo uso, 60 s) en l
 axiom ui --rotate-secret # regenera el secreto del panel (invalida todas las sesiones) y arranca con una sesión nueva
 ```
 
-Es idempotente: si ya hay un Axiom propio escuchando en el puerto, solo abre la ventana con una sesión nueva. Si lo ocupa otra aplicación, falla con un error que sugiere `--port`. Si lo atiende un dashboard de Axiom que no acepta tu sesión (de otro usuario de la máquina o de una versión anterior), tampoco lo abre y sugiere `--port`.
+Es idempotente: si ya hay un Axiom propio escuchando en el puerto, solo abre la ventana con una sesión nueva; si ese panel sirve otro espacio de trabajo (`GET /api/health` publica su ruta en `workspace`), avisa antes, nombrando ambos, y sugiere cambiar de proyecto en el panel o abrir uno propio con `--port`, también con `--print-url`. Si lo ocupa otra aplicación, falla con un error que sugiere `--port`. Si lo atiende un dashboard de Axiom que no acepta tu sesión (de otro usuario de la máquina o de una versión anterior), tampoco lo abre y sugiere `--port`.
 
 #### Sesión del panel
 
