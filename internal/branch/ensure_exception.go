@@ -3,6 +3,8 @@ package branch
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
@@ -20,8 +22,14 @@ func ensureInvocation(operation, change, cwd string, lane Lane, exceptions Excep
 	if lane == LaneODD {
 		builder.WriteString(" --lane " + string(lane))
 	}
+	if exceptions.Prefix != "" {
+		builder.WriteString(" --prefix " + exceptions.Prefix)
+	}
+	for _, value := range branchFlagValues(exceptions) {
+		builder.WriteString(" --branch " + value)
+	}
 	for _, flag := range []struct{ name, value string }{
-		{"--prefix", exceptions.Prefix}, {"--branch", exceptions.Branch}, {"--base", exceptions.Base}, {"--kind", exceptions.Kind},
+		{"--base", exceptions.Base}, {"--kind", exceptions.Kind},
 	} {
 		if flag.value != "" {
 			builder.WriteString(" " + flag.name + " " + flag.value)
@@ -70,6 +78,21 @@ func ExceptionConflict(operation, change, cwd string, lane Lane, materialized, r
 		}
 		fields = append(fields, field.name)
 		parts = append(parts, fmt.Sprintf("%s: registrada %s, pedida «%s»", field.flag, registered, field.asked))
+	}
+	// `--branch <repo>=<rama>` (H-79), por orden de repositorio.
+	for _, repository := range slices.Sorted(maps.Keys(requested.Branches)) {
+		asked, registered := requested.Branches[repository], materialized.Branches[repository]
+		if asked == registered {
+			continue
+		}
+		shown := "la de la política"
+		if registered != "" {
+			shown = "«" + registered + "»"
+		}
+		if !slices.Contains(fields, "branch") {
+			fields = append(fields, "branch")
+		}
+		parts = append(parts, fmt.Sprintf("--branch %s=: registrada %s, pedida «%s»", repository, shown, asked))
 	}
 	return &Refusal{
 		Code: CodePlanConflict,

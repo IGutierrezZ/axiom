@@ -423,7 +423,7 @@ func TestEnsureArchivePrefixNamesTheBranchAndIsRegistered(t *testing.T) {
 		t.Error("`--prefix` solo nombra la rama de archivado: no se crea ninguna rama con el prefijo del cambio")
 	}
 	record := loadRecord(t, repo, "x")
-	if record.ArchivePrefix != "doc" || record.Exceptions != (branch.Exceptions{}) {
+	if record.ArchivePrefix != "doc" || !record.Exceptions.IsZero() {
 		t.Errorf("registro: archivePrefix %q, excepciones %+v; se esperaba doc y ninguna excepción del cambio", record.ArchivePrefix, record.Exceptions)
 	}
 	first := resultJSON(t, result)

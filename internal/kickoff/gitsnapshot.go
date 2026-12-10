@@ -55,6 +55,8 @@ type GitExceptions struct {
 	Branch string `yaml:"branch,omitempty"`
 	Base   string `yaml:"base,omitempty"`
 	Kind   string `yaml:"kind,omitempty"`
+	// Branches son los `--branch <repo>=<rama>` del sellado (H-79), por nombre de repositorio.
+	Branches map[string]string `yaml:"branches,omitempty"`
 }
 
 // GitSnapshotRepo es la política de un repositorio del cambio.
@@ -143,6 +145,11 @@ func (g GitSnapshot) Validate() error {
 		if e.Branch != "" {
 			if err := gitref.ValidRefName(e.Branch); err != nil {
 				return fmt.Errorf("kickoff: git.exceptions.branch %q no es válido: %w", e.Branch, err)
+			}
+		}
+		for repository, name := range e.Branches {
+			if err := gitref.ValidRefName(name); err != nil {
+				return fmt.Errorf("kickoff: git.exceptions.branches[%s] %q no es válido: %w", repository, name, err)
 			}
 		}
 		if e.Base != "" {

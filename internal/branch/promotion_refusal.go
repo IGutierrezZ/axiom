@@ -39,8 +39,14 @@ func (a EnsureArgs) Invocation() string {
 	if a.Mode != "" {
 		command.WriteString(" --mode " + string(a.Mode))
 	}
+	if a.Exceptions.Prefix != "" {
+		command.WriteString(" --prefix " + flagValue(a.Exceptions.Prefix))
+	}
+	for _, value := range branchFlagValues(a.Exceptions) {
+		command.WriteString(" --branch " + flagValue(value))
+	}
 	for _, flag := range []struct{ name, value string }{
-		{"--prefix", a.Exceptions.Prefix}, {"--branch", a.Exceptions.Branch}, {"--base", a.Exceptions.Base}, {"--kind", a.Exceptions.Kind},
+		{"--base", a.Exceptions.Base}, {"--kind", a.Exceptions.Kind},
 	} {
 		if flag.value != "" {
 			command.WriteString(" " + flag.name + " " + flagValue(flag.value))

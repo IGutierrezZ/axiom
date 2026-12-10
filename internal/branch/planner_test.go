@@ -598,6 +598,24 @@ func TestPlanExceptionsPrevailOverTheWholePolicy(t *testing.T) {
 			t.Errorf("las ramas de rol salen de la de seguimiento y su PR va hacia ella: %+v", repo.Branches)
 		}
 	})
+	// H-79: `--branch <repo>=<rama>` nombra la rama del cambio de un solo repositorio, como
+	// `--promotion <repo>=<modo>`; el valor sin cualificar sigue valiendo para los demás.
+	t.Run("--branch <repo>=<rama> nombra la rama de cada repositorio", func(t *testing.T) {
+		in := twoRepositories()
+		in.Exceptions = Exceptions{Branch: "inc/x", Branches: map[string]string{"repo-backend": "fix/5978", "repo-frontend": "feature/ui-5978"}}
+		want := map[string]string{"axiom": "inc/x", "repo-backend": "fix/5978", "repo-frontend": "feature/ui-5978"}
+		for _, repo := range mustPlan(t, in).Repositories {
+			wantNames(t, repo.Name+": ramas", branchNames(repo), want[repo.Name])
+		}
+	})
+	t.Run("sin valor sin cualificar, los demás repositorios siguen la política", func(t *testing.T) {
+		in := twoRepositories()
+		in.Exceptions = Exceptions{Branches: map[string]string{"repo-backend": "fix/5978"}}
+		want := map[string]string{"axiom": "inc/x", "repo-backend": "fix/5978", "repo-frontend": "ui/x"}
+		for _, repo := range mustPlan(t, in).Repositories {
+			wantNames(t, repo.Name+": ramas", branchNames(repo), want[repo.Name])
+		}
+	})
 	t.Run("--branch gana a --prefix", func(t *testing.T) {
 		in := embeddedInput("x")
 		in.Exceptions = Exceptions{Prefix: "fix", Branch: "inc/x"}

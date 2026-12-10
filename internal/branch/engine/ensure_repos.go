@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
@@ -60,6 +62,20 @@ func mergeExceptions(operation, cwd, change string, lane branch.Lane, record *br
 			conflict = true
 		default:
 			*field.effective = field.requested
+		}
+	}
+	// `--branch <repo>=<rama>` (H-79): la misma regla, repositorio a repositorio.
+	effective.Branches = maps.Clone(effective.Branches)
+	for repository, name := range requested.Branches {
+		switch {
+		case effective.Branches[repository] == name:
+		case materialized:
+			conflict = true
+		default:
+			if effective.Branches == nil {
+				effective.Branches = map[string]string{}
+			}
+			effective.Branches[repository] = name
 		}
 	}
 	if conflict {
@@ -239,4 +255,30 @@ func (e *Engine) checkSpecsRepositories(ctx context.Context, operation, cwd stri
 		}
 	}
 	return nil
+}
+
+// unknownBranchRepository rechaza el primer `--branch <repo>=<rama>` pedido cuyo repositorio no es
+// del plan (H-79), por orden de nombre; nil si todos lo son.
+func unknownBranchRepository(plan branch.ChangePlan, args branch.EnsureArgs) *branch.Refusal {
+	names := make([]string, 0, len(plan.Repositories))
+	for _, repo := range plan.Repositories {
+		names = append(names, repo.Name)
+	}
+	for _, repository := range slices.Sorted(maps.Keys(args.Exceptions.Branches)) {
+		if !slices.Contains(names, repository) {
+			return branch.UnknownBranchRepository(args, repository, names)
+		}
+	}
+	return nil
+}
+
+// planEnsure es el plan interactivo de `ensure` (con la promoción resuelta) y, antes de cualquier
+// fetch o escritura, la comprobación de que cada `--branch <repo>=<rama>` nombra un repositorio
+// del plan (H-79), como `--promotion`.
+func (e *Engine) planEnsure(ctx context.Context, facts *changeFacts, args branch.EnsureArgs, promotions []branch.PromotionRequest) (branch.ChangePlan, []string, *branch.Refusal) {
+	plan, warnings, refusal := e.planWithPromotion(ctx, facts, promotionRequest{interactive: true, requested: promotions, args: args})
+	if refusal == nil {
+		refusal = unknownBranchRepository(plan, args)
+	}
+	return plan, warnings, refusal
 }

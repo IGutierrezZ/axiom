@@ -19,7 +19,7 @@ func TestBranchEnsureHelpDocumentsTheExceptionFlagsTheMultirepoAndTheOddLane(t *
 		t.Fatalf("código %d, stderr %q; se esperaba 0 y stderr vacío", code, stderr)
 	}
 	for _, want := range []string{
-		"--prefix <prefijo>", "--branch <rama>", "--base <ref>", "--kind feature|fix", "--repo <ruta>", "repetible",
+		"--prefix <prefijo>", "--branch <rama>", "<repo>=<rama>", "--base <ref>", "--kind feature|fix", "--repo <ruta>", "repetible",
 		"invalid_name", "plan_conflict", "specs_repo_not_on_integration", "--lane odd", "odd/tasks/<cambio>.md", "kickoff",
 	} {
 		if !strings.Contains(stdout, want) {
@@ -41,6 +41,11 @@ func TestBranchEnsureExceptionFlagsUsageErrorsExitWithCode2(t *testing.T) {
 		{"un repositorio vacío entre varios", []string{"ensure", "--change", "x", "--repo", "a", "--repo", ""}, "--repo"},
 		{"--prefix sin valor", []string{"ensure", "--change", "x", "--prefix"}, "prefix"},
 		{"--repo sin valor", []string{"ensure", "--change", "x", "--repo"}, "repo"},
+		// H-79: la gramática de `--branch <repo>=<rama>`, como la de `--promotion`.
+		{"--branch sin repositorio", []string{"ensure", "--change", "x", "--branch", "=fix/a"}, "no nombra el repositorio"},
+		{"--branch sin rama", []string{"ensure", "--change", "x", "--branch", "api="}, "no indica la rama"},
+		{"--branch sin cualificar dos veces", []string{"ensure", "--change", "x", "--branch", "a", "--branch", "b"}, "solo se admite una vez"},
+		{"--branch con el repositorio repetido", []string{"ensure", "--change", "x", "--branch", "api=a", "--branch", "api=b"}, "repite el repositorio"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

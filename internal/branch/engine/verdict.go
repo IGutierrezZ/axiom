@@ -322,3 +322,14 @@ func rolesTouching(loc workspace.Location, root string, sealed []string) []strin
 	})
 	return touching
 }
+
+// recordedRepoName es el nombre, en el registro, del repositorio con ese git common dir (el de
+// `--branch <repo>=<rama>`, H-79), o "" si el registro no lo tiene.
+func recordedRepoName(record *branch.Record, commonDir string) string {
+	for _, repo := range record.Repositories {
+		if pathidentity.SameDirectory(repo.CommonDir, commonDir) {
+			return repo.Name
+		}
+	}
+	return ""
+}

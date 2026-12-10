@@ -174,7 +174,7 @@ func (e *Engine) Ensure(ctx context.Context, r EnsureRequest) branch.Result {
 	if r.Archive {
 		plan, refusal = branch.Plan(facts.input)
 	} else {
-		plan, promotionWarnings, refusal = e.planWithPromotion(ctx, &facts, promotionRequest{interactive: true, requested: r.Promotions, args: ensureArgs(command, r)})
+		plan, promotionWarnings, refusal = e.planEnsure(ctx, &facts, ensureArgs(command, r), r.Promotions)
 	}
 	if refusal != nil {
 		return refused(refusal)
