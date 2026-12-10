@@ -89,6 +89,8 @@ func TestGateUnpublishedRebuiltFromPublicationState(t *testing.T) {
 		"function pendingOf", `d.executionStyle !== "checkpointed"`, `pub.state !== "pending"`,
 		"(res && res.unpublished) || pendingOf(view)", `pub.state !== "unavailable"`, "pub.unavailable",
 		"code_unpublished", "pub.pushCommand",
+		// H-112: lo ajeno nombra los cambios que publicar antes, sin orden de push.
+		"foreign_unpublished", "pub.foreignChanges", "pub.foreignConfig",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("detalle-puerta.js no contiene %q", marker)

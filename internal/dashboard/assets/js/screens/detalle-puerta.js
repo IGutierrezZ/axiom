@@ -84,6 +84,13 @@ function unpublishedHtml(u) {
 }
 
 function publicationHtml(pub) {
+  if (pub && pub.state === 'foreign_unpublished') {
+    // Lo ajeno se publica con su propio cambio (H-112): nunca se propone el push de la rama.
+    const changes = (pub.foreignChanges || []).map(c => `<li>Publica antes el cambio <code>${escapeHtml(c)}</code>: <code>axiom sdd publish --change ${escapeHtml(c)}</code></li>`).join('');
+    const config = pub.foreignConfig ? `<li>Revisa los commits de <code>${escapeHtml(pub.foreignConfig)}</code> y súbelos tú: no es documento de ningún cambio.</li>` : '';
+    return '<div class="gate-form"><p class="ix-more">La rama tiene commits sin subir con documentos ajenos a este cambio:</p>'
+      + `<ul>${changes}${config}</ul></div>`;
+  }
   if (!pub || pub.state !== 'code_unpublished') return '';
   // El push de código es de la persona: se muestra como texto y jamás se ejecuta desde aquí.
   return '<div class="gate-form"><p class="ix-more">Hay commits de código sin publicar. Súbelos tú desde tu terminal:</p>'

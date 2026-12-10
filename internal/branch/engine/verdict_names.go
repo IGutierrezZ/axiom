@@ -37,7 +37,8 @@ func expectedNames(q VerdictQuery, loc workspace.Location, record *branch.Record
 	recordedChange, recordedRoles, recordedArchive := recordedBranches(record, repo.common)
 	var recordedException, rawPrefix string
 	if record != nil {
-		recordedException, rawPrefix = record.Exceptions.Branch, record.Exceptions.Prefix
+		// H-79: el `--branch <repo>=<rama>` registrado rige solo en su repositorio.
+		recordedException, rawPrefix = record.Exceptions.BranchFor(recordedRepoName(record, repo.common)), record.Exceptions.Prefix
 	}
 	recordedPrefix := rawPrefix
 	if recordedPrefix == "" {

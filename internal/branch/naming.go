@@ -2,6 +2,8 @@ package branch
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/gitref"
@@ -66,6 +68,14 @@ func validateExceptions(in PlanInput) *Refusal {
 			return invalidName("--branch", "el nombre de rama indicado con --branch", name, err,
 				fmt.Sprintf("repite la orden con un nombre de rama válido: `axiom branch %s --change %s --branch <rama> --cwd %s`",
 					in.Operation, in.Change, pathquote.Quote(in.Master)))
+		}
+	}
+	for _, repository := range slices.Sorted(maps.Keys(in.Exceptions.Branches)) {
+		name := in.Exceptions.Branches[repository]
+		if err := gitref.ValidRefName(name); err != nil {
+			return invalidName("--branch", "el nombre de rama indicado con --branch para el repositorio "+repository, name, err,
+				fmt.Sprintf("repite la orden con un nombre de rama válido: `axiom branch %s --change %s --branch %s=<rama> --cwd %s`",
+					in.Operation, in.Change, repository, pathquote.Quote(in.Master)))
 		}
 	}
 	return nil
