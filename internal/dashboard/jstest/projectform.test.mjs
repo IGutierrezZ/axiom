@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   splitList, roleKeyFor, repoPathProblem, buildRoles, specsRepositoryProblem,
   validateProjectForm, violationsFromError, adapterOptions, adapterWarning, adoptionPanel,
-  joinSummary, joinRequest
+  joinSummary, joinRequest, normalizeRepoPath, repoLabel, buildRepositories
 } from '../assets/js/core/projectform.js';
 
 test('splitList limpia espacios y entradas vacías', () => {
@@ -70,7 +70,7 @@ test('specsRepositoryProblem: obligatorio, distinto de la raíz y dentro del pro
 
 test('validateProjectForm según la topología', () => {
   const embedded = validateProjectForm({ path: '/p', cards: [{ key: 'x', repos: '/abs' }], topology: 'monorepo-embedded' });
-  assert.deepEqual(embedded, { roles: [], specsRepository: '', violations: [] });
+  assert.deepEqual(embedded, { roles: [], specsRepository: '', violations: [], warnings: [] });
 
   const multi = validateProjectForm({ path: ' ', cards: [{ key: 'api' }], topology: 'multirepo', specsRepository: ' specs ' });
   assert.equal(multi.specsRepository, 'specs');
@@ -80,6 +80,47 @@ test('validateProjectForm según la topología', () => {
   const missingSpecs = validateProjectForm({ path: '/p', cards: [], topology: 'multirepo', specsRepository: '' });
   assert.equal(missingSpecs.specsRepository, '');
   assert.equal(missingSpecs.violations.length, 1);
+});
+
+test('normalizeRepoPath y repoLabel: rutas con «/» y la carpeta como etiqueta', () => {
+  assert.equal(normalizeRepoPath(' .\\repos\\api\\ '), 'repos/api');
+  assert.equal(normalizeRepoPath('./'), '.');
+  assert.equal(normalizeRepoPath('  '), '');
+  assert.equal(repoLabel('repos/api'), 'api');
+  assert.equal(repoLabel('C:\\repos\\proj'), 'proj');
+  assert.equal(repoLabel('.'), '.');
+});
+
+test('buildRepositories ignora las filas vacías y rechaza rutas fuera o repetidas', () => {
+  const { repositories, violations } = buildRepositories(['api', '', ' web/ ', 'API', '/abs', '../fuera']);
+  assert.deepEqual(repositories, [{ path: 'api', label: 'api' }, { path: 'web', label: 'web' }]);
+  assert.deepEqual(violations, [
+    'El repositorio «API» está repetido.',
+    'El repositorio «/abs» es una ruta absoluta: debe ser relativa a la carpeta del proyecto.',
+    'El repositorio «../fuera» sale de la carpeta del proyecto: debe quedar dentro de ella.'
+  ]);
+});
+
+test('alta multirepo con repositorios: fullstack por defecto, roles con varios y avisos', () => {
+  const base = { path: 'C:\\repos\\proj', topology: 'multirepo', specsRepository: 'specs', repositories: ['api', 'worker', 'web'] };
+
+  const noRoles = validateProjectForm({ ...base, cards: [] });
+  assert.deepEqual(noRoles.violations, []);
+  assert.deepEqual(noRoles.roles, [{ key: 'fullstack', name: 'proj Fullstack', repositories: ['api', 'worker', 'web'], non_blocking: false }]);
+  assert.deepEqual(noRoles.warnings, []);
+  assert.equal(validateProjectForm({ ...base, name: 'Ludeka', cards: [] }).roles[0].name, 'Ludeka Fullstack');
+
+  const roles = validateProjectForm({ ...base, cards: [{ key: 'back', repos: ['api', 'Worker'] }, { key: 'qa', repos: ['api'] }] });
+  assert.deepEqual(roles.violations, []);
+  assert.deepEqual(roles.roles.map(r => [r.key, r.repositories]), [['back', ['api', 'worker']], ['qa', ['api']]]);
+  assert.deepEqual(roles.warnings, ['El repositorio «web» (web) no está en ningún rol: Axiom no lo gestionará.']);
+
+  const empty = validateProjectForm({ ...base, cards: [{ key: 'back', repos: ['api', 'worker', 'web'] }, { key: 'front', repos: [] }] });
+  assert.deepEqual(empty.violations, ['El rol «front» no tiene repositorios: marca al menos uno de la lista.']);
+
+  const noList = validateProjectForm({ ...base, repositories: [], cards: [] });
+  assert.deepEqual(noList.roles, []);
+  assert.deepEqual(validateProjectForm({ ...base, repositories: undefined, cards: [{ key: 'web' }] }).roles[0].repositories, ['.']);
 });
 
 test('violationsFromError prefiere las violaciones del servidor', () => {
