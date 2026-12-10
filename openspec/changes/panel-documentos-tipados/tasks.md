@@ -23,13 +23,13 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
 
 ## Fase 1: Unidad 1, `DeclaredPaths` en `workspace` (Decisión 5)
 
-- [ ] 1.1 RED: crear `internal/workspace/declarations_paths_test.go` con una tabla: receptor `nil` da `nil`; solo `maintained`; `maintained` y `reference` juntos en orden, con `entry` tras `paths` en cada modo.
+- [x] 1.1 RED: crear `internal/workspace/declarations_paths_test.go` con una tabla: receptor `nil` da `nil`; solo `maintained`; `maintained` y `reference` juntos en orden, con `entry` tras `paths` en cada modo.
   Cubre: prov:LDO:4 (Decisión 5, exclusiones únicas del legado).
-- [ ] 1.2 Añadir `func (c *TechnicalContextConfig) DeclaredPaths() []string` en `internal/workspace/declarations.go`, con receptor `nil` admitido y el orden actual (`maintained`, luego `reference`; `paths`, luego `entry`).
-- [ ] 1.3 Sustituir `technicalContextPaths` por `DeclaredPaths()` en `internal/cli/archive_adopt.go`, `internal/cli/archive_adopt_status.go` y `internal/cli/legacy_ids.go` (dos llamadas), y borrar la función privada de `internal/cli/archive_adopt.go` en el mismo commit.
+- [x] 1.2 Añadir `func (c *TechnicalContextConfig) DeclaredPaths() []string` en `internal/workspace/declarations.go`, con receptor `nil` admitido y el orden actual (`maintained`, luego `reference`; `paths`, luego `entry`).
+- [x] 1.3 Sustituir `technicalContextPaths` por `DeclaredPaths()` en `internal/cli/archive_adopt.go`, `internal/cli/archive_adopt_status.go` y `internal/cli/legacy_ids.go` (dos llamadas), y borrar la función privada de `internal/cli/archive_adopt.go` en el mismo commit.
   Sin cambio de comportamiento de la CLI. No hay cambios de código en `cmd/axiom` (Decisión 11): la CLI hereda el catálogo de `livingdoc` sin modificar `cmd/axiom/main.go`.
   Verificación local: `gofmt -l internal/workspace internal/cli`; `go vet ./internal/workspace/... ./internal/cli/...`. En CI: pruebas existentes de `internal/cli` y la nueva de `workspace`.
-- [ ] 1.4 Commit `refactor(workspace): promover DeclaredPaths de technical_context`.
+- [x] 1.4 Commit `refactor(workspace): promover DeclaredPaths de technical_context`.
 
 ## Fase 2: Unidad 2, documentos tipados en `livingdoc` (Decisiones 1-4)
 

@@ -18,6 +18,26 @@ type TechnicalContextConfig struct {
 	Reference  *ContextMode `yaml:"reference,omitempty"`
 }
 
+// DeclaredPaths devuelve las rutas declaradas en technical_context (sus `paths` y su
+// `entry`, primero `maintained` y luego `reference`), que `scan` no recorre por defecto:
+// son contexto, no requisitos. Admite un receptor nil.
+func (c *TechnicalContextConfig) DeclaredPaths() []string {
+	if c == nil {
+		return nil
+	}
+	var paths []string
+	for _, mode := range []*ContextMode{c.Maintained, c.Reference} {
+		if mode == nil {
+			continue
+		}
+		paths = append(paths, mode.Paths...)
+		if mode.Entry != "" {
+			paths = append(paths, mode.Entry)
+		}
+	}
+	return paths
+}
+
 // ContextMode es uno de los dos modos del contexto técnico.
 type ContextMode struct {
 	Entry string   `yaml:"entry,omitempty"`
