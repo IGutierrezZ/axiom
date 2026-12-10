@@ -1578,9 +1578,9 @@ func governanceBlockedReason(governance *Governance) (string, bool) {
 		return "", false
 	}
 	if gate.Status == "rejected" {
-		return fmt.Sprintf("Block review gate %q was rejected: %s", gate.Key, gate.Reason), true
+		return fmt.Sprintf("La compuerta de revisión %q se rechazó: %s", gate.Key, gate.Reason), true
 	}
-	return fmt.Sprintf("Block review gate %q is pending a decision: run `axiom sdd gate record --gate %s --decision approved|rejected ...` to continue.", gate.Key, gate.Key), true
+	return fmt.Sprintf("La compuerta de revisión %q espera una decisión: ejecuta `axiom sdd gate record --gate %s --decision approved|rejected ...` para continuar.", gate.Key, gate.Key), true
 }
 
 // openSpecSpecsLayoutReason names the change-local layout when the OpenSpec
