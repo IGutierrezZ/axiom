@@ -47,8 +47,8 @@ Que un cambio cuyos únicos artefactos de spec son documentos tipados (`specs/<c
 
 ## Tareas
 
-- [x] **T1 · H-143, H-121 y H-122.** Regla única de artefactos de `spec` con los documentos tipados activados (estado, compuerta, huella, evidencia, panel, explicador) y filtro de requisitos para los lectores de deltas; `summary push` y `tests check` con la misma regla. Pruebas: estado `done`, compuerta abierta y aprobada, huella que cambia al editar el tipado, tipo no activado que no cuenta. Evidencia: commit de T1. `findSpecFiles` y la regla nueva viven en `internal/sddstatus/spec_artifacts.go` (`enabledSpecDocuments` con `workspace.Locate(changeRoot)`, `isTypedSpecDocument`, `RequirementDeltaPaths`, `SpecGateArtifactPaths`); la huella de `cli/sdd_gate_digest.go` deja de copiar la regla y llama a `SpecGateArtifactPaths`. El motivo de disposición de `status.go` pasa a castellano y nombra `sdd.spec_documents` (parte de H-151d). `status.go` baja de 1988 a 1969 líneas y `.size-baseline.txt` baja con él. Pruebas: `internal/sddstatus/spec_artifacts_test.go`, `internal/cli/sdd_gate_typed_spec_test.go`, `internal/dashboard/detail_typed_specs_test.go`, `status_test.go` (motivo). Local: `gofmt -l` vacío, `go vet` de `sddstatus`, `cli` y `dashboard` limpio, deadcode sin funciones nuevas; RED/GREEN en la CI.
-- [ ] **T2 · H-138.** Spec viva: RF-GAT-35 aclara que sin ningún rol `blocking` la compuerta `integration` solo se abre con `verify-report.md`.
+- [x] **T1 · H-143, H-121 y H-122.** Regla única de artefactos de `spec` con los documentos tipados activados (estado, compuerta, huella, evidencia, panel, explicador) y filtro de requisitos para los lectores de deltas; `summary push` y `tests check` con la misma regla. Pruebas: estado `done`, compuerta abierta y aprobada, huella que cambia al editar el tipado, tipo no activado que no cuenta. Evidencia: `085e950ab`. `findSpecFiles` y la regla nueva viven en `internal/sddstatus/spec_artifacts.go` (`enabledSpecDocuments` con `workspace.Locate(changeRoot)`, `isTypedSpecDocument`, `RequirementDeltaPaths`, `SpecGateArtifactPaths`); la huella de `cli/sdd_gate_digest.go` deja de copiar la regla y llama a `SpecGateArtifactPaths`. El motivo de disposición de `status.go` pasa a castellano y nombra `sdd.spec_documents` (parte de H-151d). `status.go` baja de 1988 a 1969 líneas y `.size-baseline.txt` baja con él. Pruebas: `internal/sddstatus/spec_artifacts_test.go`, `internal/cli/sdd_gate_typed_spec_test.go`, `internal/dashboard/detail_typed_specs_test.go`, `status_test.go` (motivo). Local: `gofmt -l` vacío, `go vet` de `sddstatus`, `cli` y `dashboard` limpio, deadcode sin funciones nuevas; RED/GREEN en la CI.
+- [x] **T2 · H-138.** Spec viva: RF-GAT-35 aclara que sin ningún rol `blocking` la compuerta `integration` solo se abre con `verify-report.md`. Evidencia: commit de T2; delta MODIFIED de RF-GAT-35 en `## Spec viva` con el escenario «Un roster sin roles `blocking` necesita el verify», fijado por `TestEvaluateGatesIntegrationWithoutBlockingRolesNeedsTheVerify` (`internal/kickoff/integration_no_blocking_test.go`); el código ya lo cumplía (`internal/kickoff/machine.go:193-205`, `:279-284`) y el motivo de cierre ya lo explica (`internal/sddstatus/gate_opening.go:79-81`). T1 queda en `085e950ab`.
 - [ ] **T3 · H-151d.** Castellano en la pregunta de la compuerta y en los motivos de `status.go`; pruebas actualizadas.
 - [ ] **T4 · Cierre.** `axiom archive integrate --odd spec-tipados-compuerta`, comprobaciones de entrega.
 
@@ -99,6 +99,43 @@ Con `sdd.spec_documents` declarada, en cualquier cambio, el fichero `openspec/ch
 - **CUANDO** se consulta `axiom sdd status`
 - **ENTONCES** `specs` queda `partial` y el motivo nombra `sdd.spec_documents`
 - **Y** `axiom sdd gate record --gate spec --decision approved` se rechaza con `gate_not_open`
+```
+
+### Capacidad: sdd-block-review-gates
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: `gate record` Solo Aprueba una Compuerta Abierta (RF-GAT-35)
+
+En un cambio sellado `checkpointed`, `axiom sdd gate record --decision approved` DEBE aplicar a la compuerta el mismo criterio de apertura que `axiom sdd status`, con las mismas entradas: `spec`, `design` y `tasks` se abren cuando existe su artefacto; `role-apply:<rol>` se abre cuando el fichero de tareas del rol existe y no tiene tareas pendientes; `integration` se abre cuando existe `verify-report.md` o, en un cambio no ISO, cuando el roster tiene al menos un rol `blocking` y todos sus roles `blocking` tienen su `role-apply` aprobado. Un roster sin ningún rol `blocking` (todos `deferred` u `optional`) NO DEBE abrir `integration` por la regla de los roles: sin `verify-report.md` la compuerta sigue cerrada. En un cambio ISO, `integration` DEBE seguir exigiendo `verify-report.md`. Si la compuerta no está abierta, `gate record` DEBE rechazar la aprobación con el código `gate_not_open`, sin escribir `gates.yaml`, y el mensaje DEBE decir por qué no está abierta (tareas pendientes del rol con su fichero, artefacto ausente, roles sin aprobar o verify ausente en ISO) y cómo consultarlo con `axiom sdd status`. Un rechazo (`--decision rejected`) y los cambios sin sellar o sellados `continuous` NO cambian.
+
+#### Scenario: Aprobar un rol con tareas pendientes se rechaza
+
+- **DADO** un cambio `checkpointed` con el rol `fullstack` y una tarea sin marcar en `tasks.md`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate role-apply:fullstack --decision approved`
+- **ENTONCES** sale con el código `gate_not_open`, nombra las tareas pendientes y `tasks.md`
+- **Y** `gates.yaml` no cambia
+
+#### Scenario: `integration` se abre sin verify fuera de ISO
+
+- **DADO** un cambio `checkpointed` no ISO con el `role-apply` de su único rol `blocking` aprobado y sin `verify-report.md`
+- **CUANDO** se consulta `axiom sdd status`
+- **ENTONCES** la compuerta `integration` figura como `pending` y la ruta es `await-gate`, no `resolve-blockers`
+- **Y** `axiom sdd gate record --gate integration --decision approved` con evidencia la registra y `status` la proyecta `approved`
+
+#### Scenario: `integration` exige el verify en un cambio ISO
+
+- **DADO** un cambio ISO `checkpointed` con todos sus `role-apply` aprobados y sin `verify-report.md`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate integration --decision approved`
+- **ENTONCES** sale con el código `gate_not_open` y el mensaje nombra `verify-report.md`
+
+#### Scenario: Un roster sin roles `blocking` necesita el verify
+
+- **DADO** un cambio `checkpointed` no ISO cuyos roles son todos `deferred` u `optional`, con sus `role-apply` aprobados y sin `verify-report.md`
+- **CUANDO** se ejecuta `axiom sdd gate record --gate integration --decision approved`
+- **ENTONCES** sale con el código `gate_not_open`
+- **Y** con `verify-report.md` la compuerta `integration` se abre
 ```
 
 ## Progreso
