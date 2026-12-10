@@ -796,6 +796,8 @@ axiom archive context show --change <cambio>
 
 `check` valida el delta sin escribir; `prepare` fija el plan y escribe solo `integration.yaml`; `verify` comprueba la edición (traza, presencia, anclas y alcance por diff); `show` imprime la traza que se añade al informe de archivado. Un ODD comprueba además, con `axiom archive integrate --odd`, que la rama no modifique rutas de referencia.
 
+El `reason` de cada entrada de `integration.yaml` es texto libre: `prepare` copia el motivo de la entrada de `context-impact.md` tal como está, y como se ejecuta antes de `axiom sdd archive-integrate`, conserva los identificadores provisionales (`prov:<serie>:<ordinal>`) que el motivo citara. La integración asigna los números definitivos y los reescribe en las deltas, los documentos de spec tipados, las líneas `Cubre:` de los ficheros de tareas y de `pruebas.md` y la matriz de los informes de verify, pero no en `integration.yaml` ni en `context-impact.md`. El mapa de provisional a definitivo queda en `ids.yaml`; las ediciones del contexto que se hacen después de integrar ya deben citar el definitivo.
+
 ### Baseline Retirada y Migración
 
 > **Retirada.** El bloque `baseline:` de `axiom.yaml` ya no existe: la única spec viva es OpenSpec (`openspec/specs/`). La vía para dejarlo es la adopción (véase [Adopción de Requisitos Previos](#adopción-de-requisitos-previos-axiom-archive-adopt)).

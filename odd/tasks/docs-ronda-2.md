@@ -43,8 +43,8 @@ La prueba de migración dejó huecos de documentación: una guía que no enseña
 
 ## Tareas
 
-- [ ] **T1 · H-105.** Guía de migración: bloque `integrations.azure-devops` con `organization`, `project` y `team` en el alta, y aviso de que con `enabled: false` `validate` no exige `team`.
-- [ ] **T2 · H-103.** Manual de archivo: `reason` de `integration.yaml` es texto libre copiado del delta en `prepare` y conserva los provisionales; la traza del mapa es la fuente del definitivo.
+- [x] **T1 · H-105.** Guía de migración: bloque `integrations.azure-devops` con `organization`, `project` y `team` en el alta, y aviso de que con `enabled: false` `validate` no exige `team`. Evidencia: `b97e0671c`; el mensaje citado es el de `internal/workspace/integrations.go:153` (etiqueta en `:100`); ancla del manual comprobada (`docs/manual-de-inicio.md:29`).
+- [x] **T2 · H-103.** Manual de archivo: `reason` de `integration.yaml` es texto libre copiado del delta en `prepare` y conserva los provisionales; la traza del mapa es la fuente del definitivo.
 - [ ] **T3 · H-71.** Skill `sdd-archive`: la evidencia de `integration` es una precondición aparte; el verify solo es obligatorio en ISO (RF-ARC-10).
 - [ ] **T4 · H-69 y H-70.** Manual de compuertas: la aprobación es terminal y no se reabre al editar (D-08); con un roster sin roles `blocking`, `integration` solo se abre con `verify-report.md`.
 - [ ] **T5 · H-94.** Manual de integraciones: un `archive` encolado por una versión anterior se drena con el aviso `archive_close_manual`; texto propuesto para las notas de la versión.
