@@ -1063,8 +1063,8 @@ El bloque `sdd:` de `axiom.yaml` PUEDE declarar la clave `legacy_sources`: una l
 
 Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-integrate` DEBEN leer esos orígenes con un recorrido propio, distinto del de `axiom archive adopt scan`, que solo lee identificadores: recorre todos los ficheros de texto del origen sin tope de ficheros candidatos y sin el filtro de nombre de requisitos del escaneo (un documento cuyo nombre no casa con el patrón de requisitos también se lee), con las mismas exclusiones que el escaneo (directorios por defecto, ocultos, de dependencias y las rutas declaradas en `technical_context`). Reconocen en esos orígenes los identificadores válidos para el patrón del proyecto (todas las plantillas de `sdd.id_pattern`) y los dan por ocupados en la numeración: el siguiente número libre de una serie y la numeración de los provisionales DEBEN saltarlos. Esos identificadores NO DEBEN contar como apariciones de la spec viva: ni rechazan un ADDED que reutiliza el mismo identificador (adoptar un requisito del legado con su identificador es legítimo) ni son repetidos. Un fichero de texto por encima del límite de tamaño del escaneo se omite con aviso, nunca con error. Los orígenes `.docx`, `.xlsx` y `.pdf` no aportan identificadores. El archivo NUNCA DEBE bloquearse por el tamaño de una carpeta del legado. Una ruta que no existe o sale del workspace DEBE hacer que la integración se niegue sin escribir nada, nombrando la clave `sdd.legacy_sources` de `axiom.yaml` y la ruta (y nunca la bandera `--source`), con la continuación de corregirla o retirarla si esa área ya se adoptó.
 
-**Avisos, sin fallo.** `axiom workspace validate` y `axiom doctor` DEBEN avisar, sin fallar, cuando una ruta declarada en `sdd.legacy_sources` alcanza el tope de 2000 ficheros candidatos del escaneo (el recuento no lee el contenido) y cuando incluye binarios (`.docx`, `.xlsx`, `.pdf`) cuyos identificadores no se leen. `axiom archive integrate --odd` y `axiom sdd archive-integrate` DEBEN avisar también de los binarios: como línea de texto, y con `--json` por la salida de errores (stderr), de modo que la salida JSON no cambie. Estos avisos NO DEBEN cambiar el código de salida ni impedir el archivo. Sin la clave, la integración no cambia.
-(Previously: los orígenes se recorrían con las reglas de `adopt scan --source` (mismas exclusiones, tope y extensiones): el tope de 2000 ficheros hacía que la integración se negara, las rutas de `technical_context` no se excluían, solo se leían documentos cuyo nombre casaba con la lista de requisitos del escaneo, los binarios se ignoraban sin aviso y un error de un origen podía nombrar `--source`.)
+**Avisos, sin fallo.** `axiom workspace validate` DEBE avisar, sin fallar, cuando una ruta declarada en `sdd.legacy_sources` no existe, sale del workspace o no se puede recorrer, cuando alcanza el tope de 2000 ficheros candidatos del escaneo (el recuento no lee el contenido) y cuando incluye binarios (`.docx`, `.xlsx`, `.pdf`) cuyos identificadores no se leen. `axiom doctor` DEBE informar de lo mismo en una comprobación propia, `project:legacy_sources`, que solo aparece con la clave declarada, y NO DEBE sumarlo a `project:workspace`: una ruta que no existe, sale del workspace o no se puede recorrer es un aviso de esa comprobación, con un remedio que pide corregirla o retirarla; el tope de 2000 ficheros y los binarios son información que la comprobación muestra en su detalle sin dejar de pasar, de modo que un legado bien declarado, que la guía de adopción pide declarar entero mientras dura la migración, no degrada el estado de `doctor`. `axiom archive integrate --odd` y `axiom sdd archive-integrate` DEBEN avisar también de los binarios: como línea de texto, y con `--json` por la salida de errores (stderr), de modo que la salida JSON no cambie. Estos avisos NO DEBEN cambiar el código de salida ni impedir el archivo. Sin la clave, la integración no cambia.
+(Previously: `axiom doctor` sumaba estos avisos a `project:workspace`, que pasaba a aviso con el remedio genérico de la topología, y `doctor` quedaba degradado durante toda la migración por un legado bien declarado.)
 
 #### Scenario: Un provisional salta los números del legado
 
@@ -1131,19 +1131,33 @@ Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-int
 - **Y** el texto del error NO contiene `--source`
 - **Y** no se escribe nada
 
-#### Scenario: `validate` y `doctor` avisan de una carpeta grande
+#### Scenario: `validate` avisa y `doctor` informa de una carpeta grande
 
 - **DADO** `sdd: {legacy_sources: [legado]}` y una carpeta `legado/` que alcanza 2000 ficheros candidatos
 - **CUANDO** se ejecutan `axiom workspace validate` y `axiom doctor`
-- **ENTONCES** cada una emite un aviso que nombra `sdd.legacy_sources` y la ruta `legado`
-- **Y** ninguna falla por ese motivo
+- **ENTONCES** `validate` emite un aviso que nombra `sdd.legacy_sources` y la ruta `legado`
+- **Y** `doctor` lo muestra en el detalle de `project:legacy_sources`, que pasa, y `project:workspace` no cambia
+- **Y** ninguna falla ni queda degradada por ese motivo
 
-#### Scenario: `validate` y `doctor` avisan de los binarios del legado
+#### Scenario: `validate` avisa y `doctor` informa de los binarios del legado
 
 - **DADO** `sdd: {legacy_sources: [legado]}` y un `legado/requisitos.docx`
 - **CUANDO** se ejecutan `axiom workspace validate` y `axiom doctor`
-- **ENTONCES** cada una emite un aviso que indica que los identificadores de `legado/requisitos.docx` no se leen
+- **ENTONCES** `validate` emite un aviso que indica que los identificadores de `legado/requisitos.docx` no se leen, y `doctor` lo muestra en el detalle de `project:legacy_sources`, que pasa
 - **Y** el código de salida no cambia por el aviso
+
+#### Scenario: `doctor` avisa de una ruta del legado que no existe
+
+- **DADO** `sdd: {legacy_sources: [docs/no-existe.md]}`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** `project:legacy_sources` es un aviso que nombra `docs/no-existe.md`, con el remedio de corregir o retirar la entrada
+- **Y** `project:workspace` no cambia
+
+#### Scenario: Sin la clave, `doctor` no tiene la comprobación del legado
+
+- **DADO** un proyecto sin `sdd.legacy_sources`
+- **CUANDO** se ejecuta `axiom doctor`
+- **ENTONCES** no aparece `project:legacy_sources`
 
 #### Scenario: `archive-integrate` avisa de los binarios sin alterar la salida JSON
 
@@ -1157,3 +1171,4 @@ Con la clave declarada, `axiom archive integrate --odd` y `axiom sdd archive-int
 - **DADO** un proyecto sin `sdd.legacy_sources`
 - **CUANDO** se integra un cambio con un provisional
 - **ENTONCES** la numeración y la salida son las de siempre y no se emite ningún aviso del legado
+

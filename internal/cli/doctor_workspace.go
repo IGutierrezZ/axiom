@@ -51,7 +51,7 @@ func workspaceDoctorChecks(opts doctor.Options) []doctor.Check {
 				Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, "Fix axiom.yaml (see 'axiom workspace validate')")}
 		})}
 	}
-	return []doctor.Check{
+	checks := []doctor.Check{
 		project(doctor.CheckProjectWorkspace, func() doctor.Result { return checkWorkspaceConfig(loc) }),
 		project(doctor.CheckProjectTopology, func() doctor.Result { return checkWorkspaceTopology(loc) }),
 		project(doctor.CheckProjectRoleRepos, func() doctor.Result { return checkRoleRepos(loc) }),
@@ -59,6 +59,28 @@ func workspaceDoctorChecks(opts doctor.Options) []doctor.Check {
 		project(doctor.CheckProjectConfigVersioned, func() doctor.Result { return checkConfigVersioned(loc) }),
 		project(doctor.CheckProjectGitIdentity, func() doctor.Result { return checkGitIdentity(loc) }),
 	}
+	if loc.Declarations.SDD != nil && len(loc.Declarations.SDD.LegacySources) > 0 {
+		checks = append(checks, project(doctor.CheckProjectLegacySources, func() doctor.Result { return checkLegacySources(loc) }))
+	}
+	return checks
+}
+
+// checkLegacySources informa de `sdd.legacy_sources` (H-149, RF-RID-18). Una entrada que no
+// existe, sale del workspace o no se puede recorrer es un aviso; una carpeta de más de 2000
+// ficheros candidatos y los binarios del legado son información y la comprobación pasa:
+// mientras dura la migración la guía pide declarar todo el legado sin adoptar, y `doctor` no
+// debe quedar degradado por ello.
+func checkLegacySources(loc workspace.Location) doctor.Result {
+	audit := LegacySourceAudit(loc)
+	if len(audit.Problems) > 0 {
+		return doctor.Result{Status: doctor.StatusWarn, Detail: strings.Join(audit.Warnings(), "; "),
+			Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, "Fix or remove the sdd.legacy_sources entries that do not exist in axiom.yaml (see 'axiom workspace validate')")}
+	}
+	detail := fmt.Sprintf("%d legacy sources declared", len(loc.Declarations.SDD.LegacySources))
+	if len(audit.Notes) > 0 {
+		detail += "; informative: " + strings.Join(audit.Notes, "; ")
+	}
+	return doctor.Result{Status: doctor.StatusPass, Detail: detail}
 }
 
 // checkWorkspaceConfig aplica la validación de la topología a la configuración. Los
@@ -76,9 +98,9 @@ func checkWorkspaceConfig(loc workspace.Location) doctor.Result {
 		return doctor.Result{Status: doctor.StatusFail, Detail: strings.Join(report.Errors, "; "),
 			Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, workspaceFixRemedy)}
 	}
-	warnings := append(report.Warnings, LegacySourceWarnings(loc)...)
-	if len(warnings) > 0 {
-		return doctor.Result{Status: doctor.StatusWarn, Detail: strings.Join(warnings, "; "),
+	// Los avisos de `sdd.legacy_sources` van en project:legacy_sources (H-149).
+	if len(report.Warnings) > 0 {
+		return doctor.Result{Status: doctor.StatusWarn, Detail: strings.Join(report.Warnings, "; "),
 			Remedy: doctor.NewRemedy(doctor.RemedyFixWorkspace, workspaceFixRemedy)}
 	}
 	return doctor.Result{Status: doctor.StatusPass, Detail: "axiom.yaml is valid"}

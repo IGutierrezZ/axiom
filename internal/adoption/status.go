@@ -157,6 +157,7 @@ func AdoptionStatus(root, planningHome string, opts StatusOptions) (Status, erro
 					addWarning("`%s#%s` está reclamada por %s pero ya no existe en el documento actual (un encabezado renombrado o desplazado)", rel, c.Anchor, claimOwner(c))
 				}
 			}
+			warnAnchorless(rel, units, claims, addWarning)
 		}
 		for _, u := range units {
 			doc.Units = append(doc.Units, unitState(u, byUnit[statusUnitKey(rel, u.Anchor)]))
@@ -185,6 +186,27 @@ func claimOwner(c Claim) string {
 		return "la spec viva"
 	}
 	return "el cambio archivado " + c.Change
+}
+
+// warnAnchorless avisa de cada reclamación sin ancla (`Origen: <doc>` o `- <doc>: <motivo>`)
+// de un documento con secciones (H-127): sin ancla solo se reclama la unidad de fichero
+// entero, que un documento con encabezados H1–H3 no tiene, así que sus secciones siguen
+// pendientes aunque el documento parezca citado.
+func warnAnchorless(rel string, units []Unit, claims []Claim, addWarning func(string, ...any)) {
+	if len(units) == 0 || units[0].Anchor == "" {
+		return
+	}
+	for _, c := range claims {
+		if c.Path != rel || c.Anchor != "" {
+			continue
+		}
+		how := "un `Origen:`"
+		if c.Kind == ClaimDiscard {
+			how = "un descarte"
+		}
+		addWarning("`%s` se cita sin ancla en %s de %s: sin ancla solo se reclama un fichero entero, y el documento tiene %d secciones (encabezados H1–H3) que siguen pendientes hasta que cada una se cite como `%s#<ancla>` en un `Origen:` o en `## Descartado`",
+			rel, how, claimOwner(c), len(units), rel)
+	}
 }
 
 // unitState calcula el estado de una unidad a partir de sus reclamaciones: adoptada si alguna

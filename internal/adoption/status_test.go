@@ -213,3 +213,44 @@ func TestAdoptionStatus_EntradaDeLaSpecVivaCuentaComoAdoptada(t *testing.T) {
 		t.Errorf("area-c = %+v", c)
 	}
 }
+
+// H-127: un `Origen:` o un descarte sin ancla de un documento con secciones solo reclama un
+// fichero entero; `status` deja las secciones pendientes y explica por qué.
+func TestAdoptionStatus_ReclamacionSinAnclaDeUnDocumentoConSeccionesAvisa(t *testing.T) {
+	root, home := statusFixture(t, map[string]string{
+		"docs/req.md": statusDoc,
+		"openspec/changes/archive/2026-12-01-adopcion-a/specs/cap-a/spec.md": deltaWithOrigin("Area A (RF-001)", "docs/req.md (RF-001)"),
+		"openspec/changes/archive/2026-12-01-adopcion-a/adoption.md":         "# Adopción\n\n## Descartado\n\n- docs/req.md: no aplica\n",
+	})
+	st, err := AdoptionStatus(root, home, StatusOptions{LegacySources: []string{"docs/req.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc := findDoc(t, st, "docs/req.md"); doc.Pending != 4 || doc.Adopted != 0 || doc.Discarded != 0 {
+		t.Fatalf("sin ancla no se reclama ninguna sección: %+v", doc)
+	}
+	if len(st.Warnings) != 2 {
+		t.Fatalf("un aviso por reclamación sin ancla: %v", st.Warnings)
+	}
+	joined := strings.Join(st.Warnings, "\n")
+	for _, want := range []string{"`docs/req.md` se cita sin ancla en un `Origen:` de el cambio archivado adopcion-a", "en un descarte", "4 secciones", "`docs/req.md#<ancla>`"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("los avisos deben contener %q: %v", want, st.Warnings)
+		}
+	}
+}
+
+// H-127: en un fichero sin encabezados el `Origen:` sin ancla es la forma correcta y no avisa.
+func TestAdoptionStatus_ReclamacionSinAnclaDeUnFicheroEnteroNoAvisa(t *testing.T) {
+	root, home := statusFixture(t, map[string]string{
+		"docs/notas.md": "Solo texto con RF-001.\n",
+		"openspec/changes/archive/2026-12-01-adopcion-a/specs/cap-a/spec.md": deltaWithOrigin("Notas (RF-001)", "docs/notas.md (RF-001)"),
+	})
+	st, err := AdoptionStatus(root, home, StatusOptions{LegacySources: []string{"docs/notas.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc := findDoc(t, st, "docs/notas.md"); doc.Adopted != 1 || doc.Pending != 0 || len(st.Warnings) != 0 {
+		t.Fatalf("documento = %+v, avisos = %v", doc, st.Warnings)
+	}
+}
