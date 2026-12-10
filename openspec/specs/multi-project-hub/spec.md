@@ -351,13 +351,24 @@ Un proyecto cuyo checkout principal no es un worktree enlazado DEBE poder regist
 - **ENTONCES** la salida no lista los worktrees como proyectos
 ### Requirement: El Detector del Hub Propone Orígenes de Migración y Candidatos a Contexto Técnico (RF-HUB-10)
 
-El detector del hub DEBE reconocer, además de `openspec/` y `.openspec/`, los orígenes candidatos de requisitos previos de un directorio y los candidatos a `technical_context` reutilizando el inventario de `axiom archive adopt scan` (RF-ADP-01 de `openspec-adoption`), sin escribir ningún fichero ni modificar `axiom.yaml`. El resultado DEBE exponerse al alta de proyecto como un informe con los orígenes, el recuento de unidades y los candidatos a `maintained` y a `reference`. Un directorio sin orígenes candidatos DEBE producir un informe vacío sin error.
+El detector del hub DEBE reconocer, además de `openspec/` y `.openspec/`, los orígenes candidatos de requisitos previos de un directorio y los candidatos a `technical_context`, sin escribir ningún fichero ni modificar `axiom.yaml`. Los orígenes DEBEN salir del plan de adopción del legado: las entradas de `sdd.legacy_sources` cuando se declaran y, si no, los documentos de primer nivel del directorio, es decir, los orígenes que están directamente en una carpeta, sin bajar a las subcarpetas de una carpeta que ya tiene alguno (la raíz siempre baja). El plan NO DEBE recorrer las carpetas de incrementos, bugs, prompts ni artefactos (`increments`, `incrementos`, `bugs`, `prompts`, `artifacts`, `artefactos` y sus singulares) ni proponer ficheros cuyo nombre contenga `changelog`, `checklist` o `prompt`, además de las exclusiones por defecto de `axiom archive adopt scan`. Un documento de primer nivel de hasta 32 MiB DEBE inventariarse entero. El resultado DEBE exponerse al alta de proyecto como un informe con los orígenes, el recuento de unidades y los candidatos a `maintained` y a `reference`. Un directorio sin orígenes candidatos DEBE producir un informe vacío sin error.
 
 #### Scenario: El detector propone orígenes
 - **DADO** un directorio con `docs/requisitos.md` y sin `openspec/specs/`
 - **CUANDO** se ejecuta el detector del hub
 - **ENTONCES** el informe lista `docs/requisitos.md` como origen candidato con su recuento de unidades
 - **Y** no se escribe ningún fichero
+
+#### Scenario: El plan no entra en incrementos ni bugs
+- **DADO** un directorio con `specs/01_requisitos.md`, `specs/CHANGELOG.md`, `specs/increments/US-1/requisitos.md` y `specs/bugs/BUG-1.md`, todos con identificadores ajenos
+- **CUANDO** se ejecuta el detector
+- **ENTONCES** el único origen es `specs/01_requisitos.md`
+- **Y** el informe no avisa del límite de ficheros
+
+#### Scenario: El plan parte de `sdd.legacy_sources`
+- **DADO** un alta sobre un `axiom.yaml` que declara `sdd.legacy_sources` con la carpeta `legado` y el directorio tiene también `docs/requisitos.md`
+- **CUANDO** el alta termina con éxito
+- **ENTONCES** los orígenes del informe son solo los documentos de primer nivel de `legado`
 
 #### Scenario: El detector propone candidatos a contexto técnico
 - **DADO** un directorio con documentación técnica y sin `technical_context:` en `axiom.yaml`
@@ -374,19 +385,24 @@ El detector del hub DEBE reconocer, además de `openspec/` y `.openspec/`, los o
 
 ### Requirement: El Alta de Proyecto Muestra el Informe de Adopción y la Instrucción (RF-HUB-11)
 
-Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente. La instrucción DEBE proponer adoptar **por áreas**, un cambio SDD por documento o carpeta y nunca un único cambio para todo el repositorio: DEBE enumerar las áreas (la carpeta de cada origen, o el propio documento si está en la raíz), hasta ocho, con el nombre de cambio que propone para cada una, y DEBE dar la orden `axiom archive adopt scan --path <maestra> --source <área> --change <cambio>` con un ejemplo concreto, la comprobación por área con `axiom archive adopt check` y que un documento de más de 2 MiB de los avisos se adopta como área propia con `--source`. El dashboard NO DEBE ejecutar modelos ni crear ningún cambio de adopción: solo muestra el informe y la instrucción. Con un informe sin orígenes NO DEBE mostrar la instrucción de adopción.
+Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el informe de orígenes de migración y de candidatos a `technical_context` (RF-HUB-10) junto con la instrucción para lanzar la adopción desde el agente. El alta DEBE proponer un área por sección H2 de cada origen Markdown, identificada por `<documento>#<ancla>`, y un área por documento entero cuando el origen no tiene secciones H2 o no es Markdown; cada área lleva su título, su recuento de unidades y el cambio propuesto `adopcion-<sección>` (o `adopcion-<documento>` para un documento entero), con el nombre del documento antepuesto cuando dos áreas darían el mismo cambio. La instrucción DEBE proponer adoptar **por áreas**, un cambio SDD por área y nunca un único cambio para todo el repositorio: DEBE enumerar las áreas, hasta ocho, con el cambio de cada una, y DEBE dar la orden `axiom archive adopt scan --path <maestra> --source <área> --change <cambio>` con un ejemplo concreto, la comprobación por área con `axiom archive adopt check` y que un documento de los avisos se adopta como área propia con `--source`. El dashboard DEBE mostrar las áreas agrupadas por documento. El dashboard NO DEBE ejecutar modelos ni crear ningún cambio de adopción: solo muestra el informe y la instrucción. Con un informe sin orígenes NO DEBE mostrar la instrucción de adopción.
 
 #### Scenario: Informe e instrucción por áreas tras el alta
-- **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md`
+- **DADO** un alta de proyecto cuyo directorio contiene el origen `docs/requisitos.md` con las secciones H2 «RF-001 Alta de usuario» y «RF-002 Baja de usuario»
 - **CUANDO** el alta termina con éxito
-- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source docs --change adopcion-docs`
+- **ENTONCES** el dashboard muestra el informe con el origen y una instrucción por áreas con `--source docs/requisitos.md#rf-001-alta-de-usuario --change adopcion-rf-001-alta-de-usuario`
 - **Y** no se crea ningún cambio de adopción ni se ejecuta ningún modelo
 
 #### Scenario: Varias áreas, un cambio por área
 - **DADO** un alta con orígenes en `specs/dominio-a/`, `specs/dominio-b/` y `prd.md` en la raíz
 - **CUANDO** el alta termina con éxito
-- **ENTONCES** la instrucción enumera las tres áreas con su cambio propuesto
+- **ENTONCES** la instrucción enumera las áreas de los tres documentos con su cambio propuesto, sin repetir ningún nombre de cambio
 - **Y** no propone un único cambio para todo el repositorio
+
+#### Scenario: El modal agrupa por documento
+- **DADO** un informe con áreas de dos documentos
+- **CUANDO** el dashboard muestra el modal de adopción
+- **ENTONCES** cada documento aparece una vez con sus áreas debajo
 
 #### Scenario: Informe vacío
 - **DADO** un alta de proyecto sin orígenes candidatos

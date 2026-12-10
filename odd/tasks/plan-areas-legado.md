@@ -51,7 +51,7 @@ Que el plan de adopción por áreas que el alta (CLI y UI) propone tras registra
 
 - [x] **T1 · H-97: plan de orígenes desde el legado** — `adoption.Plan` (legacy_sources, documentos de primer nivel, exclusiones de trabajo, hasta 32 MiB) y `adoptionSummary` del alta y del detector sobre él. Ruta: inline (unidad única, sin motivo de delegación). Pruebas: `internal/adoption/plan_test.go`, `internal/hub/adoption_summary_test.go`.
 - [x] **T2 · H-32: áreas por sección H2** — `adoption.PlanAreas`, `InitResult.AdoptionAreas` y la instrucción con `--source <doc>#<ancla>` y `adopcion-<sección>`. Ruta: inline. Pruebas: `internal/adoption/plan_test.go`, `internal/hub/init_test.go`.
-- [ ] **T3 · H-32/H-97: modal agrupado por áreas y cierre** — `adoptionPanel` y `showAdoptionPanel` agrupan por documento; spec viva integrada con `axiom archive integrate --odd plan-areas-legado`. Ruta: inline. Pruebas: `internal/dashboard/jstest/projectform.test.mjs`.
+- [x] **T3 · H-32/H-97: modal agrupado por áreas y cierre** — `adoptionPanel` y `showAdoptionPanel` agrupan por documento; spec viva integrada con `axiom archive integrate --odd plan-areas-legado`. Ruta: inline. Pruebas: `internal/dashboard/jstest/projectform.test.mjs`.
 
 ## Spec viva
 
@@ -121,14 +121,16 @@ Tras el alta de un proyecto (`/api/projects/init`), el dashboard DEBE mostrar el
 
 ## Candidatos a hallazgo
 
-- (ninguno todavía)
+- **Preámbulo fuera de las áreas H2.** Las unidades anteriores a la primera H2 de un documento (la H1 y su introducción) no caen en ningún área `doc#ancla`. Si citan identificadores ajenos, tras adoptar todas las áreas `adopt status` seguiría viéndolas pendientes. Evidencia: `internal/adoption/plan.go` (`PlanAreas` solo toma `level == 2`) y `internal/adoption/section.go:72` (`sectionEnd`). Decidir si el preámbulo es un área propia (`--source doc#<ancla-h1>` abarca todo el documento) o se descarta.
+- **`propuestas/` no se excluye por nombre.** H-97 cita propuestas entre lo que sobraba; el plan solo excluye incrementos, bugs, prompts y artefactos (alcance de la ficha). Las propuestas que cuelgan de un incremento ya quedan fuera; una carpeta `propuestas/` de primer nivel con identificadores entraría. Evidencia: `internal/adoption/plan.go` (`planWorkDirs`).
 
 ## Progreso
 
 - 2026-12-10: exploración hecha y documento creado.
 - 2026-12-10: T1 hecha (`8ea9441e9`). Local: `gofmt -l` y `go vet ./internal/adoption/ ./internal/hub/` limpios; RED/GREEN de Go en la CI de la PR.
-- 2026-12-10: T2 hecha. `go vet` de `internal/adoption`, `internal/hub` e `internal/dashboard` y `gofmt -l` limpios; se actualiza la prueba del panel `internal/dashboard/projects_adoption_test.go` a la instrucción por secciones.
+- 2026-12-10: T2 hecha (`85e6335b9`). `go vet` de `internal/adoption`, `internal/hub` e `internal/dashboard` y `gofmt -l` limpios; se actualiza la prueba del panel `internal/dashboard/projects_adoption_test.go` a la instrucción por secciones.
+- 2026-12-10: T3 hecha. `node --test internal/dashboard/jstest/projectform.test.mjs`: 14/14 en verde; `node --check` de `projects.js` limpio; `go vet ./internal/dashboard/` limpio; `axiom archive integrate --odd plan-areas-legado` compuso `multi-project-hub` (RF-HUB-10 y RF-HUB-11 modificados).
 
 ## Siguiente paso
 
-- T3.
+- PR, CI, merge y `done`.

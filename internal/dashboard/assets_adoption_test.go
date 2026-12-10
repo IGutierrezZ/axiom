@@ -79,7 +79,7 @@ func TestAdoptionAssetPanelIsWiredAfterTheProjectInit(t *testing.T) {
 		}
 	}
 
-	for _, marker := range []string{"adoptionPanel(response)", "showAdoptionPanel(", "data-copy=", "Copiar la instrucción", "Axiom no ejecuta nada"} {
+	for _, marker := range []string{"adoptionPanel(response)", "showAdoptionPanel(", "data-copy=", "Copiar la instrucción", "Axiom no ejecuta nada", "Áreas de adopción propuestas", "panel.documents"} {
 		if !strings.Contains(projects, marker) {
 			t.Errorf("projects.js debe contener %q", marker)
 		}
