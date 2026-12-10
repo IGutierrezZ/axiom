@@ -24,7 +24,7 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
 ## Fase 1: Unidad 1, `DeclaredPaths` en `workspace` (Decisión 5)
 
 - [x] 1.1 RED: crear `internal/workspace/declarations_paths_test.go` con una tabla: receptor `nil` da `nil`; solo `maintained`; `maintained` y `reference` juntos en orden, con `entry` tras `paths` en cada modo.
-  Cubre: prov:LDO:4 (Decisión 5, exclusiones únicas del legado).
+  Cubre: RF-LDO-15 (Decisión 5, exclusiones únicas del legado).
 - [x] 1.2 Añadir `func (c *TechnicalContextConfig) DeclaredPaths() []string` en `internal/workspace/declarations.go`, con receptor `nil` admitido y el orden actual (`maintained`, luego `reference`; `paths`, luego `entry`).
 - [x] 1.3 Sustituir `technicalContextPaths` por `DeclaredPaths()` en `internal/cli/archive_adopt.go`, `internal/cli/archive_adopt_status.go` y `internal/cli/legacy_ids.go` (dos llamadas), y borrar la función privada de `internal/cli/archive_adopt.go` en el mismo commit.
   Sin cambio de comportamiento de la CLI. No hay cambios de código en `cmd/axiom` (Decisión 11): la CLI hereda el catálogo de `livingdoc` sin modificar `cmd/axiom/main.go`.
@@ -41,7 +41,7 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
   - `[glosario]` con `flujos.md` presente: no se lista y el aviso nombra `openspec/specs/proyecto/flujos.md` y `sdd.spec_documents`; `notas.md` ni se lista ni avisa.
   - `glosario.md` activado e ilegible (directorio): aviso que lo nombra y el catálogo no falla.
   - Detalle (`GetSpecDetail`): `datos` solo glosario da `content == ""` y `documents[0].content` íntegro; `proyecto` con ambos conserva `content` de `spec.md` y documentos con contenido; sin la clave, `datos` da el error de hoy; con `[flujos]` y solo `glosario.md` da error (404 en el handler).
-  Cubre: prov:LDO:1, prov:LDO:2, prov:LDO:3, RF-LDO-10.
+  Cubre: RF-LDO-12, RF-LDO-13, RF-LDO-14, RF-LDO-10.
 - [x] 2.2 Crear `internal/livingdoc/typed.go`: `SpecDocument`, `EntryMeta`, `(*Indexer).WithSpecDocuments` (clon, gemelo de `WithPattern`), `attachTypedDocuments`, `readTypedDocuments` (`nil, nil` sin tipos antes de tocar el disco; recorrido desde `workspace.SpecDocumentTypes()`; `openspecdoc.ParseEntries`), `typedOnlyEntry` y los textos de los avisos en castellano de la tabla de la Decisión 3.
 - [x] 2.3 Modificar `internal/livingdoc/types.go`: `LivingSpecEntry.Documents []SpecDocument` con `json:"documents,omitempty"`.
 - [x] 2.4 Modificar `internal/livingdoc/indexer.go`: campo privado `specDocuments []string` y una llamada a `attachTypedDocuments` en `ScanSpecs`, antes de ordenar, solo con `len(idx.specDocuments) > 0`; el `WalkDir` de `spec.md` queda intacto.
@@ -56,7 +56,7 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
   - Con `sdd.legacy_sources: [docs/req.md]` (dos secciones `## `): una unidad pendiente; un requisito vivo con `Origen: docs/req.md#area-a` la deja adoptada; un `glosario.md` vivo con `Origen:` da `adoptions[0].document == "glosario"`; recuentos por documento correctos; unidad descartada con cambio y motivo.
   - `POST /api/archive/adoption` da 405 y un `GET` no cambia el árbol (listado antes y después); el cuerpo no contiene claves de `integrations:`.
   - `GET /api/archive/specs` con la clave incluye `documents`; `GET /api/archive/specs/datos` sin `spec.md` da 200; `GET /api/archive/specs` no calcula el avance (sin recorrer el legado).
-  Cubre: prov:LDO:4, prov:LDO:5, RF-LDO-10.
+  Cubre: RF-LDO-15, RF-LDO-16, RF-LDO-10.
 - [x] 3.2 Crear `internal/dashboard/service_adoption.go` con `(*Service).GetAdoptionStatus() (adoption.Status, error)`: `workspace.Locate(s.getRootPath())`, `adoption.StatusOptions{ContextPaths: loc.Declarations.TechnicalContext.DeclaredPaths(), LegacySources: <sdd.legacy_sources si SDD != nil>}` y `adoption.AdoptionStatus(loc.WorkspaceRoot, loc.PlanningHome, opts)`.
 - [x] 3.3 Crear `internal/dashboard/server_archive.go`: mover sin cambiar su cuerpo `handleArchiveSpecs` y `handleArchiveSpecDetail` desde `internal/dashboard/server.go` y añadir `handleArchiveAdoption` (solo GET; 405 `Método no permitido`; error `s.respondError(w, 500, "adoption_status_unreadable", err)`; 200 con `respondJSON`).
 - [x] 3.4 En `internal/dashboard/server.go`: quitar los dos handlers movidos (33 líneas) y registrar `s.mux.HandleFunc("/api/archive/adoption", s.handleArchiveAdoption)` en `registerRoutes` tras las dos de specs (una línea, visible para el canario). `strings` y `errors` siguen en uso.
@@ -70,7 +70,7 @@ Entrega `single-pr`: las cinco unidades son los commits de una sola PR. Orden de
 - [x] 4.1 RED: crear `internal/dashboard/jstest/livingspec.test.mjs` con `node --test`:
   - `adoptionView`: `documents: []` da `empty: true`; recuentos 3/1/2 por documento; ninguna etiqueta ni `tone` es de error (`ok`, `muted`, `progress`); `detail` de una adopción con `document` nombra el tipo; «spec viva» sin cambio; descarte con motivo; unidad sin ancla da «fichero entero»; estado desconocido neutro.
   - `specDocuments` sin `documents` da `[]`; `domainMetaParts` sin documentos da las mismas dos piezas de hoy y con documentos añade «K documentos» y «E entradas»; `catalogDocumentTotals`.
-  Cubre: prov:LDO:6, RF-LDO-11. Debe fallar primero porque el módulo no existe.
+  Cubre: RF-LDO-17, RF-LDO-11. Debe fallar primero porque el módulo no existe.
 - [x] 4.2 Crear `internal/dashboard/assets/js/core/livingspec.js` (ESM, sin DOM, importa solo `core/format.js`): `ADOPTION_STATE_LABELS`, `specDocuments`, `catalogDocumentTotals`, `domainMetaParts`, `adoptionView`, con los textos de la sección «Interfaces y contratos» del diseño (sin «historial», «cambios en curso», «modificará», «modificara», «specs afectadas», ni «error», «fallo», «alerta» para lo pendiente).
 - [x] 4.3 Modificar `internal/dashboard/assets/index.html`: `<details id="specs-adoption" class="kn-adoption">` con `<summary>Avance de la adopción</summary>` y `#specs-adoption-body` en `#view-specs`, entre `#specs-notice` y `.kn-layout`; sin botones ni enlaces de acción.
 - [x] 4.4 Modificar `internal/dashboard/assets/js/screens/livingdoc.js`: añadir en la lista las piezas de `domainMetaParts`; en el resumen «K documentos tipados» solo con K > 0; en el visor, tras `spec.md`, una sección por documento (título, ruta, entradas, «Vista» con `renderMarkdown(doc.content)` y «Markdown» con `<pre class="md-raw">`); capacidad sin `spec.md` con documentos sin «Especificación vacía»; sin documentos el HTML del visor es el actual; escuchador `toggle` (sin manejadores en línea) que llama a `loadAdoption()` solo con `open` verdadero, con `stateLoading`, token contra respuestas obsoletas y `stateError` dentro del panel; `loadLivingDocs()` no toca el panel; conservar el marcador `renderSpec(content)`. `core/overview.js` no se toca (no sondea la ruta).

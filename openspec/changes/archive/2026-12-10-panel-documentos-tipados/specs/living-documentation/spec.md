@@ -4,7 +4,7 @@ Contrato de entrada citado, sin delta: RF-SPD-01 (clave `sdd.spec_documents` y l
 
 ## ADDED Requirements
 
-### Requirement: Activación de los documentos tipados en el panel (prov:LDO:1)
+### Requirement: Activación de los documentos tipados en el panel (RF-LDO-12)
 
 El catálogo y el detalle de las especificaciones vivas DEBEN regirse por la clave `sdd.spec_documents` de `axiom.yaml`:
 
@@ -47,7 +47,7 @@ El catálogo y el detalle de las especificaciones vivas DEBEN regirse por la cla
 - **CUANDO** se efectúa `GET /api/archive/specs`
 - **ENTONCES** el documento `glosario` se lista con una lista de entradas vacía
 
-### Requirement: Capacidades que solo tienen documentos tipados (prov:LDO:2)
+### Requirement: Capacidades que solo tienen documentos tipados (RF-LDO-13)
 
 Con `sdd.spec_documents` declarada, una capacidad que no tiene `spec.md` pero sí al menos un documento tipado de un tipo activado DEBE aparecer en el catálogo, sin requisitos ni escenarios, y su detalle NO DEBE responder 404. Una capacidad sin `spec.md` y sin documentos tipados activados NO DEBE aparecer y su detalle DEBE seguir respondiendo 404.
 
@@ -78,7 +78,7 @@ Con `sdd.spec_documents` declarada, una capacidad que no tiene `spec.md` pero s�
 - **CUANDO** se efectúa `GET /api/archive/specs/datos`
 - **ENTONCES** responde 404
 
-### Requirement: Avisos de documentos tipados informativos (prov:LDO:3)
+### Requirement: Avisos de documentos tipados informativos (RF-LDO-14)
 
 Con `sdd.spec_documents` declarada, un fichero `<tipo>.md` cuyo nombre pertenece a la lista cerrada de RF-SPD-01 pero cuyo tipo no está activado NO DEBE listarse, y el catálogo DEBE añadir a `warnings` un aviso que nombre el fichero y la clave `sdd.spec_documents`. Un `<tipo>.md` de un tipo activado que no se pueda leer DEBE producir un aviso que nombre el fichero. Ninguno de estos casos DEBE hacer fallar el catálogo ni el detalle (RF-LDO-03: la comprobación es informativa). Un fichero `.md` cuyo nombre no pertenece a la lista cerrada NO DEBE listarse ni producir aviso.
 
@@ -104,7 +104,7 @@ Con `sdd.spec_documents` declarada, un fichero `<tipo>.md` cuyo nombre pertenece
 - **ENTONCES** `notas.md` no se lista
 - **Y** no se emite ningún aviso sobre `notas.md`
 
-### Requirement: Avance de la adopción de solo lectura (prov:LDO:4)
+### Requirement: Avance de la adopción de solo lectura (RF-LDO-15)
 
 El servidor DEBE exponer `GET /api/archive/adoption`, que retorna el avance de la adopción del legado con la misma forma y el mismo esquema versionado (`axiom.openspec-adoption-status/v1`) que `axiom archive adopt status` (RF-ADP-08), sin invocar la CLI. Por cada documento del legado la respuesta DEBE indicar las unidades adoptadas (con el cambio de origen, la capacidad y el requisito o la entrada que las cubre, y el tipo de documento tipado de destino cuando aplique), las descartadas (con el cambio y el motivo) y las pendientes. La respuesta NO DEBE incluir la configuración del proyecto, en particular el bloque `integrations:`. La ruta DEBE aceptar solo `GET`, NO DEBE escribir ningún fichero ni modificar ningún estado, y en multirepo DEBE resolver el workspace por el mismo puntero que el resto de rutas (RF-WEB-62).
 
@@ -153,7 +153,7 @@ El servidor DEBE exponer `GET /api/archive/adoption`, que retorna el avance de l
 - **ENTONCES** no responde con código HTTP 200
 - **Y** una petición `GET` no crea ni modifica ningún fichero del workspace
 
-### Requirement: El avance de la adopción se calcula solo bajo demanda (prov:LDO:5)
+### Requirement: El avance de la adopción se calcula solo bajo demanda (RF-LDO-16)
 
 El servidor DEBE calcular el avance de la adopción únicamente cuando se recibe una petición a `GET /api/archive/adoption`. La carga del catálogo (`GET /api/archive/specs`), el detalle y cualquier sondeo periódico NO DEBEN recorrer `sdd.legacy_sources` ni calcular el avance. La vista DEBE hacer esa petición solo cuando la persona abre el panel de avance.
 
@@ -176,7 +176,7 @@ El servidor DEBE calcular el avance de la adopción únicamente cuando se recibe
 - **CUANDO** se carga la pestaña «Especificaciones Vivas» sin abrir el panel de avance
 - **ENTONCES** no se efectúa ninguna petición a `/api/archive/adoption`
 
-### Requirement: Lo pendiente se presenta como progreso (prov:LDO:6)
+### Requirement: Lo pendiente se presenta como progreso (RF-LDO-17)
 
 La vista del avance de la adopción DEBE presentar las unidades pendientes como avance de la adopción y NO DEBE presentarlas como fallo, error ni alerta. Por cada documento del legado DEBE mostrar los recuentos de adoptadas, descartadas y pendientes y el detalle de cada unidad con su estado; para una unidad adoptada DEBE mostrar el cambio y el requisito o la entrada, y el tipo de documento tipado cuando aplique. Cuando la respuesta no contiene ningún documento, la vista DEBE pintar un estado vacío explícito que indique que no hay documentos del legado. La vista NO DEBE ofrecer ninguna acción de adopción (escanear, adoptar, descartar).
 
@@ -220,7 +220,7 @@ La vista del avance de la adopción DEBE presentar las unidades pendientes como 
 El servidor web DEBE exponer las siguientes rutas REST:
 - `GET /api/archive/specs`: Retorna el catálogo completo `LivingCatalog` serializado en JSON. Con `sdd.spec_documents` declarada, cada capacidad añade, de forma aditiva, la lista `documents` de sus documentos tipados activados (tipo, título del tipo, ruta y entradas por título), y el catálogo incluye las capacidades que solo tienen documentos tipados.
 - `GET /api/archive/specs/{domain}`: Retorna el contenido estructurado y texto Markdown de la spec viva del dominio solicitado, conservando `entry` y `content`, y añade el Markdown de cada documento tipado activado de la capacidad. Una capacidad sin `spec.md` pero con documentos tipados activados responde 200.
-- `GET /api/archive/adoption`: Retorna el avance de la adopción del legado, de solo lectura (ver «Avance de la adopción de solo lectura (prov:LDO:4)»).
+- `GET /api/archive/adoption`: Retorna el avance de la adopción del legado, de solo lectura (ver «Avance de la adopción de solo lectura (RF-LDO-15)»).
 
 El servidor NO DEBE exponer ninguna ruta que genere o sincronice `openspec/INDEX.md`.
 
@@ -262,7 +262,7 @@ El detalle DEBE aceptar el nombre de capacidad como un único componente de ruta
 La interfaz SPA embebida (`assets/index.html`, `app.js`, `style.css`) DEBE incluir una nueva pestaña de navegación **"Especificaciones Vivas"** que permita:
 1. Visualizar tarjetas de resumen con el total de especificaciones vivas, requerimientos y escenarios BDD consolidados en el sistema.
 2. Navegar interactivamente por los dominios de especificación y leer su contenido formateado con visor de requerimientos y escenarios, y, con `sdd.spec_documents` declarada, los documentos tipados de la capacidad con sus entradas.
-3. Abrir un panel plegable de avance de la adopción, de solo lectura (ver prov:LDO:4, prov:LDO:5 y prov:LDO:6).
+3. Abrir un panel plegable de avance de la adopción, de solo lectura (ver RF-LDO-15, RF-LDO-16 y RF-LDO-17).
 
 (Previously: la pestaña ofrecía además un botón de acción rápida para re-sincronizar el catálogo (`↻ Sincronizar Catálogo`), que regeneraba `openspec/INDEX.md`; Axiom deja de generar ese índice. El visor listaba solo requerimientos y escenarios, sin documentos tipados ni panel de avance)
 
