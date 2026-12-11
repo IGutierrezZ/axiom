@@ -187,7 +187,10 @@ create o tasks bind) y, si integrations.yaml no se puede leer, con integrations_
 un ensure listo registra started_at en la Task del rol la primera vez (si falla, avisa con
 started_at_not_recorded) y emite el evento role.start a los plugins de integración configurados
 (axiom.yaml, bloque integrations:); si la entrega falla, ensure sale igual con su resultado de
-siempre y avisa por stderr. Con una plantilla de rama con {task_ref}, --role crea además las ramas
+siempre y avisa por stderr. Una entrega correcta no se muestra: ni el texto ni --json dicen que
+role.start pasó la Task del rol a task_state_start o la conservó (task_state_kept); ensáyalo
+antes con axiom integrations emit --change <cambio> --event role.start --role <rol> --dry-run, o
+compruébalo después en el tracker. Con una plantilla de rama con {task_ref}, --role crea además las ramas
 pendientes de ese rol (con su base, destino y promoción resueltos entonces); sin ella, ensure no las
 crea y las lista como pendingBranches. Sin plantilla, nada cambia, y el JSON es idéntico con y sin la
 bandera.

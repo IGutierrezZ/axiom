@@ -87,7 +87,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 - [x] **T2 · H-145 (documentar) y H-126** — ayuda de `branch ensure`, guía (§5, §7 paso 3, «Límites conocidos»)
   y manual: clave = nombre base, vale antes de sellar, ramas de rol derivadas de la de seguimiento.
   Ruta: inline.
-- [ ] **T3 · H-153c** — pendiente de la respuesta de la coordinadora (documentar o mostrar en la salida).
+- [x] **T3 · H-153c** — documentar (triaje): la ayuda de `branch ensure --role` y el manual dicen que una entrega correcta de `role.start` (y de `role.apply.approved` en `gate record`) no sale en la salida, y cómo ensayarla con `integrations emit --dry-run`. Ruta: inline. Consulta a la coordinadora sobre mostrarlo en la salida: pendiente.
 - [ ] **T4 · Cierre** — `axiom archive integrate --odd ramas-excepciones`, PR, `wait`, merge y `done`.
 
 ## Criterios de aceptación
