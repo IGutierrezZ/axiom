@@ -175,6 +175,10 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 		return nil, fmt.Errorf("ruta de inicialización inválida: %w", err)
 	}
 
+	// El hub registra solo el nombre que dio la persona (H-151c): sin él, el registro toma
+	// workspace.name del axiom.yaml efectivo, el adoptado o el recién escrito, que lleva el de
+	// la carpeta.
+	explicitName := strings.TrimSpace(opts.Name)
 	if opts.Name == "" {
 		opts.Name = filepath.Base(absPath)
 	}
@@ -308,22 +312,9 @@ func (ini *Initializer) Init(opts InitOptions) (*InitResult, error) {
 	}
 
 	// 3. Registrar en el catálogo global si el gestor está provisto
-	var record WorkspaceRecord
-	if ini.manager != nil {
-		rec, err := ini.manager.RegisterWithWorktreePrefs(absPath, opts.Name, opts.Topology, opts.WorktreePrefs)
-		if err != nil {
-			return nil, fmt.Errorf("proyecto configurado pero no pudo registrarse en el Hub: %w", err)
-		}
-		_, _ = ini.manager.SetActive(rec.ID)
-		record = *rec
-	} else {
-		record = WorkspaceRecord{
-			ID:           slugify(opts.Name),
-			Name:         opts.Name,
-			Path:         absPath,
-			Topology:     opts.Topology,
-			IsConfigured: true,
-		}
+	record, err := ini.registerProject(absPath, explicitName, opts)
+	if err != nil {
+		return nil, err
 	}
 
 	// 4. Informe de adopción (RF-HUB-11), de solo lectura: no ejecuta nada ni crea el cambio.
@@ -445,6 +436,31 @@ func buildAxiomYamlWithRoles(name, topology, specsRepo, root, domainContext stri
 	}
 
 	return sb.String()
+}
+
+// registerProject registra el proyecto del alta en el hub y lo deja activo. Registra solo el
+// nombre que dio la persona (H-151c): sin él, el hub toma workspace.name. Sin gestor devuelve el
+// registro que tendría, con la misma regla de nombre.
+func (ini *Initializer) registerProject(absPath, explicitName string, opts InitOptions) (WorkspaceRecord, error) {
+	if ini.manager != nil {
+		rec, err := ini.manager.RegisterWithWorktreePrefs(absPath, explicitName, opts.Topology, opts.WorktreePrefs)
+		if err != nil {
+			return WorkspaceRecord{}, fmt.Errorf("proyecto configurado pero no pudo registrarse en el Hub: %w", err)
+		}
+		_, _ = ini.manager.SetActive(rec.ID)
+		return *rec, nil
+	}
+	name, _ := declaredIdentity(absPath, explicitName, opts.Topology)
+	if name == "" {
+		name = filepath.Base(absPath)
+	}
+	return WorkspaceRecord{
+		ID:           slugify(name),
+		Name:         name,
+		Path:         absPath,
+		Topology:     opts.Topology,
+		IsConfigured: true,
+	}, nil
 }
 
 // initAdoptionReport compone el informe de adopción del alta (RF-HUB-11): el plan del legado

@@ -190,18 +190,6 @@ func printVersion() {
 	fmt.Printf("%s version %s (%s/%s) commit:%s\n", Platform, Version, runtime.GOOS, runtime.GOARCH, GitCommit)
 }
 
-func fileExists(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && !info.IsDir()
-}
-
-// hasWorkspaceConfig indica si dir lleva la configuración de un espacio de
-// trabajo: un axiom.yaml propio o un puntero .axiom-workspace, que es el caso de
-// la carpeta maestra del espacio canónico (RF-PLH-10).
-func hasWorkspaceConfig(dir string) bool {
-	return fileExists(filepath.Join(dir, "axiom.yaml")) || fileExists(filepath.Join(dir, workspace.WorkspacePointerFilename))
-}
-
 func main() {
 	cli.AppVersion = Version
 	app.Version = Version
@@ -1145,14 +1133,9 @@ func runUI(args []string) {
 		fmt.Printf("  (Aviso: No se pudo cargar el registro del hub: %v)\n", err)
 	}
 
-	// Si se invocó con '.' por defecto y no hay axiom.yaml en '.', resolver el workspace activo del Hub
-	if *pathFlag == "." && hubMgr != nil {
-		if !hasWorkspaceConfig(baseDir) {
-			if active, err := hubMgr.GetActive(); err == nil && active != nil && hasWorkspaceConfig(active.Path) {
-				baseDir = active.Path
-			}
-		}
-	}
+	// Si se invocó con '.' por defecto y '.' no está configurada, se usa el workspace activo del
+	// Hub, con un aviso (H-150a).
+	baseDir = uiBaseDir(os.Stdout, *pathFlag, baseDir, hubMgr)
 	// El servicio recibe baseDir absoluto; el proceso no retiene el workspace
 	// como cwd para no bloquear su borrado en Windows (worktrees).
 	_ = os.Chdir(dashboard.ServerWorkDir(baseDir))

@@ -94,6 +94,96 @@ func TestRegisterTakesTopologyAndNameFromTheDeclaredConfig(t *testing.T) {
 	}
 }
 
+// H-120: la auto-alta del panel (Register sin nombre) no pisa el nombre que la persona dio al
+// proyecto en el hub; solo sustituye el nombre de la carpeta, que es el valor por defecto.
+func TestAutoRegisterKeepsACustomHubName(t *testing.T) {
+	ws := workspacetest.Canonical(t)
+	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := mgr.Register(ws.Master, "Mi proyecto", ""); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := mgr.Register(ws.Master, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Name != "Mi proyecto" {
+		t.Errorf("la auto-alta pisó el nombre del hub: nombre = %q; quiero %q", rec.Name, "Mi proyecto")
+	}
+	if list, err := mgr.List(); err != nil || len(list) != 1 || list[0].Name != "Mi proyecto" {
+		t.Errorf("el registro guardado debe conservar el nombre: %+v, %v", list, err)
+	}
+
+	// Un nombre explícito sigue mandando.
+	if rec, err = mgr.Register(ws.Master, "Otro", ""); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Name != "Otro" {
+		t.Errorf("un nombre explícito debe sustituir al anterior: nombre = %q", rec.Name)
+	}
+}
+
+// H-120: una entrada que solo tiene el nombre de la carpeta (el valor por defecto de un alta
+// anterior) pasa a workspace.name en la siguiente alta sin nombre.
+func TestAutoRegisterReplacesTheFolderName(t *testing.T) {
+	ws := workspacetest.Canonical(t)
+	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := mgr.Register(ws.Master, filepath.Base(ws.Master), ""); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := mgr.Register(ws.Master, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Name != "ejemplo-canonico" {
+		t.Errorf("nombre = %q; quiero workspace.name %q en lugar del de la carpeta", rec.Name, "ejemplo-canonico")
+	}
+}
+
+// H-151c: `axiom init` sin --name sobre un axiom.yaml adoptado registra workspace.name, no el
+// nombre de la carpeta; con --name manda el explícito.
+func TestInitWithoutNameRegistersTheDeclaredName(t *testing.T) {
+	ws := workspacetest.Embedded(t, "")
+	if filepath.Base(ws.Master) == "ejemplo-embebido" {
+		t.Fatal("la carpeta del fixture no debe llamarse como workspace.name")
+	}
+	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := NewInitializer(mgr, nil).Init(InitOptions{Path: ws.Master})
+	if err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if res.Record.Name != "ejemplo-embebido" {
+		t.Errorf("init sin --name: nombre = %q; quiero workspace.name %q", res.Record.Name, "ejemplo-embebido")
+	}
+
+	res, err = NewInitializer(nil, nil).Init(InitOptions{Path: ws.Master})
+	if err != nil {
+		t.Fatalf("Init sin hub: %v", err)
+	}
+	if res.Record.Name != "ejemplo-embebido" {
+		t.Errorf("init sin hub ni --name: nombre = %q; quiero workspace.name", res.Record.Name)
+	}
+
+	res, err = NewInitializer(mgr, nil).Init(InitOptions{Path: ws.Master, Name: "Local"})
+	if err != nil {
+		t.Fatalf("Init con --name: %v", err)
+	}
+	if res.Record.Name != "Local" {
+		t.Errorf("init con --name: nombre = %q; quiero %q", res.Record.Name, "Local")
+	}
+}
+
 // Sin configuración efectiva el alta conserva la topología propuesta.
 func TestRegisterWithoutConfigKeepsTheProposedTopology(t *testing.T) {
 	mgr, err := NewManager(filepath.Join(t.TempDir(), "workspaces.json"))

@@ -198,6 +198,7 @@ func (m *Manager) register(path, name, topology string, p WorktreePrefs) (*Works
 	if IsGitWorktree(absPath) {
 		return nil, linkedWorktreeRefusal(absPath)
 	}
+	explicitName := strings.TrimSpace(name) != ""
 	name, topology = declaredIdentity(absPath, name, topology)
 
 	var registered WorkspaceRecord
@@ -206,7 +207,7 @@ func (m *Manager) register(path, name, topology string, p WorktreePrefs) (*Works
 		if err != nil {
 			return err
 		}
-		i := upsertWorkspace(cfg, absPath, name, topology)
+		i := upsertWorkspace(cfg, absPath, name, topology, explicitName)
 		if p.Mode != "" {
 			cfg.Workspaces[i].WorktreeMode = p.Mode
 		}
@@ -226,10 +227,14 @@ func (m *Manager) register(path, name, topology string, p WorktreePrefs) (*Works
 }
 
 // upsertWorkspace incorpora absPath al catálogo o, si ya está por su ruta normalizada, actualiza
-// su nombre, topología y último acceso. Devuelve el índice de la entrada.
-func upsertWorkspace(cfg *HubConfig, absPath, name, topology string) int {
+// su nombre, topología y último acceso. Devuelve el índice de la entrada. Sin nombre explícito
+// (explicitName false), una entrada existente conserva el nombre que ya tenía (H-120): la
+// auto-alta del panel no pisa el que la persona dio en el hub. Solo un nombre vacío o el de la
+// carpeta, que es el valor por defecto, pasa al nombre recibido (workspace.name).
+func upsertWorkspace(cfg *HubConfig, absPath, name, topology string, explicitName bool) int {
+	folderName := filepath.Base(absPath)
 	if name == "" {
-		name = filepath.Base(absPath)
+		name = folderName
 	}
 	if topology == "" {
 		topology = "monorepo-embedded"
@@ -242,7 +247,9 @@ func upsertWorkspace(cfg *HubConfig, absPath, name, topology string) int {
 	// Verificar si ya existe por ruta normalizada
 	for i, w := range cfg.Workspaces {
 		if strings.EqualFold(filepath.Clean(w.Path), cleanPath) {
-			cfg.Workspaces[i].Name = name
+			if current := strings.TrimSpace(w.Name); explicitName || current == "" || strings.EqualFold(current, folderName) {
+				cfg.Workspaces[i].Name = name
+			}
 			cfg.Workspaces[i].Topology = topology
 			cfg.Workspaces[i].LastAccessed = now
 			cfg.Workspaces[i].IsConfigured = isCfg

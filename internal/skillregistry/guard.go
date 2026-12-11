@@ -131,6 +131,18 @@ func isHomeDirectory(cwd, home string) bool {
 	return filepath.IsAbs(home) && pathidentity.SameDirectory(cwd, home)
 }
 
+// pointerResolves reports whether cwd holds a .axiom-workspace pointer that
+// resolves to an existing axiom.yaml. A broken pointer is not a project marker
+// (H-110).
+func pointerResolves(cwd string) bool {
+	pointer := filepath.Join(cwd, workspace.WorkspacePointerFilename)
+	if !fileExists(pointer) {
+		return false
+	}
+	_, err := workspace.ResolveConfigFile(pointer)
+	return err == nil
+}
+
 // hasProjectMarker reports whether cwd looks like a project root: a Git
 // checkout (.git directory, or the .git file used by worktrees and
 // submodules), an already-initialized registry (.atl), or any workspace
@@ -142,7 +154,7 @@ func hasProjectMarker(cwd string) bool {
 	if dirExists(filepath.Join(cwd, ".atl")) {
 		return true
 	}
-	if fileExists(filepath.Join(cwd, "axiom.yaml")) || fileExists(filepath.Join(cwd, ".axiom-workspace")) {
+	if fileExists(filepath.Join(cwd, "axiom.yaml")) || pointerResolves(cwd) {
 		return true
 	}
 	for _, dir := range ProjectSkillDirs(cwd) {
