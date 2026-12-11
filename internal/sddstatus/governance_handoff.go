@@ -135,20 +135,26 @@ func publicationDestination(publication *GatePublication) string {
 	return fmt.Sprintf("`%s/%s`", publication.Remote, publication.Branch)
 }
 
-// gateQuestionNarrative writes the headline, reason and value of the question.
-// Integration keeps its two-way wording; every other gate describes the three
-// exits, or the two that remain when the store rules the hand-off out.
+// gateQuestionNarrative writes the headline, reason and value of the question, in
+// Spanish (H-151d). Integration keeps its two-way wording; every other gate
+// describes the three exits, or the two that remain when the store rules the
+// hand-off out.
 func gateQuestionNarrative(change, gateKey, handOffUnavailable string, publication *GatePublication) (headline, reason, value string) {
-	headline = fmt.Sprintf("Block review gate %q is awaiting your decision.", gateKey)
-	reason = fmt.Sprintf("change %q has not approved or rejected this gate yet, and design.md's block-review policy blocks every later phase or role until it is (design.md S5.5).", change)
+	headline = fmt.Sprintf("La compuerta de revisión %q espera tu decisión.", gateKey)
+	reason = fmt.Sprintf("el cambio %q todavía no ha aprobado ni rechazado esta compuerta, y la política de revisión por bloques de design.md bloquea toda fase o rol posterior hasta que lo haga (design.md S5.5).", change)
+	const ledgerNote = "Cada decisión, con su motivo, queda registrada en el registro de compuertas del cambio para auditarla después."
 	if gateKey == string(kickoff.GateIntegration) {
-		value = "Approving unblocks the next phase or role; rejecting keeps this gate open to remediation. Either decision, and its reason, is recorded in the change's gate ledger for later audit."
+		value = "Aprobar desbloquea la fase o el rol siguiente; rechazar deja esta compuerta abierta a la corrección. " + ledgerNote
 		return headline, reason, value
 	}
-	value = fmt.Sprintf("Iterate keeps this gate open to remediation as many times as needed; approve, publish and stop records the approval, marks the next phase as handed off and publishes the change documents to %s without forcing; approve, publish and continue records the approval, publishes the same documents and starts the next phase in this session. Choosing either publishing exit authorizes that push with the git credentials already configured, and nothing else. %s Every decision, and its reason, is recorded in the change's gate ledger for later audit.",
-		publicationDestination(publication), publicationKeepsApprovalNote)
+	destination := "la rama del cambio en `origin`"
+	if publication != nil {
+		destination = publicationDestination(publication)
+	}
+	value = fmt.Sprintf("Iterar deja esta compuerta abierta a la corrección tantas veces como haga falta; aprobar, publicar y parar registra la aprobación, marca la fase siguiente como entregada a otra persona y publica los documentos del cambio en %s sin forzar; aprobar, publicar y continuar registra la aprobación, publica los mismos documentos y empieza la fase siguiente en esta sesión. Elegir cualquiera de las dos salidas que publican autoriza ese push con las credenciales de git ya configuradas, y nada más. Una publicación rechazada conserva la aprobación. Los push de código, las pull requests y los merges siguen siendo tuyos. %s",
+		destination, ledgerNote)
 	if handOffUnavailable != "" {
-		value = fmt.Sprintf("Iterate keeps this gate open to remediation as many times as needed; approve and continue records the approval and starts the next phase in this session. Approve, publish and stop is not available: the declared artifact store %q keeps no files to commit and push, and nothing is published. Every decision, and its reason, is recorded in the change's gate ledger for later audit.", handOffUnavailable)
+		value = fmt.Sprintf("Iterar deja esta compuerta abierta a la corrección tantas veces como haga falta; aprobar y continuar registra la aprobación y empieza la fase siguiente en esta sesión. Aprobar, publicar y parar no está disponible: el almacén de artefactos declarado %q no guarda ficheros de los que hacer commit y push, y no se publica nada. %s", handOffUnavailable, ledgerNote)
 	}
 	return headline, reason, value
 }

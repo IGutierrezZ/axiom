@@ -91,6 +91,8 @@ func TestGateUnpublishedRebuiltFromPublicationState(t *testing.T) {
 		"code_unpublished", "pub.pushCommand",
 		// H-112: lo ajeno nombra los cambios que publicar antes, sin orden de push.
 		"foreign_unpublished", "pub.foreignChanges", "pub.foreignConfig",
+		// H-152: aviso previo de los commits de la configuración que la publicación subirá.
+		"pub.configCommits",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("detalle-puerta.js no contiene %q", marker)

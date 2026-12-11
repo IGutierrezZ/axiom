@@ -87,9 +87,15 @@ function publicationHtml(pub) {
   if (pub && pub.state === 'foreign_unpublished') {
     // Lo ajeno se publica con su propio cambio (H-112): nunca se propone el push de la rama.
     const changes = (pub.foreignChanges || []).map(c => `<li>Publica antes el cambio <code>${escapeHtml(c)}</code>: <code>axiom sdd publish --change ${escapeHtml(c)}</code></li>`).join('');
-    const config = pub.foreignConfig ? `<li>Revisa los commits de <code>${escapeHtml(pub.foreignConfig)}</code> y súbelos tú: no es documento de ningún cambio.</li>` : '';
+    // H-152: la configuración sube, con aviso, con la publicación del cambio dueño de los documentos más antiguos.
+    const config = pub.foreignConfig ? `<li>Los commits de <code>${escapeHtml(pub.foreignConfig)}</code> no son de ningún cambio: subirán, con aviso, con la publicación del cambio que ya no tenga delante documentos de otro cambio. Revísalos antes.</li>` : '';
     return '<div class="gate-form"><p class="ix-more">La rama tiene commits sin subir con documentos ajenos a este cambio:</p>'
       + `<ul>${changes}${config}</ul></div>`;
+  }
+  if (pub && pub.state === 'pending' && (pub.configCommits || []).length) {
+    // H-152: aviso previo; la publicación sube también esos commits de la configuración.
+    return '<div class="gate-form"><p class="ix-more">La publicación subirá también commits de la configuración, que no es documento de ningún cambio: '
+      + `${pub.configCommits.map(c => `<code>${escapeHtml(c)}</code>`).join(', ')}. Revísalos antes de publicar.</p></div>`;
   }
   if (!pub || pub.state !== 'code_unpublished') return '';
   // El push de código es de la persona: se muestra como texto y jamás se ejecuta desde aquí.

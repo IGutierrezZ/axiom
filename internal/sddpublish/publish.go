@@ -108,7 +108,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 	if err != nil {
 		return refused(refuse(Code(branch.CodeConfigInvalid),
 			fmt.Sprintf("las rutas de documentación declaradas en axiom.yaml no son válidas: %v", err),
-			"corrige `baseline` y `technical_context` en axiom.yaml y comprueba con `axiom workspace validate`", nil))
+			"corrige `technical_context` y `sdd.legacy_sources` en axiom.yaml y comprueba con `axiom workspace validate`", nil))
 	}
 	if !found {
 		deleted, err := p.Git.DirtyPaths(ctx, dir, []string{path.Join(target.PlanningRel, "changes", req.Change)})
@@ -140,11 +140,12 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 
 	// 5b. Documentos ajenos sin subir (H-106): los de otro cambio y la configuración no son de este
 	// cambio ni código. Se comprueban antes de confirmar nada, para que un cambio bloqueado no deje
-	// commits que bloqueen a su vez al otro.
-	if foreign, err := p.foreignRefusal(ctx, dir, req.Change, target.Branch, rangeBase, set, exclude); err != nil || foreign != nil {
-		if err != nil {
-			return gitFailed("examinar los commits sin subir", err)
-		}
+	// commits que bloqueen a su vez al otro. La configuración sola sube con el cambio (H-152).
+	foreign, config, err := p.foreignRefusal(ctx, dir, req.Change, target.Branch, rangeBase, set, exclude, len(req.Only) == 0)
+	if err != nil {
+		return gitFailed("examinar los commits sin subir", err)
+	}
+	if foreign != nil {
 		return refused(foreign)
 	}
 
@@ -230,9 +231,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 
 	// 9. Nada que subir.
 	if len(unpublished) == 0 && result.Commit == nil {
-		result.Status = StatusUpToDate
-		result.Refusal = nil
-		result.UnpublishedCommits = nil
+		result.Status, result.Refusal, result.UnpublishedCommits = StatusUpToDate, nil, nil
 		result.Resume = ResumeSteps(req.Change)
 		return result
 	}
@@ -256,6 +255,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 	}
 	result.Status, result.Refusal = StatusPublished, nil
 	result.Push = &PushResult{Refspec: "refs/heads/" + target.Branch + ":refs/heads/" + target.Branch, SHA: pushed, Created: !remoteBranchExists, Commits: unpublished}
+	result.Warnings = append(result.Warnings, configCommitsIncluded(dir, target.Branch, config)...)
 	result.UnpublishedCommits = nil
 	result.Resume = ResumeSteps(req.Change)
 	return result

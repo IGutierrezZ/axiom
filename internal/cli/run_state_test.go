@@ -195,3 +195,34 @@ func TestRunInstallFailsHonestlyWhenExistingStateIsCorruptDuringExplicitAgentIns
 		t.Fatal("RunInstall() error = nil, want an error naming the unreadable install state instead of a silent success")
 	}
 }
+
+// H-146: un --agent con --skills sobre un estado sin selección configurada (por
+// ejemplo, la semilla global de un proyecto nuevo) guarda la selección de esta
+// ejecución, y sync la restaura. Un --agent sin campos de selección no la fija.
+func TestMergeExplicitAgentInstallStateAdoptsExplicitSelectionWithoutPriorOne(t *testing.T) {
+	var fresh state.InstallState
+	fresh.InstalledAgents = []string{"claude-code"}
+	fresh.SetSelection(model.Selection{Components: []model.ComponentID{model.ComponentSkills, model.ComponentSDD}, Skills: []model.SkillID{model.SkillGoTesting}, SDDMode: model.SDDModeMulti})
+
+	home := t.TempDir()
+	if err := state.Write(home, state.InstallState{InstalledAgents: []string{"opencode"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := mergeExplicitAgentInstallState(state.GlobalStore(home), fresh, []string{"claude-code"}, InstallFlags{Agents: []string{"claude-code"}, Skills: []string{"go-testing"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key := fmt.Sprintf("%t|%v|%v|%s", got.SelectionConfigured, got.Components, got.Skills, got.SDDMode); key != "true|[skills sdd]|[go-testing]|multi" {
+		t.Fatalf("selección fusionada = %s, se esperaba la de la ejecución", key)
+	}
+	var restored model.Selection
+	RestorePersistedSelection(&restored, got, SyncFlags{})
+	if len(restored.Skills) != 1 || restored.Skills[0] != model.SkillGoTesting {
+		t.Fatalf("sync restaura skills %v, se esperaba [go-testing]", restored.Skills)
+	}
+
+	got, err = mergeExplicitAgentInstallState(state.GlobalStore(home), fresh, []string{"claude-code"}, InstallFlags{Agents: []string{"claude-code"}})
+	if err != nil || got.SelectionConfigured || len(got.Skills) != 0 {
+		t.Fatalf("sin campos de selección no debe fijarse: %#v, err %v", got, err)
+	}
+}

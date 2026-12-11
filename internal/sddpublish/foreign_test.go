@@ -75,33 +75,133 @@ func TestPublishRefusesForeignChangeDocsWithoutCommitting(t *testing.T) {
 	}
 }
 
-func TestPublishRefusesUnpublishedConfigAsForeign(t *testing.T) {
-	t.Parallel()
-	repo, bare := newMonorepo(t)
-	writeFile(t, filepath.Join(repo, "axiom.yaml"), monorepoConfig+"# comentario\n")
+// commitConfig confirma, sin subir, un cambio de la configuración versionada del repositorio.
+func commitConfig(t *testing.T, repo, content string) string {
+	t.Helper()
+	writeFile(t, filepath.Join(repo, "axiom.yaml"), content)
 	runGit(t, repo, "add", "-A")
 	runGit(t, repo, "commit", "-q", "-m", "chore: configuración")
-	config := runGit(t, repo, "rev-parse", "--short=7", "HEAD")
+	return runGit(t, repo, "rev-parse", "--short=7", "HEAD")
+}
+
+// wantConfigWarning comprueba el aviso de H-152: nombra los commits de la configuración que han
+// subido con el cambio y la orden para revisarlos.
+func wantConfigWarning(t *testing.T, result Result, commits ...string) {
+	t.Helper()
+	if len(result.Warnings) != 1 || result.Warnings[0].Code != CodeConfigCommitsIncluded {
+		t.Fatalf("warnings = %+v, se esperaba un aviso config_commits_included", result.Warnings)
+	}
+	warning := result.Warnings[0]
+	if got, _ := warning.Details["commits"].([]string); !slices.Equal(got, commits) {
+		t.Errorf("commits del aviso = %v, se esperaba %v", warning.Details["commits"], commits)
+	}
+	if !strings.Contains(warning.Message, "axiom.yaml") || !strings.Contains(warning.Continuation, "show --stat") || warning.Label == "" {
+		t.Errorf("el aviso debe nombrar axiom.yaml y la revisión de los commits: %+v", warning)
+	}
+}
+
+// H-152: sin documentos de otro cambio en la rama, este cambio es el dueño de los documentos más
+// antiguos: la configuración sube con él, con un aviso en la salida, y nunca hace falta subir la rama
+// a mano.
+func TestPublishCarriesTheConfigCommitsWithAWarning(t *testing.T) {
+	t.Parallel()
+	repo, bare := newMonorepo(t)
+	config := commitConfig(t, repo, monorepoConfig+"# comentario\n")
 	editDesign(t, repo, "diseño nuevo\n")
 
 	result := run(t, repo, Request{})
+
+	wantPublished(t, result)
+	wantConfigWarning(t, result, config)
+	if got := runGit(t, bare, "rev-parse", "refs/heads/feat/x"); got != runGit(t, repo, "rev-parse", "HEAD") {
+		t.Errorf("el remoto tiene %s, se esperaba HEAD con la configuración y los documentos", got)
+	}
+	if !slices.ContainsFunc(result.Push.Commits, func(sha string) bool { return strings.HasPrefix(sha, config) }) {
+		t.Errorf("push.commits = %v, se esperaba el commit de la configuración %s", result.Push.Commits, config)
+	}
+
+	// Una segunda publicación sin nada nuevo no vuelve a avisar.
+	again := run(t, repo, Request{})
+	if again.Status != StatusUpToDate || len(again.Warnings) != 0 {
+		t.Errorf("segunda publicación = %s %+v, se esperaba up_to_date sin avisos", again.Status, again.Warnings)
+	}
+}
+
+// Un commit de la configuración que además toca código sigue siendo código: Axiom no sube código.
+func TestPublishConfigCommitWithCodeIsCode(t *testing.T) {
+	t.Parallel()
+	repo, bare := newMonorepo(t)
+	writeFile(t, filepath.Join(repo, "main.go"), "package main\n")
+	mixed := commitConfig(t, repo, monorepoConfig+"# comentario\n")
+
+	result := run(t, repo, Request{})
+
+	refusal := wantRefused(t, result, CodeCodeCommitsUnpublished)
+	if got, _ := refusal.Details["commits"].([]string); !slices.Equal(got, []string{mixed}) {
+		t.Errorf("commits = %v, se esperaba [%s]", refusal.Details["commits"], mixed)
+	}
+	if paths, _ := refusal.Details["paths"].([]string); !slices.Equal(paths, []string{"main.go"}) {
+		t.Errorf("paths = %v: la configuración no es código, main.go sí", refusal.Details["paths"])
+	}
+	if len(result.Warnings) != 0 {
+		t.Errorf("con una negativa no hay aviso: %+v", result.Warnings)
+	}
+	if _, err := tryGit(bare, "rev-parse", "--verify", "--quiet", "refs/heads/feat/x"); err == nil {
+		t.Error("no se sube nada")
+	}
+}
+
+// El caso de F6 (H-152): documentos de `y` sin subir y encima un commit de `axiom.yaml`. `x` se
+// niega nombrando `y` y su continuación dice que la configuración subirá con `y`; `y`, dueño de los
+// documentos más antiguos, publica los dos commits y avisa; después `x` publica sin subir `main` a mano.
+func TestPublishOfTheOldestChangeCarriesTheConfigOnTop(t *testing.T) {
+	master, specs, bare := newMultirepoSpecs(t)
+	foreign := commitOtherChange(t, specs)
+	config := commitConfig(t, specs, "# configuración versionada del repositorio de specs\n")
+	editDesignAt(t, specs, "diseño nuevo de x\n")
+
+	refusal := wantRefused(t, run(t, master, Request{}), CodeForeignDocsUnpublished)
+	if got, _ := refusal.Details["commits"].([]string); !slices.Equal(got, []string{foreign, config}) {
+		t.Errorf("commits = %v, se esperaba [%s %s]", refusal.Details["commits"], foreign, config)
+	}
+	if !strings.Contains(refusal.Continuation, "axiom sdd publish --change y") || !strings.Contains(refusal.Continuation, "subirán, con aviso") {
+		t.Errorf("la continuación debe publicar antes y y decir que la configuración sube con él: %s", refusal.Continuation)
+	}
+	wantNoForeignPush(t, refusal)
+
+	other := publisher().Run(context.Background(), Request{CWD: master, Change: "y"})
+	wantConfigWarning(t, other, config)
+	if other.Status != StatusPublished || runGit(t, bare, "rev-parse", "refs/heads/main") != runGit(t, specs, "rev-parse", "HEAD") {
+		t.Fatalf("la publicación de y = %s %+v, se esperaba que subiera sus documentos y la configuración", other.Status, other.Refusal)
+	}
+
+	result := run(t, master, Request{})
+	wantPublished(t, result)
+	if len(result.Warnings) != 0 {
+		t.Errorf("la configuración ya subió con y: warnings = %+v", result.Warnings)
+	}
+}
+
+// La publicación acotada de las marcas nunca sube la configuración: se niega como antes, y la
+// continuación lleva a la publicación ordinaria, que la sube con aviso.
+func TestOnlyRefusesUnpublishedConfig(t *testing.T) {
+	master, specs, bare := newMultirepoSpecs(t)
+	config := commitConfig(t, specs, "# configuración versionada del repositorio de specs\n")
+	writeMarks(t, specs, marksFile(t, nil, "C-01"))
+	before := runGit(t, bare, "rev-parse", "refs/heads/main")
+
+	result := run(t, master, onlyRequest())
 
 	refusal := wantRefused(t, result, CodeForeignDocsUnpublished)
 	if got, _ := refusal.Details["commits"].([]string); !slices.Equal(got, []string{config}) {
 		t.Errorf("commits = %v, se esperaba [%s]", refusal.Details["commits"], config)
 	}
-	if got, _ := refusal.Details["changes"].([]string); len(got) != 0 {
-		t.Errorf("la configuración no es de ningún cambio: changes = %v", got)
-	}
-	if !strings.Contains(refusal.Message, "axiom.yaml") || !strings.Contains(refusal.Continuation, "log") {
-		t.Errorf("debe nombrar axiom.yaml y la revisión de los commits: %s / %s", refusal.Message, refusal.Continuation)
+	if !strings.Contains(refusal.Continuation, "axiom sdd publish --change x") {
+		t.Errorf("la continuación debe llevar a la publicación ordinaria: %s", refusal.Continuation)
 	}
 	wantNoForeignPush(t, refusal)
-	if result.Commit != nil {
-		t.Error("no se confirma nada")
-	}
-	if _, err := tryGit(bare, "rev-parse", "--verify", "--quiet", "refs/heads/feat/x"); err == nil {
-		t.Error("no se sube nada")
+	if result.Commit != nil || runGit(t, bare, "rev-parse", "refs/heads/main") != before {
+		t.Error("no se confirma ni se sube nada")
 	}
 }
 

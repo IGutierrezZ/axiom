@@ -27,9 +27,14 @@ var errPublishRefused = errors.New("publicación rechazada") // refusal:by-desig
 const sddPublishHelp = `Uso: axiom sdd publish --cwd <ruta> --change <nombre> [--archive] [--branch <rama>] [--json]
 
 Publica los documentos de un cambio SDD: confirma solo las rutas de documentación del cambio
-(carpeta del cambio, specs, índice y las rutas de baseline y de contexto mantenido declaradas en
+(carpeta del cambio, specs y las rutas de contexto mantenido y de sdd.legacy_sources declaradas en
 axiom.yaml) y sube solo la rama del cambio a origin, sin forzar y sin saltarse hooks. No sube código,
 no abre PR y no hace fetch: si hay commits de código sin subir, los informa y los sube la persona.
+Si la rama tiene commits sin subir de axiom.yaml y ningún documento de otro cambio, los sube con este
+cambio y lo avisa (config_commits_included).
+
+No consulta compuertas: publica los documentos tal como están en disco, aprobados o no. La
+aprobación de una parada la registra axiom sdd gate record; publish no la exige ni la cambia.
 
   --cwd <ruta>       directorio de partida (por defecto, el actual)
   --change <nombre>  cambio que se publica (obligatorio)
@@ -155,6 +160,11 @@ func PublishChange(ctx context.Context, req sddgate.ChangePublishRequest) (sddga
 	if err != nil {
 		return sddgate.ChangePublishResult{Notices: notices}, err
 	}
+	// Los avisos de la publicación (H-152: la configuración que subió con el cambio) llegan al panel
+	// como avisos de la compuerta.
+	for _, warning := range result.Warnings {
+		notices = append(notices, sddgate.GateNotice{Source: "publish", Text: warning.Message + "; " + warning.Continuation})
+	}
 	out := sddgate.ChangePublishResult{
 		Status: string(result.Status), Remote: result.Remote, Branch: result.Branch,
 		UncommittedDocs: result.UncommittedDocs, Resume: result.Resume, Notices: notices,
@@ -218,6 +228,10 @@ func writePublishText(stdout io.Writer, result sddpublish.Result) {
 		_, _ = fmt.Fprintf(stdout, "Publicación de %s%s%s:\n", subject, target, repository)
 		if result.Commit != nil {
 			_, _ = fmt.Fprintf(stdout, "  Commit %s: %s (%d rutas)\n", publishShortSHA(result.Commit.SHA), result.Commit.Message, len(result.Commit.Paths))
+		}
+		for _, warning := range result.Warnings {
+			_, _ = fmt.Fprintf(stdout, "  Aviso: %s (%s): %s\n", warning.Label, warning.Code, warning.Message)
+			_, _ = fmt.Fprintf(stdout, "    %s\n", warning.Continuation)
 		}
 		if result.Push != nil {
 			created := ""

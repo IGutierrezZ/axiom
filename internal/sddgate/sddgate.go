@@ -63,7 +63,7 @@ func (e *GateRecordError) Unwrap() error { return e.Err }
 // GateNotice es un aviso del registro que la CLI vuelca a su sumidero de siempre y el dashboard
 // devuelve en la respuesta.
 type GateNotice struct {
-	Source string // branch_guard | actor_identity | integration_dispatch
+	Source string // branch_guard | actor_identity | integration_dispatch | publish
 	Text   string
 }
 

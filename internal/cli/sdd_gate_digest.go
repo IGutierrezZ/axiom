@@ -1,11 +1,8 @@
 package cli
 
 import (
-	"os"
 	"path/filepath"
-	"sort"
 
-	"github.com/IGutierrezZ/axiom/v4/internal/isoevidence"
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 )
@@ -19,12 +16,13 @@ import (
 // status is re-read (the defect this function exists to close) — see
 // sdd_gate_artifact_digest_test.go's own RED reproduction.
 //
-// It mirrors, file for file, the resolution
-// internal/sddstatus/status.go's resolveArtifactPaths/findSpecFiles and
-// internal/sddstatus/governance.go's governanceArtifactInputs already
-// apply: design.md and tasks.md (or, per role, each sealed TasksFile) as files, specs/**/spec.md
-// (sorted, alphabetically) with a flat spec.md fallback for the "spec"
-// gate, and a role-apply:<rol> gate's own sealed TasksFile. The
+// It resolves the same files internal/sddstatus/governance.go's
+// governanceArtifactInputs digests: design.md and tasks.md (or, per role, each
+// sealed TasksFile) as files, the "spec" gate's files from
+// sddstatus.SpecGateArtifactPaths -- the very rule the status applies, every
+// specs/**/spec.md and every enabled typed document (H-122), with the flat
+// spec.md and the D20 proposal.md fallbacks, so the two can never drift --,
+// and a role-apply:<rol> gate's own sealed TasksFile. The
 // "integration" gate is deliberately excluded: machine.go's EvaluateGates
 // never judges it against any digest (it always passes "" for that gate),
 // so this function must not invent one either — doing so would create the
@@ -41,7 +39,7 @@ import (
 func gateArtifactDigest(changeRoot string, gate kickoff.GateKey, sealed *kickoff.Kickoff) (string, error) {
 	switch gate {
 	case kickoff.GateSpec:
-		paths, err := specArtifactPathsForDigest(changeRoot)
+		paths, err := sddstatus.SpecGateArtifactPaths(changeRoot)
 		if err != nil {
 			return "", err
 		}
@@ -104,54 +102,4 @@ func digestIfAllPresent(paths []string) (string, error) {
 		}
 	}
 	return kickoff.ArtifactDigest(paths)
-}
-
-// specArtifactPathsForDigest mirrors internal/sddstatus/status.go's
-// resolveArtifactPaths + findSpecFiles exactly: every specs/**/spec.md
-// file under changeRoot, sorted, or the single flat spec.md when no
-// per-capability file exists.
-func specArtifactPathsForDigest(changeRoot string) ([]string, error) {
-	var files []string
-	err := filepath.WalkDir(filepath.Join(changeRoot, "specs"), func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if !entry.IsDir() && entry.Name() == "spec.md" {
-			files = append(files, path)
-		}
-		return nil
-	})
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return nil, err
-		}
-		files = nil
-	}
-	sort.Strings(files)
-	if len(files) == 0 {
-		flat := filepath.Join(changeRoot, "spec.md")
-		if fileHasContent(flat) {
-			files = []string{flat}
-		}
-	}
-	if len(files) == 0 {
-		// D20: un bug sin delta declara su informe en proposal.md, y la compuerta
-		// `spec` juzga ese fichero. El criterio es el de sddstatus (declaración
-		// completa de RF-CLI-10), para que la huella coincida con la del status.
-		proposal := filepath.Join(changeRoot, "proposal.md")
-		if declaration := isoevidence.ParseBugDeclaration(readFileOrEmpty(proposal)); declaration.Kind != isoevidence.BugKindNone && declaration.Valid {
-			files = []string{proposal}
-		}
-	}
-	return files, nil
-}
-
-// readFileOrEmpty devuelve el contenido del fichero, o la cadena vacía si no se
-// puede leer.
-func readFileOrEmpty(path string) string {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	return string(content)
 }

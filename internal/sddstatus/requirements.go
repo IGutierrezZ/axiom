@@ -36,7 +36,8 @@ func decorateRequirements(status *Status, location workspace.Location) {
 	if err != nil {
 		return
 	}
-	paths := append([]string(nil), status.ArtifactPaths.Specs...)
+	// Los documentos tipados (H-143) son artefactos de spec, pero no declaran requisitos.
+	paths := RequirementDeltaPaths(status.ArtifactPaths.Specs)
 	sort.Strings(paths)
 	capabilityOf := func(path string) string {
 		if status.ChangeRoot != nil && filepath.Clean(filepath.Dir(path)) == filepath.Clean(*status.ChangeRoot) {

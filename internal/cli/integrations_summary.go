@@ -13,6 +13,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
+	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
 	"github.com/IGutierrezZ/axiom/v4/internal/specsummary"
 	"github.com/IGutierrezZ/axiom/v4/internal/trackersync"
 )
@@ -120,10 +121,11 @@ func runIntegrationsSummary(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// summaryDeltasExist dice si el cambio tiene alguna delta `specs/<capacidad>/spec.md`.
+// summaryDeltasExist dice si el cambio tiene su artefacto de spec con la regla de `axiom sdd status`
+// (sddstatus.ChangeArtifactPaths): una delta `spec.md` o un documento tipado activado (H-143).
 func summaryDeltasExist(root string) (string, bool) {
-	matches, _ := filepath.Glob(filepath.Join(root, "specs", "*", "spec.md"))
-	return "las deltas de specs/", len(matches) > 0
+	paths, err := sddstatus.ChangeArtifactPaths(root)
+	return "las deltas de specs/", err == nil && len(paths.Specs) > 0
 }
 
 // summaryTagSettings lee el prefijo y el tope de etiquetas de la configuración del plugin; la carga de
