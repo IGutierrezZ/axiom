@@ -60,6 +60,25 @@ func TestIncrementsFollowNextRecommendedAwaitingAGate(t *testing.T) {
 	}
 }
 
+// H-147: con una compuerta pendiente, lo que espera es una decisión: el cambio no figura como
+// esperando a roles ni sale en el filtro por rol, aunque los ficheros digan que hay roles pendientes.
+func TestIncrementsAwaitingAGateAreNotWaitingForRoles(t *testing.T) {
+	svc, _, root := newNextEnv(t, gateStopFor("", "role-apply:web"), nil)
+	changeDir := filepath.Join(root, "openspec", "changes", "c")
+	workspacetest.WriteFile(t, filepath.Join(changeDir, "design.md"), "# design\n")
+	workspacetest.WriteFile(t, filepath.Join(changeDir, "tasks.core.md"), "- [ ] 1.1 núcleo\n")
+	workspacetest.WriteFile(t, filepath.Join(changeDir, "tasks.web.md"), "- [ ] 1.1 web\n")
+
+	inc := incrementNamed(t, svc, "c")
+
+	if inc.WaitingRoles || len(inc.PendingRoles) != 0 {
+		t.Errorf("con await-gate no hay roles en espera: waiting_roles %v, pending_roles %v", inc.WaitingRoles, inc.PendingRoles)
+	}
+	if inc.NextRecommended != "await-gate" || inc.PendingGate != "role-apply:web" {
+		t.Errorf("nextRecommended %q, pendingGate %q; se esperaba await-gate y role-apply:web", inc.NextRecommended, inc.PendingGate)
+	}
+}
+
 func TestIncrementsReadyForDesignRequiresTheStatusToSayDesign(t *testing.T) {
 	for next, want := range map[string]bool{"design": true, "spec": false} {
 		svc, _, _ := newNextEnv(t, sddgate.GateStop{Change: "c", NextRecommended: next}, nil)

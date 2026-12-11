@@ -98,8 +98,12 @@ origin/<rama>, se crea con seguimiento desde ella, sin aplicar --base. Con un ú
 el repositorio no lleva sufijo de rol, también junto a --role. Pásala antes de sellar el
 kickoff para que su instantánea la lleve; después, ensure avisa de que solo cambia en este
 checkout. --branch <repo>=<rama> (repetible, como --promotion) la nombra en un solo
-repositorio del plan y gana al --branch sin cualificar en él; un repositorio que no es del
-plan es invalid_name sin tocar nada.
+repositorio del plan y gana al --branch sin cualificar en él; <repo> es el nombre base de la
+ruta declarada en axiom.yaml (repo-backend para apps/repo-backend), no la ruta. Antes de
+sellar vale para cualquier repositorio de código que declaren los roles; un repositorio que
+no es del plan (ni, antes de sellar, de ningún rol) es invalid_name sin tocar nada. En un
+repositorio con dos o más roles, <rama> es su rama de seguimiento y las de rol derivan como
+<rama>-<rol>: no hay --branch por rol.
 
 El modo de trabajo sale de tus preferencias personales del hub (~/.axiom/workspaces.json,
 nunca de axiom.yaml) y, sin ellas, es worktree; la raíz de worktrees también puede venir de
@@ -183,7 +187,10 @@ create o tasks bind) y, si integrations.yaml no se puede leer, con integrations_
 un ensure listo registra started_at en la Task del rol la primera vez (si falla, avisa con
 started_at_not_recorded) y emite el evento role.start a los plugins de integración configurados
 (axiom.yaml, bloque integrations:); si la entrega falla, ensure sale igual con su resultado de
-siempre y avisa por stderr. Con una plantilla de rama con {task_ref}, --role crea además las ramas
+siempre y avisa por stderr. role.start puede escribir el estado de la Task del rol
+(task_state_start), pero una entrega correcta no se muestra: ni el texto ni --json lo dicen. Se ve
+después con axiom integrations emit --change <cambio> --event role.start --role <rol> --dry-run
+(task_state_kept si la Task ya está en ese estado) o en el tracker. Con una plantilla de rama con {task_ref}, --role crea además las ramas
 pendientes de ese rol (con su base, destino y promoción resueltos entonces); sin ella, ensure no las
 crea y las lista como pendingBranches. Sin plantilla, nada cambia, y el JSON es idéntico con y sin la
 bandera.

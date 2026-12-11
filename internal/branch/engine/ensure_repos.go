@@ -257,13 +257,30 @@ func (e *Engine) checkSpecsRepositories(ctx context.Context, operation, cwd stri
 	return nil
 }
 
-// unknownBranchRepository rechaza el primer `--branch <repo>=<rama>` pedido cuyo repositorio no es
-// del plan (H-79), por orden de nombre; nil si todos lo son.
-func unknownBranchRepository(plan branch.ChangePlan, args branch.EnsureArgs) *branch.Refusal {
+// branchRepositoryNames son los repositorios que admite `--branch <repo>=<rama>`: los del plan y,
+// antes del sellado en el carril SDD, cuando el plan solo tiene el planning home, también los de
+// código que declara cualquier rol en axiom.yaml, por su nombre base (H-145). Así la excepción se
+// registra en el primer `ensure` y pasa a la instantánea del kickoff al sellar.
+func branchRepositoryNames(plan branch.ChangePlan, facts changeFacts) []string {
 	names := make([]string, 0, len(plan.Repositories))
 	for _, repo := range plan.Repositories {
 		names = append(names, repo.Name)
 	}
+	if facts.input.HasKickoff || facts.input.Lane == branch.LaneODD || facts.location.Config == nil {
+		return names
+	}
+	roles := slices.Collect(maps.Keys(facts.location.Config.Roles))
+	for _, declared := range declaredPaths(facts.location.Config, roles) {
+		if name := branch.DeclaredRepositoryName(declared.path); name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// unknownBranchRepository rechaza el primer `--branch <repo>=<rama>` pedido cuyo repositorio no es
+// ninguno de names (branchRepositoryNames, H-79), por orden de nombre; nil si todos lo son.
+func unknownBranchRepository(names []string, args branch.EnsureArgs) *branch.Refusal {
 	for _, repository := range slices.Sorted(maps.Keys(args.Exceptions.Branches)) {
 		if !slices.Contains(names, repository) {
 			return branch.UnknownBranchRepository(args, repository, names)
@@ -274,11 +291,11 @@ func unknownBranchRepository(plan branch.ChangePlan, args branch.EnsureArgs) *br
 
 // planEnsure es el plan interactivo de `ensure` (con la promoción resuelta) y, antes de cualquier
 // fetch o escritura, la comprobación de que cada `--branch <repo>=<rama>` nombra un repositorio
-// del plan (H-79), como `--promotion`.
+// del plan (H-79), como `--promotion`, o, antes del sellado, uno que declare un rol (H-145).
 func (e *Engine) planEnsure(ctx context.Context, facts *changeFacts, args branch.EnsureArgs, promotions []branch.PromotionRequest) (branch.ChangePlan, []string, *branch.Refusal) {
 	plan, warnings, refusal := e.planWithPromotion(ctx, facts, promotionRequest{interactive: true, requested: promotions, args: args})
 	if refusal == nil {
-		refusal = unknownBranchRepository(plan, args)
+		refusal = unknownBranchRepository(branchRepositoryNames(plan, *facts), args)
 	}
 	return plan, warnings, refusal
 }

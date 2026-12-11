@@ -588,11 +588,21 @@ func repoPolicy(policy Policy, facts RepoFacts) RepoPolicy {
 // repoName es el `<repo>` de la ruta del worktree (RF-BRA-11, S-17): el último
 // segmento de la ruta declarada y, para `.`, el nombre del directorio de la raíz git.
 func repoName(facts RepoFacts) string {
-	declared := path.Clean(strings.ReplaceAll(strings.TrimSpace(facts.DeclaredPath), `\`, "/"))
-	if name := path.Base(declared); name != "." && name != ".." && name != "/" {
+	if name := DeclaredRepositoryName(facts.DeclaredPath); name != "" {
 		return name
 	}
 	return filepath.Base(facts.GitRoot)
+}
+
+// DeclaredRepositoryName es el `<repo>` que da una ruta declarada en axiom.yaml: su último
+// segmento (`repo-backend` para `apps/repo-backend`), o vacío si no lo tiene (`.`). Es también la
+// clave de `--branch <repo>=<rama>` (H-145).
+func DeclaredRepositoryName(declaredPath string) string {
+	declared := path.Clean(strings.ReplaceAll(strings.TrimSpace(declaredPath), `\`, "/"))
+	if name := path.Base(declared); name != "." && name != ".." && name != "/" {
+		return name
+	}
+	return ""
 }
 
 // trackingBranch devuelve la rama de seguimiento del repositorio, o la cadena vacía si
