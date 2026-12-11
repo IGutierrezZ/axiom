@@ -4,10 +4,10 @@ go 1.27.5
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/jedisct1/go-minisign v0.0.0-20260527172527-a09352b57a22
+	github.com/jedisct1/go-minisign v0.3.0
 	github.com/mattn/go-isatty v0.0.24
 	github.com/zalando/go-keyring v0.2.8
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
