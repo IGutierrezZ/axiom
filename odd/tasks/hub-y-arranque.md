@@ -84,6 +84,7 @@ Fuera de alcance: H-150b (`descartar`), H-151b (sin verificar, se comprueba en F
 - 2026-12-11: exploración hecha; los cinco hallazgos siguen en `main`.
 - 2026-12-11: T1–T5 confirmadas con `gofmt -l` limpio y `go vet` de `internal/hub`, `cmd/axiom` e `internal/skillregistry` sin avisos; las pruebas corren en la CI de la PR. T6 integra la spec viva.
 - 2026-12-11: PR #501. La primera CI falló solo en `TestProductionSizesDoNotGrow`: `cmd/axiom/main.go` crecía de 2045 a 2049 líneas. Merge de `origin/main` en la rama (S30, S33, S37 y S38 fusionadas; el push forzado de un rebase no estaba permitido); `fileExists` y `hasWorkspaceConfig` pasan a `cmd/axiom/workspace_config.go`, `main.go` queda en 2028 líneas y la línea base baja con él. Con H-134 (S33) el alta propone también el área de preámbulo: `TestInitPrintsTheAdoptionPlan` espera 3 áreas y el escenario de RF-HUB-11 deja de contar áreas.
+- 2026-12-11: la segunda CI falló en el mismo trinquete: `Initializer.Init` crecía de 181 a 189 líneas. El registro del alta pasa a `Initializer.registerProject` (`internal/hub/init.go`), `Init` queda en 172 líneas y la línea base baja con él.
 
 ## Verificación en F7
 
