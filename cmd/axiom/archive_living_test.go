@@ -42,7 +42,7 @@ func TestArchiveShowListsTheTypedDocumentsOfATypedOnlyCapability(t *testing.T) {
 // documentos; los avisos del detalle salen antes de la cabecera.
 func TestArchiveShowPrintsSpecThenDocumentsAndTheWarnings(t *testing.T) {
 	ws := archiveLivingProject(t, "sdd:\n  spec_documents: [glosario]\n")
-	spec := "# Proyecto\n\n## Requirements\n\n### Requirement: Alta (REQ-1.1)\n\nEl sistema DEBE dar de alta.\n\n#### Scenario: Alta\n\n- GIVEN algo\n- WHEN pasa\n- THEN sale\n"
+	spec := "# Proyecto\n\n## Requirements\n\n### Requirement: Alta\n\nEl sistema DEBE dar de alta.\n\n#### Scenario: Alta\n\n- GIVEN algo\n- WHEN pasa\n- THEN sale\n"
 	workspacetest.WriteFile(t, filepath.Join(ws.Home, "specs", "proyecto", "spec.md"), spec)
 	workspacetest.WriteFile(t, filepath.Join(ws.Home, "specs", "proyecto", "glosario.md"), archiveLivingGlossary)
 	workspacetest.WriteFile(t, filepath.Join(ws.Home, "specs", "proyecto", "flujos.md"), "### Alta\n")
@@ -86,7 +86,7 @@ func TestArchiveListShowsTheDocumentsColumnOnlyWithTypedDocuments(t *testing.T) 
 	}
 
 	plain := archiveLivingProject(t, "")
-	workspacetest.WriteFile(t, filepath.Join(plain.Home, "specs", "proyecto", "spec.md"), "# Proyecto\n\n## Requirements\n\n### Requirement: Alta (REQ-1.1)\n\nEl sistema DEBE dar de alta.\n")
+	workspacetest.WriteFile(t, filepath.Join(plain.Home, "specs", "proyecto", "spec.md"), "# Proyecto\n\n## Requirements\n\n### Requirement: Alta\n\nEl sistema DEBE dar de alta.\n")
 	workspacetest.WriteFile(t, filepath.Join(plain.Home, "specs", "proyecto", "glosario.md"), archiveLivingGlossary)
 	out.Reset()
 	if code := archiveListCommand([]string{"--path", plain.Master}, &out); code != 0 {
