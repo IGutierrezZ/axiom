@@ -15,7 +15,7 @@
     from the binary.
 
     The beta channel (also "nightly") builds main with go install and needs Go
-    1.27.4 or newer. It also runs piped (irm <raw script URL> | iex), the
+    1.27.5 or newer. It also runs piped (irm <raw script URL> | iex), the
     one-line install documented in the README; parameters live inside Main so no
     top-level param block breaks that form.
 
@@ -116,7 +116,7 @@ function Get-Platform {
 function Test-Prerequisites {
     Write-Step "Checking prerequisites"
     if (-not (Get-Command "go" -ErrorAction SilentlyContinue)) {
-        Stop-WithError "The beta channel builds main from source and needs Go 1.27.4 or newer. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again. The stable channel needs no Go."
+        Stop-WithError "The beta channel builds main from source and needs Go 1.27.5 or newer. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again. The stable channel needs no Go."
     }
     Write-Success "Go is available"
 }
