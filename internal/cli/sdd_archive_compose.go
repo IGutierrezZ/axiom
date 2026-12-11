@@ -107,6 +107,12 @@ func runSDDArchiveComposeWithStderr(args []string, stdout, _ io.Writer) error {
 		}
 	}
 
+	// H-123 (prov:ARC:2): la delta de un documento tipado no se compone aquí; se niega sin
+	// escribir y remite a archive-integrate, que sí la integra.
+	if err := refuseTypedDelta(resolve(*deltaPath)); err != nil {
+		return err
+	}
+
 	// Guarda A (RF-BRA-20): componer un delta de `changes/<c>/` a un fichero solo se hace en la
 	// rama de archivado. La previsualización por la salida estándar no escribe y no se guarda.
 	if output := resolve(*outputPath); output != "-" && strings.TrimSpace(output) != "" {
@@ -158,6 +164,32 @@ func runSDDArchiveComposeWithStderr(args []string, stdout, _ io.Writer) error {
 		return fmt.Errorf("write composed canonical spec: %w", err)
 	}
 	return nil
+}
+
+// TypedDeltaComposeError es el rechazo de `axiom sdd archive-compose` ante la delta de un
+// documento de spec tipado (secciones `## ADDED|MODIFIED|REMOVED|RENAMED Entries`, H-95): la
+// orden solo compone requisitos de spec.md y no escribe nada (H-123, prov:ARC:2).
+type TypedDeltaComposeError struct {
+	// Delta es la ruta de la delta rechazada.
+	Delta string
+}
+
+// Error nombra la delta y la continuación: archive-integrate, ensayado con --check.
+func (e *TypedDeltaComposeError) Error() string {
+	return fmt.Sprintf("sdd-archive-compose: %s es la delta de un documento tipado (secciones `## ... Entries`) y esta orden solo compone requisitos de spec.md, así que no ha escrito nada; integra el cambio, documentos tipados incluidos, con `axiom sdd archive-integrate --cwd <dir> --change <cambio>` y ensáyalo antes con `--check`", e.Delta)
+}
+
+// refuseTypedDelta niega la delta de un documento tipado. Si la delta no se puede leer no
+// decide: la lectura de la composición da ese error con su contexto.
+func refuseTypedDelta(deltaPath string) error {
+	data, err := os.ReadFile(deltaPath)
+	if err != nil {
+		return nil
+	}
+	if openspecdoc.ParseEntryDelta(string(data)).Empty() {
+		return nil
+	}
+	return &TypedDeltaComposeError{Delta: deltaPath}
 }
 
 // refuseRetiredBaselineAtDestination resolves the workspace of the output file
@@ -245,5 +277,6 @@ func renderSDDArchiveComposeHelp(stdout io.Writer) error {
 	_, _ = fmt.Fprintln(stdout, "  --supersede                 Marca los requisitos de REMOVED con [SUPERSEDED / DEPRECADO] en vez de eliminarlos.")
 	_, _ = fmt.Fprintln(stdout, "  --superseded-requirements   Lista de requisitos adicionales separados por coma a marcar como superados.")
 	_, _ = fmt.Fprintln(stdout, "On an unapplied delta, writes nothing and fails naming the section and requirement.")
+	_, _ = fmt.Fprintln(stdout, "Solo compone requisitos de spec.md: la delta de un documento tipado (`## ... Entries`) se rechaza sin escribir; intégrala con `axiom sdd archive-integrate --change <cambio>` (ensayo con --check).")
 	return nil
 }
