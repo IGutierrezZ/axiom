@@ -48,6 +48,7 @@ func renderSDDGateHelp(stdout io.Writer) error {
 	_, _ = fmt.Fprintln(stdout, "    --actor: si se omite, la identidad git configurada (\"user.name <user.email>\") en la raíz del workspace; sin ella, \"cli\"")
 	_, _ = fmt.Fprintln(stdout, "    --commit-review: modo de revisión por commit; solo con --gate tasks --decision approved en un cambio checkpointed; sin la bandera equivale a notify")
 	_, _ = fmt.Fprintln(stdout, "    --commit y --base-ref: solo con --evidence-kind pr_merged; --evidence: solo con deployment (entorno o URL) o attestation (lo que se comprobó)")
+	_, _ = fmt.Fprintln(stdout, "    role-apply:<rol> aprobada emite role.apply.approved a las integraciones, que puede escribir el estado de la Task del rol; la salida (ni --json) no lo muestra: se ve después con `axiom integrations emit --change <nombre> --event role.apply.approved --role <rol> --dry-run` (task_state_kept si la Task ya está en su estado)")
 	_, _ = fmt.Fprintln(stdout, "  show --cwd <ruta> --change <nombre> [--json]")
 	return nil
 }

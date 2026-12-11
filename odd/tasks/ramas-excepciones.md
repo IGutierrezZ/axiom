@@ -38,7 +38,7 @@ De implementación:
 ## Alcance autorizado
 
 `internal/branch/planner.go` (nombre base), `internal/branch/engine/ensure_repos.go` y su prueba,
-`internal/cli/branch.go` (ayuda), `docs/migracion-sdd-propio.md` (§5, §7 y «Límites conocidos»),
+`internal/cli/branch.go` y `internal/cli/sdd_gate.go` (ayuda), `docs/migracion-sdd-propio.md` (§5, §7 y «Límites conocidos»),
 `docs/manual-de-inicio.md` y la spec viva `change-branch-lifecycle` (RF-BRA-12).
 
 ## Modo TDD
@@ -87,7 +87,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 - [x] **T2 · H-145 (documentar) y H-126** — ayuda de `branch ensure`, guía (§5, §7 paso 3, «Límites conocidos»)
   y manual: clave = nombre base, vale antes de sellar, ramas de rol derivadas de la de seguimiento.
   Ruta: inline.
-- [x] **T3 · H-153c** — documentar (triaje): la ayuda de `branch ensure --role` y el manual dicen que una entrega correcta de `role.start` (y de `role.apply.approved` en `gate record`) no sale en la salida, y cómo ensayarla con `integrations emit --dry-run`. Ruta: inline. Consulta a la coordinadora sobre mostrarlo en la salida: pendiente.
+- [x] **T3 · H-153c** — documentar (triaje): la ayuda de `branch ensure --role` y el manual dicen que una entrega correcta de `role.start` (y de `role.apply.approved` en `gate record`) no sale en la salida, y cómo ensayarla con `integrations emit --dry-run`. Ruta: inline. La coordinadora confirmó «documentar» (no cambiar la salida); también la ayuda de `sdd gate record` (`role-apply`).
 - [ ] **T4 · Cierre** — `axiom archive integrate --odd ramas-excepciones`, PR, `wait`, merge y `done`.
 
 ## Criterios de aceptación
@@ -105,7 +105,8 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 ## Candidatos a hallazgo
 
 - `--promotion <repo>=<modo>` antes del sellado tampoco admite los repositorios de código declarados
-  (`UnknownPromotionRepository`): el mismo patrón que H-145.
+  (`UnknownPromotionRepository`): probablemente el mismo patrón que H-145 (sin comprobar).
+- `branch ensure --role` y `sdd gate record --gate role-apply` no muestran en su salida las entregas correctas a las integraciones (estado de la Task): H-153c solo lo documenta; mostrarlo queda fuera de la ronda 3.
 
 ## Progreso
 
