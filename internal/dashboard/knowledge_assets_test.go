@@ -55,7 +55,8 @@ func TestSpecsDomainRouteIsWired(t *testing.T) {
 	}
 	// Cada dominio de la lista es un enlace de ruta, no un botón: atrás y adelante funcionan.
 	live := readAsset(t, "js/screens/livingdoc.js")
-	for _, marker := range []string{"hrefFor('specs', { domain: d.domain })", `aria-current="page"`, "export function enterSpecs"} {
+	// H-142: el visor pinta los avisos de lectura del detalle (entry.warnings).
+	for _, marker := range []string{"hrefFor('specs', { domain: d.domain })", `aria-current="page"`, "export function enterSpecs", "entry.warnings", "Avisos de la especificación"} {
 		if !strings.Contains(live, marker) {
 			t.Errorf("livingdoc.js no contiene %q", marker)
 		}
