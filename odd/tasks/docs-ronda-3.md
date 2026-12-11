@@ -54,7 +54,7 @@ Base: `origin/main` `5ba2ff43a` (S28–S38 fusionadas).
 - [x] **T3 · H-130.** Tablas de resumen y títulos de las seis specs al día con sus requisitos. Evidencia: commit de T3 (delegada, `odd-worker` sonnet, por contexto). Filas añadidas: RF-BRA-26 a RF-BRA-49, RF-OLS-09 y 10, RF-PLH-13, RF-CTX-13 a RF-CTX-21, RF-ADP-09 y 10; corregidas: RF-BRA-01 (cinco verbos), RF-OLS-04, RF-CTX-02, RF-ISO-03 y el término «Baseline» de `sdd-iso-evidence`; títulos H1 de `odd-living-spec-integration` y `openspec-adoption`. Comprobación: los ID de cada tabla coinciden con los `### Requirement:` vigentes (0 diferencias en las seis); todos los cambios caen antes del primer requisito. Se conserva la cita heredada de RF-CTX-02 (`residues.yaml`).
 - [x] **T4 · H-117.** `docs/usage.md`: `info/exclude` es común a todos los checkouts; efecto de `uninstall` en un worktree. Evidencia: commit de T4; viñeta «Un solo `info/exclude` para todos los checkouts» en `docs/usage.md` (sección del estado del proyecto); las escrituras que la reponen: `internal/state/store.go:124`, `internal/changestart/staging.go:58`, `internal/kickoff/ledger.go:103`.
 - [x] **T5 · H-139 y H-94.** Notas de cambio de comportamiento en `docs/releases/` (convención, plantilla y tabla en `docs/versionado.md`) y la primera nota, la de H-94. Evidencia: commit de T5; sección «Notas de cambio de comportamiento» en `docs/versionado.md`, plantilla `docs/releases/plantilla-notas-cambio.md` y nota de H-94 `docs/releases/notas-cambio-archivo-integraciones.md` (texto de `odd/tasks/docs-ronda-2.md:52`, versión pendiente: posterior a v4.1.0).
-- [ ] **T6 · Cierre.** `axiom archive integrate --odd docs-ronda-3` y comprobaciones de entrega.
+- [x] **T6 · Cierre.** `axiom archive integrate --odd docs-ronda-3` y comprobaciones de entrega. Evidencia: commit de cierre; la integración compone RF-ARC-01, RF-ARC-07 y RF-ORQ-19 en la spec viva (sin provisionales); `gofmt -l` limpio y `bash scripts/deadcode-ratchet.sh` antes de subir la rama.
 
 ## Criterios de aceptación
 
@@ -218,7 +218,8 @@ Axiom DEBE distribuir una skill o una referencia compartida de adopción que des
 ## Progreso
 
 - 2026-12-11: exploración y documento creados.
+- 2026-12-11: T1 a T5 cerradas con un commit cada una; T6 integra la spec viva. Pendiente: PR, CI (`wait`), merge y `done`.
 
 ## Siguiente paso
 
-T1.
+Abrir la PR a mano, esperar la CI con `wait`, fusionar con merge commit y ejecutar `done`.

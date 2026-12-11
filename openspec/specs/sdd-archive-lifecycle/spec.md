@@ -14,16 +14,16 @@ El archivado es la entrega formal del incremento a un entorno preproductivo o pr
 
 ### Requirement: Precondición de Integración o Despliegue para Ejecutar `archive` (RF-ARC-01)
 
-La fase `archive` NO DEBE ejecutarse como un paso inmediato tras la finalización de las pruebas locales de desarrollo, aunque `verify-report.md` (o el consolidado de RF-RCL-03) tenga veredicto favorable. `archive` SOLO DEBE ejecutarse cuando exista evidencia de que el incremento se ha integrado o desplegado hacia un entorno preproductivo o productivo, mediante un PR formal fusionado hacia la rama de integración (`git.integration_branch`) u otro evento de despliegue equivalente ya configurado para el proyecto. Si se solicita `archive` sin esa evidencia, el orquestador DEBE rechazar la operación de forma explícita, indicando la precondición concreta que falta, y el cambio DEBE permanecer sin mover a `openspec/changes/archive/`. En la topología `multirepo`, la evidencia `pr_merged` se verifica contra el grafo git del repositorio de especificaciones (`workspaceRoot`); la integración de un repositorio de código se acredita con las evidencias `deployment` o `attestation`.
-(Previously: el escenario de rechazo citaba también los documentos de la baseline del proyecto; la baseline ajena se retira)
+La fase `archive` NO DEBE ejecutarse como un paso inmediato tras la finalización de las pruebas locales de desarrollo, aunque `verify-report.md` (o el consolidado de RF-RCL-03) tenga veredicto favorable. `archive` SOLO DEBE ejecutarse cuando exista evidencia de que el incremento se ha integrado o desplegado hacia un entorno preproductivo o productivo, mediante un PR formal fusionado hacia la rama de integración (`git.integration_branch`) u otro evento de despliegue equivalente ya configurado para el proyecto. Si se solicita `archive` sin esa evidencia, el orquestador DEBE rechazar la operación de forma explícita, indicando la precondición concreta que falta, y el cambio DEBE permanecer sin mover a `openspec/changes/archive/`. En la topología `multirepo`, la evidencia `pr_merged` se verifica contra el grafo git del repositorio de especificaciones (`workspaceRoot`); la integración de un repositorio de código se acredita con las evidencias `deployment` o `attestation`. El veredicto de verify no forma parte de esta precondición: fuera de un cambio ISO, un verify ausente, libre o fallido NO DEBE bloquear el archivado por sí mismo; en un cambio ISO se suma la matriz de verify válida y con éxito de RF-ARC-10.
+(Previously: los escenarios partían de un `verify-report.md` con veredicto favorable, como si el verify fuera parte de la precondición también fuera de ISO; antes, el escenario de rechazo citaba también los documentos de la baseline del proyecto, que se retira)
 
 #### Scenario: PR fusionado habilita el archivado
-- **DADO** un cambio con `verify-report.md` en veredicto favorable y un PR fusionado hacia la rama de integración que integra ese incremento
+- **DADO** un cambio no ISO con un PR fusionado hacia la rama de integración que integra ese incremento, con o sin `verify-report.md`
 - **CUANDO** se solicita `archive` para ese cambio
 - **ENTONCES** la fase `archive` procede
 
 #### Scenario: Archive solicitado sin integración ni despliegue se rechaza explícitamente
-- **DADO** un cambio con `verify-report.md` en veredicto favorable pero sin ningún PR fusionado ni evidencia de despliegue hacia preproducción o producción
+- **DADO** un cambio sin ningún PR fusionado ni evidencia de despliegue hacia preproducción o producción
 - **CUANDO** se solicita `archive` para ese cambio
 - **ENTONCES** el orquestador rechaza la operación de forma explícita, señalando la ausencia de integración o despliegue como motivo
 - **Y** el cambio permanece en `openspec/changes/<cambio>/` sin moverse a `openspec/changes/archive/`
@@ -206,24 +206,24 @@ Cuando el delta de contexto declara «Sin impacto», archive DEBE dejar intactas
 - **Y** archive se detiene
 ### Requirement: En Monorepo el Archive se Ejecuta en la Rama de Archivado y se Entrega en un PR Documental Aparte (RF-ARC-07)
 
-En los repositorios con rama de cambio (`monorepo-embedded`), `archive` DEBE ejecutarse en la rama de archivado `<prefijo>/<cambio>-archive` (RF-BRA-13 de `change-branch-lifecycle`), que se crea con `axiom branch ensure --change <c> --archive` **después** de fusionar en la rama de integración el PR del cambio, y su resultado DEBE entregarse en un PR documental aparte contra la rama de integración. La precondición de `archive` es la de RF-ARC-01, sin excepción: evidencia `pr_merged` del PR del cambio (verificada contra el grafo git del repositorio del planning home), veredicto favorable de verificación y compuertas aprobadas. Archivar en cualquier otra rama (la del cambio, la de integración o una ajena; en `monorepo-embedded` no existen ramas de rol porque el único rol es `fullstack`) DEBE rechazarse: `axiom sdd status` proyecta `blocked(wrong_branch)` en la fase archive con la continuación exacta `axiom branch ensure --cwd <ruta> --change <c> --archive` (RF-CLI-05 de `axiom-sdd-cli-integration`) y el escritor de archive se niega con `wrong_branch` (RF-BRA-20), nombrando la rama esperada y sin mover el cambio. El PR documental contiene solo documentación: el movimiento del cambio a `openspec/changes/archive/`, la integración en `openspec/specs/` y los índices. Mientras el cambio no se haya archivado, el cambio fusionado figura como pendiente de archivar (RF-BRA-21) sin bloquear nada. Tras fusionar el PR documental, `axiom branch done` elimina la rama de archivado (RF-BRA-17 y RF-BRA-18). En el repositorio de specs de un `multirepo` NO existe rama de archivado: `archive` se ejecuta in situ en la rama de integración, conserva la precondición de RF-ARC-01 (evidencia `pr_merged` contra el repositorio de especificaciones, `deployment` o `attestation`) y no crea ramas ni worktrees (RF-BRA-05). La skill `sdd-archive` DEBE indicar este orden y la rama.
-(Previously: el PR documental contenía la integración «en la baseline declarada»; la baseline ajena se retira; la rama de rol deja de ser un caso de monorepo porque el único rol es `fullstack`, y el escenario de archivado en una rama de rol pasa a una rama ajena)
+En los repositorios con rama de cambio (`monorepo-embedded`), `archive` DEBE ejecutarse en la rama de archivado `<prefijo>/<cambio>-archive` (RF-BRA-13 de `change-branch-lifecycle`), que se crea con `axiom branch ensure --change <c> --archive` **después** de fusionar en la rama de integración el PR del cambio, y su resultado DEBE entregarse en un PR documental aparte contra la rama de integración. La precondición de `archive` es la de RF-ARC-01, sin excepción: evidencia `pr_merged` del PR del cambio (verificada contra el grafo git del repositorio del planning home) y compuertas aprobadas; el verify solo condiciona el archivado de un cambio ISO (RF-ARC-10). Archivar en cualquier otra rama (la del cambio, la de integración o una ajena; en `monorepo-embedded` no existen ramas de rol porque el único rol es `fullstack`) DEBE rechazarse: `axiom sdd status` proyecta `blocked(wrong_branch)` en la fase archive con la continuación exacta `axiom branch ensure --cwd <ruta> --change <c> --archive` (RF-CLI-05 de `axiom-sdd-cli-integration`) y el escritor de archive se niega con `wrong_branch` (RF-BRA-20), nombrando la rama esperada y sin mover el cambio. El PR documental contiene solo documentación: el movimiento del cambio a `openspec/changes/archive/`, la integración en `openspec/specs/` y los índices. Mientras el cambio no se haya archivado, el cambio fusionado figura como pendiente de archivar (RF-BRA-21) sin bloquear nada. Tras fusionar el PR documental, `axiom branch done` elimina la rama de archivado (RF-BRA-17 y RF-BRA-18). En el repositorio de specs de un `multirepo` NO existe rama de archivado: `archive` se ejecuta in situ en la rama de integración, conserva la precondición de RF-ARC-01 (evidencia `pr_merged` contra el repositorio de especificaciones, `deployment` o `attestation`) y no crea ramas ni worktrees (RF-BRA-05). La skill `sdd-archive` DEBE indicar este orden y la rama.
+(Previously: la precondición y los escenarios exigían una verificación favorable también fuera de ISO, en contra de RF-ARC-10; antes, el PR documental contenía la integración «en la baseline declarada»; la baseline ajena se retira; la rama de rol deja de ser un caso de monorepo porque el único rol es `fullstack`, y el escenario de archivado en una rama de rol pasa a una rama ajena)
 
 #### Scenario: Archive en la rama de archivado con la evidencia del PR del cambio
-- **DADO** un monorepo con el cambio `x` fusionado en la rama de integración, evidencia `pr_merged` del PR del cambio, `verify-report.md` favorable, compuertas aprobadas y el repositorio desplegado en `feat/x-archive`
+- **DADO** un monorepo con el cambio `x` fusionado en la rama de integración, evidencia `pr_merged` del PR del cambio, compuertas aprobadas y el repositorio desplegado en `feat/x-archive`
 - **CUANDO** se ejecuta `archive`
 - **ENTONCES** `openspec/changes/archive/<fecha>-x/` existe en la rama `feat/x-archive` y `openspec/changes/x/` ya no existe en ella
 - **Y** la integración en `openspec/specs/` y los índices se actualizan en esa rama
 - **Y** ningún fichero de código fuente cambia respecto de la rama de integración
 
 #### Scenario: Sin la evidencia del PR del cambio el archive se rechaza aunque la rama sea la de archivado
-- **DADO** un monorepo con el repositorio desplegado en `feat/x-archive`, verificación favorable y compuertas aprobadas, pero sin evidencia `pr_merged` del PR del cambio
+- **DADO** un monorepo con el repositorio desplegado en `feat/x-archive` y compuertas aprobadas, pero sin evidencia `pr_merged` del PR del cambio
 - **CUANDO** se solicita `archive`
 - **ENTONCES** se rechaza explícitamente señalando la ausencia de la evidencia de integración, conforme a RF-ARC-01
 - **Y** el cambio permanece en `openspec/changes/x/`
 
 #### Scenario: Archivar en la rama del cambio se rechaza
-- **DADO** un monorepo con el cambio `x` fusionado, evidencia `pr_merged`, verificación favorable y compuertas aprobadas, y el repositorio desplegado en `feat/x`
+- **DADO** un monorepo con el cambio `x` fusionado, evidencia `pr_merged` y compuertas aprobadas, y el repositorio desplegado en `feat/x`
 - **CUANDO** se solicita `archive`
 - **ENTONCES** se rechaza con `blocked(wrong_branch)` y la continuación exacta `axiom branch ensure --cwd <ruta> --change x --archive`
 - **Y** el cambio permanece en `openspec/changes/x/`
@@ -263,7 +263,7 @@ En los repositorios con rama de cambio (`monorepo-embedded`), `archive` DEBE eje
 - **Y** no se crea ninguna rama ni worktree
 
 #### Scenario: Multirepo sin evidencia sigue rechazando el archive
-- **DADO** un multirepo con verificación favorable y compuertas aprobadas, sin evidencia `pr_merged`, `deployment` ni `attestation`
+- **DADO** un multirepo con compuertas aprobadas, sin evidencia `pr_merged`, `deployment` ni `attestation`
 - **CUANDO** se solicita `archive`
 - **ENTONCES** se rechaza explícitamente señalando la evidencia que falta
 - **Y** el cambio permanece en `openspec/changes/<cambio>/`
