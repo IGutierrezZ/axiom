@@ -51,6 +51,22 @@ Cada retirada publica una nota en `docs/releases/notas-retirada-<tema>.md` con:
 | Arranque mínimo (TUI, persona heredada, presets, temas, logo y agent builder) | v3.10.0 | [notas-retirada-arranque.md](releases/notas-retirada-arranque.md) |
 | `axiom knowledge` y `axiom semantic` | v3.10.0 | [notas-retirada-knowledge-semantic.md](releases/notas-retirada-knowledge-semantic.md) |
 
+## Notas de cambio de comportamiento
+
+Las notas generadas solo llevan el asunto de cada commit. Cuando un cambio que no retira nada sí obliga a alguien a actuar al actualizar (por ejemplo, porque cambia cómo se trata lo que dejó en marcha una versión anterior), la PR que lo introduce añade una nota en `docs/releases/notas-cambio-<tema>.md`, a partir de la [plantilla](releases/plantilla-notas-cambio.md), con:
+
+1. la versión que lo incluye («pendiente» mientras no salga);
+2. qué cambia;
+3. a quién afecta;
+4. qué hacer, y si es antes o después de actualizar;
+5. el texto listo para pegar en las notas de la release.
+
+Quien publica la versión pega ese texto en sus notas y pone la versión en la nota y en esta tabla.
+
+| Cambio | Versión | Nota |
+|---|---|---|
+| El archivo ya no cambia estados en el tracker; un `archive` encolado por una versión anterior se entrega sin escribir | pendiente (posterior a v4.1.0) | [notas-cambio-archivo-integraciones.md](releases/notas-cambio-archivo-integraciones.md) |
+
 ## Soporte
 
 - **Solo la última versión recibe correcciones.** No hay ramas de mantenimiento: una corrección sale en la siguiente versión, parche o menor, nunca en una versión anterior.
