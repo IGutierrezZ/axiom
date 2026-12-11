@@ -344,3 +344,55 @@ func TestEnsureExceptionBranchPerRepositoryInAMultirepo(t *testing.T) {
 		}
 	})
 }
+
+// H-145: antes del sellado el plan solo tiene el repositorio de specs, pero `--branch <repo>=<rama>`
+// admite los repositorios de código que declaran los roles en axiom.yaml, por su nombre base: la
+// excepción se registra, la instantánea que calcula el sellado la lleva y, tras sellar, la rama del
+// cambio de ese repositorio es la indicada sin repetir `--branch`. Un repositorio que ningún rol
+// declara sigue siendo `invalid_name` sin efectos.
+func TestEnsureExceptionBranchPerRepositoryBeforeSealing(t *testing.T) {
+	t.Parallel()
+	roles := map[string][]string{"backend": {"repo-backend"}, "frontend": {"repo-frontend"}}
+
+	t.Run("se registra y llega a la instantánea", func(t *testing.T) {
+		t.Parallel()
+		master, specs := newMultirepo(t, roles, "repo-backend", "repo-frontend")
+		requested := branch.Exceptions{Branches: map[string]string{"repo-backend": "fix/5978"}}
+
+		wantReady(t, ensureWith(t, hubWorktree, EnsureRequest{CWD: master, Change: "x", Mode: branch.ModeInPlace, Exceptions: requested}))
+		if got := loadRecordAt(t, specs, branch.LaneSDD, "x"); !reflect.DeepEqual(got.Exceptions, requested) {
+			t.Fatalf("excepciones registradas = %+v, se esperaba %+v", got.Exceptions, requested)
+		}
+		snapshot := snapshotOf(t, master, "x", "backend")
+		if snapshot.Exceptions == nil || snapshot.Exceptions.Branches["repo-backend"] != "fix/5978" {
+			t.Fatalf("la instantánea del sellado debía llevar repo-backend=fix/5978, lleva %+v", snapshot.Exceptions)
+		}
+
+		sealChangeAt(t, specs, "x", "backend")
+		wantReady(t, ensureWith(t, hubWorktree, EnsureRequest{CWD: master, Change: "x", Mode: branch.ModeInPlace}))
+		backend := filepath.Join(master, "repo-backend")
+		if got := runGit(t, backend, "branch", "--list", "fix/5978"); !strings.Contains(got, "fix/5978") {
+			t.Errorf("repo-backend debe tener la rama registrada fix/5978, hay %q", got)
+		}
+		if got := runGit(t, backend, "branch", "--list", "feat/x"); got != "" {
+			t.Errorf("no debía crearse feat/x en repo-backend, hay %q", got)
+		}
+	})
+
+	t.Run("un repositorio que ningún rol declara", func(t *testing.T) {
+		t.Parallel()
+		master, specs := newMultirepo(t, roles, "repo-backend", "repo-frontend")
+
+		result := ensureWith(t, hubWorktree, EnsureRequest{CWD: master, Change: "x", Mode: branch.ModeInPlace, Exceptions: branch.Exceptions{Branches: map[string]string{"repo-nope": "fix/a"}}})
+
+		wantRefusal(t, result, branch.CodeInvalidName, branch.StatusRefused)
+		for _, want := range []string{"repo-nope", "repo-backend", "repo-frontend"} {
+			if !strings.Contains(result.Message, want) {
+				t.Errorf("mensaje = %q, se esperaba que nombrara %s", result.Message, want)
+			}
+		}
+		if record, err := registry.New().Load(commonDir(specs), branch.LaneSDD, "x"); err != nil || record != nil {
+			t.Errorf("no debía escribirse el registro, hay %+v (%v)", record, err)
+		}
+	})
+}
