@@ -105,7 +105,7 @@ function boot() {
   registerServiceWorker();
   bindCopyButtons(document);
 
-  initShell({ onRefresh: loadAllData, reloadWorkspace: loadWorkspace });
+  initShell({ onRefresh: loadAllData, reloadWorkspace: loadWorkspace, onPoll: () => loadIncrements({ poll: true }) });
   initProjects(loadAllData);
   initInicio(loadAllData);
   initIncrements();

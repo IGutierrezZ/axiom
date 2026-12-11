@@ -412,15 +412,19 @@ async function loadStale() {
   }
 }
 
-export async function loadIncrements() {
+// loadIncrements recarga el tablero. Con `poll` (el sondeo de 60 s y el regreso a la pestaña, H-147)
+// no vuelve a pedir los worktrees desaparecidos, que se refrescan al cargar y con Actualizar, y un
+// fallo no sustituye por un error el tablero que ya se veía.
+export async function loadIncrements({ poll = false } = {}) {
   try {
     const { data, headers } = await apiWithHeaders('/api/increments');
     notes = parseNotes(headers.get('X-Axiom-Notes'));
-    stale = await loadStale();
+    if (!poll) stale = await loadStale();
     set('increments', data || []);
     loadState = 'ready';
   } catch (err) {
     console.error(err);
+    if (poll && loadState === 'ready') return;
     notes = [];
     stale = [];
     loadState = 'error';

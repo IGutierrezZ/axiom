@@ -25,11 +25,11 @@ func (s *Service) statusBudget() time.Duration {
 
 // withNextRecommended proyecta sobre el resumen de un cambio activo el `nextRecommended` del status
 // nativo, que pide a la pasarela de compuertas (H-29, prov:WEB:2). Con `await-gate` apaga las
-// banderas por ficheros que proponen avanzar (spec, design, verificación global y archivo) y anota
-// la compuerta pendiente; con otro valor, «Listo para design» exige `design`. Sin pasarela, o si el
-// status no se puede leer, el resumen queda como lo infirieron los ficheros. path es la carpeta del
-// cambio, `<planning home>/changes/<nombre>`: el status se resuelve desde la raíz de su workspace,
-// también cuando el cambio vive en un worktree.
+// banderas por ficheros que proponen avanzar (spec, design, verificación global y archivo) y las de
+// roles en espera, y anota la compuerta pendiente; con otro valor, «Listo para design» exige
+// `design`. Sin pasarela, o si el status no se puede leer, el resumen queda como lo infirieron los
+// ficheros. path es la carpeta del cambio, `<planning home>/changes/<nombre>`: el status se resuelve
+// desde la raíz de su workspace, también cuando el cambio vive en un worktree.
 //
 // ctx lleva el límite de tiempo de la ronda (H-62). Si ya se agotó, el status no se consulta y el
 // resumen vuelve incompleto (false), con la inferencia por ficheros, para que no se guarde en la caché.
@@ -57,6 +57,8 @@ func (s *Service) withNextRecommended(ctx context.Context, summary IncrementSumm
 	summary.ReadyForDesign = summary.ReadyForDesign && stop.NextRecommended == "design"
 	if stop.NextRecommended == nextAwaitGate {
 		summary.PendingSpec, summary.ReadyForGlobalVerify, summary.ReadyForArchive = false, false, false
+		// Lo que espera es una decisión, no el trabajo de un rol (H-147).
+		summary.WaitingRoles, summary.PendingRoles = false, nil
 		if stop.Question != nil {
 			summary.PendingGate = stop.Question.Gate
 		}

@@ -1877,7 +1877,8 @@ El panel DEBE listar un repositorio por fila (specs y cada rol) con su rama, sus
 
 ### Requirement: Sondeo del Panel con Caché y Ejecución Compartida (RF-WEB-56)
 
-El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api/increments`, `GET /api/ecosystem/doctor`, `GET /api/workspace/specs/sync-status` y `GET /api/skills/inbox`) por proyecto: las peticiones simultáneas comparten el resultado. El listado de incrementos DEBE reutilizar la evaluación de cada carpeta de cambio mientras no cambien el mtime de la carpeta ni el nombre, el mtime o el tamaño de sus entradas, y la de cada worktree ODD y la de los cambios pendientes de archivar mientras no cambien las referencias de git, el `index` del worktree ni los documentos de `odd/tasks`, leídos como ficheros: sin cambios, una ronda NO DEBE lanzar procesos `git`. El Doctor NO DEBE formar parte del sondeo periódico de 60 s: la interfaz lo pide al cargar, al entrar en Ecosistema y tras una operación, y el servidor DEBE reutilizar su resultado durante 5 minutos por proyecto salvo con `force=1`, que envían «Volver a diagnosticar» y las operaciones que cambian el estado. Al volver a la pestaña o a la PWA, la interfaz DEBE refrescar las fuentes del sondeo sin esperar al siguiente ciclo.
+El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api/increments`, `GET /api/ecosystem/doctor`, `GET /api/workspace/specs/sync-status` y `GET /api/skills/inbox`) por proyecto: las peticiones simultáneas comparten el resultado. El listado de incrementos DEBE reutilizar la evaluación de cada carpeta de cambio mientras no cambien el mtime de la carpeta ni el nombre, el mtime o el tamaño de sus entradas, y la de cada worktree ODD y la de los cambios pendientes de archivar mientras no cambien las referencias de git, el `index` del worktree ni los documentos de `odd/tasks`, leídos como ficheros: sin cambios, una ronda NO DEBE lanzar procesos `git`. El Doctor NO DEBE formar parte del sondeo periódico de 60 s: la interfaz lo pide al cargar, al entrar en Ecosistema y tras una operación, y el servidor DEBE reutilizar su resultado durante 5 minutos por proyecto salvo con `force=1`, que envían «Volver a diagnosticar» y las operaciones que cambian el estado. El sondeo de 60 s y el regreso a la pestaña o a la PWA DEBEN refrescar también el tablero de Incrementos, no solo Inicio y las insignias; si ese refresco falla y el tablero ya tenía datos, los conserva. Al volver a la pestaña o a la PWA, la interfaz DEBE refrescar las fuentes del sondeo sin esperar al siguiente ciclo.
+(Previously: el sondeo refrescaba Inicio y las insignias, pero el tablero de Incrementos solo se recargaba al cargar la página, con «Actualizar» o tras una acción)
 
 #### Scenario: La segunda ronda sin cambios no lanza git
 - **DADO** un proyecto con un worktree ODD registrado y cambios archivados
@@ -1898,6 +1899,11 @@ El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api
 - **DADO** un diagnóstico hecho hace menos de 5 minutos en el proyecto abierto
 - **CUANDO** se pide `GET /api/ecosystem/doctor` sin `force`
 - **ENTONCES** se devuelve el mismo informe sin volver a ejecutar las comprobaciones
+
+#### Scenario: El sondeo refresca el tablero
+- **DADO** el tablero de Incrementos abierto y una compuerta aprobada desde la CLI
+- **CUANDO** llega el siguiente ciclo del sondeo o se vuelve a la pestaña
+- **ENTONCES** el tablero muestra el estado nuevo del cambio sin pulsar «Actualizar»
 
 ### Requirement: Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta (RF-WEB-57)
 
@@ -1993,13 +1999,25 @@ En un proyecto `multirepo`, los ajustes por repositorio DEBEN ofrecer el reposit
 
 ### Requirement: La atención del panel sigue el status nativo (RF-WEB-61)
 
-El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros. La consulta del status nativo de una ronda del listado DEBE tener un límite de tiempo total: agotado, los cambios que faltan conservan la inferencia por ficheros en esa ronda y NO DEBEN guardarse en la caché del listado, de modo que la ronda siguiente los consulte.
-(Previously: el listado consultaba el status de cada cambio activo sin límite de tiempo)
+El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, NI como esperando a roles (sin roles pendientes), y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros. En la inferencia por ficheros de un cambio con paradas, un rol cuya compuerta `role-apply:<rol>` está aprobada y sin tareas pendientes NO DEBE figurar como pendiente aunque no tenga `verify-report.<rol>.md`: la revisión por rol es informativa. La consulta del status nativo de una ronda del listado DEBE tener un límite de tiempo total: agotado, los cambios que faltan conservan la inferencia por ficheros en esa ronda y NO DEBEN guardarse en la caché del listado, de modo que la ronda siguiente los consulte.
+(Previously: con `await-gate` el cambio seguía figurando como esperando a roles, y un rol con su `role-apply` aprobada seguía pendiente mientras le faltara `verify-report.<rol>.md` con `verdict: pass`)
 
 #### Scenario: Compuerta spec pendiente
 - **DADO** un cambio activo con spec y sin design cuyo status dice `nextRecommended: await-gate` con la compuerta `spec`
 - **CUANDO** se abre Inicio
 - **ENTONCES** el cambio aparece con «Compuerta spec pendiente» y no con «Listo para design»
+
+#### Scenario: Una compuerta pendiente no deja el cambio esperando a roles
+- **DADO** un cambio activo con dos roles con tareas pendientes cuyo status dice `nextRecommended: await-gate`
+- **CUANDO** se lista
+- **ENTONCES** el cambio no figura como esperando a roles ni tiene roles pendientes
+- **Y** señala la compuerta pendiente
+
+#### Scenario: Las `role-apply` aprobadas bastan para la verificación global
+- **DADO** un cambio `checkpointed` con dos roles, sus tareas completas y sus dos `role-apply` aprobadas, sin `verify-report.<rol>.md`
+- **CUANDO** se lista sin status legible
+- **ENTONCES** el cambio no figura como esperando a roles
+- **Y** figura como listo para la verificación global
 
 #### Scenario: Límite de tiempo agotado
 - **DADO** un proyecto con muchos cambios activos cuyo status tarda más que el límite de la ronda

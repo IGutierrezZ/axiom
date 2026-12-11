@@ -32,8 +32,7 @@ internal/components/uninstall/service.go	2007
 internal/components/uninstall/service.go	Service.componentOperations	311
 internal/components/uninstall/workspace.go	986
 internal/dashboard/server.go	1190
-internal/dashboard/service.go	1697
-internal/dashboard/service.go	Service.inspectIncrement	196
+internal/dashboard/service.go	1645
 internal/dashboard/types.go	1015
 internal/hub/init.go	Initializer.Init	172
 internal/opencode/background.go	887
