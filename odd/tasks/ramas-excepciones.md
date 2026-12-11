@@ -110,6 +110,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 ## Progreso
 
 - 2026-12-11: exploración hecha; documento creado.
+- 2026-12-11: T1 `3174e1c87`, T2 `5af8d6fc6`, T3 `789cb1702`; delta integrada con `axiom archive integrate --odd ramas-excepciones` en el commit de cierre. PR #508; RED/GREEN de T1 en la CI.
 
 ## Spec viva
 
