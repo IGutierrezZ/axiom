@@ -66,9 +66,18 @@ func (s *Service) indexerFor(loc workspace.Location) (*Indexer, string) {
 		}
 		warning := fmt.Sprintf("El patrón de identificadores de requisito no es accesible (%v); se indexa con el patrón por defecto %s hasta que lo corrijas con `axiom workspace validate --path %s`",
 			err, reqid.Default().Template(), pathquote.Quote(master))
-		return s.indexer.WithPattern(reqid.Default()).WithSpecDocuments(specDocumentTypesOf(loc)), warning
+		return s.indexer.WithPattern(reqid.Default()).WithSpecDocuments(specDocumentTypesOf(loc), documentsRootOf(loc)), warning
 	}
-	return s.indexer.WithPattern(pattern).WithSpecDocuments(specDocumentTypesOf(loc)), ""
+	return s.indexer.WithPattern(pattern).WithSpecDocuments(specDocumentTypesOf(loc), documentsRootOf(loc)), ""
+}
+
+// documentsRootOf es la raíz de las rutas de los documentos tipados: la carpeta maestra del
+// workspace, que en un multirepo contiene el repositorio de specs (H-141).
+func documentsRootOf(loc workspace.Location) string {
+	if loc.Master != "" {
+		return loc.Master
+	}
+	return loc.WorkspaceRoot
 }
 
 // specDocumentTypesOf devuelve los tipos de `sdd.spec_documents`, o nil sin bloque `sdd:`
