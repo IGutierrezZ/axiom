@@ -479,61 +479,9 @@ func (s *Service) inspectIncrement(path, name, kind string) IncrementSummaryDTO 
 		assignedRoles = []string{"fullstack"}
 	}
 
-	ledger, _ := kickoff.LoadGates(path)
-	isCheckpointed := (k != nil && k.Config.ExecutionStyle == kickoff.ExecutionCheckpointed)
-
 	var pendingRoles []string
 	if kind == "active" && hasDesign {
-		for _, role := range assignedRoles {
-			rolePending := false
-			tFile, hasTFile := roleTaskFiles[role]
-			if !hasTFile && multirole.UsesSharedTaskFiles(role) && fileExists(filepath.Join(path, "tasks.md")) {
-				tFile = filepath.Join(path, "tasks.md")
-				hasTFile = true
-			}
-
-			if !hasTFile {
-				rolePending = true
-			} else if data, err := os.ReadFile(tFile); err == nil {
-				prog := multirole.CountTasks(string(data))
-				if prog.Pending > 0 || prog.Total == 0 {
-					rolePending = true
-				}
-			}
-
-			// Verificación de reporte por rol en entornos multi-rol
-			if len(assignedRoles) > 1 || (len(assignedRoles) == 1 && !multirole.UsesSharedTaskFiles(assignedRoles[0])) {
-				vFile := filepath.Join(path, fmt.Sprintf("verify-report.%s.md", role))
-				if !fileExists(vFile) {
-					rolePending = true
-				} else if data, err := os.ReadFile(vFile); err == nil {
-					if !strings.Contains(strings.ToLower(string(data)), "verdict: pass") {
-						rolePending = true
-					}
-				}
-			}
-
-			// Verificación de compuerta role-apply si el flujo es con paradas (checkpointed)
-			if isCheckpointed {
-				gateKey := kickoff.RoleApplyGate(role)
-				approved := false
-				for i := len(ledger.Records) - 1; i >= 0; i-- {
-					if ledger.Records[i].Gate == gateKey {
-						if ledger.Records[i].Decision == kickoff.DecisionApproved {
-							approved = true
-						}
-						break
-					}
-				}
-				if !approved {
-					rolePending = true
-				}
-			}
-
-			if rolePending {
-				pendingRoles = append(pendingRoles, role)
-			}
-		}
+		pendingRoles = pendingRolesOf(path, assignedRoles, roleTaskFiles, k)
 	}
 
 	pendingSpec := (kind == "active" && !hasSpec && (hasProposal || phase == "explore" || phase == "spec"))
