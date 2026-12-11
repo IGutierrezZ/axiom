@@ -38,6 +38,7 @@ Definir cómo localiza Axiom el *planning home* (el directorio `openspec` que co
 | RF-PLH-10 | Consumidores de catálogo | Una sola convención para livingdoc, knowledge y dashboard |
 | RF-PLH-11 | Regla de ejecutores | Las rutas `openspec/...` se resuelven contra `workspaceRoot` |
 | RF-PLH-12 | Documentación y evidencia `pr_merged` | Receta canónica documentada y `pr_merged` contra el repo de specs |
+| RF-PLH-13 | Resolución desde un worktree enlazado | Gana el marcador propio del worktree; sin él, se resuelve como desde el checkout principal; su ubicación no deduce la maestra |
 
 ## No cubre esta capacidad
 

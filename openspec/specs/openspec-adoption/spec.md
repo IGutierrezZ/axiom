@@ -1,4 +1,4 @@
-# Especificación de Requerimientos: Adopción de OpenSpec como Spec Viva Única (RF-ADP-01 a RF-ADP-08)
+# Especificación de Requerimientos: Adopción de OpenSpec como Spec Viva Única (RF-ADP-01 a RF-ADP-10)
 
 > **Cambio:** `spec-viva-openspec` · **Tipo:** capacidad nueva (especificación completa, no delta)
 > **Idioma:** Español (castellano peninsular)
@@ -32,6 +32,8 @@ Definir cómo un proyecto que llega con documentación de requisitos previa, en 
 | RF-ADP-06 | Multirepo | Opera sobre el repositorio de especificaciones |
 | RF-ADP-07 | Adopción por áreas con `adopt scan --source` | Acota el inventario a una sección `documento#ancla` |
 | RF-ADP-08 | `axiom archive adopt status` | Informa el avance de la adopción por documento |
+| RF-ADP-09 | Reclamación sin ancla de un documento con secciones | Sus secciones siguen pendientes y `status` y `check` explican la causa |
+| RF-ADP-10 | Preámbulo como área de adopción | Ancla reservada `--source <documento>#:preambulo` con huella propia |
 
 ## No cubre esta capacidad
 
