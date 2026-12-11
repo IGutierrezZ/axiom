@@ -70,14 +70,21 @@ Base: `origin/main` en `38def9153` (incluye S28, PR #503).
 
 ## Tareas
 
-- [ ] T1 · H-147: con `await-gate`, `withNextRecommended` apaga también `WaitingRoles` y `PendingRoles`. Prueba nueva en `increment_next_test.go`. Delta de RF-WEB-61.
+- [x] T1 · H-147: con `await-gate`, `withNextRecommended` apaga también `WaitingRoles` y `PendingRoles`. Prueba nueva en `increment_next_test.go`. Delta de RF-WEB-61.
   **Ruta:** inline (cambio acotado a un fichero).
-- [ ] T2 · H-147: un rol con su `role-apply` aprobada no necesita `verify-report.<rol>.md`. La evaluación de roles pendientes sale de `inspectIncrement` a `increment_roles.go`; la línea base de tamaños baja. Prueba nueva con kickoff `checkpointed`.
+  **Commit:** `fe4ddddac`.
+  **Evidencia:** `gofmt -l` y `go vet ./internal/dashboard` limpios. Prueba `TestIncrementsAwaitingAGateAreNotWaitingForRoles`: RED y GREEN en la CI de la PR.
+- [x] T2 · H-147: un rol con su `role-apply` aprobada no necesita `verify-report.<rol>.md`. La evaluación de roles pendientes sale de `inspectIncrement` a `increment_roles.go`; la línea base de tamaños baja. Prueba nueva con kickoff `checkpointed`.
   **Ruta:** inline.
-- [ ] T3 · H-147 parte 2: el sondeo y el regreso a la pestaña refrescan también el tablero (`loadIncrements` sin repetir los worktrees desaparecidos, y sin pasar a error si ya había datos). Prueba de activos. Delta de RF-WEB-56.
+  **Commit:** `9ff518321`.
+  **Evidencia:** `gofmt -l`, `go vet ./internal/dashboard` y `bash scripts/deadcode-ratchet.sh` limpios. `.size-baseline.txt`: `service.go` baja de 1697 a 1645 y sale `Service.inspectIncrement` (144 líneas, bajo el umbral de 150). Pruebas `TestApprovedRoleApplyGatesNeedNoRoleVerifyReport` (RED en `main`) y `TestRoleWithoutApprovedRoleApplyStaysPending` (control): RED y GREEN en la CI.
+- [x] T3 · H-147 parte 2: el sondeo y el regreso a la pestaña refrescan también el tablero (`loadIncrements` sin repetir los worktrees desaparecidos, y sin pasar a error si ya había datos). Prueba de activos. Delta de RF-WEB-56.
   **Ruta:** inline.
-- [ ] T4 · H-119: medición registrada en la exploración; sin cambio de código. Cierre con `axiom archive integrate --odd panel-incrementos`.
+  **Commit:** `dde11f16c`.
+  **Evidencia:** `node --check` de `shell.js`, `main.js` y `screens/incrementos.js`; `node --test internal/dashboard/jstest/*.test.mjs`: 130 de 130 en verde. Prueba `TestPollRefreshesTheIncrementsBoard`: RED y GREEN en la CI. `renderIncrements` conserva el foco al repintar (`screens/incrementos.js:265-269`).
+- [x] T4 · H-119: medición registrada en la exploración; sin cambio de código. Cierre con `axiom archive integrate --odd panel-incrementos`.
   **Ruta:** inline.
+  **Evidencia:** medición en `## Exploración` › H-119; integración de la spec viva en el commit de cierre.
 
 ## Verificación en F7.3
 
