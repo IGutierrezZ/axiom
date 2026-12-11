@@ -66,9 +66,9 @@ Cerrar cinco hallazgos ya triados (decisiones en `TRIAJE.md` › «Ronda 3»):
 
 ## Tareas
 
-- [ ] **T1 · H-141** — inline. `WithSpecDocuments(types, root)` y ruta relativa a `loc.Master`; prueba multirepo en `internal/livingdoc/typed_test.go`. Delta de RF-LDO-12.
-- [ ] **T2 · H-142** — inline. `LivingSpecEntry.Warnings` en el detalle (patrón y documentos); el visor del panel los pinta. Pruebas en `internal/livingdoc/typed_test.go` y `internal/dashboard/knowledge_assets_test.go`. Delta de RF-LDO-14.
-- [ ] **T3 · H-140** — inline. `cmd/axiom/archive_living.go` con `archiveListCommand` y `archiveShowCommand` (salida inyectada); columna DOCUMENTOS y documentos tras `spec.md`. Pruebas en `cmd/axiom/archive_living_test.go`; baja la línea base de `main.go`. Delta de RF-LDO-07 y RF-LDO-08.
+- [x] **T1 · H-141** — inline. `WithSpecDocuments(types, root)` y ruta relativa a `loc.Master` (`documentsRootOf`); prueba `TestTypedDocumentPathIsRelativeToTheMasterFolderInAMultirepo` en `internal/livingdoc/typed_paths_test.go` (RED y GREEN en la CI). Delta de RF-LDO-12. Commit `4852c1a85`.
+- [x] **T2 · H-142** — inline. `LivingSpecEntry.Warnings` en el detalle (avisos de `spec.md`, de los documentos y del patrón); el visor del panel los pinta. Pruebas `TestTypedDetailCarriesTheReadingWarnings` y `TestTypedDetailWithoutWarningsOmitsTheField` (`internal/livingdoc/typed_paths_test.go`) y los marcadores de `TestSpecsDomainRouteIsWired` (`internal/dashboard/knowledge_assets_test.go`), RED y GREEN en la CI. Delta de RF-LDO-14. Commit `a6d4b8fa4`.
+- [x] **T3 · H-140** — inline. `cmd/axiom/archive_living.go` con `archiveListCommand` y `archiveShowCommand` (salida inyectada); columna DOCUMENTOS solo con documentos tipados y documentos tras `spec.md`. Pruebas en `cmd/axiom/archive_living_test.go` (RED y GREEN en la CI); `main.go` baja de 2028 a 1955 líneas y la línea base con él. Manual actualizado. Delta de RF-LDO-07 y RF-LDO-08.
 - [ ] **T4 · H-148** — inline. `openspecdoc.PromoteNewSpec` y su uso en `livespec.composeChangeCapability`; skills y motivo de `status.go`. Pruebas en `internal/openspecdoc/promote_test.go` e `internal/livespec/change_test.go`. Requisito nuevo en `sdd-archive-lifecycle`.
 - [ ] **T5 · H-123** — inline. `TypedDeltaComposeError` en `archive-compose`, ayuda y manual. Prueba en `internal/cli/sdd_archive_compose_test.go`. Requisito nuevo en `sdd-archive-lifecycle`.
 - [ ] **T6 · Cierre** — `axiom archive integrate --odd archivo-y-spec-viva`.

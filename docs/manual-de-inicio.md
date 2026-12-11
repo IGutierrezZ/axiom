@@ -705,7 +705,7 @@ Axiom adopta y potencia el estándar **OpenSpec**:
   ```bash
   axiom archive coldstart <nombre-cambio>
   ```
-* **Visor Web:** En `axiom ui`, la pestaña **Especificaciones** ofrece un árbol de navegación, buscador y visor con renderizado Markdown en tiempo real. Con `sdd.spec_documents` declarada, lista también los [documentos tipados](#la-spec-viva-es-openspec) de cada capacidad con sus entradas (una capacidad que solo tiene documentos tipados aparece igual) y su visor muestra cada documento junto a `spec.md`; un fichero de un tipo de la lista cerrada que el proyecto no activa no se lista y deja un aviso. Sin la clave, la pestaña es la de siempre. `axiom archive list` y `axiom archive show` leen el mismo catálogo.
+* **Visor Web:** En `axiom ui`, la pestaña **Especificaciones** ofrece un árbol de navegación, buscador y visor con renderizado Markdown en tiempo real. Con `sdd.spec_documents` declarada, lista también los [documentos tipados](#la-spec-viva-es-openspec) de cada capacidad con sus entradas (una capacidad que solo tiene documentos tipados aparece igual) y su visor muestra cada documento junto a `spec.md`; un fichero de un tipo de la lista cerrada que el proyecto no activa no se lista y deja un aviso. Sin la clave, la pestaña es la de siempre. `axiom archive list` y `axiom archive show` leen el mismo catálogo: `list` añade la columna DOCUMENTOS con los tipos de cada capacidad cuando alguna los tiene, y `show` imprime, tras `spec.md`, cada documento tipado con su ruta, sus entradas y su Markdown, precedidos de los avisos de lectura de la capacidad. En un multirepo la ruta de un documento parte de la carpeta maestra.
 
 ### Identificadores de requisito únicos (`check-ids`)
 
