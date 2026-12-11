@@ -84,7 +84,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 - [x] **T1 · H-145** — `--branch <repo>=<rama>` antes de sellar: admitir los repositorios de código que declaran
   los roles; prueba de motor (registro + instantánea + rama tras sellar + `repo-nope`); delta de RF-BRA-12.
   Ruta: inline (unidad < 100 líneas).
-- [ ] **T2 · H-145 (documentar) y H-126** — ayuda de `branch ensure`, guía (§5, §7 paso 3, «Límites conocidos»)
+- [x] **T2 · H-145 (documentar) y H-126** — ayuda de `branch ensure`, guía (§5, §7 paso 3, «Límites conocidos»)
   y manual: clave = nombre base, vale antes de sellar, ramas de rol derivadas de la de seguimiento.
   Ruta: inline.
 - [ ] **T3 · H-153c** — pendiente de la respuesta de la coordinadora (documentar o mostrar en la salida).

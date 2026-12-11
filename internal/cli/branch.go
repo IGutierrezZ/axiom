@@ -98,8 +98,12 @@ origin/<rama>, se crea con seguimiento desde ella, sin aplicar --base. Con un ú
 el repositorio no lleva sufijo de rol, también junto a --role. Pásala antes de sellar el
 kickoff para que su instantánea la lleve; después, ensure avisa de que solo cambia en este
 checkout. --branch <repo>=<rama> (repetible, como --promotion) la nombra en un solo
-repositorio del plan y gana al --branch sin cualificar en él; un repositorio que no es del
-plan es invalid_name sin tocar nada.
+repositorio del plan y gana al --branch sin cualificar en él; <repo> es el nombre base de la
+ruta declarada en axiom.yaml (repo-backend para apps/repo-backend), no la ruta. Antes de
+sellar vale para cualquier repositorio de código que declaren los roles; un repositorio que
+no es del plan (ni, antes de sellar, de ningún rol) es invalid_name sin tocar nada. En un
+repositorio con dos o más roles, <rama> es su rama de seguimiento y las de rol derivan como
+<rama>-<rol>: no hay --branch por rol.
 
 El modo de trabajo sale de tus preferencias personales del hub (~/.axiom/workspaces.json,
 nunca de axiom.yaml) y, sin ellas, es worktree; la raíz de worktrees también puede venir de

@@ -176,7 +176,7 @@ Para reproducir nombres como `feature/TASK-3003` o `fix/2002`, usa `branch_templ
 | `{kind}` | el perfil del work item de origen (`fix` si es un bug) | `feature`, salvo que el primer `ensure` lleve `--kind fix` |
 | `{change}`, `{slug}`, `{prefix}` | el nombre del cambio y la política | funcionan siempre |
 
-`integrations tasks create` y `bind` exigen el plugin activo; con `enabled: false` responden `not_applicable`. Mientras el plugin esté desactivado (por ejemplo, mientras se prueba la migración), usa una plantilla con `{change}` o `{slug}`, o fija el nombre en el primer `ensure` con `axiom branch ensure --change <cambio> --branch feature/TASK-3003`, antes de sellar. `--branch` vale para todos los repositorios de código del plan: con dos repositorios de rol, los dos reciben ese nombre.
+`integrations tasks create` y `bind` exigen el plugin activo; con `enabled: false` responden `not_applicable`. Mientras el plugin esté desactivado (por ejemplo, mientras se prueba la migración), usa una plantilla con `{change}` o `{slug}`, o fija el nombre en el primer `ensure` con `axiom branch ensure --change <cambio> --branch feature/TASK-3003`, antes de sellar. Un `--branch <rama>` sin cualificar vale para todos los repositorios de código del plan: con dos repositorios de rol, los dos reciben ese nombre. Para nombrarla en uno solo, usa `--branch <repo>=<rama>` (repetible), donde `<repo>` es el nombre base de la ruta declarada en `axiom.yaml` (`repo-api` para `apps/repo-api`), no la ruta.
 
 Sin work item, un bug se declara en el primer `ensure`, antes de sellar: `axiom branch ensure --change <cambio> --kind fix` da `{kind}` = `fix` y el kickoff lo congela. Con work item manda su tipo, y un `--kind` que lo contradice se rechaza con `plan_conflict` sin crear nada.
 
@@ -246,7 +246,7 @@ Ejemplo: `BUG-2002`, «En Desarrollo», con el arreglo en la rama `fix/2002` de 
    axiom branch ensure --change bug-2002-calculo-de-turnos --branch fix/2002
    ```
 
-   Si la rama no está en local pero sí `origin/fix/2002` (tras `fetch`), `ensure` la adopta con seguimiento, sin moverla. Pasarla después de sellar solo cambia ese checkout, y quien retome el cambio tendría que repetir `--branch`. No hay `--adopt-branch` por rol: un repositorio con un único rol no lleva sufijo, así que `--branch` también vale con `--role <rol>`.
+   Si la rama no está en local pero sí `origin/fix/2002` (tras `fetch`), `ensure` la adopta con seguimiento, sin moverla, siempre que comparta historia con la base; si no la comparte, se niega con `branch_not_from_base` sin crear nada. Pasarla después de sellar solo cambia ese checkout, y quien retome el cambio tendría que repetir `--branch`. Si la rama solo existe en un repositorio, nómbrala solo en él con `--branch repo-api=fix/2002`: antes de sellar se admite cualquier repositorio de código que declaren los roles, por el nombre base de su ruta, y la excepción pasa a la instantánea del kickoff. No hay `--adopt-branch` por rol: un repositorio con un único rol no lleva sufijo, así que `--branch` también vale con `--role <rol>`; en uno con dos o más roles, la rama indicada es la de seguimiento y las de rol derivan como `<rama>-<rol>`.
 4. **Si la rama arrastra commits ajenos al cambio,** no la adoptes: deja que `ensure` cree la rama del cambio desde la base y trae solo el arreglo con `git cherry-pick -x <sha>`. Si el commit original no cumple la política de mensajes del equipo (por ejemplo, un *trailer* de coautoría que el proyecto prohíbe), añade `-e` y corrígelo.
 5. **Sella con el origen legado:** `--legacy-ref legacy:BUG-2002` en `axiom sdd kickoff seal`, junto con los roles que toque el cambio. Queda como `legacy_ref` en `kickoff.yaml` y `axiom sdd status` lo muestra como `legacyRef`.
 6. **Dale al agente la carpeta del original** como entrada de las fases `spec`, `design` y `tasks`. Lo que no tiene sitio en Axiom (severidad, prioridad, sprint, historial de estados) se queda en el tracker. No copies capturas ni ficheros con datos personales al cambio.
@@ -299,6 +299,6 @@ Una tarea que solo se puede hacer con un entorno desplegado (una prueba E2E cont
 
 - **Sin importador por lotes.** La conversión es manual, elemento a elemento, al retomarlo.
 - **El área mínima es una sección de un documento.** `--source documento#ancla` acota el inventario a un encabezado H1–H3 y sus subsecciones; no se puede acotar por debajo de un encabezado H3.
-- **Sin `--adopt-branch` por rol.** `--branch` da el mismo nombre en todos los repositorios de código del plan, y `ensure` no comprueba que una rama adoptada contenga la base.
+- **Sin `--adopt-branch` por rol.** `--branch <repo>=<rama>` nombra la rama de un repositorio, no de un rol: en un repositorio con dos o más roles es la de seguimiento y las de rol derivan como `<rama>-<rol>`. `ensure` comprueba que una rama adoptada de `origin` comparta historia con la base (`branch_not_from_base`), pero no que contenga su último commit.
 - **Sin alias en el contexto técnico.** Las rutas lógicas se reescriben.
 - **Lo que escribe `setup` no se comparte en un multirepo.** Cada persona repite los [pasos de cada persona](#pasos-de-cada-persona).
