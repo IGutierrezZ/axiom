@@ -1,110 +1,157 @@
-# ODD: Pantalla de incrementos del panel: tablero legible y avisos de worktree accionables (panel-incrementos)
+# ODD: El panel muestra el paso siguiente real de un cambio multirol (panel-incrementos)
 
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/panel-incrementos.md`. Espejo Engram: `odd/panel-incrementos/tasks`.
-> Rama: `inc/panel-incrementos` · worktree `C:\repos\axiom-wt\panel-incrementos\axiom`.
+> Rama: `fix/panel-incrementos` · worktree `C:\repos\axiom-wt\panel-incrementos\axiom`.
+
+Tipo: bug
 
 ## Objetivo
 
-Que la pantalla de incrementos del panel sea usable con cientos de cambios archivados y que los avisos de worktree desaparecido se resuelvan con un botón, sin copiar una orden a la terminal.
+Sesión S36 de la ronda 3 de correcciones tras la prueba de migración KVP25. Cierra dos hallazgos ya triados:
+
+- **H-147 (P2, `corregir`).** Con todos los `role-apply` aprobados, el panel sigue diciendo «Esperando a: <roles>» en lugar del paso siguiente real. Parte 2 (P3, `mejorar`): el tablero de Incrementos no se refresca con el sondeo.
+- **H-119 (P3, `mejorar`).** Medir primero el coste del listado; actuar sobre la caché o el coste por cambio solo si se nota.
 
 ## Problema y porqué
 
-- El tablero se ve mal: la columna Verify es la única ancha cuando está vacía (`ALWAYS_OPEN`) y las demás vacías se pliegan a franjas de texto vertical.
-- La columna Archive vuelca todas las tarjetas archivadas (193 hoy, con 1500 sería inmanejable), tanto en el tablero como en la lista con el filtro «Archivados».
-- El aviso «el worktree … figura en el registro local pero ya no existe» recomienda `axiom branch ensure`, que para un cambio ya fusionado (rama inexistente en local y en `origin`) recrearía una rama desde la integración: la acción equivocada. La correcta es `axiom branch done`, que marca la rama como ausente y borra la entrada del registro.
+- `inspectIncrement` marca un rol como pendiente si le falta `verify-report.<rol>.md` con `verdict: pass`, aunque su compuerta `role-apply:<rol>` esté aprobada. La verificación por rol es informativa (`sdd-independent-review`) y la spec habilita la verificación global con las `role-apply` aprobadas, sin informe por rol (`openspec/specs/sdd-role-closure-handoff/spec.md:97`). Resultado: `waiting_roles` sigue encendido y `ready_for_global_verify` apagado.
+- Con `nextRecommended: await-gate`, `withNextRecommended` apaga las banderas que proponen avanzar, pero no `waiting_roles` ni `pending_roles`: el cambio sale en el filtro «Esperando roles» y en el filtro por rol mientras lo que espera es una decisión de compuerta.
+- El sondeo de 60 s refresca la caché de Inicio (`state.overview.increments`), pero el tablero lee `state.increments`, que solo se carga al arrancar, con «Actualizar» y tras una acción: el tablero se queda con datos viejos.
 
-## Decisiones
+## Decisiones (triaje, ronda 3)
 
-- **Tablero.** Siete columnas del mismo ancho, sin franjas verticales ni `ALWAYS_OPEN`; el vacío se muestra igual en todas las fases. Scroll horizontal del contenedor en pantallas estrechas (a 640 px o menos se apilan, como hasta ahora).
-- **Archive.** Los archivados van plegados por defecto en cualquier filtro: la cabecera muestra título y cuenta más un botón `aria-expanded`/`aria-controls` «Mostrar archivados» / «Ocultar archivados», recordado en las preferencias locales. Los cambios activos pendientes de archivar de esa fase siguen visibles. Al desplegar se pintan 20 tarjetas y «Mostrar 20 más» (patrón `.ix-more`); la lista con el filtro «Archivados» pagina igual. Las tarjetas archivadas son compactas.
-- **Columna Archive del filtro «Activos».** Cuenta y lista todos los archivados SDD (se retira `RECENT_ARCHIVED = 3`); los documentos ODD integrados siguen fuera, como hasta ahora, y solo salen con «Archivados».
-- **Datos estructurados.** El motor expone `StaleWorktree` (cambio, carril, rama, clase, ruta, `BranchExists`, acción `done`|`ensure`) y el aviso de texto se deriva de él. La cabecera `X-Axiom-Notes` no cambia de contenido (escenario vigente de `local-web-dashboard`); el panel pide los registros a `GET /api/branch/stale` y pinta un botón en las filas cuyo texto coincide con el aviso de un registro.
-- **Acción.** `POST /api/branch/stale/resolve` `{change, lane, kind?}`: el servidor recalcula la lista, localiza la entrada y ejecuta en proceso `Done` (rama ausente) o `Ensure` en modo `worktree` (rama presente). Nunca acepta rutas ni órdenes del cliente. 404 si ya no es obsoleta; los rechazos de `ensure`/`done` salen como 409 tipado.
-- La rama «existe» si hay referencia local o de seguimiento de `origin`, leída de ficheros (`refs/` y `packed-refs`): el listado nunca lanza procesos de git.
+- H-147: `corregir` P2 (apagar `WaitingRoles` y `PendingRoles` con `await-gate`; no exigir `verify-report.<rol>.md` con la compuerta del rol aprobada). Parte 2 (refresco del tablero): `mejorar` P3.
+- H-119: `mejorar` P3, medir primero; el tope de 2 s ya existe (`increment_next.go:12`).
 
 ## Alcance autorizado
 
-`internal/dashboard/assets/` (JS, CSS), `internal/dashboard/` (servicio, servidor, pruebas), `internal/branch/engine/` (listado, aviso, `StaleWorktree`, pruebas), `docs/` y la spec viva si cambia algo documentado.
+- `internal/dashboard/increment_next.go`, `internal/dashboard/service.go` (y un fichero nuevo para la evaluación de roles), sus pruebas y `.size-baseline.txt` (solo para bajar entradas).
+- Panel: `internal/dashboard/assets/js/shell.js`, `internal/dashboard/assets/js/main.js`, `internal/dashboard/assets/js/screens/incrementos.js` y su prueba de activos.
+- Spec viva: RF-WEB-61 y RF-WEB-56 de `local-web-dashboard`.
 
 ## Modo TDD
 
-`openspec/config.yaml` declara `strict_tdd: false`: comprobaciones funcionales con `go test` localizado (`-run`) en los paquetes tocados y `scripts/pre-pr-check.sh` antes de la PR. Sin binarios sueltos (Cortex).
+`openspec/config.yaml` declara `strict_tdd: false` y no hay configuración de sesión: comprobaciones funcionales. Sin `go test`, `go build` ni `go run` en local (Cortex XDR, decisión del 2026-12-10): el RED y el GREEN se ven en la CI de la PR. En local, `gofmt -l`, `go vet` de los paquetes tocados, `bash scripts/deadcode-ratchet.sh` y `node --test` de las pruebas del panel.
 
 ## Entrega
 
-`single-pr`, un commit por tarea. Previsión: unas 900 líneas. `axiom.yaml` no declara `delivery.split_hint_lines`.
+`single-pr`, un commit por tarea, PR abierta a mano. Previsión: unas 250 líneas. `axiom.yaml` no declara `delivery.split_hint_lines`.
+
+## Exploración
+
+Base: `origin/main` en `38def9153` (incluye S28, PR #503).
+
+### H-147 · `await-gate` y roles en espera
+
+- Causa confirmada: `withNextRecommended` (`internal/dashboard/increment_next.go:58-63`) apaga `PendingSpec`, `ReadyForGlobalVerify` y `ReadyForArchive`, pero no `WaitingRoles` ni `PendingRoles`.
+- Consumidores: `statusFlag` ya da prioridad a la compuerta (`assets/js/core/increment.js:72-80`), pero el filtro «Esperando roles» (`screens/incrementos.js:29`) y el filtro por rol (`screens/incrementos.js:109`) leen `waiting_roles` y `pending_roles` sin mirar `nextRecommended`, y `nextCommand` propone `apply` (`core/increment.js:150`).
+- Reproducción: prueba nueva en `increment_next_test.go` con dos roles con tareas pendientes y status `await-gate`.
+
+### H-147 · `verify-report.<rol>.md` con `role-apply` aprobada
+
+- Causa confirmada: `inspectIncrement` exige `verify-report.<rol>.md` con `verdict: pass` en todo cambio con más de un rol (`internal/dashboard/service.go:504-514`), antes y con independencia de la compuerta `role-apply:<rol>` (`:517-532`).
+- La spec dice lo contrario: con paradas, la verificación global se habilita con las `role-apply` de los roles `blocking` aprobadas (`openspec/specs/sdd-role-closure-handoff/spec.md:97`); la revisión por rol es informativa y su informe usa `**Estado:** limpio`, no `verdict:` (`openspec/specs/sdd-independent-review/spec.md:13`).
+- Reproducción: prueba nueva con un kickoff `checkpointed` de dos roles, tareas completas y las dos `role-apply` aprobadas, sin informes por rol: hoy da `waiting_roles` y no `ready_for_global_verify`.
+- ¿Dónde más? `internal/multirole/barrier.go:101-136` (barrera de archivo y `GET /api/roles`) también exige `verify-report.<rol>.md` con `verdict: pass` a los roles `blocking`, sin mirar la compuerta: fuera de alcance, va a candidatos.
+- Trinquete de tamaños: `service.go` (1697) y `Service.inspectIncrement` (196) están en `.size-baseline.txt`; la evaluación de roles sale a un fichero propio y la línea base baja con ellos.
+
+### H-147 parte 2 · el tablero y el sondeo
+
+- Causa confirmada: el sondeo (`assets/js/shell.js:348-353`) y el regreso a la pestaña (`:358-361`) llaman a `refreshOverview(POLLED_SOURCES)`, que publica en `state.overview.increments` (`core/overview.js:97-115`). El tablero pinta `state.increments` (`screens/incrementos.js:102`), que solo escribe `loadIncrements` (`:415-430`), llamado al arrancar y con «Actualizar» (`main.js:53-69`) y tras una acción. El enlace va en un solo sentido (`core/overview.js:125`).
+- Efecto añadido: con el tope de 2 s de H-62, los cambios que no se consultaron en la primera ronda se completan en las siguientes del sondeo, pero el tablero no las veía.
+- `GET /api/increments` se comparte entre peticiones simultáneas en el cliente (`core/api.js:62-75`) y en el servidor (`service.go:280-287`): refrescar el tablero en el mismo ciclo no añade una consulta.
+- ¿Dónde más? `inbox` (la otra fuente del sondeo) alimenta las insignias y la pantalla de Skills; esta no se revisa aquí.
+
+### H-119 · coste del listado
+
+- El listado ya reutiliza la evaluación de cada carpeta sin cambios (`poll_cache.go`, RF-WEB-56) y limita la consulta del status a 2 s por ronda (`increment_next.go:12-16`, RF-WEB-61).
+- Medición (2026-12-11, binario instalado, proyecto sintético en el scratchpad con 20 cambios activos copiados de un cambio archivado de este repositorio): `axiom sdd status --change cNN --json` tarda 303-312 ms por cambio en dos rondas (6,1-6,3 s los 20), y `axiom --version` tarda 368 ms. El coste por proceso lo domina el arranque; la resolución del status (`sddstatus.Resolve`, que el panel ejecuta en proceso, `internal/cli/gates_gateway.go:26-30`) no se distingue de ese ruido.
+- Conclusión: con la caché por carpeta, solo los cambios que cambiaron vuelven a resolverse en cada ronda, y el tope de 2 s acota la primera. No se nota un coste que justifique tocar la caché ni el coste por cambio: no se actúa. Lo que sí faltaba es que el tablero recibiera las rondas siguientes, que cubre la parte 2 de H-147.
 
 ## Tareas
 
-- [x] T1 · Motor: `StaleWorktree`, aviso con `done` o `ensure` según exista la rama, y prueba en repos temporales de que `Done` limpia el registro de una rama ausente. Ruta: inline.
-  - Commit `065252d46`. `go test ./internal/branch/engine -run "RegisteredChanges|MissingWorktreeWarning|DoneCleansTheRegistry|ODDWorktree"` ok. Verificado con git real que `Done` marca la rama ausente (`OutcomeAbsent`) y borra el registro.
-- [x] T2 · Servicio y endpoints `GET /api/branch/stale` y `POST /api/branch/stale/resolve`, con pruebas y canario. Ruta: inline.
-  - `go test ./internal/dashboard -run "StaleWorktree|Canary|Route|Origin|Mutat"` ok (ambas acciones, `done` y `ensure`, ejercitadas con git real).
-- [x] T3 · Tablero: columnas iguales, Archive plegada, paginación de archivados en tablero y lista, tarjeta compacta, CSS y pruebas de assets. Ruta: inline.
-  - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow"` ok; `node --check` del módulo ok. No se probó en un navegador.
-- [x] T4 · Avisos con botón en la pantalla (`confirmDialog`, resultado en línea, recarga) y pruebas de assets. Ruta: inline.
-  - `go test ./internal/dashboard -run "Increments|IncrementStyles|Assets|Workflow|Canary"` ok; `node --check` ok. No se probó en un navegador.
-- [x] T5 · Spec viva, documentación y cierre. Ruta: inline.
-  - `axiom archive integrate --odd panel-incrementos`: `prov:WEB:1` → `RF-WEB-54` en `local-web-dashboard` y `openspec/INDEX.md`. No hay documentación en `docs/` que describa el tablero ni el aviso.
-- [x] T6 · Corrección de la CI de la PR #400: `TestResolveOmitsAMissingWorktreeWithANote` (`internal/sddstatus`) esperaba la continuación `ensure` con una rama que no existe; ahora espera `done`. RF-CLI-07 no fija el comando. Ruta: inline.
-  - `go test ./internal/sddstatus/ -count=1` ok.
+- [ ] T1 · H-147: con `await-gate`, `withNextRecommended` apaga también `WaitingRoles` y `PendingRoles`. Prueba nueva en `increment_next_test.go`. Delta de RF-WEB-61.
+  **Ruta:** inline (cambio acotado a un fichero).
+- [ ] T2 · H-147: un rol con su `role-apply` aprobada no necesita `verify-report.<rol>.md`. La evaluación de roles pendientes sale de `inspectIncrement` a `increment_roles.go`; la línea base de tamaños baja. Prueba nueva con kickoff `checkpointed`.
+  **Ruta:** inline.
+- [ ] T3 · H-147 parte 2: el sondeo y el regreso a la pestaña refrescan también el tablero (`loadIncrements` sin repetir los worktrees desaparecidos, y sin pasar a error si ya había datos). Prueba de activos. Delta de RF-WEB-56.
+  **Ruta:** inline.
+- [ ] T4 · H-119: medición registrada en la exploración; sin cambio de código. Cierre con `axiom archive integrate --odd panel-incrementos`.
+  **Ruta:** inline.
+
+## Verificación en F7.3
+
+- Con todos los `role-apply` aprobados de un cambio multirol `checkpointed`, sin informes por rol, el panel muestra el paso siguiente real («Verificación global pendiente» o la compuerta que toque), no «Esperando a: <roles>».
+- Con una compuerta pendiente, el cambio no aparece en el filtro «Esperando roles».
+- Tras aprobar una compuerta desde la CLI, el tablero de Incrementos cambia solo en el siguiente ciclo del sondeo (60 s) o al volver a la pestaña.
+- Medir en el workspace real el tiempo de `GET /api/increments` en frío y en caliente; si la primera ronda supera los 2 s, comprobar que el tablero se completa en las siguientes.
+
+## Candidatos a hallazgo
+
+- `internal/multirole/barrier.go:101-136`: la barrera (archivo y `GET /api/roles`) exige a los roles `blocking` un `verify-report.<rol>.md` con `verdict: pass`, sin mirar su `role-apply`; la revisión por rol es informativa y su informe escribe `**Estado:** limpio`, no `verdict:`.
 
 ## Spec viva
-
-Se añade un requisito a `local-web-dashboard`: el endpoint de worktrees desaparecidos. Lo demás (columnas iguales del tablero, archivados plegados y paginados, botón en el aviso) es presentación de la pantalla y no está descrito en la spec: la cabecera `X-Axiom-Notes` y su escenario vigente no cambian; solo el texto de la continuación del aviso, que la spec no fija.
 
 ### Capacidad: local-web-dashboard
 
 ```openspec
-## ADDED Requirements
+## MODIFIED Requirements
 
-### Requirement: Worktrees Desaparecidos con su Acción (RF-WEB-54)
+### Requirement: La atención del panel sigue el status nativo (RF-WEB-61)
 
-El servidor DEBE responder a `GET /api/branch/stale` con las entradas del registro local de ramas, de los carriles `sdd` y `odd`, cuyo worktree ya no existe, cada una con su cambio, carril, clase (`change` o `archive`), rama, ruta del worktree, si la rama sigue existiendo (`branch_exists`, en local o como rama de seguimiento de `origin`), la acción que la resuelve (`action`) y el aviso de texto que la nombra. La acción es `ensure` si la rama existe y `done` si no: restaurar el worktree de una rama ya inexistente recrearía una rama de un cambio terminado. La consulta es de solo lectura y NO DEBE lanzar procesos de git. El servidor DEBE responder a `POST /api/branch/stale/resolve` con `{change, lane, kind}`: recalcula la lista, localiza la entrada y ejecuta en proceso `done` (rama ausente) o `ensure` en modo `worktree` (rama presente); NUNCA acepta rutas ni órdenes del cliente. Una entrada que ya no es obsoleta DEBE responder `404`, un rechazo de `done` o `ensure` un `409` tipado con su código y su continuación, y un nombre, carril o clase no válidos un `400`.
+El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, NI como esperando a roles (sin roles pendientes), y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros. En la inferencia por ficheros de un cambio con paradas, un rol cuya compuerta `role-apply:<rol>` está aprobada y sin tareas pendientes NO DEBE figurar como pendiente aunque no tenga `verify-report.<rol>.md`: la revisión por rol es informativa. La consulta del status nativo de una ronda del listado DEBE tener un límite de tiempo total: agotado, los cambios que faltan conservan la inferencia por ficheros en esa ronda y NO DEBEN guardarse en la caché del listado, de modo que la ronda siguiente los consulte.
+(Previously: con `await-gate` el cambio seguía figurando como esperando a roles, y un rol con su `role-apply` aprobada seguía pendiente mientras le faltara `verify-report.<rol>.md` con `verdict: pass`)
 
-#### Scenario: Una rama inexistente se limpia del registro
+#### Scenario: Compuerta spec pendiente
+- **DADO** un cambio activo con spec y sin design cuyo status dice `nextRecommended: await-gate` con la compuerta `spec`
+- **CUANDO** se abre Inicio
+- **ENTONCES** el cambio aparece con «Compuerta spec pendiente» y no con «Listo para design»
 
-- **DADO** una entrada del registro local de `x` cuyo worktree y cuya rama ya no existen
-- **CUANDO** se solicita `GET /api/branch/stale`
-- **ENTONCES** la entrada de `x` lleva `branch_exists` falso y la acción `done`
-- **Y** `POST /api/branch/stale/resolve` con `{"change":"x","lane":"sdd"}` responde `200`, borra la entrada del registro y no crea ninguna rama
+#### Scenario: Una compuerta pendiente no deja el cambio esperando a roles
+- **DADO** un cambio activo con dos roles con tareas pendientes cuyo status dice `nextRecommended: await-gate`
+- **CUANDO** se lista
+- **ENTONCES** el cambio no figura como esperando a roles ni tiene roles pendientes
+- **Y** señala la compuerta pendiente
 
-#### Scenario: Una rama existente se restaura
+#### Scenario: Las `role-apply` aprobadas bastan para la verificación global
+- **DADO** un cambio `checkpointed` con dos roles, sus tareas completas y sus dos `role-apply` aprobadas, sin `verify-report.<rol>.md`
+- **CUANDO** se lista sin status legible
+- **ENTONCES** el cambio no figura como esperando a roles
+- **Y** figura como listo para la verificación global
 
-- **DADO** una entrada del registro local de `x` cuyo worktree no existe pero cuya rama sí
-- **CUANDO** se solicita `POST /api/branch/stale/resolve` con `{"change":"x","lane":"sdd"}`
-- **ENTONCES** la respuesta es `200` con la acción `ensure` y el worktree de la rama vuelve a existir
+#### Scenario: Límite de tiempo agotado
+- **DADO** un proyecto con muchos cambios activos cuyo status tarda más que el límite de la ronda
+- **CUANDO** se lista
+- **ENTONCES** el listado responde sin esperar al resto, con la inferencia por ficheros en los cambios no consultados
+- **Y** la ronda siguiente consulta esos cambios
 
-#### Scenario: Una entrada ya resuelta responde 404
+### Requirement: Sondeo del Panel con Caché y Ejecución Compartida (RF-WEB-56)
 
-- **DADO** un cambio que ya no figura como worktree desaparecido
-- **CUANDO** se solicita `POST /api/branch/stale/resolve` para él
-- **ENTONCES** la respuesta es `404`
-```
+El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api/increments`, `GET /api/ecosystem/doctor`, `GET /api/workspace/specs/sync-status` y `GET /api/skills/inbox`) por proyecto: las peticiones simultáneas comparten el resultado. El listado de incrementos DEBE reutilizar la evaluación de cada carpeta de cambio mientras no cambien el mtime de la carpeta ni el nombre, el mtime o el tamaño de sus entradas, y la de cada worktree ODD y la de los cambios pendientes de archivar mientras no cambien las referencias de git, el `index` del worktree ni los documentos de `odd/tasks`, leídos como ficheros: sin cambios, una ronda NO DEBE lanzar procesos `git`. El Doctor NO DEBE formar parte del sondeo periódico de 60 s: la interfaz lo pide al cargar, al entrar en Ecosistema y tras una operación, y el servidor DEBE reutilizar su resultado durante 5 minutos por proyecto salvo con `force=1`, que envían «Volver a diagnosticar» y las operaciones que cambian el estado. El sondeo de 60 s y el regreso a la pestaña o a la PWA DEBEN refrescar también el tablero de Incrementos, no solo Inicio y las insignias; si ese refresco falla y el tablero ya tenía datos, los conserva. Al volver a la pestaña o a la PWA, la interfaz DEBE refrescar las fuentes del sondeo sin esperar al siguiente ciclo.
+(Previously: el sondeo refrescaba Inicio y las insignias, pero el tablero de Incrementos solo se recargaba al cargar la página, con «Actualizar» o tras una acción)
 
-## Correcciones de la revisión
+#### Scenario: La segunda ronda sin cambios no lanza git
+- **DADO** un proyecto con un worktree ODD registrado y cambios archivados
+- **CUANDO** se pide el listado de incrementos dos veces sin cambios entre medias
+- **ENTONCES** la segunda petición no lanza ningún proceso `git`
 
-- El texto de confirmación del aviso con rama inexistente decía que solo se borraba la entrada del registro. Es falso: `done` procesa todas las ramas del cambio en todos sus repositorios, elimina las fusionadas con su worktree, conserva las no fusionadas y borra del registro las entradas de las ramas ausentes. El botón pasa a «Cerrar con done», el diálogo lo explica y el resultado resume lo eliminado, lo conservado y lo que ya no existía; un 409 o un resultado parcial se muestra como «No se completó: …» con su continuación.
-- La existencia de la rama la decide ahora git, como `Done` (rama local y, si no, la de seguimiento de `origin`), solo para entradas con worktree desaparecido; si git no responde, se cae a leer las referencias de los ficheros.
-- Con el filtro «Archivados» la sección de archivados se abre por defecto (paginada de 20 en 20); en los demás filtros sigue plegada salvo que lo recordado diga lo contrario.
-- El estado «Ejecutando…» se ve en la línea de estado de los avisos hasta que la recarga repinta, y los botones quedan deshabilitados mientras tanto.
+#### Scenario: Peticiones simultáneas comparten una ejecución
+- **DADO** N peticiones simultáneas de la misma fuente y el mismo proyecto
+- **CUANDO** el servidor las atiende
+- **ENTONCES** el trabajo se ejecuta una sola vez y todas reciben su resultado
 
-## Progreso y evidencia
+#### Scenario: Un cambio en un fichero invalida su entrada
+- **DADO** un listado ya calculado
+- **CUANDO** cambia un fichero de un cambio activo o un documento ODD de un worktree
+- **ENTONCES** la siguiente petición vuelve a evaluar ese cambio o ese worktree
 
-- T1 `065252d46`, T2 `58fd233f7`, T3 `3cfecc9eb`, T4 `238d24c7f`, T5: commit de cierre (spec viva).
+#### Scenario: El Doctor se reutiliza 5 minutos
+- **DADO** un diagnóstico hecho hace menos de 5 minutos en el proyecto abierto
+- **CUANDO** se pide `GET /api/ecosystem/doctor` sin `force`
+- **ENTONCES** se devuelve el mismo informe sin volver a ejecutar las comprobaciones
 
-## Siguiente paso
-
-PR #400 abierta; fusionar cuando pasen los checks obligatorios y ejecutar `done`.
-
-## Identificadores asignados
-
-```yaml
-schema: axiom.requirement-ids/v1
-pattern: RF-<DOM>-<NN>
-assignments:
-  - provisional: prov:WEB:1
-    definitive: RF-WEB-54
-    capability: local-web-dashboard
-    requirement: Worktrees Desaparecidos con su Acción (RF-WEB-54)
+#### Scenario: El sondeo refresca el tablero
+- **DADO** el tablero de Incrementos abierto y una compuerta aprobada desde la CLI
+- **CUANDO** llega el siguiente ciclo del sondeo o se vuelve a la pestaña
+- **ENTONCES** el tablero muestra el estado nuevo del cambio sin pulsar «Actualizar»
 ```
