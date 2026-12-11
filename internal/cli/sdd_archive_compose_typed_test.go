@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// H-123 (prov:ARC:2): la delta de un documento tipado no se compone; la orden se niega con un
+// H-123 (RF-ARC-22): la delta de un documento tipado no se compone; la orden se niega con un
 // error tipado que nombra la delta y remite a archive-integrate, y no escribe el destino.
 // Todos los textos son inventados.
 func TestRunSDDArchiveComposeRefusesATypedDocumentDelta(t *testing.T) {

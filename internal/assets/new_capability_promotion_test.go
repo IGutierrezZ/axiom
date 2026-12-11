@@ -2,7 +2,7 @@ package assets
 
 import "testing"
 
-// H-148 (prov:ARC:1): la guía de adopción, la fase spec y la de archivo dicen lo mismo sobre
+// H-148 (RF-ARC-21): la guía de adopción, la fase spec y la de archivo dicen lo mismo sobre
 // una capacidad nueva: la adopción la escribe como delta solo ADDED y el archivado la promueve
 // a spec completa con su título real y `## Requirements`.
 func TestSkillsAgreeOnTheNewCapabilityPromotion(t *testing.T) {

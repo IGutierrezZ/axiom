@@ -71,11 +71,12 @@ Cerrar cinco hallazgos ya triados (decisiones en `TRIAJE.md` › «Ronda 3»):
 - [x] **T3 · H-140** — inline. `cmd/axiom/archive_living.go` con `archiveListCommand` y `archiveShowCommand` (salida inyectada); columna DOCUMENTOS solo con documentos tipados y documentos tras `spec.md`. Pruebas en `cmd/axiom/archive_living_test.go` (RED y GREEN en la CI); `main.go` baja de 2028 a 1955 líneas y la línea base con él. Manual actualizado. Delta de RF-LDO-07 y RF-LDO-08.
 - [x] **T4 · H-148** — inline. `openspecdoc.PromoteNewSpec` (`internal/openspecdoc/promote.go`) y su uso en `livespec.composeChangeCapability`; las skills `sdd-spec` (y su guía de adopción) y `sdd-archive` y el motivo de `status.go` dicen que se aceptan las dos formas. Pruebas `TestPromoteNewSpec` (`internal/openspecdoc/promote_test.go`), `TestPlanChangePromotesANewCapabilityWrittenAsAnAddedOnlyDelta` (`internal/livespec/change_promote_test.go`) y `TestSkillsAgreeOnTheNewCapabilityPromotion` (`internal/assets/new_capability_promotion_test.go`), RED y GREEN en la CI. Requisito nuevo en `sdd-archive-lifecycle`.
 - [x] **T5 · H-123** — inline. `TypedDeltaComposeError` y `refuseTypedDelta` en `archive-compose` (antes de las guardas de escritura), ayuda, skill `sdd-archive` y manual. Pruebas `TestRunSDDArchiveComposeRefusesATypedDocumentDelta` y `TestSDDArchiveComposeHelpNamesTheTypedDocumentRefusal` (`internal/cli/sdd_archive_compose_typed_test.go`), RED y GREEN en la CI. Requisito nuevo en `sdd-archive-lifecycle`.
-- [ ] **T6 · Cierre** — `axiom archive integrate --odd archivo-y-spec-viva`.
+- [x] **T6 · Cierre** — `axiom archive integrate --odd archivo-y-spec-viva` (compone `living-documentation` y `sdd-archive-lifecycle`; `prov:ARC:1` → `RF-ARC-21`, `prov:ARC:2` → `RF-ARC-22`, también en los comentarios y pruebas del código).
 
 ## Progreso
 
 - 2026-12-11: exploración hecha; los cinco hallazgos siguen en `main` (`38def9153`).
+- 2026-12-11: T1–T5 con `gofmt -l` limpio y `go vet` de `internal/livingdoc`, `internal/dashboard`, `cmd/axiom`, `internal/openspecdoc`, `internal/livespec`, `internal/assets`, `internal/sddstatus` e `internal/cli` sin avisos; `node --check` del visor. Commits `4852c1a85` (T1), `a6d4b8fa4` (T2), `3ce28e46a` (T3), `ae2bb262f` (T4), `af42cd2d3` (T5). Las pruebas corren en la CI de la PR. T6 integra la spec viva.
 
 ## Verificación en F7
 
@@ -224,7 +225,7 @@ Con `sdd.spec_documents` declarada, un fichero `<tipo>.md` cuyo nombre pertenece
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Una Capacidad Nueva se Promueve como Spec Completa (prov:ARC:1)
+### Requirement: Una Capacidad Nueva se Promueve como Spec Completa (RF-ARC-21)
 
 El paso de archivado del cambio (RF-ARC-15) DEBE escribir una capacidad nueva (sin spec viva) como spec completa. Si su fichero del cambio ya es una spec completa (sin secciones `## ADDED|MODIFIED|REMOVED|RENAMED Requirements`), DEBE copiarse byte a byte, como hasta ahora. Si es una delta con solo `## ADDED Requirements`, que es la forma que exige la adopción (RF-ADP-02 de `openspec-adoption`), DEBE promoverse: el título `# Delta para <X>` (también `Delta for`, `Delta de`, `Delta del` o `Delta: <X>`) pasa a `# <X>`, un título `# Delta` a secas pasa a `# <capacidad>`, y cada encabezado `## ADDED Requirements` pasa a `## Requirements`; el resto del fichero, requisitos y líneas `Origen:` incluidos, se conserva byte a byte. Los encabezados dentro de un bloque de código no cambian. La delta del cambio archivado NO cambia.
 
@@ -240,7 +241,7 @@ El paso de archivado del cambio (RF-ARC-15) DEBE escribir una capacidad nueva (s
 - **CUANDO** se ejecuta el paso de archivado
 - **ENTONCES** la spec viva de `nuevo` es idéntica, byte a byte, al fichero del cambio
 
-### Requirement: `archive-compose` Rechaza la Delta de un Documento Tipado (prov:ARC:2)
+### Requirement: `archive-compose` Rechaza la Delta de un Documento Tipado (RF-ARC-22)
 
 `axiom sdd archive-compose --canonical --delta` compone solo requisitos de `spec.md`. Cuando la delta tiene secciones `## ADDED|MODIFIED|REMOVED|RENAMED Entries` (la delta de un documento tipado, RF-SPD-03 de `spec-typed-documents`), la orden NO DEBE componer ni escribir nada y DEBE fallar con un error tipado que nombre la delta y remita a `axiom sdd archive-integrate --cwd <dir> --change <cambio> --check`, que integra también los documentos tipados.
 
@@ -249,4 +250,20 @@ El paso de archivado del cambio (RF-ARC-15) DEBE escribir una capacidad nueva (s
 - **CUANDO** se ejecuta `axiom sdd archive-compose --canonical <glosario vivo> --delta <glosario.md> --output <destino>`
 - **ENTONCES** la orden falla con un error que nombra la delta y `axiom sdd archive-integrate`
 - **Y** el destino no se escribe
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:ARC:1
+    definitive: RF-ARC-21
+    capability: sdd-archive-lifecycle
+    requirement: Una Capacidad Nueva se Promueve como Spec Completa (RF-ARC-21)
+  - provisional: prov:ARC:2
+    definitive: RF-ARC-22
+    capability: sdd-archive-lifecycle
+    requirement: '`archive-compose` Rechaza la Delta de un Documento Tipado (RF-ARC-22)'
 ```

@@ -8,7 +8,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 )
 
-// H-148 (prov:ARC:1): la capacidad nueva de un cambio de adopción, escrita como delta solo
+// H-148 (RF-ARC-21): la capacidad nueva de un cambio de adopción, escrita como delta solo
 // ADDED, llega a la spec viva con su título real y `## Requirements`; la delta del cambio no
 // cambia. Todos los textos son inventados.
 func TestPlanChangePromotesANewCapabilityWrittenAsAnAddedOnlyDelta(t *testing.T) {

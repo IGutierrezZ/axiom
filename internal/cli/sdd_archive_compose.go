@@ -107,7 +107,7 @@ func runSDDArchiveComposeWithStderr(args []string, stdout, _ io.Writer) error {
 		}
 	}
 
-	// H-123 (prov:ARC:2): la delta de un documento tipado no se compone aquí; se niega sin
+	// H-123 (RF-ARC-22): la delta de un documento tipado no se compone aquí; se niega sin
 	// escribir y remite a archive-integrate, que sí la integra.
 	if err := refuseTypedDelta(resolve(*deltaPath)); err != nil {
 		return err
@@ -168,7 +168,7 @@ func runSDDArchiveComposeWithStderr(args []string, stdout, _ io.Writer) error {
 
 // TypedDeltaComposeError es el rechazo de `axiom sdd archive-compose` ante la delta de un
 // documento de spec tipado (secciones `## ADDED|MODIFIED|REMOVED|RENAMED Entries`, H-95): la
-// orden solo compone requisitos de spec.md y no escribe nada (H-123, prov:ARC:2).
+// orden solo compone requisitos de spec.md y no escribe nada (H-123, RF-ARC-22).
 type TypedDeltaComposeError struct {
 	// Delta es la ruta de la delta rechazada.
 	Delta string
