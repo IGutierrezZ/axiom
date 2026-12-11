@@ -213,7 +213,7 @@ Axiom DEBE distribuir una skill o una referencia compartida de adopción que des
 
 ## Candidatos a hallazgo
 
-- **C1 · `spec-baseline-integration` es un resto de la baseline ajena retirada.** Su preámbulo y su tabla describen REQ-24.38 a REQ-24.61, que ya no existen como requisitos; solo queda RF-BAS-01. No se toca aquí: los identificadores heredados están declarados en `internal/idmigration/residues.yaml` y retirar la capacidad o reescribirla es una decisión aparte.
+- **C1 · `spec-baseline-integration` es un resto de la baseline ajena retirada.** Su preámbulo y su tabla describen una veintena de requisitos con identificadores heredados que ya no existen como requisitos; solo queda RF-BAS-01. No se toca aquí: los identificadores heredados están declarados en `internal/idmigration/residues.yaml` y retirar la capacidad o reescribirla es una decisión aparte.
 
 ## Progreso
 
