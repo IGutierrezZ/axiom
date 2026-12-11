@@ -50,7 +50,7 @@ Base: `origin/main` `5ba2ff43a` (S28–S38 fusionadas).
 ## Tareas
 
 - [x] **T1 · H-137.** Delta MODIFIED de RF-ARC-01 y RF-ARC-07 en `## Spec viva`: el verify no forma parte de la precondición fuera de ISO; los escenarios dejan de partir de un verify favorable. Evidencia: commit de T1; `axiom archive integrate --odd docs-ronda-3 --check` compone `sdd-archive-lifecycle`. RED no aplica: el código ya cumple RF-ARC-10 (`internal/sddstatus/iso_matrix_test.go:47`); el cambio es del texto normativo.
-- [ ] **T2 · H-131.** Delta MODIFIED de RF-ORQ-19 (ancla de `--source`, `#:preambulo`, `adopt status`, `## Descartado`) y prueba de texto que fija la lista del escenario 1.
+- [x] **T2 · H-131.** Delta MODIFIED de RF-ORQ-19 (ancla de `--source`, `#:preambulo`, `adopt status`, `## Descartado`) y prueba de texto que fija la lista del escenario 1. Evidencia: commit de T2; `TestOpenSpecAdoptionGuideDescribesTheWholeFlow` (`internal/assets/openspec_adoption_guide_test.go`); `integrate --check` compone `sdd-orchestrator-assets`. RED no aplica: la guía ya lo dice; la prueba fija el escenario 1, que no tenía guarda. GREEN, en la CI.
 - [ ] **T3 · H-130.** Tablas de resumen y títulos de las seis specs al día con sus requisitos.
 - [ ] **T4 · H-117.** `docs/usage.md`: `info/exclude` es común a todos los checkouts; efecto de `uninstall` en un worktree.
 - [ ] **T5 · H-139 y H-94.** Notas de cambio de comportamiento en `docs/releases/` (convención, plantilla y tabla en `docs/versionado.md`) y la primera nota, la de H-94.
@@ -173,7 +173,43 @@ En los repositorios con rama de cambio (`monorepo-embedded`), `archive` DEBE eje
 - **ENTONCES** indica crear la rama de archivado con `axiom branch ensure --change <c> --archive` tras fusionar el PR del cambio, ejecutar allí el archive y entregarlo en un PR documental aparte
 ```
 
-<!-- SPEC-VIVA-2 -->
+### Capacidad: sdd-orchestrator-assets
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Skill o Referencia de Adopción de OpenSpec (RF-ORQ-19)
+
+Axiom DEBE distribuir una skill o una referencia compartida de adopción que describa, en un texto idéntico para todos los runtimes, el flujo de migración a OpenSpec: ejecutar `axiom archive adopt scan --change <cambio>`, acotado con `--source <documento|carpeta|documento#ancla>` cuando el cambio adopta un área (el ancla es la del encabezado y limita el inventario a esa sección y sus subsecciones; `documento#:preambulo` adopta el preámbulo del documento); revisar el patrón de identificadores propuesto y sus conflictos y declararlo la persona en `sdd.id_pattern` de `axiom.yaml` (el escáner no lo escribe) antes de `adopt check` y de archivar; redactar la delta de adopción con solo `## ADDED Requirements`, al menos un escenario y una línea `Origen:` por requisito, y en cada título el identificador del cliente conservado (que debe coincidir con el `<ID original>` de su `Origen:`) o, cuando la unidad no trae identificador, un provisional `prov:<series>:<ordinal>` cuyo número se asigna al archivar; listar con motivo las unidades descartadas en la sección `## Descartado` de `adoption.md`; normalizar a mano las mezclas de identificadores que el escáner informa como conflicto; ejecutar `axiom archive adopt check --change <cambio>` hasta que no reporte fallos (incluida la regla `pattern_undeclared`); consultar con `axiom archive adopt status`, de solo lectura, el avance de la adopción por documento; someter la compuerta `spec` a la aprobación humana; y archivar con `axiom sdd archive-integrate`. El texto NO DEBE afirmar que Go juzga la fidelidad semántica de la migración, NO DEBE exigir «un `(REQ-n.m)` de una serie nueva», NO DEBE contener la excepción «hasta C-03-c» y NO DEBE ordenar `archive-compose --canonical --delta` para la adopción.
+(Previously: el texto no recogía el alcance por sección con el ancla de `--source` ni `axiom archive adopt status`, que la guía ya describía, y nombraba `Descartado:` en lugar de la sección `## Descartado` de `adoption.md`; antes, la delta se redactaba con «un identificador `(REQ-n.m)` de una serie nueva» y el texto no mencionaba el patrón del cliente, los provisionales ni `archive-integrate`.)
+
+#### Scenario: La guía de adopción describe el flujo completo
+- **DADO** el texto de la skill o referencia de adopción
+- **CUANDO** se inspecciona (pin de texto)
+- **ENTONCES** cita `adopt scan`, `adopt check`, `adopt status`, `--source`, `#:preambulo`, `Origen:`, `## Descartado`, `sdd.id_pattern`, `pattern_undeclared`, `prov:<series>:<ordinal>`, `archive-integrate` y la compuerta `spec`
+
+#### Scenario: La guía conserva los identificadores del cliente
+- **DADO** el mismo texto
+- **CUANDO** se inspecciona (pin de texto)
+- **ENTONCES** indica que el identificador del cliente se conserva en el título y coincide con el `<ID original>` de `Origen:`
+- **Y** indica que la declaración del patrón la hace la persona y que `scan` no escribe `axiom.yaml`
+- **Y** indica que las mezclas de esquemas se normalizan a mano
+
+#### Scenario: La guía ya no fija una serie nueva ni la excepción temporal
+- **DADO** el mismo texto, y el resto de skills que mencionen la adopción
+- **CUANDO** se inspeccionan (pin de texto)
+- **ENTONCES** ninguno contiene «una serie nueva» como exigencia del título ni «hasta C-03-c»
+
+#### Scenario: La guía no atribuye a Go la fidelidad semántica
+- **DADO** el mismo texto
+- **CUANDO** se inspecciona (pin de texto)
+- **ENTONCES** indica que la fidelidad la aprueba un humano en la compuerta `spec`
+
+#### Scenario: Paridad entre runtimes
+- **DADO** dos runtimes soportados
+- **CUANDO** se renderiza la guía de adopción
+- **ENTONCES** el contenido normativo es idéntico entre ambos
+```
 
 ## Candidatos a hallazgo
 

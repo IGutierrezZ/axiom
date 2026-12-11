@@ -32,3 +32,24 @@ func TestOpenSpecAdoptionGuideMigratesGlossary(t *testing.T) {
 		t.Error("openspec-adoption.md still tells the agent to discard a glossary")
 	}
 }
+
+// H-131 (RF-ORQ-19, escenario «La guía de adopción describe el flujo completo»): la guía
+// distribuida cita cada paso del flujo, también el alcance por sección con el ancla de
+// `--source`, el preámbulo, `adopt status` y la sección `## Descartado` de `adoption.md`.
+func TestOpenSpecAdoptionGuideDescribesTheWholeFlow(t *testing.T) {
+	requireContains(t, "openspec-adoption.md", MustRead("skills/sdd-spec/references/openspec-adoption.md"),
+		"axiom archive adopt scan",
+		"axiom archive adopt check",
+		"axiom archive adopt status",
+		"--source",
+		"document#anchor",
+		"document#:preambulo",
+		"Origen:",
+		"## Descartado",
+		"sdd.id_pattern",
+		"pattern_undeclared",
+		"prov:<series>:<ordinal>",
+		"archive-integrate",
+		"`spec` gate",
+	)
+}
