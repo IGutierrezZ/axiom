@@ -152,7 +152,7 @@ success. The native verb integrates the whole change at once: it validates every
 writing, assigns the definitive number of every provisional identifier, composes each
 capability with the native engine (by identifier when the delta name carries a valid one for
 the project, `sdd.id_pattern` of `axiom.yaml`, and by exact title otherwise; every unrelated
-requirement stays byte-for-byte), copies a capability that has no main spec yet, rewrites the
+requirement stays byte-for-byte), creates a capability that has no main spec yet (a full spec is copied byte for byte; an ADDED-only delta, the adoption shape, is promoted to a full spec with its real title and `## Requirements`), rewrites the
 provisional identifiers in the deltas, the `Cubre:` lines of the tasks files and the
 `Requisito` column of the verification matrix, writes the trace `ids.yaml`, and writes all of
 it as one atomic set:
@@ -174,7 +174,7 @@ axiom sdd archive-integrate --cwd "<workspaceRoot>" --change "{change-name}" --j
   result. `capabilities[].outcome` says what happened per capability (`created`, `composed`,
   `resumed`, `already_integrated`); an earlier interrupted archive is resumed by running the
   same command again, never by hand.
-- `documents[]` lists, per typed spec document the change carries (`specs/<capability>/<type>.md` with `## ADDED Entries` or `## MODIFIED Entries`), its integration result; record it in the archive report next to `capabilities[]`. `archive-compose` does not compose typed documents, so never use it for them.
+- `documents[]` lists, per typed spec document the change carries (`specs/<capability>/<type>.md` with `## ADDED Entries` or `## MODIFIED Entries`), its integration result; record it in the archive report next to `capabilities[]`. `archive-compose` does not compose typed documents, so never use it for them: it refuses such a delta without writing and points to `axiom sdd archive-integrate --check`.
 - `assignments[]` lists each provisional with its definitive number and its state
   (`assigned`, `kept`, `reassigned`); record it in the archive report. `duplicates[]` with
   `blocking: false` are historical duplicates outside the change and are only reported.

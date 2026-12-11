@@ -29,11 +29,13 @@ type EntryMeta struct {
 }
 
 // WithSpecDocuments devuelve una copia del indexador que lista los documentos tipados de
-// los tipos dados (sdd.spec_documents); el indexador original no cambia. Sin tipos, el
-// catálogo es el de siempre.
-func (idx *Indexer) WithSpecDocuments(types []string) *Indexer {
+// los tipos dados (sdd.spec_documents), con sus rutas relativas a root, la carpeta maestra
+// del workspace (H-141); el indexador original no cambia. Sin tipos, el catálogo es el de
+// siempre.
+func (idx *Indexer) WithSpecDocuments(types []string, root string) *Indexer {
 	clone := *idx
 	clone.specDocuments = append([]string(nil), types...)
+	clone.documentsRoot = root
 	return &clone
 }
 
@@ -86,7 +88,7 @@ func (idx *Indexer) readTypedDocuments(specsRoot, domain string, withContent boo
 	var warnings []string
 	for _, t := range workspace.SpecDocumentTypes() {
 		file := filepath.Join(specsRoot, domain, t.Name+".md")
-		rel := relativeToWorkspace(specsRoot, file)
+		rel := relativeTo(idx.documentsRoot, file)
 		info, err := os.Stat(file)
 		if !active[t.Name] {
 			if err == nil {
@@ -129,10 +131,14 @@ func (idx *Indexer) readTypedDocuments(specsRoot, domain string, withContent boo
 	return docs, warnings
 }
 
-// relativeToWorkspace devuelve file relativo a la raíz del workspace (dos niveles sobre
-// specsRoot, `<raíz>/openspec/specs`) y con '/'.
-func relativeToWorkspace(specsRoot, file string) string {
-	rel, err := filepath.Rel(filepath.Dir(filepath.Dir(specsRoot)), file)
+// relativeTo devuelve file relativo a root, la carpeta maestra del workspace, y con '/': en
+// un multirepo la ruta empieza por el repositorio de specs (H-141). Sin raíz, o si no se
+// puede relativizar, devuelve file entero.
+func relativeTo(root, file string) string {
+	if root == "" {
+		return filepath.ToSlash(file)
+	}
+	rel, err := filepath.Rel(root, file)
 	if err != nil {
 		return filepath.ToSlash(file)
 	}

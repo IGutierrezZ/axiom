@@ -969,3 +969,29 @@ Cuando el cambio tiene `pruebas-estado.yaml` con entradas, el `archive-report` D
 - **CUANDO** `sdd-archive` escribe el informe
 - **ENTONCES** la sección `## Tareas Diferidas` lista la tarea como pendiente y no la describe como completada
 
+### Requirement: Una Capacidad Nueva se Promueve como Spec Completa (RF-ARC-21)
+
+El paso de archivado del cambio (RF-ARC-15) DEBE escribir una capacidad nueva (sin spec viva) como spec completa. Si su fichero del cambio ya es una spec completa (sin secciones `## ADDED|MODIFIED|REMOVED|RENAMED Requirements`), DEBE copiarse byte a byte, como hasta ahora. Si es una delta con solo `## ADDED Requirements`, que es la forma que exige la adopción (RF-ADP-02 de `openspec-adoption`), DEBE promoverse: el título `# Delta para <X>` (también `Delta for`, `Delta de`, `Delta del` o `Delta: <X>`) pasa a `# <X>`, un título `# Delta` a secas pasa a `# <capacidad>`, y cada encabezado `## ADDED Requirements` pasa a `## Requirements`; el resto del fichero, requisitos y líneas `Origen:` incluidos, se conserva byte a byte. Los encabezados dentro de un bloque de código no cambian. La delta del cambio archivado NO cambia.
+
+#### Scenario: La capacidad nueva de una adopción lleva su título real
+- **DADO** un cambio cuya capacidad nueva `documentos` tiene la delta `# Delta para Documentos` con solo `## ADDED Requirements`
+- **CUANDO** se ejecuta `axiom sdd archive-integrate`
+- **ENTONCES** `openspec/specs/documentos/spec.md` empieza por `# Documentos`
+- **Y** tiene `## Requirements` y no `## ADDED Requirements`
+- **Y** la delta del cambio conserva su título y su cabecera
+
+#### Scenario: Una spec completa nueva se copia sin cambios
+- **DADO** un cambio cuya capacidad nueva `nuevo` es una spec completa con `## Requirements`
+- **CUANDO** se ejecuta el paso de archivado
+- **ENTONCES** la spec viva de `nuevo` es idéntica, byte a byte, al fichero del cambio
+
+### Requirement: `archive-compose` Rechaza la Delta de un Documento Tipado (RF-ARC-22)
+
+`axiom sdd archive-compose --canonical --delta` compone solo requisitos de `spec.md`. Cuando la delta tiene secciones `## ADDED|MODIFIED|REMOVED|RENAMED Entries` (la delta de un documento tipado, RF-SPD-03 de `spec-typed-documents`), la orden NO DEBE componer ni escribir nada y DEBE fallar con un error tipado que nombre la delta y remita a `axiom sdd archive-integrate --cwd <dir> --change <cambio> --check`, que integra también los documentos tipados.
+
+#### Scenario: La delta de un glosario se rechaza con la continuación
+- **DADO** una delta `glosario.md` con `## ADDED Entries`
+- **CUANDO** se ejecuta `axiom sdd archive-compose --canonical <glosario vivo> --delta <glosario.md> --output <destino>`
+- **ENTONCES** la orden falla con un error que nombra la delta y `axiom sdd archive-integrate`
+- **Y** el destino no se escribe
+

@@ -66,9 +66,18 @@ func (s *Service) indexerFor(loc workspace.Location) (*Indexer, string) {
 		}
 		warning := fmt.Sprintf("El patrón de identificadores de requisito no es accesible (%v); se indexa con el patrón por defecto %s hasta que lo corrijas con `axiom workspace validate --path %s`",
 			err, reqid.Default().Template(), pathquote.Quote(master))
-		return s.indexer.WithPattern(reqid.Default()).WithSpecDocuments(specDocumentTypesOf(loc)), warning
+		return s.indexer.WithPattern(reqid.Default()).WithSpecDocuments(specDocumentTypesOf(loc), documentsRootOf(loc)), warning
 	}
-	return s.indexer.WithPattern(pattern).WithSpecDocuments(specDocumentTypesOf(loc)), ""
+	return s.indexer.WithPattern(pattern).WithSpecDocuments(specDocumentTypesOf(loc), documentsRootOf(loc)), ""
+}
+
+// documentsRootOf es la raíz de las rutas de los documentos tipados: la carpeta maestra del
+// workspace, que en un multirepo contiene el repositorio de specs (H-141).
+func documentsRootOf(loc workspace.Location) string {
+	if loc.Master != "" {
+		return loc.Master
+	}
+	return loc.WorkspaceRoot
 }
 
 // specDocumentTypesOf devuelve los tipos de `sdd.spec_documents`, o nil sin bloque `sdd:`
@@ -119,6 +128,9 @@ func (s *Service) GetCatalog(ctx context.Context) (*LivingCatalog, error) {
 }
 
 // GetSpecDetail obtiene los metadatos y el contenido Markdown completo de una especificación viva.
+// entry.Warnings lleva los avisos de lectura de spec.md (RF-LDO-03), los de sus documentos
+// tipados y el del patrón de identificadores inaccesible (H-142, RF-LDO-14): informan y
+// nunca hacen fallar el detalle.
 func (s *Service) GetSpecDetail(domain string) (*LivingSpecEntry, string, error) {
 	loc, err := s.resolve()
 	if err != nil {
@@ -129,15 +141,18 @@ func (s *Service) GetSpecDetail(domain string) (*LivingSpecEntry, string, error)
 		return nil, "", fmt.Errorf("dominio de especificación viva no válido: %w", err)
 	}
 	specPath := filepath.Join(domainDir, "spec.md")
-	indexer, _ := s.indexerFor(loc)
+	indexer, patternWarning := s.indexerFor(loc)
+	docs, warnings := indexer.readTypedDocuments(specsRootOf(loc), domain, true)
+	if patternWarning != "" {
+		warnings = append(warnings, patternWarning)
+	}
 	contentBytes, err := os.ReadFile(specPath)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			// Una capacidad solo tipada no tiene spec.md (prov:LDO:2).
-			if docs, _ := indexer.readTypedDocuments(specsRootOf(loc), domain, true); len(docs) > 0 {
-				entry := typedOnlyEntry(domain, docs)
-				return &entry, "", nil
-			}
+		// Una capacidad solo tipada no tiene spec.md (prov:LDO:2).
+		if errors.Is(err, fs.ErrNotExist) && len(docs) > 0 {
+			entry := typedOnlyEntry(domain, docs)
+			entry.Warnings = warnings
+			return &entry, "", nil
 		}
 		return nil, "", fmt.Errorf("especificación viva para dominio '%s' no encontrada: %w", domain, err)
 	}
@@ -145,8 +160,9 @@ func (s *Service) GetSpecDetail(domain string) (*LivingSpecEntry, string, error)
 	fi, _ := os.Stat(specPath)
 	modTime := fi.ModTime()
 
-	entry, _ := indexer.ParseSpecContent(string(contentBytes), domain, specPath, modTime)
-	entry.Documents, _ = indexer.readTypedDocuments(specsRootOf(loc), domain, true)
+	entry, specWarnings := indexer.ParseSpecContent(string(contentBytes), domain, specPath, modTime)
+	entry.Documents = docs
+	entry.Warnings = append(specWarnings, warnings...)
 	return entry, string(contentBytes), nil
 }
 

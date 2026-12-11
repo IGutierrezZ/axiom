@@ -184,6 +184,11 @@ function renderViewer() {
   else if (ctx.raw) body = `<pre class="md-raw" tabindex="0" aria-label="Especificación en Markdown">${escapeHtml(content)}</pre>`;
   else body = `<div class="spec-doc">${renderSpec(content)}</div>`;
   body += docs.map(typedDocumentHtml).join('');
+  // Avisos de lectura del detalle (H-142, RF-LDO-14): informan, no bloquean.
+  const entryWarnings = Array.isArray(entry.warnings) ? entry.warnings : [];
+  if (entryWarnings.length) {
+    body = `<div class="alert alert-warn">${icon('alert', 18)}<div class="grow"><strong>Avisos de la especificación</strong><ul class="kn-notice-list">${entryWarnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div></div>${body}`;
+  }
   el.innerHTML = `<div class="kn-viewer-head">
       <h2 id="livingdoc-detail-title" class="kn-viewer-title mono" tabindex="-1">${escapeHtml(entry.domain || ctx.domain)}</h2>
       <span class="kn-meta">${escapeHtml(meta.join(' · '))}</span>

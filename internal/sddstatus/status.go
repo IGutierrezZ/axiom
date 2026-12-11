@@ -1595,7 +1595,7 @@ func governanceBlockedReason(governance *Governance) (string, bool) {
 // reason names that key too.
 func openSpecSpecsLayoutReason(changeName string) string {
 	specsDir := "openspec/changes/" + changeName + "/specs/"
-	return specsDir + " tiene ficheros, pero ningún <dominio>/spec.md con contenido ni ningún documento tipado <dominio>/<tipo>.md de un tipo activado en sdd.spec_documents (axiom.yaml); la fase spec escribe cada capacidad (las nuevas, como spec completa) en " + specsDir + "<dominio>/spec.md, y sdd-archive promueve las nuevas a openspec/specs/<dominio>/spec.md"
+	return specsDir + " tiene ficheros, pero ningún <dominio>/spec.md con contenido ni ningún documento tipado <dominio>/<tipo>.md de un tipo activado en sdd.spec_documents (axiom.yaml); la fase spec escribe cada capacidad (las nuevas, como spec completa o, en una adopción, como delta solo ADDED, que el archivado promueve a spec completa) en " + specsDir + "<dominio>/spec.md, y sdd-archive promueve las nuevas a openspec/specs/<dominio>/spec.md"
 }
 
 func resolveApplyState(coreReady bool, taskProgress TaskProgress) ApplyState {

@@ -91,23 +91,37 @@ La CLI de Axiom en `cmd/axiom/main.go` expone el grupo de comandos `axiom archiv
 
 ### Requirement: Comando `axiom archive list` (RF-LDO-07)
 
-El comando `axiom archive list [--path <dir>]` DEBE presentar una tabla formateada con las especificaciones vivas activas, sus títulos, cantidad de requerimientos y escenarios BDD.
+El comando `axiom archive list [--path <dir>]` DEBE presentar una tabla formateada con las especificaciones vivas activas, sus títulos, cantidad de requerimientos y escenarios BDD. Cuando alguna capacidad lista documentos tipados (RF-LDO-12), la tabla DEBE añadir la columna DOCUMENTOS con los tipos de cada capacidad (un guion si no tiene ninguno); sin documentos tipados la tabla es la de siempre. Los avisos del catálogo DEBEN imprimirse antes de la tabla.
+(Previously: la tabla no mostraba los documentos tipados y una capacidad solo tipada aparecía con cero requisitos y escenarios sin más)
 
 #### Scenario: Listado de especificaciones en consola
 - **DADO** un workspace con especificaciones vivas
 - **CUANDO** el usuario ejecuta `axiom archive list`
 - **ENTONCES** se imprime una tabla con las columnas DOMINIO, REQUISITOS, ESCENARIOS y TÍTULO
 
+#### Scenario: El listado muestra los documentos tipados
+- **DADO** `sdd.spec_documents: [glosario]` y la capacidad `datos` con solo `glosario.md`
+- **CUANDO** el usuario ejecuta `axiom archive list`
+- **ENTONCES** la tabla tiene la columna DOCUMENTOS
+- **Y** la fila de `datos` lista `glosario`
+
 ---
 
 ### Requirement: Comando `axiom archive show` (RF-LDO-08)
 
-El comando `axiom archive show <dominio> [--path <dir>]` DEBE mostrar en consola el detalle completo de la especificación viva para el dominio solicitado, incluyendo su propósito, lista de requerimientos y escenarios.
+El comando `axiom archive show <dominio> [--path <dir>]` DEBE mostrar en consola el detalle completo de la especificación viva para el dominio solicitado, incluyendo su propósito, lista de requerimientos y escenarios. Tras el contenido de `spec.md` DEBE mostrar cada documento tipado de la capacidad (RF-LDO-12) con su título, su ruta, su número de entradas y su Markdown íntegro; una capacidad que solo tiene documentos tipados (RF-LDO-13) muestra solo sus documentos. Los avisos del detalle (RF-LDO-14) DEBEN imprimirse antes de la cabecera.
+(Previously: `show` imprimía solo `spec.md`, y el de una capacidad solo tipada salía con el cuerpo vacío)
 
 #### Scenario: Consulta de una especificación viva por dominio
 - **DADO** una especificación viva existente para `workspace-topology`
 - **CUANDO** el usuario ejecuta `axiom archive show workspace-topology`
 - **ENTONCES** la CLI imprime el detalle estructurado de la especificación y sus requerimientos
+
+#### Scenario: Consulta de una capacidad que solo tiene documentos tipados
+- **DADO** `sdd.spec_documents: [glosario]` y la capacidad `datos` con solo `glosario.md` (entradas `### Cliente` y `### Pedido`)
+- **CUANDO** el usuario ejecuta `axiom archive show datos`
+- **ENTONCES** la CLI imprime el título del documento `glosario`, su ruta y sus dos entradas
+- **Y** el Markdown íntegro de `glosario.md`
 
 ---
 
@@ -211,7 +225,8 @@ El catálogo y el detalle de las especificaciones vivas DEBEN regirse por la cla
 
 - Sin la clave, el catálogo y el detalle DEBEN ser idénticos a los previos a este cambio: el servidor NO DEBE leer ningún `<tipo>.md` ni emitir ningún aviso nuevo.
 - Con la clave, el servidor DEBE listar solo los documentos de los tipos activados, tomados de la lista cerrada de tipos de RF-SPD-01.
-- Cada documento listado en el catálogo DEBE llevar su tipo, el título del tipo, su ruta relativa y sus entradas por título (los encabezados `### ` del documento), sin el cuerpo de las entradas.
+- Cada documento listado en el catálogo DEBE llevar su tipo, el título del tipo, su ruta relativa a la carpeta maestra del workspace (en un multirepo empieza por el repositorio de specs) y sus entradas por título (los encabezados `### ` del documento), sin el cuerpo de las entradas.
+(Previously: la ruta era relativa al padre del planning home, que en un multirepo es el repositorio de specs y no la carpeta maestra)
 
 #### Scenario: Sin la clave el catálogo no cambia
 
@@ -248,6 +263,14 @@ El catálogo y el detalle de las especificaciones vivas DEBEN regirse por la cla
 - **CUANDO** se efectúa `GET /api/archive/specs`
 - **ENTONCES** el documento `glosario` se lista con una lista de entradas vacía
 
+#### Scenario: En un multirepo la ruta parte de la carpeta maestra
+
+- **DADO** un multirepo con el repositorio de specs `repo-specs`, `sdd.spec_documents: [glosario]` y la capacidad `datos` con `glosario.md`
+- **CUANDO** se efectúa `GET /api/archive/specs`
+- **ENTONCES** la ruta del documento es `repo-specs/openspec/specs/datos/glosario.md`
+
+---
+
 ### Requirement: Capacidades que solo tienen documentos tipados (RF-LDO-13)
 
 Con `sdd.spec_documents` declarada, una capacidad que no tiene `spec.md` pero sí al menos un documento tipado de un tipo activado DEBE aparecer en el catálogo, sin requisitos ni escenarios, y su detalle NO DEBE responder 404. Una capacidad sin `spec.md` y sin documentos tipados activados NO DEBE aparecer y su detalle DEBE seguir respondiendo 404.
@@ -281,7 +304,8 @@ Con `sdd.spec_documents` declarada, una capacidad que no tiene `spec.md` pero s�
 
 ### Requirement: Avisos de documentos tipados informativos (RF-LDO-14)
 
-Con `sdd.spec_documents` declarada, un fichero `<tipo>.md` cuyo nombre pertenece a la lista cerrada de RF-SPD-01 pero cuyo tipo no está activado NO DEBE listarse, y el catálogo DEBE añadir a `warnings` un aviso que nombre el fichero y la clave `sdd.spec_documents`. Un `<tipo>.md` de un tipo activado que no se pueda leer DEBE producir un aviso que nombre el fichero. Ninguno de estos casos DEBE hacer fallar el catálogo ni el detalle (RF-LDO-03: la comprobación es informativa). Un fichero `.md` cuyo nombre no pertenece a la lista cerrada NO DEBE listarse ni producir aviso.
+Con `sdd.spec_documents` declarada, un fichero `<tipo>.md` cuyo nombre pertenece a la lista cerrada de RF-SPD-01 pero cuyo tipo no está activado NO DEBE listarse, y el catálogo DEBE añadir a `warnings` un aviso que nombre el fichero y la clave `sdd.spec_documents`. Un `<tipo>.md` de un tipo activado que no se pueda leer DEBE producir un aviso que nombre el fichero. Ninguno de estos casos DEBE hacer fallar el catálogo ni el detalle (RF-LDO-03: la comprobación es informativa). El detalle de una capacidad (`GET /api/archive/specs/<dominio>`) DEBE llevar en `entry.warnings` los avisos de lectura de su `spec.md` (RF-LDO-03), los de sus documentos tipados y el del patrón de identificadores inaccesible, y el visor del panel y `axiom archive show` DEBEN mostrarlos; sin avisos el campo se omite. Un fichero `.md` cuyo nombre no pertenece a la lista cerrada NO DEBE listarse ni producir aviso.
+(Previously: el detalle descartaba los avisos; solo el catálogo los emitía)
 
 #### Scenario: Tipo presente pero no activado
 
@@ -290,6 +314,13 @@ Con `sdd.spec_documents` declarada, un fichero `<tipo>.md` cuyo nombre pertenece
 - **ENTONCES** `flujos.md` no figura entre los documentos de `proyecto`
 - **Y** `warnings` contiene un aviso que nombra `flujos.md` y `sdd.spec_documents`
 - **Y** la respuesta es HTTP 200
+
+#### Scenario: El detalle lleva los avisos de la capacidad
+
+- **DADO** `sdd.spec_documents: [glosario]` y la capacidad `proyecto` con `spec.md` y `flujos.md`
+- **CUANDO** se efectúa `GET /api/archive/specs/proyecto`
+- **ENTONCES** responde HTTP 200
+- **Y** `entry.warnings` contiene un aviso que nombra `flujos.md` y `sdd.spec_documents`
 
 #### Scenario: Documento ilegible
 

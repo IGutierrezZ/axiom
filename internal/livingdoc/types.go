@@ -23,6 +23,10 @@ type LivingSpecEntry struct {
 	LastModified   time.Time         `json:"last_modified"`
 	// Documents son los documentos tipados activados (sdd.spec_documents) de la capacidad.
 	Documents []SpecDocument `json:"documents,omitempty"`
+	// Warnings son los avisos de lectura del detalle (GetSpecDetail): los de los documentos
+	// tipados de la capacidad y el del patrón inaccesible (H-142, RF-LDO-14). El catálogo
+	// no lo rellena: sus avisos van en LivingCatalog.Warnings.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // LivingCatalog agrupa todas las especificaciones vivas consolidadas en el workspace.

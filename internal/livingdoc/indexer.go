@@ -25,6 +25,7 @@ var (
 type Indexer struct {
 	pattern       reqid.Pattern
 	specDocuments []string // tipos de documento tipado activados (sdd.spec_documents)
+	documentsRoot string   // raíz de las rutas de los documentos tipados: la carpeta maestra
 }
 
 // NewIndexer crea una nueva instancia del indexador de documentación viva.
