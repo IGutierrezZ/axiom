@@ -940,7 +940,7 @@ func TestResolveFlatSpecsLayoutNamesNestedLayoutOnSpecRoute(t *testing.T) {
 	if status.NextRecommended != "spec" {
 		t.Fatalf("NextRecommended = %q, want %q", status.NextRecommended, "spec")
 	}
-	want := "openspec/changes/flat-specs/specs/ tiene ficheros, pero ningún <dominio>/spec.md con contenido ni ningún documento tipado <dominio>/<tipo>.md de un tipo activado en sdd.spec_documents (axiom.yaml); la fase spec escribe cada capacidad (las nuevas, como spec completa) en openspec/changes/flat-specs/specs/<dominio>/spec.md, y sdd-archive promueve las nuevas a openspec/specs/<dominio>/spec.md"
+	want := "openspec/changes/flat-specs/specs/ tiene ficheros, pero ningún <dominio>/spec.md con contenido ni ningún documento tipado <dominio>/<tipo>.md de un tipo activado en sdd.spec_documents (axiom.yaml); la fase spec escribe cada capacidad (las nuevas, como spec completa o, en una adopción, como delta solo ADDED, que el archivado promueve a spec completa) en openspec/changes/flat-specs/specs/<dominio>/spec.md, y sdd-archive promueve las nuevas a openspec/specs/<dominio>/spec.md"
 	if !reflect.DeepEqual(status.BlockedReasons, []string{want}) {
 		t.Fatalf("BlockedReasons = %v, want [%q]", status.BlockedReasons, want)
 	}

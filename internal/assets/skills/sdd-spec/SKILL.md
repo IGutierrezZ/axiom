@@ -191,7 +191,7 @@ You never choose the number of a new requirement. Name an ADDED requirement with
 
 #### For NEW Specs (No Existing Spec)
 
-If this is a completely new domain, create a FULL spec (not a delta) at `openspec/changes/{change-name}/specs/{domain}/spec.md`. Do not write it to `openspec/specs/{domain}/spec.md`; sdd-archive promotes it there.
+If this is a completely new domain, create a FULL spec (not a delta) at `openspec/changes/{change-name}/specs/{domain}/spec.md`. Do not write it to `openspec/specs/{domain}/spec.md`; sdd-archive promotes it there. In an adoption change the new capability is an ADDED-only delta instead (`references/openspec-adoption.md`, step 3); `axiom sdd archive-integrate` promotes it to a full spec with its real title and `## Requirements`, so both shapes reach the living spec as a full spec.
 
 ```markdown
 # {Domain} Specification

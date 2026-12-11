@@ -323,13 +323,15 @@ func changeArtifacts(changeRoot string, relative func(string) string) ([]changeA
 	return out, citations, nil
 }
 
-// composeChangeCapability calcula la spec viva de una capacidad del cambio (D4): copia para una
-// capacidad nueva, composición con la delta entera y, si la composición entera se rechaza,
+// composeChangeCapability calcula la spec viva de una capacidad del cambio (D4): copia (o
+// promoción de una delta solo ADDED) para una capacidad nueva, composición con la delta entera y, si la composición entera se rechaza,
 // reanudación con solo lo pendiente.
 func composeChangeCapability(s CapabilitySource, substituted string, idPlan IDPlan, opts ChangeOptions, pattern reqid.Pattern) (CapabilityPlan, error) {
 	step := CapabilityPlan{Name: s.Name, Path: s.Path, Existed: s.Existed}
 	if !s.Existed {
-		step.Outcome, step.Content = OutcomeCreated, substituted
+		// Una delta solo ADDED (la forma de la adopción) se promueve a spec completa; una spec
+		// completa se copia tal cual (H-148).
+		step.Outcome, step.Content = OutcomeCreated, openspecdoc.PromoteNewSpec(substituted, s.Name)
 		return step, nil
 	}
 
