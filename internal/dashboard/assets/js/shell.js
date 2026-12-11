@@ -324,8 +324,10 @@ export function renderProjectBlock() {
 }
 
 // initShell enlaza lo propio de la estructura. Las acciones que dependen de
-// datos (refrescar, nuevo incremento) las registra main.js.
-export function initShell({ onRefresh, reloadWorkspace }) {
+// datos (refrescar, nuevo incremento) las registra main.js. onPoll refresca lo
+// que el sondeo debe tener al día fuera de la caché de Inicio (el tablero de
+// Incrementos, H-147).
+export function initShell({ onRefresh, reloadWorkspace, onPoll = () => {} }) {
   initMenu();
   initSpecsPull(reloadWorkspace);
   initRemoteCheck();
@@ -345,19 +347,23 @@ export function initShell({ onRefresh, reloadWorkspace }) {
     }
   });
 
-  // Sondeo cada 60 s (solo con la pestaña visible): insignias; no toca el remoto. No se repite al cambiar de ruta.
+  // Sondeo cada 60 s (solo con la pestaña visible): insignias y tablero; no toca el remoto. No se
+  // repite al cambiar de ruta. El tablero pide la misma ruta que la caché en el mismo instante, así
+  // que api() comparte la petición.
   setInterval(() => {
     if (document.hidden || isSessionLost()) return;
     refreshOverview(POLLED_SOURCES);
+    onPoll();
     renderRemoteCheck(); // actualiza el «hace N min»
   }, 60000);
 
-  // Al volver a la pestaña o a la PWA las insignias se refrescan sin esperar al siguiente ciclo: es
-  // el mismo disparador que la comprobación del remoto (F0-5). El servidor comparte las peticiones
-  // simultáneas y sirve de su caché lo que no cambió (F1-2).
+  // Al volver a la pestaña o a la PWA las insignias y el tablero se refrescan sin esperar al
+  // siguiente ciclo: es el mismo disparador que la comprobación del remoto (F0-5). El servidor
+  // comparte las peticiones simultáneas y sirve de su caché lo que no cambió (F1-2).
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || isSessionLost()) return;
     refreshOverview(POLLED_SOURCES);
+    onPoll();
   });
 }
 
