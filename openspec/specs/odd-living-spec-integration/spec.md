@@ -1,4 +1,4 @@
-# Especificación de Requerimientos: Integración del Carril ODD en la Spec Viva de OpenSpec (RF-OLS-01 a RF-OLS-08)
+# Especificación de Requerimientos: Integración del Carril ODD en la Spec Viva de OpenSpec (RF-OLS-01 a RF-OLS-10)
 
 > **Cambio:** `spec-viva-openspec` · **Tipo:** capacidad nueva (especificación completa, no delta)
 > **Idioma:** Español (castellano peninsular)
@@ -27,11 +27,13 @@ Definir cómo un incremento o un bug tramitado por el carril ODD integra sus req
 | RF-OLS-01 | Sección `## Spec viva` del documento ODD | Un bloque vallado por capacidad con la delta OpenSpec |
 | RF-OLS-02 | `axiom archive integrate --odd <feature>` | Compone sobre `openspec/specs/`, todo o nada, sin compuertas |
 | RF-OLS-03 | Idempotencia de la integración | Repetirla no cambia nada y termina con éxito |
-| RF-OLS-04 | Colisión de identificadores | Un `REQ-n.m` ADDED ya usado se rechaza con el siguiente número libre |
+| RF-OLS-04 | Colisión de identificadores según el patrón declarado | Un identificador ADDED ya usado se rechaza; el provisional se sustituye por el siguiente número libre de la serie |
 | RF-OLS-05 | Marcador `Sin impacto en la spec` y bugs ODD | Mismo contrato que el carril SDD; el bug ODD declara delta o marcador |
 | RF-OLS-06 | Comprobación estructural del contexto técnico | Rechaza rutas `reference` e informa de las `maintained` |
 | RF-OLS-07 | Negativa en proyectos ISO | Remite al carril SDD sin escribir nada |
 | RF-OLS-08 | Multirepo | Opera sobre el repositorio de especificaciones |
+| RF-OLS-09 | Paridad del marcador y del motivo de «Sin impacto en la spec» | Una única definición compartida entre los carriles SDD y ODD, con la misma interpretación |
+| RF-OLS-10 | `integrate --odd --check` | Valida y planifica como la integración real, sin escribir, y proyecta requisitos y mapa previsto |
 
 ## No cubre esta capacidad
 

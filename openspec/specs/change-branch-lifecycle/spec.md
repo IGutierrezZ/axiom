@@ -85,7 +85,7 @@ Los resultados que no son «listo» se identifican por un código estable, nunca
 
 | ID | Requerimiento | Garantía principal |
 |---|---|---|
-| RF-BRA-01 | Familia `axiom branch` | Cuatro verbos de primer nivel, neutrales respecto al carril; ni `push` ni PR; sin operaciones remotas verificables salvo `--fetch` o el autofetch encendido (RF-BRA-10); `axiom autofetch` es un verbo aparte (RF-BRA-39) |
+| RF-BRA-01 | Familia `axiom branch` | Cinco verbos de primer nivel (`ensure`, `status`, `scope`, `done`, `guard`), neutrales respecto al carril; ni `push` ni PR; sin operaciones remotas verificables salvo `--fetch` o el autofetch encendido (RF-BRA-10); `axiom autofetch` es un verbo aparte (RF-BRA-39) |
 | RF-BRA-02 | Contrato de salida común | JSON con rutas absolutas, `--cwd`, tokens en inglés con etiqueta en castellano y código de salida «listo = 0» |
 | RF-BRA-03 | Resolución de la política | Excepción por cambio > repositorio > `git:` > defecto |
 | RF-BRA-04 | Modelo de ramas por número de roles | 1 rol: `<prefijo>/<cambio>`; 2 o más: seguimiento más ramas de rol; rama de archivado aparte |
@@ -110,6 +110,30 @@ Los resultados que no son «listo» se identifican por un código estable, nunca
 | RF-BRA-23 | Instalación del hook por `axiom sync` | Claude Code, Codex y OpenCode; sin hooks de git |
 | RF-BRA-24 | Skills y doctrina delegan en el verbo | Retirada de ODD-5.x y del Paso 2c |
 | RF-BRA-25 | Dogfooding en este repositorio | `git:` declarado (`integration_branch: main`, `branch_prefix: inc`) y documentación remitida a `axiom branch` |
+| RF-BRA-26 | Fusión intermedia de un cambio | No es integración ni pendiente de archivar: criterio por `gates.yaml`, sin continuación de archivado ni bloqueos |
+| RF-BRA-27 | `ensure` adopta la rama publicada | Si falta la rama local y existe `refs/remotes/origin/<rama>`, la crea desde ella con seguimiento y `createdFrom: remote` |
+| RF-BRA-28 | Modo de promoción por repositorio y por cambio | En repositorios con dos etapas, `branch` o `release` por repositorio y por cambio |
+| RF-BRA-29 | `ensure`: base efectiva, `ask` y `--promotion` | Base según el modo resuelto; `base_not_found` si falta; archivado y roles no cambian |
+| RF-BRA-30 | `status`: siguiente PR en modo `branch` | `prTarget` es la integración hasta fusionarse y después la rama principal, solo con referencias locales |
+| RF-BRA-31 | `done`: destino de la confirmación de fusión | Rama principal en modo `branch`; integración en `release` o con una sola etapa |
+| RF-BRA-32 | Contratos que no cambian con el modo | Integración y publicación siguen refiriéndose a la primera etapa |
+| RF-BRA-33 | `ensure --role` validado contra el roster | Rechazo tipado antes de mutar nada: `plan_conflict`, `role_not_applicable`, `kickoff_not_sealed`, `role_not_in_roster` |
+| RF-BRA-34 | `ensure --role` listo emite `role.start` | Clave de idempotencia `role.start/<cambio>/<rol>`; solo con estado `ready` |
+| RF-BRA-35 | `axiom branch scope` | Alcance por repositorio, de solo lectura, con una rama por repositorio y contrato JSON versionado |
+| RF-BRA-36 | `scope`: punto de partida estable | Punto de bifurcación estable en `release`; los commits ajenos nunca entran en el alcance |
+| RF-BRA-37 | `scope`: resultado tipado por repositorio | `ok`, `empty`, `unverifiable` o `exempt`, con motivos; nunca se omite un repositorio |
+| RF-BRA-38 | `scope`: fusión en la integración | Indicador por `ancestry` y `equivalent_tree`, sin red ni `pr_merged`, y resumen con la oferta |
+| RF-BRA-39 | Autofetch del repositorio de specs | Verbo `axiom autofetch run`; apagado, ni red ni escritura; encendido, solo `fetch` y avance por fast-forward |
+| RF-BRA-40 | Disparo del autofetch | Hook de sesión, antes de `ensure` y antes de cada parada por doctrina |
+| RF-BRA-41 | `ensure --role` registra el inicio del rol | `started_at` en el vínculo `task`, solo la primera vez que queda listo |
+| RF-BRA-42 | Plantilla de nombre de rama | Renderizado puro con siete variables admitidas; cualquier otra se rechaza |
+| RF-BRA-43 | Origen de las variables de la plantilla | `ensure` y la instantánea comparten el cálculo y la precedencia de fuentes |
+| RF-BRA-44 | Plantilla efectiva y precedencia de nombres | Rol > repositorio > proyecto; sin plantilla, nombres idénticos a los previos |
+| RF-BRA-45 | Rechazos tipados de la plantilla | Código, mensaje y continuación antes de mutar nada, sin respaldo silencioso |
+| RF-BRA-46 | Diferido de ramas con `{task_ref}` | Se crean en el `ensure --role` de su rol, tras `task_not_bound` |
+| RF-BRA-47 | `done` no acepta el nombre de la rama de archivado | `invalid_name` si el registro guarda `<x>` y no `<x>-archive`; sin eliminar nada |
+| RF-BRA-48 | Adopción de una rama de código existente con `--branch` | Reutiliza o adopta la rama existente sin moverla, sin sufijo de rol y sin `--base` |
+| RF-BRA-49 | Worktrees y repositorios externos como directorios adicionales | `axiom setup` y `axiom sync` los añaden a `additionalDirectories` de Claude Code, por unión y sin duplicar |
 
 ## No cubre esta capacidad
 

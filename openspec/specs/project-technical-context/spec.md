@@ -49,7 +49,7 @@ technical_context:
 | ID | Requerimiento | Garantía principal |
 |---|---|---|
 | RF-CTX-01 | Bloque `technical_context:` con dos modos | `maintained` y `reference`, sin rutas en ambos |
-| RF-CTX-02 | Validación del contexto técnico | Loader y `axiom workspace validate`; ruta inexistente solo avisa; el almacén sin ficheros se reporta (REQ-24.62) |
+| RF-CTX-02 | Validación del contexto técnico | Loader y `axiom workspace validate`; ruta inexistente avisa, salvo que solo exista con la base de la carpeta maestra (error); el almacén sin ficheros se reporta (RF-CTX-17; REQ-24.62) |
 | RF-CTX-03 | Proyección de `technicalContext` | Aditiva, sin tocar el estado de artefactos |
 | RF-CTX-04 | Lectura por las fases lectoras | Entrada por defecto y resto bajo demanda |
 | RF-CTX-05 | Las rutas de referencia nunca se modifican | Ninguna fase ni la integración de archive las escribe |
@@ -60,6 +60,15 @@ technical_context:
 | RF-CTX-10 | Aviso no bloqueante de verify | Heurístico e informativo |
 | RF-CTX-11 | La ausencia del delta nunca se asume | Se señala y archive se detiene |
 | RF-CTX-12 | Rutas mantenidas fuera del repositorio de especificaciones | Autorización por cambio, nunca implícita |
+| RF-CTX-13 | Superficie CLI `axiom archive context` | `check\|prepare\|verify\|show` restringidos al contexto mantenido; `check` es de solo lectura |
+| RF-CTX-14 | Integración dirigida del contexto mantenido | Edición por agente solo de los documentos del delta bajo rutas `maintained`, sin duplicar secciones |
+| RF-CTX-15 | Verificación nativa de la integración | Presencia, anclas, alcance y traza, sin modelo; si falla, termina con código distinto de cero |
+| RF-CTX-16 | Traza de integración por entrada | Documento, ancla, acción y estado por entrada; «Sin impacto» registra decisión y motivo |
+| RF-CTX-17 | Almacén de ficheros para el contexto mantenido | Con `engram` o `none`, `validate` falla, el archivado se bloquea y archive se detiene |
+| RF-CTX-18 | Mantenimiento del contexto en ODD | Se rige por RF-RUT-14 y RF-OLS-06; sin delta, traza ni archive |
+| RF-CTX-19 | Precondiciones de la integración | Repositorio git y documentos sin cambios sin confirmar; si fallan, archive se detiene sin modificar nada |
+| RF-CTX-20 | `technical_context:` inválido falla cerrado | Sin localizadores parciales y archivado bloqueado; planificación sin bloquear |
+| RF-CTX-21 | Frontera entre `axiom.yaml` y `openspec/config.yaml` | La declaración estructural va en `axiom.yaml`; una clave `technical_context:` en `openspec/config.yaml` no tiene efecto |
 
 ## No cubre esta capacidad
 

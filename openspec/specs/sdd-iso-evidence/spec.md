@@ -14,7 +14,7 @@ El modo ISO **no sustituye nada**: no cambia el ritmo (`continuous` o `checkpoin
 |---|---|
 | Declaración ISO | Valor `iso` del bloque de primer nivel `sdd:` de `axiom.yaml` (RF-ISO-01). |
 | Cambio ISO | Cambio cuyo `kickoff.yaml` se selló con `iso` activo: copia del valor que el proyecto declaraba en `axiom.yaml` al sellar (RF-KOF-12). Las reglas ISO de un cambio se leen de esa instantánea, no de `axiom.yaml` en vivo. Un cambio sin instantánea es un cambio no ISO. |
-| Baseline | La spec viva del proyecto, `openspec/specs/`: el único formato de spec viva. El identificador de un requisito es el `REQ-<n>.<m>` que contiene su nombre (RF-ISO-03). |
+| Baseline | La spec viva del proyecto, `openspec/specs/`: el único formato de spec viva. El identificador de un requisito es el identificador válido según el patrón declarado (`sdd.id_pattern`, o el patrón por defecto) que contiene su nombre (RF-ISO-03). |
 | Delta | Conjunto de requisitos ADDED, MODIFIED, REMOVED y RENAMED de las specs del cambio. |
 | Informe de bug | Sección fija `## Informe de bug` de `proposal.md`, con las líneas `Observado:` y `Esperado:` (obligatorias) y `Referencia:` (opcional). La propia sección es la declaración de bug: no hay front matter (RF-CLI-10 de `axiom-sdd-cli-integration`). |
 | Bug sin delta | Cambio declarado como bug con `## Informe de bug`, sin delta. Tiene dos variantes: el **bug con requisito existente**, que restaura un requisito ya existente de la baseline y lo cita con `Cubre:`, y el **bug sin impacto en la spec**. Un bug cuyo requisito estaba mal especificado o faltaba NO es un bug sin delta: es un cambio normal, con delta. |
@@ -34,7 +34,7 @@ El modo ISO **no sustituye nada**: no cambia el ritmo (`continuous` o `checkpoin
 |---|---|---|
 | RF-ISO-01 | Declaración ISO opcional por proyecto | Un cambio no ISO no bloquea ni cambia; declaración inválida o contradictoria (`iso: true` con `workflow.lane: odd`) falla cerrada |
 | RF-ISO-02 | Proyección de `sdd.iso` en el status | Solo aditiva |
-| RF-ISO-03 | Identificador `REQ-<n>.<m>` en el nombre de los requisitos de la delta | Bloqueo accionable antes de design |
+| RF-ISO-03 | Identificador válido según el patrón declarado en el nombre de los requisitos de la delta | Bloqueo accionable antes de design; el ADDED admite un provisional |
 | RF-ISO-04 | Cobertura `Cubre:` | Cada requisito de la delta, al menos una tarea |
 | RF-ISO-05 | Bug con requisito existente en ISO | El requisito citado existe y tiene escenarios |
 | RF-ISO-06 | Matriz de verify: forma y completitud | Una fila por escenario afectado, sin líneas `verdict:` |
