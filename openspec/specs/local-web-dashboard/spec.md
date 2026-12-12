@@ -1999,8 +1999,8 @@ En un proyecto `multirepo`, los ajustes por repositorio DEBEN ofrecer el reposit
 
 ### Requirement: La atención del panel sigue el status nativo (RF-WEB-61)
 
-El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de cada cambio activo cuando pueda leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, NI como esperando a roles (sin roles pendientes), y DEBE señalarse la compuerta pendiente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`. Si el status no se puede leer, el listado conserva la inferencia por ficheros. En la inferencia por ficheros de un cambio con paradas, un rol cuya compuerta `role-apply:<rol>` está aprobada y sin tareas pendientes NO DEBE figurar como pendiente aunque no tenga `verify-report.<rol>.md`: la revisión por rol es informativa. La consulta del status nativo de una ronda del listado DEBE tener un límite de tiempo total: agotado, los cambios que faltan conservan la inferencia por ficheros en esa ronda y NO DEBEN guardarse en la caché del listado, de modo que la ronda siguiente los consulte.
-(Previously: con `await-gate` el cambio seguía figurando como esperando a roles, y un rol con su `role-apply` aprobada seguía pendiente mientras le faltara `verify-report.<rol>.md` con `verdict: pass`)
+El listado de cambios y el detalle de un cambio DEBEN proyectar el `nextRecommended` del status nativo de cada cambio activo cuando puedan leerlo. Con `await-gate`, el cambio NO DEBE figurar como listo para spec, design, verificación global ni archivo, NI como esperando a roles (sin roles pendientes), DEBE señalarse la compuerta pendiente y el panel NO DEBE proponer ninguna orden de agente. Con otro valor, «Listo para design» DEBE exigir `nextRecommended: design`, «Verificación global pendiente» DEBE exigir `nextRecommended: verify` y «Listo para archivar», `nextRecommended: archive`; la orden de agente que propone el panel DEBE ser la de esa ruta (`/sdd-continue` para las fases de planificación, `/sdd-apply`, `/sdd-verify` o `/sdd-archive`), y con `resolve-blockers` NO DEBE proponer ninguna. Si el status no se puede leer, el panel conserva la inferencia por ficheros. En la inferencia por ficheros de un cambio con paradas, un rol cuya compuerta `role-apply:<rol>` está aprobada y sin tareas pendientes NO DEBE figurar como pendiente aunque no tenga `verify-report.<rol>.md`: la revisión por rol es informativa. La consulta del status nativo de una ronda del listado DEBE tener un límite de tiempo total: agotado, los cambios que faltan conservan la inferencia por ficheros en esa ronda y NO DEBEN guardarse en la caché del listado, de modo que la ronda siguiente los consulte.
+(Previously: solo el listado proyectaba `nextRecommended`; la orden de agente salía de las banderas de ficheros, de modo que con `await-gate` se proponía `/sdd-apply`, y con `nextRecommended: archive` sin `verify-report.md` el panel seguía diciendo «Verificación global pendiente» y proponía `/sdd-verify`)
 
 #### Scenario: Compuerta spec pendiente
 - **DADO** un cambio activo con spec y sin design cuyo status dice `nextRecommended: await-gate` con la compuerta `spec`
@@ -2012,6 +2012,18 @@ El listado de cambios DEBE proyectar el `nextRecommended` del status nativo de c
 - **CUANDO** se lista
 - **ENTONCES** el cambio no figura como esperando a roles ni tiene roles pendientes
 - **Y** señala la compuerta pendiente
+
+#### Scenario: Con una compuerta pendiente no se propone ninguna orden de agente
+- **DADO** un cambio multirol con todos sus `role-apply` aprobados cuyo status dice `nextRecommended: await-gate` con la compuerta `integration`
+- **CUANDO** se abre Inicio o su detalle
+- **ENTONCES** la fila y la cabecera señalan «Compuerta integration pendiente»
+- **Y** ninguna de las dos propone una orden de agente
+
+#### Scenario: Tras la última compuerta se propone archivar
+- **DADO** un cambio sin `verify-report.md` cuyo status dice `nextRecommended: archive`
+- **CUANDO** se abre Inicio o su detalle
+- **ENTONCES** el cambio figura como «Listo para archivar» y no con «Verificación global pendiente»
+- **Y** la orden propuesta es `/sdd-archive <cambio>`
 
 #### Scenario: Las `role-apply` aprobadas bastan para la verificación global
 - **DADO** un cambio `checkpointed` con dos roles, sus tareas completas y sus dos `role-apply` aprobadas, sin `verify-report.<rol>.md`

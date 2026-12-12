@@ -56,6 +56,7 @@ Base: `origin/main` en `e30810074`.
   **Evidencia:** `node --check` de `core/increment.js` y `screens/detalle.js`; `node --test internal/dashboard/jstest/*.test.mjs`: 131 de 131 en verde. RED con el `core/increment.js` de `origin/main` (copia en el scratchpad): `await-gate` da `/sdd-apply c` y `archive` con `ready_for_global_verify` da `/sdd-verify c`.
 - [ ] T3 · Cierre: `axiom archive integrate --odd panel-paso-siguiente`; PR a mano tras `gofmt -l` y `bash scripts/deadcode-ratchet.sh`; `wait`, fusión con commit de fusión y `done`.
   **Ruta:** inline.
+  **Evidencia:** `axiom archive integrate --odd panel-paso-siguiente`: `local-web-dashboard: composed` (RF-WEB-61 sustituido, dos escenarios nuevos). Revisión a mano de las guardas: `service.go` sigue en 1645 líneas y no entra ninguna función de 150 o más (`TestProductionSizesDoNotGrow`); ningún ID heredado en lo añadido (`TestRepositoryLegacyIDResidues`).
 
 ## Verificación en F7.4
 
