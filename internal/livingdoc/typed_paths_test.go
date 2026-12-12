@@ -36,6 +36,47 @@ func TestTypedDocumentPathIsRelativeToTheMasterFolderInAMultirepo(t *testing.T) 
 	}
 }
 
+// H-179: la ruta de spec.md tiene la misma forma que la de los documentos tipados: en un
+// multirepo empieza por el repositorio de specs, en el catálogo y en el detalle; file_path no
+// cambia.
+func TestSpecPathIsRelativeToTheMasterFolderInAMultirepo(t *testing.T) {
+	ws := workspacetest.Canonical(t)
+	configPath := filepath.Join(ws.Specs, "axiom.yaml")
+	config, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspacetest.WriteFile(t, configPath, string(config)+typedBlock("glosario"))
+	workspacetest.WriteFile(t, specFile(ws, "datos", "spec.md"), sampleSpec)
+	workspacetest.WriteFile(t, specFile(ws, "datos", "glosario.md"), glossaryText)
+
+	const want = "repo-specs/openspec/specs/datos/spec.md"
+	entry := entryOf(t, typedCatalog(t, ws), "datos")
+	if entry.Path != want || !filepath.IsAbs(filepath.FromSlash(entry.FilePath)) {
+		t.Fatalf("catálogo: path = %q, file_path = %q; se esperaba %q y la ruta absoluta", entry.Path, entry.FilePath, want)
+	}
+	if len(entry.Documents) != 1 || filepath.ToSlash(filepath.Dir(entry.Documents[0].Path)) != filepath.ToSlash(filepath.Dir(entry.Path)) {
+		t.Fatalf("catálogo: documents = %+v; deben compartir carpeta con %q", entry.Documents, entry.Path)
+	}
+	detail, _, err := NewService(ws.Master, nil, nil).GetSpecDetail("datos")
+	if err != nil {
+		t.Fatalf("GetSpecDetail: %v", err)
+	}
+	if detail.Path != want {
+		t.Fatalf("detalle: path = %q; se esperaba %q", detail.Path, want)
+	}
+}
+
+// H-179: en un monorepo la ruta de spec.md es relativa a la raíz del workspace, sin la clave
+// sdd.spec_documents.
+func TestSpecPathIsRelativeToTheWorkspaceRootInAMonorepo(t *testing.T) {
+	ws := typedProject(t, "")
+	workspacetest.WriteFile(t, specFile(ws, "proyecto", "spec.md"), sampleSpec)
+	if got, want := entryOf(t, typedCatalog(t, ws), "proyecto").Path, "openspec/specs/proyecto/spec.md"; got != want {
+		t.Fatalf("path = %q, se esperaba %q", got, want)
+	}
+}
+
 // H-142: el detalle lleva los avisos de lectura de los documentos tipados de la capacidad,
 // con spec.md y sin él, y responde igual.
 func TestTypedDetailCarriesTheReadingWarnings(t *testing.T) {

@@ -105,12 +105,13 @@ func fileList(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-// isAre picks the verb that agrees with the number of files a reason names.
-func isAre(names []string) string {
+// missingOrPartial is the predicate of a missing-tasks reason, in agreement with the number of
+// files it names (H-163).
+func missingOrPartial(names []string) string {
 	if len(names) > 1 {
-		return "are"
+		return "no existen o están incompletos"
 	}
-	return "is"
+	return "no existe o está incompleto"
 }
 
 // planText is one task plan read for edit-authority detection: the file name a
@@ -165,7 +166,7 @@ func uniqueSorted(values []string) []string {
 
 // missingTasksReason is the planning blocker for an incomplete role task set.
 func missingTasksReason(names []string) string {
-	return fmt.Sprintf("%s %s missing or partial.", fileList(names), isAre(names))
+	return fmt.Sprintf("%s %s.", fileList(names), missingOrPartial(names))
 }
 
 // taskProgressSummary renders the progress of the text output: "3/5 complete", plus the deferred

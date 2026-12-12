@@ -112,6 +112,9 @@ func (idx *Indexer) ParseSpecContent(content, domain, filePath string, modTime t
 		Requirements: make([]RequirementMeta, 0),
 		LastModified: modTime,
 	}
+	if idx.documentsRoot != "" {
+		entry.Path = relativeTo(idx.documentsRoot, filePath)
+	}
 	var warnings []string
 
 	scanner := bufio.NewScanner(strings.NewReader(content))

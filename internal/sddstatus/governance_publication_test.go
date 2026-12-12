@@ -76,13 +76,13 @@ func TestGateQuestionCarriesThePublicationOfTheCurrentBranch(t *testing.T) {
 		if !strings.Contains(choice.Effect, "feat/x") {
 			t.Errorf("el efecto de %s debe nombrar la rama: %q", choice.Answer, choice.Effect)
 		}
-		for _, fragment := range []string{"A refused publication keeps the approval.", "Code pushes, pull requests and merges remain yours."} {
+		for _, fragment := range []string{"Una publicación rechazada conserva la aprobación.", "Los push de código, las pull requests y los merges siguen siendo tuyos."} {
 			if !strings.Contains(choice.Effect, fragment) {
 				t.Errorf("el efecto de %s debe contener %q: %q", choice.Answer, fragment, choice.Effect)
 			}
 		}
 	}
-	if labels[gateAnswerHandOff] != "Approve, publish and stop" || labels[gateAnswerApproved] != "Approve, publish and continue" || labels[gateAnswerRejected] != "Iterate on this artifact" {
+	if labels[gateAnswerHandOff] != "Aprobar, publicar y parar" || labels[gateAnswerApproved] != "Aprobar, publicar y continuar" || labels[gateAnswerRejected] != "Iterar sobre este artefacto" {
 		t.Errorf("etiquetas = %v", labels)
 	}
 	if !strings.Contains(question.Value, "origin/feat/x") || !strings.Contains(question.Value, "siguen siendo tuyos") {

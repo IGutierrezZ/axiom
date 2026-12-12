@@ -7,7 +7,7 @@ import { api, escapeHtml } from '../core/api.js';
 import { $, stateEmpty, stateError, stateLoading } from '../core/components.js';
 import { formatDateTime, formatDay, formatNumber, plural } from '../core/format.js';
 import { icon } from '../core/icons.js';
-import { ADOPTION_EMPTY_TEXT, ADOPTION_EMPTY_TITLE, ADOPTION_NOTE, adoptionView, catalogDocumentTotals, domainMetaParts, specDocuments } from '../core/livingspec.js';
+import { ADOPTION_EMPTY_TEXT, ADOPTION_EMPTY_TITLE, ADOPTION_NOTE, adoptionView, catalogDocumentTotals, domainMetaParts, specDocuments, specFilePath } from '../core/livingspec.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { hrefFor } from '../core/router.js';
 import { renderSpec } from '../core/spec.js';
@@ -126,13 +126,6 @@ export async function loadLivingDocs() {
 
 // ---- Visor -----------------------------------------------------------------------------------
 
-// shortPath deja la ruta relativa a openspec/ cuando el servidor la devuelve absoluta.
-function shortPath(p) {
-  const norm = String(p).split('\\').join('/');
-  const i = norm.lastIndexOf('/openspec/');
-  return i >= 0 ? norm.slice(i + 1) : norm;
-}
-
 function viewerShell(title, inner) {
   return `<div class="kn-viewer-head"><h2 id="livingdoc-detail-title" class="kn-viewer-title mono" tabindex="-1">${escapeHtml(title)}</h2></div>${inner}`;
 }
@@ -199,7 +192,7 @@ function renderViewer() {
       </div>
     </div>
     ${entry.title && entry.title !== entry.domain ? `<p class="kn-viewer-sub">${escapeHtml(entry.title)}</p>` : ''}
-    ${entry.file_path ? `<p class="kn-path mono">${escapeHtml(shortPath(entry.file_path))}</p>` : ''}
+    ${specFilePath(entry) ? `<p class="kn-path mono">${escapeHtml(specFilePath(entry))}</p>` : ''}
     <div class="kn-viewer-body">${body}</div>`;
 }
 

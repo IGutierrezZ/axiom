@@ -21,6 +21,10 @@ type LivingSpecEntry struct {
 	Requirements   []RequirementMeta `json:"requirements"`
 	TotalScenarios int               `json:"total_scenarios"`
 	LastModified   time.Time         `json:"last_modified"`
+	// Path es la ruta de spec.md relativa a la carpeta maestra del workspace, con la misma forma
+	// que la de los documentos tipados: en un multirepo empieza por el repositorio de specs
+	// (H-179). Vacía cuando el indexador no conoce la carpeta maestra.
+	Path string `json:"path,omitempty"`
 	// Documents son los documentos tipados activados (sdd.spec_documents) de la capacidad.
 	Documents []SpecDocument `json:"documents,omitempty"`
 	// Warnings son los avisos de lectura del detalle (GetSpecDetail): los de los documentos

@@ -111,7 +111,7 @@ func TestMultiRoleTasksMissingRoleFileIsPartialAndNamed(t *testing.T) {
 	if status.ApplyState != ApplyBlocked || status.NextRecommended != "tasks" {
 		t.Fatalf("applyState = %q nextRecommended = %q, want blocked/tasks", status.ApplyState, status.NextRecommended)
 	}
-	if got, want := planningReasons(t, root, "one-missing", status, "backend", "frontend"), "tasks.frontend.md is missing or partial."; !reflect.DeepEqual(got, []string{want}) {
+	if got, want := planningReasons(t, root, "one-missing", status, "backend", "frontend"), "tasks.frontend.md no existe o está incompleto."; !reflect.DeepEqual(got, []string{want}) {
 		t.Fatalf("expected planning reasons = %v, want only the missing tasks.frontend.md named", got)
 	}
 
@@ -124,7 +124,7 @@ func TestMultiRoleTasksMissingRoleFileIsPartialAndNamed(t *testing.T) {
 	}
 	assertArtifact(t, status, "tasks", ArtifactMissing)
 	got := planningReasons(t, empty, "none-written", status, "backend", "frontend")
-	if want := "tasks.backend.md, tasks.frontend.md are missing or partial."; !reflect.DeepEqual(got, []string{want}) {
+	if want := "tasks.backend.md, tasks.frontend.md no existen o están incompletos."; !reflect.DeepEqual(got, []string{want}) {
 		t.Fatalf("expected planning reasons = %v, want [%q]", got, want)
 	}
 }
@@ -161,7 +161,7 @@ func TestMultiRoleTasksRoleWithoutCheckboxesBlocksApply(t *testing.T) {
 	if status.ApplyState != ApplyBlocked {
 		t.Fatalf("applyState = %q, want blocked while one role plan has no checkbox", status.ApplyState)
 	}
-	if reasons := strings.Join(status.BlockedReasons, "\n"); !strings.Contains(reasons, "tasks.frontend.md has no markdown task checkboxes.") {
+	if reasons := strings.Join(status.BlockedReasons, "\n"); !strings.Contains(reasons, "tasks.frontend.md no tiene casillas de tarea en Markdown.") {
 		t.Fatalf("blockedReasons = %q, want tasks.frontend.md named", reasons)
 	}
 }

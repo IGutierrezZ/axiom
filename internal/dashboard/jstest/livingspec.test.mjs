@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ADOPTION_STATE_LABELS, adoptionView, catalogDocumentTotals, domainMetaParts, specDocuments } from '../assets/js/core/livingspec.js';
+import { ADOPTION_STATE_LABELS, adoptionView, catalogDocumentTotals, domainMetaParts, specDocuments, specFilePath } from '../assets/js/core/livingspec.js';
 
 const status = {
   schema: 'axiom.openspec-adoption-status/v1',
@@ -84,4 +84,14 @@ test('catalogDocumentTotals suma documentos y entradas', () => {
     {}
   ] };
   assert.deepEqual(catalogDocumentTotals(catalog), { documents: 3, entries: 3 });
+});
+
+// H-179: la ruta de spec.md tiene la forma de la de los tipados (`path`, relativa a la carpeta
+// maestra); sin ella se recorta `file_path` a partir de `openspec/`, como antes.
+test('specFilePath usa path y, sin ella, recorta file_path', () => {
+  assert.equal(specFilePath({ path: 'Kvp.Spec/openspec/specs/datos/spec.md', file_path: 'C:/w/Kvp.Spec/openspec/specs/datos/spec.md' }), 'Kvp.Spec/openspec/specs/datos/spec.md');
+  assert.equal(specFilePath({ file_path: 'C:\\w\\Kvp.Spec\\openspec\\specs\\datos\\spec.md' }), 'openspec/specs/datos/spec.md');
+  assert.equal(specFilePath({ file_path: 'specs/datos/spec.md' }), 'specs/datos/spec.md');
+  assert.equal(specFilePath({}), '');
+  assert.equal(specFilePath(null), '');
 });

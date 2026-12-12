@@ -37,6 +37,16 @@ export function specDocuments(entry) {
   }));
 }
 
+// specFilePath es la ruta de spec.md que muestra el visor, con la misma forma que la de los
+// documentos tipados (H-179): `path`, relativa a la carpeta maestra (en un multirepo empieza por
+// el repositorio de specs). Sin ella, `file_path` recortada a partir de `openspec/`.
+export function specFilePath(entry) {
+  if (entry && entry.path) return String(entry.path);
+  const norm = String((entry && entry.file_path) || '').split('\\').join('/');
+  const i = norm.lastIndexOf('/openspec/');
+  return i >= 0 ? norm.slice(i + 1) : norm;
+}
+
 // catalogDocumentTotals suma documentos y entradas de todas las capacidades del catálogo.
 export function catalogDocumentTotals(catalog) {
   let documents = 0;
