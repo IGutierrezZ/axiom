@@ -25,7 +25,7 @@ Que `axiom integrations summary push` resuma también los documentos de spec tip
 - Sin `go test`, `go build` ni `go run` en local (regla del usuario del 2026-12-10, por el EDR). Valen `go vet`, `gofmt -l` y `bash scripts/deadcode-ratchet.sh`. RED y GREEN se ven en la CI de la PR.
 - Solo el simulador `adotest`; nunca Azure DevOps real. Fixtures sintéticos.
 - `internal/cli/integrations_time.go` está en su tope de `.size-baseline.txt` (874 líneas): no puede crecer.
-- Un commit por tarea, Conventional Commits, sin atribución de IA. Ningún identificador heredado tipo `REQ-1.1`.
+- Un commit por tarea, Conventional Commits, sin atribución de IA. Ningún identificador heredado nuevo (`TestRepositoryLegacyIDResidues`).
 
 ## Modo de trabajo
 
@@ -49,9 +49,9 @@ Base: `origin/main` `e30810074`.
 
 ## Tareas
 
-- [x] **T1 · H-162.** El resumen incluye las entradas de los documentos tipados activados (título en `h3`, tipo en `strong`), `SpecModel` las lee con los tipos activados que le pasa el verbo y un cambio solo con tipados ya no se rechaza; `artifact_missing` queda para un cambio sin `spec.md` ni tipados activados. Pruebas: `specsummary` (marcador del tipo, también sin párrafos), `trackersync` (solo tipados, tipo no activado ignorado, orden) y CLI (`summary push --dry-run` de un cambio solo tipado enseña el resumen en el PATCH previsto). Delta de RF-INT-28 y RF-INT-29 en `## Spec viva`; ayuda del verbo. Evidencia: commit `d06bf7dbc` (+ fixup del manual); `TestRenderTypedEntryCarriesItsDocumentType`, `TestSpecModelTypedDocumentsOnly`, `TestSpecModelIgnoresTypedDocumentsWithoutEnabledTypes`, `TestSpecModelRequirementsBeforeTypedEntries`, `TestIntegrationsSummaryPushSummarizesTypedDocumentsOnly`; RED y GREEN, en la CI.
-- [x] **T2 · H-156.** Estado `no_writes` para `summary push --dry-run` y `time record --dry-run` cuando el tracker no necesita ninguna escritura, con código `0` y el texto «no hay nada que escribir». Pruebas: CLI de `summary push` repetido en dry-run tras un push real; unitarias del estado común y de la salida de `time record`. Delta de RF-INT-35; manual.
-- [ ] **T3 · Cierre.** `axiom archive integrate --odd resumen-tipados`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`.
+- [x] **T1 · H-162.** El resumen incluye las entradas de los documentos tipados activados (título en `h3`, tipo en `strong`), `SpecModel` las lee con los tipos activados que le pasa el verbo y un cambio solo con tipados ya no se rechaza; `artifact_missing` queda para un cambio sin `spec.md` ni tipados activados. Pruebas: `specsummary` (marcador del tipo, también sin párrafos), `trackersync` (solo tipados, tipo no activado ignorado, orden) y CLI (`summary push --dry-run` de un cambio solo tipado enseña el resumen en el PATCH previsto). Delta de RF-INT-28 y RF-INT-29 en `## Spec viva`; ayuda del verbo. Evidencia: commit `45491051f`; `TestRenderTypedEntryCarriesItsDocumentType`, `TestSpecModelTypedDocumentsOnly`, `TestSpecModelIgnoresTypedDocumentsWithoutEnabledTypes`, `TestSpecModelRequirementsBeforeTypedEntries`, `TestIntegrationsSummaryPushSummarizesTypedDocumentsOnly`; RED y GREEN, en la CI.
+- [x] **T2 · H-156.** Estado `no_writes` para `summary push --dry-run` y `time record --dry-run` cuando el tracker no necesita ninguna escritura, con código `0` y el texto «no hay nada que escribir». Pruebas: CLI de `summary push` repetido en dry-run tras un push real; unitarias del estado común y de la salida de `time record`. Delta de RF-INT-35; manual. Evidencia: commit `c98f1a428`; `TestIntegrationsSummaryPushDryRunWithoutWritesSaysNoWrites`, `TestTrackerDryRunOutputStatus`, `TestTimeRecordOutputNoWrites`; RED y GREEN, en la CI.
+- [x] **T3 · Cierre.** `axiom archive integrate --odd resumen-tipados`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Evidencia: commit `docs(odd): cierra resumen-tipados`; la integración compone RF-INT-28, RF-INT-29 y RF-INT-35 en `openspec/specs/integration-plugins/spec.md`; `gofmt -l` y `go vet` limpios, `deadcode-ratchet` sin funciones nuevas inalcanzables; `integrations_time.go` sigue en 874 líneas y ninguna función nueva llega a 150; sin identificadores heredados nuevos.
 
 ## Criterios de aceptación
 
@@ -73,10 +73,11 @@ Base: `origin/main` `e30810074`.
 - 2026-12-12: worktree creado, exploración hecha, documento creado.
 - 2026-12-12: T1 hecha (resumen de tipados); RED y GREEN, en la CI de la PR. `archive integrate --odd resumen-tipados --check` compone `integration-plugins`.
 - 2026-12-12: T2 hecha (`no_writes`); `integrations_time.go` sigue en 874 líneas (el estado y el código de salida van en `integrations_dryrun.go`).
+- 2026-12-12: T3 hecha (integración de la spec viva y comprobaciones de entrega).
 
 ## Siguiente paso
 
-T3.
+PR, `wait`, merge y `done`.
 
 ## Spec viva
 
