@@ -398,7 +398,7 @@ func (v *verifier) checkAnchors() {
 // scopeSets son los conjuntos que deciden el alcance: se construyen una vez.
 type scopeSets struct {
 	context  []string // documentos nombrados en las entradas del plan
-	defaults []string // specs de los dominios del cambio
+	defaults []string // spec y documentos tipados de los dominios del cambio
 }
 
 func (v *verifier) scopeSets() scopeSets {
@@ -407,17 +407,35 @@ func (v *verifier) scopeSets() scopeSets {
 		sets.context = append(sets.context, v.scope.Resolve(entry.Document))
 	}
 	specs := filepath.Join(v.t.ChangeRoot, "specs")
-	if entries, err := os.ReadDir(specs); err == nil {
-		for _, entry := range entries {
-			if !entry.IsDir() {
-				continue
-			}
-			if _, err := os.Stat(filepath.Join(specs, entry.Name(), "spec.md")); err == nil {
-				sets.defaults = append(sets.defaults, filepath.Join(v.t.Location.PlanningHome, "specs", entry.Name(), "spec.md"))
+	entries, err := os.ReadDir(specs)
+	if err != nil {
+		return sets
+	}
+	documents := v.specDocuments()
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		for _, document := range documents {
+			if _, err := os.Stat(filepath.Join(specs, entry.Name(), document)); err == nil {
+				sets.defaults = append(sets.defaults, filepath.Join(v.t.Location.PlanningHome, "specs", entry.Name(), document))
 			}
 		}
 	}
 	return sets
+}
+
+// specDocuments son los ficheros de un dominio que archive integra en la spec viva:
+// `spec.md` y el `<tipo>.md` de cada tipo activado en `sdd.spec_documents` (H-176, con la
+// regla de H-143). Un tipo no activado no se integra y queda fuera del alcance.
+func (v *verifier) specDocuments() []string {
+	documents := []string{"spec.md"}
+	if sdd := v.t.Location.Declarations.SDD; sdd != nil {
+		for _, name := range sdd.SpecDocuments {
+			documents = append(documents, name+".md")
+		}
+	}
+	return documents
 }
 
 func anyUnder(declared []string, target string) bool {
