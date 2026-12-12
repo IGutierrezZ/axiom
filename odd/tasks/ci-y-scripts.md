@@ -79,12 +79,14 @@ Motivo: son la CI y los scripts de desarrollo del propio repositorio, y el orden
 ## Candidatos a hallazgo
 
 - **`openspec/*` y `docs/plan/*` siguen omitiendo las guardas.** Una PR solo de `openspec/changes/<activo>/`, `openspec/specs/` o `docs/plan/` omite `Unit Tests`, y `TestRepositoryLegacyIDResidues` recorre esas rutas (solo exime `openspec/changes/archive/`, `internal/idmigration/residues_test.go:279-281`). Decidir si el atajo de los PR de publicación se mantiene o si corre al menos esa guarda (`.github/workflows/ci.yml:226-231`).
+- **Windows Full Suite falla en `internal/update` (`install.sh`).** En la PR #521 (shard `rest`, ejecución 48985746417) fallan `TestInstallScriptVerifiesTheReleaseSignature`, `TestInstallScriptMatchesTheChecksumExactly` y `TestInstallScriptInstallsTheRequestedVersion`: el `curl` falso de `internal/update/install_script_signature_test.go:176-200` no intercepta en Git Bash y el script descarga la release real (v4.1.0). La PR no toca `internal/update` ni `install.sh`; la última ejecución con shards de ese workflow fue en `main` el 2026-11-30 (46432848265, verde), así que no se sabe desde cuándo pasa.
 - **`axiom archive show <dominio> --path x` ignora `--path`.** Mismo patrón que H-175 (`cmd/axiom/archive_living.go:131-133`, `parseArchiveReadFlags` en `:34-43`).
 
 ## Progreso
 
 - 2026-12-12: exploración hecha; documento creado con 6 tareas.
 - 2026-12-12: T1–T6 hechas; pendiente la CI de la PR (con `ci:windows` para ver las pruebas de PowerShell).
+- 2026-12-12: CI de Linux y checks obligatorios en verde. En Windows, las pruebas de H-170 y H-161 pasan; `TestPostArchiveSyncRunsFromAWorktree` falló por su resguardo (el compartido lee `$args[1]` y el script corre con `Set-StrictMode Latest`; el script en sí terminó bien). Corregido con un resguardo propio en un commit nuevo de T3.
 
 ## Siguiente paso
 

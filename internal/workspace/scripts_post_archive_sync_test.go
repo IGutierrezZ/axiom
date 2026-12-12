@@ -53,8 +53,13 @@ func TestPostArchiveSyncNeitherSwitchesBranchesNorCompiles(t *testing.T) {
 // la rama del worktree.
 func TestPostArchiveSyncRunsFromAWorktree(t *testing.T) {
 	f := newWrapperFixture(t)
-	f.installPowerShellStubs(t)
 	powershell := powerShellPath(t)
+	// Resguardo propio: el script corre con Set-StrictMode Latest, que también rige en el
+	// resguardo, y el compartido lee $args[1], fuera de rango en `axiom version`.
+	stub := `Add-Content -LiteralPath $env:AXIOM_STUB_LOG -Value ('axiom ' + ($args -join ' '))` + "\nexit 0\n"
+	if err := os.WriteFile(filepath.Join(f.bin, "axiom.ps1"), []byte(stub), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	raw, err := os.ReadFile(filepath.Join("..", "..", "scripts", "post-archive-sync.ps1"))
 	if err != nil {
