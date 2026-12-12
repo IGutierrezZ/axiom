@@ -3,7 +3,7 @@
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/sync-exclusiones.md`, en la rama `fix/sync-exclusiones` (worktree `C:\repos\axiom-wt\sync-exclusiones\axiom`, creado desde `origin/main` `7916e301a` el 2026-12-12).
 > Espejo de recuperación en Engram: topic `odd/sync-exclusiones/tasks`, proyecto `axiom`.
 > Sesión hija S49 de la ronda 4 de correcciones tras la prueba de migración. Hallazgo: H-159 (P2).
-> **Estado: CERRADO el 2026-12-12** (pendiente de PR y CI).
+> **Estado: CERRADO el 2026-12-12** (PR #523).
 
 Tipo: bug
 
@@ -76,3 +76,4 @@ Motivo: ninguna capacidad de `openspec/specs` describe qué excluye `sync` de gi
 
 - 2026-12-12: exploración hecha; documento creado.
 - 2026-12-12: T1 (`219ff8cd3`, con la documentación ya fusionada) y T2 (`31e357b79`) hechos. Comprobaciones locales: `gofmt -l` limpio, `go vet ./internal/state ./internal/gitcommon ./internal/cli ./internal/skillregistry ./internal/app` limpio, `bash scripts/deadcode-ratchet.sh` sin funciones nuevas inalcanzables.
+- 2026-12-12: la CI de la PR #523 falló solo en `TestEnsureRegeneratedIgnoredDropsWhatGitStartsTracking`: el arnés hacía `git add` de un fichero bajo `/.claude/`, ya excluida entera, y git lo rechaza. El arnés usa ahora `add -f`, como haría el equipo; el código no cambia. Commit correctivo aparte (la PR ya estaba publicada).

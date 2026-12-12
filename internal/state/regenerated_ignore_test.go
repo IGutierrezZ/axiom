@@ -26,10 +26,11 @@ func writeProjectFiles(t *testing.T, root string, rels ...string) []string {
 	return paths
 }
 
-// commitProjectFiles hace que git siga rels en root.
+// commitProjectFiles hace que git siga rels en root. Usa `add -f`, como haría el equipo con un
+// fichero bajo una carpeta que Axiom ya excluye entera.
 func commitProjectFiles(t *testing.T, root string, rels ...string) {
 	t.Helper()
-	runGit(t, root, append([]string{"add", "--"}, rels...)...)
+	runGit(t, root, append([]string{"add", "-f", "--"}, rels...)...)
 	runGit(t, root, "-c", "user.name=Prueba", "-c", "user.email=prueba@ejemplo.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "equipo")
 }
 
