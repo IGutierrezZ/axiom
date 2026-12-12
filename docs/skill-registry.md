@@ -71,7 +71,7 @@ One scan feeds two views, because the destinations have different audiences:
 
 | Destination | View | Contains |
 | --- | --- | --- |
-| `.atl/skill-registry.md` (gitignored, per machine) | Full | Every scanned skill: project skills, per-agent copies such as `.claude/skills`, and user-scope skills from `$HOME`, with the paths this machine resolves. |
+| `.atl/skill-registry.md` (ignored by git, per machine) | Full | Every scanned skill: project skills, per-agent copies such as `.claude/skills`, and user-scope skills from `$HOME`, with the paths this machine resolves. |
 | `## Skills` section of `AGENTS.md` and the Engram `skill-registry` topic | Versioned | Only the skills every clone can resolve, with paths relative to the project. |
 
 `AGENTS.md` is committed and read by every collaborator, so it must not change with the machine that regenerated it. A skill is versioned when both conditions hold:
@@ -84,6 +84,8 @@ Entries that are not versioned are dropped before the name deduplication. When a
 The classification costs one `git` call per refresh. If git is not installed, the directory is not a repository or git does not answer in time, nothing is filtered by git and every skill inside the project counts as versioned. A git failure never fails the refresh.
 
 The cache fingerprint includes which entries are versioned, so editing `.gitignore` regenerates the files on the next refresh without `--force`.
+
+`.atl/` itself stays out of git. If the project's `.gitignore` already covers it, nothing changes. Inside a git repository the refresh that `sync` runs adds `/.atl/` to `.git/info/exclude`, with the other files Axiom regenerates at the project root, and leaves the team's `.gitignore` untouched. Outside a git repository it adds `.atl/` to `.gitignore`.
 
 > **Generated agent copies.** `axiom setup` writes copies of the skills into per-agent directories such as `.claude/skills` or `.gemini/skills`. They only stay out of `AGENTS.md` when git ignores them. Inside a git repository, `setup` and `sync` add what they write at the project root to `.git/info/exclude`: a directory where git tracks nothing (such as `.agents/`) is excluded whole, so its copies stay out of `AGENTS.md`. If your project versions something in one of those directories, only the generated files that git does not track are excluded. Keep the canonical skills in `skills/` or in a declared root so that they win the deduplication.
 
