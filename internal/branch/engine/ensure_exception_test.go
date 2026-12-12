@@ -439,3 +439,36 @@ func TestEnsurePromotionPerRepositoryBeforeSealing(t *testing.T) {
 		}
 	})
 }
+
+// H-180 (RF-BRA-12): el primer `ensure --branch <repo>=<rama>` antes del sellado confirma la excepción
+// que registra, aunque el repositorio aún no esté en el plan: el JSON la lleva en `exceptions` y el
+// texto dice que el repositorio entra al sellar. Después del sellado, `status` la sigue mostrando.
+func TestEnsureShowsTheRegisteredExceptionsBeforeSealing(t *testing.T) {
+	t.Parallel()
+	master, specs := newMultirepo(t, map[string][]string{"backend": {"repo-backend"}}, "repo-backend")
+	requested := branch.Exceptions{Kind: "fix", Branches: map[string]string{"repo-backend": "fix/5978"}}
+
+	result := ensureWith(t, hubWorktree, EnsureRequest{CWD: master, Change: "x", Mode: branch.ModeInPlace, Exceptions: requested})
+
+	wantReady(t, result)
+	if result.Exceptions == nil || !reflect.DeepEqual(*result.Exceptions, requested) {
+		t.Fatalf("exceptions = %+v, se esperaba %+v", result.Exceptions, requested)
+	}
+	var stdout, stderr strings.Builder
+	result.WriteText(&stdout, &stderr)
+	want := "Excepciones registradas: --kind fix, --branch repo-backend=fix/5978 (repo-backend entra en el plan al sellar el kickoff)\n"
+	if !strings.Contains(stdout.String(), want) {
+		t.Errorf("texto =\n%s\nse esperaba la línea %q", stdout.String(), want)
+	}
+
+	sealChangeAt(t, specs, "x", "backend")
+	after := status(t, master, "x", branch.LaneSDD)
+	if after.Exceptions == nil || after.Exceptions.Branches["repo-backend"] != "fix/5978" {
+		t.Fatalf("status tras sellar: exceptions = %+v", after.Exceptions)
+	}
+	stdout.Reset()
+	after.WriteText(&stdout, &stderr)
+	if !strings.Contains(stdout.String(), "Excepciones registradas: --kind fix, --branch repo-backend=fix/5978\n") {
+		t.Errorf("con repo-backend en el plan no se añade la nota del sellado:\n%s", stdout.String())
+	}
+}

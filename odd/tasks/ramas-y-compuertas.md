@@ -103,7 +103,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
   aplica tras sellar; prueba de motor; delta de RF-BRA-29. Ruta: inline (unidad < 100 líneas).
 - [x] **T2 · H-155** — rechazo de `--evidence-kind` fuera de `integration` en `ValidateGateRecordArgs`; pruebas
   de `kickoff` y de la CLI; delta de RF-ARC-19. Ruta: inline.
-- [ ] **T3 · H-180** — `exceptions` en el resultado de `ensure` y `status` con su línea de texto; pruebas;
+- [x] **T3 · H-180** — `exceptions` en el resultado de `ensure` y `status` con su línea de texto; pruebas;
   delta de RF-BRA-12. Ruta: inline.
 - [ ] **T4 · H-168** — línea «Integraciones: …» de cada entrega con éxito en `ensure --role` y `gate record`;
   ayuda; pruebas; deltas de RF-BRA-34 y RF-GAT-18. Ruta: inline.
@@ -139,6 +139,95 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 
 ```openspec
 ## MODIFIED Requirements
+
+### Requirement: Excepciones por Cambio `--prefix`, `--branch` y `--base` (RF-BRA-12)
+
+`ensure` DEBE admitir `--prefix`, `--branch` y `--base` como excepciones por cambio a la política del proyecto. `--prefix` sustituye el prefijo; `--branch` sustituye el nombre completo de la rama del cambio (la rama de seguimiento si hay ramas de rol, y las ramas de rol derivan como `<--branch>-<rol>`) y se aplica a todos los repositorios del plan, que `--repo` PUEDE acotar; `--branch <repo>=<rama>`, repetible y con la gramática de `--promotion` (H-79), sustituye solo el de la rama del cambio del repositorio del plan con ese nombre y gana en él al `--branch` sin cualificar, que solo se admite una vez; un valor con «=» siempre se lee como `<repo>=<rama>`, un repositorio repetido o un valor sin repositorio o sin rama es un error de uso, y un repositorio que no es del plan se rechaza con `invalid_name` sin crear nada. `<repo>` es el nombre base de la ruta que declara `axiom.yaml` (`repo-backend` para `apps/repo-backend`), nunca la ruta. Antes del sellado el plan solo tiene el repositorio del planning home, así que `<repo>` admite además cualquier repositorio de código que declaren los roles en `axiom.yaml`: la excepción queda registrada y pasa a la instantánea del kickoff al sellar (H-145). En un repositorio que tocan dos o más roles, `<rama>` nombra su rama de seguimiento y sus ramas de rol derivan como `<rama>-<rol>`; no hay `--branch` por rol (D-05). `--base` sustituye la base de todos los repositorios del plan. `--kind`, que solo admite `feature` o `fix` (otro valor es un error de uso), fija el valor de `{kind}` de la plantilla (RF-BRA-42) cuando el cambio no tiene work item de origen; con work item manda su tipo y un `--kind` que lo contradice se rechaza con `plan_conflict` (RF-BRA-43). Las excepciones DEBEN registrarse en el registro local y, cuando el cambio se selle, reflejarse en la instantánea del `kickoff.yaml` (RF-KOF-06) para que ejecuciones posteriores y las guardas usen los mismos nombres. `ensure` y `status` DEBEN mostrar las excepciones registradas del cambio: en el JSON, el campo `exceptions` (ausente sin excepciones), y en el texto, la línea `Excepciones registradas:` con las banderas que las piden; un `--branch <repo>=<rama>` cuyo repositorio aún no está en el plan (antes del sellado) DEBE decir que entra al sellar el kickoff, para que el primer `ensure` confirme que se aceptó (H-180). Una invocación posterior cuyas excepciones contradigan las ya materializadas DEBE rechazarse con `plan_conflict`. Con `--archive` (RF-BRA-13) solo se admite `--prefix`, que fija el prefijo de la rama de archivado sin contradecir el del cambio; `--branch`, `--base` y `--kind` se rechazan con `plan_conflict` (supuesto S-16). Sin `--prefix`, la rama de archivado deriva de la rama del cambio registrada como `<rama del cambio>-archive`.
+(Previously: antes del sellado, `--branch <repo>=<rama>` solo admitía el repositorio del planning home y rechazaba los de código; `ensure` no mostraba las excepciones registradas)
+
+#### Scenario: `--branch` fija el nombre de la rama del cambio
+- **DADO** un monorepo con un rol
+- **CUANDO** se ejecuta `ensure --change x --branch inc/inc-25-x`
+- **ENTONCES** la rama del cambio es `inc/inc-25-x` y no `feat/x`
+
+#### Scenario: `--branch <repo>=<rama>` nombra la rama de un solo repositorio
+
+- **DADO** un `multirepo` con los repositorios de código `repo-backend` y `repo-frontend`
+- **CUANDO** se ejecuta `axiom branch ensure --change x --branch repo-backend=fix/5978`
+- **ENTONCES** la rama del cambio de `repo-backend` es `fix/5978` y la de `repo-frontend` es la de la política
+- **Y** la excepción queda registrada para `repo-backend` y las invocaciones de las continuaciones la repiten
+- **Y** con `--branch repo-nope=fix/a`, cuyo repositorio no es del plan, se rechaza con `invalid_name`, nombra los repositorios del plan y no se crea ninguna rama
+
+#### Scenario: `--branch <repo>=<rama>` antes del sellado
+
+- **DADO** un `multirepo` con el repositorio de código `repo-backend`, declarado por el rol `backend` en `axiom.yaml`, y un cambio `x` aún sin sellar
+- **CUANDO** se ejecuta `axiom branch ensure --change x --branch repo-backend=fix/5978`
+- **ENTONCES** la orden termina bien y la excepción queda registrada para `repo-backend`
+- **Y** la instantánea que calcula el sellado con el rol `backend` lleva `exceptions.branches` con `repo-backend: fix/5978`, y tras sellar la rama del cambio de `repo-backend` es `fix/5978`
+- **Y** con `--branch repo-nope=fix/a`, que ningún rol declara, se rechaza con `invalid_name` y no se crea nada
+
+#### Scenario: `ensure` muestra las excepciones registradas
+
+- **DADO** un `multirepo` con el repositorio de código `repo-backend`, declarado por el rol `backend`, y un cambio `x` aún sin sellar
+- **CUANDO** se ejecuta `axiom branch ensure --change x --kind fix --branch repo-backend=fix/5978`
+- **ENTONCES** el JSON lleva `exceptions` con `kind: fix` y `branches.repo-backend: fix/5978`
+- **Y** el texto lleva `Excepciones registradas: --kind fix, --branch repo-backend=fix/5978 (repo-backend entra en el plan al sellar el kickoff)`
+- **Y** tras sellar, `status` sigue mostrando las excepciones, ya sin la nota del sellado
+
+#### Scenario: `--branch` con ramas de rol deriva los nombres
+- **DADO** un cambio con los roles `core` y `qa` sobre el mismo repositorio
+- **CUANDO** se ejecuta `ensure --change x --branch inc/x`
+- **ENTONCES** la rama de seguimiento es `inc/x` y las ramas de rol son `inc/x-core` e `inc/x-qa`
+
+#### Scenario: `--base` fija la base
+- **DADO** un repositorio con una rama `release/2`
+- **CUANDO** se ejecuta `ensure --change x --base release/2`
+- **ENTONCES** `base.ref` es `release/2` en el JSON
+
+#### Scenario: Una excepción posterior contradictoria se rechaza
+- **DADO** un cambio materializado con `--branch inc/x`
+- **CUANDO** se ejecuta `ensure --change x --branch feat/x`
+- **ENTONCES** se rechaza con `plan_conflict`
+- **Y** no se crea ninguna rama nueva
+
+#### Scenario: Una repetición idéntica de la excepción es idempotente
+- **DADO** un cambio materializado con `--branch inc/x`
+- **CUANDO** se repite `ensure --change x --branch inc/x`
+- **ENTONCES** la orden termina con código `0` sin modificar nada
+
+#### Scenario: `--prefix` fija el prefijo de la rama de archivado
+- **DADO** un cambio `x` materializado con la rama `feat/x` y fusionado
+- **CUANDO** se ejecuta `ensure --change x --archive --prefix doc`
+- **ENTONCES** la rama de archivado es `doc/x-archive`
+- **Y** la rama del cambio sigue siendo `feat/x` sin `plan_conflict`
+
+#### Scenario: La rama de archivado deriva de la rama del cambio registrada
+- **DADO** un cambio materializado con `--branch inc/inc-25-x` y fusionado
+- **CUANDO** se ejecuta `ensure --change x --archive`
+- **ENTONCES** la rama de archivado es `inc/inc-25-x-archive`
+
+#### Scenario: `--branch` y `--base` no se admiten con `--archive`
+- **DADO** un cambio fusionado
+- **CUANDO** se ejecuta `ensure --change x --archive --branch doc/x` o `ensure --change x --archive --base release/2`
+- **ENTONCES** se rechaza con `plan_conflict`
+- **Y** no se crea ninguna rama ni worktree
+
+#### Scenario: `--kind fix` nombra un bug sin work item
+- **DADO** `git.branch_template: "{kind}/{change}"` y un cambio `x` sin work item de origen
+- **CUANDO** se ejecuta `ensure --change x --kind fix`
+- **ENTONCES** la rama del cambio es `fix/x`
+- **Y** el registro guarda `kind: fix` entre las excepciones y, al sellar, la instantánea congela `exceptions.kind: fix` y `template_values.kind: fix`
+
+#### Scenario: Un `--kind` posterior distinto se rechaza
+- **DADO** un cambio materializado con `--kind fix`
+- **CUANDO** se ejecuta `ensure --change x --kind feature`
+- **ENTONCES** se rechaza con `plan_conflict` que nombra `--kind`
+- **Y** no se crea ninguna rama nueva
+
+#### Scenario: `--kind` admite solo `feature` o `fix`
+- **DADO** cualquier cambio
+- **CUANDO** se ejecuta `ensure --change x --kind bug`
+- **ENTONCES** la orden termina con código `2` y un error que nombra `--kind` y sus valores, sin efectos
 
 ### Requirement: `ensure`: Base Efectiva, `ask` y `--promotion` (RF-BRA-29)
 

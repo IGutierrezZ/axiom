@@ -22,21 +22,32 @@ func ensureInvocation(operation, change, cwd string, lane Lane, exceptions Excep
 	if lane == LaneODD {
 		builder.WriteString(" --lane " + string(lane))
 	}
+	for _, flag := range exceptionFlags(exceptions) {
+		builder.WriteString(" " + flag)
+	}
+	fmt.Fprintf(&builder, " --cwd %s", pathquote.Quote(cwd))
+	return builder.String()
+}
+
+// exceptionFlags son las banderas de `ensure` de las excepciones que no están vacías, en el orden de
+// su orden: `--prefix`, cada `--branch` (el sin cualificar y los `<repo>=<rama>` por repositorio),
+// `--base` y `--kind`.
+func exceptionFlags(exceptions Exceptions) []string {
+	var flags []string
 	if exceptions.Prefix != "" {
-		builder.WriteString(" --prefix " + exceptions.Prefix)
+		flags = append(flags, "--prefix "+exceptions.Prefix)
 	}
 	for _, value := range branchFlagValues(exceptions) {
-		builder.WriteString(" --branch " + value)
+		flags = append(flags, "--branch "+value)
 	}
 	for _, flag := range []struct{ name, value string }{
 		{"--base", exceptions.Base}, {"--kind", exceptions.Kind},
 	} {
 		if flag.value != "" {
-			builder.WriteString(" " + flag.name + " " + flag.value)
+			flags = append(flags, flag.name+" "+flag.value)
 		}
 	}
-	fmt.Fprintf(&builder, " --cwd %s", pathquote.Quote(cwd))
-	return builder.String()
+	return flags
 }
 
 // ValidateExceptions rechaza con `invalid_name`, sin efectos, una excepción de la invocación que no

@@ -103,7 +103,9 @@ ruta declarada en axiom.yaml (repo-backend para apps/repo-backend), no la ruta. 
 sellar vale para cualquier repositorio de código que declaren los roles; un repositorio que
 no es del plan (ni, antes de sellar, de ningún rol) es invalid_name sin tocar nada. En un
 repositorio con dos o más roles, <rama> es su rama de seguimiento y las de rol derivan como
-<rama>-<rol>: no hay --branch por rol.
+<rama>-<rol>: no hay --branch por rol. ensure y status muestran las excepciones registradas
+(Excepciones registradas en el texto, exceptions en --json), también las de un repositorio que
+aún no está en el plan, que entra al sellar el kickoff.
 
 El modo de trabajo sale de tus preferencias personales del hub (~/.axiom/workspaces.json,
 nunca de axiom.yaml) y, sin ellas, es worktree; la raíz de worktrees también puede venir de
