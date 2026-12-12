@@ -166,11 +166,14 @@ func TestSDDAttemptGrantOperatesOnTheSpecsRepositoryFromACodeRepository(t *testi
 	} {
 		runCLIGit(t, ws.Specs, args...)
 	}
-	sibling, err := filepath.EvalSymlinks(t.TempDir())
+	// En un multirepo la ruta de código empieza por el nombre del repositorio declarado
+	// (RF-CLI-16): repo-backend no tiene raíz registrada, así que pide autorización.
+	workspacetest.WriteFile(t, filepath.Join(ws.Backend, "main.go"), "package main\n")
+	sibling, err := filepath.EvalSymlinks(ws.Backend)
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedSDDStatusReadyChange(t, ws.Specs, "cli-grant", "- [ ] 1.1 Update `"+filepath.Join(sibling, "main.go")+"`\n")
+	seedSDDStatusReadyChange(t, ws.Specs, "cli-grant", "- [ ] 1.1 Update `repo-backend/main.go`\n")
 	retroSealForGuard(t, ws.Specs, "cli-grant")
 	runCLIGit(t, ws.Specs, "add", "-A")
 	runCLIGit(t, ws.Specs, "commit", "-qm", "base")
