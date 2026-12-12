@@ -17,6 +17,8 @@ const (
 	gateNoticeBranchGuard         = "branch_guard"
 	gateNoticeActorIdentity       = "actor_identity"
 	gateNoticeIntegrationDispatch = "integration_dispatch"
+	// gateNoticeIntegrationDelivered son las entregas con éxito (H-168): no son avisos, se nombran.
+	gateNoticeIntegrationDelivered = "integration_delivered"
 )
 
 func gateCoded(code string, err error) error {
@@ -173,7 +175,7 @@ func RecordGate(ctx context.Context, in sddgate.GateRecordInput) (sddgate.GateRe
 	if text := designContextNotice(parsed, loc, changeRoot); text != "" {
 		notice(gateNoticeContextDelta)(text)
 	}
-	emitGateIntegrationEvent(loc, changeRoot, record, notice(gateNoticeIntegrationDispatch))
+	emitGateIntegrationEvent(loc, changeRoot, record, notice(gateNoticeIntegrationDispatch), notice(gateNoticeIntegrationDelivered))
 
 	// RF-GAT-15: aprobar publica, pero `gate record` solo registra. Calcula (sin ejecutar) la orden de
 	// `axiom sdd publish` que sigue al registro, para que el orquestador la ejecute una vez.

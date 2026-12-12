@@ -23,6 +23,12 @@ import (
 // actorIdentityWarnings: los verbos de origen no cambian su stdout y las pruebas lo recogen.
 var integrationWarnings io.Writer = os.Stderr
 
+// integrationDeliveries recibe las líneas «Integraciones: …» de las entregas con éxito de
+// `ensure --role` y `gate record` (H-168). Va por la salida de error, como los avisos, para que el
+// stdout y el JSON de esos verbos no cambien (RF-GAT-18); es propio para que las pruebas lo recojan
+// aparte de los avisos.
+var integrationDeliveries io.Writer = os.Stderr
+
 func integrationWarn(format string, args ...any) {
 	_, _ = fmt.Fprintln(integrationWarnings, "Aviso: "+integrationWarningText(format, args...))
 }
@@ -91,22 +97,23 @@ func dispatchIntegrationEvent(loc workspace.Location, changeRoot string, eventTy
 }
 
 // dispatchIntegrationEventCollect es dispatchIntegrationEvent con los avisos entregados a sink (texto
-// sin el prefijo «Aviso: ») en lugar de escritos: RecordGate los devuelve como datos.
-func dispatchIntegrationEventCollect(loc workspace.Location, changeRoot string, eventType manifest.EventType, build func() integrations.Event, sink func(string)) {
+// sin el prefijo «Aviso: ») en lugar de escritos: RecordGate los devuelve como datos. Devuelve el
+// informe del despacho (vacío si no se despachó) para que quien llama nombre lo entregado.
+func dispatchIntegrationEventCollect(loc workspace.Location, changeRoot string, eventType manifest.EventType, build func() integrations.Event, sink func(string)) integrations.Report {
 	integrationWarn := func(format string, args ...any) { sink(integrationWarningText(format, args...)) }
 	change := filepath.Base(changeRoot)
 	if loc.Declarations.IntegrationsErr != nil {
 		integrationWarn("el bloque `integrations:` de axiom.yaml no es válido (%v); no se despacha el evento %s del cambio %s. Corrígelo con `axiom workspace validate` y emite el evento a mano con `axiom integrations emit --cwd %s --change %s --event %s`.",
 			loc.Declarations.IntegrationsErr, eventType, change, loc.WorkspaceRoot, change, eventType)
-		return
+		return integrations.Report{}
 	}
 	if !integrations.HasListeners(loc.Declarations.Integrations, eventType) {
-		return
+		return integrations.Report{}
 	}
 	dispatcher, err := newIntegrationDispatcher(loc)
 	if err != nil {
 		integrationWarn("no se puede despachar el evento %s a las integraciones: %v", eventType, err)
-		return
+		return integrations.Report{}
 	}
 	ev := build()
 	report := dispatcher.Dispatch(context.Background(), changeRoot, ev, integrations.DispatchOptions{
@@ -114,6 +121,24 @@ func dispatchIntegrationEventCollect(loc workspace.Location, changeRoot string, 
 		PersistOutcome: integrations.PolicyFor(eventType).PersistOutcome,
 	})
 	reportDispatch(loc, report, eventType, integrationWarn)
+	return report
+}
+
+// deliveryLines son las líneas «Integraciones: …» de las entregas con éxito de un informe (H-168): el
+// evento, el rol si lo lleva, el plugin y la clave de idempotencia. Un evento de rol añade que el
+// plugin puede haber movido la Task del rol; lo que no se entregó ya sale como aviso.
+func deliveryLines(report integrations.Report, eventType manifest.EventType, role string) []string {
+	subject := string(eventType)
+	effect := ""
+	if role != "" {
+		subject += " del rol " + role
+		effect = "; el plugin puede haber cambiado el estado de la Task del rol en el tracker"
+	}
+	lines := make([]string, 0, len(report.Delivered))
+	for _, op := range report.Delivered {
+		lines = append(lines, fmt.Sprintf("Integraciones: entregado %s al plugin %s (clave %s)%s", subject, op.Plugin, op.Key, effect))
+	}
+	return lines
 }
 
 // reportDispatch convierte el resultado de un despacho en avisos entregados a integrationWarn.
@@ -198,8 +223,9 @@ func gateIntegrationEvent(changeRoot string, eventType manifest.EventType, role 
 
 // emitGateIntegrationEvent despacha gate.spec.approved, gate.design.approved o role.apply.approved
 // tras registrar una aprobación. Las decisiones rejected, tasks e integration no emiten.
-// Los avisos del despacho van a sink (RecordGate los recoge; es el único llamador).
-func emitGateIntegrationEvent(loc workspace.Location, changeRoot string, record kickoff.GateRecord, sink func(string)) {
+// Los avisos del despacho van a sink y las líneas de las entregas con éxito, a delivered (RecordGate
+// recoge ambos; es el único llamador).
+func emitGateIntegrationEvent(loc workspace.Location, changeRoot string, record kickoff.GateRecord, sink, delivered func(string)) {
 	if record.Decision != kickoff.DecisionApproved {
 		return
 	}
@@ -207,14 +233,18 @@ func emitGateIntegrationEvent(loc workspace.Location, changeRoot string, record 
 	if !ok {
 		return
 	}
-	dispatchIntegrationEventCollect(loc, changeRoot, eventType, func() integrations.Event {
+	report := dispatchIntegrationEventCollect(loc, changeRoot, eventType, func() integrations.Event {
 		return gateIntegrationEvent(changeRoot, eventType, role, record)
 	}, sink)
+	for _, line := range deliveryLines(report, eventType, role) {
+		delivered(line)
+	}
 }
 
-// emitRoleStartEvent despacha role.start con la clave role.start/<cambio>/<rol>.
+// emitRoleStartEvent despacha role.start con la clave role.start/<cambio>/<rol> y nombra cada entrega
+// con éxito en integrationDeliveries (H-168).
 func emitRoleStartEvent(loc workspace.Location, changeRoot, role string) {
-	dispatchIntegrationEvent(loc, changeRoot, manifest.EventRoleStart, func() integrations.Event {
+	report := dispatchIntegrationEventCollect(loc, changeRoot, manifest.EventRoleStart, func() integrations.Event {
 		actor, _ := defaultActor(loc.WorkspaceRoot, gateActorTarget)
 		change := filepath.Base(changeRoot)
 		return integrations.Event{
@@ -225,7 +255,10 @@ func emitRoleStartEvent(loc workspace.Location, changeRoot, role string) {
 			OccurredAt:     time.Now().UTC(),
 			IdempotencyKey: integrations.RoleStartKey(change, role),
 		}
-	})
+	}, func(text string) { integrationWarn("%s", text) })
+	for _, line := range deliveryLines(report, manifest.EventRoleStart, role) {
+		_, _ = fmt.Fprintln(integrationDeliveries, line)
+	}
 }
 
 // emitArchiveEvent despacha archive sobre la carpeta archivada, con la clave

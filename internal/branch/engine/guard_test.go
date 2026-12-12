@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 )
 
 // Pruebas de la guarda D con git real, entorno aislado y sin red (RF-BRA-22, G-11, S-18,
@@ -58,6 +59,9 @@ func TestGuardBlocksAnAxiomDocumentOnTheWrongBranchEvenWithoutARegisteredChange(
 		if !strings.Contains(decision.Message, want) {
 			t.Errorf("el mensaje %q debe contener %q", decision.Message, want)
 		}
+	}
+	if strings.Contains(decision.Message, "git mv") {
+		t.Errorf("la salida de git es solo del documento ODD (H-171): %q", decision.Message)
 	}
 	if cwd := continuationCWD(t, decision.Message); !pathidentity.SameDirectory(cwd, repo) {
 		t.Errorf("--cwd = %q, se esperaba la carpeta maestra %q", cwd, repo)
@@ -159,6 +163,13 @@ func TestGuardCoversTheODDDocument(t *testing.T) {
 	}
 	if strings.Contains(decision.Message, "archivando") {
 		t.Errorf("el carril ODD no tiene archive: el mensaje %q no debe ofrecerlo", decision.Message)
+	}
+	// H-171: para el documento de una feature cuya rama ya no existe, `ensure` no sirve; el mensaje da
+	// la salida de git, que la guarda no vigila.
+	for _, want := range []string{"rama ya no existe", "git checkout <commit> -- " + pathquote.Quote(document), "git mv " + pathquote.Quote(document) + " <ruta nueva>", "no las órdenes de git"} {
+		if !strings.Contains(decision.Message, want) {
+			t.Errorf("el mensaje %q debe contener %q", decision.Message, want)
+		}
 	}
 
 	runGit(t, repo, "switch", "-q", "-c", "feat/x")

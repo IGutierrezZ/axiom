@@ -687,7 +687,8 @@ En modalidad `checkpointed`, la parada de cada compuerta DEBE presentar, junto a
 - **Y** no contienen `axiom review` ni vocabulario de revisión por recibos (RF-ORQ-25 de `sdd-orchestrator-assets`)
 ### Requirement: Aprobar `spec`, `design` o `role-apply` Emite su Evento de Integración (RF-GAT-17)
 
-`axiom sdd gate record` con `--decision approved` DEBE despachar un evento de integración (RF-INT-06) DESPUÉS de persistir la decisión en `gates.yaml` y antes de cualquier código que pueda devolver error: `spec` emite `gate.spec.approved`, `design` emite `gate.design.approved` y `role-apply:<rol>` emite `role.apply.approved` con el rol extraído del sufijo. El evento DEBE llevar el cambio, el actor registrado (RF-ACT-01) y la clave de idempotencia de RF-INT-07. La emisión NUNCA DEBE hacer fallar el verbo ni cambiar su código de salida ni su salida (RF-INT-10). Una decisión `rejected` NO DEBE emitir nada.
+`axiom sdd gate record` con `--decision approved` DEBE despachar un evento de integración (RF-INT-06) DESPUÉS de persistir la decisión en `gates.yaml` y antes de cualquier código que pueda devolver error: `spec` emite `gate.spec.approved`, `design` emite `gate.design.approved` y `role-apply:<rol>` emite `role.apply.approved` con el rol extraído del sufijo. El evento DEBE llevar el cambio, el actor registrado (RF-ACT-01) y la clave de idempotencia de RF-INT-07. La emisión NUNCA DEBE hacer fallar el verbo ni cambiar su código de salida ni su salida estándar (RF-INT-10, RF-GAT-18); cada entrega con éxito DEBE nombrarse por stderr en una línea `Integraciones: entregado <evento> [del rol <rol>] al plugin <id> (clave <clave>)` (H-168). Una decisión `rejected` NO DEBE emitir nada.
+(Previously: la emisión no cambiaba ninguna salida y una entrega correcta no se mostraba)
 
 (Placement: after RF-GAT-16)
 
@@ -706,6 +707,7 @@ En modalidad `checkpointed`, la parada de cada compuerta DEBE presentar, junto a
 - **DADO** el doble configurado y el rol `backend` sellado
 - **CUANDO** se ejecuta `gate record --gate role-apply:backend --decision approved`
 - **ENTONCES** el doble recibe `role.apply.approved` con el rol `backend`
+- **Y** stderr lleva la línea `Integraciones: entregado role.apply.approved del rol backend al plugin <id> (clave role.apply.approved/x/backend/…)`
 
 #### Scenario: Rechazar no emite
 - **DADO** el doble configurado
@@ -725,7 +727,8 @@ En modalidad `checkpointed`, la parada de cada compuerta DEBE presentar, junto a
 
 ### Requirement: `tasks` e `integration` no Emiten y el Contrato `gate-record/v1` no Cambia (RF-GAT-18)
 
-La aprobación de las compuertas `tasks` e `integration` NO DEBE despachar ningún evento. El contrato `axiom.sdd-gate-record/v1` (campos de la salida JSON y de texto) NO DEBE cambiar por la integración: los avisos van únicamente a stderr.
+La aprobación de las compuertas `tasks` e `integration` NO DEBE despachar ningún evento. El contrato `axiom.sdd-gate-record/v1` (campos de la salida JSON y de texto) NO DEBE cambiar por la integración: los avisos y las líneas `Integraciones:` de las entregas con éxito (RF-GAT-17) van únicamente a stderr.
+(Previously: solo los avisos iban a stderr)
 
 (Placement: after RF-GAT-17)
 

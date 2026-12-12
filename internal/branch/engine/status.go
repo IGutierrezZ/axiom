@@ -134,6 +134,9 @@ func (e *Engine) describe(ctx context.Context, operation, cwd string, facts chan
 	result.Registry = &branch.RegistryResult{Present: facts.record != nil}
 	if facts.record != nil {
 		result.SetMode(facts.record.Mode, facts.record.ModeSource)
+		if exceptions := facts.record.Exceptions; !exceptions.IsZero() {
+			result.Exceptions = &exceptions
+		}
 	}
 	result.Skipped = plan.Skipped
 	result.Warnings = slices.Clone(plan.Warnings)

@@ -460,11 +460,12 @@ func (d *doneRun) removeWorktreeFolder(planned branch.BranchPlan, worktree strin
 }
 
 // removeFix es la acción que resuelve un worktree que no se pudo retirar: en Windows, un worktree
-// que es el directorio actual de algún proceso no se puede borrar, de modo que se repite desde otro
-// directorio y con `--cwd` sobre el checkout principal (D-09); si git ya no lo considera un
-// worktree, `git worktree prune` limpia su registro.
+// que es el directorio actual de algún proceso, o que otro proceso tiene abierto (un indexador como
+// CodeGraph, un editor o un terminal, H-158), no se puede borrar, de modo que se cierra ese proceso y
+// se repite desde otro directorio y con `--cwd` sobre el checkout principal (D-09); si git ya no lo
+// considera un worktree, `git worktree prune` limpia su registro.
 func removeFix(main, worktree string) string {
-	return fmt.Sprintf("comprueba que ningún proceso tiene %s como directorio actual (en Windows impide borrarlo) y ejecuta la orden desde otro directorio con `--cwd` sobre el checkout principal %s; si git ya no lo reconoce como worktree, `git -C %s worktree prune` limpia su registro",
+	return fmt.Sprintf("comprueba que ningún proceso tiene %s como directorio actual ni abierto (en Windows impide borrarlo: un indexador como CodeGraph, un editor o un terminal iniciados en él; ciérralos o páralos) y ejecuta la orden desde otro directorio con `--cwd` sobre el checkout principal %s; si git ya no lo reconoce como worktree, `git -C %s worktree prune` limpia su registro",
 		pathquote.Quote(worktree), pathquote.Quote(main), pathquote.Quote(main))
 }
 

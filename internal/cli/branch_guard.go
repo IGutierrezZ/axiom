@@ -24,7 +24,9 @@ runtime envía antes (evento pre) o después (evento post) de cada escritura del
 que van a un documento de Axiom (la carpeta de un cambio, openspec/changes/<cambio>/, o
 odd/tasks/<cambio>.md) cuando el repositorio no está en la rama que corresponde al cambio: la rama
 del cambio, una de rol o la de archivado. El mensaje del bloqueo incluye la orden axiom branch ensure
-que pone el repositorio en su rama. Rige en cualquier proyecto Axiom, haya o no un cambio registrado.
+que pone el repositorio en su rama. Para restaurar o renombrar el documento ODD de una feature cuya
+rama ya no existe, ensure no sirve: el mensaje propone hacerlo con git desde la rama de tu feature
+(git checkout <commit> -- <ruta> o git mv), que la guarda no vigila. Rige en cualquier proyecto Axiom, haya o no un cambio registrado.
 En el resto de ficheros solo avisa, después de la escritura, si el repositorio tiene un cambio activo
 registrado, el checkout no está en su rama y git no ignora el fichero.
 

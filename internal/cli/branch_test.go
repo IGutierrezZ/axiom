@@ -180,6 +180,15 @@ type branchSkippedJSON struct {
 	Message string `json:"message"`
 }
 
+// branchExceptionsJSON es el campo `exceptions` (H-180, RF-BRA-12).
+type branchExceptionsJSON struct {
+	Prefix   string            `json:"prefix"`
+	Branch   string            `json:"branch"`
+	Base     string            `json:"base"`
+	Kind     string            `json:"kind"`
+	Branches map[string]string `json:"branches"`
+}
+
 type branchRegistryJSON struct {
 	Present bool `json:"present"`
 }
@@ -196,30 +205,32 @@ type branchDecisionJSON struct {
 }
 
 type branchResultJSON struct {
-	Schema          string                 `json:"schema"`
-	Operation       string                 `json:"operation"`
-	Status          string                 `json:"status"`
-	StatusLabel     string                 `json:"statusLabel"`
-	Code            string                 `json:"code"`
-	Message         string                 `json:"message"`
-	Continuation    string                 `json:"continuation"`
-	Details         map[string]string      `json:"details"`
-	Decision        *branchDecisionJSON    `json:"decision"`
-	Change          string                 `json:"change"`
-	Lane            string                 `json:"lane"`
-	Mode            string                 `json:"mode"`
-	ModeLabel       string                 `json:"modeLabel"`
-	ModeSource      string                 `json:"modeSource"`
-	ModeSourceLabel string                 `json:"modeSourceLabel"`
-	Topology        string                 `json:"topology"`
-	WorktreeRoot    string                 `json:"worktreeRoot"`
-	WorkspaceRoot   string                 `json:"workspaceRoot"`
-	PlanningHome    string                 `json:"planningHome"`
-	OddDocument     string                 `json:"oddDocument"`
-	Registry        *branchRegistryJSON    `json:"registry"`
-	Repositories    []branchRepositoryJSON `json:"repositories"`
-	Skipped         []branchSkippedJSON    `json:"skipped"`
-	Warnings        []string               `json:"warnings"`
+	Schema          string              `json:"schema"`
+	Operation       string              `json:"operation"`
+	Status          string              `json:"status"`
+	StatusLabel     string              `json:"statusLabel"`
+	Code            string              `json:"code"`
+	Message         string              `json:"message"`
+	Continuation    string              `json:"continuation"`
+	Details         map[string]string   `json:"details"`
+	Decision        *branchDecisionJSON `json:"decision"`
+	Change          string              `json:"change"`
+	Lane            string              `json:"lane"`
+	Mode            string              `json:"mode"`
+	ModeLabel       string              `json:"modeLabel"`
+	ModeSource      string              `json:"modeSource"`
+	ModeSourceLabel string              `json:"modeSourceLabel"`
+	Topology        string              `json:"topology"`
+	WorktreeRoot    string              `json:"worktreeRoot"`
+	WorkspaceRoot   string              `json:"workspaceRoot"`
+	PlanningHome    string              `json:"planningHome"`
+	OddDocument     string              `json:"oddDocument"`
+	Registry        *branchRegistryJSON `json:"registry"`
+	// Exceptions son las excepciones registradas del cambio (H-180), con las claves del registro.
+	Exceptions   *branchExceptionsJSON  `json:"exceptions"`
+	Repositories []branchRepositoryJSON `json:"repositories"`
+	Skipped      []branchSkippedJSON    `json:"skipped"`
+	Warnings     []string               `json:"warnings"`
 	// Sin `--change`, `registered` y `pendingArchive` (una lista); con él, `pendingArchive`
 	// es un booleano y, si es verdadero, `pendingArchiveContinuation` lleva la orden.
 	Registered                 []branchRegisteredJSON `json:"registered"`

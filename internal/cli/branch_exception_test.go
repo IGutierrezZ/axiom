@@ -79,6 +79,9 @@ func TestBranchEnsureExceptionBranchIsIdempotentAndAContradictionExitsWithCode1(
 	if ready.Status != "ready" || len(ready.Repositories) != 1 || len(ready.Repositories[0].Branches) != 1 || ready.Repositories[0].Branches[0].Name != "inc/x" {
 		t.Errorf("resultado = %+v, se esperaba la rama inc/x", ready)
 	}
+	if ready.Exceptions == nil || ready.Exceptions.Branch != "inc/x" {
+		t.Errorf("exceptions = %+v, se esperaba la excepción registrada --branch inc/x (H-180)", ready.Exceptions)
+	}
 	if got := branchGitOutput(t, repo, "branch", "--show-current"); got != "inc/x" {
 		t.Errorf("el repositorio está en %q, se esperaba inc/x", got)
 	}

@@ -439,6 +439,33 @@ func TestRunSDDGateRecordRefusesEvidenceTheLedgerWouldLose(t *testing.T) {
 	}
 }
 
+// TestRunSDDGateRecordRefusesEvidenceOutsideIntegration fija H-155: la clase de evidencia solo la
+// usa la compuerta integration; en otra, `gate record` la rechaza nombrando `--evidence-kind` y no
+// escribe gates.yaml, en lugar de guardarla sin efecto.
+func TestRunSDDGateRecordRefusesEvidenceOutsideIntegration(t *testing.T) {
+	for _, gate := range []string{"spec", "design", "tasks", "role-apply:fullstack"} {
+		t.Run(gate, func(t *testing.T) {
+			root, changeRoot := newGovernanceWorkspace(t, "inc-99-example")
+			var out bytes.Buffer
+			err := RunSDDGate([]string{
+				"record", "--cwd", root, "--change", "inc-99-example", "--gate", gate, "--decision", "approved",
+				"--evidence-kind", "attestation", "--evidence", "validado a mano",
+			}, &out)
+			want := "la compuerta " + gate + " no admite `--evidence-kind`"
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("RunSDDGate() error = %v, salida %q; se esperaba un rechazo con %q", err, out.String(), want)
+			}
+			ledger, loadErr := kickoff.LoadGates(changeRoot)
+			if loadErr != nil {
+				t.Fatalf("kickoff.LoadGates() error = %v", loadErr)
+			}
+			if len(ledger.Records) != 0 {
+				t.Fatalf("gates.yaml records = %d, se esperaba ninguno", len(ledger.Records))
+			}
+		})
+	}
+}
+
 // TestRunSDDGateRecordIntegrationDeploymentAndAttestationRecordVerifiedFalse
 // is task 21.1's third case: deployment and attestation evidence, without
 // --commit, always exit 0 with verified: false and the actor/reason/

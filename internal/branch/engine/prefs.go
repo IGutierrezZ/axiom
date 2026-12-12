@@ -189,7 +189,8 @@ type promotionRequest struct {
 // que sin `main_branch` el plan es idéntico al de siempre.
 //
 // Rechaza sin escribir nada: un modo pedido que no es una respuesta (`config_invalid`), un
-// `--promotion <repo>=…` cuyo repositorio no es del plan (`invalid_name`), el primer repositorio
+// `--promotion <repo>=…` cuyo repositorio no es del plan ni, antes del sellado, uno que declare un
+// rol (`invalid_name`, branchRepositoryNames), el primer repositorio
 // cuyo modo materializado contradice el pedido (`plan_conflict`) y, solo en modo interactivo, el
 // primer repositorio del plan con el modo `ask` sin respuesta (`decision_required`). Los avisos
 // son los de las peticiones sin efecto. facts.input.Promotions queda con el mapa resuelto.
@@ -205,14 +206,15 @@ func (e *Engine) planWithPromotion(ctx context.Context, facts *changeFacts, req 
 		return branch.ChangePlan{}, nil, refusal
 	}
 
-	names := make([]string, 0, len(provisional.Repositories))
 	withBranches := 0
 	for _, repo := range provisional.Repositories {
-		names = append(names, repo.Name)
 		if len(repo.Branches) > 0 {
 			withBranches++
 		}
 	}
+	// Los nombres admitidos son los de `--branch <repo>=` (H-167): antes del sellado, también los
+	// repositorios de código que declaran los roles, que aún no están en el plan.
+	names := branchRepositoryNames(provisional, *facts)
 	for _, request := range req.requested {
 		if request.Repository != "" && !slices.Contains(names, request.Repository) {
 			return branch.ChangePlan{}, nil, branch.UnknownPromotionRepository(req.args, request.Repository, names)
@@ -335,8 +337,9 @@ func changeBranchName(repo branch.RepoPlan) string {
 }
 
 // ineffectivePromotions son los avisos de los `--promotion` que no tienen efecto: el de un
-// repositorio de una sola etapa o de specs (`<repo>=<modo>`) y el sin cualificar cuando ningún
-// repositorio del plan tiene dos etapas (effective es falso).
+// repositorio de una sola etapa o de specs (`<repo>=<modo>`), el de un repositorio que aún no está en
+// el plan (antes del sellado, H-167: el modo solo se registra con su rama) y el sin cualificar cuando
+// ningún repositorio del plan tiene dos etapas (effective es falso).
 func ineffectivePromotions(plan branch.ChangePlan, requests []branch.PromotionRequest, effective bool) []string {
 	var warnings []string
 	for _, request := range requests {
@@ -344,6 +347,10 @@ func ineffectivePromotions(plan branch.ChangePlan, requests []branch.PromotionRe
 			if !effective {
 				warnings = append(warnings, fmt.Sprintf("--promotion %s no tiene efecto: ningún repositorio del plan tiene git.main_branch distinta de su rama de integración", request.Mode))
 			}
+			continue
+		}
+		if !slices.ContainsFunc(plan.Repositories, func(repo branch.RepoPlan) bool { return repo.Name == request.Repository }) {
+			warnings = append(warnings, fmt.Sprintf("--promotion %[1]s=%[2]s no tiene efecto todavía: %[1]s entra en el plan al sellar el kickoff y el modo de promoción solo se registra con su rama; repite --promotion %[1]s=%[2]s en el `axiom branch ensure` que sigue al sellado", request.Repository, request.Mode))
 			continue
 		}
 		for _, repo := range plan.Repositories {

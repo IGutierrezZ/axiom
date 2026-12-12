@@ -99,6 +99,13 @@ func TestValidateGateRecordArgs(t *testing.T) {
 			a.Evidence = "  "
 		}), ""},
 		{"evidence sin clase", with(func(a *GateRecordArgs) { a.Evidence = "PR 12" }), evidenceWithoutKind},
+		// H-155: la clase de evidencia solo la usa integration.
+		{"evidencia fuera de integration", with(func(a *GateRecordArgs) {
+			a.Gate = RoleApplyGate("backend")
+			a.EvidenceKind = EvidenceAttestation
+			a.Evidence = "validado a mano"
+		}), "la compuerta role-apply:backend no admite `--evidence-kind`: la evidencia de fusión es solo de la compuerta integration y aquí se guardaría sin efecto; repite `axiom sdd gate record --change inc-99-example --gate role-apply:backend --decision approved` sin `--evidence-kind`, `--evidence`, `--commit` ni `--base-ref`"},
+		{"pr_merged en spec", with(func(a *GateRecordArgs) { a.EvidenceKind = EvidencePRMerged; a.Commit = "abc" }), "la compuerta spec no admite `--evidence-kind`: la evidencia de fusión es solo de la compuerta integration y aquí se guardaría sin efecto; repite `axiom sdd gate record --change inc-99-example --gate spec --decision approved` sin `--evidence-kind`, `--evidence`, `--commit` ni `--base-ref`"},
 		{"hand-off con rejected", with(func(a *GateRecordArgs) { a.HandOff = true; a.Decision = DecisionRejected; a.Reason = "x" }), "`--hand-off` solo acompaña a `--decision approved`; para iterar usa `axiom sdd gate record --change inc-99-example --gate spec --decision rejected --reason <motivo>` sin `--hand-off`"},
 		{"hand-off en integration", with(func(a *GateRecordArgs) { a.HandOff = true; a.Gate = GateIntegration }), ""},
 		{"hand-off válido", with(func(a *GateRecordArgs) { a.HandOff = true }), ""},

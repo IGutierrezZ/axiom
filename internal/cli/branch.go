@@ -103,7 +103,9 @@ ruta declarada en axiom.yaml (repo-backend para apps/repo-backend), no la ruta. 
 sellar vale para cualquier repositorio de código que declaren los roles; un repositorio que
 no es del plan (ni, antes de sellar, de ningún rol) es invalid_name sin tocar nada. En un
 repositorio con dos o más roles, <rama> es su rama de seguimiento y las de rol derivan como
-<rama>-<rol>: no hay --branch por rol.
+<rama>-<rol>: no hay --branch por rol. ensure y status muestran las excepciones registradas
+(Excepciones registradas en el texto, exceptions en --json), también las de un repositorio que
+aún no está en el plan, que entra al sellar el kickoff.
 
 El modo de trabajo sale de tus preferencias personales del hub (~/.axiom/workspaces.json,
 nunca de axiom.yaml) y, sin ellas, es worktree; la raíz de worktrees también puede venir de
@@ -145,9 +147,11 @@ desde la integración (el paso a la principal es la release). El modo sale de gi
 repositories[].promotion (por defecto, branch); con ask y sin respuesta, ensure devuelve
 decision_required por repositorio, sin crear nada, y repite la orden con --promotion.
 --promotion branch|release|<repo>=branch|release (repetible) fija el modo del cambio y se registra
-con su origen; <repo> es el nombre del repositorio en el plan. El modo registrado manda y un
---promotion distinto es plan_conflict. No se admite con --archive. Sin main_branch no tiene efecto
-y ensure lo avisa.
+con su origen; <repo> admite los mismos nombres que --branch <repo>=<rama>. Antes de sellar, un
+repositorio de código que aún no está en el plan se acepta pero no tiene efecto todavía (el modo
+se registra con su rama): ensure lo avisa y hay que repetirlo tras sellar. El modo registrado
+manda y un --promotion distinto es plan_conflict. No se admite con --archive. Sin main_branch no
+tiene efecto y ensure lo avisa.
 
 En un multirepo el repositorio de specs se trabaja in situ en su rama de integración:
 ensure nunca crea en él ramas, worktrees ni checkout, y si está en otra rama (o con HEAD
@@ -188,9 +192,10 @@ un ensure listo registra started_at en la Task del rol la primera vez (si falla,
 started_at_not_recorded) y emite el evento role.start a los plugins de integración configurados
 (axiom.yaml, bloque integrations:); si la entrega falla, ensure sale igual con su resultado de
 siempre y avisa por stderr. role.start puede escribir el estado de la Task del rol
-(task_state_start), pero una entrega correcta no se muestra: ni el texto ni --json lo dicen. Se ve
-después con axiom integrations emit --change <cambio> --event role.start --role <rol> --dry-run
-(task_state_kept si la Task ya está en ese estado) o en el tracker. Con una plantilla de rama con {task_ref}, --role crea además las ramas
+(task_state_start): cada entrega correcta sale por stderr en una línea «Integraciones: entregado
+role.start del rol <rol> al plugin <id> (clave …)», y el texto y --json de ensure no cambian. El
+efecto en la Task se ensaya con axiom integrations emit --change <cambio> --event role.start
+--role <rol> --dry-run (task_state_kept si la Task ya está en ese estado) o se ve en el tracker. Con una plantilla de rama con {task_ref}, --role crea además las ramas
 pendientes de ese rol (con su base, destino y promoción resueltos entonces); sin ella, ensure no las
 crea y las lista como pendingBranches. Sin plantilla, nada cambia, y el JSON es idéntico con y sin la
 bandera.

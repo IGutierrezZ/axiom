@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -57,13 +59,17 @@ type Result struct {
 	Topology        workspace.TopologyType `json:"topology,omitempty"`
 	// WorktreeRoot es la raíz de worktrees del plan (RF-BRA-11); solo la informa `ensure`,
 	// que es quien los crea.
-	WorktreeRoot  string             `json:"worktreeRoot,omitempty"`
-	WorkspaceRoot string             `json:"workspaceRoot,omitempty"`
-	PlanningHome  string             `json:"planningHome,omitempty"`
-	OddDocument   string             `json:"oddDocument,omitempty"`
-	Registry      *RegistryResult    `json:"registry,omitempty"`
-	Repositories  []RepositoryResult `json:"repositories,omitempty"`
-	Skipped       []SkippedPath      `json:"skipped,omitempty"`
+	WorktreeRoot  string          `json:"worktreeRoot,omitempty"`
+	WorkspaceRoot string          `json:"workspaceRoot,omitempty"`
+	PlanningHome  string          `json:"planningHome,omitempty"`
+	OddDocument   string          `json:"oddDocument,omitempty"`
+	Registry      *RegistryResult `json:"registry,omitempty"`
+	// Exceptions son las excepciones por cambio del registro local (RF-BRA-12): `ensure` las
+	// confirma en cuanto las registra, también las `--branch <repo>=<rama>` de un repositorio que
+	// aún no está en el plan (antes del sellado, H-180). Ausente sin excepciones.
+	Exceptions   *Exceptions        `json:"exceptions,omitempty"`
+	Repositories []RepositoryResult `json:"repositories,omitempty"`
+	Skipped      []SkippedPath      `json:"skipped,omitempty"`
 	// Registered son los cambios con registro local que `status` sin `--change` lista
 	// (nil si no se listó; vacío pero no nil si se listó y no hay ninguno, que se imprime
 	// como `[]`). PendingArchive son los cambios pendientes de archivar (RF-BRA-21): una
@@ -494,6 +500,7 @@ func (r Result) WriteText(stdout, stderr io.Writer) {
 			fmt.Fprintln(stdout, "Registro local: ausente")
 		}
 	}
+	r.writeExceptions(stdout)
 	for _, repository := range r.Repositories {
 		repository.writeText(stdout)
 	}
@@ -508,6 +515,24 @@ func (r Result) WriteText(stdout, stderr io.Writer) {
 	if failed {
 		fmt.Fprintf(stderr, "Error [%s]: %s\nContinuación: %s\n", r.Code, r.Message, r.Continuation)
 	}
+}
+
+// writeExceptions escribe las excepciones registradas del cambio, como las banderas que las piden. Un
+// `--branch <repo>=<rama>` cuyo repositorio aún no está en el resultado (antes del sellado) dice que
+// entra al sellar el kickoff, para que quien la pasó sepa que se aceptó (H-180).
+func (r Result) writeExceptions(stdout io.Writer) {
+	if r.Exceptions == nil || r.Exceptions.IsZero() {
+		return
+	}
+	flags := exceptionFlags(Exceptions{Prefix: r.Exceptions.Prefix, Branch: r.Exceptions.Branch, Base: r.Exceptions.Base, Kind: r.Exceptions.Kind})
+	for _, repository := range slices.Sorted(maps.Keys(r.Exceptions.Branches)) {
+		flag := "--branch " + repository + "=" + r.Exceptions.Branches[repository]
+		if !slices.ContainsFunc(r.Repositories, func(described RepositoryResult) bool { return described.Name == repository }) {
+			flag += " (" + repository + " entra en el plan al sellar el kickoff)"
+		}
+		flags = append(flags, flag)
+	}
+	fmt.Fprintf(stdout, "Excepciones registradas: %s\n", strings.Join(flags, ", "))
 }
 
 // writeCreatedFromBase escribe, por cada rama de cambio o de archivado que `ensure` creó desde
