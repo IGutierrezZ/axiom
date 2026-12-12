@@ -85,7 +85,7 @@ The classification costs one `git` call per refresh. If git is not installed, th
 
 The cache fingerprint includes which entries are versioned, so editing `.gitignore` regenerates the files on the next refresh without `--force`.
 
-> **Generated agent copies.** `axiom setup` writes copies of the skills into per-agent directories such as `.claude/skills` or `.gemini/skills`. They only stay out of `AGENTS.md` when git ignores them. If your project does not ignore one of those directories, its copies are listed as versioned and the index changes with whoever ran setup last. Add the directory to `.gitignore`, or keep the canonical skills in `skills/` or in a declared root so that they win the deduplication.
+> **Generated agent copies.** `axiom setup` writes copies of the skills into per-agent directories such as `.claude/skills` or `.gemini/skills`. They only stay out of `AGENTS.md` when git ignores them. Inside a git repository, `setup` and `sync` add what they write at the project root to `.git/info/exclude`: a directory where git tracks nothing (such as `.agents/`) is excluded whole, so its copies stay out of `AGENTS.md`. If your project versions something in one of those directories, only the generated files that git does not track are excluded. Keep the canonical skills in `skills/` or in a declared root so that they win the deduplication.
 
 With `--scope workspace`, `axiom install` keeps a single shared copy in `.agents/skills` for every agent that reads it (Claude Code keeps `.claude/skills`). When a skill name exists both there and in a per-agent directory, the index points to the `.agents/skills` copy; a copy in `skills/` or in a declared root still wins over both.
 

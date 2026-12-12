@@ -36,31 +36,70 @@ const (
 // las versiones 2, 3 y 4 con SHA-1; con un índice dividido u otro formato devuelve
 // ErrIndexUnsupported.
 func TrackedFromFiles(gitRoot, rel string) (bool, error) {
-	gitDir, err := GitDirFromFiles(gitRoot)
-	if err != nil {
-		return false, err
-	}
-	if commonDir, err := CommonDirFromFiles(gitRoot); err == nil && sha256Repository(commonDir) {
-		return false, fmt.Errorf("%w: repositorio SHA-256", ErrIndexUnsupported)
-	}
-	data, err := os.ReadFile(filepath.Join(gitDir, "index"))
-	if os.IsNotExist(err) {
-		return false, ErrNoIndex
-	}
+	data, err := readIndexFile(gitRoot)
 	if err != nil {
 		return false, err
 	}
 	return indexHasPath(data, strings.TrimPrefix(filepath.ToSlash(rel), "./"))
 }
 
+// TrackedPathsFromFiles devuelve todas las rutas que sigue git en el repositorio cuya raíz es
+// gitRoot (relativas a ella, con `/`). Lee el índice como TrackedFromFiles y devuelve sus mismos
+// errores: sirve para preguntar de una vez por muchas rutas o por lo que hay bajo una carpeta.
+func TrackedPathsFromFiles(gitRoot string) ([]string, error) {
+	data, err := readIndexFile(gitRoot)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	if err := walkIndexNames(data, func(name []byte) bool {
+		paths = append(paths, string(name))
+		return true
+	}); err != nil {
+		return nil, err
+	}
+	return paths, nil
+}
+
+// readIndexFile lee el fichero `index` del git dir de gitRoot. Sin índice devuelve ErrNoIndex y,
+// en un repositorio SHA-256, ErrIndexUnsupported.
+func readIndexFile(gitRoot string) ([]byte, error) {
+	gitDir, err := GitDirFromFiles(gitRoot)
+	if err != nil {
+		return nil, err
+	}
+	if commonDir, err := CommonDirFromFiles(gitRoot); err == nil && sha256Repository(commonDir) {
+		return nil, fmt.Errorf("%w: repositorio SHA-256", ErrIndexUnsupported)
+	}
+	data, err := os.ReadFile(filepath.Join(gitDir, "index"))
+	if os.IsNotExist(err) {
+		return nil, ErrNoIndex
+	}
+	return data, err
+}
+
 // indexHasPath recorre las entradas del índice data buscando la ruta exacta want.
 func indexHasPath(data []byte, want string) (bool, error) {
+	found := false
+	err := walkIndexNames(data, func(name []byte) bool {
+		found = string(name) == want
+		return !found
+	})
+	if found {
+		return true, nil
+	}
+	return false, err
+}
+
+// walkIndexNames pasa a visit el nombre de cada entrada del índice data, en orden, hasta que visit
+// devuelve false. Si llega al final, comprueba que las extensiones no esconden más rutas.
+func walkIndexNames(data []byte, visit func(name []byte) bool) error {
 	if len(data) < indexHeaderSize || string(data[:4]) != "DIRC" {
-		return false, fmt.Errorf("%w: cabecera inválida", ErrIndexUnsupported)
+		return fmt.Errorf("%w: cabecera inválida", ErrIndexUnsupported)
 	}
 	version := binary.BigEndian.Uint32(data[4:8])
 	if version < 2 || version > 4 {
-		return false, fmt.Errorf("%w: versión %d", ErrIndexUnsupported, version)
+		return fmt.Errorf("%w: versión %d", ErrIndexUnsupported, version)
 	}
 	count := binary.BigEndian.Uint32(data[8:12])
 	offset := indexHeaderSize
@@ -69,7 +108,7 @@ func indexHasPath(data []byte, want string) (bool, error) {
 		start := offset
 		fixed := indexStatSize + indexSHA1Size + indexFlagsSize
 		if offset+fixed > len(data) {
-			return false, fmt.Errorf("%w: entrada truncada", ErrIndexUnsupported)
+			return fmt.Errorf("%w: entrada truncada", ErrIndexUnsupported)
 		}
 		flags := binary.BigEndian.Uint16(data[offset+indexStatSize+indexSHA1Size:])
 		offset += fixed
@@ -80,36 +119,36 @@ func indexHasPath(data []byte, want string) (bool, error) {
 		if version == 4 {
 			strip, n := binary.Uvarint(data[offset:])
 			if n <= 0 || int(strip) > len(previous) {
-				return false, fmt.Errorf("%w: prefijo inválido", ErrIndexUnsupported)
+				return fmt.Errorf("%w: prefijo inválido", ErrIndexUnsupported)
 			}
 			offset += n
 			end := bytes.IndexByte(data[offset:], 0)
 			if end < 0 {
-				return false, fmt.Errorf("%w: nombre sin terminar", ErrIndexUnsupported)
+				return fmt.Errorf("%w: nombre sin terminar", ErrIndexUnsupported)
 			}
 			name = append(append([]byte{}, previous[:len(previous)-int(strip)]...), data[offset:offset+end]...)
 			if length := int(flags & indexNameMask); length != indexNameMask && length != len(name) {
-				return false, fmt.Errorf("%w: longitud de nombre incoherente", ErrIndexUnsupported)
+				return fmt.Errorf("%w: longitud de nombre incoherente", ErrIndexUnsupported)
 			}
 			offset += end + 1
 		} else {
 			end := bytes.IndexByte(data[offset:], 0)
 			if end < 0 {
-				return false, fmt.Errorf("%w: nombre sin terminar", ErrIndexUnsupported)
+				return fmt.Errorf("%w: nombre sin terminar", ErrIndexUnsupported)
 			}
 			if length := int(flags & indexNameMask); length != indexNameMask && length != end {
-				return false, fmt.Errorf("%w: longitud de nombre incoherente", ErrIndexUnsupported)
+				return fmt.Errorf("%w: longitud de nombre incoherente", ErrIndexUnsupported)
 			}
 			name = data[offset : offset+end]
 			// Las entradas de las versiones 2 y 3 se rellenan con NUL hasta un múltiplo de 8.
 			offset = start + (offset+end+1-start+7)/8*8
 		}
-		if string(name) == want {
-			return true, nil
+		if !visit(name) {
+			return nil
 		}
 		previous = name
 	}
-	return false, indexExtensionsReadable(data, offset)
+	return indexExtensionsReadable(data, offset)
 }
 
 // indexExtensionsReadable recorre las extensiones que siguen a las entradas (firma de 4 bytes y

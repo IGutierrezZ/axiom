@@ -1764,7 +1764,7 @@ func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope
 	if err != nil {
 		return result, fmt.Errorf("derive managed asset writer identity: %w", err)
 	}
-	if err := persistSyncManagedAssetStateWithBackground(stateStore, selection, writer, background.Persist, piBackground.Persist); err != nil {
+	if err := persistSyncStateAndExclusions(rt, stateStore, selection, writer, background.Persist, piBackground.Persist); err != nil {
 		persistErr := fmt.Errorf("persist sync managed asset state: %w", err)
 		rollback := orchestrator.Rollback(result.Execution)
 		if rollback.Err != nil {
