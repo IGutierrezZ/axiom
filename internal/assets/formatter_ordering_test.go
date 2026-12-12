@@ -33,7 +33,7 @@ func TestRequiredChecksFailClosedWhenFormatFails(t *testing.T) {
 		ifTokens []string
 	}{
 		// unit-tests is omitted on a PR that only touches planning artifacts
-		// (odd/, openspec/, docs/plan/), so it uses !cancelled() instead of
+		// (openspec/, docs/plan/; odd/ no, H-172), so it uses !cancelled() instead of
 		// always(). A red go-format still runs it and the guard still fails it.
 		// It is the aggregator of the parallel unit jobs; its children do not
 		// wait for go-format, so this guard is what keeps format mandatory.
