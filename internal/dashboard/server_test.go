@@ -203,7 +203,7 @@ func TestProjectsInitPersistsWorktreePrefs(t *testing.T) {
 	router, _, _ := newPrefsServer(t, dir)
 	root := filepath.Join(t.TempDir(), "mis-worktrees")
 
-	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"name":"Recién iniciado","worktree_mode":"ask","worktree_root":`+quoteJSON(root)+`}`)
+	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"topology":"monorepo-embedded","name":"Recién iniciado","worktree_mode":"ask","worktree_root":`+quoteJSON(root)+`}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("POST /api/projects/init = %d: %s", rr.Code, rr.Body.String())
 	}
@@ -834,7 +834,7 @@ func TestProjectsInitInstallsTheChosenAdaptersInTheNewProject(t *testing.T) {
 		return ids, nil
 	})
 
-	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"adapters":["claude-code","cursor","claude-code"]}`)
+	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"topology":"monorepo-embedded","adapters":["claude-code","cursor","claude-code"]}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("POST /api/projects/init = %d: %s", rr.Code, rr.Body.String())
 	}
@@ -860,7 +860,7 @@ func TestProjectsInitKeepsTheProjectWhenAdapterInstallFails(t *testing.T) {
 	router, _, _ := newPrefsServer(t, t.TempDir())
 	stubInstallAdapters(t, func(string, []string) ([]string, error) { return nil, errors.New("sin red") })
 
-	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"adapters":["claude-code"]}`)
+	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"topology":"monorepo-embedded","adapters":["claude-code"]}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("POST /api/projects/init = %d, quiero 200 con fallo parcial: %s", rr.Code, rr.Body.String())
 	}
@@ -885,7 +885,7 @@ func TestProjectsInitWithoutAdaptersInstallsNothing(t *testing.T) {
 		t.Error("sin adaptadores no debe instalarse nada")
 		return nil, nil
 	})
-	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`}`)
+	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"topology":"monorepo-embedded"}`)
 	if rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), `"adapters"`) {
 		t.Fatalf("POST /api/projects/init = %d: %s", rr.Code, rr.Body.String())
 	}

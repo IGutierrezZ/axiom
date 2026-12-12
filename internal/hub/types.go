@@ -76,6 +76,9 @@ type TechDetection struct {
 	// Adoption es el informe de orígenes de migración y candidatos a technical_context del
 	// directorio (RF-HUB-10): el inventario de `axiom archive adopt scan`, sin escribir nada.
 	Adoption *adoption.Summary `json:"adoption,omitempty"`
+	// QuickInitProblem es el motivo por el que la carpeta no admite el alta de 1 clic del panel
+	// (véase QuickInitProblem); vacío si la admite.
+	QuickInitProblem string `json:"quick_init_problem,omitempty"`
 }
 
 // InitOptions define las opciones de configuración para inicializar un proyecto.

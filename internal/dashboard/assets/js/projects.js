@@ -711,6 +711,11 @@ function initAddProject() {
   };
 
   $('#btn-add-project').addEventListener('click', () => { closePopover(); openAdd(); });
+  // H-174: la tarjeta de bienvenida manda aquí, con la carpeta ya puesta, cuando no admite el 1 clic.
+  $('#btn-init-open-add').addEventListener('click', () => {
+    openAdd();
+    if (state.workspace && state.workspace.root) fillFromPicker(state.workspace.root);
+  });
   $('#btn-add-role-row').addEventListener('click', () => addRoleRow());
   $('#btn-add-repo-row').addEventListener('click', () => addRepoRow().focus());
 

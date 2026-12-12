@@ -268,7 +268,17 @@ export function renderInicio() {
   }
   hero.hidden = false;
   content.hidden = true;
-  $('#zero-config-msg').innerHTML = `No se encontró un archivo <code>axiom.yaml</code> en <code>${escapeHtml(ws.root)}</code>. Puedes inicializarlo en 1 clic con detección automática del stack:`;
+  // H-174: el 1 clic registra un monorepo sin preguntar; si la carpeta no lo admite, se explica
+  // por qué y se ofrece «Añadir proyecto…» (projects.js) en su lugar.
+  const blocked = (ws.detected_tech && ws.detected_tech.quick_init_problem) || '';
+  $('#btn-init-project').hidden = Boolean(blocked);
+  $('#btn-init-open-add').hidden = !blocked;
+  const notice = $('#zero-config-blocked');
+  notice.hidden = !blocked;
+  notice.textContent = blocked;
+  $('#zero-config-msg').innerHTML = blocked
+    ? `No se encontró un archivo <code>axiom.yaml</code> en <code>${escapeHtml(ws.root)}</code>.`
+    : `No se encontró un archivo <code>axiom.yaml</code> en <code>${escapeHtml(ws.root)}</code>. Puedes inicializarlo en 1 clic con detección automática del stack:`;
   const tech = $('#zero-config-tech');
   tech.innerHTML = '';
   if (ws.detected_tech) {

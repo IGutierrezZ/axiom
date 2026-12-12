@@ -510,6 +510,8 @@ func TestProjectsEndpoints(t *testing.T) {
 	proj2 := filepath.Join(tempDir, "proj2")
 	_ = os.MkdirAll(proj2, 0755)
 	_ = os.WriteFile(filepath.Join(proj2, "go.mod"), []byte("module proj2\ngo 1.25\n"), 0644)
+	// El alta de 1 clic solo se admite en un repositorio git sin repositorios dentro (H-174).
+	gitIn(t, proj2, "init", "-q", "-b", "main")
 
 	addBody, _ := json.Marshal(ProjectAddRequest{
 		Path: proj2,

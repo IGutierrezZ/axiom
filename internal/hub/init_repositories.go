@@ -33,6 +33,21 @@ func childGitRepositories(master string) []string {
 	return repos
 }
 
+// QuickInitProblem dice por qué la carpeta path no admite el alta de 1 clic del panel, que no
+// pregunta la topología y registra un monorepo-embedded (H-174): tiene repositorios git en sus
+// subdirectorios directos (es la carpeta maestra de un multirepo) o no está dentro de ningún
+// repositorio git. Devuelve "" si la admite. Solo lee ficheros. La tarjeta de bienvenida lo usa para
+// mandar a «Añadir proyecto…» y el servidor, para rechazar un alta sin topología.
+func QuickInitProblem(path string) string {
+	if repos := childGitRepositories(path); len(repos) > 0 {
+		return fmt.Sprintf("La carpeta contiene repositorios git (%s): el alta de 1 clic la registraría como un monorepo. Usa «Añadir proyecto…» para elegir la topología y declarar sus repositorios.", strings.Join(repos, ", "))
+	}
+	if _, versioned := gitcommon.GitRootFromFiles(path); !versioned {
+		return "La carpeta no está en ningún repositorio git: el alta de 1 clic la registraría como un monorepo sin control de versiones. Usa «Añadir proyecto…» para elegir la topología."
+	}
+	return ""
+}
+
 // gitRepositoriesNote es la nota del alta multirepo sin repositorio de specs o sin roles (H-02):
 // lista los repositorios git que cuelgan de la carpeta maestra y propone la orden que los declara.
 // Con repositorio de specs basta repetir el alta con --force y los roles; sin él, el axiom.yaml de
