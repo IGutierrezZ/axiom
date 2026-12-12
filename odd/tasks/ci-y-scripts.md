@@ -57,7 +57,7 @@ Base: `origin/main` `7916e301a`.
 - [x] **T3 · H-160.** `post-archive-sync.ps1` avanza `main` en el checkout principal con `git -C <principal> pull --ff-only` (sin `checkout`; si el principal no está en `main`, para), no compila y sincroniza el checkout principal. Además lee la salida de git en UTF-8, como `axiom-worktree.ps1`: la prueba manual con una ruta no ASCII falló sin ello (`fatal: cannot change to 'C:\Users\I├▒igo…'`). Evidencia: `TestPostArchiveSyncNeitherSwitchesBranchesNorCompiles` (todas las plataformas) y `TestPostArchiveSyncRunsFromAWorktree` (Windows) en `internal/workspace/scripts_post_archive_sync_test.go`; prueba manual desde un worktree temporal: código 0, `main` avanzado, el worktree sigue en su rama, `axiom sync` en el principal. `docs/manual-de-inicio.md` al día. RED y GREEN, en la CI.
 - [x] **T4 · H-161.** Los resguardos leen con `-Encoding UTF8` (JSON y contadores); el arnés `newWrapperFixture` monta todo bajo `<temporal>/raíz`, así que cada prueba del envoltorio (bash y PowerShell) reproduce el caso. `Add-Content` del registro no cambia (con `-Encoding UTF8` PowerShell 5.1 abriría el fichero con BOM). `internal/update/install_script_*_test.go` revisados: leen contenidos ASCII, sin cambios. Evidencia: `TestScriptsAxiomWorktreePowerShellDrivesAxiomBranch` y demás pruebas del envoltorio con la ruta no ASCII; `go vet ./internal/workspace` limpio. RED y GREEN, en el carril de Windows de la CI.
 - [x] **T5 · H-175.** `project add` admite las banderas detrás de la ruta y rechaza (código 2) una segunda ruta, con `parseFlagsAroundPositionals` (reanuda `flag.Parse` tras cada posicional; tras `--`, todo es posicional). `projectAddCommand` se mueve sin más cambios a `cmd/axiom/project_add.go`; la entrada de `main.go` en `.size-baseline.txt` baja de 1955 a 1899. Evidencia: `TestProjectAddAppliesTheOptionsAfterThePath`, `TestProjectAddRejectsASecondPath` y `TestParseFlagsAroundPositionalsStopsAtTheTerminator` (`cmd/axiom/project_add_flags_test.go`); `go vet ./cmd/axiom` limpio. RED y GREEN, en la CI.
-- [ ] **T6 · Cierre.** `axiom archive integrate --odd ci-y-scripts` y comprobaciones de entrega.
+- [x] **T6 · Cierre.** `axiom archive integrate --odd ci-y-scripts` y comprobaciones de entrega. Evidencia: la integración informa «sin impacto en la spec» y no escribe nada; `gofmt -l cmd internal` limpio; `bash scripts/deadcode-ratchet.sh`: «no new unreachable functions»; ninguna línea añadida con identificadores heredados; tamaños revisados a mano (`main.go` baja a 1899 con su línea base; `project_add.go` y sus funciones, por debajo de los umbrales). Commits: T1 `b91a2a8b6`, T2 `1fa38d841`, T3 `e96a7bc8f`, T4 `92b9a0dc3`, T5 `f362b3fc2`.
 
 ## Criterios de aceptación
 
@@ -84,7 +84,8 @@ Motivo: son la CI y los scripts de desarrollo del propio repositorio, y el orden
 ## Progreso
 
 - 2026-12-12: exploración hecha; documento creado con 6 tareas.
+- 2026-12-12: T1–T6 hechas; pendiente la CI de la PR (con `ci:windows` para ver las pruebas de PowerShell).
 
 ## Siguiente paso
 
-T1.
+Abrir la PR a mano, esperar con `wait`, fusionar y `done`.
