@@ -577,6 +577,10 @@ func ValidateGateRecordArgs(parsed GateRecordArgs) error {
 			return err
 		}
 	}
+	if parsed.EvidenceKind != "" && parsed.Gate != GateIntegration {
+		// La clase de evidencia solo la usa integration: en otra compuerta se guardaba sin efecto (H-155).
+		return fmt.Errorf("la compuerta %s no admite `--evidence-kind`: la evidencia de fusión es solo de la compuerta integration y aquí se guardaría sin efecto; repite `axiom sdd gate record --change %s --gate %s --decision %s` sin `--evidence-kind`, `--evidence`, `--commit` ni `--base-ref`", parsed.Gate, parsed.Change, parsed.Gate, parsed.Decision)
+	}
 	if parsed.Decision == DecisionRejected && strings.TrimSpace(parsed.Reason) == "" {
 		return fmt.Errorf("gate record --decision rejected requiere --reason (RF-GAT-06 exige registrar el motivo)")
 	}
