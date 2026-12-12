@@ -37,8 +37,8 @@ En F7.3 el formulario de la compuerta `integration` del detalle del incremento m
 
 TDD: RED y GREEN en la CI de la PR (§8.1: sin `go test` local); las pruebas de JS (`node --test`) sí corren en local. Ruta: inline (unidades de menos de unas 100 líneas, sin disparadores de delegación).
 
-- [x] **T1 · H-181 y H-163.** Etiquetas, efectos, nota `publicationKeepsApprovalNote` y destinos de la pregunta de compuerta, y motivos de artefactos del estado (también los de los planes por rol), en castellano. Pruebas en `internal/sddstatus`. Evidencia: commit `fix(sddstatus): …` de T1; `TestGateQuestionChoicesAreInSpanish` y `TestArtifactBlockedReasonsAreInSpanish` (`gate_narrative_es_test.go`); actualizadas `governance_publication_test.go`, `status_test.go` y `role_tasks_test.go`; `isAre` pasa a `missingOrPartial`; la narrativa usa `publicationDestination` en lugar de repetir su texto; `status.go` sigue en 1969 líneas. Local: `gofmt -l` vacío y `go vet ./internal/sddstatus` limpio; RED y GREEN en la CI.
-- [ ] **T2 · H-179.** `path` de la entrada de la spec viva relativo a la carpeta maestra y visor que lo usa. Pruebas en `internal/livingdoc` y `internal/dashboard/jstest`.
+- [x] **T1 · H-181 y H-163.** Etiquetas, efectos, nota `publicationKeepsApprovalNote` y destinos de la pregunta de compuerta, y motivos de artefactos del estado (también los de los planes por rol), en castellano. Pruebas en `internal/sddstatus`. Evidencia: commit `b1cd131a6`; `TestGateQuestionChoicesAreInSpanish` y `TestArtifactBlockedReasonsAreInSpanish` (`gate_narrative_es_test.go`); actualizadas `governance_publication_test.go`, `status_test.go` y `role_tasks_test.go`; `isAre` pasa a `missingOrPartial`; la narrativa usa `publicationDestination` en lugar de repetir su texto; `status.go` sigue en 1969 líneas. Local: `gofmt -l` vacío y `go vet ./internal/sddstatus` limpio; RED y GREEN en la CI.
+- [x] **T2 · H-179.** `path` de la entrada de la spec viva relativo a la carpeta maestra y visor que lo usa. Pruebas en `internal/livingdoc` y `internal/dashboard/jstest`. Evidencia: commit `fix(livingdoc): …` de T2; `LivingSpecEntry.Path` (`json:"path,omitempty"`) con `relativeTo(idx.documentsRoot, …)` en `ParseSpecContent`, `file_path` sin cambios; `specFilePath` en `core/livingspec.js` sustituye a `shortPath` de `screens/livingdoc.js`. Pruebas: `TestSpecPathIsRelativeToTheMasterFolderInAMultirepo`, `TestSpecPathIsRelativeToTheWorkspaceRootInAMonorepo` (`typed_paths_test.go`) y `specFilePath usa path y, sin ella, recorta file_path` (`livingspec.test.mjs`, verde en local con `node --test`). Local: `gofmt -l` vacío y `go vet ./internal/livingdoc` limpio; RED y GREEN de Go en la CI.
 - [ ] **T3 · Cierre.** `gofmt -l`, `go vet`, `deadcode-ratchet`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`; `axiom archive integrate --odd textos-panel`.
 
 ## Criterios de aceptación
@@ -58,10 +58,11 @@ TDD: RED y GREEN en la CI de la PR (§8.1: sin `go test` local); las pruebas de 
 
 - 2026-12-12: worktree creado, exploración hecha, documento creado.
 - 2026-12-12: T1 hecha (textos de la pregunta y motivos en castellano).
+- 2026-12-12: T2 hecha (ruta de `spec.md` relativa a la carpeta maestra en el visor).
 
 ## Siguiente paso
 
-T2.
+T3.
 
 ## Impacto en la spec
 
