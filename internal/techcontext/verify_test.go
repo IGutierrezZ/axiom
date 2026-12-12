@@ -343,7 +343,7 @@ func typedAdoptionFixture(t *testing.T) *fixture {
 	return f
 }
 
-// TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange cubre H-176: archive integra en
+// TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange cubre RF-CTX-22 (H-176): archive integra en
 // la spec viva los `<tipo>.md` activados en `sdd.spec_documents`, y el alcance los admite
 // con la misma regla que `spec.md`; un tipo no activado o de otro dominio sigue fuera.
 func TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange(t *testing.T) {

@@ -652,3 +652,22 @@ La declaración estructural del contexto técnico (`technical_context`) DEBE res
 - **CUANDO** se inspecciona (pin de texto)
 - **ENTONCES** indica que `technical_context` vive en `axiom.yaml` y que las reglas de conducta permanecen en `openspec/config.yaml`
 
+### Requirement: La Verificación Admite la Spec Viva de los Dominios del Cambio (RF-CTX-22)
+
+En la comprobación de alcance de la verificación nativa (RF-CTX-15), el conjunto permitido DEBE incluir, además de los documentos nombrados en el delta de contexto y de la carpeta del cambio, los documentos de la spec viva que archive integra para cada dominio del cambio: `openspec/specs/<dominio>/spec.md` cuando el cambio trae `specs/<dominio>/spec.md`, y `openspec/specs/<dominio>/<tipo>.md` cuando el cambio trae `specs/<dominio>/<tipo>.md` y el tipo está activado en `sdd.spec_documents`. Un documento tipado de un tipo no activado, un documento de un dominio que el cambio no trae y un `spec.md` sin delta en el cambio NO DEBEN pertenecer al conjunto permitido.
+
+#### Scenario: Un cambio de adopción solo con documentos tipados se verifica
+- **DADO** un proyecto que activa `glosario` y `modelo-datos` en `sdd.spec_documents` y un cambio que solo trae `specs/dominio/glosario.md` y `specs/dominio/modelo-datos.md`
+- **CUANDO** archive integra el cambio y escribe `openspec/specs/dominio/glosario.md` y `openspec/specs/dominio/modelo-datos.md`
+- **ENTONCES** la verificación no da ninguna violación de alcance por esos documentos
+
+#### Scenario: Un tipo no activado queda fuera del alcance
+- **DADO** un proyecto que no activa `flujos` y un diff que crea `openspec/specs/dominio/flujos.md`
+- **CUANDO** se ejecuta la verificación
+- **ENTONCES** falla nombrando el fichero y la comprobación de alcance
+
+#### Scenario: Un documento tipado de otro dominio queda fuera del alcance
+- **DADO** un cambio que solo trae deltas del dominio `dominio` y un diff que crea `openspec/specs/otro/glosario.md`
+- **CUANDO** se ejecuta la verificación
+- **ENTONCES** falla nombrando el fichero y la comprobación de alcance
+

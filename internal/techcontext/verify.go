@@ -426,7 +426,7 @@ func (v *verifier) scopeSets() scopeSets {
 }
 
 // specDocuments son los ficheros de un dominio que archive integra en la spec viva:
-// `spec.md` y el `<tipo>.md` de cada tipo activado en `sdd.spec_documents` (H-176, con la
+// `spec.md` y el `<tipo>.md` de cada tipo activado en `sdd.spec_documents` (RF-CTX-22, H-176, con la
 // regla de H-143). Un tipo no activado no se integra y queda fuera del alcance.
 func (v *verifier) specDocuments() []string {
 	documents := []string{"spec.md"}

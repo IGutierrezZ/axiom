@@ -39,12 +39,13 @@ Cerrar **H-176 (corregir P1)**: `axiom archive context verify` rechaza los docum
 
 ## Tareas
 
-- [ ] **T1 · H-176** — inline (unidad de menos de 100 líneas de código). `verifier.specDocuments` y `scopeSets` admiten el `<tipo>.md` activado de cada dominio del cambio que trae esa delta. Prueba `TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange` (`internal/techcontext/verify_test.go`): cambio de adopción solo con documentos tipados que pasa, y tipo no activado, otro dominio y `spec.md` sin delta que siguen fuera (RED y GREEN en la CI).
-- [ ] **T2 · Cierre** — `axiom archive integrate --odd archivo-tipados` (requisito nuevo en `project-technical-context`).
+- [x] **T1 · H-176** — inline (unidad de menos de 100 líneas de código). `verifier.specDocuments` y `scopeSets` admiten el `<tipo>.md` activado de cada dominio del cambio que trae esa delta. Prueba `TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange` (`internal/techcontext/verify_test.go`): cambio de adopción solo con documentos tipados que pasa, y tipo no activado, otro dominio y `spec.md` sin delta que siguen fuera (RED y GREEN en la CI). Commit `16b1ccf20`.
+- [x] **T2 · Cierre** — `axiom archive integrate --odd archivo-tipados`: requisito nuevo en `project-technical-context`, `prov:CTX:1` → `RF-CTX-22`, también en el comentario del código y en la prueba.
 
 ## Progreso
 
 - 2026-12-12: exploración hecha; H-176 sigue en `main` (`e30810074`). T1 con `gofmt -l` limpio y `go vet ./internal/techcontext` sin avisos.
+- 2026-12-12: T1 en `16b1ccf20`; T2 integra la spec viva (`RF-CTX-22`). `gofmt -l`, `go vet ./internal/techcontext` y `bash scripts/deadcode-ratchet.sh` limpios. RED y GREEN, en la CI de la PR.
 
 ## Verificación en F7.4
 
@@ -64,7 +65,7 @@ H-176: la verificación del contexto admite en la spec viva la spec y los docume
 ```openspec
 ## ADDED Requirements
 
-### Requirement: La Verificación Admite la Spec Viva de los Dominios del Cambio (prov:CTX:1)
+### Requirement: La Verificación Admite la Spec Viva de los Dominios del Cambio (RF-CTX-22)
 
 En la comprobación de alcance de la verificación nativa (RF-CTX-15), el conjunto permitido DEBE incluir, además de los documentos nombrados en el delta de contexto y de la carpeta del cambio, los documentos de la spec viva que archive integra para cada dominio del cambio: `openspec/specs/<dominio>/spec.md` cuando el cambio trae `specs/<dominio>/spec.md`, y `openspec/specs/<dominio>/<tipo>.md` cuando el cambio trae `specs/<dominio>/<tipo>.md` y el tipo está activado en `sdd.spec_documents`. Un documento tipado de un tipo no activado, un documento de un dominio que el cambio no trae y un `spec.md` sin delta en el cambio NO DEBEN pertenecer al conjunto permitido.
 
@@ -82,4 +83,16 @@ En la comprobación de alcance de la verificación nativa (RF-CTX-15), el conjun
 - **DADO** un cambio que solo trae deltas del dominio `dominio` y un diff que crea `openspec/specs/otro/glosario.md`
 - **CUANDO** se ejecuta la verificación
 - **ENTONCES** falla nombrando el fichero y la comprobación de alcance
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:CTX:1
+    definitive: RF-CTX-22
+    capability: project-technical-context
+    requirement: La Verificación Admite la Spec Viva de los Dominios del Cambio (RF-CTX-22)
 ```
