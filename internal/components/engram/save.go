@@ -141,7 +141,10 @@ func saveTopicExchange(ctx context.Context, timeout time.Duration, name string, 
 		if cause := contextCause(); cause != nil {
 			return cause
 		}
-		return fmt.Errorf("write engram mcp initialize request: %w", err)
+		// A child that exits before reading closes its stdin: the write fails
+		// with a broken pipe instead of the read seeing EOF. Both are the same
+		// early exit, so they get the same diagnosis.
+		return fmt.Errorf("engram mcp exited without answering initialize: write initialize request: %w", err)
 	}
 
 	scanner := bufio.NewScanner(stdout)

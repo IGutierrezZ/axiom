@@ -29,7 +29,7 @@ Cerrar **H-176 (corregir P1)**: `axiom archive context verify` rechaza los docum
 
 ## Alcance autorizado
 
-`internal/techcontext/verify.go`, `internal/techcontext/verify_test.go`, la spec viva `project-technical-context` (por la integración ODD) y este documento. No se toca `internal/sddpublish`, `internal/docpaths` ni `internal/sddstatus`.
+`internal/techcontext/verify.go`, `internal/techcontext/verify_test.go`, `internal/components/engram/save.go` y `healthprobe.go` (T3, la CI de la PR), la spec viva `project-technical-context` (por la integración ODD) y este documento. No se toca `internal/sddpublish`, `internal/docpaths` ni `internal/sddstatus`.
 
 ## Verificación
 
@@ -41,11 +41,13 @@ Cerrar **H-176 (corregir P1)**: `axiom archive context verify` rechaza los docum
 
 - [x] **T1 · H-176** — inline (unidad de menos de 100 líneas de código). `verifier.specDocuments` y `scopeSets` admiten el `<tipo>.md` activado de cada dominio del cambio que trae esa delta. Prueba `TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange` (`internal/techcontext/verify_test.go`): cambio de adopción solo con documentos tipados que pasa, y tipo no activado, otro dominio y `spec.md` sin delta que siguen fuera (RED y GREEN en la CI). Commit `16b1ccf20`.
 - [x] **T2 · Cierre** — `axiom archive integrate --odd archivo-tipados`: requisito nuevo en `project-technical-context`, `prov:CTX:1` → `RF-CTX-22`, también en el comentario del código y en la prueba.
+- [x] **T3 · CI de la PR** — inline. La CI de la PR #514 falló en `TestSaveTopic_FailureModesAlwaysTerminateChild/child_exits_before_initialize` (`internal/components/engram`), ajena al cambio: carrera real del código. Si el hijo sale antes de leer, la escritura de `initialize` falla con «broken pipe» y `SaveTopic` (`save.go:144`) y `stdioHandshake` (`healthprobe.go:215`) devolvían «write engram mcp initialize request» en lugar del diagnóstico de salida temprana que da la lectura con EOF. Ahora las dos rutas dicen «engram mcp exited without answering initialize» con la causa de la escritura. Las pruebas existentes (`TestSaveTopic_FailureModesAlwaysTerminateChild`, `TestStdioHandshake_EarlyExit`) cubren las dos llegadas.
 
 ## Progreso
 
 - 2026-12-12: exploración hecha; H-176 sigue en `main` (`e30810074`). T1 con `gofmt -l` limpio y `go vet ./internal/techcontext` sin avisos.
 - 2026-12-12: T1 en `16b1ccf20`; T2 integra la spec viva (`RF-CTX-22`). `gofmt -l`, `go vet ./internal/techcontext` y `bash scripts/deadcode-ratchet.sh` limpios. RED y GREEN, en la CI de la PR.
+- 2026-12-12: la CI de la PR #514 falla por la carrera de T3 (no por T1: `internal/techcontext` pasa). T3 con `gofmt -l` limpio y `go vet ./internal/components/engram` sin avisos.
 
 ## Verificación en F7.4
 
