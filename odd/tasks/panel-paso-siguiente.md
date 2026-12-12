@@ -51,8 +51,9 @@ Base: `origin/main` en `e30810074`.
 - [x] T1 · Servidor: con un `nextRecommended` distinto de `await-gate`, «Verificación global pendiente» exige `verify` y «Listo para archivar», `archive`; el detalle proyecta `nextRecommended` como el listado (`detailSummary` en `increment_next.go`; `service.go` cambia una línea por otra). Pruebas nuevas en `increment_next_test.go`. Delta de RF-WEB-61.
   **Ruta:** inline (unas 60 líneas en dos ficheros Go y sus pruebas).
   **Evidencia:** `gofmt -l internal/dashboard` vacío, `go vet ./internal/dashboard` limpio y `bash scripts/deadcode-ratchet.sh`: «No new unreachable functions». `service.go` sigue en 1645 líneas. Pruebas `TestIncrementsReadyForArchiveAndGlobalVerifyFollowTheStatus` y `TestIncrementDetailFollowsNextRecommended`: el RED y el GREEN se ven en la CI de la PR.
-- [ ] T2 · Panel: `nextCommand` sigue `nextRecommended` (sin orden con `await-gate` ni `resolve-blockers`) y la cabecera del detalle muestra la compuerta pendiente cuando no hay orden. Pruebas en `jstest/increment.test.mjs`.
+- [x] T2 · Panel: `nextCommand` sigue `nextRecommended` (sin orden con `await-gate` ni `resolve-blockers`; una ruta desconocida conserva la inferencia por ficheros) y la cabecera del detalle muestra la compuerta pendiente cuando no hay orden. Pruebas en `jstest/increment.test.mjs`.
   **Ruta:** inline.
+  **Evidencia:** `node --check` de `core/increment.js` y `screens/detalle.js`; `node --test internal/dashboard/jstest/*.test.mjs`: 131 de 131 en verde. RED con el `core/increment.js` de `origin/main` (copia en el scratchpad): `await-gate` da `/sdd-apply c` y `archive` con `ready_for_global_verify` da `/sdd-verify c`.
 - [ ] T3 · Cierre: `axiom archive integrate --odd panel-paso-siguiente`; PR a mano tras `gofmt -l` y `bash scripts/deadcode-ratchet.sh`; `wait`, fusión con commit de fusión y `done`.
   **Ruta:** inline.
 

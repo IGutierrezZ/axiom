@@ -5,7 +5,7 @@
 import { api, escapeHtml } from '../core/api.js';
 import { $, $all, button, commandChip, stateEmpty, stateError, stateLoading, toast } from '../core/components.js';
 import { icon } from '../core/icons.js';
-import { detailSteps, formatDate, isArchived, nextCommand, progressBar, typeChip } from '../core/increment.js';
+import { detailSteps, flagBadge, formatDate, isArchived, nextCommand, progressBar, statusFlag, typeChip } from '../core/increment.js';
 import { firstParagraph, renderMarkdown } from '../core/markdown.js';
 import { hrefFor } from '../core/router.js';
 import { barrierSummary, renderRoles } from './detalle-roles.js';
@@ -24,6 +24,13 @@ function incrementUrl(change) {
 
 // ---- Cabecera y pasos --------------------------------------------------------------------
 
+// gateBadge: con una compuerta pendiente no hay orden de agente que proponer, y la
+// cabecera muestra la compuerta, como la fila de Inicio (H-178).
+function gateBadge(s) {
+  const flag = statusFlag(s);
+  return flag && flag.id === 'gate' ? flagBadge(s) : '';
+}
+
 function renderHeader(detail) {
   const s = detail.summary;
   const date = formatDate(s.date);
@@ -33,7 +40,7 @@ function renderHeader(detail) {
     `<span class="badge badge-mono">Fase: ${escapeHtml(s.phase)}</span>`,
     s.tasks_total > 0 ? `<span class="badge badge-neutral">Tareas: ${s.tasks_completed}/${s.tasks_total} (${s.progress_pct}%)</span>` : '',
     date ? `<time class="badge badge-neutral" datetime="${escapeHtml(s.date)}">${escapeHtml(date)}</time>` : '',
-    commandChip(nextCommand(s))
+    commandChip(nextCommand(s)) || gateBadge(s)
   ].filter(Boolean).join('');
   $('#inc-title').textContent = s.name;
   const desc = firstParagraph(detail.proposal);

@@ -139,12 +139,27 @@ export const AGENT_COMMANDS = {
 
 const PLANNING_PHASES = ['explore', 'spec', 'design', 'tasks'];
 
+// Ruta del status nativo (nextRecommended) → orden de agente. await-gate y
+// resolve-blockers no tienen orden: esperan una decisión o un desbloqueo, y el
+// panel muestra la compuerta pendiente (H-178).
+const ROUTE_COMMANDS = {
+  propose: 'planning', spec: 'planning', design: 'planning', tasks: 'planning',
+  apply: 'apply', verify: 'verify', archive: 'archive',
+  'await-gate': '', 'resolve-blockers': '', archived: ''
+};
+
 // nextCommand devuelve la orden de agente de la fase que toca, o '' si el
-// incremento está archivado. Prioridad: verificación global, planificación (sin
-// tasks.md todos los roles figuran pendientes), roles esperando, archivar y apply.
+// incremento está archivado o no hay orden que proponer. Manda el nextRecommended
+// del status nativo; sin él (status ilegible), la inferencia por ficheros, con
+// prioridad: verificación global, planificación (sin tasks.md todos los roles
+// figuran pendientes), roles esperando, archivar y apply.
 export function nextCommand(s) {
   if (!s || isArchived(s) || s.phase === 'archive') return '';
   const name = s.name;
+  if (Object.prototype.hasOwnProperty.call(ROUTE_COMMANDS, s.nextRecommended || '')) {
+    const kind = ROUTE_COMMANDS[s.nextRecommended];
+    return kind ? AGENT_COMMANDS[kind](name) : '';
+  }
   if (s.ready_for_global_verify) return AGENT_COMMANDS.verify(name);
   if (PLANNING_PHASES.includes(s.phase)) return AGENT_COMMANDS.planning(name);
   if (s.waiting_roles) return AGENT_COMMANDS.apply(name);

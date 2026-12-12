@@ -73,6 +73,22 @@ test('nextCommand elige la orden de agente que toca', () => {
   assert.equal(nextCommand(null), '');
 });
 
+// H-178: manda el nextRecommended del status nativo; las banderas de ficheros solo
+// deciden cuando el status no se pudo leer.
+test('nextCommand sigue el nextRecommended del status', () => {
+  const applied = { name: 'c', phase: 'apply', ready_for_global_verify: true };
+  assert.equal(nextCommand({ ...applied, nextRecommended: 'await-gate', pendingGate: 'integration' }), '');
+  assert.equal(nextCommand({ ...applied, nextRecommended: 'archive' }), '/sdd-archive c');
+  assert.equal(nextCommand({ ...applied, nextRecommended: 'verify' }), '/sdd-verify c');
+  assert.equal(nextCommand({ ...applied, nextRecommended: 'apply' }), '/sdd-apply c');
+  assert.equal(nextCommand({ ...applied, nextRecommended: 'resolve-blockers' }), '');
+  for (const route of ['propose', 'spec', 'design', 'tasks']) {
+    assert.equal(nextCommand({ ...applied, nextRecommended: route }), '/sdd-continue c');
+  }
+  assert.equal(nextCommand({ ...applied, nextRecommended: 'ruta-futura' }), '/sdd-verify c');
+  assert.equal(nextCommand({ name: 'c', type: 'archived', nextRecommended: 'archive' }), '');
+});
+
 test('detailSteps deriva el paso actual de los artefactos y de la fase', () => {
   const steps = detailSteps({
     summary: { phase: 'tasks', tasks_total: 0 },
