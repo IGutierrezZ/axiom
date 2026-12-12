@@ -11,7 +11,7 @@ import { api, escapeHtml } from '../core/api.js';
 import { $, $all, button, commandChip, setBusy, stateEmpty, stateError, stateLoading, toast } from '../core/components.js';
 import { icon } from '../core/icons.js';
 import { attentionItems, flagBadge, incrementStats, nextCommand, progressBar, typeChip } from '../core/increment.js';
-import { doctorSummary, refreshOverview } from '../core/overview.js';
+import { doctorSummary, refreshOverview, resetProjectData } from '../core/overview.js';
 import { hrefFor } from '../core/router.js';
 import { state, on } from '../core/state.js';
 import { pullSpecs } from '../shell.js';
@@ -313,6 +313,8 @@ export function initInicio(reload) {
     const restore = setBusy(init, 'Inicializando…');
     try {
       await api('/api/projects/init', { body: { path: state.workspace ? state.workspace.root : '' } });
+      // El alta cambia el proyecto abierto: la barra de repositorios y la caché olvidan el anterior (H-151b).
+      resetProjectData();
       await reloadAll();
     } catch (err) {
       toast(`Error al inicializar el proyecto: ${err.message}`, 'bad');

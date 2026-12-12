@@ -829,6 +829,8 @@ function initAddProject() {
           ...registrationPrefs(selectWorktreeMode.value, inputWorktreeRoot.value)
         }
       });
+      // El alta deja activo el proyecto nuevo: como al unirse, se olvida el anterior (H-151b).
+      resetProjectData();
       closeDialog(dialog);
       await loadProjects();
       await onSwitched();
