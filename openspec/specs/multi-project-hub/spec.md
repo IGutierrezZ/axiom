@@ -217,13 +217,21 @@ La interfaz web (SPA) DEBE incorporar:
    - *"Este repositorio no está gobernado con Axiom aún."*
    - *"Tecnología detectada: [X]."*
    - Botón de acción: *"[ Inicializar Proyecto con Axiom ]"*.
-(Previously: el modal de registro solo pedía la ruta del repositorio)
+
+El alta de 1 clic de la tarjeta no pregunta la topología y registra un `monorepo-embedded`, así que la tarjeta SOLO DEBE ofrecerla cuando la carpeta está dentro de un repositorio git y no tiene repositorios git en sus subdirectorios directos. Si no se cumple, la tarjeta DEBE ocultar ese botón, decir el motivo y ofrecer «Añadir proyecto…» con la carpeta ya indicada. Como defensa, `POST /api/projects/init` sin topología sobre esa carpeta DEBE rechazarse con 400 y la violación, sin escribir nada; con topología explícita (el formulario de registro) la regla no se aplica. Tras un alta por la UI, la interfaz DEBE olvidar los datos del proyecto anterior (como al cambiar de proyecto) antes de recargar.
+(Previously: el botón de 1 clic se ofrecía en cualquier carpeta sin `axiom.yaml` y registraba un `monorepo-embedded` también en una carpeta maestra con repositorios git dentro o fuera de git)
 
 #### Scenario: Navegación a proyecto no inicializado
-- **DADO** que la UI se abre en una carpeta sin `axiom.yaml`
+- **DADO** que la UI se abre en una carpeta de un repositorio git sin `axiom.yaml` y sin repositorios git dentro
 - **CUANDO** carga la página en el navegador
 - **ENTONCES** se presenta la pantalla de bienvenida con el botón para inicializar
 - **Y** al pulsar el botón, invoca `/api/projects/init` y recarga la UI con el proyecto ya operativo
+
+#### Scenario: Una carpeta con repositorios git dentro no ofrece el alta de 1 clic
+- **DADO** que la UI se abre en una carpeta sin `axiom.yaml` con repositorios git en sus subdirectorios, o fuera de cualquier repositorio git
+- **CUANDO** carga la página en el navegador
+- **ENTONCES** la pantalla de bienvenida no muestra el botón de 1 clic, explica el motivo y ofrece «Añadir proyecto…» con la carpeta indicada
+- **Y** `POST /api/projects/init` sin topología sobre esa carpeta responde 400 con la violación y no escribe nada
 
 #### Scenario: El modal de registro pide las preferencias personales
 - **DADO** la SPA cargada

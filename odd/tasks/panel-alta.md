@@ -49,7 +49,7 @@ Base: `origin/main` `e30810074`.
 
 - [x] **T1 · H-174.** Regla `hub.QuickInitProblem` (repositorios git hijos o carpeta fuera de git), expuesta en `TechDetection.QuickInitProblem`; `checkRequest` rechaza con 400 un alta sin topología en esa carpeta; la tarjeta de bienvenida oculta el botón de 1 clic, explica el motivo y ofrece «Añadir proyecto…» con la carpeta ya puesta. Delta MODIFIED de RF-HUB-06. Evidencia: commit de T1; pruebas `internal/hub/quick_init_test.go` (regla y detección) e `internal/dashboard/projects_quick_init_test.go` (400 sin escribir nada en la maestra y fuera de git, sin efecto con topología, `GET /api/workspace` con el motivo, tarjeta y cableado del panel). Las pruebas de alta por formulario envían ya `topology` (`projects_adoption_test.go`, `server_test.go`) y la de extremo a extremo crea el repositorio (`dashboard_test.go`). RED y GREEN, en la CI. `service.go`, `server.go` y `types.go` del panel no crecen.
 - [x] **T2 · H-151b.** Los dos flujos de alta llaman a `resetProjectData()` antes de recargar. Evidencia: commit de T2; `TestBothInitFlowsResetTheProjectDataBeforeReloading` (`internal/dashboard/assets_init_reset_test.go`). Sin efecto en la spec (RF-HUB-06 ya pide recargar con el proyecto operativo; la frase sobre olvidar los datos del anterior va en la delta de T1). RED y GREEN, en la CI.
-- [ ] **T3 · Cierre.** `axiom archive integrate --odd panel-alta` y comprobaciones de entrega.
+- [x] **T3 · Cierre.** `axiom archive integrate --odd panel-alta` y comprobaciones de entrega. Evidencia: commit de cierre; la integración compone RF-HUB-06 en `openspec/specs/multi-project-hub/spec.md` (sin provisionales); `gofmt -l` limpio, `go vet ./internal/hub ./internal/dashboard` limpio, `bash scripts/deadcode-ratchet.sh` sin funciones nuevas inalcanzables; tamaños revisados a mano (`Detect` 144 < 150; `service.go`, `server.go` y `types.go` del panel sin cambios). Commits: T1 `5ca7d1369`, T2 `b56b8d87b`.
 
 ## Criterios de aceptación
 
@@ -110,7 +110,8 @@ El alta de 1 clic de la tarjeta no pregunta la topología y registra un `monorep
 ## Progreso
 
 - 2026-12-12: exploración hecha; documento creado con 3 tareas.
+- 2026-12-12: T1, T2 y T3 hechas; pendiente la CI de la PR.
 
 ## Siguiente paso
 
-T1.
+Abrir la PR a mano, esperar con `wait`, fusionar y `done`.
