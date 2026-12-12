@@ -10,7 +10,26 @@ import (
 
 var (
 	verdictRegex = regexp.MustCompile(`(?m)^verdict:\s*([a-zA-Z_]+)`)
+	estadoRegex  = regexp.MustCompile(`(?m)^\*\*Estado:\*\*[ \t]*(.*?)[ \t\r]*$`)
 )
+
+// reportVerdict lee el veredicto de un informe de verify (RF-FAN-03, H-169). Manda la primera
+// línea `verdict:`; sin ella, la última línea `**Estado:**`, la que escribe el verify por rol al
+// final de su resumen: `limpio` es `pass` y cualquier otro valor (`no limpio — <motivo>`) es
+// `fail`. Sin ninguna de las dos, el rol queda sin verificar (`missing`).
+func reportVerdict(content string) string {
+	if matches := verdictRegex.FindStringSubmatch(content); len(matches) > 1 {
+		return strings.ToLower(matches[1])
+	}
+	estados := estadoRegex.FindAllStringSubmatch(content, -1)
+	if len(estados) == 0 {
+		return "missing"
+	}
+	if strings.EqualFold(estados[len(estados)-1][1], "limpio") {
+		return "pass"
+	}
+	return "fail"
+}
 
 // CountTasks analiza el contenido de un archivo de tareas markdown y calcula el total, completadas,
 // pendientes y diferidas con el analizador único ScanTaskLines (H-85): cuenta igual que `axiom sdd
@@ -108,14 +127,8 @@ func EvaluateBarrier(changeDir, changeName string, roles []RoleAssignment) (*Bar
 		}
 
 		if data, err := os.ReadFile(verifyFile); err == nil {
-			roleStatus.VerifyDone = false
-			matches := verdictRegex.FindStringSubmatch(string(data))
-			if len(matches) > 1 {
-				roleStatus.Verdict = strings.ToLower(matches[1])
-				if roleStatus.Verdict == "pass" || roleStatus.Verdict == "pass_with_warnings" {
-					roleStatus.VerifyDone = true
-				}
-			}
+			roleStatus.Verdict = reportVerdict(string(data))
+			roleStatus.VerifyDone = roleStatus.Verdict == "pass" || roleStatus.Verdict == "pass_with_warnings"
 		}
 
 		roleStatus.Compliant = (roleStatus.ApplyDone && roleStatus.VerifyDone)
