@@ -239,3 +239,57 @@ func TestIntegrationsSyncDryRunPlansTheRetryWithoutTouchingTheQueue(t *testing.T
 		t.Fatal("el dry-run fallido tampoco cuenta intentos")
 	}
 }
+
+// H-156: tras un push real, `summary push --dry-run` no prevé ninguna escritura y el estado lo
+// dice con no_writes (código 0), en JSON y en texto.
+func TestIntegrationsSummaryPushDryRunWithoutWritesSaysNoWrites(t *testing.T) {
+	e := newSummaryEnv(t, kickoff.ExecutionContinuous, "")
+	if code, got, out, errOut := e.summaryCLI(t, "--change", "x"); code != 0 || !got.Wrote {
+		t.Fatalf("primer push: código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	patches := e.requests("PATCH")
+
+	code, got, out, errOut := e.summaryCLI(t, "--change", "x", "--dry-run")
+	if code != 0 || got.Status != trackerStatusNoWrites || !got.DryRun || got.Wrote || len(got.PlannedWrites) != 0 {
+		t.Fatalf("sin nada que escribir: código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	code, text, errOut := runIntegrationsCLI(t, "", "summary", "push", "--change", "x", "--dry-run", "--cwd", e.root)
+	if code != 0 || !strings.Contains(text, trackerStatusNoWrites) || !strings.Contains(text, "no hay nada que escribir") {
+		t.Fatalf("texto: código %d, salida %q, stderr %q", code, text, errOut)
+	}
+	if e.requests("PATCH") != patches {
+		t.Errorf("el dry-run no escribe: %d PATCH antes, %d después", patches, e.requests("PATCH"))
+	}
+}
+
+// H-156: el estado común de los verbos en dry-run; done sin escrituras previstas es no_writes,
+// con escrituras o con otro estado no cambia.
+func TestTrackerDryRunOutputStatus(t *testing.T) {
+	empty := &trackerContext{DryRun: &integrations.DryRun{}}
+	if dry, writes, status := empty.dryRunOutput(trackerStatusDone); !dry || len(writes) != 0 || status != trackerStatusNoWrites {
+		t.Errorf("done sin escrituras: %v %v %q", dry, writes, status)
+	}
+	if _, _, status := empty.dryRunOutput(trackerStatusDryRun); status != trackerStatusDryRun {
+		t.Errorf("dry_run se conserva: %q", status)
+	}
+	if _, _, status := empty.dryRunOutput(""); status != "" {
+		t.Errorf("un rechazo (estado vacío) se conserva: %q", status)
+	}
+	held := &trackerContext{DryRun: &integrations.DryRun{}}
+	_ = held.DryRun.Hold(integrations.PlannedWrite{Method: "PATCH", Operation: "modificar", Body: []byte("{}")})
+	if _, writes, status := held.dryRunOutput(trackerStatusDone); len(writes) != 1 || status != trackerStatusDone {
+		t.Errorf("con escrituras previstas no es no_writes: %v %q", writes, status)
+	}
+}
+
+// H-156: `time record` sale con 0 y dice que no hay nada que escribir con no_writes.
+func TestTimeRecordOutputNoWrites(t *testing.T) {
+	out := &timeJSON{Verb: "record", Change: "x", Role: "fullstack", Plugin: "azure-devops", Status: trackerStatusNoWrites, DryRun: true}
+	var stdout, stderr bytes.Buffer
+	if code := printTimeOutput(out, false, &stdout, &stderr); code != integrationsExitOK {
+		t.Fatalf("código %d, stderr %q", code, stderr.String())
+	}
+	if text := stdout.String(); !strings.Contains(text, trackerStatusNoWrites) || !strings.Contains(text, "no hay nada que escribir") {
+		t.Errorf("texto: %q", text)
+	}
+}

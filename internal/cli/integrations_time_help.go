@@ -62,6 +62,7 @@ Banderas:
                                 Incompatible con --hours y --resolve-pending
   --cwd <ruta>                  Directorio de partida (por defecto, el directorio de trabajo)
   --dry-run                     Solo con --hours: muestra el PATCH previsto (plannedWrites) sin escribir horas ni intención; status dry_run
+                                (no_writes si no hay nada que escribir)
   --json                        Imprime el resultado como ` + integrationsTimeSchema + `
 
 Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.

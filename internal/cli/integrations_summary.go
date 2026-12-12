@@ -45,6 +45,7 @@ Banderas:
   --change <cambio>  Cambio SDD (obligatorio)
   --cwd <ruta>       Directorio de partida (por defecto, el directorio de trabajo)
   --dry-run          Muestra el PATCH previsto (plannedWrites) sin escribir en el work item; status dry_run
+                     (no_writes si no hay nada que escribir)
   --json             Imprime el resultado como ` + integrationsSummarySchema + `
 
 Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.
@@ -213,7 +214,7 @@ func pushSummary(ctx *trackerContext, out *summaryJSON, idPattern func() (reqid.
 	retry := fmt.Sprintf("axiom integrations summary push --change %s", ctx.Change)
 	finish := func() int {
 		if ctx.DryRun != nil {
-			out.DryRun, out.PlannedWrites = true, ctx.plannedWrites()
+			out.DryRun, out.PlannedWrites, out.Status = ctx.dryRunOutput(out.Status)
 		}
 		if out.Refusal != nil {
 			ctx.noteRefusal(verb, "", out.Refusal)
@@ -329,7 +330,7 @@ func printSummaryOutput(out *summaryJSON, asJSON bool, stdout, stderr io.Writer)
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
+	if trackerStatusOK(out.Status) {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

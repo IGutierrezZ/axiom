@@ -16,11 +16,33 @@ import (
 const (
 	// trackerStatusDryRun es el estado de un verbo que habría escrito en el tracker y no lo ha hecho.
 	trackerStatusDryRun = "dry_run"
+	// trackerStatusNoWrites es el estado de `summary push` y `time record` en dry-run cuando el
+	// tracker no necesita ninguna escritura (H-156); `emit` y `sync --dry-run` usan el mismo valor.
+	trackerStatusNoWrites = "no_writes"
 	// tasksResultDryRun es el resultado de un rol cuya Task se habría creado o reparado.
 	tasksResultDryRun = "dry_run"
 
 	dryRunFlagUsage = "muestra lo que se escribiría en el tracker sin escribirlo"
 )
+
+// dryRunOutput devuelve los campos de la salida de un verbo en dry-run: dryRun, las escrituras
+// previstas y el estado, que pasa de done a no_writes si no se prevé ninguna escritura (H-156).
+func (c *trackerContext) dryRunOutput(status string) (bool, []integrations.PlannedWrite, string) {
+	writes := c.plannedWrites()
+	if status == trackerStatusDone && len(writes) == 0 {
+		status = trackerStatusNoWrites
+	}
+	return true, writes, status
+}
+
+// trackerStatusOK dice si el estado de `summary push` o `time record` sale con código 0.
+func trackerStatusOK(status string) bool {
+	switch status {
+	case trackerStatusDone, trackerStatusNotApplicable, trackerStatusDryRun, trackerStatusNoWrites:
+		return true
+	}
+	return false
+}
 
 // runContext es el contexto acotado de las llamadas al plugin; en dry-run lleva el registro de
 // escrituras previstas.
@@ -42,6 +64,10 @@ func (c *trackerContext) plannedWrites() []integrations.PlannedWrite {
 
 // printPlannedWrites escribe en texto las escrituras previstas de un dry-run.
 func printPlannedWrites(w io.Writer, writes []integrations.PlannedWrite) {
+	if len(writes) == 0 {
+		fmt.Fprintln(w, "  dry-run: no hay nada que escribir en el tracker.")
+		return
+	}
 	fmt.Fprintf(w, "  dry-run: no se ha escrito nada en el tracker; %d escritura(s) prevista(s).\n", len(writes))
 	for _, pw := range writes {
 		fmt.Fprintf(w, "  - %s %s: %s\n", pw.Method, pw.Operation, pw.Body)

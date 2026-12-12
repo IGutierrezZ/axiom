@@ -49,8 +49,8 @@ Base: `origin/main` `e30810074`.
 
 ## Tareas
 
-- [x] **T1 · H-162.** El resumen incluye las entradas de los documentos tipados activados (título en `h3`, tipo en `strong`), `SpecModel` las lee con los tipos activados que le pasa el verbo y un cambio solo con tipados ya no se rechaza; `artifact_missing` queda para un cambio sin `spec.md` ni tipados activados. Pruebas: `specsummary` (marcador del tipo, también sin párrafos), `trackersync` (solo tipados, tipo no activado ignorado, orden) y CLI (`summary push --dry-run` de un cambio solo tipado enseña el resumen en el PATCH previsto). Delta de RF-INT-28 y RF-INT-29 en `## Spec viva`; ayuda del verbo.
-- [ ] **T2 · H-156.** Estado `no_writes` para `summary push --dry-run` y `time record --dry-run` cuando el tracker no necesita ninguna escritura, con código `0` y el texto «no hay nada que escribir». Pruebas: CLI de `summary push` repetido en dry-run tras un push real; unitarias del estado común y de la salida de `time record`. Delta de RF-INT-35; manual.
+- [x] **T1 · H-162.** El resumen incluye las entradas de los documentos tipados activados (título en `h3`, tipo en `strong`), `SpecModel` las lee con los tipos activados que le pasa el verbo y un cambio solo con tipados ya no se rechaza; `artifact_missing` queda para un cambio sin `spec.md` ni tipados activados. Pruebas: `specsummary` (marcador del tipo, también sin párrafos), `trackersync` (solo tipados, tipo no activado ignorado, orden) y CLI (`summary push --dry-run` de un cambio solo tipado enseña el resumen en el PATCH previsto). Delta de RF-INT-28 y RF-INT-29 en `## Spec viva`; ayuda del verbo. Evidencia: commit `d06bf7dbc` (+ fixup del manual); `TestRenderTypedEntryCarriesItsDocumentType`, `TestSpecModelTypedDocumentsOnly`, `TestSpecModelIgnoresTypedDocumentsWithoutEnabledTypes`, `TestSpecModelRequirementsBeforeTypedEntries`, `TestIntegrationsSummaryPushSummarizesTypedDocumentsOnly`; RED y GREEN, en la CI.
+- [x] **T2 · H-156.** Estado `no_writes` para `summary push --dry-run` y `time record --dry-run` cuando el tracker no necesita ninguna escritura, con código `0` y el texto «no hay nada que escribir». Pruebas: CLI de `summary push` repetido en dry-run tras un push real; unitarias del estado común y de la salida de `time record`. Delta de RF-INT-35; manual.
 - [ ] **T3 · Cierre.** `axiom archive integrate --odd resumen-tipados`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`.
 
 ## Criterios de aceptación
@@ -72,14 +72,15 @@ Base: `origin/main` `e30810074`.
 
 - 2026-12-12: worktree creado, exploración hecha, documento creado.
 - 2026-12-12: T1 hecha (resumen de tipados); RED y GREEN, en la CI de la PR. `archive integrate --odd resumen-tipados --check` compone `integration-plugins`.
+- 2026-12-12: T2 hecha (`no_writes`); `integrations_time.go` sigue en 874 líneas (el estado y el código de salida van en `integrations_dryrun.go`).
 
 ## Siguiente paso
 
-T2.
+T3.
 
 ## Spec viva
 
-RF-INT-28 y RF-INT-29 resumen también los documentos tipados activados y dejan `artifact_missing` para un cambio sin `spec.md` ni tipados activados (H-162).
+RF-INT-28 y RF-INT-29 resumen también los documentos tipados activados y dejan `artifact_missing` para un cambio sin `spec.md` ni tipados activados (H-162); RF-INT-35 da `status: no_writes` a `summary push --dry-run` y `time record --dry-run` cuando el tracker no necesita ninguna escritura (H-156).
 
 ### Capacidad: integration-plugins
 
@@ -176,4 +177,73 @@ El resumen de la spec DEBE generarse con un renderizador en un paquete hoja prop
 - **DADO** un párrafo con `` `ensure` `` y `**DEBE**`
 - **CUANDO** se renderiza el resumen
 - **ENTONCES** el HTML contiene `<code>ensure</code>` y `<strong>DEBE</strong>`
+
+### Requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
+
+`axiom integrations summary push`, `axiom integrations tasks create`, `axiom integrations time record --hours`, `axiom integrations emit` y `axiom integrations sync` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push`, `time record` y `tasks create` salen con `status: dry_run` cuando no hay ningún rechazo; `summary push` y `time record` DEBEN salir en su lugar con `status: no_writes` cuando el tracker no necesita ninguna escritura (ninguna escritura prevista), y la salida de texto DEBE decir que no hay nada que escribir; `tasks create` marca además `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`, tampoco cuando el tracker no necesita ninguna escritura (una Task que ya existe y se encuentra por su marca sale con su resultado, `found_by_mark`, sin vínculo). `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`). `emit --dry-run` DEBE aplicar las mismas validaciones que `emit` y entregar el evento a cada plugin activo que lo escucha con las escrituras anotadas en vez de enviadas; NO DEBE tomar el cerrojo, encolar en `.integrations-outbox.yaml`, contar intentos ni fusionar vínculos. Su salida DEBE llevar, por plugin, en `preview`, la clave, el plugin y un resultado (`planned` si anotó escrituras, `no_writes` si habría terminado sin escribir, `failed` con el error saneado, o `plugin_not_configured`), y DEBE salir con `1` si alguna entrega fallaría o no tiene plugin, y con `0` en otro caso. `sync --dry-run` DEBE tratar las mismas carpetas y aplicar la misma guarda que `sync`, y entregar en ensayo a su plugin, en orden de encolado, cada operación que el `sync` real reintentaría; NO DEBE tomar el cerrojo, cambiar `.integrations-outbox.yaml` ni `integrations.yaml` ni contar intentos, y con `--discard` y `--retry-abandoned` solo DEBE decir qué operaciones descartaría y reactivaría. Su salida DEBE llevar, por cambio, el resultado de cada operación en `preview` (los mismos valores que `emit --dry-run`), sus escrituras en `plannedWrites` y las abandonadas que no se reactivarían en `abandoned`, y DEBE salir con `1` si el `sync` real dejaría alguna operación en la cola (una entrega que fallaría o no tiene plugin, una abandonada sin reactivar o una carpeta que la guarda salta) y con `0` en otro caso. Las emisiones automáticas de los verbos (`gate record`, `branch ensure --role`, el archivo) no tienen simulación.
+(Previously: `summary push --dry-run` y `time record --dry-run` salían con `status: done` cuando el tracker no necesitaba ninguna escritura; antes, `sync` no admitía `--dry-run` y siempre reintentaba de verdad, y `tasks create --dry-run` salía con `status: done`)
+
+#### Scenario: `summary push --dry-run`
+
+- **DADO** un cambio con deltas de spec y su work item vinculado
+- **CUANDO** se ejecuta `axiom integrations summary push --change x --dry-run --json`
+- **ENTONCES** sale con `0`, `status: dry_run` y un `PATCH` previsto sobre el work item con la descripción
+- **Y** el servidor no recibe ningún `PATCH` y no se escribe `.tracker-notes.yaml`
+
+#### Scenario: `summary push --dry-run` sin nada que escribir
+
+- **DADO** un cambio cuyo resumen y etiquetas ya están en el work item tras un `summary push`
+- **CUANDO** se ejecuta `axiom integrations summary push --change x --dry-run --json`
+- **ENTONCES** sale con `0`, `status: no_writes`, `dryRun: true` y `plannedWrites` vacío
+- **Y** la salida de texto dice que no hay nada que escribir y el servidor no recibe ningún `PATCH`
+
+#### Scenario: `tasks create --dry-run`
+
+- **DADO** un cambio con estimación en `design.md` y sin Task vinculada
+- **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
+- **ENTONCES** sale con `0` y `status: dry_run`, y el rol sale `dry_run` con un `POST` previsto de una Task
+- **Y** no se crea la Task ni el vínculo
+
+#### Scenario: `tasks create --dry-run` con la Task ya creada
+
+- **DADO** la Task del rol ya creada en el tracker, con su marca, y sin vínculo en `integrations.yaml`
+- **CUANDO** se ejecuta `axiom integrations tasks create --change x --dry-run --json`
+- **ENTONCES** el rol sale `found_by_mark` con código `0`
+- **Y** `integrations.yaml` no cambia y no se crea otra Task
+
+#### Scenario: `time record --dry-run`
+
+- **DADO** el rol con su Task vinculada e iniciada
+- **CUANDO** se ejecuta `axiom integrations time record --change x --role fullstack --hours 2 --dry-run --json`
+- **ENTONCES** sale con `status: dry_run` y un `PATCH` previsto de la Task
+- **Y** no se escriben horas, imputación ni intención
+
+#### Scenario: `emit --dry-run`
+
+- **DADO** un plugin activo que escucha `role.start` y el rol `fullstack` en el roster sellado
+- **CUANDO** se ejecuta `axiom integrations emit --change x --event role.start --role fullstack --dry-run --json`
+- **ENTONCES** sale con `0`, `dryRun: true`, el plugin en `preview` con `planned` y su escritura en `plannedWrites`
+- **Y** el plugin no registra ninguna entrega y no se escriben `.integrations-outbox.yaml` ni `integrations.yaml`
+
+#### Scenario: `emit --dry-run` con una entrega que fallaría
+
+- **DADO** el mismo plugin fallando
+- **CUANDO** se ejecuta `axiom integrations emit --change x --event role.start --role fullstack --dry-run --json`
+- **ENTONCES** sale con `1` y el plugin en `preview` con `failed` y el error saneado
+- **Y** no se encola nada
+
+#### Scenario: `sync --dry-run`
+
+- **DADO** una operación pendiente de `gate.spec.approved` en la cola del cambio
+- **CUANDO** se ejecuta `axiom integrations sync --dry-run --json`
+- **ENTONCES** sale con `0`, `dryRun: true`, la operación en `preview` con `planned` y su escritura en `plannedWrites`
+- **Y** el plugin no registra ninguna entrega, `.integrations-outbox.yaml` no cambia y no se escribe `integrations.yaml`
+
+#### Scenario: `sync --dry-run` con una entrega que fallaría
+
+- **DADO** la misma operación y el plugin fallando
+- **CUANDO** se ejecuta `axiom integrations sync --dry-run`
+- **ENTONCES** sale con `1` y explica por stderr que la entrega fallaría, con el error saneado
+- **Y** la operación sigue en la cola con los mismos intentos
+
 ```
