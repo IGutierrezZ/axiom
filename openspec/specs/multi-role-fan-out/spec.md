@@ -53,12 +53,29 @@ El motor DEBE soportar la lectura y cómputo de progreso de tareas atomizadas po
 
 ### Requirement: Informes de Verificación Aislados por Rol (RF-FAN-03)
 
-Cada rol participante DEBE emitir su informe de verificación independiente bajo la nomenclatura `verify-report.<rol>.md` (ej. `verify-report.backend.md`, `verify-report.frontend.md`).
+Cada rol participante DEBE emitir su informe de verificación independiente bajo la nomenclatura `verify-report.<rol>.md` (ej. `verify-report.backend.md`, `verify-report.frontend.md`). El veredicto del informe que leen la barrera, `axiom role status` y `GET /api/roles` sale de la primera línea que empieza por `verdict:`; si el informe no tiene ninguna, sale de su última línea `**Estado:**`, la que escribe el verify por rol: `**Estado:** limpio` equivale al veredicto `pass` y cualquier otro valor (`**Estado:** no limpio — <motivo>`) al veredicto `fail`. Un informe sin ninguna de las dos líneas deja el rol sin verificar.
+(Previously: el veredicto solo se leía de una línea `verdict:`, que el verify por rol no escribe, así que un informe `**Estado:** limpio` dejaba el rol sin verificar)
 
 #### Scenario: Verificación individual de rol
 - **DADO** un archivo `verify-report.frontend.md` con veredicto `pass`
 - **CUANDO** el motor inspecciona la evidencia del rol
 - **ENTONCES** el rol `frontend` es evaluado como verificado exitosamente
+
+#### Scenario: Informe de verify por rol con estado limpio
+- **DADO** un rol `backend` (`blocking`) con sus tareas completadas y un `verify-report.backend.md` sin línea `verdict:` cuya última línea de estado es `**Estado:** limpio`
+- **CUANDO** se evalúa la barrera de sincronización
+- **ENTONCES** el rol `backend` cuenta como verificado con veredicto `pass`
+- **Y** la barrera no lo reporta como bloqueo
+
+#### Scenario: Informe de verify por rol con estado no limpio
+- **DADO** un `verify-report.backend.md` sin línea `verdict:` con `**Estado:** no limpio — faltan pruebas`
+- **CUANDO** se evalúa la barrera
+- **ENTONCES** el rol `backend` tiene veredicto `fail` y no cuenta como verificado
+
+#### Scenario: La línea verdict manda sobre el estado
+- **DADO** un informe con `verdict: fail` y `**Estado:** limpio`
+- **CUANDO** el motor inspecciona la evidencia del rol
+- **ENTONCES** el veredicto es `fail`
 
 ---
 

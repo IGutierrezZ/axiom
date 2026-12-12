@@ -43,9 +43,9 @@ Tipo: bug
 
 ## Tareas
 
-- [ ] **T1** · H-169: `EvaluateBarrier` acepta `**Estado:** limpio` como verificado (y `no limpio` como fallido) cuando el informe no tiene `verdict:`; pruebas de barrera con informe `limpio`, `no limpio`, con las dos líneas y con varias `**Estado:**`. Ruta: inline.
-- [ ] **T2** · H-154: `parseODDDoc` cuenta con `multirole.ScanTaskLines` y salta las vallas también para los encabezados con casilla; casos de prueba de casillas y encabezados dentro de bloques ``` y ~~~. Ruta: inline.
-- [ ] **T3** · Cierre: delta de RF-FAN-03 integrada con `axiom archive integrate --odd barrera-estado`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Ruta: inline.
+- [x] **T1** · H-169: `EvaluateBarrier` acepta `**Estado:** limpio` como verificado (y `no limpio` como fallido) cuando el informe no tiene `verdict:`; pruebas de barrera con informe `limpio`, `no limpio`, con las dos líneas y con varias `**Estado:**`. Ruta: inline.
+- [x] **T2** · H-154: `parseODDDoc` cuenta con `multirole.ScanTaskLines` y salta las vallas también para los encabezados con casilla; casos de prueba de casillas y encabezados dentro de bloques ``` y ~~~. Ruta: inline.
+- [x] **T3** · Cierre: delta de RF-FAN-03 integrada con `axiom archive integrate --odd barrera-estado`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Ruta: inline.
 
 Ruta de todas las tareas: inline (unidades de menos de 100 líneas, sin disparadores de delegación).
 
@@ -98,3 +98,4 @@ Cada rol participante DEBE emitir su informe de verificación independiente bajo
 - 2026-12-12: exploración y documento.
 - 2026-12-12: T1 en `a407a1588` (`reportVerdict` en `barrier.go`; pruebas en `internal/multirole/barrier_estado_test.go`). `gofmt -l` y `go vet ./internal/multirole` limpios; RED/GREEN, en la CI de la PR.
 - 2026-12-12: T2: `multirole.FencedLines` (extraída de `ScanTaskLines`, sin cambio de comportamiento) y `parseODDDoc` con `ScanTaskLines` + `FencedLines`; casos nuevos en `TestParseODDDoc` y `TestParseODDDocIgnoresCheckboxesInsideFencesAndTheDeltaStillMayNotHaveThem` (antes afirmaba lo contrario). `gofmt -l`, `go vet ./internal/multirole ./internal/dashboard` y `deadcode-ratchet` limpios. Efecto colateral aceptado: el listado ODD reconoce también las viñetas `*` y numeradas, como `axiom sdd status` (H-85).
+- 2026-12-12: T2 en `dc386d07d`. T3: `axiom archive integrate --odd barrera-estado` compone RF-FAN-03 en `openspec/specs/multi-role-fan-out/spec.md` (sin provisionales: el documento no cambia). Revisadas a mano las guardas: ninguna función de producción tocada se acerca a 150 líneas ni ningún fichero a 800 (`TestProductionSizesDoNotGrow`), y el diff no añade ningún `REQ-n.m` (`TestRepositoryLegacyIDResidues`). Las casillas marcan lo comprobado en local; las pruebas se confirman en la CI de la PR.
