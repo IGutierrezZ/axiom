@@ -1760,62 +1760,6 @@ func runProjectAdd(args []string) {
 	}
 }
 
-// projectAddCommand es el cuerpo de `axiom project add` con sus salidas inyectadas, para
-// probarlo sin terminar el proceso. Devuelve el código de salida: 0, 1 ante un error y 2 ante
-// una opción desconocida. Las opciones van antes de la ruta posicional.
-func projectAddCommand(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("project add", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	nameFlag := fs.String("name", "", "Nombre descriptivo del proyecto")
-	topologyFlag := fs.String("topology", "monorepo-embedded", "Topología del proyecto")
-	worktreeModeFlag := fs.String("worktree-mode", "", "Modo de trabajo personal del proyecto (worktree, in_place, ask); sin él se pregunta en una terminal interactiva")
-	worktreeRootFlag := fs.String("worktree-root", "", "Raíz absoluta de los worktrees del proyecto; sin ella se pregunta en una terminal interactiva")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-
-	if len(fs.Args()) == 0 {
-		fmt.Fprintln(stdout, "Error: debes especificar la ruta del directorio. Ej: 'axiom project add C:\\repos\\ludeka'")
-		return 1
-	}
-	targetPath := fs.Args()[0]
-
-	hubMgr, err := hub.NewManager("")
-	if err != nil {
-		fmt.Fprintf(stdout, "[ERROR] No se pudo cargar el gestor de Hub: %v\n", err)
-		return 1
-	}
-
-	// La carpeta maestra del valor por defecto de la raíz es la ruta absoluta del proyecto.
-	master, err := filepath.Abs(targetPath)
-	if err != nil {
-		fmt.Fprintf(stdout, "[ERROR] Ruta inválida: %v\n", err)
-		return 1
-	}
-	prefs, err := registrationWorktreePrefs(*worktreeModeFlag, *worktreeRootFlag, master)
-	if err != nil {
-		fmt.Fprintf(stdout, "[ERROR] Preferencias de worktree no válidas: %v\n", err)
-		return 1
-	}
-
-	rec, err := hubMgr.RegisterWithWorktreePrefs(targetPath, *nameFlag, *topologyFlag, prefs)
-	if err != nil {
-		fmt.Fprintf(stdout, "[ERROR] Error registrando proyecto: %v\n", err)
-		return 1
-	}
-
-	fmt.Fprintf(stdout, "[OK] Proyecto registrado en el Hub global:\n")
-	fmt.Fprintf(stdout, "  - ID:        %s\n", rec.ID)
-	fmt.Fprintf(stdout, "  - Nombre:    %s\n", rec.Name)
-	fmt.Fprintf(stdout, "  - Ruta:      %s\n", rec.Path)
-	fmt.Fprintf(stdout, "  - Topología: %s\n", rec.Topology)
-	printWorktreePrefs(stdout, *rec)
-	return 0
-}
-
 func runProjectRemove(args []string) {
 	if len(args) == 0 {
 		fmt.Println("Error: debes especificar el ID o ruta del proyecto a desvincular. Ej: 'axiom project remove ludeka'")

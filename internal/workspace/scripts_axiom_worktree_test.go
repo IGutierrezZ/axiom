@@ -75,7 +75,9 @@ func newWrapperFixture(t *testing.T) *wrapperFixture {
 		t.Skip("git no está disponible")
 	}
 
-	root := t.TempDir()
+	// Una carpeta con un carácter no ASCII, como el perfil de muchos usuarios de Windows: los
+	// resguardos y los scripts deben leer las rutas en UTF-8 (H-161).
+	root := filepath.Join(t.TempDir(), "raíz")
 	f := &wrapperFixture{
 		root:   root,
 		proj:   filepath.Join(root, "proj"),
@@ -191,13 +193,13 @@ func (f *wrapperFixture) installPowerShellStubs(t *testing.T) {
 	axiom := `Add-Content -LiteralPath $env:AXIOM_STUB_LOG -Value ('axiom ' + ($args -join ' '))
 if ($args[0] -eq 'branch' -and $args[1] -eq '--help') { exit [int]$env:AXIOM_STUB_HELP_EXIT }
 switch ("$($args[0]) $($args[1])") {
-    'branch ensure' { Get-Content -Raw -LiteralPath $env:AXIOM_STUB_ENSURE_JSON }
-    'branch status' { Get-Content -Raw -LiteralPath $env:AXIOM_STUB_STATUS_JSON }
+    'branch ensure' { Get-Content -Raw -Encoding UTF8 -LiteralPath $env:AXIOM_STUB_ENSURE_JSON }
+    'branch status' { Get-Content -Raw -Encoding UTF8 -LiteralPath $env:AXIOM_STUB_STATUS_JSON }
     'branch done'   {
         # Las primeras AXIOM_STUB_DONE_FAILS llamadas fallan como un borrado denegado.
         $counter = "$env:AXIOM_STUB_LOG.done"
         $n = 1
-        if (Test-Path -LiteralPath $counter) { $n = [int](Get-Content -LiteralPath $counter) + 1 }
+        if (Test-Path -LiteralPath $counter) { $n = [int](Get-Content -Encoding UTF8 -LiteralPath $counter) + 1 }
         Set-Content -LiteralPath $counter -Value $n
         if ($n -le [int]("0" + $env:AXIOM_STUB_DONE_FAILS)) { 'error: Permission denied'; exit 1 }
         'done ok'
@@ -211,7 +213,7 @@ if ($args[0] -eq 'pr' -and $args[1] -eq 'view') {
     if ($states.Count -eq 0) { exit 1 }
     $counter = "$env:AXIOM_STUB_LOG.view"
     $n = 1
-    if (Test-Path -LiteralPath $counter) { $n = [int](Get-Content -LiteralPath $counter) + 1 }
+    if (Test-Path -LiteralPath $counter) { $n = [int](Get-Content -Encoding UTF8 -LiteralPath $counter) + 1 }
     Set-Content -LiteralPath $counter -Value $n
     $token = $states[[Math]::Min($n, $states.Count) - 1]
     if ($token -eq 'ERR503') { Write-Error 'HTTP 503: Service Unavailable'; exit 1 }

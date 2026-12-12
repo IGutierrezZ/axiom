@@ -986,7 +986,7 @@ Los agentes consultan el código con CodeGraph directamente: por su MCP, que Axi
 Para acelerar el flujo tras finalizar un incremento o generar una release:
 
 1. **Actualización local tras archivar un incremento (`scripts/post-archive-sync.ps1`):**  
-   Tras mergear y archivar un cambio en `main`, este script alinea la rama `main` local, recompila el binario `axiom` con `go install ./cmd/axiom` y ejecuta `axiom sync --scope=workspace` en tu máquina para dejar el entorno 100% operativo al instante.
+   Tras mergear y archivar un cambio en `main`, este script avanza en rápido la rama `main` del checkout principal (sin cambiar de rama) y ejecuta en él `axiom sync --scope=workspace`. Se puede lanzar desde el checkout principal o desde un worktree. No compila: el `axiom` del `PATH` se actualiza con el instalador de una release.
 2. **Lanzamiento de Release Oficial (`scripts/release-milestone.ps1`):**  
    Cuando un incremento represente un hito mayor consolidado, se ejecuta pasando el número de versión (ej. `./scripts/release-milestone.ps1 -Version v0.2.0`). El script valida que el repositorio esté limpio, genera el tag anotado en Git y hace `push` hacia GitHub, disparando el flujo automatizado de GoReleaser sin intervención manual.
 
