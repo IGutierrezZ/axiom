@@ -283,6 +283,15 @@ func (s Set) LocalStateGlobs() []string {
 // caen fuera de la raíz git o son la propia raíz se descartan. Es el único punto que compone la
 // lista cerrada: `axiom sdd publish` y el estado de publicación del status la comparten, de modo
 // que no pueden divergir.
+//
+// Suposición (H-165): el workspaceRoot, al que son relativas las rutas declaradas y donde se busca
+// la configuración (`<workspaceRoot>/axiom.yaml`), está dentro del repositorio que se publica, como
+// padre del planning home. Es exacto cuando el planning home está bajo la raíz git; si el planning
+// home es la propia raíz git, el workspaceRoot se toma como esa raíz. En un multirepo con
+// `axiom.yaml` en la carpeta maestra, fuera del repositorio de specs, una ruta declarada que apunta
+// a otro repositorio (`../Repo.App/docs`), una absoluta o la propia raíz se descartan sin aviso: no
+// es documentación que este repositorio pueda publicar, y quien la necesite la publica desde el
+// suyo. Un `axiom.yaml` fuera del repositorio nunca aparece en sus commits, así que Foreign no lo ve.
 func FromWorkspace(planningRel, change string, declared Declared) (Set, error) {
 	wsRel := workspaceRelative(planningRel)
 	return New(planningRel, change, Declared{

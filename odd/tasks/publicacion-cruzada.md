@@ -52,7 +52,7 @@ Base: `origin/main` `7916e301a`.
 ## Tareas
 
 - [x] **T1 · H-164.** `--include-change <otro>` (repetible) en `axiom sdd publish`: las rutas del cambio incluido no son ajenas ni código; con él suben juntos los commits de los dos cambios y la salida (`includedChanges` y texto) lista ambos; sin él la negativa no cambia salvo su continuación, que propone repetir la orden con la bandera. Validación: el propio cambio, un nombre inválido o la publicación acotada se rechazan. Pruebas en `sddpublish` (bloqueo mutuo resuelto, un tercer cambio sigue negándose, la continuación propone la bandera, código en un commit del cambio incluido sigue siendo código, validación) y en `cli` (bandera, salida de texto). Delta de RF-PUB-04; ayuda; manual. Evidencia: commit `fix(publish)`; `TestPublishIncludeChangeUnblocksTwoMixedChanges`, `TestPublishIncludeChangeStillRefusesAChangeItDoesNotName`, `TestPublishIncludedChangeWithCodeIsStillCode`, `TestPublishIncludeChangeRejectsAnInvalidRequest`, `TestSDDPublishTextListsTheIncludedChanges` y los casos de uso de `TestSDDPublishUsageErrorsHaveNoEffects`; RED y GREEN, en la CI. `Publisher.Run` sigue en 217 líneas.
-- [ ] **T2 · H-165.** Comentario en `FromWorkspace` con la suposición y lo que se descarta, y prueba del caso multirepo (repositorio de specs con el planning home en `openspec/`, rutas que apuntan a otro repositorio, configuración en la raíz).
+- [x] **T2 · H-165.** Comentario en `FromWorkspace` con la suposición y lo que se descarta, y prueba del caso multirepo (repositorio de specs con el planning home en `openspec/`, rutas que apuntan a otro repositorio, configuración en la raíz). Evidencia: commit `docs(docpaths)`; `TestFromWorkspaceAssumesTheWorkspaceRootInsideThePublishedRepository`, en la CI.
 - [ ] **T3 · Cierre.** `axiom archive integrate --odd publicacion-cruzada`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`.
 
 ## Criterios de aceptación
@@ -74,10 +74,11 @@ Base: `origin/main` `7916e301a`.
 
 - 2026-12-12: worktree creado, exploración hecha, documento creado.
 - 2026-12-12: T1 hecha (`--include-change`); `archive integrate --odd publicacion-cruzada --check` compone `sdd-docs-publication`.
+- 2026-12-12: T2 hecha (comentario y prueba de la suposición de `FromWorkspace`).
 
 ## Siguiente paso
 
-T2.
+T3.
 
 ## Spec viva
 
