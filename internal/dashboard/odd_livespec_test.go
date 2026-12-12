@@ -8,8 +8,8 @@ import (
 )
 
 // RF-OLS-01: la sección `## Spec viva` NO DEBE alterar el listado ni el recuento de
-// casillas del documento ODD. El listado cuenta las casillas también dentro de vallas, y
-// por eso ParseFeatureDoc rechaza una casilla dentro de la delta.
+// casillas del documento ODD. El listado no cuenta las casillas de las vallas (H-154), y
+// ParseFeatureDoc sigue rechazando una casilla dentro de la delta.
 
 const oddWithoutSpecSection = `# ODD · facturacion
 
@@ -48,12 +48,12 @@ func TestParseODDDocCountsTheSameWithAndWithoutTheSpecSection(t *testing.T) {
 	}
 }
 
-func TestParseODDDocCountsCheckboxesInsideFencesSoTheDeltaMayNotHaveThem(t *testing.T) {
+func TestParseODDDocIgnoresCheckboxesInsideFencesAndTheDeltaStillMayNotHaveThem(t *testing.T) {
 	t.Parallel()
 	withCheckbox := oddWithoutSpecSection + strings.Replace(oddSpecSection, "- **DADO** un formulario válido", "- [ ] un formulario válido", 1)
 
-	if got := parseODDDoc(withCheckbox); got.Total != 4 {
-		t.Fatalf("Total = %d: el listado cuenta la casilla de la valla (premisa de la regla checkbox_in_delta)", got.Total)
+	if got := parseODDDoc(withCheckbox); got.Total != 3 || got.Completed != 1 {
+		t.Fatalf("Total=%d Completed=%d: el listado no cuenta la casilla de la valla (H-154)", got.Total, got.Completed)
 	}
 	_, err := livespec.ParseFeatureDoc("facturacion", []byte(withCheckbox))
 	if err == nil || !strings.Contains(err.Error(), "checkbox_in_delta") {

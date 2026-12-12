@@ -34,6 +34,11 @@ func TestParseODDDoc(t *testing.T) {
 		{"sin tareas", "# ODD: vacío\n\nTexto.\n", "vacío", 0, 0},
 		{"finales de línea CRLF", "# ODD: crlf\r\n- [x] a\r\n- [ ] b\r\n", "crlf", 2, 1},
 		{"solo cuenta el primer título", "# ODD: uno\n# Otro\n- [ ] a\n", "uno", 1, 0},
+		// H-154: lo que está dentro de un bloque de código vallado es un ejemplo y no cuenta.
+		{"casillas y encabezados dentro de un bloque de código", "# ODD: x\n- [x] T1\n\n```markdown\n- [ ] ejemplo\n### [ ] T9 · ejemplo\n```\n- [ ] T2\n", "x", 2, 1},
+		{"bloque de virgulillas", "# ODD: x\n~~~\n- [x] ejemplo\n~~~\n- [ ] T1\n", "x", 1, 0},
+		{"subpasos dentro de un bloque de código", "# ODD: x\n```\n  - [x] a\n```\n  - [ ] b\n", "x", 1, 0},
+		{"bloque de código con CRLF", "# ODD: x\r\n```\r\n- [x] ejemplo\r\n```\r\n- [ ] T1\r\n", "x", 1, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
