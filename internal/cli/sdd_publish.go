@@ -34,6 +34,9 @@ Si la rama tiene commits sin subir de axiom.yaml y ningún documento de otro cam
 cambio y lo avisa (config_commits_included). Si tiene commits sin subir con documentos de otro
 cambio, se niega (foreign_docs_unpublished) salvo que nombres ese cambio con --include-change: entonces
 sube también esos commits y la salida lista los dos cambios. Sin la bandera nunca publica trabajo ajeno.
+En un multirepo, si las tareas del cambio nombran rutas con .. o absolutas, se niega sin escribir nada
+(task_paths_not_portable): cada ruta de código empieza por el nombre del repositorio declarado en
+axiom.yaml.
 
 No consulta compuertas: publica los documentos tal como están en disco, aprobados o no. La
 aprobación de una parada la registra axiom sdd gate record; publish no la exige ni la cambia.

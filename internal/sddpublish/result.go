@@ -82,6 +82,7 @@ const (
 	CodeReplayFailed            Code = "replay_failed"
 	CodeConfigCommitsIncluded   Code = "config_commits_included"
 	CodeIncludeChangeRejected   Code = "include_change_rejected"
+	CodeTaskPathsNotPortable    Code = "task_paths_not_portable"
 )
 
 // labels son las etiquetas en castellano de los códigos propios de la publicación.
@@ -106,6 +107,7 @@ var labels = map[Code]string{
 	CodeReplayFailed:            "la reproducción del push falló",
 	CodeConfigCommitsIncluded:   "la configuración sube con este cambio",
 	CodeIncludeChangeRejected:   "cambio incluido no admitido",
+	CodeTaskPathsNotPortable:    "rutas de tareas no portables en un multirepo",
 }
 
 // Label devuelve la etiqueta en castellano de un código: la propia de la publicación o, si es
