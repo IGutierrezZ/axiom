@@ -33,30 +33,6 @@ El mecanismo de edición dirigida con verificación nativa y traza (REQ-24.50 a 
 | inc-99-ejemplo | 03_Modelo_Datos.md | inc-99-ejemplo | modified | integrated |
 | inc-99-ejemplo | 04_Flujos_Negocio.md | inc-99-ejemplo | added | pending |
 
-## Requerimientos de un vistazo
-
-| ID | Requerimiento | Garantía principal |
-|---|---|---|
-| REQ-24.38 | Composición nativa intacta sin perfil | Byte a byte como hasta ahora |
-| REQ-24.39 | Reconocimiento de requisitos e identidad | Por patrón, nivel e ID o título |
-| REQ-24.40 | Rechazo de IDs duplicados | Operación ambigua rechazada, resto operable |
-| REQ-24.41 | Frontera de bloque por nivel | Subsecciones dentro; contiguas fuera, con aviso |
-| REQ-24.42 | Formato del delta, render y frontera del cuerpo | Delta nativo, encabezado por plantilla, cuerpo íntegro sin encabezados que cierren el bloque, con detección temprana |
-| REQ-24.43 | ADDED con ubicación explícita | ID provisional, definitivo asignado en archive |
-| REQ-24.44 | MODIFIED, REMOVED y RENAMED por ID | Cambiar el título es MODIFIED; no se renumera |
-| REQ-24.45 | Fidelidad de bytes | LF, CRLF y BOM preservados |
-| REQ-24.46 | Validación completa antes de escribir | Todo o nada |
-| REQ-24.47 | `axiom sdd archive-compose` con `--cwd` y `--document` | Documento y perfil desde `axiom.yaml` |
-| REQ-24.48 | Dominio no declarado | Rechazado; nunca crea `openspec/specs/<dominio>` |
-| REQ-24.49 | Precondiciones de la integración | Git y árbol limpio; registros del proyecto intactos |
-| REQ-24.50 | Integración dirigida de documentos de prosa | Sección del cambio por edición dirigida |
-| REQ-24.51 | Verificación nativa | Presencia, anclas y alcance por diff |
-| REQ-24.52 | Traza de integración | Por entrada, en el cambio y en el informe |
-| REQ-24.53 | Modo solo registro | Entradas pendientes sin editar el documento |
-| REQ-24.54 | Lectura de la baseline por las fases | Localizador del status, sin rutas fijas; `sdd-spec` ejecuta la comprobación previa |
-| REQ-24.59 | Sustitución de los IDs provisionales | Todo el texto integrado usa los IDs definitivos; correspondencia única y en la traza |
-| REQ-24.61 | Escenarios `include` u `omit` | El bloque del proyecto no impone el formato de escenarios si el documento lo declara |
-
 ## No cubre esta capacidad
 
 - Actualizar `REGISTRO_INCREMENTOS.md` ni `REGISTRO_BUGS.md` del proyecto.

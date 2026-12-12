@@ -225,7 +225,7 @@ entries:
     reason: "requisito retirado sin equivalente vivo"
   - paths: ["openspec/specs/spec-baseline-integration/spec.md"]
     scope: all
-    tokens: [REQ-24.38, REQ-24.39, REQ-24.40, REQ-24.41, REQ-24.42, REQ-24.43, REQ-24.44, REQ-24.45, REQ-24.46, REQ-24.47, REQ-24.48, REQ-24.49, REQ-24.50, REQ-24.51, REQ-24.52, REQ-24.53, REQ-24.54, REQ-24.59, REQ-24.61]
+    tokens: [REQ-24.46, REQ-24.49, REQ-24.50, REQ-24.52, REQ-24.59]
     category: legacy-citation
     reason: "requisito retirado sin equivalente vivo"
   - paths: ["openspec/specs/workspace-topology/spec.md"]
