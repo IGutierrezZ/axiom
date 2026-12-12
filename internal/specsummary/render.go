@@ -31,15 +31,19 @@ const (
 
 // Requirement es un requisito del modelo. Title es el título tal como debe verse (en un
 // RENAMED, el nombre nuevo); RenamedFrom es el título anterior, solo en un RENAMED;
-// Paragraph es el primer párrafo normativo, ya extraído (puede ser vacío).
+// Paragraph es el primer párrafo normativo, ya extraído (puede ser vacío). Document es el
+// título legible del tipo de documento de spec tipado de una entrada (p. ej. «Glosario»,
+// H-162) y va vacío en un requisito de `spec.md`.
 type Requirement struct {
 	Title       string
 	Paragraph   string
 	Operation   Operation
 	RenamedFrom string
+	Document    string
 }
 
-// Capability es una capacidad con sus requisitos, en el orden del fichero.
+// Capability es una capacidad con sus requisitos, en el orden del fichero, seguidos de las
+// entradas de sus documentos tipados.
 type Capability struct {
 	Name         string
 	Requirements []Requirement
@@ -117,16 +121,21 @@ func write(caps []Capability, paragraphs bool, keep int) string {
 	return b.String()
 }
 
-// paragraph compone el contenido del `p` de un requisito: el marcador de la operación en
-// `strong` (REMOVED y RENAMED) seguido del primer párrafo con su marcado en línea.
+// paragraph compone el contenido del `p` de un requisito: el tipo del documento tipado de
+// una entrada en `strong`, el marcador de la operación en `strong` (REMOVED y RENAMED) y el
+// primer párrafo con su marcado en línea. Los marcadores se conservan sin el párrafo.
 func paragraph(r Requirement, withText bool) string {
-	var marker string
+	var markers []string
+	if r.Document != "" {
+		markers = append(markers, "<strong>"+html.EscapeString(r.Document)+".</strong>")
+	}
 	switch r.Operation {
 	case OpRemoved:
-		marker = "<strong>Retirado.</strong>"
+		markers = append(markers, "<strong>Retirado.</strong>")
 	case OpRenamed:
-		marker = "<strong>Renombrado desde:</strong> " + html.EscapeString(r.RenamedFrom)
+		markers = append(markers, "<strong>Renombrado desde:</strong> "+html.EscapeString(r.RenamedFrom))
 	}
+	marker := strings.Join(markers, " ")
 	text := ""
 	if withText && strings.TrimSpace(r.Paragraph) != "" {
 		text = inline(r.Paragraph)

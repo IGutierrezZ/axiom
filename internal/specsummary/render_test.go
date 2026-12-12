@@ -244,3 +244,31 @@ func FuzzRenderEscapes(f *testing.F) {
 		}
 	})
 }
+
+// H-162: una entrada de un documento tipado se resume con su título en `h3` y su tipo en
+// `strong` al principio del `p`, antes del marcador de la operación; sin párrafos, el tipo se
+// conserva igual que los marcadores de operación.
+func TestRenderTypedEntryCarriesItsDocumentType(t *testing.T) {
+	m := Model{Capabilities: []Capability{{Name: "cobros", Requirements: []Requirement{
+		{Title: "Cobro (prov:CO:1)", Paragraph: "El sistema DEBE cobrar.", Operation: OpAdded},
+		{Title: "Recibo", Paragraph: "Justificante de un `cobro`.", Operation: OpAdded, Document: "Glosario"},
+		{Title: "Factura", Paragraph: "Ya no se usa.", Operation: OpRemoved, Document: "Modelo de datos"},
+	}}}}
+	want := strings.Join([]string{
+		"<h2>cobros</h2>",
+		"<h3>Cobro (prov:CO:1)</h3>",
+		"<p>El sistema DEBE cobrar.</p>",
+		"<h3>Recibo</h3>",
+		"<p><strong>Glosario.</strong> Justificante de un <code>cobro</code>.</p>",
+		"<h3>Factura</h3>",
+		"<p><strong>Modelo de datos.</strong> <strong>Retirado.</strong> Ya no se usa.</p>",
+		"",
+	}, "\n")
+	if got := Render(m); got != want {
+		t.Fatalf("Render =\n%s\nwant\n%s", got, want)
+	}
+	bare := write(m.Capabilities, false, -1)
+	if !strings.Contains(bare, "<h3>Recibo</h3>\n<p><strong>Glosario.</strong></p>") || strings.Contains(bare, "Justificante") {
+		t.Fatalf("sin párrafos el tipo se conserva y el texto no:\n%s", bare)
+	}
+}

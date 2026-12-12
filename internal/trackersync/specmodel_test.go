@@ -178,3 +178,69 @@ func TestSpecModelFeedsRendererEndToEnd(t *testing.T) {
 		t.Fatalf("orden del fichero perdido:\n%s", html)
 	}
 }
+
+func writeTyped(t *testing.T, root, capability, docType, text string) {
+	t.Helper()
+	dir := filepath.Join(root, "specs", capability)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, docType+".md"), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const typedGlossary = "## ADDED Entries\n\n### Recibo\n\nJustificante de un cobro.\n\n### Remesa\n\nGrupo de recibos.\n"
+
+// H-162: un cambio que solo tiene documentos tipados activados da un modelo con sus entradas
+// (título, tipo legible y operación), sin IDs; un tipo no activado no se lee.
+func TestSpecModelTypedDocumentsOnly(t *testing.T) {
+	root := t.TempDir()
+	writeTyped(t, root, "cobros", "glosario", typedGlossary)
+	writeTyped(t, root, "cobros", "seguridad", "## ADDED Entries\n\n### Acceso\n\nSolo el titular.\n")
+	writeTyped(t, root, "pagos", "modelo-datos", "## REMOVED Entries\n\n### Factura\n\nYa no se usa.\n")
+
+	got, err := SpecModel(root, SpecModelOptions{Pattern: testPattern(t), Documents: []string{"glosario", "modelo-datos"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []specsummary.Capability{
+		{Name: "cobros", Requirements: []specsummary.Requirement{
+			{Title: "Recibo", Paragraph: "Justificante de un cobro.", Operation: specsummary.OpAdded, Document: "Glosario"},
+			{Title: "Remesa", Paragraph: "Grupo de recibos.", Operation: specsummary.OpAdded, Document: "Glosario"},
+		}},
+		{Name: "pagos", Requirements: []specsummary.Requirement{
+			{Title: "Factura", Paragraph: "Ya no se usa.", Operation: specsummary.OpRemoved, Document: "Modelo de datos"},
+		}},
+	}
+	if !reflect.DeepEqual(got.Model.Capabilities, want) || len(got.IDs) != 0 {
+		t.Fatalf("modelo %+v, IDs %v", got.Model.Capabilities, got.IDs)
+	}
+}
+
+// H-162: sin tipos activados el modelo ignora los documentos tipados, como antes.
+func TestSpecModelIgnoresTypedDocumentsWithoutEnabledTypes(t *testing.T) {
+	root := t.TempDir()
+	writeTyped(t, root, "cobros", "glosario", typedGlossary)
+	got, err := SpecModel(root, SpecModelOptions{Pattern: testPattern(t)})
+	if err != nil || len(got.Model.Capabilities) != 0 {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+}
+
+// H-162: en una capacidad con `spec.md` y tipados, los requisitos van primero (con sus IDs) y
+// después las entradas.
+func TestSpecModelRequirementsBeforeTypedEntries(t *testing.T) {
+	root := t.TempDir()
+	writeSpec(t, root, "beta", mixedDelta)
+	writeTyped(t, root, "beta", "glosario", typedGlossary)
+	got, err := SpecModel(root, SpecModelOptions{Pattern: testPattern(t), Documents: []string{"glosario"}})
+	if err != nil || len(got.Model.Capabilities) != 1 {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+	reqs := got.Model.Capabilities[0].Requirements
+	last := reqs[len(reqs)-1]
+	if reqs[0].Document != "" || last.Title != "Remesa" || last.Document != "Glosario" || len(got.IDs) == 0 {
+		t.Fatalf("orden o IDs inesperados: %+v, IDs %v", reqs, got.IDs)
+	}
+}
