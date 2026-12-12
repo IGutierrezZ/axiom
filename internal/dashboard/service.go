@@ -560,7 +560,7 @@ func (s *Service) GetIncrementDetail(name string) (*IncrementDetailDTO, error) {
 	}
 	path, kind := location.path, location.kind
 
-	summary := s.inspectIncrement(path, filepath.Base(path), kind)
+	summary := s.detailSummary(path, kind)
 	summary.WorktreePath = location.worktreePath
 	summary.Branch = location.branch
 

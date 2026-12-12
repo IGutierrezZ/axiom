@@ -96,6 +96,52 @@ func TestIncrementsKeepFileInferenceWhenTheStatusFails(t *testing.T) {
 	}
 }
 
+// newAppliedEnv es newNextEnv con design y tasks completas y sin verify-report.md: por ficheros, el
+// cambio está listo para la verificación global.
+func newAppliedEnv(t *testing.T, stop sddgate.GateStop) *Service {
+	t.Helper()
+	svc, _, root := newNextEnv(t, stop, nil)
+	changeDir := filepath.Join(root, "openspec", "changes", "c")
+	workspacetest.WriteFile(t, filepath.Join(changeDir, "design.md"), "# design\n")
+	workspacetest.WriteFile(t, filepath.Join(changeDir, "tasks.md"), "- [x] 1.1 hecho\n")
+	return svc
+}
+
+// H-178: la verificación global y el archivo son los que recomienda el status. Tras la última
+// compuerta (`archive`) el cambio está listo para archivar aunque no tenga verify-report.md; el
+// verify global solo se propone cuando el status lo pide (ISO).
+func TestIncrementsReadyForArchiveAndGlobalVerifyFollowTheStatus(t *testing.T) {
+	for _, tt := range []struct {
+		next                 string
+		wantVerify, wantArch bool
+	}{
+		{next: "archive", wantArch: true},
+		{next: "verify", wantVerify: true},
+		{next: "apply"},
+	} {
+		svc := newAppliedEnv(t, sddgate.GateStop{Change: "c", NextRecommended: tt.next})
+		inc := incrementNamed(t, svc, "c")
+		if inc.ReadyForGlobalVerify != tt.wantVerify || inc.ReadyForArchive != tt.wantArch || inc.NextRecommended != tt.next {
+			t.Errorf("nextRecommended %q: ready_for_global_verify %v (se esperaba %v), ready_for_archive %v (se esperaba %v)", tt.next, inc.ReadyForGlobalVerify, tt.wantVerify, inc.ReadyForArchive, tt.wantArch)
+		}
+	}
+}
+
+// H-178: el detalle proyecta el nextRecommended como el listado, para que la cabecera muestre la
+// compuerta pendiente y no proponga la verificación global que inferían los ficheros.
+func TestIncrementDetailFollowsNextRecommended(t *testing.T) {
+	svc := newAppliedEnv(t, gateStopFor("", "integration"))
+
+	detail, err := svc.GetIncrementDetail("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := detail.Summary
+	if s.NextRecommended != "await-gate" || s.PendingGate != "integration" || s.ReadyForGlobalVerify || s.ReadyForArchive {
+		t.Errorf("el detalle sigue el status: nextRecommended %q, pendingGate %q, ready_for_global_verify %v, ready_for_archive %v", s.NextRecommended, s.PendingGate, s.ReadyForGlobalVerify, s.ReadyForArchive)
+	}
+}
+
 func samePath(a, b string) bool {
 	ea, _ := filepath.EvalSymlinks(a)
 	eb, _ := filepath.EvalSymlinks(b)

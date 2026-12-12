@@ -27,7 +27,7 @@ func (s *Service) statusBudget() time.Duration {
 // nativo, que pide a la pasarela de compuertas (H-29, prov:WEB:2). Con `await-gate` apaga las
 // banderas por ficheros que proponen avanzar (spec, design, verificación global y archivo) y las de
 // roles en espera, y anota la compuerta pendiente; con otro valor, «Listo para design» exige
-// `design`. Sin pasarela, o si el status no se puede leer, el resumen queda como lo infirieron los
+// `design`. La verificación global exige siempre `verify` y el archivo, `archive`. Sin pasarela, o si el status no se puede leer, el resumen queda como lo infirieron los
 // ficheros. path es la carpeta del cambio, `<planning home>/changes/<nombre>`: el status se resuelve
 // desde la raíz de su workspace, también cuando el cambio vive en un worktree.
 //
@@ -55,8 +55,13 @@ func (s *Service) withNextRecommended(ctx context.Context, summary IncrementSumm
 	}
 	summary.NextRecommended = stop.NextRecommended
 	summary.ReadyForDesign = summary.ReadyForDesign && stop.NextRecommended == "design"
+	// La verificación global y el archivo son los que recomienda el status: el verify global solo
+	// cuando es obligatorio (ISO), y tras la última compuerta toca archivar aunque no haya
+	// verify-report.md (H-178).
+	summary.ReadyForGlobalVerify = stop.NextRecommended == "verify"
+	summary.ReadyForArchive = stop.NextRecommended == "archive"
 	if stop.NextRecommended == nextAwaitGate {
-		summary.PendingSpec, summary.ReadyForGlobalVerify, summary.ReadyForArchive = false, false, false
+		summary.PendingSpec = false
 		// Lo que espera es una decisión, no el trabajo de un rol (H-147).
 		summary.WaitingRoles, summary.PendingRoles = false, nil
 		if stop.Question != nil {
@@ -64,4 +69,13 @@ func (s *Service) withNextRecommended(ctx context.Context, summary IncrementSumm
 		}
 	}
 	return summary, true
+}
+
+// detailSummary es el resumen del detalle de un cambio, con el `nextRecommended` del status nativo
+// proyectado como en el listado (H-178): la cabecera propone el mismo paso que la fila de Inicio.
+func (s *Service) detailSummary(path, kind string) IncrementSummaryDTO {
+	ctx, cancel := context.WithTimeout(context.Background(), s.statusBudget())
+	defer cancel()
+	summary, _ := s.withNextRecommended(ctx, s.inspectIncrement(path, filepath.Base(path), kind), path)
+	return summary
 }
