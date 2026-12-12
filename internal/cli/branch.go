@@ -145,9 +145,11 @@ desde la integración (el paso a la principal es la release). El modo sale de gi
 repositories[].promotion (por defecto, branch); con ask y sin respuesta, ensure devuelve
 decision_required por repositorio, sin crear nada, y repite la orden con --promotion.
 --promotion branch|release|<repo>=branch|release (repetible) fija el modo del cambio y se registra
-con su origen; <repo> es el nombre del repositorio en el plan. El modo registrado manda y un
---promotion distinto es plan_conflict. No se admite con --archive. Sin main_branch no tiene efecto
-y ensure lo avisa.
+con su origen; <repo> admite los mismos nombres que --branch <repo>=<rama>. Antes de sellar, un
+repositorio de código que aún no está en el plan se acepta pero no tiene efecto todavía (el modo
+se registra con su rama): ensure lo avisa y hay que repetirlo tras sellar. El modo registrado
+manda y un --promotion distinto es plan_conflict. No se admite con --archive. Sin main_branch no
+tiene efecto y ensure lo avisa.
 
 En un multirepo el repositorio de specs se trabaja in situ en su rama de integración:
 ensure nunca crea en él ramas, worktrees ni checkout, y si está en otra rama (o con HEAD
