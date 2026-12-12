@@ -1,0 +1,75 @@
+# ODD: manual de usuario interactivo de Axiom
+
+> **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/manual-interactivo.md`, en la rama `inc/manual-interactivo` (worktree `C:\repos\axiom-wt\manual-interactivo\axiom`, creado desde `origin/main` `e30810074` el 2026-12-12).
+> Espejo de recuperación en Engram: topic `odd/manual-interactivo/tasks`, proyecto `axiom`.
+
+## Objetivo
+
+Un manual de usuario interactivo en HTML que se recorra por menú y enseñe, de forma visual y práctica, todo lo que se hace con Axiom: instalarlo, añadir un proyecto, configurarlo para el equipo y para uno mismo, qué es cada ventana del panel, cómo se ejecutan los agentes y las skills, y cómo se asignan los modelos en Claude Code y en OpenCode. Cada apartado deja sitio para un vídeo corto que se montará después a partir de capturas.
+
+## Problema y porqué
+
+- `docs/manual-de-inicio.md` (995 líneas) es lineal y tiene desfases con el código: presenta `go install` como instalación normal y pide Go 1.25, cuando el camino oficial es la release verificada con minisign y `go.mod` pide 1.27.5.
+- `docs/quickstart.md` y `README.md` saltan de instalar a `axiom install` sin el paso de registrar el proyecto (`axiom init` / `axiom project add`).
+- No hay ninguna guía visual del panel (`axiom ui`) ni del configurador de modelos.
+
+## Alcance autorizado
+
+- `docs/manual/` (nuevo): el manual HTML autocontenido y, más adelante, el guion de vídeos.
+- Correcciones de desfases en `docs/manual-de-inicio.md`, `docs/quickstart.md`, `README.md`, `docs/usage.md` y `docs/agents.md`.
+- Este documento.
+- Fuera de alcance: código de producción y el panel.
+
+## Restricciones
+
+- Sin `go test`, `go build` ni `go run` en local (regla del 2026-12-10). No se toca Go.
+- Datos de ejemplo sintéticos (`portal-clientes`, `checkout-v2`); ningún dato de proyectos reales.
+- El manual reutiliza los tokens del panel (`internal/dashboard/assets/tokens.css`) y sus fuentes autoalojadas por ruta relativa, con alternativa del sistema.
+- No documentar lo que el código no tiene: la pantalla «Código y grafo» de los mockups no existe; no hay TUI.
+- Un commit por tarea, Conventional Commits, sin atribución de IA.
+
+## Modo de trabajo
+
+- TDD: desactivado (fuente: cambio de documentación sin código). Comprobaciones: apertura del HTML en el navegador del panel de la app, consola sin errores, navegación de todas las secciones, y relectura estructural de los `.md`.
+- Rutas: exploración delegada en tres exploradores de solo lectura (`odd-explorer`, sonnet) en paralelo por **presupuesto de evidencia** (instalación y configuración; panel y sistema visual; agentes, skills y modelos). Escritura en línea: el padre ya tiene el contenido sintetizado.
+- Entrega: `single-pr`. `axiom.yaml` no declara `delivery.split_hint_lines`.
+
+## Exploración (resumen de los tres informes)
+
+- **Instalación:** `scripts/install.sh` / `install.ps1` con verificación minisign (`scripts/install.sh:61-91`); `axiom install` / `setup` / `sync` (`internal/cli/install.go:30-47`, `internal/cli/sync.go:124-137`); `upgrade --to` (`internal/app/upgrade_args.go`); `uninstall` (`internal/cli/uninstall.go:35-67`); `doctor [--json] [--bundle]` (`internal/cli/doctor_run.go:27`).
+- **Proyecto:** `axiom init` (`cmd/axiom/main.go:1609-1698`), `axiom project add|list|switch|remove|prune` (`cmd/axiom/main.go:240-261`, `:1766-1817`).
+- **Equipo frente a personal:** `axiom.yaml` versionado (`internal/workspace/types.go:83-94`); hub `~/.axiom/workspaces.json` con `worktree_mode`, `worktree_root`, `autofetch` (`internal/hub/types.go:10-28`); `.axiom/state.json` por proyecto con agentes y modelos (`internal/state/state.go:98-205`).
+- **Panel:** `axiom ui` en `127.0.0.1:47700` (`internal/dashboard/health.go:21`); vistas Inicio, Incrementos (+ detalle con seis pestañas), Specs vivas, Skills, Ecosistema (Estado, Agentes, Modelos, Respaldos, Diagnóstico), Integraciones, Ajustes (`internal/dashboard/assets/index.html:61-563`).
+- **Modelos:** alias `fable|opus|sonnet|haiku` y esfuerzos (`internal/model/claude_model.go:16-87`); se cambian en Ecosistema → Modelos y se guardan en `claude_phase_assignments`; OpenCode con `--profile` / `--profile-phase` (`internal/cli/sync.go:129,135,308-317`).
+
+## Tareas
+
+- [x] **T1 · Manual HTML interactivo.** `docs/manual/index.html` autocontenido: menú lateral, buscador, tema claro/oscuro, recorridos paso a paso con terminal simulado y botón de copiar, maqueta navegable del panel, comparador equipo/personal, configurador de modelos que genera el fragmento resultante, y hueco de vídeo por sección. Evidencia: servido en `127.0.0.1` y recorrido en el navegador de la app: 11 apartados, 21 terminales con cabecera, 10 huecos de vídeo, simulador del panel (Ecosistema → Modelos), asistente multirepo, configurador de Claude y OpenCode y filtro de la chuleta funcionando, sin errores de JavaScript. Comandos contrastados con el código: `install`/`sync --agent` como lista (`internal/cli/install.go:33`, `internal/cli/sync.go:124`), `restore --list|latest|<id>` (`internal/cli/restore.go:109`). Los vídeos se activan con `data-ready` para no provocar 404 mientras no existen.
+- [ ] **T2 · Desfases de la documentación.** Corregir en los `.md` lo que el código contradice (lista abajo).
+- [ ] **T3 · Guion de vídeos.** `docs/manual/videos.md` con el guion y la lista de capturas por sección, preparado para el repositorio de edición de vídeo del usuario (pendiente: su ruta y herramientas).
+
+## Desfases detectados (para T2)
+
+1. `README.md:13`: insignia «go 1.25.10+»; `go.mod:3` dice 1.27.5.
+2. `docs/manual-de-inicio.md:67`: «Go 1.25+» como prerrequisito general; el camino de release no necesita Go.
+3. `docs/manual-de-inicio.md:77-100`: presenta `go install` como instalación normal y omite `install.sh` / `install.ps1` y minisign.
+4. `docs/quickstart.md` y `README.md`: falta el paso de registrar el proyecto (`axiom init` / `axiom project add`).
+5. `docs/usage.md:27`: cita «la TUI», retirada.
+6. `README.md:96`: «Docs →» de la sección de la interfaz apunta a `docs/pi.md`.
+7. `docs/agents.md:135`: «23 named agents» y agentes `review-*`; el overlay tiene 17.
+8. `docs/intended-usage.md`: no menciona ODD y clasifica Codex como solo-agent.
+9. `docs/manual-de-inicio.md:331`: `gate_policy` cita `advisory`; el código admite `blocking`, `deferred` y `optional`.
+
+## Criterios de aceptación
+
+- El manual abre con doble clic desde el checkout, sin red ni servidor, y navega todas las secciones sin errores de consola.
+- Cada comando que muestra existe en el código actual.
+- Cada sección tiene un hueco de vídeo identificado por un nombre estable.
+
+## Progreso
+
+- 2026-12-12: exploración hecha; worktree creado; documento registrado.
+
+## Siguiente paso
+
+T1.

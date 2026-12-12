@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axiom · Manual de usuario interactivo</title>
+<style>
+@font-face{font-family:"Instrument Sans";src:url("../../internal/dashboard/assets/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("../../internal/dashboard/assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");font-weight:400 700;font-display:swap}
+/* Tokens del panel (internal/dashboard/assets/tokens.css) */
+:root,[data-theme="light"]{
+  --bg:#F5F5F2;--side:#EDEDE9;--surface:#FFFFFF;--surface-2:#F3F3F0;--hover:#E6E6E1;
+  --border:#E2E2DC;--border-strong:#CBCBC4;--text:#16171B;--text-2:#45484F;--text-3:#60646C;
+  --accent:#3651D4;--on-accent:#FFFFFF;--accent-soft:#E9EDFC;--accent-text:#2C44B8;
+  --ok:#146B41;--ok-soft:#E3F3EA;--warn:#8F5500;--warn-soft:#FAEED8;--bad:#BB3127;--bad-soft:#FBE6E3;
+  --term-bg:#16171C;--term-text:#ECEDF0;--term-dim:#8E939D;
+}
+[data-theme="dark"]{
+  --bg:#0E0F12;--side:#0B0C0E;--surface:#16171C;--surface-2:#1C1E24;--hover:#23262E;
+  --border:#262931;--border-strong:#363A44;--text:#ECEDF0;--text-2:#B3B7C0;--text-3:#8E939D;
+  --accent:#8A9BFF;--on-accent:#0E1020;--accent-soft:#1D2242;--accent-text:#A9B6FF;
+  --ok:#5CCB94;--ok-soft:#12301f;--warn:#E9AC4A;--warn-soft:#33260f;--bad:#F27C72;--bad-soft:#3a1a17;
+  --term-bg:#0B0C0E;
+}
+:root{
+  --font-sans:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r-sm:6px;--r-md:8px;--r-lg:10px;--r-xl:12px;--r-2xl:14px;--r-full:999px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.5 var(--font-sans);background:var(--bg);color:var(--text);display:flex}
+a{color:var(--accent-text)}
+code,kbd,.mono{font-family:var(--font-mono);font-size:12.5px}
+:not(pre)>code{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:1px 5px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Barra lateral */
+#side{width:268px;flex:none;background:var(--side);border-right:1px solid var(--border);display:flex;flex-direction:column;height:100vh;position:sticky;top:0}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 18px 10px}
+.brand b{font-size:17px;letter-spacing:-.01em}
+.brand small{color:var(--text-3);font-size:11px;display:block;margin-top:-2px}
+.search{margin:6px 14px 10px;position:relative}
+.search input{width:100%;padding:8px 10px 8px 32px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font:inherit}
+.search svg{position:absolute;left:10px;top:10px;color:var(--text-3)}
+#nav{overflow:auto;flex:1;padding:0 10px 10px}
+.grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin:14px 8px 4px;font-weight:600}
+.nav-a{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:var(--r-md);color:var(--text-2);text-decoration:none;cursor:pointer}
+.nav-a:hover{background:var(--hover)}
+.nav-a.on{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--border)}
+.nav-a .n{font-family:var(--font-mono);font-size:11px;color:var(--text-3);width:18px}
+.nav-a .ok{margin-left:auto;color:var(--ok);display:none}
+.nav-a.seen .ok{display:block}
+.side-foot{border-top:1px solid var(--border);padding:10px 14px;display:flex;gap:8px;align-items:center;color:var(--text-3);font-size:12px}
+.side-foot .bar{flex:1;height:6px;background:var(--hover);border-radius:var(--r-full);overflow:hidden}
+.side-foot .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+
+/* Contenido */
+#main{flex:1;min-width:0;overflow:auto;height:100vh}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:10px 28px}
+.crumb{color:var(--text-3);font-size:13px}
+.crumb b{color:var(--text)}
+.top .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);border-radius:var(--r-md);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn[disabled]{opacity:.45;cursor:default}
+.wrap{max-width:980px;margin:0 auto;padding:28px 28px 80px}
+section.page{display:none}
+section.page.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h1{font-size:30px;font-weight:650;letter-spacing:-.02em;margin:0 0 6px}
+.lead{color:var(--text-2);font-size:15.5px;max-width:720px;margin:0 0 22px}
+h2{font-size:19px;font-weight:650;margin:34px 0 10px;letter-spacing:-.01em}
+h3{font-size:15px;font-weight:650;margin:20px 0 8px}
+h4{margin:0 0 6px;font-size:14.5px}
+p{margin:0 0 10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:16px 18px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.tile{cursor:pointer;transition:border-color .15s,transform .15s}
+.tile:hover{border-color:var(--accent);transform:translateY(-1px)}
+.tile .ic{width:34px;height:34px;border-radius:var(--r-lg);background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;margin-bottom:10px}
+.tile p{color:var(--text-2);font-size:13px;margin:0}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 var(--r-md) var(--r-md) 0;margin:12px 0;color:var(--text)}
+.note.warn{border-color:var(--warn);background:var(--warn-soft)}
+.note.ok{border-color:var(--ok);background:var(--ok-soft)}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:var(--r-full);background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);font-family:var(--font-mono)}
+.pill.a{background:var(--accent-soft);color:var(--accent-text);border-color:transparent}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.w{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:12px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.tbl{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);overflow:hidden}
+.tbl tr:last-child td{border-bottom:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:860px){.two{grid-template-columns:1fr}#side{display:none}}
+
+/* Terminal */
+.term{background:var(--term-bg);color:var(--term-text);border-radius:var(--r-lg);margin:10px 0;overflow:hidden;border:1px solid var(--border-strong)}
+.term-h{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid #ffffff14;font-size:11.5px;color:var(--term-dim)}
+.term-h i{width:9px;height:9px;border-radius:50%;background:#ffffff26;display:inline-block}
+.term-h span{margin-left:6px;font-family:var(--font-mono)}
+.term-h button{margin-left:auto;background:#ffffff14;border:0;color:var(--term-text);border-radius:var(--r-sm);padding:2px 8px;font:inherit;font-size:11.5px;cursor:pointer}
+.term pre{margin:0;padding:12px 14px;font:12.5px/1.6 var(--font-mono);white-space:pre-wrap;word-break:break-word}
+.term .c{color:var(--term-dim)}
+#cm-json{white-space:pre;overflow-x:auto;font-size:11.5px;max-height:520px}
+.term .pr{color:#8A9BFF;user-select:none}
+
+/* Recorrido paso a paso */
+.steps{list-style:none;padding:0;margin:12px 0;counter-reset:s}
+.steps>li{counter-increment:s;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:16px 18px 14px 58px;position:relative;margin-bottom:10px}
+.steps>li::before{content:counter(s);position:absolute;left:16px;top:15px;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;font-weight:650;font-size:13px}
+.steps.walk>li{display:none}
+.steps.walk>li.cur{display:block;animation:fade .2s}
+.walkbar{display:flex;align-items:center;gap:8px;margin:6px 0 4px}
+.walkbar .dots{display:flex;gap:5px;flex:1}
+.walkbar .dots b{height:5px;flex:1;border-radius:var(--r-full);background:var(--hover);cursor:pointer}
+.walkbar .dots b.on{background:var(--accent)}
+.walkbar small{color:var(--text-3);font-size:12px;min-width:64px}
+
+/* Pestañas */
+.tabbar{display:flex;gap:4px;border-bottom:1px solid var(--border);margin:12px 0 0}
+.tabbar button{border:0;background:none;color:var(--text-2);padding:8px 12px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabbar button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.tab{display:none;padding-top:12px}
+.tab.on{display:block}
+
+/* Formularios de los simuladores */
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:10px 0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text-2)}
+select,input[type=text]{font:inherit;padding:7px 9px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text)}
+.chk{display:flex;flex-wrap:wrap;gap:6px}
+.chk label{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:var(--surface);padding:4px 9px;border-radius:var(--r-full);font-size:12.5px;cursor:pointer}
+.chk label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
+.chk input{margin:0}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:var(--r-md);overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--text-2);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;border-right:1px solid var(--border)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
+
+/* Vídeo */
+.video{margin:26px 0 0;border:1px dashed var(--border-strong);border-radius:var(--r-xl);background:var(--surface);overflow:hidden}
+.video video{display:block;width:100%;background:#000}
+.video .ph{display:flex;gap:14px;padding:16px 18px;align-items:flex-start}
+.video .play{width:46px;height:46px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;flex:none}
+.video ol{margin:6px 0 0;padding-left:18px;color:var(--text-2);font-size:13px}
+.video .meta{color:var(--text-3);font-size:12px}
+
+/* Simulador del panel */
+.app{display:grid;grid-template-columns:190px 1fr;border:1px solid var(--border-strong);border-radius:var(--r-xl);overflow:hidden;background:var(--bg);min-height:440px;box-shadow:0 8px 30px #0000000f}
+.app-side{background:var(--side);border-right:1px solid var(--border);padding:10px 8px;font-size:13px}
+.app-side .pj{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:6px 8px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between}
+.app-side .g{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin:10px 6px 3px;font-weight:600}
+.app-side a{display:flex;gap:7px;align-items:center;padding:5px 7px;border-radius:var(--r-sm);color:var(--text-2);cursor:pointer;text-decoration:none}
+.app-side a:hover{background:var(--hover)}
+.app-side a.on{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--border)}
+.app-main{padding:14px 16px;position:relative}
+.app-top{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;color:var(--text-3)}
+.app-top .sp{flex:1}
+.app-h{font-size:20px;font-weight:650;margin:0 0 2px}
+.app-sub{color:var(--text-3);font-size:12.5px;margin-bottom:12px}
+.mock{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:10px 12px;margin-bottom:8px;position:relative;font-size:12.5px}
+.mock .t{font-weight:600;font-size:12.5px;margin-bottom:4px}
+.mock .sk{height:7px;border-radius:4px;background:var(--hover);margin:6px 0}
+.mrow{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+.kpi{font-size:20px;font-weight:650}
+.hs{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11.5px;font-weight:700;display:grid;place-items:center;cursor:pointer;border:2px solid var(--surface);z-index:2}
+.hs::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--accent);opacity:.5;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{transform:scale(.8);opacity:.6}100%{transform:scale(1.35);opacity:0}}
+.mock.hl{outline:2px solid var(--accent);outline-offset:2px}
+.mbtn{display:inline-block;font-size:11.5px;border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:2px 7px;margin:2px 4px 2px 0;background:var(--surface)}
+.mbtn.p{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.subtabs{display:flex;gap:2px;margin-bottom:10px;border-bottom:1px solid var(--border)}
+.subtabs span{padding:5px 9px;font-size:12px;color:var(--text-2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subtabs span.on{color:var(--text);border-color:var(--accent);font-weight:600}
+.ann{margin-top:12px}
+.ann li{padding:8px 10px;border-radius:var(--r-md);cursor:pointer;list-style:none;display:flex;gap:10px;align-items:flex-start}
+.ann li:hover,.ann li.hl{background:var(--accent-soft)}
+.ann li b.k{width:22px;height:22px;flex:none;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11.5px;display:grid;place-items:center}
+.ann ul{padding:0;margin:0}
+.kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.kanban>div{background:var(--surface-2);border-radius:var(--r-md);padding:6px;min-height:90px}
+.kanban .col{font-size:10.5px;text-transform:uppercase;color:var(--text-3);font-weight:600;margin-bottom:4px}
+.kc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:5px 6px;font-size:11.5px;margin-bottom:4px}
+
+/* Explorador YAML */
+.yaml{background:var(--term-bg);color:var(--term-text);border-radius:var(--r-lg);padding:12px 4px;font:12.5px/1.7 var(--font-mono);overflow:auto}
+.yaml div{padding:0 12px;white-space:pre;cursor:default;border-left:3px solid transparent}
+.yaml div.k{cursor:pointer}
+.yaml div.k:hover{background:#ffffff0d}
+.yaml div.on{background:#8A9BFF22;border-left-color:#8A9BFF}
+.yaml .key{color:#A9B6FF}.yaml .str{color:#5CCB94}.yaml .cm{color:var(--term-dim)}
+.ypanel{position:sticky;top:70px}
+
+/* Flujo ODD / SDD */
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.flow .st{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:7px 11px;font-size:13px;cursor:pointer}
+.flow .st.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.flow .st.gate{border-style:dashed}
+.flow .ar{color:var(--text-3)}
+.flowdesc{min-height:60px}
+
+/* Quiz */
+.quiz .q{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--border)}
+.quiz .q:last-child{border:0}
+.quiz .q span{flex:1}
+.quiz .res{font-size:12px;min-width:150px;text-align:right}
+mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 2px}
+.hidden{display:none!important}
+#results .r{padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer}
+#results .r:hover{background:var(--hover)}
+#results .r small{color:var(--text-3)}
+.foot{color:var(--text-3);font-size:12px;margin-top:40px;border-top:1px solid var(--border);padding-top:14px;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="ax-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#818cf8"/><stop offset="1" stop-color="#c084fc"/></linearGradient>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h6a4 4 0 0 1 0 8h-2a4 4 0 0 0 0 8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM19 19v2H6"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  </defs>
+</svg>
+
+<aside id="side">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" width="28" height="28"><path d="m12 3 10 18H2L12 3z" fill="url(#ax-g)"/></svg>
+    <div><b>Axiom</b><small>Manual de usuario interactivo</small></div>
+  </div>
+  <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" type="text" placeholder="Buscar en el manual…  ( / )" autocomplete="off"></div>
+  <nav id="nav"></nav>
+  <div class="side-foot"><span id="prog-t">0 / 0</span><div class="bar"><i id="prog"></i></div>
+    <button class="btn sm" id="theme" title="Cambiar tema"><svg class="i"><use href="#i-moon"/></svg></button></div>
+</aside>
+
+<main id="main">
+  <div class="top"><div class="crumb">Manual · <b id="crumb">Bienvenida</b></div><div class="sp"></div>
+    <button class="btn sm" id="prev">← Anterior</button><button class="btn sm pri" id="next">Siguiente →</button></div>
+  <div class="wrap">
+  <div id="results" class="card hidden" style="padding:0;margin-bottom:20px"></div>
+
+<!-- ========================================================= 1 -->
+<section class="page" id="bienvenida" data-title="Bienvenida" data-grp="Empezar" data-icon="home">
+  <h1>Axiom, de un vistazo</h1>
+  <p class="lead">Axiom prepara a tus agentes de IA (Claude Code, OpenCode y otros) para trabajar en tus proyectos con las mismas reglas que el equipo: qué ramas usar, cómo se planifica un cambio, qué skills pueden usar y con qué modelos. Este manual te lleva por todo, con ejemplos que puedes copiar.</p>
+  <div class="grid">
+    <div class="card tile" data-go="instalar"><div class="ic"><svg class="i"><use href="#i-dl"/></svg></div><h4>Instalar Axiom</h4><p>El binario verificado, el diagnóstico y las actualizaciones.</p></div>
+    <div class="card tile" data-go="proyecto"><div class="ic"><svg class="i"><use href="#i-folder"/></svg></div><h4>Añadir un proyecto</h4><p>Proyecto nuevo, repositorio existente o multirepo.</p></div>
+    <div class="card tile" data-go="equipo"><div class="ic"><svg class="i"><use href="#i-users"/></svg></div><h4>Configurar para el equipo</h4><p><code>axiom.yaml</code>: lo que se versiona y comparte.</p></div>
+    <div class="card tile" data-go="personal"><div class="ic"><svg class="i"><use href="#i-user"/></svg></div><h4>Configurar para ti</h4><p>Worktrees, autofetch, agentes y modelos propios.</p></div>
+    <div class="card tile" data-go="panel"><div class="ic"><svg class="i"><use href="#i-panel"/></svg></div><h4>Las ventanas del panel</h4><p>Recorre el panel <code>axiom ui</code> pantalla a pantalla.</p></div>
+    <div class="card tile" data-go="agentes"><div class="ic"><svg class="i"><use href="#i-bot"/></svg></div><h4>Agentes de IA</h4><p>Qué instala Axiom en cada agente y cómo.</p></div>
+    <div class="card tile" data-go="flujo"><div class="ic"><svg class="i"><use href="#i-flow"/></svg></div><h4>Trabajar: ODD y SDD</h4><p>El día a día y el carril formal con sus puertas.</p></div>
+    <div class="card tile" data-go="modelos"><div class="ic"><svg class="i"><use href="#i-cpu"/></svg></div><h4>Modelos</h4><p>Modelo y esfuerzo por fase en Claude Code y OpenCode.</p></div>
+  </div>
+  <h2>Cómo encaja todo</h2>
+  <div class="two">
+    <div class="card"><h4>Tres piezas que conviene distinguir</h4>
+      <p><b>El binario <code>axiom</code></b>: la CLI y el panel web. Lo instalas una vez por máquina.</p>
+      <p><b>El proyecto</b>: un repositorio (o varios) con su <code>axiom.yaml</code>, que comparte todo el equipo.</p>
+      <p style="margin:0"><b>Tus agentes</b>: Claude Code, OpenCode… Axiom les instala skills, subagentes, reglas y hooks con <code>axiom install</code> y los mantiene al día con <code>axiom sync</code>.</p></div>
+    <div class="card"><h4>El orden normal</h4>
+      <ol style="margin:0;padding-left:18px;color:var(--text-2)">
+        <li>Instalar <code>axiom</code> y comprobar con <code>axiom doctor</code>.</li>
+        <li>Registrar el proyecto (<code>axiom init</code> o <code>axiom project add</code>).</li>
+        <li>Configurar tus agentes en el proyecto (<code>axiom install</code>).</li>
+        <li>Abrir el panel (<code>axiom</code>) y trabajar con tu agente.</li>
+      </ol></div>
+  </div>
+  <div class="note">Usa <kbd>←</kbd> y <kbd>→</kbd> para pasar de apartado y <kbd>/</kbd> para buscar. El manual recuerda qué apartados ya has visto.</div>
+  <div class="video" data-video="00-bienvenida" data-dur="1 min" data-shots="Panel abierto en Inicio con un proyecto de ejemplo|Agente Claude Code en un worktree trabajando un cambio|El mismo cambio en Incrementos del panel"></div>
+</section>
+
+<!-- ========================================================= 2 -->
+<section class="page" id="instalar" data-title="Instalar Axiom" data-grp="Empezar" data-icon="dl">
+  <h1>Instalar Axiom</h1>
+  <p class="lead">Se instala un binario de release firmado. No necesitas Go ni Git para instalarlo; Go solo hace falta si compilas desde el código o usas el canal beta.</p>
+  <div class="tabs">
+    <div class="tab" data-tab="Windows">
+      <ol class="steps walk">
+        <li><h4>Instala el binario</h4><p>En PowerShell. El script descarga la release y comprueba su firma con <code>minisign</code>.</p>
+          <div class="term" data-label="PowerShell"><pre>irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1 | iex</pre></div></li>
+        <li><h4>Abre una terminal nueva y comprueba la versión</h4><div class="term"><pre>axiom version</pre></div></li>
+        <li><h4>Diagnóstico de la máquina</h4><p>De solo lectura: revisa agentes, PATH, Engram y el proyecto si estás dentro de uno.</p>
+          <div class="term"><pre>axiom doctor</pre></div>
+          <div class="note ok">Si algo sale en rojo, <code>axiom doctor --bundle diagnostico.zip</code> genera un paquete con los secretos redactados para pedir ayuda.</div></li>
+      </ol>
+    </div>
+    <div class="tab" data-tab="Linux / macOS">
+      <ol class="steps walk">
+        <li><h4>Instala el binario</h4><p>Necesitas <code>curl</code> y <code>minisign</code>.</p>
+          <div class="term" data-label="bash"><pre>curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | bash</pre></div>
+          <p>Opciones útiles del script:</p>
+          <div class="term"><pre><span class="c"># canal: stable (por defecto), beta o nightly</span>
+curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | bash -s -- --channel beta
+<span class="c"># una versión estable exacta</span>
+curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | AXIOM_VERSION=v4.1.0 bash</pre></div></li>
+        <li><h4>Comprueba la versión</h4><div class="term"><pre>axiom version</pre></div></li>
+        <li><h4>Diagnóstico</h4><div class="term"><pre>axiom doctor</pre></div></li>
+      </ol>
+    </div>
+    <div class="tab" data-tab="Desde el código">
+      <p>Para quien desarrolla Axiom. Requiere Go 1.27.5.</p>
+      <div class="term"><pre>git clone https://github.com/IGutierrezZ/axiom.git
+cd axiom
+go install ./cmd/axiom
+axiom version</pre></div>
+    </div>
+  </div>
+  <h2>Actualizar y desinstalar</h2>
+  <div class="tbl"><table>
+    <tr><th style="width:42%">Comando</th><th>Qué hace</th></tr>
+    <tr><td><code>axiom update</code></td><td>Comprueba si hay una versión nueva.</td></tr>
+    <tr><td><code>axiom upgrade</code></td><td>Actualiza a la última versión del canal. Haz <code>axiom sync</code> después para refrescar tus agentes.</td></tr>
+    <tr><td><code>axiom upgrade --to v4.1.0</code></td><td>Instala esa versión exacta, también una anterior. <code>--dry-run</code> enseña qué haría.</td></tr>
+    <tr><td><code>axiom uninstall --agent claude-code</code></td><td>Retira lo que Axiom instaló en un agente del proyecto actual.</td></tr>
+    <tr><td><code>axiom uninstall --all</code></td><td>Retira todo lo de Axiom del proyecto. Con <code>--scope global --purge-state</code> borra también el estado de la máquina.</td></tr>
+  </table></div>
+  <div class="note">Desde el panel: <b>Ecosistema → Estado → Actualizar</b>, con selector de canal estable o <code>main</code>.</div>
+  <div class="video" data-video="01-instalar" data-dur="1–2 min" data-shots="PowerShell ejecutando install.ps1 y la verificación de firma|axiom version|axiom doctor con todo en verde|Ecosistema → Estado → Actualizar en el panel"></div>
+</section>
+
+<!-- ========================================================= 3 -->
+<section class="page" id="proyecto" data-title="Añadir un proyecto" data-grp="Empezar" data-icon="folder">
+  <h1>Añadir un proyecto a Axiom</h1>
+  <p class="lead">Un proyecto se registra una vez en tu máquina. Si es nuevo para Axiom, <code>axiom init</code> crea su <code>axiom.yaml</code>; si el equipo ya lo tiene, lo adopta sin pisarlo.</p>
+  <h2>¿Cuál es tu caso?</h2>
+  <div data-widget="init"></div>
+  <h2>Después: prepara tus agentes en el proyecto</h2>
+  <ol class="steps">
+    <li><h4>Ensaya sin tocar nada</h4><div class="term"><pre>axiom install --dry-run</pre></div></li>
+    <li><h4>Instala</h4><p>Por defecto el ámbito es el proyecto (<code>workspace</code>): todo queda en carpetas del repositorio como <code>.claude/</code> o <code>.opencode/</code>, no en tu configuración global.</p>
+      <div class="term"><pre>axiom install</pre></div></li>
+    <li><h4>Abre el panel</h4><p><code>axiom</code> sin argumentos abre el panel web en <code>http://127.0.0.1:47700</code>.</p><div class="term"><pre>axiom</pre></div></li>
+  </ol>
+  <h2>Gestionar los proyectos registrados</h2>
+  <div class="tbl"><table>
+    <tr><th style="width:42%">Comando</th><th>Qué hace</th></tr>
+    <tr><td><code>axiom project list</code></td><td>Lista los proyectos registrados y marca el activo.</td></tr>
+    <tr><td><code>axiom project switch &lt;nombre|ruta&gt;</code></td><td>Cambia el proyecto activo (el que abre el panel por defecto).</td></tr>
+    <tr><td><code>axiom project remove &lt;nombre&gt;</code></td><td>Lo quita del registro. No borra ficheros.</td></tr>
+    <tr><td><code>axiom project prune</code></td><td>Limpia registros cuyas carpetas ya no existen.</td></tr>
+    <tr><td><code>axiom workspace validate</code></td><td>Valida el <code>axiom.yaml</code> del proyecto.</td></tr>
+  </table></div>
+  <div class="note">En el panel, el selector de proyecto (arriba a la izquierda) tiene <b>Añadir proyecto…</b>, que abre «Vincular o inicializar proyecto en Axiom». Si el repositorio no está gobernado, Inicio ofrece <b>Inicializar proyecto con Axiom (1 clic)</b>.</div>
+  <div class="video" data-video="02-proyecto" data-dur="2 min" data-shots="axiom init en un repositorio de ejemplo con sus preguntas|axiom.yaml generado|axiom project list|Panel: Añadir proyecto… y el diálogo de vincular|axiom install --dry-run y axiom install"></div>
+</section>
+
+<!-- ========================================================= 4 -->
+<section class="page" id="equipo" data-title="Configurar para el equipo" data-grp="Configurar" data-icon="users">
+  <h1>Configurar el proyecto para el equipo</h1>
+  <p class="lead">Todo lo que debe ser igual para cualquiera que trabaje en el proyecto vive en <code>axiom.yaml</code>, versionado con el código. Haz clic en una clave para ver qué controla.</p>
+  <div class="two" style="grid-template-columns:1.25fr 1fr;align-items:start">
+    <div class="yaml" id="yaml"></div>
+    <div class="ypanel card" id="ydesc"><h4>Elige una clave</h4><p style="color:var(--text-2)">Las líneas con fondo al pasar el ratón tienen explicación.</p></div>
+  </div>
+  <div class="note">Se edita a mano o desde el panel: <b>Ajustes → Proyecto</b>. La plantilla comentada completa está en <code>axiom.example.yaml</code>. Tras cambiarlo, cada persona ejecuta <code>axiom sync</code> para que sus agentes lo apliquen.</div>
+  <div class="video" data-video="03-equipo" data-dur="1–2 min" data-shots="axiom.yaml abierto en el editor|Ajustes → Proyecto en el panel cambiando el carril de trabajo|axiom sync aplicando el cambio"></div>
+</section>
+
+<!-- ========================================================= 5 -->
+<section class="page" id="personal" data-title="Configurar para ti" data-grp="Configurar" data-icon="user">
+  <h1>Configurártelo para ti</h1>
+  <p class="lead">Hay preferencias que son tuyas y no se versionan: cómo te gusta trabajar con las ramas, si Axiom puede hacer <code>fetch</code> solo, qué agentes usas y con qué modelos.</p>
+  <div class="two">
+    <div class="card"><h4><span class="pill a">máquina</span> <code>~/.axiom/workspaces.json</code></h4>
+      <p style="color:var(--text-2)">El registro de tus proyectos y, por proyecto:</p>
+      <p><b>Modo de trabajo</b> <code>worktree</code> (por defecto), <code>in_place</code> o <code>ask</code>: si cada cambio va en una carpeta aparte o en el checkout actual.</p>
+      <p><b>Raíz de worktrees</b>: por defecto <code>&lt;carpeta padre&gt;/&lt;nombre&gt;-wt</code>.</p>
+      <p style="margin:0"><b>Autofetch</b>: apagado por defecto. Encendido, Axiom puede traer el remoto antes de cada parada de revisión.</p></div>
+    <div class="card"><h4><span class="pill ok">proyecto</span> <code>.axiom/state.json</code></h4>
+      <p style="color:var(--text-2)">Dentro del repositorio, pero excluido de Git:</p>
+      <p><b>Agentes y componentes</b> instalados, skills, modo SDD (<code>single</code>/<code>multi</code>), TDD estricto.</p>
+      <p style="margin:0"><b>Modelos por fase</b> de cada agente (<code>claude_phase_assignments</code>, perfiles de OpenCode, Copilot, Codex). Ver <a href="#/modelos">Modelos</a>.</p></div>
+  </div>
+  <h2>Cómo se cambian</h2>
+  <div class="tabs">
+    <div class="tab" data-tab="Desde el panel"><p><b>Ajustes → Preferencias personales</b>: casilla <i>Autofetch</i> con <i>Guardar autofetch</i>; <i>Modo de trabajo</i> y <i>Raíz de worktrees</i> con <i>Guardar preferencias</i>. Los modelos, en <b>Ecosistema → Modelos</b>.</p></div>
+    <div class="tab" data-tab="Desde la CLI"><div class="term"><pre>axiom autofetch status
+axiom autofetch enable
+<span class="c"># el modo y la raíz de worktrees se fijan al registrar el proyecto</span>
+axiom project add --worktree-mode worktree --worktree-root D:/wt C:/repos/portal-clientes</pre></div></div>
+  </div>
+  <h2>Pon a prueba: ¿equipo o personal?</h2>
+  <div class="card quiz" data-widget="donde" style="padding:0"></div>
+  <div class="video" data-video="04-personal" data-dur="1 min" data-shots="Ajustes → Preferencias personales|Cambio de modo de trabajo a in_place y guardar|axiom autofetch status"></div>
+</section>
+
+<!-- ========================================================= 6 -->
+<section class="page" id="panel" data-title="Las ventanas del panel" data-grp="Usar" data-icon="panel">
+  <h1>Las ventanas del panel</h1>
+  <p class="lead">El panel se abre con <code>axiom</code> (o <code>axiom ui</code>) y escucha solo en tu máquina, en <code>127.0.0.1:47700</code>. Pulsa las ventanas de la izquierda y los puntos numerados para ver qué hace cada parte.</p>
+  <div data-widget="panel"></div>
+  <h2>Opciones al abrirlo</h2>
+  <div class="tbl"><table>
+    <tr><th style="width:38%">Opción</th><th>Para qué</th></tr>
+    <tr><td><code>--port 47701</code></td><td>Otro puerto. Si ya hay un panel en el puerto, Axiom lo reutiliza.</td></tr>
+    <tr><td><code>--no-browser</code></td><td>Arranca sin abrir el navegador.</td></tr>
+    <tr><td><code>--print-url</code></td><td>Imprime un enlace de sesión de un solo uso (caduca en 60 s).</td></tr>
+    <tr><td><code>--detach</code></td><td>Lo deja en segundo plano sin consola.</td></tr>
+    <tr><td><code>--path ../otro-proyecto</code></td><td>Abre otro proyecto en lugar del actual.</td></tr>
+    <tr><td><code>--rotate-secret</code></td><td>Invalida las sesiones abiertas.</td></tr>
+  </table></div>
+  <div class="note">El panel se puede instalar como aplicación (botón <b>Instalar aplicación</b> de la barra superior).</div>
+  <div class="video" data-video="05-panel" data-dur="3 min" data-shots="Inicio con Necesita atención y Flujo SDD|Incrementos en Tablero y en Lista|Detalle de un incremento con sus seis pestañas|Specs vivas|Skills y el buzón de propuestas|Ecosistema: Estado, Agentes, Modelos, Respaldos, Diagnóstico|Integraciones|Ajustes"></div>
+</section>
+
+<!-- ========================================================= 7 -->
+<section class="page" id="agentes" data-title="Agentes de IA" data-grp="Usar" data-icon="bot">
+  <h1>Agentes de IA</h1>
+  <p class="lead">Axiom no es un agente: configura los que ya usas. Elige los tuyos y te genera el comando.</p>
+  <div data-widget="install"></div>
+  <h2>Qué recibe cada agente</h2>
+  <div class="tabs">
+    <div class="tab" data-tab="Claude Code">
+      <div class="tbl"><table>
+        <tr><th>Qué</th><th>En el proyecto</th><th>Para qué</th></tr>
+        <tr><td>Instrucciones</td><td><code>.claude/CLAUDE.md</code></td><td>Reglas del orquestador: ODD, SDD, delegación, tabla de modelos.</td></tr>
+        <tr><td>Subagentes</td><td><code>.claude/agents/</code></td><td>14: las fases <code>sdd-*</code> y <code>jd-judge-a</code>, <code>jd-judge-b</code>, <code>jd-fix-agent</code>, cada uno con su modelo y esfuerzo.</td></tr>
+        <tr><td>Comandos</td><td><code>.claude/commands/</code></td><td><code>/sdd-new</code>, <code>/sdd-continue</code>, <code>/sdd-ff</code>…</td></tr>
+        <tr><td>Skills</td><td><code>.claude/skills/</code></td><td>Conocimiento reutilizable (judgment-day, work-unit-commits…).</td></tr>
+        <tr><td>Estilo de salida</td><td><code>.claude/output-styles/</code></td><td>La persona Axiom.</td></tr>
+        <tr><td>Hooks</td><td><code>.claude/settings.json</code></td><td>Registro de skills, preflight SDD y guarda de rama.</td></tr>
+        <tr><td>MCP</td><td><code>.mcp.json</code></td><td>Engram (memoria) y Context7; CodeGraph opcional.</td></tr>
+      </table></div></div>
+    <div class="tab" data-tab="OpenCode">
+      <div class="tbl"><table>
+        <tr><th>Qué</th><th>En el proyecto</th><th>Para qué</th></tr>
+        <tr><td>Agentes</td><td><code>opencode.json</code></td><td>17: <code>axiom-orchestrator</code>, <code>general</code>, <code>explore</code>, las 11 fases <code>sdd-*</code> y los tres de judgment-day.</td></tr>
+        <tr><td>Comandos</td><td><code>.opencode/commands/</code></td><td><code>/sdd-*</code>, <code>/skill-creator</code>, <code>/skill-registry</code>.</td></tr>
+        <tr><td>Plugins y prompts</td><td><code>.opencode/plugins</code>, <code>.opencode/prompts/sdd</code></td><td>Comportamiento y prompts compartidos de las fases.</td></tr>
+        <tr><td>Skills</td><td><code>.agents/skills/</code></td><td>Las mismas skills que en Claude Code.</td></tr>
+      </table></div>
+      <p style="margin-top:10px">En OpenCode se cambia de orquestador (perfil) con <kbd>Tab</kbd>.</p></div>
+    <div class="tab" data-tab="Los demás">
+      <div class="tbl"><table>
+        <tr><th>Agente</th><th>Tipo</th><th>Notas</th></tr>
+        <tr><td>Gemini CLI, Cursor, VS Code Copilot, Kiro</td><td><span class="pill ok">subagentes</span></td><td>Delegación completa. Kiro sin selector de modelos.</td></tr>
+        <tr><td>Codex</td><td><span class="pill a">multiagente nativo</span></td><td>Perfiles <code>sdd-strong</code>, <code>sdd-mid</code>, <code>sdd-cheap</code>.</td></tr>
+        <tr><td>Pi</td><td><span class="pill ok">subagentes</span></td><td>Solo global; modelos con <code>/gentle:models</code>.</td></tr>
+        <tr><td>Antigravity, Trae</td><td><span class="pill">un solo agente</span></td><td>Solo ámbito global.</td></tr>
+        <tr><td>GitHub Copilot CLI</td><td><span class="pill">—</span></td><td>Solo ámbito global.</td></tr>
+        <tr><td>Qwen Code</td><td><span class="pill w">no seleccionable</span></td><td>Solo se sigue sincronizando si ya estaba instalado.</td></tr>
+      </table></div></div>
+  </div>
+  <h2>Mantenerlos al día</h2>
+  <div class="term"><pre><span class="c"># reaplica skills, reglas, hooks y modelos tras actualizar axiom o cambiar axiom.yaml</span>
+axiom sync
+<span class="c"># solo un agente</span>
+axiom sync --agent claude-code</pre></div>
+  <div class="note">Panel: <b>Ecosistema → Agentes</b> detecta qué agentes tienes (<i>Detectar de nuevo</i>) y <b>Ecosistema → Estado → Sincronizar</b> hace el <code>sync</code>.</div>
+  <div class="video" data-video="06-agentes" data-dur="2 min" data-shots="axiom install --dry-run con dos agentes|Carpeta .claude/ tras instalar|Ecosistema → Agentes|axiom sync"></div>
+</section>
+
+<!-- ========================================================= 8 -->
+<section class="page" id="flujo" data-title="Trabajar: ODD y SDD" data-grp="Usar" data-icon="flow">
+  <h1>Trabajar con tu agente: ODD y SDD</h1>
+  <p class="lead">No tienes que pedir un método: le dices al agente lo que quieres y él sigue <b>ODD</b>. Si el trabajo necesita especificación revisable, se pasa al carril formal <b>SDD</b>.</p>
+  <div class="tabs">
+    <div class="tab" data-tab="ODD · el día a día">
+      <p>Organic Driven Development. Pulsa cada paso.</p>
+      <div class="flow" data-widget="flow" data-flow="odd"></div>
+      <div class="card flowdesc" id="odd-desc"></div>
+      <div class="note">El trabajo pequeño y entendido se hace sin papeleo. El sustancial deja un documento <code>odd/tasks/&lt;feature&gt;.md</code> con las tareas, en una rama propia, y un commit por tarea.</div>
+    </div>
+    <div class="tab" data-tab="SDD · carril formal">
+      <p>Spec-Driven Development: propuesta, spec, diseño y tareas antes de implementar. Las fases con borde discontinuo son <b>puertas de revisión</b> si eliges el estilo con paradas.</p>
+      <div class="flow" data-widget="flow" data-flow="sdd"></div>
+      <div class="card flowdesc" id="sdd-desc"></div>
+      <h3>¿Cuándo entra SDD?</h3>
+      <p>Cuando lo pides («usa SDD»), cuando el proyecto lo fija (<code>workflow.lane: sdd</code>) o cuando el agente lo propone y aceptas. Si el carril es <code>ask</code>, el agente te pregunta en cada trabajo sustancial. En un proyecto ISO todo va por SDD.</p>
+      <h3>Estilo de ejecución</h3>
+      <div class="tbl"><table>
+        <tr><th style="width:34%">Opción</th><th>Qué pasa</th></tr>
+        <tr><td>Con paradas <code>checkpointed</code></td><td>Para tras spec, diseño, tareas e implementación. En cada parada: seguir corrigiendo, aprobar y pasar a otra persona, o aprobar y continuar.</td></tr>
+        <tr><td>Sin paradas, local <code>continuous</code></td><td>Hace todas las fases y te lo enseña al final. Los documentos quedan en tu máquina.</td></tr>
+        <tr><td>Sin paradas, compartiendo</td><td>Igual, pero publica los documentos del cambio en la rama remota para que el equipo los vea.</td></tr>
+      </table></div>
+    </div>
+  </div>
+  <h2>Comandos del agente</h2>
+  <div class="tbl"><table id="sddcmds">
+    <tr><th style="width:30%">Comando</th><th>Qué hace</th></tr>
+    <tr><td><code>/sdd-new &lt;cambio&gt;</code></td><td>Explora y crea la propuesta de un cambio.</td></tr>
+    <tr><td><code>/sdd-ff &lt;cambio&gt;</code></td><td>Avance rápido: propuesta, specs, diseño y tareas.</td></tr>
+    <tr><td><code>/sdd-continue [cambio]</code></td><td>Ejecuta la siguiente fase lista.</td></tr>
+    <tr><td><code>/sdd-apply [cambio]</code></td><td>Implementa las tareas pendientes por lotes.</td></tr>
+    <tr><td><code>/sdd-verify [cambio]</code></td><td>Valida la implementación contra specs y tareas.</td></tr>
+    <tr><td><code>/sdd-archive [cambio]</code></td><td>Cierra el cambio e integra la spec viva.</td></tr>
+    <tr><td><code>/sdd-status [cambio]</code></td><td>Estado del cambio, sin tocar nada.</td></tr>
+    <tr><td><code>/sdd-explore &lt;tema&gt;</code></td><td>Investiga una idea sin implementar.</td></tr>
+    <tr><td><code>/sdd-research</code></td><td>Investigación opcional con fuentes.</td></tr>
+    <tr><td><code>/sdd-init</code></td><td>Detecta el stack y prepara SDD en el proyecto.</td></tr>
+    <tr><td><code>/sdd-onboard</code></td><td>Recorrido guiado de un ciclo SDD completo sobre tu código.</td></tr>
+  </table></div>
+  <h2>Skills</h2>
+  <p>Las skills son conocimiento que el agente carga cuando la tarea encaja. Algunas las invocas tú por su nombre:</p>
+  <div class="grid">
+    <div class="card"><h4>judgment-day</h4><p style="color:var(--text-2);font-size:13px;margin:0">Revisión adversarial con dos jueces a ciegas en paralelo y un agente de correcciones.</p></div>
+    <div class="card"><h4>work-unit-commits</h4><p style="color:var(--text-2);font-size:13px;margin:0">Commits como unidades revisables, con pruebas y docs junto al código.</p></div>
+    <div class="card"><h4>chained-pr</h4><p style="color:var(--text-2);font-size:13px;margin:0">Divide un cambio grande en PR encadenadas.</p></div>
+    <div class="card"><h4>skill-creator / skill-improver</h4><p style="color:var(--text-2);font-size:13px;margin:0">Crear y mejorar skills.</p></div>
+  </div>
+  <h3>Gobernanza: ninguna skill entra sin aprobación</h3>
+  <div class="term"><pre><span class="c"># analiza el stack y propone skills</span>
+axiom skill scan
+<span class="c"># mira el buzón de propuestas</span>
+axiom skill list --inbox
+axiom skill approve &lt;nombre&gt;
+axiom skill reject &lt;nombre&gt;</pre></div>
+  <div class="note">Lo mismo en el panel: <b>Skills → Analizar stack</b> y el <b>Buzón de propuestas</b> con <i>Aprobar</i> y <i>Rechazar</i>.</div>
+  <div class="video" data-video="07-flujo" data-dur="3 min" data-shots="Pedir un cambio a Claude Code y ver el documento odd/tasks creado|Commit por tarea|/sdd-new y la parada de la spec con sus tres salidas|El incremento avanzando en el panel|Skills → Buzón de propuestas"></div>
+</section>
+
+<!-- ========================================================= 9 -->
+<section class="page" id="modelos" data-title="Modelos" data-grp="Usar" data-icon="cpu">
+  <h1>Modelos: quién piensa cada fase</h1>
+  <p class="lead">Cada fase del trabajo la hace un subagente, y cada subagente puede usar un modelo distinto. Pensar mucho (diseño) y copiar (archivo) no necesitan el mismo modelo.</p>
+  <div class="tabs">
+    <div class="tab" data-tab="Claude Code">
+      <p>Elige modelo y esfuerzo por fase. <b>haiku</b> solo admite el esfuerzo por defecto. El modelo de la sesión principal lo eliges en Claude Code, no en Axiom.</p>
+      <div data-widget="claude-models"></div>
+    </div>
+    <div class="tab" data-tab="OpenCode">
+      <p>En OpenCode los modelos van por <b>perfiles</b>: cada perfil crea su orquestador <code>sdd-orchestrator-&lt;nombre&gt;</code> y sus once subagentes. Solo tienen efecto en modo <code>--sdd-mode multi</code>.</p>
+      <div data-widget="opencode-profiles"></div>
+    </div>
+    <div class="tab" data-tab="Otros agentes">
+      <div class="tbl"><table>
+        <tr><th>Agente</th><th>Qué se ajusta</th><th>Dónde</th></tr>
+        <tr><td>Copilot</td><td>Modelo por fase</td><td>Ecosistema → Modelos; se escribe en <code>.github/agents</code></td></tr>
+        <tr><td>Codex</td><td>Carril, modelo y esfuerzo</td><td>Perfiles TOML; <code>codex --profile sdd-strong</code></td></tr>
+        <tr><td>Pi</td><td>Modelos</td><td><code>/gentle:models</code></td></tr>
+        <tr><td>Kiro, Cursor, Gemini, Trae, Antigravity</td><td>—</td><td>Sin selector de modelos</td></tr>
+      </table></div></div>
+  </div>
+  <div class="video" data-video="08-modelos" data-dur="2 min" data-shots="Ecosistema → Modelos con la tabla por fase|Cambiar sdd-design a opus · high y guardar|Tabla Model Assignments en .claude/CLAUDE.md|OpenCode con dos perfiles cambiando con Tab"></div>
+</section>
+
+<!-- ========================================================= 10 -->
+<section class="page" id="chuleta" data-title="Chuleta de comandos" data-grp="Referencia" data-icon="term">
+  <h1>Chuleta de comandos</h1>
+  <p class="lead">Los comandos de primer nivel de <code>axiom</code>. Filtra por lo que buscas. Todos aceptan <code>--help</code>.</p>
+  <input type="text" id="cmdq" placeholder="Filtrar: worktree, modelo, skill…" style="width:100%;margin-bottom:10px">
+  <div class="tbl"><table id="cmdtbl"></table></div>
+</section>
+
+<!-- ========================================================= 11 -->
+<section class="page" id="problemas" data-title="Diagnóstico y respaldos" data-grp="Referencia" data-icon="heart">
+  <h1>Cuando algo no va</h1>
+  <p class="lead">Tres herramientas cubren casi todo: el diagnóstico, los respaldos y volver a sincronizar.</p>
+  <ol class="steps">
+    <li><h4>Diagnostica</h4><div class="term"><pre>axiom doctor
+axiom doctor --json
+axiom doctor --bundle diagnostico.zip</pre></div><p>Panel: <b>Ecosistema → Diagnóstico</b> y <i>Descargar paquete de diagnóstico</i>.</p></li>
+    <li><h4>Vuelve a sincronizar</h4><div class="term"><pre>axiom sync --dry-run
+axiom sync</pre></div></li>
+    <li><h4>Restaura un respaldo</h4><p>Axiom guarda respaldos en <code>~/.axiom/backups</code> y conserva los 5 más recientes sin fijar.</p><div class="term"><pre><span class="c"># lista los respaldos</span>
+axiom restore --list
+<span class="c"># restaura el más reciente, o uno concreto por su id</span>
+axiom restore latest</pre></div><p>Panel: <b>Ecosistema → Respaldos → Crear respaldo</b>.</p></li>
+  </ol>
+  <h2>Preguntas frecuentes</h2>
+  <details class="card" style="margin-bottom:8px"><summary><b>«axiom» sin argumentos da error</b></summary><p style="margin-top:8px">Sin terminal interactiva no puede abrir el panel. Usa <code>axiom ui --no-browser --print-url</code> o ejecútalo desde una terminal normal.</p></details>
+  <details class="card" style="margin-bottom:8px"><summary><b>El panel dice que ya está activo</b></summary><p style="margin-top:8px">Ya hay un panel en ese puerto y Axiom lo reutiliza. Usa <code>--port</code> para abrir otro.</p></details>
+  <details class="card" style="margin-bottom:8px"><summary><b>Mi agente no ve las skills nuevas</b></summary><p style="margin-top:8px">Ejecuta <code>axiom sync</code> desde la raíz del proyecto y abre una sesión nueva del agente. <code>axiom skill-registry refresh --force</code> regenera el registro.</p></details>
+  <details class="card"><summary><b>¿Dónde está la documentación completa?</b></summary><p style="margin-top:8px"><code>docs/manual-de-inicio.md</code> (referencia larga), <code>docs/usage.md</code> (CLI y panel), <code>docs/agents.md</code> (agentes) y <code>docs/opencode-profiles.md</code> (perfiles de OpenCode).</p></details>
+  <div class="video" data-video="09-problemas" data-dur="1 min" data-shots="axiom doctor con un aviso|Ecosistema → Diagnóstico y descarga del paquete|Ecosistema → Respaldos"></div>
+</section>
+
+  <div class="foot"><span>Manual interactivo de Axiom · <span class="mono">docs/manual/index.html</span></span><span>Los ejemplos usan datos inventados.</span></div>
+  </div>
+</main>
+
+<script>
+(function(){
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem("axiom-manual-"+k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem("axiom-manual-"+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- Tema ---------- */
+const root=document.documentElement;
+root.dataset.theme=store.get("theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+$("#theme").onclick=()=>{root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";store.set("theme",root.dataset.theme)};
+
+/* ---------- Navegación ---------- */
+const pages=$$("section.page");
+const seen=new Set(store.get("seen",[]));
+let grp="";
+pages.forEach((p,i)=>{
+  if(p.dataset.grp!==grp){grp=p.dataset.grp;$("#nav").insertAdjacentHTML("beforeend",`<div class="grp">${esc(grp)}</div>`)}
+  $("#nav").insertAdjacentHTML("beforeend",`<a class="nav-a" data-id="${p.id}" href="#/${p.id}"><span class="n">${String(i+1).padStart(2,"0")}</span>${esc(p.dataset.title)}<svg class="i ok"><use href="#i-check"/></svg></a>`);
+});
+function show(id){
+  const p=document.getElementById(id)||pages[0];
+  pages.forEach(x=>x.classList.toggle("on",x===p));
+  $$(".nav-a").forEach(a=>a.classList.toggle("on",a.dataset.id===p.id));
+  $("#crumb").textContent=p.dataset.title;
+  seen.add(p.id);store.set("seen",[...seen]);
+  $$(".nav-a").forEach(a=>a.classList.toggle("seen",seen.has(a.dataset.id)));
+  $("#prog-t").textContent=`${seen.size} / ${pages.length}`;
+  $("#prog").style.width=(seen.size/pages.length*100)+"%";
+  const i=pages.indexOf(p);
+  $("#prev").disabled=i===0;$("#next").disabled=i===pages.length-1;
+  $("#main").scrollTop=0;
+  $("#results").classList.add("hidden");
+}
+const cur=()=>pages.findIndex(p=>p.classList.contains("on"));
+const go=id=>{location.hash="#/"+id};
+window.addEventListener("hashchange",()=>show(location.hash.slice(2)));
+$("#prev").onclick=()=>{const i=cur();if(i>0)go(pages[i-1].id)};
+$("#next").onclick=()=>{const i=cur();if(i<pages.length-1)go(pages[i+1].id)};
+$$("[data-go]").forEach(t=>t.onclick=()=>go(t.dataset.go));
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("input,select,textarea"))return;
+  if(e.key==="ArrowRight")$("#next").click();
+  if(e.key==="ArrowLeft")$("#prev").click();
+  if(e.key==="/"){e.preventDefault();$("#q").focus()}
+});
+
+/* ---------- Búsqueda ---------- */
+$("#q").addEventListener("input",e=>{
+  const q=e.target.value.trim().toLowerCase(), box=$("#results");
+  if(q.length<2){box.classList.add("hidden");return}
+  const hits=[];
+  pages.forEach(p=>{
+    const t=p.innerText.replace(/\s+/g," "), i=t.toLowerCase().indexOf(q);
+    if(i>=0){const a=Math.max(0,i-60);hits.push({id:p.id,title:p.dataset.title,snip:(a?"…":"")+t.slice(a,i)+"\u0000"+t.slice(i,i+q.length)+"\u0001"+t.slice(i+q.length,i+q.length+80)+"…"})}
+  });
+  box.innerHTML=hits.length?hits.map(h=>`<div class="r" data-id="${h.id}"><b>${esc(h.title)}</b><br><small>${esc(h.snip).replace("\u0000","<mark>").replace("\u0001","</mark>")}</small></div>`).join(""):`<div class="r"><small>Sin resultados para «${esc(q)}».</small></div>`;
+  box.classList.remove("hidden");
+  $$(".r[data-id]",box).forEach(r=>r.onclick=()=>{go(r.dataset.id);$("#q").value=""});
+});
+
+/* ---------- Terminales con botón de copiar ---------- */
+const termify=()=>$$(".term").forEach(t=>{
+  if($(".term-h",t))return;
+  const pre=$("pre",t);
+  t.insertAdjacentHTML("afterbegin",`<div class="term-h"><i></i><i></i><i></i><span>${esc(t.dataset.label||"terminal")}</span><button type="button">Copiar</button></div>`);
+  $("button",t).onclick=e=>{
+    const txt=pre.innerText.split("\n").filter(l=>!l.trim().startsWith("#")).join("\n").trim();
+    navigator.clipboard?.writeText(txt).then(()=>{e.target.textContent="Copiado";setTimeout(()=>e.target.textContent="Copiar",1200)},()=>{e.target.textContent="Selecciona y copia"});
+  };
+});
+
+/* ---------- Pestañas ---------- */
+$$(".tabs").forEach(w=>{
+  const tabs=$$(":scope>.tab",w), bar=document.createElement("div");bar.className="tabbar";
+  tabs.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.textContent=t.dataset.tab;b.onclick=()=>{tabs.forEach(x=>x.classList.toggle("on",x===t));$$("button",bar).forEach(x=>x.classList.toggle("on",x===b))};bar.appendChild(b);if(i===0)b.click()});
+  w.prepend(bar);
+});
+
+/* ---------- Recorridos paso a paso ---------- */
+$$(".steps.walk").forEach(ol=>{
+  const li=$$(":scope>li",ol);let i=0;
+  const bar=document.createElement("div");bar.className="walkbar";
+  bar.innerHTML=`<button class="btn sm" type="button">←</button><div class="dots">${li.map(()=>"<b></b>").join("")}</div><small></small><button class="btn sm pri" type="button">Siguiente paso</button><button class="btn sm" type="button" title="Ver todos los pasos">Ver todo</button>`;
+  const [bp,,,bn,ba]=bar.children, dots=$$(".dots b",bar);
+  const draw=()=>{li.forEach((l,k)=>l.classList.toggle("cur",k===i));dots.forEach((d,k)=>d.classList.toggle("on",k<=i));bar.children[2].textContent=`Paso ${i+1} de ${li.length}`;bp.disabled=i===0;bn.disabled=i===li.length-1};
+  bp.onclick=()=>{i--;draw()};bn.onclick=()=>{i++;draw()};
+  dots.forEach((d,k)=>d.onclick=()=>{i=k;draw()});
+  ba.onclick=()=>{const all=ol.classList.toggle("walk");ba.textContent=all?"Ver todo":"Paso a paso";[bp,bn,bar.children[1],bar.children[2]].forEach(x=>x.style.visibility=all?"":"hidden")};
+  ol.before(bar);draw();
+});
+
+/* ---------- Huecos de vídeo ---------- */
+$$(".video").forEach(v=>{
+  const id=v.dataset.video, shots=(v.dataset.shots||"").split("|").filter(Boolean);
+  const ph=`<div class="ph"><div class="play"><svg class="i"><use href="#i-play"/></svg></div><div><b>Vídeo: ${esc(id)}</b> <span class="meta">· ${esc(v.dataset.dur||"")} · pendiente de grabar</span>
+    <div class="meta">Cuando exista <code>videos/${esc(id)}.mp4</code>, añade <code>data-ready</code> a este hueco y se reproducirá aquí. Capturas previstas:</div><ol>${shots.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div></div>`;
+  if(!v.hasAttribute("data-ready")){v.innerHTML=ph;return}
+  const vid=document.createElement("video");vid.controls=true;vid.preload="metadata";vid.src=`videos/${id}.mp4`;
+  vid.addEventListener("error",()=>{vid.remove();v.innerHTML=ph},{once:true});
+  v.appendChild(vid);
+});
+
+/* ---------- Asistente de alta de proyecto ---------- */
+(function(){
+  const w=$('[data-widget="init"]');if(!w)return;
+  const casos={
+    nuevo:{t:"Un repositorio que aún no usa Axiom",d:"Crea axiom.yaml y la carpeta openspec/, y registra el proyecto en tu máquina. Si hay requisitos previos, te indica cómo adoptarlos."},
+    existente:{t:"El equipo ya tiene axiom.yaml",d:"Solo lo registras en tu máquina. No se modifica nada versionado."},
+    multi:{t:"Varios repositorios (multirepo)",d:"El axiom.yaml vive en el repositorio de especificaciones. La carpeta maestra queda con un puntero .axiom-workspace."}
+  };
+  w.innerHTML=`<div class="seg" id="caso">${Object.entries(casos).map(([k,c],i)=>`<button type="button" data-k="${k}" class="${i?"":"on"}">${esc(c.t)}</button>`).join("")}</div>
+  <div class="card" style="margin-top:12px"><p id="caso-d" style="color:var(--text-2)"></p>
+  <div class="form" id="caso-f"></div><div class="term" data-label="tu comando"><pre id="caso-cmd"></pre></div></div>`;
+  let caso="nuevo";
+  const fields={
+    nuevo:[["name","Nombre del proyecto","text","portal-clientes"],["topology","Topología","sel",["monorepo-embedded","multirepo"]],["profile","Perfil","sel",["full","knowledge","spec-only"]],["worktree-mode","Modo de trabajo","sel",["worktree","in_place","ask"]]],
+    existente:[["path","Ruta del repositorio","text","C:/repos/portal-clientes"],["worktree-mode","Modo de trabajo","sel",["worktree","in_place","ask"]],["worktree-root","Raíz de worktrees (opcional)","text",""]],
+    multi:[["name","Nombre del proyecto","text","portal-clientes"],["specs-repo","Repositorio de specs","text","portal-specs"],["role1","Rol y repos","text","frontend=portal-web"],["role2","Otro rol","text","backend=portal-api"]]
+  };
+  function render(){
+    $("#caso-d").textContent=casos[caso].d;
+    $("#caso-f").innerHTML=fields[caso].map(([k,l,t,v])=>`<label class="f">${esc(l)}${t==="sel"?`<select data-k="${k}">${v.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input type="text" data-k="${k}" value="${esc(v)}">`}</label>`).join("");
+    $$("#caso-f [data-k]").forEach(x=>x.oninput=cmd);cmd();
+  }
+  function cmd(){
+    const v={};$$("#caso-f [data-k]").forEach(x=>v[x.dataset.k]=x.value.trim());
+    let c;
+    if(caso==="nuevo"){c=`cd C:/repos/${v.name||"mi-proyecto"}\naxiom init --name ${v.name}`;if(v.topology!=="monorepo-embedded")c+=` --topology ${v.topology}`;if(v.profile!=="full")c+=` --profile ${v.profile}`;c+=` --worktree-mode ${v["worktree-mode"]}`}
+    else if(caso==="existente"){c=`axiom project add --worktree-mode ${v["worktree-mode"]}`;if(v["worktree-root"])c+=` --worktree-root ${v["worktree-root"]}`;c+=` ${v.path}`;c+="\n# las opciones van antes de la ruta"}
+    else{c=`cd C:/repos/${v.name}   # carpeta maestra con los repos clonados\naxiom init --name ${v.name} --topology multirepo --specs-repo ${v["specs-repo"]}`;[v.role1,v.role2].filter(Boolean).forEach(r=>c+=` --role ${r}`)}
+    $("#caso-cmd").innerHTML=esc(c).replace(/^(#.*)$/gm,'<span class="c">$1</span>').replace(/(# .*)$/gm,'<span class="c">$1</span>');
+  }
+  $$("#caso button").forEach(b=>b.onclick=()=>{caso=b.dataset.k;$$("#caso button").forEach(x=>x.classList.toggle("on",x===b));render()});
+  render();
+})();
+
+/* ---------- Explorador de axiom.yaml ---------- */
+(function(){
+  const y=$("#yaml");if(!y)return;
+  const lines=[
+    ["# axiom.yaml · versionado: lo comparte todo el equipo"],
+    ["workspace:","workspace"],["  name: \"portal-clientes\"","name"],["  topology: \"monorepo-embedded\"","topology"],["  specs_repository: \"openspec\"","specs"],
+    [""],["axiom:"],["  min_version: \"4.1.0\"","min_version"],
+    [""],["git:","git"],["  integration_branch: \"main\"","integration"],["  branch_prefix: \"feat\"","prefix"],["  branch_template: \"{prefix}/{change}\"","template"],
+    [""],["workflow:"],["  lane: \"ask\"","lane"],
+    [""],["delivery:"],["  split_hint_lines: 600","split"],
+    [""],["sdd:"],["  iso: false","iso"],["  explainer_html: ask","explainer"],
+    [""],["engram:"],["  capture_prompts: false","capture"],
+    [""],["roles:","roles"],["  fullstack:"],["    repositories:"],["      - path: \".\""],["    tech: [\"typescript\"]","tech"],
+    [""],["governance:","governance"],["  language: \"es\""],["  shared_memory: \"engram\""]
+  ];
+  const D={
+    workspace:["Identidad del proyecto","Nombre, topología y dónde están las especificaciones. Lo escribe <code>axiom init</code>."],
+    name:["workspace.name","Nombre visible del proyecto en el panel y en el registro de tu máquina."],
+    topology:["workspace.topology","<code>monorepo-embedded</code>: las specs (<code>openspec/</code>) viven en el mismo repositorio que el código. <code>multirepo</code>: varios repositorios con roles y un repositorio de specs aparte."],
+    specs:["workspace.specs_repository","Carpeta (o repositorio, en multirepo) donde vive la spec viva."],
+    min_version:["axiom.min_version","Versión mínima de Axiom que debe tener cada persona del equipo. <code>axiom sync</code> nunca lo escribe: se sube a mano."],
+    git:["Política de ramas","Cómo nombra Axiom las ramas de cada cambio y a qué rama se integran."],
+    integration:["git.integration_branch","Rama a la que se integran los cambios (y desde la que se crean)."],
+    prefix:["git.branch_prefix","Prefijo de las ramas de cambio: con <code>feat</code>, el cambio <code>checkout-v2</code> va en <code>feat/checkout-v2</code>."],
+    template:["git.branch_template","Plantilla completa de nombre de rama. Admite <code>{prefix}</code>, <code>{change}</code> y, si hay tracker, <code>{task_ref}</code>."],
+    lane:["workflow.lane","Carril por defecto para el trabajo sustancial: <code>odd</code> (ágil, sin preguntar), <code>sdd</code> (formal siempre) o <code>ask</code> (el agente pregunta cada vez). Sin la clave, <code>sdd</code>."],
+    split:["delivery.split_hint_lines","Si un cambio previsto supera estas líneas, el agente avisa de que puedes pedir PR encadenadas. Sin la clave, no avisa."],
+    iso:["sdd.iso","Proyecto ISO: todo el trabajo va por SDD con evidencias, y un bug usa el perfil de bug."],
+    explainer:["sdd.explainer_html","Si las fases de spec y diseño generan además un resumen HTML para lectores no técnicos: <code>ask</code>, <code>always</code> o <code>never</code>."],
+    capture:["engram.capture_prompts","Si la memoria Engram guarda también tus prompts."],
+    roles:["Roles","Quién toca qué repositorio. En <code>monorepo-embedded</code> el único rol es <code>fullstack</code>; los roles especializados (frontend, backend…) solo existen en multirepo, cada uno con su <code>gate_policy</code> (<code>blocking</code>, <code>deferred</code> u <code>optional</code>)."],
+    tech:["roles.*.tech","Tecnologías del rol. Las usan el diseño y el análisis de skills (<code>axiom skill scan</code>)."],
+    governance:["Gobernanza","Idioma de los artefactos y memoria compartida. También admite <code>technical_context</code>, <code>integrations</code> y <code>acceptance_tests</code> (ver <code>axiom.example.yaml</code>)."]
+  };
+  const hl=s=>esc(s).replace(/^(\s*-?\s*)([a-z_]+)(:)/,'$1<span class="key">$2</span>$3').replace(/(&quot;[^&]*&quot;)/g,'<span class="str">$1</span>').replace(/^(#.*)$/,'<span class="cm">$1</span>');
+  y.innerHTML=lines.map(([l,k])=>`<div${k?` class="k" data-k="${k}"`:""}>${hl(l)||"&nbsp;"}</div>`).join("");
+  $$(".k",y).forEach(d=>d.onclick=()=>{$$(".k",y).forEach(x=>x.classList.toggle("on",x===d));const [t,b]=D[d.dataset.k];$("#ydesc").innerHTML=`<h4 class="mono">${esc(t)}</h4><p style="margin:0;color:var(--text-2)">${b}</p>`});
+})();
+
+/* ---------- ¿Equipo o personal? ---------- */
+(function(){
+  const w=$('[data-widget="donde"]');if(!w)return;
+  const qs=[["El prefijo de las ramas de cambio","equipo","axiom.yaml · git.branch_prefix"],["Trabajar en worktrees o en el checkout actual","personal","~/.axiom/workspaces.json · worktree_mode"],["Qué modelo usa sdd-design en tu Claude Code","personal",".axiom/state.json · claude_phase_assignments"],["Si el trabajo sustancial va por ODD o por SDD","equipo","axiom.yaml · workflow.lane"],["Dejar que Axiom haga fetch solo","personal","~/.axiom/workspaces.json · autofetch"],["La versión mínima de Axiom","equipo","axiom.yaml · axiom.min_version"],["Qué agentes tienes instalados","personal",".axiom/state.json"]];
+  w.innerHTML=qs.map(([q],i)=>`<div class="q" data-i="${i}"><span>${esc(q)}</span><div class="seg"><button type="button" data-a="equipo">Equipo</button><button type="button" data-a="personal">Personal</button></div><div class="res"></div></div>`).join("");
+  $$(".q",w).forEach(r=>$$("button",r).forEach(b=>b.onclick=()=>{
+    const [,ok,where]=qs[r.dataset.i];$$("button",r).forEach(x=>x.classList.toggle("on",x===b));
+    $(".res",r).innerHTML=(b.dataset.a===ok?'<span class="pill ok">bien</span>':'<span class="pill w">no</span>')+` <span class="mono" style="color:var(--text-3)">${esc(where)}</span>`;
+  }));
+})();
+
+/* ---------- Simulador del panel ---------- */
+(function(){
+  const w=$('[data-widget="panel"]');if(!w)return;
+  const nav=[["Trabajo",[["inicio","Inicio"],["incrementos","Incrementos"]]],["Conocimiento",[["specs","Specs vivas"],["skills","Skills"]]],["Plataforma",[["ecosistema","Ecosistema"],["integraciones","Integraciones"],["ajustes","Ajustes"]]]];
+  const sk='<div class="sk" style="width:85%"></div><div class="sk" style="width:60%"></div>';
+  const V={
+    inicio:{h:"Inicio",s:"Qué necesita atención hoy",b:[
+      ["Indicadores",`<div class="mrow"><div><div class="kpi">4</div>incrementos activos</div><div><div class="kpi">2</div>en revisión</div><div><div class="kpi">1</div>bloqueado</div></div>`,"Rejilla de indicadores: un vistazo al estado de los incrementos del proyecto."],
+      ["Necesita atención",`<div>checkout-v2 · puerta <b>design</b> pendiente <span class="mbtn">Ver barrera</span></div><div style="margin-top:4px"><span class="mbtn">Ver tablero</span></div>`,"Lo que espera una decisión tuya, con un botón que te lleva directo (por ejemplo, <i>Ver barrera</i>)."],
+      ["Flujo SDD",`Incrementos activos por fase${sk}`,"Cuántos incrementos hay en cada fase: propuesta, spec, diseño, tareas, implementación, verificación, archivo."],
+      ["Proyecto sin gobernar",`Este repositorio aún no está gobernado con Axiom <span class="mbtn p">Inicializar proyecto con Axiom (1 clic)</span>`,"Solo aparece si la carpeta no tiene <code>axiom.yaml</code>: sustituye a Inicio y hace el <code>axiom init</code> por ti."]]},
+    incrementos:{h:"Incrementos",s:"De la propuesta al archivo",b:[
+      ["Tablero / Lista",`<span class="mbtn p">Tablero</span><span class="mbtn">Lista</span> <span class="mbtn">Buscar por nombre, título o work item</span>`,"Cambia entre la vista de columnas y la lista, busca y filtra por chips o por rol con tareas pendientes."],
+      ["Tablero",`<div class="kanban"><div><div class="col">Spec</div><div class="kc">alta-clientes</div></div><div><div class="col">Diseño</div><div class="kc">checkout-v2</div></div><div><div class="col">Implementación</div><div class="kc">pagos-sepa</div></div><div><div class="col">Archivo</div><div class="kc">login-sso</div></div></div>`,"Cada tarjeta es un cambio SDD o una feature ODD. Al abrirla ves su detalle."],
+      ["Detalle del incremento",`<div class="subtabs"><span class="on">Artefactos</span><span>Roles y barrera</span><span>Handoff</span><span>Explicación</span><span>Pruebas</span><span>Integraciones</span></div>Stepper de fases y <b>Decisión de la puerta</b> <span class="mbtn">Reintentar la publicación</span>`,"Seis pestañas: los documentos del cambio, el avance por rol, el traspaso entre personas, el resumen explicativo, las pruebas de aceptación (<i>Marcar</i>, <i>Publicar marcas</i>) y las integraciones con el tracker."],
+      ["Nuevo incremento",`<span class="mbtn p">Nuevo incremento</span> Nombre · Tipo (feature, fix, refactor, architecture) · Intención · Work item`,"Botón de la barra superior: abre «Crear nuevo incremento SDD» y luego te pregunta cómo quieres trabajar el cambio."]]},
+    specs:{h:"Specs vivas",s:"Cómo se comporta hoy el sistema",b:[
+      ["Dominios",`<span class="mbtn">pagos</span><span class="mbtn">clientes</span><span class="mbtn">autenticación</span>`,"Filtro por dominio de las specs consolidadas en <code>openspec/specs/</code>."],
+      ["Visor",`RF-PAG-03 · El cobro SEPA se reintenta… ${sk}`,"Lee cada spec renderizada o en Markdown. Es de solo lectura: la spec cambia al archivar cambios."],
+      ["Avance de la adopción",sk,"Si el proyecto venía con requisitos previos, cuánto se ha adoptado ya."]]},
+    skills:{h:"Skills",s:"Nada entra sin aprobación humana",b:[
+      ["Analizar stack",`<span class="mbtn p">Analizar stack</span>`,"Analiza las tecnologías del proyecto y propone skills útiles (como <code>axiom skill scan</code>)."],
+      ["Buzón de propuestas",`react-testing · vista previa del SKILL.md <span class="mbtn p">Aprobar</span><span class="mbtn">Rechazar</span>`,"Revisas el <code>SKILL.md</code> propuesto y decides. Lo aprobado llega a los agentes en el siguiente <code>sync</code>."],
+      ["Skills activas",`judgment-day · work-unit-commits · chained-pr…`,"Lo que ya usan tus agentes, filtrable por nombre o trigger."]]},
+    ecosistema:{h:"Ecosistema",s:"La salud de Axiom en tu máquina",tabs:["Estado","Agentes","Modelos","Respaldos","Diagnóstico"],b:[
+      ["Estado",`<span class="mbtn p">Sincronizar</span><span class="mbtn">Actualizar</span> Canal: estable · main <span class="mbtn">Buscar en main</span><br>Topología: monorepo-embedded`,"Sincroniza tus agentes, actualiza Axiom eligiendo canal y versión, y muestra la topología del proyecto."],
+      ["Agentes",`Claude Code ✓ · OpenCode ✓ · Cursor — <span class="mbtn">Detectar de nuevo</span>`,"Qué agentes hay instalados en la máquina."],
+      ["Modelos",`sdd-design · opus · high<br>sdd-apply · sonnet · default`,"Modelo y esfuerzo por fase para cada agente. Ver el apartado Modelos."],
+      ["Respaldos",`<span class="mbtn p">Crear respaldo</span> 3 respaldos en ~/.axiom/backups`,"Instantáneas de la configuración; se conservan las 5 más recientes sin fijar."],
+      ["Diagnóstico",`Axiom Doctor ✓ <span class="mbtn">Descargar paquete de diagnóstico</span>`,"El <code>axiom doctor</code> en el panel y un zip con los secretos redactados."]]},
+    integraciones:{h:"Integraciones",s:"Conecta con tu tracker",b:[
+      ["Configuración del proyecto",`Proveedor · organización · proyecto <span class="mbtn">Probar</span><span class="mbtn">Descubrir</span><span class="mbtn p">Guardar configuración</span>`,"Se guarda en <code>axiom.yaml</code> (bloque <code>integrations</code>), así que la comparte el equipo."],
+      ["Credenciales",`PAT · ••••••••`,"El token va al almacén de secretos del sistema, nunca al repositorio."],
+      ["Identidad en el tracker",sk,"Quién eres en el tracker, para imputar horas y tareas. Se guarda en <code>~/.axiom</code>."]]},
+    ajustes:{h:"Ajustes del proyecto",s:"Equipo y personal, separados",b:[
+      ["Proyecto",`workflow.lane · git.branch_prefix · delivery.split_hint_lines…`,"Claves editables de <code>axiom.yaml</code>. Afecta a todo el equipo."],
+      ["Preferencias personales",`☐ Autofetch <span class="mbtn">Guardar autofetch</span><br>Modo de trabajo: worktree · Raíz de worktrees <span class="mbtn p">Guardar preferencias</span>`,"Solo para ti, en <code>~/.axiom</code>."]]}
+  };
+  w.innerHTML=`<div class="app"><div class="app-side"><div class="pj"><span>portal-clientes</span><span>▾</span></div>${nav.map(([g,it])=>`<div class="g">${g}</div>`+it.map(([k,l])=>`<a data-v="${k}">${l}</a>`).join("")).join("")}
+    <div class="g" style="margin-top:18px">Pie</div><div style="font-size:11.5px;color:var(--text-3);padding:0 7px">Estado de repos · versión · tema</div></div>
+    <div class="app-main"><div class="app-top"><span id="pm-crumb"></span><span class="sp"></span><span class="mbtn">Instalar aplicación</span><span class="mbtn p">Nuevo incremento</span></div><div id="pm-body"></div></div></div>
+    <div class="ann card"><ul id="pm-ann"></ul></div>`;
+  function view(k){
+    const v=V[k];$$(".app-side a",w).forEach(a=>a.classList.toggle("on",a.dataset.v===k));
+    $("#pm-crumb").textContent="portal-clientes / "+v.h;
+    $("#pm-body").innerHTML=`<div class="app-h">${v.h}</div><div class="app-sub">${v.s}</div>`+(v.tabs?`<div class="subtabs">${v.tabs.map((t,i)=>`<span data-n="${i}" class="${i?"":"on"}">${t}</span>`).join("")}</div>`:"")+v.b.map((b,i)=>`<div class="mock" data-n="${i}"${v.tabs&&i?' style="display:none"':""}><span class="hs" data-n="${i}">${i+1}</span><div class="t">${b[0]}</div>${b[1]}</div>`).join("");
+    $("#pm-ann").innerHTML=v.b.map((b,i)=>`<li data-n="${i}"><b class="k">${i+1}</b><div><b>${b[0]}</b><br><span style="color:var(--text-2)">${b[2]}</span></div></li>`).join("");
+    const pick=n=>{
+      if(v.tabs){$$(".mock",w).forEach(m=>m.style.display=m.dataset.n==n?"":"none");$$(".subtabs span",$("#pm-body")).forEach(s=>s.classList.toggle("on",s.dataset.n==n))}
+      $$(".mock",w).forEach(m=>m.classList.toggle("hl",m.dataset.n==n));$$("#pm-ann li").forEach(l=>l.classList.toggle("hl",l.dataset.n==n));
+    };
+    $$(".hs,#pm-ann li,.subtabs span[data-n]",w).forEach(e=>e.onclick=()=>pick(e.dataset.n));
+  }
+  $$(".app-side a",w).forEach(a=>a.onclick=()=>view(a.dataset.v));
+  view("inicio");
+})();
+
+/* ---------- Instalador de agentes ---------- */
+(function(){
+  const w=$('[data-widget="install"]');if(!w)return;
+  const ag=[["claude-code","Claude Code",1],["opencode","OpenCode",0],["cursor","Cursor",0],["gemini-cli","Gemini CLI",0],["codex","Codex",0],["vscode-copilot","VS Code Copilot",0],["kiro","Kiro",0],["github-copilot-cli","Copilot CLI",0],["antigravity","Antigravity",0],["trae-ide","Trae",0],["pi","Pi",0]];
+  const solo=["github-copilot-cli","antigravity","trae-ide","pi"];
+  w.innerHTML=`<div class="card"><div class="chk" id="ag">${ag.map(([k,l,c])=>`<label><input type="checkbox" value="${k}"${c?" checked":""}>${l}</label>`).join("")}</div>
+  <div class="form"><label class="f">Ámbito<select id="ag-scope"><option value="workspace">Este proyecto (workspace)</option><option value="global">Global (toda la máquina)</option></select></label>
+  <label class="f">Modo SDD<select id="ag-mode"><option value="">Por defecto</option><option>multi</option><option>single</option></select></label>
+  <label class="f">Acción<select id="ag-act"><option value="install --dry-run">Ensayar instalación</option><option value="install">Instalar</option><option value="sync">Sincronizar</option></select></label></div>
+  <div class="term" data-label="tu comando"><pre id="ag-cmd"></pre></div><div id="ag-warn"></div></div>`;
+  const upd=()=>{
+    const sel=$$("#ag input:checked").map(x=>x.value), sc=$("#ag-scope").value, md=$("#ag-mode").value, act=$("#ag-act").value;
+    let c=`axiom ${act}`;
+    if(sel.length)c+=` --agent ${sel.join(",")}`;
+    if(md)c+=` --sdd-mode ${md}`;if(sc==="global")c+=" --scope global";
+    $("#ag-cmd").textContent=c;
+    const bad=sel.filter(a=>solo.includes(a));
+    $("#ag-warn").innerHTML=(sc==="workspace"&&bad.length)?`<div class="note warn">${bad.map(a=>ag.find(x=>x[0]===a)[1]).join(", ")} solo admite(n) ámbito global.</div>`:"";
+  };
+  $$("input,select",w).forEach(x=>x.onchange=upd);upd();
+})();
+
+/* ---------- Flujos ODD y SDD ---------- */
+(function(){
+  const F={
+    odd:[["Autorizar","¿Me han pedido cambiar algo o solo investigar? Investigar, revisar o proponer es de solo lectura."],["Explorar","Lee el código y los requisitos antes de proponer nada, en proporción a la petición."],["Resolver dudas","Una sola pregunta si hay una decisión de producto real; investigación opcional si falta evidencia."],["Clasificar","¿Pequeño y entendido? Se hace sin papeleo. ¿Varios pasos o progreso que merece recuperarse? Es sustancial."],["Registrar","Antes de escribir: rama o worktree propio y documento <code>odd/tasks/&lt;feature&gt;.md</code> con las tareas."],["Implementar","Tarea a tarea, con pruebas y docs; un commit por tarea en la rama de la feature."],["Cerrar","Comprobaciones hechas, resultado verificado y siguiente paso. La PR y el merge los decides tú."]],
+    sdd:[["Propuesta","Intención, alcance y enfoque del cambio (<code>proposal.md</code>)."],["Spec","Requisitos y escenarios: el delta de la spec viva.",1],["Diseño","Arquitectura y decisiones técnicas (<code>design.md</code>).",1],["Tareas","Plan atómico y verificable por rol (<code>tasks.md</code>).",1],["Implementación","El subagente <code>sdd-apply</code> hace las tareas por lotes.",1],["Verificación","Opcional: <code>sdd-verify</code> contrasta con spec y tareas."],["Archivo","Integra la spec viva y cierra el cambio."]]
+  };
+  $$('[data-widget="flow"]').forEach(w=>{
+    const k=w.dataset.flow, d=$("#"+k+"-desc");
+    w.innerHTML=F[k].map(([t,,g],i)=>(i?'<span class="ar">→</span>':"")+`<span class="st${g?" gate":""}" data-i="${i}">${t}</span>`).join("");
+    const pick=i=>{$$(".st",w).forEach(s=>s.classList.toggle("on",s.dataset.i==i));const [t,b,g]=F[k][i];d.innerHTML=`<h4>${i+1}. ${t}${g?' <span class="pill w">puerta</span>':""}</h4><p style="margin:0;color:var(--text-2)">${b}</p>`};
+    $$(".st",w).forEach(s=>s.onclick=()=>pick(s.dataset.i));pick(0);
+  });
+})();
+
+/* ---------- Modelos de Claude Code ---------- */
+(function(){
+  const w=$('[data-widget="claude-models"]');if(!w)return;
+  const phases=[["sdd-explore","Explorar","sonnet"],["sdd-research","Investigar","sonnet"],["sdd-propose","Proponer","opus"],["sdd-spec","Spec","sonnet"],["sdd-design","Diseño","opus"],["sdd-tasks","Tareas","sonnet"],["sdd-apply","Implementar","sonnet"],["sdd-verify","Verificar","sonnet"],["sdd-archive","Archivar","haiku"],["sdd-onboard","Onboarding","haiku"],["jd-judge-a","Juez A","sonnet"],["jd-judge-b","Juez B","sonnet"],["jd-fix-agent","Correcciones","sonnet"],["odd-explorer","ODD explorador","sonnet"],["odd-worker","ODD escritor","sonnet"],["odd-verify","ODD verificador","sonnet"],["default","Resto","sonnet"]];
+  const models=["fable","opus","sonnet","haiku"], efforts=["default","low","medium","high","xhigh","max"];
+  const st=Object.fromEntries(phases.map(([k,,m])=>[k,{m,e:"default"}]));
+  w.innerHTML=`<div style="display:flex;gap:8px;margin:8px 0"><button class="btn sm" type="button" id="cm-bal">Preset equilibrado</button><button class="btn sm" type="button" id="cm-max">Todo a opus · high</button><button class="btn sm" type="button" id="cm-eco">Económico</button></div>
+  <div class="two" style="grid-template-columns:1.1fr 1fr;align-items:start"><div class="tbl"><table id="cm-t"></table></div>
+  <div><div class="term" data-label=".axiom/state.json"><pre id="cm-json"></pre></div><p style="font-size:12.5px;color:var(--text-3)">Se guarda desde <b>Ecosistema → Modelos</b>; <code>axiom sync</code> lo lleva a los subagentes de <code>.claude/agents/</code> y a la tabla «Model Assignments» de <code>CLAUDE.md</code>.</p></div></div>`;
+  const t=$("#cm-t");
+  function draw(){
+    t.innerHTML="<tr><th>Fase</th><th>Modelo</th><th>Esfuerzo</th></tr>"+phases.map(([k,l])=>{const s=st[k], ef=s.m==="haiku"?["default"]:efforts;if(!ef.includes(s.e))s.e="default";
+      return `<tr><td><span class="mono">${k}</span><br><small style="color:var(--text-3)">${l}</small></td><td><select data-k="${k}" data-f="m">${models.map(m=>`<option${m===s.m?" selected":""}>${m}</option>`).join("")}</select></td><td><select data-k="${k}" data-f="e"${s.m==="haiku"?" disabled":""}>${ef.map(e=>`<option${e===s.e?" selected":""}>${e}</option>`).join("")}</select></td></tr>`}).join("");
+    $$("select",t).forEach(x=>x.onchange=()=>{st[x.dataset.k][x.dataset.f]=x.value;draw()});
+    const rows=phases.map(([k])=>`    "${k}": {"model": "${st[k].m}"${st[k].e==="default"?"":`, "effort": "${st[k].e}"`}}`);
+    $("#cm-json").textContent=`{\n  "claude_phase_assignments": {\n${rows.join(",\n")}\n  }\n}`;
+  }
+  const preset=f=>{phases.forEach(([k,,m])=>{st[k]=f(k,m)});draw()};
+  $("#cm-bal").onclick=()=>preset((k,m)=>({m,e:"default"}));
+  $("#cm-max").onclick=()=>preset(()=>({m:"opus",e:"high"}));
+  $("#cm-eco").onclick=()=>preset(k=>({m:["sdd-propose","sdd-design"].includes(k)?"sonnet":(["sdd-archive","sdd-onboard","sdd-explore","odd-explorer"].includes(k)?"haiku":"sonnet"),e:"default"}));
+  draw();
+})();
+
+/* ---------- Perfiles de OpenCode ---------- */
+(function(){
+  const w=$('[data-widget="opencode-profiles"]');if(!w)return;
+  const ph=["explore","research","propose","spec","design","tasks","apply","verify","archive","onboard","init"];
+  w.innerHTML=`<div class="card"><div class="form"><label class="f">Nombre del perfil<input type="text" id="op-n" value="cheap"></label>
+  <label class="f">Modelo del perfil (proveedor/modelo)<input type="text" id="op-m" value="anthropic/claude-haiku-4-5"></label>
+  <label class="f">Fase con modelo propio<select id="op-p"><option value="">— ninguna —</option>${ph.map(p=>`<option>${p}</option>`).join("")}</select></label>
+  <label class="f">Modelo de esa fase<input type="text" id="op-pm" value="anthropic/claude-sonnet-4-5"></label></div>
+  <div class="term" data-label="tu comando"><pre id="op-cmd"></pre></div>
+  <p style="font-size:13px;color:var(--text-2)" id="op-out"></p>
+  <div class="note warn">Los identificadores de modelo son de ejemplo: el panel solo ofrece los que devuelve <code>opencode models --verbose</code> con llamada a herramientas.</div></div>`;
+  const upd=()=>{
+    const n=$("#op-n").value.trim()||"perfil", m=$("#op-m").value.trim(), p=$("#op-p").value, pm=$("#op-pm").value.trim();
+    let c=`axiom sync --agent opencode --sdd-mode multi --profile ${n}:${m}`;if(p)c+=` --profile-phase ${n}:sdd-${p}:${pm}`;
+    $("#op-cmd").textContent=c;
+    $("#op-out").innerHTML=`Crea en <code>opencode.json</code> el orquestador <code>sdd-orchestrator-${esc(n)}</code> y once subagentes <code>sdd-&lt;fase&gt;-${esc(n)}</code> con <code>${esc(m)}</code>${p?`, salvo <code>sdd-${esc(p)}-${esc(n)}</code> con <code>${esc(pm)}</code>`:""}. En OpenCode cambias a este perfil con <kbd>Tab</kbd>.`;
+  };
+  $$("input,select",w).forEach(x=>x.oninput=upd);upd();
+})();
+
+/* ---------- Chuleta ---------- */
+(function(){
+  const C=[
+    ["axiom  ·  axiom ui","Abre el panel web local (127.0.0.1:47700).","panel"],
+    ["axiom init","Inicializa y registra un proyecto (crea axiom.yaml).","proyecto"],
+    ["axiom project list|switch|add|remove|prune","Gestiona los proyectos registrados en tu máquina.","proyecto"],
+    ["axiom workspace validate|context","Valida axiom.yaml y muestra el contexto del proyecto.","proyecto"],
+    ["axiom install  ·  axiom setup","Configura tus agentes en el proyecto (setup = install en workspace).","agentes"],
+    ["axiom sync","Reaplica skills, reglas, hooks y modelos a tus agentes.","agentes modelos"],
+    ["axiom update  ·  axiom upgrade [--to vX.Y.Z]","Comprueba o instala versiones de Axiom.","instalar"],
+    ["axiom uninstall","Retira lo que Axiom instaló (por agente o todo).","instalar"],
+    ["axiom doctor [--json] [--bundle f.zip]","Diagnóstico de solo lectura.","problemas"],
+    ["axiom backup  ·  axiom restore --list|latest|<id>","Respaldos de la configuración y su restauración.","problemas"],
+    ["axiom branch ensure|status|scope|done|guard","Ramas y worktrees de cada cambio.","worktree ramas"],
+    ["axiom autofetch enable|disable|status|run","Permite o no que Axiom haga fetch por su cuenta.","personal"],
+    ["axiom change create|start","Crea un cambio o lo arranca desde un work item del tracker.","flujo"],
+    ["axiom sdd status|continue|kickoff|gate|publish|tests","Estado y control del carril SDD (lo usa el agente).","flujo"],
+    ["axiom skill scan|list|approve|reject|check","Gobernanza de skills.","skills"],
+    ["axiom skill-registry refresh [--force]","Regenera el registro de skills.","skills"],
+    ["axiom archive list|show|integrate|adopt|context","Archivo y spec viva; adopción de requisitos previos.","specs"],
+    ["axiom trace <ID>","Traza un requisito por su identificador.","specs"],
+    ["axiom role list|status|barrier","Roles y barrera en multirepo.","multirepo"],
+    ["axiom handoff show|create|validate","Traspasos de trabajo entre personas.","flujo"],
+    ["axiom integrations connect|discover|sync|tasks|summary|time","Integración con el tracker (Azure DevOps).","integraciones"],
+    ["axiom codegraph","Integración con CodeGraph (índice de código).","agentes"],
+    ["axiom version  ·  axiom help","Versión y ayuda.","instalar"]
+  ];
+  const t=$("#cmdtbl");
+  const draw=q=>{q=(q||"").toLowerCase();t.innerHTML="<tr><th style='width:46%'>Comando</th><th>Qué hace</th></tr>"+C.filter(c=>!q||c.join(" ").toLowerCase().includes(q)).map(([c,d])=>`<tr><td><code>${esc(c)}</code></td><td>${esc(d)}</td></tr>`).join("")};
+  $("#cmdq").oninput=e=>draw(e.target.value);draw();
+})();
+
+termify();
+show(location.hash.slice(2));
+})();
+</script>
+</body>
+</html>
