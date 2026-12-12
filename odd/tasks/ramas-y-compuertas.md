@@ -108,7 +108,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 - [x] **T4 · H-168** — línea «Integraciones: …» de cada entrega con éxito en `ensure --role` y `gate record`;
   ayuda; pruebas; deltas de RF-BRA-34 y RF-GAT-18. Ruta: inline.
 - [x] **T5 · H-158 y H-171** — mensajes de `done` y del bloqueo de la guarda, y su ayuda; pruebas. Ruta: inline.
-- [ ] **T6 · Cierre** — `axiom archive integrate --odd ramas-y-compuertas`, PR, `wait`, merge y `done`.
+- [x] **T6 · Cierre** — `axiom archive integrate --odd ramas-y-compuertas`, PR, `wait`, merge y `done`.
 
 ## Criterios de aceptación
 
@@ -127,11 +127,17 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
 
 ## Candidatos a hallazgo
 
-(ninguno todavía)
+- `--promotion <repo>=<modo>` antes del sellado se acepta pero no se registra (el modo solo se registra con
+  su rama), a diferencia de `--branch <repo>=`, que pasa a la instantánea del kickoff; hay que repetirlo tras
+  sellar. Registrarlo y llevarlo a la instantánea sería una decisión de producto (`prefs.go`, `snapshot.go:71`).
+- Los rechazos `invalid_name` de `--branch <repo>=` y `--promotion <repo>=` dicen «los repositorios del plan
+  son …» aunque antes del sellado la lista incluye repositorios que aún no están en el plan
+  (`internal/branch/branch_exception.go:74`, `promotion_refusal.go:173`).
 
 ## Progreso
 
 - 2026-12-12: exploración hecha; documento creado.
+- 2026-12-12: T1 `ea35cb229`, T2 `a0ca2f3ef`, T3 `509d8e58b`, T4 `f4471936c`, T5 `31ec22787`; deltas integradas con `axiom archive integrate --odd ramas-y-compuertas` en el commit de cierre. RED/GREEN en la CI de la PR.
 
 ## Spec viva
 
