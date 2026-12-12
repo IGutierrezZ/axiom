@@ -11,7 +11,7 @@ import { api, escapeHtml } from '../core/api.js';
 import { $, $all, button, commandChip, setBusy, stateEmpty, stateError, stateLoading, toast } from '../core/components.js';
 import { icon } from '../core/icons.js';
 import { attentionItems, flagBadge, incrementStats, nextCommand, progressBar, typeChip } from '../core/increment.js';
-import { doctorSummary, refreshOverview } from '../core/overview.js';
+import { doctorSummary, refreshOverview, resetProjectData } from '../core/overview.js';
 import { hrefFor } from '../core/router.js';
 import { state, on } from '../core/state.js';
 import { pullSpecs } from '../shell.js';
@@ -268,7 +268,17 @@ export function renderInicio() {
   }
   hero.hidden = false;
   content.hidden = true;
-  $('#zero-config-msg').innerHTML = `No se encontró un archivo <code>axiom.yaml</code> en <code>${escapeHtml(ws.root)}</code>. Puedes inicializarlo en 1 clic con detección automática del stack:`;
+  // H-174: el 1 clic registra un monorepo sin preguntar; si la carpeta no lo admite, se explica
+  // por qué y se ofrece «Añadir proyecto…» (projects.js) en su lugar.
+  const blocked = (ws.detected_tech && ws.detected_tech.quick_init_problem) || '';
+  $('#btn-init-project').hidden = Boolean(blocked);
+  $('#btn-init-open-add').hidden = !blocked;
+  const notice = $('#zero-config-blocked');
+  notice.hidden = !blocked;
+  notice.textContent = blocked;
+  $('#zero-config-msg').innerHTML = blocked
+    ? `No se encontró un archivo <code>axiom.yaml</code> en <code>${escapeHtml(ws.root)}</code>.`
+    : `No se encontró un archivo <code>axiom.yaml</code> en <code>${escapeHtml(ws.root)}</code>. Puedes inicializarlo en 1 clic con detección automática del stack:`;
   const tech = $('#zero-config-tech');
   tech.innerHTML = '';
   if (ws.detected_tech) {
@@ -303,6 +313,8 @@ export function initInicio(reload) {
     const restore = setBusy(init, 'Inicializando…');
     try {
       await api('/api/projects/init', { body: { path: state.workspace ? state.workspace.root : '' } });
+      // El alta cambia el proyecto abierto: la barra de repositorios y la caché olvidan el anterior (H-151b).
+      resetProjectData();
       await reloadAll();
     } catch (err) {
       toast(`Error al inicializar el proyecto: ${err.message}`, 'bad');

@@ -46,7 +46,7 @@ func TestProjectsInitReturnsTheAdoptionReportAndInstruction(t *testing.T) {
 	writeAdoptionFile(t, dir, "docs/requisitos.md", "# Requisitos\n\n## RF-001 Alta\n\nTexto.\n")
 	writeAdoptionFile(t, dir, "ARCHITECTURE.md", "# Arquitectura\n")
 
-	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`}`)
+	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"topology":"monorepo-embedded"}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("POST /api/projects/init = %d: %s", rr.Code, rr.Body.String())
 	}
@@ -75,7 +75,7 @@ func TestProjectsInitWithoutSourcesOmitsTheAdoptionInstruction(t *testing.T) {
 	router, _, _ := newPrefsServer(t, t.TempDir())
 	dir := filepath.Join(t.TempDir(), "vacio")
 
-	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`}`)
+	rr := request(router, http.MethodPost, "/api/projects/init", `{"path":`+quoteJSON(dir)+`,"topology":"monorepo-embedded"}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("POST /api/projects/init = %d: %s", rr.Code, rr.Body.String())
 	}

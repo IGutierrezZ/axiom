@@ -140,8 +140,11 @@
               <h2 id="zero-config-title">Este repositorio aún no está gobernado con Axiom</h2>
               <p id="zero-config-msg">No se encontró un archivo <code>axiom.yaml</code> en este proyecto. Puedes inicializarlo en un instante:</p>
               <div class="tech-list" id="zero-config-tech"></div>
+              <!-- H-174: sin git o con repositorios git dentro, el 1 clic se oculta y se manda al formulario -->
+              <p id="zero-config-blocked" class="alert alert-warn" role="status" hidden></p>
               <div>
                 <button type="button" id="btn-init-project" class="btn btn-primary"><i data-icon="bolt"></i>Inicializar proyecto con Axiom (1 clic)</button>
+                <button type="button" id="btn-init-open-add" class="btn btn-primary" hidden><i data-icon="plus"></i>Añadir proyecto…</button>
               </div>
             </div>
           </section>

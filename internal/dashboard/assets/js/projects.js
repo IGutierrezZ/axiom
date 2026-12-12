@@ -711,6 +711,11 @@ function initAddProject() {
   };
 
   $('#btn-add-project').addEventListener('click', () => { closePopover(); openAdd(); });
+  // H-174: la tarjeta de bienvenida manda aquí, con la carpeta ya puesta, cuando no admite el 1 clic.
+  $('#btn-init-open-add').addEventListener('click', () => {
+    openAdd();
+    if (state.workspace && state.workspace.root) fillFromPicker(state.workspace.root);
+  });
   $('#btn-add-role-row').addEventListener('click', () => addRoleRow());
   $('#btn-add-repo-row').addEventListener('click', () => addRepoRow().focus());
 
@@ -824,6 +829,8 @@ function initAddProject() {
           ...registrationPrefs(selectWorktreeMode.value, inputWorktreeRoot.value)
         }
       });
+      // El alta deja activo el proyecto nuevo: como al unirse, se olvida el anterior (H-151b).
+      resetProjectData();
       closeDialog(dialog);
       await loadProjects();
       await onSwitched();

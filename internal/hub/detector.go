@@ -35,6 +35,7 @@ func (d *Detector) Detect(dirPath string) (*TechDetection, error) {
 		Frameworks:       make([]string, 0),
 		DetectedFiles:    make([]string, 0),
 		RecommendedRoles: make(map[string][]string),
+		QuickInitProblem: QuickInitProblem(absPath),
 	}
 
 	// 1. Detección Go

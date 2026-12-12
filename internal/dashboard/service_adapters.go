@@ -96,10 +96,16 @@ func uniqueAdapterIDs(ids []string) []string {
 }
 
 // checkRequest rechaza, antes de escribir nada, un alta con adaptadores
-// inválidos. Reúne con ellos las violaciones de la configuración del proyecto
-// para que el usuario vea todos los errores a la vez.
+// inválidos o un alta de 1 clic (sin topología) en una carpeta que no la admite
+// (hub.QuickInitProblem, H-174). Reúne con ellos las violaciones de la
+// configuración del proyecto para que el usuario vea todos los errores a la vez.
 func checkRequest(ini *hub.Initializer, opts hub.InitOptions, ids []string) error {
 	violations := adapterViolations(ids)
+	if opts.Topology == "" {
+		if problem := hub.QuickInitProblem(opts.Path); problem != "" {
+			violations = append(violations, problem)
+		}
+	}
 	if len(violations) == 0 {
 		return nil
 	}
