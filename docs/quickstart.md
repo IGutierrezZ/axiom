@@ -50,6 +50,17 @@ Para probar la versión del checkout sin instalarla:
 go run ./cmd/axiom version
 ```
 
+## Registrar el proyecto
+
+Axiom configura tus agentes por proyecto, así que antes registra el repositorio en tu máquina. Si aún no usa Axiom, `axiom init` crea su `axiom.yaml`; si el equipo ya lo tiene, lo adopta sin modificarlo:
+
+```sh
+cd /ruta/al/proyecto
+axiom init --name mi-proyecto
+```
+
+Para registrar un repositorio que ya tiene `axiom.yaml` sin entrar en él: `axiom project add <ruta>` (las opciones van antes de la ruta). `axiom project list` muestra los registrados. Hay un asistente visual en el [manual interactivo](manual/index.html#/proyecto).
+
 ## Primera configuración
 
 Empieza validando el plan sin aplicar cambios:
