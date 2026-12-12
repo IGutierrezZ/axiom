@@ -323,6 +323,59 @@ func TestVerifyScope(t *testing.T) {
 	})
 }
 
+// typedAdoptionFixture prepara un cambio de adopción que solo trae documentos tipados del
+// dominio `dominio` (H-176): el proyecto activa glosario y modelo-datos en
+// `sdd.spec_documents`, y el cambio trae además la delta de flujos, un tipo no activado.
+// Las ediciones del delta de contexto ya están hechas.
+func typedAdoptionFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := newFixture(t, true)
+	writeTestFile(t, filepath.Join(f.specs, "axiom.yaml"), fixtureConfig+"sdd:\n  spec_documents:\n    - glosario\n    - modelo-datos\n")
+	f.removeChange(t, "specs/pagos")
+	f.writeChange(t, "specs/dominio/glosario.md", "## ADDED Entries\n\n### Pedido\n\nSolicitud de compra de un cliente.\n")
+	f.writeChange(t, "specs/dominio/modelo-datos.md", "## ADDED Entries\n\n### Pedido\n\nTabla de pedidos con su estado.\n")
+	f.writeChange(t, "specs/dominio/flujos.md", "## ADDED Entries\n\n### Alta de pedido\n\nEl cliente confirma el carrito.\n")
+	commitAll(t, f.specs, "adopción con documentos tipados")
+	if _, report, err := Prepare(context.Background(), f.target(t)); err != nil || len(report.Errors) > 0 {
+		t.Fatalf("Prepare: %v %v", err, report.Errors)
+	}
+	f.applyEdits(t)
+	return f
+}
+
+// TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange cubre RF-CTX-22 (H-176): archive integra en
+// la spec viva los `<tipo>.md` activados en `sdd.spec_documents`, y el alcance los admite
+// con la misma regla que `spec.md`; un tipo no activado o de otro dominio sigue fuera.
+func TestVerifyScopeAdmitsTheEnabledTypedDocumentsOfTheChange(t *testing.T) {
+	t.Parallel()
+	living := func(f *fixture, parts ...string) string {
+		return filepath.Join(append([]string{f.specs, "openspec", "specs"}, parts...)...)
+	}
+	t.Run("los documentos tipados activados del dominio del cambio están permitidos", func(t *testing.T) {
+		f := typedAdoptionFixture(t)
+		writeTestFile(t, living(f, "dominio", "glosario.md"), "# Glosario\n\n### Pedido\n\nSolicitud de compra de un cliente.\n")
+		writeTestFile(t, living(f, "dominio", "modelo-datos.md"), "# Modelo de datos\n\n### Pedido\n\nTabla de pedidos con su estado.\n")
+		if report := f.verify(t); !report.Passed {
+			t.Fatalf("violaciones: %+v", report.Violations)
+		}
+	})
+	t.Run("un tipo no activado no está permitido", func(t *testing.T) {
+		f := typedAdoptionFixture(t)
+		writeTestFile(t, living(f, "dominio", "flujos.md"), "# Flujos de negocio\n\n### Alta de pedido\n\nEl cliente confirma el carrito.\n")
+		mustViolate(t, f.verify(t), ViolationScope, "openspec/specs/dominio/flujos.md", "no pertenece al conjunto permitido")
+	})
+	t.Run("un documento tipado de un dominio que el cambio no toca no está permitido", func(t *testing.T) {
+		f := typedAdoptionFixture(t)
+		writeTestFile(t, living(f, "otro", "glosario.md"), "# Glosario\n\n### Cliente\n\nQuien compra.\n")
+		mustViolate(t, f.verify(t), ViolationScope, "openspec/specs/otro/glosario.md")
+	})
+	t.Run("sin delta de spec.md en el cambio, la spec del dominio no está permitida", func(t *testing.T) {
+		f := typedAdoptionFixture(t)
+		writeTestFile(t, living(f, "dominio", "spec.md"), "# Especificación: dominio\n")
+		mustViolate(t, f.verify(t), ViolationScope, "openspec/specs/dominio/spec.md")
+	})
+}
+
 func TestVerifyFailureLeavesTheTraceUntouched(t *testing.T) {
 	t.Parallel()
 	f := preparedFixture(t)

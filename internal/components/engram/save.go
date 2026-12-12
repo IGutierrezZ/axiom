@@ -69,6 +69,10 @@ func SaveTopic(ctx context.Context, command string, args []string, req SaveTopic
 	return saveTopicExchange(ctx, stdioProbeDeadline(0), command, args, callArgs)
 }
 
+// saveTopicExchange runs the initialize and mem_save exchange with a fresh child. A child
+// that exits before reading closes its stdin, so the initialize write fails with a broken
+// pipe instead of the read seeing EOF: both are the same early exit and get the same
+// diagnosis.
 func saveTopicExchange(ctx context.Context, timeout time.Duration, name string, args []string, callArgs json.RawMessage) error {
 	probeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -141,7 +145,7 @@ func saveTopicExchange(ctx context.Context, timeout time.Duration, name string, 
 		if cause := contextCause(); cause != nil {
 			return cause
 		}
-		return fmt.Errorf("write engram mcp initialize request: %w", err)
+		return fmt.Errorf("engram mcp exited without answering initialize: write initialize request: %w", err)
 	}
 
 	scanner := bufio.NewScanner(stdout)
