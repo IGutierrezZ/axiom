@@ -105,7 +105,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
   de `kickoff` y de la CLI; delta de RF-ARC-19. Ruta: inline.
 - [x] **T3 · H-180** — `exceptions` en el resultado de `ensure` y `status` con su línea de texto; pruebas;
   delta de RF-BRA-12. Ruta: inline.
-- [ ] **T4 · H-168** — línea «Integraciones: …» de cada entrega con éxito en `ensure --role` y `gate record`;
+- [x] **T4 · H-168** — línea «Integraciones: …» de cada entrega con éxito en `ensure --role` y `gate record`;
   ayuda; pruebas; deltas de RF-BRA-34 y RF-GAT-18. Ruta: inline.
 - [ ] **T5 · H-158 y H-171** — mensajes de `done` y del bloqueo de la guarda, y su ayuda; pruebas. Ruta: inline.
 - [ ] **T6 · Cierre** — `axiom archive integrate --odd ramas-y-compuertas`, PR, `wait`, merge y `done`.
@@ -350,6 +350,45 @@ Un modo pedido (por `--promotion`) distinto del registrado, o distinto del copia
 - **DADO** un repositorio en modo `branch` con la rama `feat/x` fusionada en la integración
 - **CUANDO** se ejecuta `ensure --change x --archive`
 - **ENTONCES** `feat/x-archive` sale de la rama de integración, no de la principal
+
+### Requirement: `ensure --role` Listo Emite `role.start` Idempotente (RF-BRA-34)
+
+Tras un `ensure --role <id>` con estado `ready`, el adaptador CLI DEBE despachar el evento `role.start` (RF-INT-06) con la clave de idempotencia exacta `role.start/<cambio>/<rol>` (RF-INT-07). NO DEBE emitir con un estado distinto de `ready`, sin `--role`, ni desde el dashboard (que llama al motor directamente). Un `ensure --role` repetido NO DEBE duplicar la operación mientras está pendiente (deduplicación por plugin y clave); tras una entrega con éxito la operación sale de la cola, así que la repetición vuelve a despachar la misma clave y la idempotencia recae en el plugin (RF-INT-07). La emisión nunca hace fallar el verbo (RF-INT-10). Cada entrega con éxito DEBE nombrarse por stderr en una línea `Integraciones: entregado role.start del rol <rol> al plugin <id> (clave role.start/<cambio>/<rol>)`, que dice además que el plugin puede haber cambiado el estado de la Task del rol; el texto y el JSON de `ensure` NO cambian (H-168).
+(Previously: una entrega correcta de `role.start` no se mostraba en ninguna salida)
+
+(Placement: after RF-BRA-33)
+
+#### Scenario: Primera entrada al rol
+- **DADO** el doble configurado y el rol `backend` sellado
+- **CUANDO** se ejecuta `ensure --change x --role backend`
+- **ENTONCES** el doble recibe `role.start` con la clave `role.start/x/backend`
+- **Y** stderr lleva la línea `Integraciones: entregado role.start del rol backend al plugin <id> (clave role.start/x/backend)`, y el stdout y el JSON de `ensure` son los de siempre
+
+#### Scenario: `ensure` repetido
+- **DADO** `role.start/x/backend` ya entregado
+- **CUANDO** se repite `ensure --change x --role backend`
+- **ENTONCES** `ensure` no cambia nada (idempotente)
+- **Y** el evento se vuelve a despachar con la misma clave `role.start/x/backend`, y el plugin, que es idempotente por clave (entrega al menos una vez, RF-INT-07), no duplica el efecto
+
+#### Scenario: Operación pendiente no se duplica
+- **DADO** `role.start/x/backend` pendiente en la outbox por un fallo
+- **CUANDO** se repite `ensure --change x --role backend`
+- **ENTONCES** la outbox sigue teniendo una sola operación con esa clave
+
+#### Scenario: Sin `--role` no se emite
+- **DADO** el doble configurado
+- **CUANDO** se ejecuta `ensure --change x` sin `--role`
+- **ENTONCES** el doble no recibe ningún evento
+
+#### Scenario: Estado distinto de `ready`
+- **DADO** un `ensure --role` que termina en `decision_required`
+- **CUANDO** el verbo termina
+- **ENTONCES** no se emite ningún evento
+
+#### Scenario: El dashboard no emite
+- **DADO** el doble configurado
+- **CUANDO** el dashboard da de alta un incremento llamando al motor
+- **ENTONCES** el doble no recibe ningún evento
 ```
 
 ### Capacidad: sdd-archive-lifecycle
@@ -360,7 +399,7 @@ Un modo pedido (por `--promotion`) distinto del registrado, o distinto del copia
 ### Requirement: Las Evidencias `attestation` y `deployment` Exigen un Texto y `--commit` Solo Acompaña a `pr_merged` (RF-ARC-19)
 
 `axiom sdd gate record --gate integration --evidence-kind attestation` DEBE exigir `--evidence "<texto>"` no vacío con lo que se comprobó, porque Axiom no puede verificar una atestación y el texto es la única evidencia registrada. `--evidence-kind deployment` DEBE exigir igualmente `--evidence "<entorno o URL>"` no vacío: Axiom tampoco puede verificar un despliegue, y esa aprobación cierra las tareas diferidas (RF-ARC-20). Sin el texto, DEBE rechazar con un error de uso que nombra `--evidence` sin escribir `gates.yaml`. `--commit` solo lo registra la evidencia `pr_merged`: con otra clase, o sin `--evidence-kind`, `gate record` DEBE rechazarlo con un error de uso que nombra `--commit` y `pr_merged` sin escribir `gates.yaml`, en lugar de descartar el commit. `--base-ref` es la rama contra la que se comprueba el commit de `pr_merged` y solo esa clase la registra: con otra clase, o sin `--evidence-kind`, DEBE rechazarse con un error de uso que nombra `--base-ref` y `pr_merged` sin escribir `gates.yaml`. `--evidence` solo lo registran `deployment` y `attestation`: con `pr_merged`, cuya referencia es el commit, o sin `--evidence-kind`, DEBE rechazarse con un error de uso que nombra `--evidence` sin escribir `gates.yaml`. El registro de una evidencia que no es `pr_merged` NO DEBE llevar `evidence_base_ref`. `--evidence-kind` solo lo usa la compuerta `integration`: en cualquier otra (`spec`, `design`, `tasks` o `role-apply:<rol>`) `gate record` DEBE rechazarlo con un error de uso que nombra la compuerta y `--evidence-kind`, sin escribir `gates.yaml`, en lugar de guardar una evidencia sin efecto (H-155). El panel aplica la misma validación.
-(Previously: `--evidence` con `pr_merged` se aceptaba y se descartaba, y `--base-ref` con `deployment` o `attestation` se guardaba en `evidence_base_ref` sin significado, y `--evidence-kind` se aceptaba y se guardaba en compuertas distintas de `integration`)
+(Previously: `--evidence` con `pr_merged` se aceptaba y se descartaba; `--base-ref` con `deployment` o `attestation` se guardaba en `evidence_base_ref` sin significado; y `--evidence-kind` se aceptaba y se guardaba en compuertas distintas de `integration`)
 
 #### Scenario: Atestación sin texto
 
@@ -397,4 +436,72 @@ Un modo pedido (por `--promotion`) distinto del registrado, o distinto del copia
 - **CUANDO** se ejecuta `axiom sdd gate record --change x --gate role-apply:backend --decision approved --evidence-kind attestation --evidence "validado a mano"`
 - **ENTONCES** se rechaza nombrando la compuerta `role-apply:backend` y `--evidence-kind`
 - **Y** `gates.yaml` no cambia
+```
+
+### Capacidad: sdd-block-review-gates
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Aprobar `spec`, `design` o `role-apply` Emite su Evento de Integración (RF-GAT-17)
+
+`axiom sdd gate record` con `--decision approved` DEBE despachar un evento de integración (RF-INT-06) DESPUÉS de persistir la decisión en `gates.yaml` y antes de cualquier código que pueda devolver error: `spec` emite `gate.spec.approved`, `design` emite `gate.design.approved` y `role-apply:<rol>` emite `role.apply.approved` con el rol extraído del sufijo. El evento DEBE llevar el cambio, el actor registrado (RF-ACT-01) y la clave de idempotencia de RF-INT-07. La emisión NUNCA DEBE hacer fallar el verbo ni cambiar su código de salida ni su salida estándar (RF-INT-10, RF-GAT-18); cada entrega con éxito DEBE nombrarse por stderr en una línea `Integraciones: entregado <evento> [del rol <rol>] al plugin <id> (clave <clave>)` (H-168). Una decisión `rejected` NO DEBE emitir nada.
+(Previously: la emisión no cambiaba ninguna salida y una entrega correcta no se mostraba)
+
+(Placement: after RF-GAT-16)
+
+#### Scenario: Aprobar `spec`
+- **DADO** el doble configurado y un cambio con kickoff sellado
+- **CUANDO** se ejecuta `gate record --gate spec --decision approved`
+- **ENTONCES** `gates.yaml` contiene la aprobación
+- **Y** el doble recibe `gate.spec.approved` con el actor registrado y su clave de idempotencia
+
+#### Scenario: Aprobar `design`
+- **DADO** el doble configurado
+- **CUANDO** se aprueba `design`
+- **ENTONCES** el doble recibe `gate.design.approved`
+
+#### Scenario: Aprobar `role-apply` de un rol
+- **DADO** el doble configurado y el rol `backend` sellado
+- **CUANDO** se ejecuta `gate record --gate role-apply:backend --decision approved`
+- **ENTONCES** el doble recibe `role.apply.approved` con el rol `backend`
+- **Y** stderr lleva la línea `Integraciones: entregado role.apply.approved del rol backend al plugin <id> (clave role.apply.approved/x/backend/…)`
+
+#### Scenario: Rechazar no emite
+- **DADO** el doble configurado
+- **CUANDO** se ejecuta `gate record --gate spec --decision rejected --reason x`
+- **ENTONCES** el doble no recibe ningún evento y no se crea ningún fichero de integración
+
+#### Scenario: El fallo de la integración no rompe la aprobación
+- **DADO** el doble configurado para fallar
+- **CUANDO** se aprueba `spec`
+- **ENTONCES** el verbo termina con código 0 y la salida de siempre
+- **Y** la aprobación consta en `gates.yaml` y la operación queda pendiente
+
+#### Scenario: Reaprobar un artefacto cambiado
+- **DADO** `spec` aprobada y ya entregada, y después un artefacto modificado
+- **CUANDO** se aprueba `spec` de nuevo
+- **ENTONCES** el doble recibe un evento con una clave de idempotencia distinta de la primera
+
+### Requirement: `tasks` e `integration` no Emiten y el Contrato `gate-record/v1` no Cambia (RF-GAT-18)
+
+La aprobación de las compuertas `tasks` e `integration` NO DEBE despachar ningún evento. El contrato `axiom.sdd-gate-record/v1` (campos de la salida JSON y de texto) NO DEBE cambiar por la integración: los avisos y las líneas `Integraciones:` de las entregas con éxito (RF-GAT-17) van únicamente a stderr.
+(Previously: solo los avisos iban a stderr)
+
+(Placement: after RF-GAT-17)
+
+#### Scenario: `tasks` no emite
+- **DADO** el doble configurado
+- **CUANDO** se aprueba `tasks`
+- **ENTONCES** el doble no recibe ningún evento
+
+#### Scenario: `integration` no emite
+- **DADO** el doble configurado
+- **CUANDO** se aprueba `integration`
+- **ENTONCES** el doble no recibe ningún evento
+
+#### Scenario: Salida JSON idéntica con y sin integración
+- **DADO** la misma aprobación ejecutada con y sin plugin configurado
+- **CUANDO** se ejecuta con `--json`
+- **ENTONCES** el JSON de stdout es idéntico, con el mismo `schema` `axiom.sdd-gate-record/v1`
 ```

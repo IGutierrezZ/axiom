@@ -263,7 +263,7 @@ func TestEmitGateIntegrationEventBuildsTheD09Key(t *testing.T) {
 		if err := kickoff.AppendGate(changeRoot, record); err != nil {
 			t.Fatal(err)
 		}
-		emitGateIntegrationEvent(locateIntegrations(t, root), changeRoot, record, func(text string) { integrationWarn("%s", text) })
+		emitGateIntegrationEvent(locateIntegrations(t, root), changeRoot, record, func(text string) { integrationWarn("%s", text) }, func(string) {})
 	}
 
 	want := []string{
@@ -286,7 +286,7 @@ func TestEmitGateIntegrationEventIgnoresRejectedTasksAndIntegration(t *testing.T
 	rejected := approvedRecord(kickoff.GateSpec, "abc")
 	rejected.Decision = kickoff.DecisionRejected
 	for _, record := range []kickoff.GateRecord{rejected, approvedRecord(kickoff.GateTasks, "abc"), approvedRecord(kickoff.GateIntegration, "")} {
-		emitGateIntegrationEvent(locateIntegrations(t, root), changeRoot, record, func(text string) { integrationWarn("%s", text) })
+		emitGateIntegrationEvent(locateIntegrations(t, root), changeRoot, record, func(text string) { integrationWarn("%s", text) }, func(string) {})
 	}
 	if fake.Calls() != 0 {
 		t.Fatalf("rejected, tasks e integration no emiten (llamadas %d)", fake.Calls())
@@ -305,6 +305,44 @@ func TestEmitRoleStartEventKeyAndActor(t *testing.T) {
 	}
 	if ev := fake.Delivered()[0]; ev.Role != "backend" || ev.Actor == "" || ev.Type != manifest.EventRoleStart {
 		t.Fatalf("evento = %+v", ev)
+	}
+}
+
+// captureIntegrationDeliveries recoge las líneas «Integraciones: …» de las entregas con éxito.
+func captureIntegrationDeliveries(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	previous := integrationDeliveries
+	integrationDeliveries = &buf
+	t.Cleanup(func() { integrationDeliveries = previous })
+	return &buf
+}
+
+// H-168: `ensure --role` y `gate record` nombran cada entrega con éxito en una línea propia, aparte de
+// los avisos (que siguen vacíos), con el evento, el rol, el plugin y la clave.
+func TestIntegrationDeliveriesAreNamedApartFromTheWarnings(t *testing.T) {
+	root, changeRoot, _ := integrationsWorkspace(t, fakeBlock)
+	warnings := captureIntegrationWarnings(t)
+	deliveries := captureIntegrationDeliveries(t)
+
+	emitRoleStartEvent(locateIntegrations(t, root), changeRoot, "backend")
+
+	want := "Integraciones: entregado role.start del rol backend al plugin fake (clave role.start/x/backend); el plugin puede haber cambiado el estado de la Task del rol en el tracker\n"
+	if deliveries.String() != want {
+		t.Fatalf("entregas = %q, se esperaba %q", deliveries.String(), want)
+	}
+
+	record := approvedRecord(kickoff.RoleApplyGate("backend"), "0123456789abcdef0123456789abcdef")
+	if err := kickoff.AppendGate(changeRoot, record); err != nil {
+		t.Fatal(err)
+	}
+	var delivered []string
+	emitGateIntegrationEvent(locateIntegrations(t, root), changeRoot, record, func(text string) { integrationWarn("%s", text) }, func(line string) { delivered = append(delivered, line) })
+	if len(delivered) != 1 || !strings.HasPrefix(delivered[0], "Integraciones: entregado role.apply.approved del rol backend al plugin fake (clave role.apply.approved/x/backend/") {
+		t.Fatalf("entregas de la compuerta = %q", delivered)
+	}
+	if warnings.Len() != 0 {
+		t.Fatalf("una entrega correcta no avisa: %q", warnings)
 	}
 }
 

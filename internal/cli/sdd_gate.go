@@ -48,7 +48,7 @@ func renderSDDGateHelp(stdout io.Writer) error {
 	_, _ = fmt.Fprintln(stdout, "    --actor: si se omite, la identidad git configurada (\"user.name <user.email>\") en la raíz del workspace; sin ella, \"cli\"")
 	_, _ = fmt.Fprintln(stdout, "    --commit-review: modo de revisión por commit; solo con --gate tasks --decision approved en un cambio checkpointed; sin la bandera equivale a notify")
 	_, _ = fmt.Fprintln(stdout, "    --evidence-kind: solo con --gate integration; --commit y --base-ref: solo con --evidence-kind pr_merged; --evidence: solo con deployment (entorno o URL) o attestation (lo que se comprobó)")
-	_, _ = fmt.Fprintln(stdout, "    role-apply:<rol> aprobada emite role.apply.approved a las integraciones, que puede escribir el estado de la Task del rol; la salida (ni --json) no lo muestra: se ve después con `axiom integrations emit --change <nombre> --event role.apply.approved --role <rol> --dry-run` (task_state_kept si la Task ya está en su estado)")
+	_, _ = fmt.Fprintln(stdout, "    role-apply:<rol> aprobada emite role.apply.approved a las integraciones, que puede escribir el estado de la Task del rol; cada entrega correcta (también las de spec y design) sale por stderr en una línea «Integraciones: entregado …» con el plugin y la clave, y el texto y --json no cambian; el efecto se ensaya con `axiom integrations emit --change <nombre> --event role.apply.approved --role <rol> --dry-run` (task_state_kept si la Task ya está en su estado)")
 	_, _ = fmt.Fprintln(stdout, "  show --cwd <ruta> --change <nombre> [--json]")
 	return nil
 }
@@ -115,6 +115,8 @@ func flushGateNotices(notices []sddgate.GateNotice) {
 			emitActorIdentityWarning(n.Text)
 		case gateNoticeIntegrationDispatch:
 			_, _ = fmt.Fprintln(integrationWarnings, "Aviso: "+n.Text)
+		case gateNoticeIntegrationDelivered:
+			_, _ = fmt.Fprintln(integrationDeliveries, n.Text)
 		case gateNoticeContextDelta:
 			_, _ = fmt.Fprintln(gateContextWarnings, "Aviso: "+n.Text)
 		}

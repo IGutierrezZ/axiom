@@ -192,9 +192,10 @@ un ensure listo registra started_at en la Task del rol la primera vez (si falla,
 started_at_not_recorded) y emite el evento role.start a los plugins de integración configurados
 (axiom.yaml, bloque integrations:); si la entrega falla, ensure sale igual con su resultado de
 siempre y avisa por stderr. role.start puede escribir el estado de la Task del rol
-(task_state_start), pero una entrega correcta no se muestra: ni el texto ni --json lo dicen. Se ve
-después con axiom integrations emit --change <cambio> --event role.start --role <rol> --dry-run
-(task_state_kept si la Task ya está en ese estado) o en el tracker. Con una plantilla de rama con {task_ref}, --role crea además las ramas
+(task_state_start): cada entrega correcta sale por stderr en una línea «Integraciones: entregado
+role.start del rol <rol> al plugin <id> (clave …)», y el texto y --json de ensure no cambian. El
+efecto en la Task se ensaya con axiom integrations emit --change <cambio> --event role.start
+--role <rol> --dry-run (task_state_kept si la Task ya está en ese estado) o se ve en el tracker. Con una plantilla de rama con {task_ref}, --role crea además las ramas
 pendientes de ese rol (con su base, destino y promoción resueltos entonces); sin ella, ensure no las
 crea y las lista como pendingBranches. Sin plantilla, nada cambia, y el JSON es idéntico con y sin la
 bandera.
