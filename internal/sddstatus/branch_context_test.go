@@ -292,7 +292,7 @@ func TestResolveBranchContextEvaluatesACodeRepositoryOnlyWhenApplying(t *testing
 	switchTo(t, ws.Specs, "main")
 	switchTo(t, ws.Backend, "main")
 	workspacetest.WriteFile(t, filepath.Join(ws.Backend, "src", "a.go"), "package src\n")
-	plan := "- [ ] 1.1 Editar `../repo-backend/src/a.go`\n"
+	plan := "- [ ] 1.1 Editar `repo-backend/src/a.go`\n"
 
 	// Fase spec: solo hay propuesta y el plan; el repositorio de código no se evalúa.
 	specsChange := filepath.Join(ws.Home, "changes", branchChange)

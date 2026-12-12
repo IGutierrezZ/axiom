@@ -399,54 +399,6 @@ func TestArchiveInstructionsNameContextPrepare(t *testing.T) {
 	})
 }
 
-// R30: en multirepo, una ruta de tasks.md que nombra un repositorio de código
-// hermano sin `../` ni ruta absoluta se avisa.
-func TestStatusWarnsAboutSiblingRepositoryPathsWithoutDotDot(t *testing.T) {
-	t.Parallel()
-	canonical := func(t *testing.T, tasks string) workspacetest.Workspace {
-		t.Helper()
-		ws := workspacetest.Canonical(t)
-		seedReadyChange(t, ws.Specs, "inc-demo", tasks)
-		workspacetest.WriteFile(t, filepath.Join(ws.Specs, "docs", "notas.md"), "# notas\n")
-		return ws
-	}
-
-	t.Run("ruta relativa al repositorio hermano", func(t *testing.T) {
-		ws := canonical(t, "- [ ] 1.1 Modificar `repo-backend/src/servicio.go` y `repo-frontend/app/vista.ts`\n- [ ] 1.2 Otra vez `repo-backend/src/servicio.go`\n")
-		status := resolveWithInstructions(t, ws.Master, "inc-demo")
-		wantContains(t, "notes", status.Notes, "tasks.md cita 2 ruta(s) relativa(s)", "`repo-backend/src/servicio.go`", "`repo-frontend/app/vista.ts`", "../<repo>/...", "ruta absoluta")
-		if len(status.BlockedReasons) != 0 || status.NextRecommended != "apply" {
-			t.Errorf("el aviso es informativo: blockedReasons = %v next = %q", status.BlockedReasons, status.NextRecommended)
-		}
-	})
-
-	t.Run("con ../ o ruta absoluta no avisa", func(t *testing.T) {
-		abs := filepath.ToSlash(filepath.Join(workspacetest.Canonical(t).Backend, "src", "x.go"))
-		ws := canonical(t, "- [ ] 1.1 Modificar `../repo-backend/src/servicio.go` y `"+abs+"`\n")
-		status := resolveWithInstructions(t, ws.Master, "inc-demo")
-		wantNotContains(t, "notes", status.Notes, "tasks.md cita")
-	})
-
-	t.Run("rutas que existen bajo el repositorio de especificaciones o no son de un repositorio hermano", func(t *testing.T) {
-		ws := canonical(t, "- [ ] 1.1 Leer `docs/notas.md`, `src/otro.go`, `repo-backend` y `repo-inexistente/a.go`\n")
-		status := resolveWithInstructions(t, ws.Master, "inc-demo")
-		wantNotContains(t, "notes", status.Notes, "tasks.md cita")
-	})
-
-	t.Run("una ruta que existe bajo workspaceRoot no avisa", func(t *testing.T) {
-		ws := canonical(t, "- [ ] 1.1 Leer `repo-backend/doc.md`\n")
-		workspacetest.WriteFile(t, filepath.Join(ws.Specs, "repo-backend", "doc.md"), "# existe\n")
-		status := resolveWithInstructions(t, ws.Master, "inc-demo")
-		wantNotContains(t, "notes", status.Notes, "tasks.md cita")
-	})
-
-	t.Run("monorepo embebido no avisa", func(t *testing.T) {
-		ws := embeddedChange(t, "", "", "- [ ] 1.1 Modificar `core/src/a.go`\n")
-		status := resolveWithInstructions(t, ws.Master, "demo")
-		wantNotContains(t, "notes", status.Notes, "tasks.md cita")
-	})
-}
-
 // RF-TOP-17: un bloque `integrations:` inválido no bloquea el archivado. `invalidDeclarationErrors`
 // solo reúne la lectura de YAML, la baseline retirada y technical_context, como `git:`, `workflow:`
 // y `sdd:`; el error de integraciones lo reportan `workspace validate` y los verbos de integración.

@@ -637,3 +637,23 @@ Un elemento NO DEBE aparecer en las dos listas. El campo DEBE omitirse, y solo e
 - **CUANDO** se ejecuta `axiom sdd status uno --change otro`
 - **ENTONCES** el comando falla nombrando los dos selectores y no resuelve el estado
 
+### Requirement: Rutas de Código de las Tareas en un Multirepo (RF-CLI-16)
+
+En un workspace `multirepo`, una ruta de código entre comillas invertidas en una casilla de `tasks.md` o `tasks.<rol>.md` DEBE empezar por el nombre de un repositorio declarado en `axiom.yaml` (el último segmento de `roles.<rol>.repositories[].path` o de `workspace.specs_repository`), por ejemplo `Kvp.App/src/app.ts`. La autoridad de edición (RF-CLI-06) y la guarda de ramas (RF-CLI-05) DEBEN resolver esa ruta en ese repositorio: en el worktree de la rama del rol que es dueño del plan cuando `axiom branch ensure` lo registró, y en otro caso en el checkout del repositorio, que la reubicación de RF-CLI-06 lleva al worktree del cambio. Una ruta con un segmento `..`, una ruta absoluta (letra de unidad, UNC, `~/` o `/` con extensión) en una casilla de un multirepo NO DEBE resolverse ni autorizarse, aunque lleve `(read-only)`: `axiom sdd status` DEBE bloquear apply con `blocked(task_path_not_portable)`, que nombra el fichero, las rutas y los repositorios declarados, sin sobre de consentimiento; y `axiom sdd publish` DEBE negarse con `task_paths_not_portable` sin crear ningún commit ni subir nada. En `monorepo-embedded` las rutas se resuelven como antes.
+
+#### Scenario: La ruta con el nombre del repositorio cae en el worktree del rol
+- **DADO** un multirepo con `repo-frontend` declarado, el rol `frontend` con su worktree registrado en `repo-frontend` y un `tasks.frontend.md` que edita `repo-frontend/src/a.ts`
+- **CUANDO** se consulta `axiom sdd status`
+- **ENTONCES** la ruta se resuelve en el worktree del rol
+- **Y** no se proyecta `blocked(edit_authority_missing)`
+
+#### Scenario: Una ruta con `..` o absoluta se rechaza
+- **DADO** un multirepo y una casilla que nombra `../repo-frontend/src/a.ts` o una ruta absoluta
+- **CUANDO** se consulta `axiom sdd status`
+- **ENTONCES** `applyState` es `blocked` con `blocked(task_path_not_portable)` y sin `consent`
+
+#### Scenario: La publicación no sube rutas no portables
+- **DADO** un multirepo con una casilla que nombra una ruta absoluta
+- **CUANDO** se ejecuta `axiom sdd publish`
+- **ENTONCES** se niega con `task_paths_not_portable` y no crea ningún commit
+

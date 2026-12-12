@@ -89,6 +89,9 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 		}
 		return refused(changeNotFound(req.Change, location.PlanningHome))
 	}
+	if refusal := taskPathsNotPortable(location, req.Change); refusal != nil {
+		return refused(refusal) // 2b. Rutas de tareas no portables de un multirepo (H-177).
+	}
 
 	// 3. Destino.
 	target, refusal := p.Targets.PublicationTarget(ctx, branch.PublicationRequest{CWD: req.CWD, Change: req.Change, Archive: req.Archive, Branch: req.Branch})
@@ -238,10 +241,7 @@ func (p *Publisher) Run(ctx context.Context, req Request) Result {
 
 	// 10. Push de la rama, sin forzar ni saltarse hooks. El seguimiento solo se configura fuera de
 	// `InPlace`: la integración in situ ya lo tiene.
-	prePush, err := p.Git.HookPresent(ctx, dir, "pre-push")
-	if err != nil {
-		prePush = false
-	}
+	prePush := p.hookPresent(ctx, dir, "pre-push")
 	outcome, err := p.Git.Push(ctx, dir, Remote, target.Branch, !target.InPlace)
 	if err != nil {
 		return gitFailed("subir la rama "+target.Branch, err)
@@ -304,7 +304,12 @@ func (p *Publisher) unpublishedRange(ctx context.Context, target branch.Publicat
 
 // commitHookPresent dice si hay un hook de git que pudo rechazar el commit.
 func (p *Publisher) commitHookPresent(ctx context.Context, dir string) bool {
-	for _, hook := range []string{"pre-commit", "prepare-commit-msg", "commit-msg"} {
+	return p.hookPresent(ctx, dir, "pre-commit", "prepare-commit-msg", "commit-msg")
+}
+
+// hookPresent dice si alguno de los hooks está instalado; un error al buscarlo cuenta como ausente.
+func (p *Publisher) hookPresent(ctx context.Context, dir string, hooks ...string) bool {
+	for _, hook := range hooks {
 		if present, err := p.Git.HookPresent(ctx, dir, hook); err == nil && present {
 			return true
 		}

@@ -118,10 +118,17 @@ func isAre(names []string) string {
 // paths resolve against when that is not the workspace root: the worktree of
 // the change, or of the role that owns the plan, that `axiom branch ensure`
 // registered (INC-25 D-14). Empty means the workspace root.
+//
+// In a multirepo (H-177) repositories names the repositories declared in
+// axiom.yaml, which every code path of the plan starts with, and rebase moves a
+// path that starts with one of them into that repository (the worktree of the
+// plan's role when it has one); both are empty elsewhere.
 type planText struct {
-	name string
-	text string
-	base string
+	name         string
+	text         string
+	base         string
+	repositories []string
+	rebase       func(string) string
 }
 
 // baseOr is the directory the plan's relative paths resolve against.

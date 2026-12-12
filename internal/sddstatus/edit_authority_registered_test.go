@@ -235,8 +235,8 @@ func TestEditAuthorityRegisteredCodeRepositoryRebasesAndUnregisteredStillNeedsAG
 		switchTo(t, repo, "main")
 	}
 	plan := strings.Join([]string{
-		"- [ ] 1.1 Editar `../repo-backend/src/a.go`",
-		"- [ ] 1.2 Editar `../repo-frontend/ui/b.go`",
+		"- [ ] 1.1 Editar `repo-backend/src/a.go`",
+		"- [ ] 1.2 Editar `repo-frontend/ui/b.go`",
 		"",
 	}, "\n")
 	changeRoot := seedReadyChange(t, ws.Specs, branchChange, plan)
@@ -305,7 +305,7 @@ func TestEditAuthorityRegisteredRootsCoverArchiveInPlaceAndSkipMissingWorktrees(
 	ws := workspacetest.Canonical(t)
 	switchTo(t, ws.Specs, "main")
 	switchTo(t, ws.Backend, "main")
-	seedReadyChange(t, ws.Specs, branchChange, "- [ ] 1.1 Editar `../repo-backend/src/a.go`\n")
+	seedReadyChange(t, ws.Specs, branchChange, "- [ ] 1.1 Editar `repo-backend/src/a.go`\n")
 	archiveWorktree := linkedWorktreeDir(t)
 	missing := filepath.Join(realPath(t, t.TempDir()), "ya-no-existe")
 
