@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/livespec"
 	"github.com/IGutierrezZ/axiom/v4/internal/openspecdoc"
 	"github.com/IGutierrezZ/axiom/v4/internal/reqid"
 	"github.com/IGutierrezZ/axiom/v4/internal/specsummary"
+	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
 // CodeProvisionalIDsUnresolved es el código de un cambio archivado cuyas deltas conservan
@@ -31,10 +33,12 @@ func (e *SpecModelError) Error() string { return e.Code + ": " + e.Reason }
 // SpecModelOptions configura SpecModel. Pattern es el patrón de identificadores del
 // proyecto (el valor cero es el predeterminado). Archived indica que la carpeta es la de un
 // cambio archivado: sus IDs definitivos salen de las deltas reescritas y un `prov:`
-// residual se traduce con `ids.yaml`.
+// residual se traduce con `ids.yaml`. Documents son los tipos de documento de spec tipado
+// activados en `sdd.spec_documents` (H-162): sus entradas entran en el resumen.
 type SpecModelOptions struct {
-	Pattern  reqid.Pattern
-	Archived bool
+	Pattern   reqid.Pattern
+	Archived  bool
+	Documents []string
 }
 
 // SpecModelResult es el modelo de la spec y los IDs de los requisitos que el cambio crea,
@@ -46,9 +50,10 @@ type SpecModelResult struct {
 
 // SpecModel recorre las deltas de `<changeRoot>/specs/<capacidad>/spec.md` con
 // openspecdoc.ParseChangeSpec y devuelve el modelo del renderizador: los requisitos de
-// todas las secciones reordenados por su línea (el orden del fichero) con su operación. Solo
-// lee: ni la spec viva ni la traza se modifican. Sin carpeta `specs/` devuelve el resultado
-// vacío.
+// todas las secciones reordenados por su línea (el orden del fichero) con su operación,
+// seguidos de las entradas de los documentos tipados activados de la capacidad (H-162). Una
+// capacidad sin requisitos ni entradas no aparece. Solo lee: ni la spec viva ni la traza se
+// modifican. Sin carpeta `specs/` devuelve el resultado vacío.
 func SpecModel(changeRoot string, opts SpecModelOptions) (SpecModelResult, error) {
 	specsDir := filepath.Join(changeRoot, "specs")
 	entries, err := os.ReadDir(specsDir)
@@ -75,25 +80,20 @@ func SpecModel(changeRoot string, opts SpecModelOptions) (SpecModelResult, error
 	var out SpecModelResult
 	seen := map[string]bool{}
 	for _, name := range names {
-		path := filepath.Join(specsDir, name, "spec.md")
-		data, err := os.ReadFile(path)
-		if os.IsNotExist(err) {
-			continue
-		}
+		reqs, err := specRequirements(filepath.Join(specsDir, name, "spec.md"), subst, known, opts)
 		if err != nil {
-			return SpecModelResult{}, fmt.Errorf("no se puede leer %s: %w; comprueba los permisos del fichero", path, err)
+			return SpecModelResult{}, err
 		}
-		delta, _ := openspecdoc.ParseChangeSpec(string(data))
-		if delta.Empty() {
-			continue
-		}
-		reqs, err := orderedRequirements(delta, subst, known, opts)
+		entries, err := documentEntries(filepath.Join(specsDir, name), opts)
 		if err != nil {
-			return SpecModelResult{}, fmt.Errorf("%s: %w", path, err)
+			return SpecModelResult{}, err
+		}
+		if len(reqs) == 0 && len(entries) == 0 {
+			continue
 		}
 		out.Model.Capabilities = append(out.Model.Capabilities, specsummary.Capability{
 			Name:         name,
-			Requirements: modelRequirements(reqs),
+			Requirements: append(modelRequirements(reqs), entries...),
 		})
 		for _, r := range reqs {
 			if r.op == specsummary.OpRemoved || r.id == "" || seen[r.id] {
@@ -101,6 +101,57 @@ func SpecModel(changeRoot string, opts SpecModelOptions) (SpecModelResult, error
 			}
 			seen[r.id] = true
 			out.IDs = append(out.IDs, r.id)
+		}
+	}
+	return out, nil
+}
+
+// specRequirements lee la delta `spec.md` de una capacidad y devuelve sus requisitos en el
+// orden del fichero; sin fichero o sin requisitos devuelve nil.
+func specRequirements(path string, subst reqid.IDMap, known map[string]bool, opts SpecModelOptions) ([]orderedReq, error) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("no se puede leer %s: %w; comprueba los permisos del fichero", path, err)
+	}
+	delta, _ := openspecdoc.ParseChangeSpec(string(data))
+	if delta.Empty() {
+		return nil, nil
+	}
+	reqs, err := orderedRequirements(delta, subst, known, opts)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return reqs, nil
+}
+
+// documentEntries lee, en el orden de la lista cerrada, los documentos tipados
+// `<dir>/<tipo>.md` cuyo tipo está en opts.Documents (`sdd.spec_documents`, H-162) y devuelve
+// sus entradas en el orden de cada fichero, con el título legible del tipo en Document. Un
+// tipo no activado no se lee. Una entrada no lleva ID funcional, así que no aporta etiquetas.
+func documentEntries(dir string, opts SpecModelOptions) ([]specsummary.Requirement, error) {
+	var out []specsummary.Requirement
+	for _, t := range workspace.SpecDocumentTypes() {
+		if !slices.Contains(opts.Documents, t.Name) {
+			continue
+		}
+		path := filepath.Join(dir, t.Name+".md")
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("no se puede leer %s: %w; comprueba los permisos del fichero", path, err)
+		}
+		entries, err := orderedRequirements(openspecdoc.ParseEntryDelta(string(data)), reqid.IDMap{}, nil, SpecModelOptions{Pattern: opts.Pattern})
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		for _, entry := range modelRequirements(entries) {
+			entry.Document = t.Title
+			out = append(out, entry)
 		}
 	}
 	return out, nil

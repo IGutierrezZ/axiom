@@ -26,8 +26,9 @@ import (
 const integrationsSummaryHelp = `Uso: axiom integrations summary push --change <cambio> [--cwd <ruta>] [--dry-run] [--json]
 
 Escribe en el work item vinculado al cambio el resumen de la spec (HTML simple: capacidades y, por cada
-requisito, su título y su primer párrafo) y las etiquetas de requisito (req_tag_prefix + ID funcional,
-con tope en req_tag_max), con una sola escritura (test /rev) y solo si algo difiere de lo que ya tiene.
+requisito, su título y su primer párrafo; por cada entrada de un documento tipado activado en
+sdd.spec_documents, su título, su tipo y su primer párrafo) y las etiquetas de requisito
+(req_tag_prefix + ID funcional, con tope en req_tag_max), con una sola escritura (test /rev) y solo si algo difiere de lo que ya tiene.
 El resumen va en un bloque «Resumen de Axiom» de la descripción, entre las marcas [axiom:resumen:inicio]
 y [axiom:resumen:fin]: solo se reescribe ese bloque y el resto de la descripción se conserva; la primera
 vez se añade debajo del texto que hubiera. Con las marcas incompletas, repetidas o desordenadas no toca la
@@ -38,12 +39,13 @@ traduce los provisionales con ids.yaml y reenvía el resumen con los IDs definit
 ` + "`axiom sdd publish --archive`" + `). Exige el plugin activo con el puerto de
 Tasks (sin él responde not_applicable con código 0 y sin red), el vínculo del work item del cambio y, en
 checkpointed, la compuerta spec aprobada con su digest vigente; en continuous, que existan las deltas de
-specs/. El carril ODD no está admitido.
+specs/ (un spec.md o un documento tipado activado). El carril ODD no está admitido.
 
 Banderas:
   --change <cambio>  Cambio SDD (obligatorio)
   --cwd <ruta>       Directorio de partida (por defecto, el directorio de trabajo)
   --dry-run          Muestra el PATCH previsto (plannedWrites) sin escribir en el work item; status dry_run
+                     (no_writes si no hay nada que escribir)
   --json             Imprime el resultado como ` + integrationsSummarySchema + `
 
 Sale con 0 si quedó hecho o no aplica; con 1 si se rechazó; con 2 por un error de uso.
@@ -212,7 +214,7 @@ func pushSummary(ctx *trackerContext, out *summaryJSON, idPattern func() (reqid.
 	retry := fmt.Sprintf("axiom integrations summary push --change %s", ctx.Change)
 	finish := func() int {
 		if ctx.DryRun != nil {
-			out.DryRun, out.PlannedWrites = true, ctx.plannedWrites()
+			out.DryRun, out.PlannedWrites, out.Status = ctx.dryRunOutput(out.Status)
 		}
 		if out.Refusal != nil {
 			ctx.noteRefusal(verb, "", out.Refusal)
@@ -225,7 +227,11 @@ func pushSummary(ctx *trackerContext, out *summaryJSON, idPattern func() (reqid.
 
 	// Un sdd.id_pattern ilegible no impide el resumen: el modelo cae al patrón predeterminado.
 	pattern, _ := idPattern()
-	model, err := trackersync.SpecModel(ctx.Root, trackersync.SpecModelOptions{Pattern: pattern, Archived: ctx.Archived})
+	opts := trackersync.SpecModelOptions{Pattern: pattern, Archived: ctx.Archived}
+	if sdd := ctx.Loc.Declarations.SDD; sdd != nil {
+		opts.Documents = sdd.SpecDocuments // H-162: también las entradas de los tipados activados.
+	}
+	model, err := trackersync.SpecModel(ctx.Root, opts)
 	if err != nil {
 		var modelErr *trackersync.SpecModelError
 		if errors.As(err, &modelErr) {
@@ -239,7 +245,7 @@ func pushSummary(ctx *trackerContext, out *summaryJSON, idPattern func() (reqid.
 	}
 	if len(model.Model.Capabilities) == 0 {
 		out.Refusal = newTrackerRefusal("artifact_missing",
-			fmt.Sprintf("el cambio %s no tiene deltas de spec que resumir en %s.", ctx.Change, filepath.Join(ctx.Root, "specs")),
+			fmt.Sprintf("el cambio %s no tiene deltas de spec ni documentos tipados activados en sdd.spec_documents que resumir en %s.", ctx.Change, filepath.Join(ctx.Root, "specs")),
 			fmt.Sprintf("axiom sdd status --change %s", ctx.Change))
 		return finish()
 	}
@@ -324,7 +330,7 @@ func printSummaryOutput(out *summaryJSON, asJSON bool, stdout, stderr io.Writer)
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
+	if trackerStatusOK(out.Status) {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

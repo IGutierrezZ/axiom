@@ -172,7 +172,7 @@ func (r *timeRun) classify(err error, retry string) *trackerRefusal {
 // finish anota el diario de continuous, imprime y devuelve el código de salida.
 func (r *timeRun) finish(asJSON bool, stdout, stderr io.Writer) int {
 	if r.ctx.DryRun != nil {
-		r.out.DryRun, r.out.PlannedWrites = true, r.ctx.plannedWrites()
+		r.out.DryRun, r.out.PlannedWrites, r.out.Status = r.ctx.dryRunOutput(r.out.Status)
 	}
 	verb := "time " + r.verb
 	if r.out.Refusal != nil {
@@ -828,7 +828,7 @@ func printTimeOutput(out *timeJSON, asJSON bool, stdout, stderr io.Writer) int {
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
+	if trackerStatusOK(out.Status) {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

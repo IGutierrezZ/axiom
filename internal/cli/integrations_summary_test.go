@@ -411,3 +411,28 @@ func TestIntegrationsSummaryHelp(t *testing.T) {
 		}
 	}
 }
+
+// H-162: un cambio que solo tiene documentos tipados activados ya no se rechaza con
+// artifact_missing: el resumen lleva cada entrada con su título y su tipo, sin etiquetas de ID.
+// Todos los textos son inventados.
+func TestIntegrationsSummaryPushSummarizesTypedDocumentsOnly(t *testing.T) {
+	e := newTasksEnvWith(t, adoBlock+"sdd:\n  spec_documents: [glosario]\n", kickoff.ExecutionContinuous, "")
+	writeCLIFixture(t, filepath.Join(e.changeRoot, "specs", "cobros", "glosario.md"), "## ADDED Entries\n\n### Recibo\n\nJustificante de un cobro.\n")
+
+	code, got, out, errOut := e.summaryCLI(t, "--change", "x", "--dry-run")
+	if code != 0 || got.Refusal != nil || got.Status != trackerStatusDryRun || len(got.PlannedWrites) == 0 {
+		t.Fatalf("el dry-run enseña el resumen de los tipados: código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	body := string(got.PlannedWrites[0].Body)
+	if !strings.Contains(body, "Recibo") || !strings.Contains(body, "Glosario.") || !strings.Contains(body, "cobros") {
+		t.Errorf("el PATCH previsto lleva la capacidad, la entrada y su tipo: %s", body)
+	}
+
+	code, got, out, errOut = e.summaryCLI(t, "--change", "x")
+	if code != 0 || !got.Wrote || got.Tags == nil || len(got.Tags.Desired) != 0 {
+		t.Fatalf("el resumen se escribe sin etiquetas de ID: código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	if description := e.workItemField(t, "System.Description"); !strings.Contains(description, "Recibo") || !strings.Contains(description, "Glosario.") {
+		t.Errorf("la descripción lleva la entrada tipada: %q", description)
+	}
+}
