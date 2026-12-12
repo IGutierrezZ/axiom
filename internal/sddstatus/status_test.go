@@ -251,14 +251,14 @@ func TestResolveStatusJSONUsesEmptyBlockedReasonsArray(t *testing.T) {
 func TestBlockerReasonsForRoute(t *testing.T) {
 	t.Parallel()
 	expected := []string{
-		"proposal.md is missing or partial.",
-		"openspec/changes/thin/specs/<domain>/spec.md is missing or partial.",
-		"design.md is missing or partial.",
-		"tasks.md is missing or partial.",
+		"proposal.md no existe o está incompleto.",
+		"openspec/changes/thin/specs/<domain>/spec.md no existe o está incompleto.",
+		"design.md no existe o está incompleto.",
+		"tasks.md no existe o está incompleto.",
 	}
 	genuine := []string{
-		"tasks.md has no markdown task checkboxes.",
-		"proposal.md is missing or partial.",
+		"tasks.md no tiene casillas de tarea en Markdown.",
+		"proposal.md no existe o está incompleto.",
 	}
 	reasons := blockerReasons{expectedPlanning: expected, genuine: genuine}
 
@@ -388,7 +388,7 @@ func TestResolveTaskIntegrityBlockerSurvivesPlanningAndResolveBlockersRoutes(t *
 			if status.NextRecommended != tt.wantNext {
 				t.Fatalf("NextRecommended = %q, want %q", status.NextRecommended, tt.wantNext)
 			}
-			want := []string{"tasks.md has no markdown task checkboxes."}
+			want := []string{"tasks.md no tiene casillas de tarea en Markdown."}
 			if !reflect.DeepEqual(status.BlockedReasons, want) {
 				t.Fatalf("BlockedReasons = %v, want %v", status.BlockedReasons, want)
 			}
@@ -413,7 +413,7 @@ func TestResolveEngramPlanningRouteRetainsGenuineBlocker(t *testing.T) {
 	if status.NextRecommended != "propose" {
 		t.Fatalf("NextRecommended = %q, want propose", status.NextRecommended)
 	}
-	want := []string{"tasks.md has no markdown task checkboxes."}
+	want := []string{"tasks.md no tiene casillas de tarea en Markdown."}
 	if !reflect.DeepEqual(status.BlockedReasons, want) {
 		t.Fatalf("BlockedReasons = %v, want %v", status.BlockedReasons, want)
 	}
@@ -650,7 +650,7 @@ func TestResolveNextRecommendedUsesStableTokenForCoreArtifactBlockers(t *testing
 
 	// Missing proposal routes to "propose", not "resolve-blockers".
 	// Blocked prose must live in blockedReasons, never in nextRecommended.
-	blockedProse := "proposal.md is missing or partial."
+	blockedProse := "proposal.md no existe o está incompleto."
 	if status.NextRecommended != "propose" {
 		t.Fatalf("NextRecommended = %q, want propose", status.NextRecommended)
 	}
@@ -783,7 +783,7 @@ func TestRenderDispatcherMarkdownIncludesBlockedReasonsSeparately(t *testing.T) 
 			t.Fatalf("RenderDispatcherMarkdown() missing %q:\n%s", want, markdown)
 		}
 	}
-	for _, unwanted := range []string{"### Blocked Reasons", "proposal.md is missing or partial."} {
+	for _, unwanted := range []string{"### Blocked Reasons", "proposal.md no existe o está incompleto."} {
 		if strings.Contains(markdown, unwanted) {
 			t.Fatalf("RenderDispatcherMarkdown() unexpectedly included %q:\n%s", unwanted, markdown)
 		}
@@ -815,7 +815,7 @@ func TestRenderNativePhasePromptIncludesAuthorityInstructionsJSONAndBlockedGuida
 			t.Fatalf("RenderNativePhasePrompt() missing %q:\n%s", want, prompt)
 		}
 	}
-	for _, unwanted := range []string{"### Blocked Reasons", "proposal.md is missing or partial."} {
+	for _, unwanted := range []string{"### Blocked Reasons", "proposal.md no existe o está incompleto."} {
 		if strings.Contains(prompt, unwanted) {
 			t.Fatalf("RenderNativePhasePrompt() unexpectedly included %q:\n%s", unwanted, prompt)
 		}
@@ -840,10 +840,10 @@ func TestPlanningRouteRenderersOmitExpectedBlockersAndRetainGenuineBlockers(t *t
 		"native phase prompt": RenderNativePhasePrompt(status, PhasePropose),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if !strings.Contains(rendered, "tasks.md has no markdown task checkboxes.") {
+			if !strings.Contains(rendered, "tasks.md no tiene casillas de tarea en Markdown.") {
 				t.Fatalf("rendered output did not retain the genuine blocker:\n%s", rendered)
 			}
-			if strings.Contains(rendered, "proposal.md is missing or partial.") {
+			if strings.Contains(rendered, "proposal.md no existe o está incompleto.") {
 				t.Fatalf("rendered output retained an expected planning blocker:\n%s", rendered)
 			}
 		})
@@ -974,7 +974,7 @@ func TestArtifactBlockedReasonsNamesChangeLocalSpecPath(t *testing.T) {
 	t.Parallel()
 	artifacts := map[string]ArtifactState{"proposal": ArtifactDone, "specs": ArtifactMissing, "design": ArtifactDone, "tasks": ArtifactDone}
 	reasons := artifactBlockedReasons(artifacts, TaskProgress{Total: 1, Pending: 1}, "thin", nil)
-	want := []string{"openspec/changes/thin/specs/<domain>/spec.md is missing or partial."}
+	want := []string{"openspec/changes/thin/specs/<domain>/spec.md no existe o está incompleto."}
 	if !reflect.DeepEqual(reasons.expectedPlanning, want) {
 		t.Fatalf("expectedPlanning = %v, want %v", reasons.expectedPlanning, want)
 	}
@@ -983,7 +983,7 @@ func TestArtifactBlockedReasonsNamesChangeLocalSpecPath(t *testing.T) {
 	}
 
 	reasons = artifactBlockedReasons(artifacts, TaskProgress{Total: 1, Pending: 1}, "", nil)
-	if want := []string{"openspec/changes/<change>/specs/<domain>/spec.md is missing or partial."}; !reflect.DeepEqual(reasons.expectedPlanning, want) {
+	if want := []string{"openspec/changes/<change>/specs/<domain>/spec.md no existe o está incompleto."}; !reflect.DeepEqual(reasons.expectedPlanning, want) {
 		t.Fatalf("expectedPlanning without a change name = %v, want %v", reasons.expectedPlanning, want)
 	}
 }

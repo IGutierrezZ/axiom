@@ -1520,10 +1520,10 @@ func artifactBlockedReasons(artifacts map[string]ArtifactState, taskProgress Tas
 	return artifactBlockedReasonsForRoleTasks(artifacts, taskProgress, changeName, governance, nil)
 }
 
-// artifactBlockedReasonsForRoleTasks is artifactBlockedReasons for a change
-// that may keep one plan per role. A nil roleTasks is the shared tasks.md and
-// emits the historical strings byte for byte; otherwise the tasks reasons name
-// the role files that are missing, partial or without checkboxes.
+// artifactBlockedReasonsForRoleTasks is artifactBlockedReasons for a change that may keep one
+// plan per role. A nil roleTasks is the shared tasks.md; otherwise the tasks reasons name the
+// role files that are missing, partial or without checkboxes. The reasons are in Spanish,
+// like the gate question (H-163).
 func artifactBlockedReasonsForRoleTasks(artifacts map[string]ArtifactState, taskProgress TaskProgress, changeName string, governance *Governance, roleTasks *roleTasks) blockerReasons {
 	var reasons blockerReasons
 	if changeName == "" {
@@ -1531,13 +1531,13 @@ func artifactBlockedReasonsForRoleTasks(artifacts map[string]ArtifactState, task
 	}
 	specsDir := "openspec/changes/" + changeName + "/specs/"
 	if artifacts["proposal"] != ArtifactDone {
-		reasons.expectedPlanning = append(reasons.expectedPlanning, "proposal.md is missing or partial.")
+		reasons.expectedPlanning = append(reasons.expectedPlanning, "proposal.md no existe o está incompleto.")
 	}
 	if artifacts["specs"] != ArtifactDone {
-		reasons.expectedPlanning = append(reasons.expectedPlanning, specsDir+"<domain>/spec.md is missing or partial.")
+		reasons.expectedPlanning = append(reasons.expectedPlanning, specsDir+"<domain>/spec.md no existe o está incompleto.")
 	}
 	if artifacts["design"] != ArtifactDone {
-		reasons.expectedPlanning = append(reasons.expectedPlanning, "design.md is missing or partial.")
+		reasons.expectedPlanning = append(reasons.expectedPlanning, "design.md no existe o está incompleto.")
 	}
 	switch {
 	case roleTasks != nil:
@@ -1545,14 +1545,14 @@ func artifactBlockedReasonsForRoleTasks(artifacts map[string]ArtifactState, task
 			reasons.expectedPlanning = append(reasons.expectedPlanning, missingTasksReason(roleTasks.incomplete))
 		}
 		if artifacts["tasks"] == ArtifactDone && len(roleTasks.noCheckboxes) > 0 {
-			reasons.genuine = append(reasons.genuine, fmt.Sprintf("%s has no markdown task checkboxes.", fileList(roleTasks.noCheckboxes)))
+			reasons.genuine = append(reasons.genuine, fmt.Sprintf("%s no tiene casillas de tarea en Markdown.", fileList(roleTasks.noCheckboxes)))
 		}
 	default:
 		if artifacts["tasks"] != ArtifactDone {
-			reasons.expectedPlanning = append(reasons.expectedPlanning, "tasks.md is missing or partial.")
+			reasons.expectedPlanning = append(reasons.expectedPlanning, "tasks.md no existe o está incompleto.")
 		}
 		if artifacts["tasks"] == ArtifactDone && taskProgress.Total == 0 {
-			reasons.genuine = append(reasons.genuine, "tasks.md has no markdown task checkboxes.")
+			reasons.genuine = append(reasons.genuine, "tasks.md no tiene casillas de tarea en Markdown.")
 		}
 	}
 	// INC-21 (D-05, narrowed): an ungated governance (no sealed kickoff.yaml,

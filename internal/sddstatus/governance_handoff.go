@@ -85,8 +85,8 @@ func validateGateChoiceInvocations(choices []consentenvelope.Choice) error {
 
 // publicationKeepsApprovalNote is the closing sentence every publishing effect and the value carry
 // (RF-GAT-15): a refused publication never undoes the recorded approval, and Axiom publishes
-// documents only.
-const publicationKeepsApprovalNote = "A refused publication keeps the approval. Code pushes, pull requests and merges remain yours."
+// documents only. It is in Spanish, like the rest of the question (H-163).
+const publicationKeepsApprovalNote = "Una publicación rechazada conserva la aprobación. Los push de código, las pull requests y los merges siguen siendo tuyos."
 
 // resolveGatePublication asks the branch engine, with reads only, where approving a planning gate
 // publishes the change documents (RF-PUB-03, RF-GAT-15). It returns the publication when the target
@@ -121,7 +121,7 @@ func gatePublicationFrom(target branch.PublicationTarget, workspaceRoot, change 
 // branch when it did not.
 func publicationBranchLabel(publication *GatePublication) string {
 	if publication == nil {
-		return "the change branch"
+		return "la rama del cambio"
 	}
 	return "`" + publication.Branch + "`"
 }
@@ -130,7 +130,7 @@ func publicationBranchLabel(publication *GatePublication) string {
 // branch when the target resolved, and the change branch on origin otherwise.
 func publicationDestination(publication *GatePublication) string {
 	if publication == nil {
-		return "the change branch on `origin`"
+		return "la rama del cambio en `origin`"
 	}
 	return fmt.Sprintf("`%s/%s`", publication.Remote, publication.Branch)
 }
@@ -147,12 +147,8 @@ func gateQuestionNarrative(change, gateKey, handOffUnavailable string, publicati
 		value = "Aprobar desbloquea la fase o el rol siguiente; rechazar deja esta compuerta abierta a la corrección. " + ledgerNote
 		return headline, reason, value
 	}
-	destination := "la rama del cambio en `origin`"
-	if publication != nil {
-		destination = publicationDestination(publication)
-	}
 	value = fmt.Sprintf("Iterar deja esta compuerta abierta a la corrección tantas veces como haga falta; aprobar, publicar y parar registra la aprobación, marca la fase siguiente como entregada a otra persona y publica los documentos del cambio en %s sin forzar; aprobar, publicar y continuar registra la aprobación, publica los mismos documentos y empieza la fase siguiente en esta sesión. Elegir cualquiera de las dos salidas que publican autoriza ese push con las credenciales de git ya configuradas, y nada más. Una publicación rechazada conserva la aprobación. Los push de código, las pull requests y los merges siguen siendo tuyos. %s",
-		destination, ledgerNote)
+		publicationDestination(publication), ledgerNote)
 	if handOffUnavailable != "" {
 		value = fmt.Sprintf("Iterar deja esta compuerta abierta a la corrección tantas veces como haga falta; aprobar y continuar registra la aprobación y empieza la fase siguiente en esta sesión. Aprobar, publicar y parar no está disponible: el almacén de artefactos declarado %q no guarda ficheros de los que hacer commit y push, y no se publica nada. %s", handOffUnavailable, ledgerNote)
 	}
@@ -161,41 +157,42 @@ func gateQuestionNarrative(change, gateKey, handOffUnavailable string, publicati
 
 // gateQuestionChoices builds the choices in the order expectedGateAnswers
 // declares. All of them share the gate record verb and differ only by
-// --decision and --hand-off.
+// --decision and --hand-off. Labels and effects are in Spanish, like the
+// narrative (H-181, H-163); the answers stay the canonical tokens.
 func gateQuestionChoices(cwd, change, gateKey string, answers []string, publication *GatePublication) []consentenvelope.Choice {
 	base := fmt.Sprintf("%s--cwd %s --change %s --gate %s", gateRecordInvocationPrefix, cwd, change, gateKey)
 	approved := consentenvelope.Choice{
 		Answer:     gateAnswerApproved,
-		Label:      "Approve this gate",
-		Effect:     fmt.Sprintf("Records an approved decision for gate %q and unblocks the next phase or role.", gateKey),
+		Label:      "Aprobar esta compuerta",
+		Effect:     fmt.Sprintf("Registra una decisión aprobada para la compuerta %q y desbloquea la fase o el rol siguiente.", gateKey),
 		Invocation: base + " --decision approved --reason <your-reason>",
 	}
 	rejected := consentenvelope.Choice{
 		Answer:     gateAnswerRejected,
-		Label:      "Reject this gate",
-		Effect:     fmt.Sprintf("Keeps gate %q open to remediation; nothing later starts until it is re-approved.", gateKey),
+		Label:      "Rechazar esta compuerta",
+		Effect:     fmt.Sprintf("Deja la compuerta %q abierta a la corrección; nada posterior empieza hasta que se apruebe.", gateKey),
 		Invocation: base + " --decision rejected --reason <your-reason>",
 	}
 	destination := publicationDestination(publication)
 	if gateKey != string(kickoff.GateIntegration) {
-		approved.Label = "Approve and continue"
-		approved.Effect = fmt.Sprintf("Records an approved decision for gate %q and unblocks the next phase or role in this session.", gateKey)
+		approved.Label = "Aprobar y continuar"
+		approved.Effect = fmt.Sprintf("Registra una decisión aprobada para la compuerta %q y desbloquea la fase o el rol siguiente en esta sesión.", gateKey)
 		if slices.Contains(answers, gateAnswerHandOff) {
 			// A store that keeps files publishes on approval (RF-GAT-15); one that keeps none publishes
 			// nothing, so exit 3 keeps its plain wording and exit 2 is not offered (RF-GAT-12).
-			approved.Label = "Approve, publish and continue"
-			approved.Effect = fmt.Sprintf("Records an approved decision for gate %q, publishes the change documents to %s with `axiom sdd publish`, and starts the next phase in this session. %s", gateKey, destination, publicationKeepsApprovalNote)
+			approved.Label = "Aprobar, publicar y continuar"
+			approved.Effect = fmt.Sprintf("Registra una decisión aprobada para la compuerta %q, publica los documentos del cambio en %s con `axiom sdd publish` y empieza la fase siguiente en esta sesión. %s", gateKey, destination, publicationKeepsApprovalNote)
 		}
-		rejected.Label = "Iterate on this artifact"
-		rejected.Effect = fmt.Sprintf("Keeps gate %q open to remediation; nothing later starts until it is re-approved, and the same gate is presented again afterwards.", gateKey)
+		rejected.Label = "Iterar sobre este artefacto"
+		rejected.Effect = fmt.Sprintf("Deja la compuerta %q abierta a la corrección; nada posterior empieza hasta que se apruebe, y después se presenta de nuevo la misma compuerta.", gateKey)
 	}
 	byAnswer := map[string]consentenvelope.Choice{
 		gateAnswerApproved: approved,
 		gateAnswerRejected: rejected,
 		gateAnswerHandOff: {
 			Answer:     gateAnswerHandOff,
-			Label:      "Approve, publish and stop",
-			Effect:     fmt.Sprintf("Records an approved decision for gate %q marked as handed off, then publishes the change documents: `axiom sdd publish` commits only the documentation paths of the change and pushes %s to `origin` without forcing, using the git credentials already configured. Whoever continues runs `git fetch origin` and `axiom branch ensure`; no merged pull request is needed. %s", gateKey, publicationBranchLabel(publication), publicationKeepsApprovalNote),
+			Label:      "Aprobar, publicar y parar",
+			Effect:     fmt.Sprintf("Registra una decisión aprobada para la compuerta %q, marcada como entregada a otra persona, y después publica los documentos del cambio: `axiom sdd publish` hace commit solo de las rutas de documentación del cambio y sube %s a `origin` sin forzar, con las credenciales de git ya configuradas. Quien continúe ejecuta `git fetch origin` y `axiom branch ensure`; no hace falta ninguna pull request fusionada. %s", gateKey, publicationBranchLabel(publication), publicationKeepsApprovalNote),
 			Invocation: base + " --decision approved" + gateHandOffFlag + " --reason <your-reason>",
 		},
 	}
