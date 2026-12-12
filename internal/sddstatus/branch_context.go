@@ -129,10 +129,12 @@ func touchedCodeRepositories(q branchQuery) []string {
 		return nil
 	}
 	planningRoot := gitRootOf(resolveExistingPath(q.workspaceRoot))
+	// H-177: `<repositorio>/...` se lleva al checkout de ese repositorio, cuya rama es la que se consulta.
+	prefixed := repositoryPrefixRebase([]string{q.workspaceRoot}, declaredRepositories(specs))
 	seen := map[string]bool{}
 	var roots []string
 	for _, plan := range q.plans {
-		blocking, _ := detectUnauthorizedEditRootsForCurrentWorkUnit(plan.text, q.workspaceRoot, nil, identityRebase)
+		blocking, _ := detectUnauthorizedEditRootsForCurrentWorkUnit(plan.text, q.workspaceRoot, nil, prefixed)
 		for _, root := range blocking {
 			if seen[root] || gitRootOf(root) != root {
 				continue

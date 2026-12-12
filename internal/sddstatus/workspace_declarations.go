@@ -3,13 +3,10 @@ package sddstatus
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
-	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
@@ -36,10 +33,6 @@ func decorateWorkspaceDeclarations(status *Status, location workspace.Location) 
 	changed := len(location.Notes) > 0
 	status.Notes = append(status.Notes, location.Notes...)
 	if blockArchiveOnDeclarations(status, location) {
-		changed = true
-	}
-	if note, ok := siblingRepositoryPathNote(status, location); ok {
-		status.Notes = append(status.Notes, note)
 		changed = true
 	}
 	// Un axiom.yaml sin seguimiento en su repositorio git se avisa (H-22): lo publicado depende de él.
@@ -279,88 +272,4 @@ func contextPrepareLine(status *Status, location workspace.Location) string {
 	return fmt.Sprintf(
 		"Con contexto técnico mantenido, prepara la integración antes de archivar: `axiom archive context prepare --cwd %s --change %s`.",
 		pathquote.Quote(root), *status.ChangeName)
-}
-
-// backtickedPath recoge los fragmentos entre comillas invertidas de tasks.md.
-var backtickedPath = regexp.MustCompile("`([^`\\n]+)`")
-
-// siblingRepositoryPathNote avisa (R30) de que tasks.md cita, entre comillas
-// invertidas, rutas relativas cuyo primer segmento es el nombre de un repositorio
-// de código hermano de workspaceRoot y que no existen bajo workspaceRoot: en
-// multirepo los repositorios de código se nombran como `../<repo>/...` o con ruta
-// absoluta. Es solo informativo y de solo lectura.
-func siblingRepositoryPathNote(status *Status, location workspace.Location) (string, bool) {
-	if status.ChangeName == nil || status.Archived != nil || location.Config == nil {
-		return "", false
-	}
-	siblings := siblingRepositoryNames(location)
-	if len(siblings) == 0 {
-		return "", false
-	}
-	// Per-role changes keep one plan per role file, so the note reads them all.
-	var tasksTexts []string
-	for _, path := range status.ArtifactPaths.Tasks {
-		tasksTexts = append(tasksTexts, readText(path))
-	}
-	tasks := strings.Join(tasksTexts, "\n")
-	if tasks == "" {
-		return "", false
-	}
-
-	var offending []string
-	seen := map[string]bool{}
-	for _, match := range backtickedPath.FindAllStringSubmatch(tasks, -1) {
-		cited := strings.TrimSpace(match[1])
-		slashed := strings.ReplaceAll(cited, `\`, "/")
-		if !strings.Contains(slashed, "/") || strings.HasPrefix(slashed, "/") || strings.HasPrefix(slashed, ".") ||
-			strings.HasPrefix(slashed, "~") || filepath.IsAbs(cited) || seen[cited] {
-			continue
-		}
-		first := strings.SplitN(slashed, "/", 2)[0]
-		if !siblings[first] {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(location.WorkspaceRoot, filepath.FromSlash(slashed))); err == nil {
-			continue
-		}
-		seen[cited] = true
-		offending = append(offending, cited)
-	}
-	if len(offending) == 0 {
-		return "", false
-	}
-	examples := offending
-	if len(examples) > 3 {
-		examples = examples[:3]
-	}
-	return fmt.Sprintf(
-		"tasks.md cita %d ruta(s) relativa(s) que no existen bajo %s pero cuyo primer segmento es un repositorio de código hermano (%s). En multirepo los repositorios de código se nombran como `../<repo>/...` o con ruta absoluta.",
-		len(offending), pathquote.Quote(location.WorkspaceRoot), "`"+strings.Join(examples, "`, `")+"`"), true
-}
-
-// siblingRepositoryNames devuelve los nombres de directorio de los repositorios
-// de rol que son hermanos de workspaceRoot (comparten su directorio padre).
-func siblingRepositoryNames(location workspace.Location) map[string]bool {
-	siblings := map[string]bool{}
-	parent := filepath.Dir(location.WorkspaceRoot)
-	for _, role := range location.Config.Roles {
-		for _, repository := range role.Repositories {
-			declared := filepath.FromSlash(strings.ReplaceAll(strings.TrimSpace(repository.Path), `\`, "/"))
-			if declared == "" {
-				continue
-			}
-			path := declared
-			if !filepath.IsAbs(path) {
-				path = filepath.Join(location.Master, path)
-			}
-			path = filepath.Clean(path)
-			if path == filepath.Clean(location.WorkspaceRoot) {
-				continue
-			}
-			if filepath.Dir(path) == parent || pathidentity.SameDirectory(filepath.Dir(path), parent) {
-				siblings[filepath.Base(path)] = true
-			}
-		}
-	}
-	return siblings
 }

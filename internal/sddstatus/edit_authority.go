@@ -540,13 +540,19 @@ func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, pla
 	if applyState != ApplyReady {
 		return applyState, nil
 	}
+	// H-177: in a multirepo a `..` or absolute path is rejected before any
+	// authority is weighed, so no consent envelope can ever grant it.
+	if reason := nonPortablePlansReason(plans); reason != "" {
+		reasons.genuine = append(reasons.genuine, reason)
+		return ApplyBlocked, nil
+	}
 	// Roles apply in parallel, each in its own repository, so the current work
 	// unit is evaluated per plan file and the unauthorized roots are united: one
 	// consent envelope then covers every active role. A single plan (the shared
 	// tasks.md) takes this same path with one iteration and is unchanged.
 	var roots, futureRoots, blockingFiles, futureFiles []string
 	for _, plan := range plans {
-		blocking, future := detectUnauthorizedEditRootsForCurrentWorkUnit(plan.text, plan.baseOr(workspaceRoot), allowedEditRoots, rebase)
+		blocking, future := detectUnauthorizedEditRootsForCurrentWorkUnit(plan.text, plan.baseOr(workspaceRoot), allowedEditRoots, plan.rebaseThen(rebase))
 		if len(blocking) != 0 {
 			roots = append(roots, blocking...)
 			blockingFiles = append(blockingFiles, plan.name)
@@ -576,6 +582,38 @@ func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, pla
 	}
 	reasons.genuine = append(reasons.genuine, editAuthorityBlockedReason(roots, planFileNames(plans, blockingFiles)...))
 	return ApplyBlocked, roots
+}
+
+// nonPortablePlansReason is the `blocked(task_path_not_portable)` reason for the
+// multirepo plans that name `..` or absolute paths, or "" when none does.
+func nonPortablePlansReason(plans []planText) string {
+	var paths, files, repositories []string
+	for _, plan := range plans {
+		if len(plan.repositories) == 0 {
+			continue
+		}
+		if found := NonPortableTaskPaths(plan.text); len(found) != 0 {
+			paths = append(paths, found...)
+			files = append(files, plan.name)
+			repositories = plan.repositories
+		}
+	}
+	if len(paths) == 0 {
+		return ""
+	}
+	return taskPathNotPortableReason(paths, files, repositories)
+}
+
+// rebaseThen applies the plan's own repository rebase (H-177) and then the
+// shared one; a plan without its own rebase uses the shared one alone.
+func (plan planText) rebaseThen(shared func(string) string) func(string) string {
+	if shared == nil {
+		shared = identityRebase
+	}
+	if plan.rebase == nil {
+		return shared
+	}
+	return func(path string) string { return shared(plan.rebase(path)) }
 }
 
 // planFileNames returns the plan files to name in a diagnostic: nothing for the
