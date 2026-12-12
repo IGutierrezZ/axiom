@@ -552,7 +552,7 @@ axiom skill reject &lt;nombre&gt;</pre></div>
         <tr><td>Kiro, Cursor, Gemini, Trae, Antigravity</td><td>—</td><td>Sin selector de modelos</td></tr>
       </table></div></div>
   </div>
-  <div class="video" data-video="08-modelos" data-dur="2 min" data-shots="Ecosistema → Modelos con la tabla por fase|Cambiar sdd-design a opus · high y guardar|Tabla Model Assignments en .claude/CLAUDE.md|OpenCode con dos perfiles cambiando con Tab"></div>
+  <div class="video" data-video="08-modelos" data-ready data-dur="46 s" data-shots="Fases y modelos por defecto|Ecosistema → Modelos en el panel|Tabla de Claude Code|sdd-apply a opus · high y guardar|Qué ficheros cambian"></div>
 </section>
 
 <!-- ========================================================= 10 -->
@@ -688,7 +688,7 @@ $$(".video").forEach(v=>{
   const ph=`<div class="ph"><div class="play"><svg class="i"><use href="#i-play"/></svg></div><div><b>Vídeo: ${esc(id)}</b> <span class="meta">· ${esc(v.dataset.dur||"")} · pendiente de grabar</span>
     <div class="meta">Cuando exista <code>videos/${esc(id)}.mp4</code>, añade <code>data-ready</code> a este hueco y se reproducirá aquí. Capturas previstas:</div><ol>${shots.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div></div>`;
   if(!v.hasAttribute("data-ready")){v.innerHTML=ph;return}
-  const vid=document.createElement("video");vid.controls=true;vid.preload="metadata";vid.src=`videos/${id}.mp4`;
+  const vid=document.createElement("video");vid.controls=true;vid.preload="metadata";vid.poster=`videos/${id}.jpg`;vid.src=`videos/${id}.mp4`;
   vid.addEventListener("error",()=>{vid.remove();v.innerHTML=ph},{once:true});
   v.appendChild(vid);
 });
