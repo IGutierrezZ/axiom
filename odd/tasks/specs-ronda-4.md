@@ -42,7 +42,7 @@ Que la spec viva no deje restos ni huecos de rondas anteriores: RF-HUB-11 (`mult
 ## Tareas
 
 - [x] **T1 · H-173: retirar la tabla heredada** — quita «Requerimientos de un vistazo» de `spec-baseline-integration` y reduce su entrada de `residues.yaml` a los tokens que siguen citados. Ruta: inline (unidad pequeña, sin motivo de delegación).
-- [ ] **T2 · H-166: RF-HUB-11 cita el área de preámbulo** — delta MODIFIED en `## Spec viva`, integrada con `axiom archive integrate --odd specs-ronda-4`. Ruta: inline.
+- [x] **T2 · H-166: RF-HUB-11 cita el área de preámbulo** — delta MODIFIED en `## Spec viva`, integrada con `axiom archive integrate --odd specs-ronda-4`. Ruta: inline.
 
 ## Spec viva
 
@@ -97,8 +97,9 @@ Tras el alta de un proyecto (`/api/projects/init` o `axiom init`), el dashboard 
 ## Progreso
 
 - 2026-12-12: exploración hecha y documento creado.
-- 2026-12-12: T1 hecha: tabla retirada; la entrada de `residues.yaml` queda con los cinco tokens que siguen citados (comprobado con `grep`). La guarda de residuos, en la CI.
+- 2026-12-12: T1 hecha (`2b0c38324`): tabla retirada; la entrada de `residues.yaml` queda con los cinco tokens que siguen citados (comprobado con `grep`). La guarda de residuos, en la CI.
+- 2026-12-12: T2 hecha: `axiom archive integrate --odd specs-ronda-4` compuso `multi-project-hub` (RF-HUB-11 modificado, con un escenario nuevo del área de preámbulo). Sin identificadores heredados en este documento ni en la delta (`grep`).
 
 ## Siguiente paso
 
-- T2.
+- PR, CI, merge y `done`.
