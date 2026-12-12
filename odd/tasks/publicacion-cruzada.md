@@ -51,9 +51,9 @@ Base: `origin/main` `7916e301a`.
 
 ## Tareas
 
-- [x] **T1 · H-164.** `--include-change <otro>` (repetible) en `axiom sdd publish`: las rutas del cambio incluido no son ajenas ni código; con él suben juntos los commits de los dos cambios y la salida (`includedChanges` y texto) lista ambos; sin él la negativa no cambia salvo su continuación, que propone repetir la orden con la bandera. Validación: el propio cambio, un nombre inválido o la publicación acotada se rechazan. Pruebas en `sddpublish` (bloqueo mutuo resuelto, un tercer cambio sigue negándose, la continuación propone la bandera, código en un commit del cambio incluido sigue siendo código, validación) y en `cli` (bandera, salida de texto). Delta de RF-PUB-04; ayuda; manual. Evidencia: commit `fix(publish)`; `TestPublishIncludeChangeUnblocksTwoMixedChanges`, `TestPublishIncludeChangeStillRefusesAChangeItDoesNotName`, `TestPublishIncludedChangeWithCodeIsStillCode`, `TestPublishIncludeChangeRejectsAnInvalidRequest`, `TestSDDPublishTextListsTheIncludedChanges` y los casos de uso de `TestSDDPublishUsageErrorsHaveNoEffects`; RED y GREEN, en la CI. `Publisher.Run` sigue en 217 líneas.
-- [x] **T2 · H-165.** Comentario en `FromWorkspace` con la suposición y lo que se descarta, y prueba del caso multirepo (repositorio de specs con el planning home en `openspec/`, rutas que apuntan a otro repositorio, configuración en la raíz). Evidencia: commit `docs(docpaths)`; `TestFromWorkspaceAssumesTheWorkspaceRootInsideThePublishedRepository`, en la CI.
-- [ ] **T3 · Cierre.** `axiom archive integrate --odd publicacion-cruzada`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`.
+- [x] **T1 · H-164.** `--include-change <otro>` (repetible) en `axiom sdd publish`: las rutas del cambio incluido no son ajenas ni código; con él suben juntos los commits de los dos cambios y la salida (`includedChanges` y texto) lista ambos; sin él la negativa no cambia salvo su continuación, que propone repetir la orden con la bandera. Validación: el propio cambio, un nombre inválido o la publicación acotada se rechazan. Pruebas en `sddpublish` (bloqueo mutuo resuelto, un tercer cambio sigue negándose, la continuación propone la bandera, código en un commit del cambio incluido sigue siendo código, validación) y en `cli` (bandera, salida de texto). Delta de RF-PUB-04; ayuda; manual. Evidencia: commit `b3761c5f7`; `TestPublishIncludeChangeUnblocksTwoMixedChanges`, `TestPublishIncludeChangeStillRefusesAChangeItDoesNotName`, `TestPublishIncludedChangeWithCodeIsStillCode`, `TestPublishIncludeChangeRejectsAnInvalidRequest`, `TestSDDPublishTextListsTheIncludedChanges` y los casos de uso de `TestSDDPublishUsageErrorsHaveNoEffects`; RED y GREEN, en la CI. `Publisher.Run` sigue en 217 líneas.
+- [x] **T2 · H-165.** Comentario en `FromWorkspace` con la suposición y lo que se descarta, y prueba del caso multirepo (repositorio de specs con el planning home en `openspec/`, rutas que apuntan a otro repositorio, configuración en la raíz). Evidencia: commit `739fdcb78`; `TestFromWorkspaceAssumesTheWorkspaceRootInsideThePublishedRepository`, en la CI.
+- [x] **T3 · Cierre.** `axiom archive integrate --odd publicacion-cruzada`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Evidencia: commit `docs(odd): cierra publicacion-cruzada`; la integración compone RF-PUB-04 en `openspec/specs/sdd-docs-publication/spec.md`; `gofmt -l` y `go vet` limpios, `deadcode-ratchet` sin funciones nuevas inalcanzables; `Publisher.Run` sigue en 217 líneas y ninguna función nueva llega a 150; sin identificadores heredados nuevos.
 
 ## Criterios de aceptación
 
@@ -75,10 +75,11 @@ Base: `origin/main` `7916e301a`.
 - 2026-12-12: worktree creado, exploración hecha, documento creado.
 - 2026-12-12: T1 hecha (`--include-change`); `archive integrate --odd publicacion-cruzada --check` compone `sdd-docs-publication`.
 - 2026-12-12: T2 hecha (comentario y prueba de la suposición de `FromWorkspace`).
+- 2026-12-12: T3 hecha (integración de la spec viva y comprobaciones de entrega).
 
 ## Siguiente paso
 
-T3.
+PR, `wait`, merge y `done`.
 
 ## Spec viva
 

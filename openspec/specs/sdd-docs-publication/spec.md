@@ -200,12 +200,14 @@ La publicación admite un modo de **lista exacta de rutas** (`Request.Only`), re
 
 Antes de subir, `publish` DEBE calcular los commits sin subir de la rama contra `refs/remotes/origin/<rama>` local o, si esa referencia no existe, contra la base de integración local (`origin/<integración>` si existe y si no, la rama de integración local), solo con lecturas locales. Si alguno de esos commits modifica una ruta que no pertenece a la lista de rutas de documentación, `publish` DEBE negarse sin subir y sin deshacer el commit de documentación que ya hubiera creado, con el código tipado `code_commits_unpublished`, nombrando los commits y las rutas de código, e incluir la orden de push exacta (`git push origin <rama>:<rama>`) para que la persona decida. La negativa es informativa: NO DEBE considerarse un fallo de la aprobación de una parada ni de ningún otro registro previo.
 
-Los documentos ajenos al cambio no son código ni documentación del cambio: los ficheros de la carpeta de otro cambio (`<p>/changes/<otro>/`), los de la carpeta archivada de otro cambio (`<p>/changes/archive/AAAA-MM-DD-<otro>/`) y la configuración versionada (`axiom.yaml` del workspace). Antes de confirmar nada, si algún commit sin subir de la rama toca documentos de otro cambio, `publish` DEBE negarse con el código tipado `foreign_docs_unpublished`, sin crear ningún commit y sin subir nada, nombrando los commits (también los de la configuración), los cambios ajenos y las rutas; la continuación DEBE llevar a publicar antes cada cambio ajeno con su propia orden (`axiom sdd publish --change <otro>`) y, si hay commits de la configuración, decir que subirán, con aviso, con la publicación del cambio que ya no tenga delante documentos de otro cambio sin subir. NO DEBE proponer la orden de push de la rama, que subiría lo ajeno saltándose su guarda, ni publicar nunca los documentos de otro cambio. Esta negativa precede a `code_commits_unpublished`. Si los únicos documentos ajenos sin subir son commits de la configuración, el cambio que se publica es el dueño de los documentos más antiguos de la rama (H-152): `publish` NO DEBE negarse por ellos; DEBE subirlos en el mismo push que sus documentos y DEBE avisarlo en su salida con el aviso `config_commits_included` en `warnings` (código, etiqueta, un mensaje que nombra los commits y la ruta de la configuración y una continuación con la orden para revisarlos), en texto y en `--json`. Un commit de la configuración que toca también código sigue contando como código. La publicación acotada de las marcas (RF-PUB-13) NUNCA sube la configuración: se niega con `foreign_docs_unpublished` y su continuación lleva a la publicación ordinaria. La lista de rutas de documentación no cambia, de modo que el estado de publicación del status sigue aplicando la misma regla.
+Los documentos ajenos al cambio no son código ni documentación del cambio: los ficheros de la carpeta de otro cambio (`<p>/changes/<otro>/`), los de la carpeta archivada de otro cambio (`<p>/changes/archive/AAAA-MM-DD-<otro>/`) y la configuración versionada (`axiom.yaml` del workspace). Antes de confirmar nada, si algún commit sin subir de la rama toca documentos de otro cambio, `publish` DEBE negarse con el código tipado `foreign_docs_unpublished`, sin crear ningún commit y sin subir nada, nombrando los commits (también los de la configuración), los cambios ajenos y las rutas; la continuación DEBE proponer repetir la misma orden con `--include-change <otro>` por cada cambio ajeno, conservando `--archive` y `--branch` si se dieron (H-164), y, como alternativa, publicar antes cada cambio ajeno con su propia orden (`axiom sdd publish --change <otro>`); la salida `--json` DEBE llevar esa orden repetida en `details.includeInvocation`; y, si hay commits de la configuración, decir que subirán, con aviso, con la publicación del cambio que ya no tenga delante documentos de otro cambio sin subir. NO DEBE proponer la orden de push de la rama, que subiría lo ajeno saltándose su guarda, ni publicar nunca los documentos de otro cambio que la persona no haya nombrado con `--include-change`. Esta negativa precede a `code_commits_unpublished`. Si los únicos documentos ajenos sin subir son commits de la configuración, el cambio que se publica es el dueño de los documentos más antiguos de la rama (H-152): `publish` NO DEBE negarse por ellos; DEBE subirlos en el mismo push que sus documentos y DEBE avisarlo en su salida con el aviso `config_commits_included` en `warnings` (código, etiqueta, un mensaje que nombra los commits y la ruta de la configuración y una continuación con la orden para revisarlos), en texto y en `--json`. Un commit de la configuración que toca también código sigue contando como código. La publicación acotada de las marcas (RF-PUB-13) NUNCA sube la configuración: se niega con `foreign_docs_unpublished` y su continuación lleva a la publicación ordinaria. La lista de rutas de documentación no cambia, de modo que el estado de publicación del status sigue aplicando la misma regla.
+
+Con `--include-change <otro>` (repetible), la persona decide publicar junto a este cambio los commits de documentos sin subir de `<otro>`, que es la salida cuando dos cambios con commits de documentos sin subir mezclados en la misma rama se niegan el uno al otro (H-164). Las rutas de la carpeta de `<otro>` y de su carpeta archivada NO DEBEN contar como ajenas ni como código: sus commits ya confirmados DEBEN subir en el mismo push que los de este cambio, y la salida DEBE listar cada cambio incluido con los commits suyos que han subido (`includedChanges` en `--json`, con `change` y `commits`, y una línea por cambio en el texto). Los documentos sin confirmar de `<otro>` NO DEBEN confirmarse con este cambio. Un commit que toca además documentos de un cambio que la bandera no nombra sigue siendo ajeno, y uno que toca además código sigue siendo código. `publish` DEBE rechazar con `include_change_rejected`, sin escribir nada, una bandera que nombra el propio cambio o que no es un nombre de cambio, y su combinación con la publicación acotada de las marcas. Sin la bandera, `publish` NUNCA publica trabajo de otro cambio.
 
 En el repositorio de specs de un `multirepo`, `publish` DEBE examinar además cada rama que el plan del cambio da en los repositorios de código y que existe en local: sus commits sin subir son los que no alcanza ninguna referencia remota existente de la propia rama, de la rama de la que sale, de la base del repositorio o de su integración (y, sin ninguna, la integración local). Todos esos commits cuentan como código: con alguno, `publish` DEBE negarse con `code_commits_unpublished` antes de subir, aunque el repositorio de specs no tenga nada que subir, nombrando cada repositorio con su rama y sus commits, e incluir la orden de push de cada rama. Una rama de código sin referencia con la que comparar DEBE dar `unpublished_range_unknown`. El estado de publicación del status DEBE aplicar la misma regla y proyectar `publication.state: code_unpublished` con esos commits y esas órdenes.
 
 Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los commits que subió y NO DEBE listarlos en `unpublishedCommits`, que queda para los commits que siguen sin subir cuando la publicación se niega.
-(Previously: un commit sin subir de `axiom.yaml` siempre hacía negarse a `publish` con `foreign_docs_unpublished`, y su continuación pedía subirlo a mano aunque tuviera debajo documentos de otro cambio)
+(Previously: la continuación de `foreign_docs_unpublished` solo proponía publicar antes cada cambio ajeno y no existía `--include-change`, de modo que dos cambios con documentos sin subir mezclados en la rama se negaban el uno al otro sin salida; antes, un commit sin subir de `axiom.yaml` siempre hacía negarse a `publish` con `foreign_docs_unpublished`, y su continuación pedía subirlo a mano aunque tuviera debajo documentos de otro cambio)
 
 #### Scenario: Un commit de código sin subir impide el push
 
@@ -239,7 +241,7 @@ Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los comm
 
 - **DADO** el repositorio de specs de un `multirepo` en `main` con un commit sin subir que solo toca `openspec/changes/y/` y documentación modificada del cambio `x`
 - **CUANDO** se ejecuta `publish --change x`
-- **ENTONCES** se niega con `foreign_docs_unpublished`, nombrando el commit y el cambio `y`, y la continuación incluye `axiom sdd publish --change y`
+- **ENTONCES** se niega con `foreign_docs_unpublished`, nombrando el commit y el cambio `y`, y la continuación incluye `axiom sdd publish --change y` y `axiom sdd publish --change x --include-change y`
 - **Y** la continuación no incluye ninguna orden de push de la rama
 - **Y** no se crea ningún commit y los documentos de `x` siguen sin confirmar
 - **Y** tras publicar `y`, `publish --change x` publica sin que nadie suba `main` a mano
@@ -285,6 +287,34 @@ Tras un push correcto, la salida `--json` DEBE listar en `push.commits` los comm
 - **DADO** un observador instalado en el único punto del producto que ejecuta git
 - **CUANDO** `publish` calcula los commits sin subir
 - **ENTONCES** el observador no registra `fetch`, `pull` ni `ls-remote` antes del push
+
+#### Scenario: Dos cambios mezclados en la rama se publican juntos con `--include-change`
+
+- **DADO** el repositorio de specs de un `multirepo` en `main` con un commit sin subir con documentos del cambio `y` y, encima, uno con documentos del cambio `x`
+- **CUANDO** se ejecuta `publish --change x` y después `publish --change y`
+- **ENTONCES** los dos se niegan con `foreign_docs_unpublished` y la continuación de cada uno propone repetir la orden con `--include-change` y el otro cambio
+- **Y** `origin` no recibe ningún commit
+- **CUANDO** se ejecuta `publish --change x --include-change y`
+- **ENTONCES** publica: los dos commits suben en el mismo push, sin que nadie suba `main` a mano
+- **Y** la salida lista `y` con su commit en `includedChanges`
+
+#### Scenario: `--include-change` no incluye un cambio que no nombra
+
+- **DADO** commits sin subir con documentos de los cambios `y` y `z`
+- **CUANDO** se ejecuta `publish --change x --include-change y`
+- **ENTONCES** se niega con `foreign_docs_unpublished` nombrando solo `z` y su commit, y la continuación propone `--include-change y --include-change z`
+- **Y** no se sube nada
+
+#### Scenario: Un commit del cambio incluido que toca código es código
+
+- **DADO** un commit sin subir que toca `openspec/changes/y/design.md` y `src/a.go`
+- **CUANDO** se ejecuta `publish --change x --include-change y`
+- **ENTONCES** se niega con `code_commits_unpublished` nombrando solo `src/a.go`
+
+#### Scenario: Una bandera que nombra el propio cambio se rechaza
+
+- **CUANDO** se ejecuta `publish --change x --include-change x`
+- **ENTONCES** se niega con `include_change_rejected` y no se confirma ni se sube nada
 
 ### Requirement: Negativas Tipadas sin Reintento y sin Estado a Medias (RF-PUB-05)
 
