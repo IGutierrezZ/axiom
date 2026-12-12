@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// H-177 (prov:CLI:1), escenario «La publicación no sube rutas no portables»: en un multirepo, unas
+// H-177 (RF-CLI-16), escenario «La publicación no sube rutas no portables»: en un multirepo, unas
 // tareas con `..` o una ruta absoluta se niegan antes de confirmar nada; con el nombre del
 // repositorio se publican.
 

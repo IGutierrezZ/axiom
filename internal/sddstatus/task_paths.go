@@ -11,7 +11,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
-// Rutas de código de las tareas en un multirepo (H-177, RF-CLI-06).
+// Rutas de código de las tareas en un multirepo (H-177, RF-CLI-16).
 //
 // En un multirepo cada ruta de código de `tasks.md` o `tasks.<rol>.md` empieza por el nombre de un
 // repositorio declarado en axiom.yaml (`web-app/src/app.ts`): así la misma línea vale en cualquier

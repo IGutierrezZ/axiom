@@ -36,9 +36,9 @@ En F7.3 (US-5693), `sdd-tasks` escribió `../Kvp.App/...` en `tasks.frontend.md`
 
 TDD: RED y GREEN en la CI de la PR (§8.1: sin `go test` local). Ruta: inline (unidades acotadas, sin disparadores de delegación; un explorador de solo lectura hizo el mapa inicial).
 
-- [ ] **T1 · H-177 status.** En multirepo, una ruta de tarea cuyo primer segmento es el nombre de un repositorio declarado se resuelve al worktree del rol de ese repositorio (o al checkout, que la reubicación de siempre lleva al worktree del cambio); una ruta con `..` o absoluta bloquea apply con `blocked(task_path_not_portable)` sin sobre de consentimiento; la guarda de ramas usa la misma resolución; se retira el aviso R30. Pruebas en `internal/sddstatus`. Skill `sdd-tasks` y contrato de status.
-- [ ] **T2 · H-177 publish.** `axiom sdd publish` de un cambio de un multirepo cuyas tareas nombran rutas con `..` o absolutas se niega con `task_paths_not_portable` y no escribe nada. Prueba en `internal/sddpublish`.
-- [ ] **T3 · Cierre.** Delta en `## Spec viva`, `axiom archive integrate --odd rutas-multirepo`, `gofmt -l`, `go vet`, `deadcode-ratchet`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`.
+- [x] **T1 · H-177 status.** En multirepo, una ruta de tarea cuyo primer segmento es el nombre de un repositorio declarado se resuelve al worktree del rol de ese repositorio (o al checkout, que la reubicación de siempre lleva al worktree del cambio); una ruta con `..` o absoluta bloquea apply con `blocked(task_path_not_portable)` sin sobre de consentimiento; la guarda de ramas usa la misma resolución; se retira el aviso R30. Pruebas en `internal/sddstatus`. Skill `sdd-tasks` y contrato de status. Evidencia: commit `2e84e08ea`; `TestNonPortableTaskPathsFindsDotDotAndAbsolutePathsOnRealCheckboxes`, `TestRepositoryPrefixedTaskPathsResolveToTheRoleWorktree`, `TestDotDotAndAbsoluteTaskPathsBlockApplyInAMultirepo`, `TestRepositoryPrefixedTaskPathsNoLongerAskForDotDot`, `TestDotDotTaskPathsKeepTheirMeaningInAMonorepo`, `TestTouchedCodeRepositoriesFollowTheRepositoryPrefix`; las pruebas multirepo de RF-CLI-05 y RF-CLI-06 pasan a `repo-backend/...`; RED y GREEN, en la CI de la PR.
+- [x] **T2 · H-177 publish.** `axiom sdd publish` de un cambio de un multirepo cuyas tareas nombran rutas con `..` o absolutas se niega con `task_paths_not_portable` y no escribe nada. Prueba en `internal/sddpublish`. Evidencia: commit `4aafee577` (rebasado sobre la PR #520 de S47, que añadió `--include-change`); `TestPublishMultirepoRefusesNonPortableTaskPaths`, `TestPublishMultirepoPublishesRepositoryPrefixedTaskPaths`, `TestPublishMonorepoKeepsDotDotTaskPaths`; `Publisher.Run` sigue en 217 líneas (ayudante `hookPresent`); ayuda del verbo y manual. RED y GREEN, en la CI de la PR.
+- [x] **T3 · Cierre.** Delta en `## Spec viva`, `axiom archive integrate --odd rutas-multirepo`, `gofmt -l`, `go vet`, `deadcode-ratchet`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Evidencia: commit `docs(odd): cierra rutas-multirepo`; la integración compone RF-CLI-16 en `openspec/specs/axiom-sdd-cli-integration/spec.md`; `gofmt -l` y `go vet` limpios en `sddstatus`, `sddpublish` y `cli`; `deadcode-ratchet` sin funciones nuevas inalcanzables; ninguna función tocada llega a 150 líneas ni ningún fichero a 800; sin identificadores heredados en lo añadido.
 
 ## Criterios de aceptación
 
@@ -53,13 +53,19 @@ TDD: RED y GREEN en la CI de la PR (§8.1: sin `go test` local). Ruta: inline (u
 
 ## Candidatos a hallazgo
 
+- **C1.** Con la forma nueva, un directorio sin extensión que aún no existe (`web-app/src/nuevo`) no cuenta como destino si no va en una línea `Files:`/`Edit:`/`Touch:`, igual que antes cualquier ruta relativa sin extensión (`pathLikeToken`, `internal/sddstatus/edit_authority.go:256-276`); con `../web-app/src/nuevo` contaba si existía su carpeta padre. No bloquea nada de más, pero la guarda de ramas puede no ver el repositorio en esa unidad.
+- **C2.** El detector, la reubicación y el motivo de `edit_authority_missing` siguen nombrando raíces absolutas de la máquina en la salida local de `axiom sdd status` (`editAuthorityBlockedReason`, `edit_authority.go:396-406`). No se publican; queda por decidir si la salida local debe citarlas relativas a la maestra.
+
 ## Progreso
 
 - 2026-12-12: worktree creado, exploración hecha, documento creado.
+- 2026-12-12: T1 hecha (resolución por nombre, `task_path_not_portable`, guarda de ramas, retirada de R30, skill y contrato).
+- 2026-12-12: T2 hecha (`task_paths_not_portable` en `sdd publish`); rebase sobre `origin/main` con la PR #520 (S47) resuelto en `result.go`, la ayuda del verbo y el manual.
+- 2026-12-12: T3 hecha (integración de la spec viva y comprobaciones de entrega).
 
 ## Siguiente paso
 
-T1.
+PR, `wait`, merge y `done`.
 
 ## Spec viva
 
@@ -70,7 +76,7 @@ H-177: en un multirepo las rutas de código de las tareas empiezan por el nombre
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Rutas de Código de las Tareas en un Multirepo (prov:CLI:1)
+### Requirement: Rutas de Código de las Tareas en un Multirepo (RF-CLI-16)
 
 En un workspace `multirepo`, una ruta de código entre comillas invertidas en una casilla de `tasks.md` o `tasks.<rol>.md` DEBE empezar por el nombre de un repositorio declarado en `axiom.yaml` (el último segmento de `roles.<rol>.repositories[].path` o de `workspace.specs_repository`), por ejemplo `Kvp.App/src/app.ts`. La autoridad de edición (RF-CLI-06) y la guarda de ramas (RF-CLI-05) DEBEN resolver esa ruta en ese repositorio: en el worktree de la rama del rol que es dueño del plan cuando `axiom branch ensure` lo registró, y en otro caso en el checkout del repositorio, que la reubicación de RF-CLI-06 lleva al worktree del cambio. Una ruta con un segmento `..`, una ruta absoluta (letra de unidad, UNC, `~/` o `/` con extensión) en una casilla de un multirepo NO DEBE resolverse ni autorizarse, aunque lleve `(read-only)`: `axiom sdd status` DEBE bloquear apply con `blocked(task_path_not_portable)`, que nombra el fichero, las rutas y los repositorios declarados, sin sobre de consentimiento; y `axiom sdd publish` DEBE negarse con `task_paths_not_portable` sin crear ningún commit ni subir nada. En `monorepo-embedded` las rutas se resuelven como antes.
 
@@ -89,4 +95,16 @@ En un workspace `multirepo`, una ruta de código entre comillas invertidas en un
 - **DADO** un multirepo con una casilla que nombra una ruta absoluta
 - **CUANDO** se ejecuta `axiom sdd publish`
 - **ENTONCES** se niega con `task_paths_not_portable` y no crea ningún commit
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:CLI:1
+    definitive: RF-CLI-16
+    capability: axiom-sdd-cli-integration
+    requirement: Rutas de Código de las Tareas en un Multirepo (RF-CLI-16)
 ```

@@ -11,7 +11,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
-// H-177 (prov:CLI:1): en un multirepo las rutas de código de las tareas empiezan por el nombre del
+// H-177 (RF-CLI-16): en un multirepo las rutas de código de las tareas empiezan por el nombre del
 // repositorio declarado; las de `..` y las absolutas se rechazan.
 
 func TestNonPortableTaskPathsFindsDotDotAndAbsolutePathsOnRealCheckboxes(t *testing.T) {
