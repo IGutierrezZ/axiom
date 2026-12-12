@@ -29,20 +29,10 @@ func (t TaskLine) Pending() bool { return !t.Checked && !t.Deferred() }
 // en orden; una casilla dentro de un bloque de código (``` o ~~~) es un ejemplo y no cuenta (#2480).
 func ScanTaskLines(content string) []TaskLine {
 	var tasks []TaskLine
-	fence := ""
-	for index, line := range strings.Split(content, "\n") {
-		// Un bloque se cierra con una tira del mismo carácter, al menos tan larga como la de
-		// apertura y sola en la línea.
-		if run := fencedCodeRun(line); run != "" {
-			switch {
-			case fence == "":
-				fence = run
-			case run[0] == fence[0] && len(run) >= len(fence) && strings.TrimSpace(line) == run:
-				fence = ""
-			}
-			continue
-		}
-		if fence != "" {
+	lines := strings.Split(content, "\n")
+	fenced := FencedLines(lines)
+	for index, line := range lines {
+		if fenced[index] {
 			continue
 		}
 		matches := TaskCheckbox.FindStringSubmatch(line)
@@ -58,6 +48,29 @@ func ScanTaskLines(content string) []TaskLine {
 		tasks = append(tasks, task)
 	}
 	return tasks
+}
+
+// FencedLines dice, línea a línea, si pertenece a un bloque de código vallado (``` o ~~~), con
+// sus vallas de apertura y de cierre. Un bloque se cierra con una tira del mismo carácter, al
+// menos tan larga como la de apertura y sola en la línea. Lo comparten ScanTaskLines y el listado
+// ODD del panel, para que ninguno cuente como tarea una casilla de ejemplo (H-154).
+func FencedLines(lines []string) []bool {
+	fenced := make([]bool, len(lines))
+	fence := ""
+	for index, line := range lines {
+		if run := fencedCodeRun(line); run != "" {
+			switch {
+			case fence == "":
+				fence = run
+			case run[0] == fence[0] && len(run) >= len(fence) && strings.TrimSpace(line) == run:
+				fence = ""
+			}
+			fenced[index] = true
+			continue
+		}
+		fenced[index] = fence != ""
+	}
+	return fenced
 }
 
 // fencedCodeRun devuelve la tira inicial de tres o más acentos graves o virgulillas que abre o

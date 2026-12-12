@@ -91,8 +91,10 @@ Cada rol participante DEBE emitir su informe de verificación independiente bajo
 
 ## Candidatos a hallazgo
 
-(ninguno por ahora)
+- **C1 · baja.** La regla `checkbox_in_delta` de la spec viva (`internal/livespec/odddoc.go:387`, `:416`) rechaza una casilla dentro de la delta con el motivo «el listado del documento la contaría como tarea». Tras H-154 el listado ya no la cuenta: el motivo queda desfasado. Decidir si la regla se mantiene con otro motivo (una casilla no es un requisito ni un escenario) o se retira. No se toca aquí: otro paquete y decisión de producto.
 
 ## Progreso
 
 - 2026-12-12: exploración y documento.
+- 2026-12-12: T1 en `a407a1588` (`reportVerdict` en `barrier.go`; pruebas en `internal/multirole/barrier_estado_test.go`). `gofmt -l` y `go vet ./internal/multirole` limpios; RED/GREEN, en la CI de la PR.
+- 2026-12-12: T2: `multirole.FencedLines` (extraída de `ScanTaskLines`, sin cambio de comportamiento) y `parseODDDoc` con `ScanTaskLines` + `FencedLines`; casos nuevos en `TestParseODDDoc` y `TestParseODDDocIgnoresCheckboxesInsideFencesAndTheDeltaStillMayNotHaveThem` (antes afirmaba lo contrario). `gofmt -l`, `go vet ./internal/multirole ./internal/dashboard` y `deadcode-ratchet` limpios. Efecto colateral aceptado: el listado ODD reconoce también las viñetas `*` y numeradas, como `axiom sdd status` (H-85).

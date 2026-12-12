@@ -11,6 +11,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch/engine"
 	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
@@ -28,21 +29,25 @@ type oddDoc struct {
 }
 
 var (
-	oddCheckboxLine    = regexp.MustCompile(`^- \[([ xX])\]`)
 	oddCheckboxHeading = regexp.MustCompile(`^#{2,6}\s+\[([ xX])\]`)
 	oddTitlePrefix     = regexp.MustCompile(`(?i)^ODD\s*[:·\-–—]\s*`)
 )
 
 // parseODDDoc extrae el título y el progreso de un documento ODD. El título es el primer encabezado
-// `# …` sin el prefijo `ODD:` / `ODD ·`. Las tareas son las casillas `- [ ]` / `- [x]` sin sangría y los
-// encabezados `### [x] T1 · …`; las casillas con sangría son subpasos y solo cuentan si el documento no
-// tiene ninguna de primer nivel. La referencia externa es la línea `external_ref:` de la cabecera, antes
-// de la primera sección `## `.
+// `# …` sin el prefijo `ODD:` / `ODD ·`. Las tareas son las casillas sin sangría, con la gramática de
+// multirole.ScanTaskLines, y los encabezados `### [x] T1 · …`; las casillas con sangría son subpasos y
+// solo cuentan si el documento no tiene ninguna de primer nivel. Lo que está dentro de un bloque de
+// código vallado es un ejemplo y no cuenta (H-154). La referencia externa es la línea `external_ref:` de
+// la cabecera, antes de la primera sección `## `.
 func parseODDDoc(content string) oddDoc {
 	var doc oddDoc
-	var nestedTotal, nestedCompleted int
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	fenced := multirole.FencedLines(lines)
 	inHeader := true
-	for _, line := range strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n") {
+	for index, line := range lines {
+		if fenced[index] {
+			continue
+		}
 		line = strings.TrimRight(line, " \t")
 		if strings.HasPrefix(line, "## ") {
 			inHeader = false
@@ -54,22 +59,22 @@ func parseODDDoc(content string) oddDoc {
 			doc.Title = strings.TrimSpace(oddTitlePrefix.ReplaceAllString(strings.TrimPrefix(line, "# "), ""))
 			continue
 		}
-		match := oddCheckboxLine.FindStringSubmatch(line)
-		if match == nil {
-			match = oddCheckboxHeading.FindStringSubmatch(line)
-		}
-		if match != nil {
+		if match := oddCheckboxHeading.FindStringSubmatch(line); match != nil {
 			doc.Total++
 			if match[1] != " " {
 				doc.Completed++
 			}
-			continue
 		}
-		if nested := oddCheckboxLine.FindStringSubmatch(strings.TrimLeft(line, " \t")); nested != nil {
-			nestedTotal++
-			if nested[1] != " " {
-				nestedCompleted++
-			}
+	}
+	var nestedTotal, nestedCompleted int
+	for _, task := range multirole.ScanTaskLines(strings.Join(lines, "\n")) {
+		total, completed := &doc.Total, &doc.Completed
+		if raw := lines[task.Line-1]; strings.TrimLeft(raw, " \t") != raw {
+			total, completed = &nestedTotal, &nestedCompleted
+		}
+		*total++
+		if task.Checked {
+			*completed++
 		}
 	}
 	if doc.Total == 0 {
