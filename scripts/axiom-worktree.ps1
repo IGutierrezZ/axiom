@@ -8,7 +8,9 @@
     aporta la costumbre local y el verbo `pr`, que el producto deja fuera (la publicación es una
     decisión de la persona):
 
-    new  <slug> [-Lane l] [-Prefix p]  axiom branch ensure --cwd <checkout principal> --change <slug> --lane l [--prefix p] --json
+    new  <slug> [-Lane l] [-Prefix p] [-Force]  axiom branch ensure --cwd <checkout principal> --change <slug> --lane l [--prefix p] --json.
+                             Con -Lane odd, si odd/tasks/<slug>.md ya existe en la base (origin/main), para con
+                             error: es el documento de otra feature. -Force solo avisa y sigue
     pr   <slug> [-Lane l]           push de la rama del cambio y PR hacia el prTarget de axiom branch status --lane l --json.
                              Antes de subir la rama ejecuta con Git Bash el scripts/pre-pr-check.sh
                              del worktree (gofmt, guardas transversales y deadcode); si falla, no sube
@@ -42,7 +44,7 @@
     Necesita un `axiom` con el verbo `axiom branch` en el PATH (`go install ./cmd/axiom`).
 
 .USAGE
-    scripts/axiom-worktree.ps1 new <slug> [-Lane sdd|odd] [-Prefix feat|inc|fix|refactor] [-Archive]
+    scripts/axiom-worktree.ps1 new <slug> [-Lane sdd|odd] [-Prefix feat|inc|fix|refactor] [-Archive] [-Force]
     scripts/axiom-worktree.ps1 pr <slug> [-Lane sdd|odd] [-Archive]
     scripts/axiom-worktree.ps1 wait <slug> [-Lane sdd|odd] [-Archive]
     scripts/axiom-worktree.ps1 done <slug> [-Lane sdd|odd] [-Force]
@@ -207,6 +209,21 @@ switch ($Verb) {
         if ($Prefix) { $ensureArgs += @('--prefix', $Prefix) }
         # La rama de archivado sale de la integración, que ya contiene el cambio fusionado.
         if ($Archive) { $ensureArgs += '--archive' }
+
+        # Un documento ODD con este slug que ya está en la base es de otra feature: reutilizar el
+        # slug lo pisaría (H-170). -Force solo avisa, para retomar a propósito la misma feature.
+        if ($Lane -eq 'odd') {
+            $base = 'origin/main'
+            git -C $mainRoot rev-parse --verify --quiet "$base^{commit}" 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 0) { $base = 'main' }
+            git -C $mainRoot cat-file -e "${base}:odd/tasks/$Slug.md" 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                if (-not $Force) {
+                    Fail "odd/tasks/$Slug.md ya existe en ${base}: es el documento de otra feature. Elige otro slug o, si retomas esa misma feature, repite con -Force."
+                }
+                Warn "odd/tasks/$Slug.md ya existe en ${base}; -Force: se reutiliza el slug y su documento."
+            }
+        }
 
         # `--mode worktree`: la política local exige un worktree propio y un checkout principal
         # siempre en main, sea cual sea la preferencia personal del hub.

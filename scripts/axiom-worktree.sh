@@ -5,7 +5,9 @@
 # aporta la costumbre local y el verbo `pr`, que el producto deja fuera (la publicación es una
 # decisión de la persona):
 #
-#   new  <slug> [prefijo] [--lane l]  axiom branch ensure --cwd <checkout principal> --change <slug> --lane l [--prefix p] --json
+#   new  <slug> [prefijo] [--lane l] [--force]  axiom branch ensure --cwd <checkout principal> --change <slug> --lane l [--prefix p] --json.
+#                          Con --lane odd, si odd/tasks/<slug>.md ya existe en la base (origin/main), para con
+#                          error: es el documento de otra feature. --force solo avisa y sigue
 #   pr   <slug> [--lane l]            push de la rama del cambio y PR hacia el prTarget de axiom branch status --lane l --json.
 #                          Antes de subir la rama ejecuta el scripts/pre-pr-check.sh del worktree (gofmt,
 #                          guardas transversales y deadcode); si falla, no sube la rama ni crea la PR
@@ -210,6 +212,22 @@ case "$VERB" in
         # La rama de archivado sale de la integración, que ya contiene el cambio fusionado.
         if [ "$ARCHIVE" -eq 1 ]; then
             PREFIX_ARGS+=(--archive)
+        fi
+
+        # Un documento ODD con este slug que ya está en la base es de otra feature: reutilizar el
+        # slug lo pisaría (H-170). --force solo avisa, para retomar a propósito la misma feature.
+        if [ "$LANE" = "odd" ]; then
+            BASE="origin/main"
+            if ! git -C "$MAIN_ROOT" rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+                BASE="main"
+            fi
+            if git -C "$MAIN_ROOT" cat-file -e "$BASE:odd/tasks/$SLUG.md" 2>/dev/null; then
+                if [ "$FORCE" -ne 1 ]; then
+                    echo "ERROR: odd/tasks/$SLUG.md ya existe en $BASE: es el documento de otra feature. Elige otro slug o, si retomas esa misma feature, repite con --force." >&2
+                    exit 1
+                fi
+                echo "[AVISO] odd/tasks/$SLUG.md ya existe en $BASE; --force: se reutiliza el slug y su documento."
+            fi
         fi
 
         # `--mode worktree`: la política local exige un worktree propio y un checkout principal
