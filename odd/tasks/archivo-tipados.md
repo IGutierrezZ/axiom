@@ -48,6 +48,7 @@ Cerrar **H-176 (corregir P1)**: `axiom archive context verify` rechaza los docum
 - 2026-12-12: exploración hecha; H-176 sigue en `main` (`e30810074`). T1 con `gofmt -l` limpio y `go vet ./internal/techcontext` sin avisos.
 - 2026-12-12: T1 en `16b1ccf20`; T2 integra la spec viva (`RF-CTX-22`). `gofmt -l`, `go vet ./internal/techcontext` y `bash scripts/deadcode-ratchet.sh` limpios. RED y GREEN, en la CI de la PR.
 - 2026-12-12: la CI de la PR #514 falla por la carrera de T3 (no por T1: `internal/techcontext` pasa). T3 con `gofmt -l` limpio y `go vet ./internal/components/engram` sin avisos.
+- 2026-12-12: la segunda CI falla en `TestProductionSizesDoNotGrow`: el comentario de T3 hizo crecer `saveTopicExchange` (169 → 172). El comentario pasa a la documentación de la función y el cuerpo vuelve a 169 líneas (commit correctivo; la PR ya estaba publicada).
 
 ## Verificación en F7.4
 
