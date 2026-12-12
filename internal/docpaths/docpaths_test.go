@@ -2,6 +2,7 @@ package docpaths
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -318,5 +319,40 @@ func TestFromWorkspaceRebasesDeclaredPathsOntoTheGitRoot(t *testing.T) {
 func TestFromWorkspaceRejectsAnUnusableChangeName(t *testing.T) {
 	if _, err := FromWorkspace("openspec", "a/b", Declared{}); err == nil {
 		t.Fatal("FromWorkspace aceptó un nombre de cambio con barra")
+	}
+}
+
+// H-165: la conversión supone el workspaceRoot dentro del repositorio publicado, como padre del
+// planning home. En el repositorio de specs de un multirepo con axiom.yaml en la carpeta maestra, lo
+// que apunta a otro repositorio, lo absoluto y la propia raíz se descartan sin aviso, y la
+// configuración se busca en la raíz del repositorio; con el planning home en la raíz git, el
+// workspaceRoot se toma como esa raíz.
+func TestFromWorkspaceAssumesTheWorkspaceRootInsideThePublishedRepository(t *testing.T) {
+	set, err := FromWorkspace("openspec", "x", Declared{
+		Maintained: []string{"docs/contexto", "../Repo.App/docs", "/abs", "."},
+		Legacy:     []string{"../legado", "legado/plan.md"},
+	})
+	if err != nil {
+		t.Fatalf("FromWorkspace: %v", err)
+	}
+	want := []string{"openspec/changes/x", "openspec/changes/archive", "openspec/specs", "docs/contexto", "legado/plan.md"}
+	if got := set.Candidates(); !reflect.DeepEqual(got, want) {
+		t.Errorf("Candidates() = %v, se esperaba %v: lo de fuera del repositorio se descarta", got, want)
+	}
+	for _, rel := range []string{"Repo.App/docs/a.md", "legado/otro.md", "abs/a.md"} {
+		if set.Contains(rel) {
+			t.Errorf("Contains(%q) = true: una ruta descartada no es documentación", rel)
+		}
+	}
+	if change, ok := set.Foreign("axiom.yaml"); !ok || change != "" {
+		t.Errorf("Foreign(axiom.yaml) = (%q, %v): la configuración se supone en la raíz del repositorio", change, ok)
+	}
+
+	root, err := FromWorkspace("", "x", Declared{Maintained: []string{"docs", "../fuera"}})
+	if err != nil {
+		t.Fatalf("FromWorkspace: %v", err)
+	}
+	if !root.Contains("docs/a.md") || root.Contains("fuera/a.md") || !slices.Contains(root.Candidates(), "docs") {
+		t.Errorf("con el planning home en la raíz git, el workspaceRoot es esa raíz: %v", root.Candidates())
 	}
 }

@@ -23,6 +23,11 @@ type Request struct {
 	Change  string
 	Archive bool   // plan de archivado (rama `-archive` o integración in situ)
 	Branch  string // opcional: la rama que autorizó la persona
+	// IncludeChanges son otros cambios cuyos commits de documentos sin subir, mezclados en la rama
+	// con los de este, la persona decide publicar juntos (H-164, `--include-change`): sus rutas no
+	// cuentan como ajenas ni como código y sus commits ya confirmados suben en el mismo push. Sus
+	// documentos sin confirmar no se confirman. Sin ellos nunca se publica trabajo de otro cambio.
+	IncludeChanges []string
 	// Only restringe la publicación a estos nombres, relativos a la carpeta del cambio, y solo
 	// acepta los que da docpaths.ExactAllowed (hoy `pruebas-estado.yaml`). Exige el repositorio de
 	// specs in situ y no admite Archive. Solo lo usa el publicador de marcas del dashboard; el verbo
@@ -76,6 +81,7 @@ const (
 	CodeOtherCommitsUnpublished Code = "other_commits_unpublished"
 	CodeReplayFailed            Code = "replay_failed"
 	CodeConfigCommitsIncluded   Code = "config_commits_included"
+	CodeIncludeChangeRejected   Code = "include_change_rejected"
 )
 
 // labels son las etiquetas en castellano de los códigos propios de la publicación.
@@ -99,6 +105,7 @@ var labels = map[Code]string{
 	CodeOtherCommitsUnpublished: "hay otros commits sin subir",
 	CodeReplayFailed:            "la reproducción del push falló",
 	CodeConfigCommitsIncluded:   "la configuración sube con este cambio",
+	CodeIncludeChangeRejected:   "cambio incluido no admitido",
 }
 
 // Label devuelve la etiqueta en castellano de un código: la propia de la publicación o, si es
@@ -190,7 +197,18 @@ type Result struct {
 	// publicación ordinaria, los commits de la configuración que han subido con este cambio
 	// (`config_commits_included`, H-152).
 	Warnings []Warning `json:"warnings,omitempty"`
-	Refusal  *Refusal  `json:"refusal"`
+	// IncludedChanges son los otros cambios que la persona incluyó con `--include-change` y cuyos
+	// commits de documentos han subido en el mismo push que este cambio, con esos commits (H-164).
+	// Solo aparece tras un push correcto.
+	IncludedChanges []IncludedChange `json:"includedChanges,omitempty"`
+	Refusal         *Refusal         `json:"refusal"`
+}
+
+// IncludedChange es un cambio incluido en la publicación de otro (H-164) y los commits suyos que han
+// subido, SHA cortos del más antiguo al más reciente.
+type IncludedChange struct {
+	Change  string   `json:"change"`
+	Commits []string `json:"commits"`
 }
 
 // Warning es un aviso que no bloquea: lleva el mismo código, etiqueta, mensaje y continuación que la

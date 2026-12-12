@@ -111,15 +111,17 @@ func TestSDDPublishUsageErrorsHaveNoEffects(t *testing.T) {
 	head := publishGitOutput(t, repo, "rev-parse", "HEAD")
 
 	cases := map[string][]string{
-		"sin --change":        {"--cwd", repo},
-		"--change vacío":      {"--cwd", repo, "--change", ""},
-		"--change en blanco":  {"--cwd", repo, "--change", "  "},
-		"--change con barra":  {"--cwd", repo, "--change", "a/b"},
-		"--change con punto":  {"--cwd", repo, "--change", ".."},
-		"bandera desconocida": {"--cwd", repo, "--change", "x", "--force"},
-		"argumento suelto":    {"--cwd", repo, "--change", "x", "otro"},
-		"--branch en blanco":  {"--cwd", repo, "--change", "x", "--branch", ""},
-		"--cwd sin valor":     {"--change", "x", "--cwd"},
+		"sin --change":               {"--cwd", repo},
+		"--change vacío":             {"--cwd", repo, "--change", ""},
+		"--change en blanco":         {"--cwd", repo, "--change", "  "},
+		"--change con barra":         {"--cwd", repo, "--change", "a/b"},
+		"--change con punto":         {"--cwd", repo, "--change", ".."},
+		"bandera desconocida":        {"--cwd", repo, "--change", "x", "--force"},
+		"argumento suelto":           {"--cwd", repo, "--change", "x", "otro"},
+		"--branch en blanco":         {"--cwd", repo, "--change", "x", "--branch", ""},
+		"--cwd sin valor":            {"--change", "x", "--cwd"},
+		"--include-change con barra": {"--cwd", repo, "--change", "x", "--include-change", "a/b"},
+		"--include-change en blanco": {"--cwd", repo, "--change", "x", "--include-change", ""},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -145,7 +147,7 @@ func TestSDDPublishHelpDocumentsTheVerb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"axiom sdd publish", "--cwd", "--change", "--archive", "--branch", "--json", "No sube código", "No consulta compuertas", "aprobados o no", "config_commits_included"} {
+	for _, want := range []string{"axiom sdd publish", "--cwd", "--change", "--archive", "--branch", "--include-change", "--json", "No sube código", "No consulta compuertas", "aprobados o no", "config_commits_included"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("la ayuda no menciona %q:\n%s", want, stdout)
 		}
@@ -313,4 +315,21 @@ func publishGitOutputIn(dir string, args ...string) (string, error) {
 	command := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	output, err := command.CombinedOutput()
 	return strings.TrimRight(string(output), "\r\n"), err
+}
+
+// H-164: con --include-change, el texto lista el otro cambio y sus commits junto al publicado.
+func TestSDDPublishTextListsTheIncludedChanges(t *testing.T) {
+	var out strings.Builder
+	writePublishText(&out, sddpublish.Result{
+		Change: "x", Context: sddpublish.ContextChange, Status: sddpublish.StatusPublished, Remote: "origin", Branch: "main",
+		Push:            &sddpublish.PushResult{Refspec: "refs/heads/main:refs/heads/main", SHA: "abcdef0123"},
+		IncludedChanges: []sddpublish.IncludedChange{{Change: "y", Commits: []string{"aaa1111", "bbb2222"}}},
+		Resume:          sddpublish.ResumeSteps("x"),
+	})
+	text := out.String()
+	for _, want := range []string{"Publicación de x en origin/main", "Con el cambio y (--include-change): commits aaa1111, bbb2222"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("el texto debe listar los dos cambios (%q):\n%s", want, text)
+		}
+	}
 }

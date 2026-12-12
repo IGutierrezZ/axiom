@@ -24,14 +24,16 @@ import (
 // está escrito (texto o JSON) y el error lleva la línea resumen para que `axiom sdd` salga con 1.
 var errPublishRefused = errors.New("publicación rechazada") // refusal:by-design world-action: the typed refusal (code, label, message and continuation) is already written to the output; this error only carries the exit code 1
 
-const sddPublishHelp = `Uso: axiom sdd publish --cwd <ruta> --change <nombre> [--archive] [--branch <rama>] [--json]
+const sddPublishHelp = `Uso: axiom sdd publish --cwd <ruta> --change <nombre> [--archive] [--branch <rama>] [--include-change <otro>]... [--json]
 
 Publica los documentos de un cambio SDD: confirma solo las rutas de documentación del cambio
 (carpeta del cambio, specs y las rutas de contexto mantenido y de sdd.legacy_sources declaradas en
 axiom.yaml) y sube solo la rama del cambio a origin, sin forzar y sin saltarse hooks. No sube código,
 no abre PR y no hace fetch: si hay commits de código sin subir, los informa y los sube la persona.
 Si la rama tiene commits sin subir de axiom.yaml y ningún documento de otro cambio, los sube con este
-cambio y lo avisa (config_commits_included).
+cambio y lo avisa (config_commits_included). Si tiene commits sin subir con documentos de otro
+cambio, se niega (foreign_docs_unpublished) salvo que nombres ese cambio con --include-change: entonces
+sube también esos commits y la salida lista los dos cambios. Sin la bandera nunca publica trabajo ajeno.
 
 No consulta compuertas: publica los documentos tal como están en disco, aprobados o no. La
 aprobación de una parada la registra axiom sdd gate record; publish no la exige ni la cambia.
@@ -40,6 +42,9 @@ aprobación de una parada la registra axiom sdd gate record; publish no la exige
   --change <nombre>  cambio que se publica (obligatorio)
   --archive          publica el archivado del cambio: obligatorio en la rama de archivado
   --branch <rama>    ata la publicación a la rama que autorizó la persona
+  --include-change <otro>
+                     publica junto a este cambio los commits de documentos sin subir de <otro>
+                     (repetible); sus documentos sin confirmar no se confirman
   --json             imprime el resultado como axiom.sdd-publish/v1, también cuando se rechaza
 
 Salida 0 con published y up_to_date, y 1 con una negativa tipada.
@@ -60,6 +65,8 @@ func RunSDDPublish(args []string, stdout io.Writer) error {
 	archive := flags.Bool("archive", false, "publica el archivado del cambio")
 	branchName := flags.String("branch", "", "rama autorizada")
 	asJSON := flags.Bool("json", false, "imprime el resultado como axiom.sdd-publish/v1")
+	var include branchRepeatedFlag
+	flags.Var(&include, "include-change", "otro cambio cuyos commits de documentos suben con este")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("%v; ejecuta `axiom sdd publish --help`", err)
 	}
@@ -81,6 +88,11 @@ func RunSDDPublish(args []string, stdout io.Writer) error {
 	if blank {
 		return errors.New("--branch no puede estar vacío: indica la rama autorizada con `axiom sdd publish --change <nombre> --branch <rama>` o quita la bandera; ejecuta `axiom sdd publish --help`")
 	}
+	for _, other := range include {
+		if err := gitref.ValidBranchComponent(other); err != nil {
+			return fmt.Errorf("--include-change %q no es un nombre de cambio válido: %v; nombra el otro cambio como en `axiom sdd publish --change <otro>`; ejecuta `axiom sdd publish --help`", other, err)
+		}
+	}
 
 	dir, err := filepath.Abs(*cwd)
 	if err != nil {
@@ -91,7 +103,7 @@ func RunSDDPublish(args []string, stdout io.Writer) error {
 		return err
 	}
 
-	result, err := publishChangeAt(context.Background(), loc, *change, *archive, *branchName, func(text string) {
+	result, err := publishChangeAt(context.Background(), loc, publishScope{change: *change, archive: *archive, branch: *branchName, include: include}, func(text string) {
 		_, _ = fmt.Fprintln(writerBranchWarnings, "Aviso: "+text)
 	})
 	if err != nil {
@@ -120,11 +132,20 @@ func RunSDDPublish(args []string, stdout io.Writer) error {
 	return nil
 }
 
+// publishScope es lo que se publica: el cambio, si es su archivado, la rama autorizada y los otros
+// cambios que la persona incluye con `--include-change` (H-164).
+type publishScope struct {
+	change, branch string
+	archive        bool
+	include        []string
+}
+
 // publishChangeAt es el cuerpo compartido de `axiom sdd publish` y de PublishChange (design D6):
 // aplica la guarda A (RF-BRA-20, publicar escribe en la carpeta del cambio, ordinaria o archivada;
 // los avisos de la guarda van a warn) y publica con sddpublish. Una negativa de la guarda vuelve
 // como error, sin publicar nada; las de sddpublish viajan tipadas en el resultado.
-func publishChangeAt(ctx context.Context, loc workspace.Location, change string, archive bool, branchName string, warn func(string)) (sddpublish.Result, error) {
+func publishChangeAt(ctx context.Context, loc workspace.Location, scope publishScope, warn func(string)) (sddpublish.Result, error) {
+	change, archive := scope.change, scope.archive
 	writerContext := branch.ContextOrdinary
 	if archive {
 		writerContext = branch.ContextArchive
@@ -141,7 +162,7 @@ func publishChangeAt(ctx context.Context, loc workspace.Location, change string,
 	}
 	publisher := &sddpublish.Publisher{Git: sddpublish.NewGit(), Targets: engine.Default()}
 	return publisher.Run(ctx, sddpublish.Request{
-		CWD: loc.WorkspaceRoot, Change: change, Archive: archive, Branch: branchName,
+		CWD: loc.WorkspaceRoot, Change: change, Archive: archive, Branch: scope.branch, IncludeChanges: scope.include,
 	}), nil
 }
 
@@ -154,7 +175,7 @@ func PublishChange(ctx context.Context, req sddgate.ChangePublishRequest) (sddga
 		return sddgate.ChangePublishResult{}, err
 	}
 	var notices []sddgate.GateNotice
-	result, err := publishChangeAt(ctx, loc, req.Change, false, req.Branch, func(text string) {
+	result, err := publishChangeAt(ctx, loc, publishScope{change: req.Change, branch: req.Branch}, func(text string) {
 		notices = append(notices, sddgate.GateNotice{Source: "branch_guard", Text: text})
 	})
 	if err != nil {
@@ -239,6 +260,9 @@ func writePublishText(stdout io.Writer, result sddpublish.Result) {
 				created = " (rama creada)"
 			}
 			_, _ = fmt.Fprintf(stdout, "  Push: %s -> %s%s\n", result.Push.Refspec, result.Remote, created)
+		}
+		for _, included := range result.IncludedChanges {
+			_, _ = fmt.Fprintf(stdout, "  Con el cambio %s (--include-change): commits %s\n", included.Change, strings.Join(included.Commits, ", "))
 		}
 	}
 	_, _ = fmt.Fprintf(stdout, "Quien siga: `%s` y `%s`.\n", result.Resume[0], result.Resume[1])
