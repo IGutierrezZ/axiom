@@ -9,6 +9,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
@@ -160,11 +161,17 @@ func within(root, path string) bool {
 // blockMessage es el motivo del bloqueo que ve el agente: nombra el documento, el porqué (el
 // detalle del veredicto, con la rama actual y la esperada) y la orden de `ensure` que lo arregla;
 // fuera del carril ODD añade la de archivado, porque la guarda no sabe en qué fase está el agente.
+// En el carril ODD añade la salida para restaurar o renombrar el documento de una feature cuya rama
+// ya no existe, que `ensure` no puede dar (H-171): git desde la terminal, que la guarda no vigila.
 func blockMessage(document axiomDocument, ordinary, archive branch.Verdict) string {
 	message := fmt.Sprintf("axiom branch guard: escritura bloqueada en %s: %s. Pon el repositorio en la rama que corresponde con `%s` y repite la escritura",
 		document.Path, ordinary.Detail, ordinary.Continuation)
 	if document.Lane != branch.LaneODD && archive.Continuation != "" && archive.Continuation != ordinary.Continuation {
 		message += fmt.Sprintf("; si estás archivando el cambio, con `%s`", archive.Continuation)
+	}
+	if document.Lane == branch.LaneODD {
+		message += fmt.Sprintf(". Si es el documento de otra feature ya cerrada, cuya rama ya no existe, y quieres restaurarlo o renombrarlo, `ensure` no sirve: hazlo con git desde la rama de tu feature (`git checkout <commit> -- %s` para restaurarlo, o `git mv %s <ruta nueva>` para renombrarlo) y confirma el cambio; la guarda solo vigila las escrituras del agente, no las órdenes de git",
+			pathquote.Quote(document.Path), pathquote.Quote(document.Path))
 	}
 	return message + "."
 }

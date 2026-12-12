@@ -687,6 +687,18 @@ func TestDoneProcessesARegisteredChangeWhoseNameEndsInArchive(t *testing.T) {
 	}
 }
 
+// H-158: la acción de un worktree que no se pudo retirar cita también otros procesos que lo tengan
+// abierto (un indexador como CodeGraph), no solo el directorio actual, y conserva el resto de salidas.
+func TestDoneRemoveFixNamesOtherProcessesThatHoldTheWorktree(t *testing.T) {
+	t.Parallel()
+	fix := removeFix(filepath.Join("C:", "repo"), filepath.Join("C:", "repo-wt", "x", "repo"))
+	for _, want := range []string{"directorio actual ni abierto", "CodeGraph", "ciérralos o páralos", "--cwd", "worktree prune"} {
+		if !strings.Contains(fix, want) {
+			t.Errorf("removeFix = %q, debe contener %q", fix, want)
+		}
+	}
+}
+
 // design D-09 (Windows): un worktree que es el directorio actual de algún proceso no se puede borrar.
 // La rama se conserva, el resultado es `git_failed` sin pérdida de lo demás y la continuación pide
 // repetir con `--cwd` sobre el checkout principal desde otro directorio.

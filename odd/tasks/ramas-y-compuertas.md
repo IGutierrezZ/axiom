@@ -107,7 +107,7 @@ local. RED y GREEN se comprueban en la CI de la PR. En local: `gofmt -l`, `go ve
   delta de RF-BRA-12. Ruta: inline.
 - [x] **T4 · H-168** — línea «Integraciones: …» de cada entrega con éxito en `ensure --role` y `gate record`;
   ayuda; pruebas; deltas de RF-BRA-34 y RF-GAT-18. Ruta: inline.
-- [ ] **T5 · H-158 y H-171** — mensajes de `done` y del bloqueo de la guarda, y su ayuda; pruebas. Ruta: inline.
+- [x] **T5 · H-158 y H-171** — mensajes de `done` y del bloqueo de la guarda, y su ayuda; pruebas. Ruta: inline.
 - [ ] **T6 · Cierre** — `axiom archive integrate --odd ramas-y-compuertas`, PR, `wait`, merge y `done`.
 
 ## Criterios de aceptación

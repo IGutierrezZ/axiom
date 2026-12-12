@@ -47,8 +47,9 @@ Con el árbol sucio rechaza con dirty_worktree también con --force, que en in_p
 exigencia de fusión confirmada.
 
 Si la retirada del worktree falla (en Windows, un worktree que es el directorio actual de algún
-proceso no se puede borrar), la rama se conserva y el mensaje pide repetir la orden con --cwd
-sobre el checkout principal, desde otro directorio. Actualiza el registro local del cambio: borra
+proceso, o que otro tiene abierto, como un indexador de CodeGraph, un editor o un terminal, no se
+puede borrar), la rama se conserva y el mensaje pide cerrar ese proceso y repetir la orden con
+--cwd sobre el checkout principal, desde otro directorio. Actualiza el registro local del cambio: borra
 de él las ramas eliminadas y el fichero cuando no queda ninguna.
 
 El resultado es ready (código de salida 0) si todas las ramas se procesaron, partial (1) si algunas
