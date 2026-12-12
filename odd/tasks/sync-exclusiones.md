@@ -3,6 +3,7 @@
 > **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/sync-exclusiones.md`, en la rama `fix/sync-exclusiones` (worktree `C:\repos\axiom-wt\sync-exclusiones\axiom`, creado desde `origin/main` `7916e301a` el 2026-12-12).
 > Espejo de recuperación en Engram: topic `odd/sync-exclusiones/tasks`, proyecto `axiom`.
 > Sesión hija S49 de la ronda 4 de correcciones tras la prueba de migración. Hallazgo: H-159 (P2).
+> **Estado: CERRADO el 2026-12-12** (pendiente de PR y CI).
 
 Tipo: bug
 
@@ -52,7 +53,7 @@ Base: `origin/main` `7916e301a`.
 
 - [x] **T1 · H-159.** `state.EnsureRegeneratedIgnored` escribe en `info/exclude` un bloque por proyecto con lo que Axiom regenera en la raíz, salvo lo que git sigue; `RemoveProjectIgnored` retira el bloque; `gitcommon.TrackedPathsFromFiles` da las rutas del índice. `install`/`setup` (que no pasa por `sync`) y `sync` en ámbito de proyecto lo llaman tras persistir el estado, con las rutas que existen (envoltorios `persistInstallStateAndExclusions` y `persistSyncStateAndExclusions`: `run.go` y `sync.go` no crecen), y también el `sync` de solo agentes de Copilot CLI. Docs: `docs/usage.md`, `docs/migracion-sdd-propio.md`, nota de copias de agente en `docs/skill-registry.md`. Evidencia: commit de T1; pruebas `internal/state/regenerated_ignore_test.go` (status limpio, ficheros versionados fuera, carpeta con algo versionado fichero a fichero, `.github/` fichero a fichero, idempotencia y bloque por proyecto, retirada al desinstalar, fuera de git), `TestTrackedPathsFromFilesListsEveryTrackedPath` e `internal/cli/workspace_exclusions_test.go` (`setup` y `sync` reales sin `??` en `git status`; ámbito global y HOME sin efecto). RED y GREEN, en la CI.
 - [x] **T2 · H-159 (`.atl/`).** `EnsureATLIgnored` excluye `.atl/` en `info/exclude` cuando el proyecto está en un repositorio git, sin tocar el `.gitignore`; si el `.gitignore` ya lo cubre no hace nada y fuera de git conserva el comportamiento. Docs: `docs/skill-registry.md`. Evidencia: commit de T2; pruebas `internal/skillregistry/atl_ignore_test.go`. RED y GREEN, en la CI.
-- [ ] **T3 · Cierre.** Comprobaciones de entrega y cierre del documento.
+- [x] **T3 · Cierre.** `axiom archive integrate --odd sync-exclusiones` (bug sin impacto en la spec: nada que integrar) y comprobaciones de entrega. Evidencia: commit de cierre; `gofmt -l` limpio, `go vet` de los paquetes tocados limpio, `bash scripts/deadcode-ratchet.sh` sin funciones nuevas inalcanzables; tamaños revisados a mano (`run.go` 2881 y `sync.go` 2375 sin cambios, `runInstall` y `runSyncWithSelectionScoped` sin crecer; ficheros y funciones nuevos por debajo de 800 y 150 líneas); sin identificadores heredados en lo añadido. Commits: T1 `219ff8cd3`, T2 `31e357b79`.
 
 ## Criterios de aceptación
 
@@ -74,4 +75,4 @@ Motivo: ninguna capacidad de `openspec/specs` describe qué excluye `sync` de gi
 ## Progreso
 
 - 2026-12-12: exploración hecha; documento creado.
-- 2026-12-12: T1 (`c1f0c184f`, con su `fixup!` de documentación) y T2 hechos. Comprobaciones locales: `gofmt -l` limpio, `go vet ./internal/state ./internal/gitcommon ./internal/cli ./internal/skillregistry ./internal/app` limpio, `bash scripts/deadcode-ratchet.sh` sin funciones nuevas inalcanzables.
+- 2026-12-12: T1 (`219ff8cd3`, con la documentación ya fusionada) y T2 (`31e357b79`) hechos. Comprobaciones locales: `gofmt -l` limpio, `go vet ./internal/state ./internal/gitcommon ./internal/cli ./internal/skillregistry ./internal/app` limpio, `bash scripts/deadcode-ratchet.sh` sin funciones nuevas inalcanzables.
