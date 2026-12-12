@@ -152,10 +152,10 @@ func projectStateExcludeEntries(prefix string) []string {
 	return []string{prefix + ".axiom/" + stateFile, prefix + ".axiom/" + stateFile + ".lock"}
 }
 
-// RemoveProjectIgnored deshace EnsureProjectStateIgnored, EnsureChangeContextIgnored y
-// EnsureGatesLockIgnored para el proyecto de root: retira de `.git/info/exclude` las líneas ancladas
-// con su prefijo (las dos del estado y las cuatro del contexto importado) y deja el resto del fichero
-// como estaba. Cada cabecera se retira solo si no queda debajo ninguna línea de su grupo de otro
+// RemoveProjectIgnored deshace EnsureProjectStateIgnored, EnsureChangeContextIgnored,
+// EnsureRegeneratedIgnored y EnsureGatesLockIgnored para el proyecto de root: retira de
+// `.git/info/exclude` las líneas ancladas con su prefijo (las dos del estado, las cuatro del contexto
+// importado y el bloque de lo que Axiom regenera en la raíz) y deja el resto del fichero como estaba. Cada cabecera se retira solo si no queda debajo ninguna línea de su grupo de otro
 // proyecto del repositorio. gatesLockName (`.gates.lock`) es un patrón sin anclar, común a todo el
 // repositorio: se retira, con su cabecera, solo si tampoco queda ninguna línea de estado ni de
 // contexto de otro proyecto; si otro proyecto registra compuertas sin dejar ninguna, su siguiente
@@ -185,8 +185,12 @@ func RemoveProjectIgnored(root, gatesLockName string) (excludePath string, remov
 	}
 
 	lines := strings.Split(strings.ReplaceAll(existing, "\r\n", "\n"), "\n")
+	// El bloque de lo que regenera Axiom en la raíz (EnsureRegeneratedIgnored) es solo de este
+	// proyecto: se retira entero, con sus dos líneas de comentario.
+	before, block, after, _ := cutRegeneratedBlock(lines, prefix)
+	removed = append(removed, block...)
 	kept := make([]string, 0, len(lines))
-	for _, line := range lines {
+	for _, line := range append(append([]string{}, before...), after...) {
 		trimmed := strings.TrimSpace(line)
 		if owned[trimmed] {
 			removed = append(removed, trimmed)

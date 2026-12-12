@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -72,5 +73,42 @@ func TestTrackedFromFilesWithoutIndexAndWithASplitIndex(t *testing.T) {
 	indexGit(t, root, "update-index", "--split-index")
 	if _, err := TrackedFromFiles(root, "otro.yaml"); !errors.Is(err, ErrIndexUnsupported) {
 		t.Errorf("con índice dividido se esperaba ErrIndexUnsupported, no %v", err)
+	}
+}
+
+// H-159: TrackedPathsFromFiles da de una vez todo lo que sigue git, con las mismas versiones del
+// índice que TrackedFromFiles, y sin índice devuelve ErrNoIndex.
+func TestTrackedPathsFromFilesListsEveryTrackedPath(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git no está instalado")
+	}
+	tracked := []string{".claude/CLAUDE.md", "a/b/c.txt", "a/b/cd.txt", "opencode.json"}
+	for _, version := range []string{"2", "4"} {
+		t.Run("v"+version, func(t *testing.T) {
+			root := t.TempDir()
+			indexGit(t, root, "init", "-q")
+			if _, err := TrackedPathsFromFiles(root); !errors.Is(err, ErrNoIndex) {
+				t.Fatalf("sin índice: err = %v, quiero ErrNoIndex", err)
+			}
+			for _, name := range append(append([]string{}, tracked...), "sin-seguimiento.txt") {
+				path := filepath.Join(root, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(name), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			indexGit(t, root, append([]string{"add", "--"}, tracked...)...)
+			indexGit(t, root, "update-index", "--index-version", version)
+
+			got, err := TrackedPathsFromFiles(root)
+			if err != nil {
+				t.Fatalf("TrackedPathsFromFiles() = %v", err)
+			}
+			if strings.Join(got, ",") != strings.Join(tracked, ",") {
+				t.Errorf("rutas = %v, quiero %v", got, tracked)
+			}
+		})
 	}
 }

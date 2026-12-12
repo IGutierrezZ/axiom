@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
+	"github.com/IGutierrezZ/axiom/v4/internal/gitcommon"
+	"github.com/IGutierrezZ/axiom/v4/internal/state"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
@@ -340,6 +342,10 @@ func SkillNames(dirs []string) map[string]bool {
 	return names
 }
 
+// EnsureATLIgnored deja `.atl/` (el índice y su caché) fuera de git. Si el `.gitignore` del proyecto
+// ya lo cubre no hace nada. Dentro de un repositorio git lo excluye en `.git/info/exclude`, junto a lo
+// demás que Axiom regenera en la raíz, sin tocar el `.gitignore`, que es del equipo (H-159). Fuera de
+// git lo añade al `.gitignore`, como antes.
 func EnsureATLIgnored(cwd string) error {
 	gitignorePath := filepath.Join(cwd, ".gitignore")
 	existingBytes, err := os.ReadFile(gitignorePath)
@@ -352,6 +358,9 @@ func EnsureATLIgnored(cwd string) error {
 		if trimmed == ".atl" || trimmed == atlIgnoreEntry {
 			return nil
 		}
+	}
+	if _, inGit := gitcommon.GitRootFromFiles(cwd); inGit {
+		return state.EnsureRegeneratedIgnored(cwd, []string{filepath.Join(cwd, filepath.FromSlash(RegistryRelPath))})
 	}
 	prefix := ""
 	if len(existing) > 0 && !strings.HasSuffix(existing, "\n") {

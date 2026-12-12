@@ -83,7 +83,7 @@ En un multirepo, `axiom setup` y `axiom sync` escriben en la carpeta maestra, qu
 | `axiom.yaml` | repositorio de specs | **sí** | política compartida: roles, ramas, patrón de IDs, contexto técnico |
 | `openspec/` | repositorio de specs | **sí** | spec viva y cambios; los publica `axiom sdd publish` |
 | `.axiom-workspace` | maestra | no | puntero local; cada persona lo escribe |
-| `.claude/`, `.github/`, `.agents/`, `.mcp.json` | maestra | no | agentes, skills, hooks y MCP del proyecto; los regenera `axiom sync` |
+| `.claude/`, `.github/`, `.agents/`, `.mcp.json` | maestra | no | agentes, skills, hooks y MCP del proyecto; los regenera `axiom sync`, que en un repositorio git los excluye en `.git/info/exclude` (salvo lo que el repositorio ya versione) |
 | `.engram/config.json` | maestra | no | nombre del proyecto de Engram; `setup` lo crea si falta |
 | `.axiom/state.json` | maestra | no | estado de la instalación; Axiom lo excluye en `.git/info/exclude` |
 | `.claude/settings.local.json` | maestra | no | personal: directorios adicionales y MCP aprobados |

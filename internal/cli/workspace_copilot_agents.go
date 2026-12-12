@@ -68,6 +68,9 @@ func syncCopilotProjectAgentsOnly(homeDir, workspaceDir string, scope InstallSco
 	if err != nil {
 		return result, fmt.Errorf("sync copilot project agents: %w", err)
 	}
+	if scope == ScopeWorkspace {
+		excludeRegeneratedWorkspaceFiles(homeDir, workspaceDir, res.Files)
+	}
 	result.ChangedFiles = dedupPaths(res.Files)
 	result.FilesChanged = len(result.ChangedFiles)
 	result.NoOp = !res.Changed

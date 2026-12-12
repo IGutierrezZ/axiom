@@ -345,7 +345,7 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	if err != nil {
 		return result, fmt.Errorf("derive managed asset writer identity: %w", err)
 	}
-	if err := persistInstallState(stateStore, newState, agentIDs, flags, writer); err != nil {
+	if err := persistInstallStateAndExclusions(runtime, stateStore, newState, agentIDs, flags, writer); err != nil {
 		persistErr := fmt.Errorf("persist install state: %w", err)
 		rollback := orchestrator.Rollback(result.Execution)
 		if rollback.Err != nil {
