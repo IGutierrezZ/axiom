@@ -32,9 +32,10 @@ func TestRequiredChecksFailClosedWhenFormatFails(t *testing.T) {
 		needs    string
 		ifTokens []string
 	}{
-		// unit-tests is omitted on a PR that only touches planning artifacts
-		// (openspec/, docs/plan/; odd/ no, H-172), so it uses !cancelled() instead of
-		// always(). A red go-format still runs it and the guard still fails it.
+		// unit-tests is omitted only on the nightly run with no new commits
+		// (`up_to_date`); no PR skips it, not even one that only touches odd/,
+		// openspec/ or docs/plan/ (H-172, H-187). It uses !cancelled() instead
+		// of always(). A red go-format still runs it and the guard still fails it.
 		// It is the aggregator of the parallel unit jobs; its children do not
 		// wait for go-format, so this guard is what keeps format mandatory.
 		{
@@ -43,7 +44,7 @@ func TestRequiredChecksFailClosedWhenFormatFails(t *testing.T) {
 			needs: "[go-format, changes, go-tests, binary-smoke, deadcode-ratchet, toolchain-meta-tests]",
 			ifTokens: []string{
 				"!cancelled()",
-				"needs.changes.outputs.artifacts_only != 'true'",
+				"needs.changes.outputs.up_to_date != 'true'",
 			},
 		},
 		// The sharded Windows full suite is deliberately NOT here: it lives in

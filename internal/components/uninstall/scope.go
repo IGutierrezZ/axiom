@@ -36,7 +36,8 @@ func (s *Service) readInstallState() (state.InstallState, error) {
 
 // updateState registra en el estado del ámbito que los agentes de toRemove ya no
 // están instalados. En el global conserva el documento y quita los agentes. En el
-// proyecto, cuando no queda ningún agente instalado, borra el estado de proyecto y
+// proyecto, mientras quedan agentes, retira del bloque de `.git/info/exclude` las rutas
+// que ya no existen; cuando no queda ningún agente instalado, borra el estado de proyecto y
 // su cerrojo, retira de `.git/info/exclude` las líneas que Axiom añadió y quita la
 // carpeta `.axiom` si queda vacía: el proyecto vuelve a estar como antes de instalar.
 func (s *Service) updateState(toRemove []model.AgentID, result *Result) ([]model.AgentID, error) {
@@ -77,6 +78,15 @@ func (s *Service) updateState(toRemove []model.AgentID, result *Result) ([]model
 		}
 		if err := state.ProjectStore(s.homeDir, s.workspaceDir).Write(updated); err != nil {
 			return nil, fmt.Errorf("write install state: %w", err)
+		}
+		// Quedan agentes: el bloque de lo que Axiom regenera en la raíz se queda, pero sin las
+		// rutas que la desinstalación acaba de borrar (H-190).
+		excludePath, lines, err := state.PruneRegeneratedIgnored(s.workspaceDir)
+		if err != nil {
+			return removed, err
+		}
+		if len(lines) > 0 {
+			result.ChangedFiles = append(result.ChangedFiles, excludePath)
 		}
 		return removed, nil
 	}

@@ -110,3 +110,31 @@ func TestArchiveReadCommandsKeepTheFlagExitCodes(t *testing.T) {
 		t.Errorf("show sin dominio = %d; quiero 1", code)
 	}
 }
+
+// H-188: `archive show <dominio> --path x` leía el directorio actual, porque flag.Parse se
+// detiene en el primer posicional y --path quedaba sin aplicar (como H-175 en `project add`).
+func TestArchiveShowAppliesThePathAfterTheDomain(t *testing.T) {
+	ws := archiveLivingProject(t, "sdd:\n  spec_documents: [glosario]\n")
+	workspacetest.WriteFile(t, filepath.Join(ws.Home, "specs", "datos", "glosario.md"), archiveLivingGlossary)
+	t.Chdir(t.TempDir())
+
+	var out bytes.Buffer
+	if code := archiveShowCommand([]string{"datos", "--path", ws.Master}, &out); code != 0 {
+		t.Fatalf("show datos --path = %d:\n%s", code, out.String())
+	}
+	if !strings.Contains(out.String(), "=== Glosario · openspec/specs/datos/glosario.md") {
+		t.Errorf("show no leyó el proyecto de --path:\n%s", out.String())
+	}
+}
+
+// H-188: un posicional de más no se ignora: `show` admite un dominio y `list` ninguno.
+func TestArchiveReadCommandsRejectAnExtraArgument(t *testing.T) {
+	var out bytes.Buffer
+	if code := archiveShowCommand([]string{"uno", "dos"}, &out); code != 2 || !strings.Contains(out.String(), `"dos"`) {
+		t.Errorf("show uno dos = %d; quiero 2 y que nombre \"dos\":\n%s", code, out.String())
+	}
+	out.Reset()
+	if code := archiveListCommand([]string{"uno", "--path", "."}, &out); code != 2 || !strings.Contains(out.String(), `"uno"`) {
+		t.Errorf("list uno = %d; quiero 2 y que nombre \"uno\":\n%s", code, out.String())
+	}
+}

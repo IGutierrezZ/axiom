@@ -158,6 +158,47 @@ func TestEnsureRegeneratedIgnoredDropsWhatGitStartsTracking(t *testing.T) {
 	}
 }
 
+// H-190: lo que ya no existe en el proyecto sale del bloque, tanto al podarlo como en el siguiente
+// sync; lo que sigue existiendo se queda aunque ese sync no lo nombre.
+func TestPruneRegeneratedIgnoredDropsWhatNoLongerExists(t *testing.T) {
+	gitAvailable(t)
+	root := t.TempDir()
+	runGit(t, root, "init", "-q")
+	paths := writeProjectFiles(t, root, ".codex/config.toml", ".claude/settings.json", ".mcp.json")
+	if err := EnsureRegeneratedIgnored(root, paths); err != nil {
+		t.Fatal(err)
+	}
+	exclude := filepath.Join(root, ".git", "info", "exclude")
+	if err := os.RemoveAll(filepath.Join(root, ".codex")); err != nil {
+		t.Fatal(err)
+	}
+
+	excludePath, removed, err := PruneRegeneratedIgnored(root)
+	if err != nil {
+		t.Fatalf("PruneRegeneratedIgnored() = %v", err)
+	}
+	content := string(readBytes(t, exclude))
+	if strings.Contains(content, "/.codex/") || !strings.Contains(content, "/.claude/\n") || !strings.Contains(content, "/.mcp.json\n") {
+		t.Errorf("la poda debe quitar solo /.codex/:\n%s", content)
+	}
+	if strings.Join(removed, ",") != "/.codex/" || filepath.Base(excludePath) != "exclude" {
+		t.Errorf("PruneRegeneratedIgnored() = (%q, %v), quiero (…/info/exclude, [/.codex/])", excludePath, removed)
+	}
+	if _, removed, err := PruneRegeneratedIgnored(root); err != nil || len(removed) != 0 {
+		t.Errorf("una segunda poda no debe quitar nada: %v, %v", removed, err)
+	}
+
+	if err := os.Remove(filepath.Join(root, ".mcp.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureRegeneratedIgnored(root, paths[1:2]); err != nil {
+		t.Fatal(err)
+	}
+	if content := string(readBytes(t, exclude)); strings.Contains(content, "/.mcp.json") || !strings.Contains(content, "/.claude/\n") {
+		t.Errorf("el sync debe quitar lo que ya no existe y conservar lo demás:\n%s", content)
+	}
+}
+
 // RemoveProjectIgnored retira el bloque entero y deja el fichero como estaba.
 func TestRemoveProjectIgnoredRemovesTheRegeneratedBlock(t *testing.T) {
 	gitAvailable(t)

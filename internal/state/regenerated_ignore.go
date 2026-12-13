@@ -36,25 +36,43 @@ func regeneratedBlockEnd(prefix string) string {
 //
 // Lo que git ya sigue no se excluye. Una carpeta de la raíz en la que git no sigue nada se excluye
 // entera; si sigue algo dentro, o es una carpeta del equipo (teamRootDirs), se excluyen uno a uno
-// los ficheros. El bloque conserva lo que ya tenía (un `sync` parcial no lo encoge) salvo lo que
-// git haya pasado a seguir. Las rutas fuera de root y las de `.axiom/` y `.git/` se ignoran.
+// los ficheros. El bloque conserva lo que ya tenía (un `sync` parcial no lo encoge, porque no borra
+// lo de los demás agentes) salvo lo que git haya pasado a seguir y lo que ya no existe en el
+// proyecto, como las rutas de un agente desinstalado (H-190). Las rutas fuera de root y las de
+// `.axiom/` y `.git/` se ignoran.
 //
 // Es idempotente, conserva las líneas ajenas y trabaja solo sobre ficheros. No hace nada si root no
 // está en un repositorio git.
 func EnsureRegeneratedIgnored(root string, paths []string) error {
+	_, _, err := rewriteRegeneratedBlock(root, paths)
+	return err
+}
+
+// PruneRegeneratedIgnored retira del bloque de lo que Axiom regenera en la raíz del proyecto root
+// las entradas que git ya sigue o que ya no existen, sin añadir ninguna: lo usa la desinstalación de
+// un agente cuando quedan otros en el proyecto (H-190). Devuelve el fichero y las entradas que
+// quitó; sin nada que quitar no escribe.
+func PruneRegeneratedIgnored(root string) (excludePath string, removed []string, err error) {
+	return rewriteRegeneratedBlock(root, nil)
+}
+
+// rewriteRegeneratedBlock es el cuerpo de EnsureRegeneratedIgnored y PruneRegeneratedIgnored:
+// rehace el bloque de root con lo que conserva y las entradas de paths, y devuelve las entradas
+// del bloque anterior que ya no están.
+func rewriteRegeneratedBlock(root string, paths []string) (string, []string, error) {
 	excludePath, prefix, ok, err := projectExcludeTarget(root)
 	if err != nil || !ok {
-		return err
+		return "", nil, err
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
-		return fmt.Errorf("resolver la raíz del proyecto %q: %w", root, err)
+		return "", nil, fmt.Errorf("resolver la raíz del proyecto %q: %w", root, err)
 	}
 	index := readTrackedIndex(absRoot)
 
 	existingBytes, err := os.ReadFile(excludePath)
 	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("leer %s: %w", excludePath, err)
+		return "", nil, fmt.Errorf("leer %s: %w", excludePath, err)
 	}
 	existing := string(existingBytes)
 	eol := "\n"
@@ -69,7 +87,7 @@ func EnsureRegeneratedIgnored(root string, paths []string) error {
 
 	wanted := map[string]bool{}
 	for _, entry := range block {
-		if !index.tracksEntry(entry, prefix) {
+		if !index.tracksEntry(entry, prefix) && entryExists(absRoot, prefix, entry) {
 			wanted[entry] = true
 		}
 	}
@@ -78,7 +96,13 @@ func EnsureRegeneratedIgnored(root string, paths []string) error {
 	}
 	entries := withoutCoveredEntries(wanted)
 	if (found && slices.Equal(entries, block)) || (!found && len(entries) == 0) {
-		return nil
+		return excludePath, nil, nil
+	}
+	var removed []string
+	for _, entry := range block {
+		if !slices.Contains(entries, entry) {
+			removed = append(removed, entry)
+		}
 	}
 
 	out := append([]string{}, before...)
@@ -93,12 +117,24 @@ func EnsureRegeneratedIgnored(root string, paths []string) error {
 		updated = strings.Join(out, eol) + eol
 	}
 	if err := os.MkdirAll(filepath.Dir(excludePath), 0o755); err != nil {
-		return fmt.Errorf("crear %s: %w", filepath.Dir(excludePath), err)
+		return "", nil, fmt.Errorf("crear %s: %w", filepath.Dir(excludePath), err)
 	}
 	if _, err := filemerge.WriteFileAtomic(excludePath, []byte(updated), 0o644); err != nil {
-		return fmt.Errorf("escribir %s: %w", excludePath, err)
+		return "", nil, fmt.Errorf("escribir %s: %w", excludePath, err)
 	}
-	return nil
+	return excludePath, removed, nil
+}
+
+// entryExists dice si sigue existiendo en el proyecto lo que excluye una entrada del bloque (un
+// fichero o una carpeta, anclados con prefix en la raíz absRoot). Una entrada sin el prefijo del
+// proyecto, o que no se puede comprobar, no se da por desaparecida.
+func entryExists(absRoot, prefix, entry string) bool {
+	if !strings.HasPrefix(entry, prefix) {
+		return true
+	}
+	rel := strings.TrimSuffix(strings.TrimPrefix(entry, prefix), "/")
+	_, err := os.Lstat(filepath.Join(absRoot, filepath.FromSlash(rel)))
+	return !os.IsNotExist(err)
 }
 
 // regeneratedEntries traduce paths a patrones anclados con prefix según la regla de
