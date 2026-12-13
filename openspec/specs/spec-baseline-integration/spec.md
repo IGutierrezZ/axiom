@@ -5,47 +5,32 @@
 
 ## Propósito
 
-Definir cómo integra archive un cambio en la baseline declarada del proyecto: la composición determinista sobre documentos direccionables por requisito (patrón de encabezado, identidad por ID, plantilla de render, duplicados, frontera de bloque, fidelidad de bytes), la integración de documentos de prosa mediante edición dirigida con verificación nativa y traza por entrada, las precondiciones de la integración y la lectura de la baseline por las fases de planificación.
+Definir la lectura de la baseline del proyecto (`openspec/specs/`, la spec viva) que necesita un bug sin delta: resolver si un identificador de requisito existe y, si existe, devolver sus escenarios, sin escribir nada.
 
-El mecanismo de edición dirigida con verificación nativa y traza (REQ-24.50 a REQ-24.52) se especifica aquí una sola vez; la integración del delta de contexto técnico lo reutiliza (`sdd-archive-lifecycle`, RF-ARC-04).
+La integración de los cambios en la spec viva ya no pertenece a esta capacidad: la composición de las deltas y la asignación de los identificadores provisionales están en `sdd-archive-lifecycle` (RF-ARC-11 a RF-ARC-15), y la integración del delta de contexto técnico con edición dirigida y traza, en `project-technical-context` (RF-CTX-14 a RF-CTX-16).
 
-**Resultado esperado:** archive integra el cambio en los documentos declarados sin alterar un solo byte ajeno a los bloques editados, rechaza toda operación ambigua antes de escribir y deja una traza verificable por entrada.
+**Resultado esperado:** un bug que restaura un requisito existente puede comprobar que su `Cubre:` apunta a un requisito de la baseline y conocer los escenarios que la verificación debe cubrir.
 
 ## Términos
 
 | Término | Definición |
 |---|---|
-| Bloque de requisito | Desde la línea de encabezado de un requisito hasta, sin incluirla, la siguiente línea de encabezado ATX de nivel menor o igual que el del requisito, sea requisito o no, fuera de bloques de código. Los encabezados de nivel mayor (por ejemplo h4 bajo un requisito h3) pertenecen al bloque. |
-| Cola de secciones contiguas | Secciones no-requisito del mismo nivel que siguen directamente a un bloque, hasta el siguiente requisito de ese nivel o el siguiente encabezado de nivel menor. No pertenecen al bloque. |
-| Familia de IDs | IDs que comparten el prefijo no numérico (por ejemplo `RF-`). |
-| ID provisional | ID del encabezado de un requisito ADDED de las delta specs del cambio con identidad `id`. Archive lo sustituye por el ID definitivo en todo el texto que integra (REQ-24.59). |
-| Referencia a un ID provisional | Aparición exacta del ID provisional como token completo en el texto a integrar: ni precedida ni seguida por letras, dígitos, `_` ni `-`, con distinción de mayúsculas y minúsculas. Todo token igual a un ID provisional del cambio es una referencia a él. |
-| Texto integrado | Texto que archive escribe en los documentos del proyecto a partir del cambio: encabezados y cuerpos de los bloques de requisito, la nota de motivo que `--supersede` integra en un bloque conservado, las secciones del cambio en documentos de prosa y el texto de las entradas del delta de contexto. No incluye el texto preexistente de los documentos ni los ficheros del propio cambio. |
-| Entrada | Cada requisito de la delta spec de un dominio de prosa o cada entrada del delta de contexto. |
-| Traza de integración | Registro por entrada de lo que archive integró, en la carpeta del cambio y en el informe de archive. |
-| Comprobación previa | Operación de solo lectura (`axiom sdd integrate check`) que aplica a las delta specs del cambio las validaciones de contenido que archive aplica antes de escribir (REQ-24.46), sin escribir nada y sin las precondiciones de git (REQ-24.49) ni la autorización de rutas externas (RF-CTX-12). |
-
-## Ejemplo de traza (no normativo)
-
-| Identificador | Documento | Ancla | Acción | Estado |
-|---|---|---|---|---|
-| RF-9001 → RF-008 | 01_Requisitos_Funcionales.md | RF-008 | added | integrated |
-| inc-99-ejemplo | 03_Modelo_Datos.md | inc-99-ejemplo | modified | integrated |
-| inc-99-ejemplo | 04_Flujos_Negocio.md | inc-99-ejemplo | added | pending |
+| Baseline | La spec viva del proyecto, `openspec/specs/`: los requisitos vigentes después de integrar todos los cambios archivados. |
+| Identificador de requisito | El identificador válido según el patrón declarado del proyecto (RF-RID-01 de `requirement-identifiers`) que forma parte del nombre de un requisito de la baseline. |
+| Consulta de requisito | Operación de solo lectura que resuelve un identificador en la baseline y devuelve si existe y, si existe, sus escenarios. |
 
 ## No cubre esta capacidad
 
-- Actualizar `REGISTRO_INCREMENTOS.md` ni `REGISTRO_BUGS.md` del proyecto.
-- Evaluar la corrección semántica de una edición en prosa: la verificación es determinista y solo comprueba presencia y alcance.
+- Integrar un cambio en la baseline ni asignar identificadores definitivos (`sdd-archive-lifecycle`).
+- Integrar el delta de contexto técnico (`project-technical-context`).
 - Renumerar requisitos existentes.
-- Normalizar los IDs duplicados de un documento: se exige previamente en el repositorio del proyecto.
-- Elegir el actor que ejecuta la edición dirigida (decisión de diseño).
+- Resolver un requisito cuyo nombre no contiene un identificador válido.
 
 ---
 
 ## 1. Capacidad: `spec-baseline-integration`
 
-La composición generaliza la nativa de OpenSpec sin sustituirla: con perfil de requisito aplica identidad por ID y plantilla de render; sin perfil, conserva el comportamiento actual byte a byte. Los documentos de prosa se integran con edición dirigida y verificación nativa.
+La capacidad conserva solo la consulta de un requisito existente de la baseline, que usa el bug con requisito existente de un cambio ISO.
 
 ### Requirement: Consulta de un Requisito Existente en la Baseline para el Bug sin Delta (RF-BAS-01)
 
