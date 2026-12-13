@@ -726,14 +726,14 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 		applyState = ApplyBlocked
 	} else {
 		allowed := append(append([]string{workspaceRoot}, grantedRoots...), bctx.registeredRoots...)
-		applyState, unauthorizedRoots = applyEditAuthorityBlock(applyState, &blockedReasons, bctx.plans, workspaceRoot, allowed, bctx.rebase)
+		applyState, unauthorizedRoots = applyEditAuthorityBlock(applyState, &blockedReasons, bctx.plans, workspaceRoot, resolvedMaster(options, workspaceRoot), allowed, bctx.rebase)
 	}
 	blockedReasons.notes = append(blockedReasons.notes, bctx.notes...)
 	var consent *SDDIntegrationConsentResult
 	if len(unauthorizedRoots) != 0 {
 		if instance == "" {
 			blockedReasons.genuine = append(blockedReasons.genuine, fmt.Sprintf(
-				"Run `axiom sdd continue %s --cwd %s` with authorized change-directory writes to prepare the required marker; this grants no edit roots.",
+				"Ejecuta `axiom sdd continue %s --cwd %s` con permiso de escritura en la carpeta del cambio para preparar el marcador que hace falta; esto no concede ninguna raíz de edición.",
 				pathquote.Quote(changeName), pathquote.Quote(workspaceRoot),
 			))
 		} else {
@@ -901,7 +901,7 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 	// reason). This path passes nil unconditionally rather than resolving a
 	// synthetic changeRoot that loadGovernance was never meant to read.
 	blockedReasons := artifactBlockedReasons(artifacts, taskProgress, changeName, nil)
-	applyState, _ = applyEditAuthorityBlock(applyState, &blockedReasons, []planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}}, workspaceRoot, []string{workspaceRoot}, identityRebase)
+	applyState, _ = applyEditAuthorityBlock(applyState, &blockedReasons, []planText{{name: "tasks.md", text: artifactsByType["tasks"].Content}}, workspaceRoot, workspaceRoot, []string{workspaceRoot}, identityRebase)
 	dependencies := resolveDependencies(artifacts, applyState, coreReady)
 	nextRecommended := resolveNextRecommended(dependencies, applyState, nil)
 	changeRoot := fmt.Sprintf("engram:sdd/%s", changeName)

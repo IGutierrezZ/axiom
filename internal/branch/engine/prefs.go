@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 
@@ -217,9 +218,10 @@ func (e *Engine) planWithPromotion(ctx context.Context, facts *changeFacts, req 
 	names := branchRepositoryNames(provisional, *facts)
 	for _, request := range req.requested {
 		if request.Repository != "" && !slices.Contains(names, request.Repository) {
-			return branch.ChangePlan{}, nil, branch.UnknownPromotionRepository(req.args, request.Repository, names)
+			return branch.ChangePlan{}, nil, branch.UnknownPromotionRepository(req.args, request.Repository, names, namesWidenedBeforeSealing(*facts))
 		}
 	}
+	savePromotionsBeforeSealing(facts, provisional, req.requested)
 
 	known := plannedRepositoryFacts(facts.input)
 	resolved := map[string]branch.ResolvedPromotion{}
@@ -240,7 +242,7 @@ func (e *Engine) planWithPromotion(ctx context.Context, facts *changeFacts, req 
 			TwoStage:       repo.TwoStage(),
 			Recorded:       recordedPromotion(facts.record, repo),
 			Snapshot:       branch.SnapshotPromotionFor(facts.input, planned),
-			Requested:      requestedFor(req.requested, repo.Name),
+			Requested:      requestedOrSaved(req.requested, facts.input.Exceptions, repo.Name),
 			Declared:       policy.Promotion,
 			DeclaredSource: policy.PromotionSource,
 		}
@@ -326,6 +328,32 @@ func requestedFor(requests []branch.PromotionRequest, name string) branch.Promot
 	return unqualified
 }
 
+// requestedOrSaved es el modo pedido para el repositorio name en esta invocación o, sin él, el que
+// guardó un `--promotion <repo>=` dado antes del sellado (H-194).
+func requestedOrSaved(requests []branch.PromotionRequest, exceptions branch.Exceptions, name string) branch.Promotion {
+	if requested := requestedFor(requests, name); requested != "" {
+		return requested
+	}
+	return exceptions.Promotions[name]
+}
+
+// savePromotionsBeforeSealing guarda en las excepciones del cambio, que `ensure` registra, cada
+// `--promotion <repo>=<modo>` de un repositorio que aún no está en el plan (antes del sellado, H-194):
+// el sellado lo lleva a la instantánea y no hay que repetirlo.
+func savePromotionsBeforeSealing(facts *changeFacts, plan branch.ChangePlan, requests []branch.PromotionRequest) {
+	for _, request := range requests {
+		if request.Repository == "" || slices.ContainsFunc(plan.Repositories, func(repo branch.RepoPlan) bool { return repo.Name == request.Repository }) {
+			continue
+		}
+		saved := maps.Clone(facts.input.Exceptions.Promotions)
+		if saved == nil {
+			saved = map[string]branch.Promotion{}
+		}
+		saved[request.Repository] = request.Mode
+		facts.input.Exceptions.Promotions = saved
+	}
+}
+
 // changeBranchName es el nombre de la rama del cambio de un repositorio del plan.
 func changeBranchName(repo branch.RepoPlan) string {
 	for _, planned := range repo.Branches {
@@ -338,8 +366,8 @@ func changeBranchName(repo branch.RepoPlan) string {
 
 // ineffectivePromotions son los avisos de los `--promotion` que no tienen efecto: el de un
 // repositorio de una sola etapa o de specs (`<repo>=<modo>`), el de un repositorio que aún no está en
-// el plan (antes del sellado, H-167: el modo solo se registra con su rama) y el sin cualificar cuando
-// ningún repositorio del plan tiene dos etapas (effective es falso).
+// el plan (antes del sellado: queda guardado y el sellado lo lleva a la instantánea, H-167 y H-194) y
+// el sin cualificar cuando ningún repositorio del plan tiene dos etapas (effective es falso).
 func ineffectivePromotions(plan branch.ChangePlan, requests []branch.PromotionRequest, effective bool) []string {
 	var warnings []string
 	for _, request := range requests {
@@ -350,7 +378,7 @@ func ineffectivePromotions(plan branch.ChangePlan, requests []branch.PromotionRe
 			continue
 		}
 		if !slices.ContainsFunc(plan.Repositories, func(repo branch.RepoPlan) bool { return repo.Name == request.Repository }) {
-			warnings = append(warnings, fmt.Sprintf("--promotion %[1]s=%[2]s no tiene efecto todavía: %[1]s entra en el plan al sellar el kickoff y el modo de promoción solo se registra con su rama; repite --promotion %[1]s=%[2]s en el `axiom branch ensure` que sigue al sellado", request.Repository, request.Mode))
+			warnings = append(warnings, fmt.Sprintf("--promotion %[1]s=%[2]s queda guardado: %[1]s entra en el plan al sellar el kickoff y el sellado lleva el modo a la instantánea; no hace falta repetirlo", request.Repository, request.Mode))
 			continue
 		}
 		for _, repo := range plan.Repositories {

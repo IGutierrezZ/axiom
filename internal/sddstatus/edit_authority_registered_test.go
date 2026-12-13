@@ -243,8 +243,14 @@ func TestEditAuthorityRegisteredCodeRepositoryRebasesAndUnregisteredStillNeedsAG
 	backendWorktree := linkedWorktreeDir(t)
 
 	before := resolveFrom(t, ws.Specs, branchChange)
-	if !containsReason(before.BlockedReasons, ws.Backend) || !containsReason(before.BlockedReasons, ws.Frontend) {
+	// H-192: el motivo nombra las raíces relativas a la carpeta maestra, nunca su ruta absoluta.
+	if !containsReason(before.BlockedReasons, `"repo-backend"`) || !containsReason(before.BlockedReasons, `"repo-frontend"`) {
 		t.Fatalf("sin registro ambos repositorios exigen concesión; motivos: %v", before.BlockedReasons)
+	}
+	for _, reason := range before.BlockedReasons {
+		if strings.HasPrefix(reason, "blocked(edit_authority_missing)") && (strings.Contains(reason, ws.Backend) || strings.Contains(reason, realPath(t, ws.Backend))) {
+			t.Errorf("el motivo no debe citar la raíz absoluta del repositorio: %s", reason)
+		}
 	}
 
 	saveRegistry(t, ws.Specs, branch.ModeWorktree,
@@ -253,10 +259,10 @@ func TestEditAuthorityRegisteredCodeRepositoryRebasesAndUnregisteredStillNeedsAG
 	)
 	after := resolveFrom(t, ws.Specs, branchChange)
 
-	if !containsReason(after.BlockedReasons, "blocked(edit_authority_missing)") || !containsReason(after.BlockedReasons, ws.Frontend) {
+	if !containsReason(after.BlockedReasons, "blocked(edit_authority_missing)") || !containsReason(after.BlockedReasons, `"repo-frontend"`) {
 		t.Errorf("el repositorio no registrado sigue exigiendo concesión: %v", after.BlockedReasons)
 	}
-	if containsReason(after.BlockedReasons, ws.Backend) {
+	if containsReason(after.BlockedReasons, "repo-backend") {
 		t.Errorf("el repositorio registrado no debe bloquear: %v", after.BlockedReasons)
 	}
 	if !hasRoot(allowedRoots(after), backendWorktree) || hasRoot(allowedRoots(after), ws.Backend) || hasRoot(allowedRoots(after), ws.Frontend) {
@@ -357,5 +363,37 @@ func TestEditAuthorityWithoutARegistryKeepsTheRootsOfBeforeTheIncrement(t *testi
 	}
 	if containsReason(status.BlockedReasons, "registered_roots") {
 		t.Errorf("el aviso no es un bloqueo: %v", status.BlockedReasons)
+	}
+}
+
+// H-192: un motivo para la persona nombra relativa a la carpeta maestra, con «/», una raíz que está
+// dentro de ella; una raíz fuera, o la propia carpeta maestra, sigue absoluta.
+func TestDisplayPathsAreRelativeToTheMasterFolder(t *testing.T) {
+	t.Parallel()
+	master := t.TempDir()
+	outside := t.TempDir()
+	inside := filepath.Join(master, ".wt", "x", "repo-backend")
+	got := displayPaths(master, []string{inside, filepath.Join(realPath(t, master), "repo-frontend"), outside, master})
+	want := []string{".wt/x/repo-backend", "repo-frontend", outside, master}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("displayPaths = %q, se esperaba %q", got, want)
+	}
+}
+
+// H-191: con las rutas `<repositorio>/...` de un multirepo, un directorio sin extensión que aún no
+// existe cuenta como destino de edición si su carpeta padre existe en ese repositorio, como contaba
+// `../repo-backend/src/nuevo`; sin registro, exige concesión sobre el repositorio.
+func TestEditAuthorityRepositoryPrefixedDirectoryWithoutExtensionIsATarget(t *testing.T) {
+	t.Parallel()
+	ws := workspacetest.Canonical(t)
+	for _, repo := range []string{ws.Specs, ws.Backend, ws.Frontend} {
+		switchTo(t, repo, "main")
+	}
+	seedReadyChange(t, ws.Specs, branchChange, "- [ ] 1.1 Crear el directorio `repo-backend/src/nuevo` con el módulo\n")
+
+	status := resolveFrom(t, ws.Specs, branchChange)
+
+	if !containsReason(status.BlockedReasons, "blocked(edit_authority_missing)") || !containsReason(status.BlockedReasons, `"repo-backend"`) {
+		t.Errorf("repo-backend/src/nuevo debe contar como destino de edición; applyState %q, motivos %v", status.ApplyState, status.BlockedReasons)
 	}
 }

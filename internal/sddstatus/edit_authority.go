@@ -61,7 +61,7 @@ var explicitPathContextMarker = regexp.MustCompile(`(?i)\b(?:files?|edits?|touch
 // a genuine repository path from prose that merely contains a slash (#4096,
 // #4192, gp#598): a candidate must resolve to an existing path, look like a
 // plausible new file, or sit in an explicit Files:/Edit:/Touch: declaration.
-func editTargetTokens(line string, workspaceRoot string) []string {
+func editTargetTokens(line string, workspaceRoot string, rebase func(string) string) []string {
 	if taskCheckbox.FindStringIndex(line) == nil {
 		return nil
 	}
@@ -69,7 +69,7 @@ func editTargetTokens(line string, workspaceRoot string) []string {
 	var tokens []string
 	for _, span := range backtickedSpan.FindAllStringSubmatchIndex(line, -1) {
 		token := line[span[2]:span[3]]
-		if !pathLikeToken(token, workspaceRoot, explicitContext) || readOnlyMarkerAfterToken.MatchString(line[span[1]:]) {
+		if !pathLikeToken(token, workspaceRoot, explicitContext, rebase) || readOnlyMarkerAfterToken.MatchString(line[span[1]:]) {
 			continue
 		}
 		tokens = append(tokens, token)
@@ -131,7 +131,7 @@ func detectUnauthorizedEditRoots(tasksText string, base string, allowedEditRoots
 
 	unauthorized := map[string]bool{}
 	for _, box := range planCheckboxes(tasksText) {
-		for _, token := range editTargetTokens(box.raw, base) {
+		for _, token := range editTargetTokens(box.raw, base, rebase) {
 			resolved := token
 			if !filepath.IsAbs(resolved) {
 				resolved = filepath.Join(base, resolved)
@@ -253,7 +253,7 @@ func firstSegmentExists(token string, workspaceRoot string) bool {
 // name (`src/app/[id]/page.tsx`), not a glob; and a leading `/` with no file
 // extension reads as a URL route, not an absolute filesystem path (#4192's
 // bare `/`, gp#598's `/api/health`).
-func pathLikeToken(token string, workspaceRoot string, explicitContext bool) bool {
+func pathLikeToken(token string, workspaceRoot string, explicitContext bool, rebase func(string) string) bool {
 	if strings.Contains(token, "://") {
 		return false
 	}
@@ -263,7 +263,7 @@ func pathLikeToken(token string, workspaceRoot string, explicitContext bool) boo
 	if !strings.ContainsRune(token, '/') && !strings.ContainsRune(token, filepath.Separator) {
 		return false
 	}
-	if explicitContext || candidatePathExists(token, workspaceRoot) {
+	if explicitContext || candidatePathExists(token, workspaceRoot, rebase) {
 		return true
 	}
 	if looksLikeGlobPattern(token) {
@@ -318,7 +318,10 @@ func isRootedToken(token string) bool {
 // containing directory (a plausible new file location). The bare filesystem
 // root never counts: every absolute token trivially resolves under it, so
 // treating it as "existing" would readmit #4192's bare `/` route literal.
-func candidatePathExists(token string, workspaceRoot string) bool {
+// rebase (nil for none) is the relocation the detector applies afterwards: a
+// `<repository>/...` path of a multirepo (H-177) exists in that repository, not
+// under workspaceRoot, so the relocated path is checked too (H-191).
+func candidatePathExists(token string, workspaceRoot string, rebase func(string) string) bool {
 	resolved := token
 	if !isRootedToken(resolved) {
 		resolved = filepath.Join(workspaceRoot, resolved)
@@ -327,10 +330,19 @@ func candidatePathExists(token string, workspaceRoot string) bool {
 	if resolved == string(filepath.Separator) {
 		return false
 	}
-	if _, err := os.Lstat(resolved); err == nil {
+	if pathOrParentExists(resolved) {
 		return true
 	}
-	info, err := os.Stat(filepath.Dir(resolved))
+	return rebase != nil && !isRootedToken(token) && pathOrParentExists(rebase(resolved))
+}
+
+// pathOrParentExists reports whether path, or the directory that would hold it,
+// exists.
+func pathOrParentExists(path string) bool {
+	if _, err := os.Lstat(path); err == nil {
+		return true
+	}
+	info, err := os.Stat(filepath.Dir(path))
 	return err == nil && info.IsDir()
 }
 
@@ -392,7 +404,7 @@ func withinAnyRoot(target string, roots []string) bool {
 // the named paths, or mark a genuine read-only input with `(read-only)`.
 //
 // files names the plan files that carry those targets; none means the shared
-// tasks.md, and the text is then the historical string byte for byte.
+// tasks.md. The token stays in English; the text is in Spanish (H-193).
 func editAuthorityBlockedReason(roots []string, files ...string) string {
 	quoted := make([]string, 0, len(roots))
 	for _, root := range roots {
@@ -400,22 +412,22 @@ func editAuthorityBlockedReason(roots []string, files ...string) string {
 	}
 	plans, verb := planFilesLabel(files)
 	return fmt.Sprintf(
-		"blocked(edit_authority_missing): %s %s edit paths outside the authorized edit roots: %s; edit %s so every work unit stays inside the authorized edit roots, or grant this change edit authority for the named paths, or mark a read-only input with (read-only) right after its backticked path",
+		"blocked(edit_authority_missing): %s %s rutas de edición fuera de las raíces de edición autorizadas: %s; edita %s para que cada unidad de trabajo quede dentro de las raíces autorizadas, concede a este cambio autoridad de edición sobre esas rutas o marca una entrada de solo lectura con (read-only) justo después de su ruta entre comillas invertidas",
 		plans, verb, strings.Join(quoted, ", "), plans,
 	)
 }
 
 // planFilesLabel renders the plan files a diagnostic names and the verb that
-// agrees with them: "tasks.md targets" for the shared plan (also when files is
-// empty) and "tasks.a.md, tasks.b.md target" for per-role plans.
+// agrees with them: "tasks.md apunta a" for the shared plan (also when files is
+// empty) and "tasks.a.md, tasks.b.md apuntan a" for per-role plans.
 func planFilesLabel(files []string) (label, verb string) {
 	if len(files) == 0 {
-		return "tasks.md", "targets"
+		return "tasks.md", "apunta a"
 	}
 	if len(files) == 1 {
-		return files[0], "targets"
+		return files[0], "apunta a"
 	}
-	return fileList(files), "target"
+	return fileList(files), "apuntan a"
 }
 
 // taskWorkUnitPrefix captures a checkbox line's own leading task number (the
@@ -515,7 +527,7 @@ func futureEditRootsNote(roots []string, files ...string) string {
 		plans = fileList(files)
 	}
 	return fmt.Sprintf(
-		"note(future_edit_roots): a later work unit in %s targets edit paths outside the authorized edit roots: %s; this does not block the current work unit and needs no action until that work unit is reached",
+		"note(future_edit_roots): una unidad de trabajo posterior de %s apunta a rutas de edición fuera de las raíces de edición autorizadas: %s; no bloquea la unidad de trabajo actual y no hace falta nada hasta llegar a esa unidad",
 		plans, strings.Join(quoted, ", "),
 	)
 }
@@ -536,7 +548,7 @@ func futureEditRootsNote(roots []string, files ...string) string {
 // it has none; rebase relocates the paths of registered repositories' main
 // checkouts into their worktrees. Identity rebase and plans without a base keep
 // the behaviour from before the increment.
-func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, plans []planText, workspaceRoot string, allowedEditRoots []string, rebase func(string) string) (ApplyState, []string) {
+func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, plans []planText, workspaceRoot, displayRoot string, allowedEditRoots []string, rebase func(string) string) (ApplyState, []string) {
 	if applyState != ApplyReady {
 		return applyState, nil
 	}
@@ -575,13 +587,49 @@ func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, pla
 		}
 	}
 	if len(pureFuture) != 0 {
-		reasons.notes = append(reasons.notes, futureEditRootsNote(pureFuture, planFileNames(plans, futureFiles)...))
+		reasons.notes = append(reasons.notes, futureEditRootsNote(displayPaths(displayRoot, pureFuture), planFileNames(plans, futureFiles)...))
 	}
 	if len(roots) == 0 {
 		return applyState, nil
 	}
-	reasons.genuine = append(reasons.genuine, editAuthorityBlockedReason(roots, planFileNames(plans, blockingFiles)...))
+	reasons.genuine = append(reasons.genuine, editAuthorityBlockedReason(displayPaths(displayRoot, roots), planFileNames(plans, blockingFiles)...))
 	return ApplyBlocked, roots
+}
+
+// displayPaths son las raíces tal como las nombra un motivo para la persona (H-192): relativas a la
+// carpeta maestra (displayRoot; en un multirepo, la que contiene los repositorios y sus worktrees) y
+// con «/» las que están dentro de ella, absolutas las demás. Las raíces que
+// devuelve el detector y que lleva el sobre de consentimiento siguen absolutas: se ejecutan.
+func displayPaths(displayRoot string, paths []string) []string {
+	bases := []string{filepath.Clean(displayRoot)}
+	if resolved, err := filepath.EvalSymlinks(displayRoot); err == nil && resolved != bases[0] {
+		bases = append(bases, resolved)
+	}
+	shown := make([]string, 0, len(paths))
+	for _, path := range paths {
+		shown = append(shown, displayPath(bases, path))
+	}
+	return shown
+}
+
+// displayPath es path relativa a la primera de bases que la contiene, o path si ninguna la contiene.
+func displayPath(bases []string, path string) string {
+	for _, base := range bases {
+		if workspaceRootless(base) {
+			continue
+		}
+		rel, err := filepath.Rel(base, path)
+		if err != nil || rel == "." || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		return filepath.ToSlash(rel)
+	}
+	return path
+}
+
+// workspaceRootless dice si base no sirve de raíz: vacía o la raíz del sistema de ficheros.
+func workspaceRootless(base string) bool {
+	return base == "" || base == "." || filepath.Dir(base) == base
 }
 
 // nonPortablePlansReason is the `blocked(task_path_not_portable)` reason for the

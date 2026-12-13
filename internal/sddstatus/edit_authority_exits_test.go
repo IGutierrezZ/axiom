@@ -58,7 +58,7 @@ func TestUnmarkedSiblingPathStillBlocksAndReasonNamesReadOnlyMarker(t *testing.T
 	if !strings.Contains(reasons, realPath(t, serviceB)) {
 		t.Fatalf("blocked reason does not name the sibling root: %s", reasons)
 	}
-	if !strings.Contains(reasons, "mark a read-only input with (read-only) right after its backticked path") {
+	if !strings.Contains(reasons, "marca una entrada de solo lectura con (read-only) justo después de su ruta entre comillas invertidas") {
 		t.Fatalf("blocked reason does not name the read-only marker as an exit: %s", reasons)
 	}
 }

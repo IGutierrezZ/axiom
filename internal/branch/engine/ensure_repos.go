@@ -266,7 +266,7 @@ func branchRepositoryNames(plan branch.ChangePlan, facts changeFacts) []string {
 	for _, repo := range plan.Repositories {
 		names = append(names, repo.Name)
 	}
-	if facts.input.HasKickoff || facts.input.Lane == branch.LaneODD || facts.location.Config == nil {
+	if !namesWidenedBeforeSealing(facts) {
 		return names
 	}
 	roles := slices.Collect(maps.Keys(facts.location.Config.Roles))
@@ -278,12 +278,19 @@ func branchRepositoryNames(plan branch.ChangePlan, facts changeFacts) []string {
 	return names
 }
 
+// namesWidenedBeforeSealing dice si branchRepositoryNames añade a los del plan los repositorios de
+// código que declaran los roles: antes del sellado, en el carril SDD y con axiom.yaml (H-145). Los
+// rechazos `invalid_name` lo dicen (H-195).
+func namesWidenedBeforeSealing(facts changeFacts) bool {
+	return !facts.input.HasKickoff && facts.input.Lane != branch.LaneODD && facts.location.Config != nil
+}
+
 // unknownBranchRepository rechaza el primer `--branch <repo>=<rama>` pedido cuyo repositorio no es
 // ninguno de names (branchRepositoryNames, H-79), por orden de nombre; nil si todos lo son.
-func unknownBranchRepository(names []string, args branch.EnsureArgs) *branch.Refusal {
+func unknownBranchRepository(names []string, args branch.EnsureArgs, beforeSealing bool) *branch.Refusal {
 	for _, repository := range slices.Sorted(maps.Keys(args.Exceptions.Branches)) {
 		if !slices.Contains(names, repository) {
-			return branch.UnknownBranchRepository(args, repository, names)
+			return branch.UnknownBranchRepository(args, repository, names, beforeSealing)
 		}
 	}
 	return nil
@@ -295,7 +302,7 @@ func unknownBranchRepository(names []string, args branch.EnsureArgs) *branch.Ref
 func (e *Engine) planEnsure(ctx context.Context, facts *changeFacts, args branch.EnsureArgs, promotions []branch.PromotionRequest) (branch.ChangePlan, []string, *branch.Refusal) {
 	plan, warnings, refusal := e.planWithPromotion(ctx, facts, promotionRequest{interactive: true, requested: promotions, args: args})
 	if refusal == nil {
-		refusal = unknownBranchRepository(branchRepositoryNames(plan, *facts), args)
+		refusal = unknownBranchRepository(branchRepositoryNames(plan, *facts), args, namesWidenedBeforeSealing(*facts))
 	}
 	return plan, warnings, refusal
 }

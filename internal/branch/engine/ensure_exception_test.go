@@ -414,10 +414,10 @@ func TestEnsurePromotionPerRepositoryBeforeSealing(t *testing.T) {
 		wantReady(t, result)
 		warned := false
 		for _, warning := range result.Warnings {
-			warned = warned || (strings.Contains(warning, "--promotion repo-backend=branch no tiene efecto todavía") && strings.Contains(warning, "al sellar"))
+			warned = warned || (strings.Contains(warning, "--promotion repo-backend=branch queda guardado") && strings.Contains(warning, "no hace falta repetirlo"))
 		}
 		if !warned {
-			t.Errorf("avisos = %q, se esperaba el de que --promotion repo-backend=branch se aplica tras sellar", result.Warnings)
+			t.Errorf("avisos = %q, se esperaba el de que --promotion repo-backend=branch queda guardado para el sellado", result.Warnings)
 		}
 	})
 
@@ -433,6 +433,10 @@ func TestEnsurePromotionPerRepositoryBeforeSealing(t *testing.T) {
 			if !strings.Contains(result.Message+result.Details["available"], want) {
 				t.Errorf("mensaje = %q, detalles = %v; se esperaba que nombrara %s", result.Message, result.Details, want)
 			}
+		}
+		// H-195: la lista incluye repositorios que aún no están en el plan, y el mensaje lo dice.
+		if !strings.Contains(result.Message, "los repositorios admitidos antes de sellar") || strings.Contains(result.Message, "los repositorios del plan son") {
+			t.Errorf("mensaje = %q; antes de sellar no debe decir «los repositorios del plan son»", result.Message)
 		}
 		if record, err := registry.New().Load(commonDir(specs), branch.LaneSDD, "x"); err != nil || record != nil {
 			t.Errorf("no debía escribirse el registro, hay %+v (%v)", record, err)

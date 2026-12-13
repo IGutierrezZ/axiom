@@ -43,7 +43,9 @@ func (e *Engine) Snapshot(ctx context.Context, loc workspace.Location, change st
 
 	policy := branch.ResolvePolicy(loc.Config)
 	snapshot := &kickoff.GitSnapshot{IntegrationBranch: policy.IntegrationBranch, BranchPrefix: policy.BranchPrefix, MainBranch: policy.MainBranch}
-	if exceptions := facts.input.Exceptions; !exceptions.IsZero() {
+	// Los `--promotion` guardados antes del sellado no son una excepción de nombres: van al modo de su
+	// repositorio, más abajo (H-194).
+	if exceptions := facts.input.Exceptions; !(branch.Exceptions{Prefix: exceptions.Prefix, Branch: exceptions.Branch, Base: exceptions.Base, Kind: exceptions.Kind, Branches: exceptions.Branches}).IsZero() {
 		snapshot.Exceptions = &kickoff.GitExceptions{Prefix: exceptions.Prefix, Branch: exceptions.Branch, Base: exceptions.Base, Kind: exceptions.Kind, Branches: maps.Clone(exceptions.Branches)}
 	}
 
@@ -66,10 +68,10 @@ func (e *Engine) Snapshot(ctx context.Context, loc workspace.Location, change st
 		if repo.BaseRef != "" {
 			entry.Base = repo.BaseRef
 		}
-		// El modo solo se congela cuando ya está materializado en el registro (la rama se creó antes
-		// del sellado); una política aún no aplicada o una respuesta posterior no se copian (D9).
-		if resolved, ok := facts.input.Promotions[repo.GitRoot]; ok && resolved.Recorded &&
-			(resolved.Mode == branch.PromotionBranch || resolved.Mode == branch.PromotionRelease) {
+		// El modo se congela cuando ya está materializado en el registro (la rama se creó antes del
+		// sellado, D9) o cuando lo guardó un `--promotion <repo>=` dado antes del sellado (H-194); una
+		// política aún no aplicada o una respuesta posterior no se copian.
+		if resolved, ok := facts.input.Promotions[repo.GitRoot]; ok && frozenPromotion(resolved, facts.input.Exceptions.Promotions[repo.Name]) {
 			entry.Promotion = string(resolved.Mode)
 		}
 		for _, planned := range repo.Branches {
@@ -92,6 +94,15 @@ func (e *Engine) Snapshot(ctx context.Context, loc workspace.Location, change st
 		snapshot.TemplateValues = templateValuesFor(facts.input.TemplateValues)
 	}
 	return snapshot, nil
+}
+
+// frozenPromotion dice si el sellado congela en la instantánea el modo resuelto de un repositorio: el
+// materializado en el registro o el que guardó un `--promotion <repo>=` antes del sellado (saved).
+func frozenPromotion(resolved branch.ResolvedPromotion, saved branch.Promotion) bool {
+	if resolved.Mode != branch.PromotionBranch && resolved.Mode != branch.PromotionRelease {
+		return false
+	}
+	return resolved.Recorded || resolved.Mode == saved
 }
 
 // archiveBranchOf es el nombre de la rama de archivado del repositorio del planning home, o la

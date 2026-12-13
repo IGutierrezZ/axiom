@@ -179,7 +179,7 @@ func (e *Engine) Ensure(ctx context.Context, r EnsureRequest) branch.Result {
 	if refusal != nil {
 		return refused(refusal)
 	}
-	promotions := facts.input.Promotions
+	promotions, exceptions := facts.input.Promotions, facts.input.Exceptions
 
 	// El interruptor del autofetch se lee aquí, después de resolver el modo y la promoción, de
 	// modo que un `decision_required` llega antes de cualquier red (D-04).
@@ -205,8 +205,8 @@ func (e *Engine) Ensure(ctx context.Context, r EnsureRequest) branch.Result {
 			return refused(refusal)
 		}
 		facts.input.InPlace = mode.mode == branch.ModeInPlace
-		// El modo de promoción ya está resuelto: se reaplica sin volver a resolverlo.
-		facts.input.Promotions = promotions
+		// El modo de promoción ya está resuelto, y guardado el pedido antes de sellar (H-194): se reaplican.
+		facts.input.Promotions, facts.input.Exceptions = promotions, exceptions
 		if plan, refusal = branch.Plan(facts.input); refusal != nil {
 			return refused(refusal)
 		}
