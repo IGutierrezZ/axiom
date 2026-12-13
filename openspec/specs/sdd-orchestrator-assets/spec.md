@@ -917,27 +917,30 @@ Con tracker activo, la skill `sdd-design` DEBE escribir en `design.md` la secci�
 
 ### Requirement: `sdd-apply` Propone e Imputa las Horas al Cerrar el Rol (RF-ORQ-32)
 
-Con tracker activo, al cerrar el apply de un rol la doctrina DEBE ordenar `axiom integrations time propose --change <cambio> --role <rol>` y después `time record` con las horas definitivas. En `checkpointed` DEBE presentar la propuesta a la persona, aceptar sus horas (que PUEDEN diferir de la propuesta) y llamar a `time record` solo tras esa confirmación, y solo con la compuerta `role-apply:<rol>` aprobada. En `continuous` DEBE llamar a `time record` con las horas de la propuesta, sin parada y sin pedir confirmación. Un `rev_conflict` NO DEBE reintentarse ni reaplicarse automáticamente: se presenta con los valores releídos y la decisión es de la persona (en `continuous` queda en el resumen final como imputación pendiente). La skill NO DEBE imputar en el carril ODD ni sin tracker activo.
+Con tracker activo, al cerrar el apply de un rol la doctrina DEBE ordenar `axiom integrations time propose --change <cambio> --role <rol>` y después `time record` con las horas definitivas. En `checkpointed` DEBE presentar la propuesta a la persona, aceptar sus horas (que PUEDEN diferir de la propuesta) y llamar a `time record` solo tras esa confirmación, y solo con la compuerta `role-apply:<rol>` aprobada. En `continuous` DEBE llamar a `time record` con las horas de la propuesta, sin parada y sin pedir confirmación. `time record` no escribe horas en el tracker (RF-INT-32): la doctrina DEBE ordenar presentar tal cual su recordatorio («Imputa <h> h en la Task <id>: <URL>») junto a la parada `role-apply` en `checkpointed` y en el resumen final en `continuous`, para que la persona impute las horas en el tracker. Un `time_pending_ambiguous`, que solo procede de una intención que dejó una versión anterior, NO DEBE reintentarse: se presenta con los valores releídos y la decisión es de la persona (en `continuous` queda en el resumen final). La skill NO DEBE registrar horas en el carril ODD ni sin tracker activo.
+(Previously: `time record` imputaba las horas en el tracker y la doctrina ordenaba no reintentar un `rev_conflict` de esa escritura; no había recordatorio que presentar)
 
 #### Scenario: `checkpointed` con confirmación
 - **DADO** un rol cerrado con `role-apply:fullstack` aprobada y una propuesta de 11 horas
 - **CUANDO** la persona confirma 9 horas
 - **ENTONCES** el orquestador ejecuta `time record --hours 9` y no 11
+- **Y** presenta junto a la parada el recordatorio «Imputa 9 h en la Task <id>: <URL>»
 
 #### Scenario: `continuous` sin parada
 - **DADO** un rol cerrado en `continuous` con una propuesta de 11 horas
 - **CUANDO** el orquestador sigue la doctrina
 - **ENTONCES** ejecuta `time record --hours 11` sin presentar ninguna parada
+- **Y** el resumen final incluye el recordatorio «Imputa 11 h en la Task <id>: <URL>»
 
-#### Scenario: Conflicto de revisión
-- **DADO** un `time record` que termina con `rev_conflict`
+#### Scenario: Intención heredada ambigua
+- **DADO** un `time record` que termina con `time_pending_ambiguous`
 - **CUANDO** el orquestador lo recibe
 - **ENTONCES** no lo reintenta, presenta los valores releídos y deja la decisión a la persona
 
 #### Scenario: Sin tracker o en ODD
 - **DADO** un cambio sin tracker activo, o una característica ODD
 - **CUANDO** se cierra el rol o la característica
-- **ENTONCES** no se propone ni se imputa ninguna hora
+- **ENTONCES** no se propone ni se registra ninguna hora
 
 ### Requirement: Doctrina de los Verbos de Integración en Paridad entre Runtimes y Goldens (RF-ORQ-33)
 

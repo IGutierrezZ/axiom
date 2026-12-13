@@ -705,34 +705,29 @@ El adaptador DEBE ofrecer la lectura de una Task por identificador con su tipo, 
 
 ### Requirement: Lectura y Escritura de Horas con `test /rev` (RF-ADO-22)
 
-El adaptador DEBE leer `OriginalEstimate`, `RemainingWork` y `CompletedWork` de una Task y escribirlos con `PATCH` bajo RF-ADO-07 (primera operación `test /rev`). Un campo ausente en la Task se lee como cero. La imputación de `h` horas DEBE hacerse en una sola modificación que fije `CompletedWork` en la suma del valor leído más `h` y `RemainingWork` en el máximo entre cero y el valor leído menos `h`. Un rechazo de `test /rev` DEBE devolverse como `ErrRevConflict` junto con los valores releídos del servidor, sin reaplicar la suma ni reintentar. Si el proceso no tiene alguno de los campos, DEBE devolver un error tipado que lo nombra, sin escritura parcial.
+El adaptador DEBE leer `OriginalEstimate`, `RemainingWork` y `CompletedWork` de una Task; un campo ausente en la Task se lee como cero. El adaptador NO DEBE imputar horas: su puerto de Tasks no ofrece ninguna operación que sume a `CompletedWork` o reste de `RemainingWork`, y la imputación la hace la persona en Azure DevOps a partir del recordatorio de `time record` (RF-INT-32). Las únicas escrituras de horas son las de la estimación de la Task: al crearla (RF-ADO-20) y al sustituirla, que fija `OriginalEstimate` y `RemainingWork` en el máximo entre cero y la estimación menos `CompletedWork`. La sustitución DEBE hacerse con `PATCH` bajo RF-ADO-07 (primera operación `test /rev`), y un rechazo de `test /rev` DEBE devolverse como `ErrRevConflict` junto con los valores releídos del servidor, sin reaplicar ni reintentar. Si el proceso no tiene alguno de los campos, DEBE devolver un error tipado que lo nombra, sin escritura parcial.
+(Previously: el adaptador también imputaba `h` horas en una sola modificación con `test /rev` que fijaba `CompletedWork` en el valor leído más `h` y `RemainingWork` en el máximo entre cero y el valor leído menos `h`)
 
-#### Scenario: Imputación con `rev` vigente
-- **DADO** una Task en la revisión 4 con `CompletedWork` 3, `RemainingWork` 5 y `OriginalEstimate` 8
-- **CUANDO** el adaptador imputa 2 horas con `rev` 4
-- **ENTONCES** el `PATCH` empieza por `test /rev` con valor 4 y deja `CompletedWork` en 5 y `RemainingWork` en 3
+#### Scenario: Lectura con un campo ausente
+- **DADO** una Task con `OriginalEstimate` 4 y sin `CompletedWork` en su lectura
+- **CUANDO** el adaptador la lee
+- **ENTONCES** `CompletedWork` se lee como 0
 
-#### Scenario: Lo que resta no baja de cero
-- **DADO** una Task con `RemainingWork` 1
-- **CUANDO** el adaptador imputa 4 horas
-- **ENTONCES** `RemainingWork` queda en 0 y `CompletedWork` aumenta en 4
+#### Scenario: Sustitución de la estimación con `rev` vigente
+- **DADO** una Task en la revisión 4 con `OriginalEstimate` 4, `RemainingWork` 1 y `CompletedWork` 3
+- **CUANDO** el adaptador sustituye la estimación por 10 con `rev` 4
+- **ENTONCES** el `PATCH` empieza por `test /rev` con valor 4 y deja `OriginalEstimate` en 10 y `RemainingWork` en 7
 
-#### Scenario: Horas imputadas a mano en Azure DevOps entre la lectura y la escritura
-- **DADO** una Task leída en la revisión 4 y que el servidor ya tiene en la revisión 5 por una imputación manual
-- **CUANDO** el adaptador escribe con `rev` 4
+#### Scenario: Horas cambiadas a mano en Azure DevOps entre la lectura y la escritura
+- **DADO** una Task leída en la revisión 4 y que el servidor ya tiene en la revisión 5 por un cambio manual
+- **CUANDO** el adaptador sustituye la estimación con `rev` 4
 - **ENTONCES** devuelve `ErrRevConflict` con los valores releídos
-- **Y** el servidor no registra ninguna modificación
-- **Y** el adaptador no reintenta ni reaplica la suma
+- **Y** el servidor no registra ninguna modificación y el adaptador no reintenta ni reaplica
 
-#### Scenario: Campo ausente en el valor
-- **DADO** una Task sin `CompletedWork` en su lectura pero con el campo en el proceso
-- **CUANDO** el adaptador imputa 2 horas
-- **ENTONCES** `CompletedWork` queda en 2
-
-#### Scenario: Campo ausente en el proceso
-- **DADO** un proceso sin el campo `CompletedWork`
-- **CUANDO** el adaptador intenta imputar
-- **ENTONCES** devuelve un error tipado que nombra el campo y el servidor no recibe ninguna escritura
+#### Scenario: Ninguna imputación
+- **DADO** cualquier verbo de tracker o evento del ciclo de vida que llega al adaptador
+- **CUANDO** el adaptador escribe en una Task
+- **ENTONCES** ningún `PATCH` suma a `CompletedWork` ni resta horas imputadas de `RemainingWork`
 
 ### Requirement: Sustitución Idempotente de `System.Description` (RF-ADO-23)
 
