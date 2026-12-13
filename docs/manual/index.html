@@ -244,7 +244,8 @@ mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 2px}
     <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
     <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></symbol>
-    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-home"viewBox="0 0 24 24"><path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
   </defs>
 </svg>
 
@@ -278,6 +279,7 @@ mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 2px}
     <div class="card tile" data-go="agentes"><div class="ic"><svg class="i"><use href="#i-bot"/></svg></div><h4>Agentes de IA</h4><p>Qué instala Axiom en cada agente y cómo.</p></div>
     <div class="card tile" data-go="flujo"><div class="ic"><svg class="i"><use href="#i-flow"/></svg></div><h4>Trabajar: ODD y SDD</h4><p>El día a día y el carril formal con sus puertas.</p></div>
     <div class="card tile" data-go="modelos"><div class="ic"><svg class="i"><use href="#i-cpu"/></svg></div><h4>Modelos</h4><p>Modelo y esfuerzo por fase en Claude Code y OpenCode.</p></div>
+    <div class="card tile" data-go="dentro"><div class="ic"><svg class="i"><use href="#i-shield"/></svg></div><h4>Por dentro</h4><p>Guardas, respaldos, firmas y lo que siempre decides tú.</p></div>
   </div>
   <h2>Cómo encaja todo</h2>
   <div class="two">
@@ -561,6 +563,44 @@ axiom skill reject &lt;nombre&gt;</pre></div>
       </table></div></div>
   </div>
   <div class="video" data-video="08-modelos" data-ready data-dur="46 s" data-shots="Fases y modelos por defecto|Ecosistema → Modelos en el panel|Tabla de Claude Code|sdd-apply a opus · high y guardar|Qué ficheros cambian"></div>
+</section>
+
+<!-- ========================================================= Por dentro -->
+<section class="page" id="dentro" data-title="Por dentro" data-grp="Referencia" data-icon="shield">
+  <h1>Por dentro: lo que no se ve</h1>
+  <p class="lead">Mientras trabajas con tu agente, Axiom vigila por detrás: aísla cada cambio, frena escrituras en la rama equivocada, deja constancia de cada decisión y guarda un respaldo antes de tocar nada. Esto es lo que aporta y por qué a veces el agente se detiene o te pregunta.</p>
+  <div class="two">
+    <div class="card"><h4>Cada cambio, aislado</h4>
+      <p><code>axiom branch ensure</code> crea la rama del cambio y, en modo worktree, una carpeta propia junto al proyecto (<code>&lt;proyecto&gt;-wt/&lt;cambio&gt;</code>). Tu checkout principal no se toca.</p>
+      <p><b>Cuándo:</b> al empezar un cambio, antes de la primera escritura del agente.</p>
+      <p style="margin:0"><b>Te evita:</b> mezclar dos trabajos o ensuciar la rama principal.</p></div>
+    <div class="card"><h4>La guarda de rama</h4>
+      <p>Un hook revisa cada escritura del agente. Si va a escribir un documento de Axiom (<code>openspec/changes/…</code>, <code>odd/tasks/…</code>) fuera de la rama de su cambio, la bloquea y te dice qué orden lo arregla; si escribe código fuera de la rama de un cambio activo, solo avisa.</p>
+      <p><b>Dónde:</b> Claude Code, Codex y VS Code Copilot; en OpenCode, un plugin de mejor esfuerzo; Kiro no la tiene.</p>
+      <p style="margin:0"><b>Límites:</b> no vigila la terminal del agente ni lo que editas tú, y si la guarda falla, deja pasar en vez de bloquearte.</p></div>
+    <div class="card"><h4>El cuestionario SDD no se salta</h4>
+      <p>En Claude Code, un hook intercepta cada subagente de fase SDD: exige que hayas contestado el cuestionario previo en la sesión y se lo pasa al subagente. Ni otro subagente ni un texto inventado por el modelo pueden suplantar tus respuestas. En OpenCode, un plugin aplica el mismo contrato.</p>
+      <p style="margin:0"><b>Te evita:</b> que una fase arranque con supuestos que nadie decidió.</p></div>
+    <div class="card"><h4>Cada decisión, con constancia</h4>
+      <p>En SDD con paradas, nada avanza sin una decisión registrada en <code>gates.yaml</code>, que solo crece: quién, cuándo, sobre qué versión del documento (su huella) y, si se rechaza, por qué. Al aprobar desde el panel, si el documento cambió desde que lo viste, la aprobación se rechaza.</p>
+      <p style="margin:0"><b>Te evita:</b> aprobar algo distinto de lo que leíste y perder el rastro de quién decidió qué.</p></div>
+    <div class="card"><h4>Respaldo antes de tocar nada</h4>
+      <p><code>axiom install</code> y <code>axiom sync</code> guardan primero un respaldo de la configuración de agentes que van a modificar (no de tu código) en <code>~/.axiom/backups</code>. Se conservan los 5 más recientes sin fijar.</p>
+      <p style="margin:0"><b>Si algo sale mal:</b> <code>axiom restore latest</code> vuelve al estado anterior, tras pedirte confirmación.</p></div>
+    <div class="card"><h4>Solo binarios firmados</h4>
+      <p>Los instaladores y <code>axiom upgrade</code> comprueban la firma minisign de la lista de sumas con claves fijadas, que esa firma es de la release pedida y el SHA-256 del paquete. Si algo no cuadra, no instalan nada. Los vídeos de este manual también se comprueban por SHA-256 al descargarlos.</p>
+      <p style="margin:0"><b>Excepción:</b> el canal beta y la instalación con <code>go install</code> no van firmados.</p></div>
+    <div class="card"><h4>Un panel solo para ti</h4>
+      <p>El panel escucha solo en <code>127.0.0.1</code>. Entras con un enlace de un solo uso que caduca en 60 s y deja una cookie de sesión que el JavaScript no puede leer. Rechaza peticiones con un Host u Origin ajenos, así que otra web abierta en tu navegador no puede usarlo, y no carga scripts de fuera.</p>
+      <p style="margin:0"><b>Tus tokens:</b> van al Administrador de credenciales de Windows o al llavero de macOS (en Linux, a una variable de entorno), nunca a un fichero en claro, y el panel nunca los devuelve.</p></div>
+    <div class="card"><h4>El conocimiento se queda en el proyecto</h4>
+      <p>Las <b>specs vivas</b> (<code>openspec/specs/</code>) describen cómo se comporta hoy el sistema; al archivar un cambio, sus deltas se integran de una vez, todo o nada.</p>
+      <p style="margin:0">La <b>memoria</b>: Axiom instala Engram en una versión fijada y verificada, lo registra en cada agente y le enseña a guardar decisiones, errores y convenciones de cada proyecto para la próxima sesión.</p></div>
+    <div class="card"><h4>Lo que siempre decides tú</h4>
+      <p>Axiom no sube tu código, no abre pull requests ni fusiona. Su única subida es <code>axiom sdd publish</code>: solo los documentos del cambio, solo a su rama y sin forzar, cuando lo eliges en una parada.</p>
+      <p style="margin:0"><b>Red:</b> solo trae cambios del remoto con <code>--fetch</code> o con el autofetch, que está apagado hasta que lo enciendes. Y las instrucciones de tus agentes les prohíben operar en remoto sin tu permiso explícito.</p></div>
+  </div>
+  <div class="note">Todo esto se apoya en hooks e instrucciones que Axiom instala en tus agentes y los mantiene al día con <code>axiom sync</code>. No es un sandbox: protege el trabajo diario del agente, no sustituye la revisión de una persona.</div>
 </section>
 
 <!-- ========================================================= 10 -->
