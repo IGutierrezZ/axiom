@@ -362,6 +362,7 @@ El adaptador DEBE leer `OriginalEstimate`, `RemainingWork` y `CompletedWork` de 
 
 - 2026-12-13: exploración hecha; documento creado con 4 tareas.
 - 2026-12-13: T1 hecha (H-184).
+- 2026-12-13: T3 en curso: doctrina del orquestador (11 golden) y `sdd-apply` hechas; falta la delta del requisito de `sdd-orchestrator-assets` (líneas 824 y 920-950 de su spec).
 - 2026-12-13: T2 hecha (H-198, verbo). Se conservan la reconciliación de intenciones heredadas y `--resolve-pending`: quitarlas rompería la compatibilidad con un diario que dejara la versión anterior; `time record` ya no escribe intenciones nuevas y `PutPendingTime` pasa a las pruebas.
 
 ## Candidatos a hallazgo
