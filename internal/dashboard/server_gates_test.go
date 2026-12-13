@@ -536,6 +536,12 @@ func TestGatePublishPreconditions(t *testing.T) {
 	if strings.Contains(r.Raw, "push origin") {
 		t.Fatalf("la negativa de lo ajeno no debe proponer push: %s", r.Raw)
 	}
+	// H-186: como la negativa de `axiom sdd publish`, propone publicar los dos juntos con
+	// --include-change, además de publicar antes el otro cambio.
+	if cont, _ := r.Body["continuation"].(string); !strings.Contains(cont, "axiom sdd publish --change c --include-change otro --cwd ") ||
+		!strings.Contains(cont, "axiom sdd publish --change otro --cwd ") {
+		t.Fatalf("la continuación de lo ajeno debe ofrecer --include-change y la publicación previa del otro cambio: %q", cont)
+	}
 
 	e.gw.stop.Publication = &sddstatus.PublicationProjection{State: "unavailable", Unavailable: "wrong_branch"}
 	r = e.post("/api/increments/gate/publish", gatePublishBody())

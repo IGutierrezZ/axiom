@@ -69,3 +69,44 @@ func TestRoleWithoutApprovedRoleApplyStaysPending(t *testing.T) {
 		t.Errorf("solo web sigue pendiente: waiting_roles %v, pending_roles %v, ready_for_global_verify %v", inc.WaitingRoles, inc.PendingRoles, inc.ReadyForGlobalVerify)
 	}
 }
+
+// H-197: la barrera del panel (`GET /api/roles` y el `barrier_report` del detalle) evalúa el elenco
+// sellado en kickoff.yaml, como `axiom role barrier`, y no los roles que deduciría design.md (que
+// aquí no declara ninguno: antes salía un único rol de compatibilidad).
+func TestRoleBarrierUsesTheSealedRoster(t *testing.T) {
+	svc := checkpointedRolesEnv(t, "core", "web")
+	path, _, err := svc.FindIncrementPath("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{"core", "web"} {
+		workspacetest.WriteFile(t, filepath.Join(path, "verify-report."+role+".md"), "# Verificación\n\n**Estado:** limpio\n")
+	}
+
+	report, err := svc.GetRoleStatus("c")
+	if err != nil {
+		t.Fatalf("GetRoleStatus: %v", err)
+	}
+	var roles []string
+	for _, r := range report.Roles {
+		roles = append(roles, r.Assignment.Role)
+	}
+	if strings.Join(roles, ",") != "core,web" || !report.Satisfied {
+		t.Errorf("GET /api/roles debe evaluar el elenco sellado core,web con la barrera satisfecha: roles %v, satisfied %v, blockers %v", roles, report.Satisfied, report.Blockers)
+	}
+
+	detail, err := svc.GetIncrementDetail("c")
+	if err != nil {
+		t.Fatalf("GetIncrementDetail: %v", err)
+	}
+	if detail.BarrierReport == nil {
+		t.Fatal("el detalle debe llevar barrier_report")
+	}
+	roles = nil
+	for _, r := range detail.BarrierReport.Roles {
+		roles = append(roles, r.Role)
+	}
+	if strings.Join(roles, ",") != "core,web" || !detail.BarrierReport.Satisfied {
+		t.Errorf("el barrier_report del detalle debe coincidir con GET /api/roles: roles %v, satisfied %v, blockers %v", roles, detail.BarrierReport.Satisfied, detail.BarrierReport.Blockers)
+	}
+}

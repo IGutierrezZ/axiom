@@ -247,6 +247,40 @@ async function reloadDetail() {
   }
 }
 
+// pollDetail refresca en silencio el detalle abierto (H-199): con el sondeo de 60 s, al volver a la
+// pestaña y al volver a él desde otra vista, para recoger lo que cambió por la CLI. Solo repinta si
+// el servidor devuelve otro detalle, y no mientras la persona escribe en un campo del detalle, para
+// no perder lo tecleado; un fallo conserva lo que se veía. Devuelve si repintó.
+export async function pollDetail() {
+  const change = ctx.change;
+  if (!change || !ctx.detail) return false;
+  const token = ctx.token;
+  let detail;
+  try {
+    detail = await api(incrementUrl(change));
+  } catch (_) {
+    return false;
+  }
+  if (token !== ctx.token || change !== ctx.change) return false;
+  if (JSON.stringify(detail) === JSON.stringify(ctx.detail) || editingDetail()) return false;
+  ctx.token++;
+  ctx.detail = detail;
+  paintDetail();
+  await renderTabContent();
+  return true;
+}
+
+// editingDetail dice si la persona está escribiendo en el detalle: el foco en un campo o un campo
+// con texto distinto del inicial (el motivo de un rechazo, la evidencia de una compuerta…).
+function editingDetail() {
+  const view = document.getElementById('view-incremento');
+  if (!view) return false;
+  const active = document.activeElement;
+  if (active && view.contains(active) && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+  return Array.from(view.querySelectorAll('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])'))
+    .some(field => field.value !== field.defaultValue);
+}
+
 function showLoading(change) {
   $('#inc-title').textContent = change;
   $('#inc-meta').innerHTML = '';
@@ -262,8 +296,9 @@ function showLoadError(err) {
   $('#inc-panel-artefactos').innerHTML = `${stateError(err.message, 'No se pudo obtener el incremento')}<p class="ix-more">${button({ label: 'Reintentar', iconName: 'refresh', size: 'sm', attrs: 'data-action="retry"' })}</p>`;
 }
 
-// enterDetail monta la vista del incremento de la ruta (carga el detalle si cambió).
-export async function enterDetail(route) {
+// enterDetail monta la vista del incremento de la ruta (carga el detalle si cambió). Con `refresh`
+// (se vuelve a él desde otra vista, H-199) el detalle guardado se refresca en silencio.
+export async function enterDetail(route, { refresh = false } = {}) {
   const { change, tab } = route;
   ctx.tab = tab;
   renderTabs(change, tab);
@@ -290,6 +325,8 @@ export async function enterDetail(route) {
       ctx.change = null;
       return;
     }
+  } else if (refresh && await pollDetail()) {
+    return;
   }
   await renderTabContent();
 }

@@ -1,7 +1,7 @@
 // Punto de entrada: arranca tema, estructura, router y pantallas.
 // Módulos ES sin paso de compilación, embebidos con go:embed.
 
-import { api } from './core/api.js';
+import { api, isSessionLost } from './core/api.js';
 import { bindCopyButtons, $ } from './core/components.js';
 import { hydrateIcons } from './core/icons.js';
 import { startRouter } from './core/router.js';
@@ -13,7 +13,7 @@ import { initInstallButton, registerServiceWorker } from './core/pwa.js';
 import { initProjects, loadProjects } from './projects.js';
 import { initUpdate } from './update.js';
 import { initShell, setActiveNav, renderBreadcrumb, routeLabel, closeMenu } from './shell.js';
-import { initDetail, enterDetail, refreshDetail } from './screens/detalle.js';
+import { initDetail, enterDetail, pollDetail, refreshDetail } from './screens/detalle.js';
 import { initSettings, loadSettings } from './screens/ajustes.js';
 import { initIntegrations, loadIntegrations } from './screens/integraciones.js';
 import { enterEcosystem, initEcosystem, loadEcosystem } from './screens/ecosystem.js';
@@ -69,6 +69,13 @@ async function loadAllData() {
   if (currentRoute && currentRoute.name === 'incremento') refreshDetail();
 }
 
+// pollViews es el refresco del sondeo de 60 s y del regreso a la pestaña (H-147, H-199): el tablero
+// y, si está abierto, el detalle del incremento, en silencio.
+function pollViews() {
+  loadIncrements({ poll: true });
+  if (currentRoute && currentRoute.name === 'incremento') pollDetail();
+}
+
 function showView(route, { initial }) {
   const target = VIEW_BY_ROUTE[route.name];
   document.querySelectorAll('.view[id^="view-"]').forEach(v => { v.hidden = v.id !== target; });
@@ -79,7 +86,13 @@ function showView(route, { initial }) {
   const title = route.name === 'incremento' ? route.change : route.name === 'specs' && route.domain ? route.domain : routeLabel(route);
   document.title = `${title} · Axiom`;
 
-  if (route.name === 'incremento') enterDetail(route);
+  // Volver a una vista desde otra (no en la carga inicial ni al cambiar de pestaña dentro del mismo
+  // incremento) refresca el detalle o el tablero como el sondeo, para recoger lo que cambió por la
+  // CLI (H-199). Las insignias de la barra no se refrescan al cambiar de ruta: siguen con el sondeo.
+  const key = `${route.name}:${route.change || ''}`;
+  const entering = !initial && key !== shownKey;
+  if (route.name === 'incremento') enterDetail(route, { refresh: entering });
+  if (entering && route.name === 'incrementos' && !isSessionLost()) loadIncrements({ poll: true });
   // El visor de specs vivas es una ruta (#/specs/<dominio>): también con atrás y adelante.
   if (route.name === 'specs') enterSpecs(route);
   // Las pestañas de Ecosistema son rutas (#/ecosistema/<pestaña>): cambiar de pestaña no
@@ -89,8 +102,7 @@ function showView(route, { initial }) {
   // Tras navegar (no en la carga inicial) el foco pasa al título de la vista,
   // para que los lectores de pantalla anuncien el cambio. Cambiar de dominio dentro de
   // Specs vivas no cuenta: el foco se queda en la lista (o pasa al visor).
-  const key = `${route.name}:${route.change || ''}`;
-  if (!initial && key !== shownKey) {
+  if (entering) {
     const heading = document.querySelector(`#${target} h1`);
     if (heading) heading.focus({ preventScroll: false });
   }
@@ -105,7 +117,7 @@ function boot() {
   registerServiceWorker();
   bindCopyButtons(document);
 
-  initShell({ onRefresh: loadAllData, reloadWorkspace: loadWorkspace, onPoll: () => loadIncrements({ poll: true }) });
+  initShell({ onRefresh: loadAllData, reloadWorkspace: loadWorkspace, onPoll: pollViews });
   initProjects(loadAllData);
   initInicio(loadAllData);
   initIncrements();
