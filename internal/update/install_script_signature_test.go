@@ -173,14 +173,22 @@ func (r *fakeRelease) read(name string) string {
 
 // run sources install.sh with the fake keys and runs body. withMinisign puts
 // the fake minisign on PATH.
+//
+// The fake directories go in front of PATH inside bash, not only in the
+// environment: on Windows workingBash picks Git for Windows' bin/bash.exe, a
+// launcher that puts mingw64/bin and usr/bin in front of the PATH it inherits,
+// so the real curl would shadow the fake one and the script would download the
+// real release (H-189). cygpath turns the Windows paths into the POSIX ones
+// that PATH needs there.
 func (r *fakeRelease) run(body string, withMinisign bool) (string, int) {
 	r.t.Helper()
-	path := filepath.Join(r.dir, "bin")
+	prepend := `PATH="$(fake_dir "$FAKE_RELEASE/bin"):$PATH"` + "\n"
 	if withMinisign {
-		path += string(os.PathListSeparator) + filepath.Join(r.dir, "signbin")
+		prepend += `PATH="$(fake_dir "$FAKE_RELEASE/signbin"):$PATH"` + "\n"
 	}
-	path += string(os.PathListSeparator) + os.Getenv("PATH")
 	harness := `set -euo pipefail
+fake_dir() { if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
+` + prepend + `export PATH
 source "$1"
 setup_colors
 RELEASE_MINISIGN_PUBLIC_KEYS="` + fakeKeyOne + "," + fakeKeyTwo + `"
@@ -192,7 +200,6 @@ INSTALL_DIR="$2"
 	defer cancel()
 	cmd := exec.CommandContext(ctx, r.bash, "-c", harness, "_", filepath.ToSlash(r.lib), filepath.ToSlash(r.installed))
 	cmd.Env = append(os.Environ(),
-		"PATH="+path,
 		"FAKE_RELEASE="+filepath.ToSlash(r.dir),
 		"HOME="+filepath.ToSlash(filepath.Join(r.dir, "home")),
 		"AXIOM_NO_PERSISTENT_PATH=1",
