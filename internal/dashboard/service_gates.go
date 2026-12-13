@@ -604,7 +604,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 		// H-112: lo ajeno se publica con su propio cambio; nunca se propone el push de la rama.
 		refusal := marksRefuse(http.StatusConflict, codePublicationForeign,
 			"la rama tiene commits sin subir con documentos ajenos a este cambio: la publicación de documentos no los sube y no se ha ejecutado nada",
-			foreignContinuation(publication, stop.WorkspaceRoot))
+			foreignContinuation(publication, change, stop.WorkspaceRoot))
 		refusal.Details = map[string]any{"foreignCommits": publication.ForeignCommits, "changes": publication.ForeignChanges, "config": publication.ForeignConfig}
 		return nil, refusal
 	default:
@@ -648,13 +648,22 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 }
 
 // foreignContinuation dice qué hacer con lo ajeno (H-112), como `foreign_docs_unpublished` de
-// `axiom sdd publish`: publicar antes cada cambio ajeno con su propia orden; la configuración, que
-// no es documento de ningún cambio, sube con aviso con la publicación del cambio dueño de los
-// documentos más antiguos (H-152). Nunca da la orden de push de la rama.
-func foreignContinuation(publication *sddstatus.PublicationProjection, workspaceRoot string) string {
+// `axiom sdd publish`: publicar este cambio junto con los ajenos con `--include-change` (H-164,
+// H-186; desde la terminal, porque el panel no publica con esa bandera) o publicar antes cada cambio
+// ajeno con su propia orden; la configuración, que no es documento de ningún cambio, sube con aviso
+// con la publicación del cambio dueño de los documentos más antiguos (H-152). Nunca da la orden de
+// push de la rama.
+func foreignContinuation(publication *sddstatus.PublicationProjection, change, workspaceRoot string) string {
 	var steps []string
-	for _, other := range publication.ForeignChanges {
-		steps = append(steps, "publica antes el cambio "+other+" con `axiom sdd publish --change "+other+" --cwd "+workspaceRoot+"`")
+	if others := publication.ForeignChanges; len(others) > 0 {
+		include := "axiom sdd publish --change " + change
+		var publishes []string
+		for _, other := range others {
+			include += " --include-change " + other
+			publishes = append(publishes, "`axiom sdd publish --change "+other+" --cwd "+workspaceRoot+"`")
+		}
+		steps = append(steps, "si quieres publicarlos juntos, ejecuta `"+include+" --cwd "+workspaceRoot+"`, que sube también los commits de "+
+			strings.Join(others, " y ")+" y los lista; o publica antes ese cambio con "+strings.Join(publishes, " y "))
 	}
 	if publication.ForeignConfig != "" {
 		steps = append(steps, "los commits de "+publication.ForeignConfig+" no son de ningún cambio: subirán, con aviso, con la publicación del cambio que ya no tenga delante documentos de otro cambio sin subir; revísalos antes")

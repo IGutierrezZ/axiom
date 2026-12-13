@@ -83,10 +83,16 @@ function unpublishedHtml(u) {
     + '<button type="button" class="btn" data-gate-retry>Reintentar la publicación</button></div>';
 }
 
-function publicationHtml(pub) {
+function publicationHtml(pub, change) {
   if (pub && pub.state === 'foreign_unpublished') {
     // Lo ajeno se publica con su propio cambio (H-112): nunca se propone el push de la rama.
-    const changes = (pub.foreignChanges || []).map(c => `<li>Publica antes el cambio <code>${escapeHtml(c)}</code>: <code>axiom sdd publish --change ${escapeHtml(c)}</code></li>`).join('');
+    const others = pub.foreignChanges || [];
+    // H-186: como `axiom sdd publish`, se ofrece publicar los cambios juntos con --include-change
+    // (H-164). El panel no publica con esa bandera: la orden se da para la terminal.
+    const together = others.length
+      ? `<li>Para publicarlos juntos, ejecuta en tu terminal: <code>${escapeHtml(`axiom sdd publish --change ${change}${others.map(c => ` --include-change ${c}`).join('')}`)}</code></li>`
+      : '';
+    const changes = together + others.map(c => `<li>O publica antes el cambio <code>${escapeHtml(c)}</code>: <code>axiom sdd publish --change ${escapeHtml(c)}</code></li>`).join('');
     // H-152: la configuración sube, con aviso, con la publicación del cambio dueño de los documentos más antiguos.
     const config = pub.foreignConfig ? `<li>Los commits de <code>${escapeHtml(pub.foreignConfig)}</code> no son de ningún cambio: subirán, con aviso, con la publicación del cambio que ya no tenga delante documentos de otro cambio. Revísalos antes.</li>` : '';
     return '<div class="gate-form"><p class="ix-more">La rama tiene commits sin subir con documentos ajenos a este cambio:</p>'
@@ -167,7 +173,7 @@ function paint(view) {
   if (stop) html += stopHtml(stop);
   html += unpublishedHtml((res && res.unpublished) || pendingOf(view));
   html += unavailableHtml(data && data.publication);
-  html += publicationHtml(data && data.publication);
+  html += publicationHtml(data && data.publication, view.change);
   if (res && res.record && res.record.gate) html += resultHtml(res);
   view.section.innerHTML = html;
   view.section.hidden = !html;
