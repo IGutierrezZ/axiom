@@ -536,7 +536,7 @@ func futureEditRootsNote(roots []string, files ...string) string {
 // it has none; rebase relocates the paths of registered repositories' main
 // checkouts into their worktrees. Identity rebase and plans without a base keep
 // the behaviour from before the increment.
-func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, plans []planText, workspaceRoot string, allowedEditRoots []string, rebase func(string) string) (ApplyState, []string) {
+func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, plans []planText, workspaceRoot, displayRoot string, allowedEditRoots []string, rebase func(string) string) (ApplyState, []string) {
 	if applyState != ApplyReady {
 		return applyState, nil
 	}
@@ -575,13 +575,49 @@ func applyEditAuthorityBlock(applyState ApplyState, reasons *blockerReasons, pla
 		}
 	}
 	if len(pureFuture) != 0 {
-		reasons.notes = append(reasons.notes, futureEditRootsNote(pureFuture, planFileNames(plans, futureFiles)...))
+		reasons.notes = append(reasons.notes, futureEditRootsNote(displayPaths(displayRoot, pureFuture), planFileNames(plans, futureFiles)...))
 	}
 	if len(roots) == 0 {
 		return applyState, nil
 	}
-	reasons.genuine = append(reasons.genuine, editAuthorityBlockedReason(roots, planFileNames(plans, blockingFiles)...))
+	reasons.genuine = append(reasons.genuine, editAuthorityBlockedReason(displayPaths(displayRoot, roots), planFileNames(plans, blockingFiles)...))
 	return ApplyBlocked, roots
+}
+
+// displayPaths son las raíces tal como las nombra un motivo para la persona (H-192): relativas a la
+// carpeta maestra (displayRoot; en un multirepo, la que contiene los repositorios y sus worktrees) y
+// con «/» las que están dentro de ella, absolutas las demás. Las raíces que
+// devuelve el detector y que lleva el sobre de consentimiento siguen absolutas: se ejecutan.
+func displayPaths(displayRoot string, paths []string) []string {
+	bases := []string{filepath.Clean(displayRoot)}
+	if resolved, err := filepath.EvalSymlinks(displayRoot); err == nil && resolved != bases[0] {
+		bases = append(bases, resolved)
+	}
+	shown := make([]string, 0, len(paths))
+	for _, path := range paths {
+		shown = append(shown, displayPath(bases, path))
+	}
+	return shown
+}
+
+// displayPath es path relativa a la primera de bases que la contiene, o path si ninguna la contiene.
+func displayPath(bases []string, path string) string {
+	for _, base := range bases {
+		if workspaceRootless(base) {
+			continue
+		}
+		rel, err := filepath.Rel(base, path)
+		if err != nil || rel == "." || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		return filepath.ToSlash(rel)
+	}
+	return path
+}
+
+// workspaceRootless dice si base no sirve de raíz: vacía o la raíz del sistema de ficheros.
+func workspaceRootless(base string) bool {
+	return base == "" || base == "." || filepath.Dir(base) == base
 }
 
 // nonPortablePlansReason is the `blocked(task_path_not_portable)` reason for the

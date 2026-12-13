@@ -32,9 +32,10 @@ H-191, H-192, H-193 y H-195 `corregir` P3; H-194 `mejorar` P3 (guardar `--promot
 
 De implementación:
 
-- **H-192, alcance.** La ficha pide rutas relativas «donde sea texto para la persona». Se relativizan a la raíz
-  del workspace las rutas que los motivos nombran (raíces de edición, ficheros de tareas, informes); una ruta
-  fuera de la raíz sigue absoluta. NO cambian los campos de máquina: `allowedEditRoots` (la spec
+- **H-192, alcance.** La ficha pide rutas relativas «donde sea texto para la persona». Se relativizan a la
+  carpeta maestra (en un multirepo, la que contiene los repositorios y sus worktrees; `workspaceRoot` es ahí el
+  repositorio de specs) las raíces que nombran `blocked(edit_authority_missing)` y `note(future_edit_roots)`, el
+  origen de H-192 (candidato C2 de S48); una ruta fuera de la maestra sigue absoluta. NO cambian los campos de máquina: `allowedEditRoots` (la spec
   `axiom-sdd-cli-integration` dice que lleva «las raíces absolutas»), las rutas del JSON de `branch ensure`
   (el orquestador las usa como `--cwd`), la `invocation` de `publish` ni el `--cwd <raíz>` de las órdenes que
   los motivos proponen ejecutar, que deben seguir funcionando desde cualquier directorio.
@@ -50,7 +51,7 @@ De implementación:
 
 ## Alcance autorizado
 
-`internal/sddstatus/edit_authority.go`, `status.go`, `gate_opening.go`; `internal/branch/branch_exception.go`,
+`internal/sddstatus/edit_authority.go`, `status.go`; `internal/branch/branch_exception.go`,
 `promotion_refusal.go`, `types.go`, `result.go`; `internal/branch/engine/prefs.go`, `ensure_repos.go`,
 `snapshot.go`; `internal/kickoff/gitsnapshot.go` (comentario); `internal/cli/branch.go` (ayuda); sus pruebas;
 la spec viva `change-branch-lifecycle` (RF-BRA-29). No toca `internal/dashboard`, `internal/integrations` ni
@@ -93,7 +94,7 @@ paquetes tocados y `bash scripts/deadcode-ratchet.sh`.
 
 - [x] **T1 · H-193** — motivos del marcador de `sdd continue` y de `edit_authority_missing` (y la nota
   `future_edit_roots`, que comparte frase) en castellano; pruebas que los fijan. Ruta: inline.
-- [ ] **T2 · H-192** — rutas relativas a la raíz en los motivos para la persona; pruebas. Ruta: inline.
+- [x] **T2 · H-192** — rutas relativas a la raíz en los motivos para la persona; pruebas. Ruta: inline.
 - [ ] **T3 · H-191** — la existencia de un token se comprueba también tras la reubicación de repositorio; prueba
   con `web-app/src/nuevo`. Ruta: inline.
 - [ ] **T4 · H-195** — texto del rechazo `invalid_name` antes de sellar; pruebas. Ruta: inline.
@@ -120,6 +121,14 @@ paquetes tocados y `bash scripts/deadcode-ratchet.sh`.
   `--promotion` del bug dado antes de sellar se conserva tras sellar.
 
 ## Candidatos a hallazgo
+
+- **C1.** Los motivos de compuerta cerrada que devuelve `axiom sdd gate record` (`gateClosedReason` e
+  `integrationClosedReason`, `internal/sddstatus/gate_opening.go:55`, `:69`) y los avisos del delta de contexto
+  (`design_context_note.go:54`, `workspace_declarations.go:198`) citan rutas absolutas de ficheros del cambio.
+  Fuera de lo que reprodujo F7.4; mismo arreglo con `displayPaths` si se quiere.
+- **C2.** Quedan en inglés el sobre de consentimiento de `edit_authority_missing` (`Headline`, `Note` y la
+  evidencia «… is outside the authorized edit roots», `edit_authority_consent.go:238-278`) y la salida de texto
+  de `sdd status` sin cambio elegido («Rerun with an explicit change name…», `status.go:1798-1809`).
 
 ## Progreso
 
