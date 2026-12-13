@@ -61,7 +61,7 @@ var explicitPathContextMarker = regexp.MustCompile(`(?i)\b(?:files?|edits?|touch
 // a genuine repository path from prose that merely contains a slash (#4096,
 // #4192, gp#598): a candidate must resolve to an existing path, look like a
 // plausible new file, or sit in an explicit Files:/Edit:/Touch: declaration.
-func editTargetTokens(line string, workspaceRoot string) []string {
+func editTargetTokens(line string, workspaceRoot string, rebase func(string) string) []string {
 	if taskCheckbox.FindStringIndex(line) == nil {
 		return nil
 	}
@@ -69,7 +69,7 @@ func editTargetTokens(line string, workspaceRoot string) []string {
 	var tokens []string
 	for _, span := range backtickedSpan.FindAllStringSubmatchIndex(line, -1) {
 		token := line[span[2]:span[3]]
-		if !pathLikeToken(token, workspaceRoot, explicitContext) || readOnlyMarkerAfterToken.MatchString(line[span[1]:]) {
+		if !pathLikeToken(token, workspaceRoot, explicitContext, rebase) || readOnlyMarkerAfterToken.MatchString(line[span[1]:]) {
 			continue
 		}
 		tokens = append(tokens, token)
@@ -131,7 +131,7 @@ func detectUnauthorizedEditRoots(tasksText string, base string, allowedEditRoots
 
 	unauthorized := map[string]bool{}
 	for _, box := range planCheckboxes(tasksText) {
-		for _, token := range editTargetTokens(box.raw, base) {
+		for _, token := range editTargetTokens(box.raw, base, rebase) {
 			resolved := token
 			if !filepath.IsAbs(resolved) {
 				resolved = filepath.Join(base, resolved)
@@ -253,7 +253,7 @@ func firstSegmentExists(token string, workspaceRoot string) bool {
 // name (`src/app/[id]/page.tsx`), not a glob; and a leading `/` with no file
 // extension reads as a URL route, not an absolute filesystem path (#4192's
 // bare `/`, gp#598's `/api/health`).
-func pathLikeToken(token string, workspaceRoot string, explicitContext bool) bool {
+func pathLikeToken(token string, workspaceRoot string, explicitContext bool, rebase func(string) string) bool {
 	if strings.Contains(token, "://") {
 		return false
 	}
@@ -263,7 +263,7 @@ func pathLikeToken(token string, workspaceRoot string, explicitContext bool) boo
 	if !strings.ContainsRune(token, '/') && !strings.ContainsRune(token, filepath.Separator) {
 		return false
 	}
-	if explicitContext || candidatePathExists(token, workspaceRoot) {
+	if explicitContext || candidatePathExists(token, workspaceRoot, rebase) {
 		return true
 	}
 	if looksLikeGlobPattern(token) {
@@ -318,7 +318,10 @@ func isRootedToken(token string) bool {
 // containing directory (a plausible new file location). The bare filesystem
 // root never counts: every absolute token trivially resolves under it, so
 // treating it as "existing" would readmit #4192's bare `/` route literal.
-func candidatePathExists(token string, workspaceRoot string) bool {
+// rebase (nil for none) is the relocation the detector applies afterwards: a
+// `<repository>/...` path of a multirepo (H-177) exists in that repository, not
+// under workspaceRoot, so the relocated path is checked too (H-191).
+func candidatePathExists(token string, workspaceRoot string, rebase func(string) string) bool {
 	resolved := token
 	if !isRootedToken(resolved) {
 		resolved = filepath.Join(workspaceRoot, resolved)
@@ -327,10 +330,19 @@ func candidatePathExists(token string, workspaceRoot string) bool {
 	if resolved == string(filepath.Separator) {
 		return false
 	}
-	if _, err := os.Lstat(resolved); err == nil {
+	if pathOrParentExists(resolved) {
 		return true
 	}
-	info, err := os.Stat(filepath.Dir(resolved))
+	return rebase != nil && !isRootedToken(token) && pathOrParentExists(rebase(resolved))
+}
+
+// pathOrParentExists reports whether path, or the directory that would hold it,
+// exists.
+func pathOrParentExists(path string) bool {
+	if _, err := os.Lstat(path); err == nil {
+		return true
+	}
+	info, err := os.Stat(filepath.Dir(path))
 	return err == nil && info.IsDir()
 }
 

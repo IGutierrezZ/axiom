@@ -146,7 +146,7 @@ func TestExtractEditAuthorityTargetTokensExcludesNonPathProseAndKeepsRealPaths(t
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := editTargetTokens(tt.line, workspace)
+			got := editTargetTokens(tt.line, workspace, nil)
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("editTargetTokens(%q) = %v, want %v", tt.line, got, tt.want)
 			}

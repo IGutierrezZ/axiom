@@ -379,3 +379,21 @@ func TestDisplayPathsAreRelativeToTheMasterFolder(t *testing.T) {
 		t.Errorf("displayPaths = %q, se esperaba %q", got, want)
 	}
 }
+
+// H-191: con las rutas `<repositorio>/...` de un multirepo, un directorio sin extensión que aún no
+// existe cuenta como destino de edición si su carpeta padre existe en ese repositorio, como contaba
+// `../repo-backend/src/nuevo`; sin registro, exige concesión sobre el repositorio.
+func TestEditAuthorityRepositoryPrefixedDirectoryWithoutExtensionIsATarget(t *testing.T) {
+	t.Parallel()
+	ws := workspacetest.Canonical(t)
+	for _, repo := range []string{ws.Specs, ws.Backend, ws.Frontend} {
+		switchTo(t, repo, "main")
+	}
+	seedReadyChange(t, ws.Specs, branchChange, "- [ ] 1.1 Crear el directorio `repo-backend/src/nuevo` con el módulo\n")
+
+	status := resolveFrom(t, ws.Specs, branchChange)
+
+	if !containsReason(status.BlockedReasons, "blocked(edit_authority_missing)") || !containsReason(status.BlockedReasons, `"repo-backend"`) {
+		t.Errorf("repo-backend/src/nuevo debe contar como destino de edición; applyState %q, motivos %v", status.ApplyState, status.BlockedReasons)
+	}
+}

@@ -95,7 +95,7 @@ paquetes tocados y `bash scripts/deadcode-ratchet.sh`.
 - [x] **T1 · H-193** — motivos del marcador de `sdd continue` y de `edit_authority_missing` (y la nota
   `future_edit_roots`, que comparte frase) en castellano; pruebas que los fijan. Ruta: inline.
 - [x] **T2 · H-192** — rutas relativas a la raíz en los motivos para la persona; pruebas. Ruta: inline.
-- [ ] **T3 · H-191** — la existencia de un token se comprueba también tras la reubicación de repositorio; prueba
+- [x] **T3 · H-191** — la existencia de un token se comprueba también tras la reubicación de repositorio; prueba
   con `web-app/src/nuevo`. Ruta: inline.
 - [ ] **T4 · H-195** — texto del rechazo `invalid_name` antes de sellar; pruebas. Ruta: inline.
 - [ ] **T5 · H-194** — `exceptions.promotions` en el registro, resolución y sellado; prueba de motor; ayuda y
