@@ -63,8 +63,9 @@ func between(t *testing.T, src, start, end string) string {
 
 // H-199: un cambio hecho por la CLI (p. ej. `gate record --gate integration`) se ve sin recargar la
 // página. El sondeo de 60 s y el regreso a la pestaña refrescan también el detalle abierto, y volver
-// a una vista desde otra refresca sus datos; el detalle se refresca en silencio: solo repinta si
-// cambió, no mientras se escribe en él, y un fallo conserva lo que se veía.
+// al detalle o al tablero desde otra vista los refresca; el detalle se refresca en silencio: solo
+// repinta si cambió, no mientras se escribe en él, y un fallo conserva lo que se veía. Las insignias
+// no se refrescan al cambiar de ruta (TestSidebarBadgesAreAccessibleAndCached).
 func TestPanelPicksUpCLIChangesWithoutReload(t *testing.T) {
 	t.Parallel()
 	mainJS := readAsset(t, "js/main.js")
@@ -76,8 +77,7 @@ func TestPanelPicksUpCLIChangesWithoutReload(t *testing.T) {
 	for _, marker := range []string{
 		"const entering = !initial && key !== shownKey;",
 		"enterDetail(route, { refresh: entering });",
-		"if (entering && (route.name === 'inicio' || route.name === 'incrementos') && !isSessionLost()) {",
-		"refreshOverview(POLLED_SOURCES);",
+		"if (entering && route.name === 'incrementos' && !isSessionLost()) loadIncrements({ poll: true });",
 	} {
 		if !strings.Contains(show, marker) {
 			t.Errorf("showView no contiene %q", marker)

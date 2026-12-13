@@ -5,7 +5,7 @@ import { api, isSessionLost } from './core/api.js';
 import { bindCopyButtons, $ } from './core/components.js';
 import { hydrateIcons } from './core/icons.js';
 import { startRouter } from './core/router.js';
-import { refreshOverview, POLLED_SOURCES } from './core/overview.js';
+import { refreshOverview } from './core/overview.js';
 import { set, on } from './core/state.js';
 import { initTheme } from './core/theme.js';
 import { observeCssData } from './core/cssvars.js';
@@ -87,14 +87,12 @@ function showView(route, { initial }) {
   document.title = `${title} · Axiom`;
 
   // Volver a una vista desde otra (no en la carga inicial ni al cambiar de pestaña dentro del mismo
-  // incremento) refresca sus datos como el sondeo, para recoger lo que cambió por la CLI (H-199).
+  // incremento) refresca el detalle o el tablero como el sondeo, para recoger lo que cambió por la
+  // CLI (H-199). Las insignias de la barra no se refrescan al cambiar de ruta: siguen con el sondeo.
   const key = `${route.name}:${route.change || ''}`;
   const entering = !initial && key !== shownKey;
   if (route.name === 'incremento') enterDetail(route, { refresh: entering });
-  if (entering && (route.name === 'inicio' || route.name === 'incrementos') && !isSessionLost()) {
-    refreshOverview(POLLED_SOURCES);
-    loadIncrements({ poll: true });
-  }
+  if (entering && route.name === 'incrementos' && !isSessionLost()) loadIncrements({ poll: true });
   // El visor de specs vivas es una ruta (#/specs/<dominio>): también con atrás y adelante.
   if (route.name === 'specs') enterSpecs(route);
   // Las pestañas de Ecosistema son rutas (#/ecosistema/<pestaña>): cambiar de pestaña no
