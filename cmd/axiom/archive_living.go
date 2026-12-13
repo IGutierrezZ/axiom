@@ -30,16 +30,23 @@ func runArchiveShow(args []string) {
 }
 
 // parseArchiveReadFlags analiza las opciones con la semántica de flag.ExitOnError sin
-// terminar el proceso: -h devuelve 0 y una opción desconocida, 2.
-func parseArchiveReadFlags(fs *flag.FlagSet, args []string, out io.Writer) (int, bool) {
+// terminar el proceso: -h devuelve 0 y una opción desconocida, 2. Las opciones pueden ir
+// antes o después de los posicionales (H-188, como H-175 en `project add`), que devuelve en
+// orden; más de maxArgs es un uso incorrecto y también devuelve 2.
+func parseArchiveReadFlags(fs *flag.FlagSet, args []string, out io.Writer, maxArgs int) ([]string, int, bool) {
 	fs.SetOutput(out)
-	if err := fs.Parse(args); err != nil {
+	positionals, err := parseFlagsAroundPositionals(fs, args)
+	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return 0, false
+			return nil, 0, false
 		}
-		return 2, false
+		return nil, 2, false
 	}
-	return 0, true
+	if len(positionals) > maxArgs {
+		fmt.Fprintf(out, "[ERROR] %s: argumento inesperado %q; ejecuta `axiom %s --help`.\n", fs.Name(), positionals[maxArgs], fs.Name())
+		return nil, 2, false
+	}
+	return positionals, 0, true
 }
 
 // archiveListCommand es el cuerpo de `axiom archive list` con la salida inyectada. La
@@ -48,7 +55,7 @@ func parseArchiveReadFlags(fs *flag.FlagSet, args []string, out io.Writer) (int,
 func archiveListCommand(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("archive list", flag.ContinueOnError)
 	pathFlag := fs.String("path", ".", "Ruta a la carpeta raíz del workspace")
-	if code, ok := parseArchiveReadFlags(fs, args, out); !ok {
+	if _, code, ok := parseArchiveReadFlags(fs, args, out, 0); !ok {
 		return code
 	}
 
@@ -123,13 +130,14 @@ func archiveShowCommand(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("archive show", flag.ContinueOnError)
 	domainFlag := fs.String("domain", "", "Dominio de la especificación viva (ej. living-documentation, multi-role-governance)")
 	pathFlag := fs.String("path", ".", "Ruta a la carpeta raíz del workspace")
-	if code, ok := parseArchiveReadFlags(fs, args, out); !ok {
+	positionals, code, ok := parseArchiveReadFlags(fs, args, out, 1)
+	if !ok {
 		return code
 	}
 
 	domain := *domainFlag
-	if domain == "" && len(fs.Args()) > 0 {
-		domain = fs.Args()[0]
+	if domain == "" && len(positionals) > 0 {
+		domain = positionals[0]
 	}
 
 	if domain == "" {
