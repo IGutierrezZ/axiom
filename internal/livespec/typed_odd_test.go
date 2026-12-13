@@ -45,13 +45,21 @@ func TestParseFeatureDocRejectsInvalidTypedFences(t *testing.T) {
 		{"duplicada", typedFence("glosario", typedODDEntry) + "\n" + typedFence("glosario", typedODDEntry), "document_duplicate"},
 		{"ilegible", typedFence("glosario", "Solo prosa.\n"), "document_unparseable"},
 		{"sección desconocida", typedFence("glosario", typedODDEntry+"\n## Notas\n"), "document_unknown_section"},
-		{"casilla", typedFence("glosario", "## ADDED Entries\n\n### Recibo\n\n- [ ] pendiente\n"), "checkbox_in_delta"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			problems := parseProblems(t, featureDoc("", "## Spec viva\n\n"+capability("pagos", tc.block)))
 			wantProblem(t, problems, tc.code, "pagos/glosario")
 		})
+	}
+}
+
+// H-182 / RF-SPD-05: una casilla dentro de una valla tipada es texto de la entrada, no un defecto.
+func TestParseFeatureDocAcceptsACheckboxInsideATypedFence(t *testing.T) {
+	block := typedFence("glosario", "## ADDED Entries\n\n### Recibo\n\n- [ ] pendiente\n")
+	doc := parseOK(t, featureDoc("", "## Spec viva\n\n"+capability("pagos", block)))
+	if len(doc.Documents) != 1 || !strings.Contains(doc.Documents[0].Text, "- [ ] pendiente") {
+		t.Fatalf("documentos = %+v", doc.Documents)
 	}
 }
 

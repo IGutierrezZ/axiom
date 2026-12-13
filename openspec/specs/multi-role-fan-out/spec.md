@@ -90,6 +90,9 @@ El motor DEBE evaluar la barrera de sincronización (*Fan-In*) examinando el est
 2. Los roles con `gate_policy: deferred` (ej. `e2e`) NO bloquean la barrera si tienen tareas pendientes, pero se reportan como advertencia (`Warning`).
 3. Los roles con `gate_policy: optional` NO bloquean la barrera.
 
+La barrera solo lee el fichero de tareas y el informe de verificación de cada rol; NO DEBE leer las decisiones de las compuertas (`gates.yaml`). Una compuerta `role-apply:<rol>` aprobada no sustituye al informe: un rol `blocking` con su `role-apply` aprobada y sin informe con veredicto `pass` sigue bloqueando la barrera, aunque fuera de un cambio ISO la compuerta `integration` ya pueda abrirse sin verify.
+(Previously: no decía que la barrera ignora las compuertas, así que una compuerta `role-apply` aprobada parecía bastar)
+
 #### Scenario: Barrera superada con roles bloqueantes conformes y rol diferido en progreso
 - **DADO** un cambio con roles `backend` (`blocking`) y `frontend` (`blocking`) con 100% tareas y verificación `pass`
 - **Y** un rol `e2e` (`deferred`) con 2 de 5 tareas completadas
@@ -108,6 +111,12 @@ El motor DEBE evaluar la barrera de sincronización (*Fan-In*) examinando el est
 - **CUANDO** se evalúa la barrera
 - **ENTONCES** el resultado es rechazado (`Satisfied: false`)
 - **Y** se reporta el fallo de verificación del rol
+
+#### Scenario: Una compuerta role-apply aprobada no sustituye al informe de verify
+- **DADO** un rol `backend` (`blocking`) con sus tareas completadas, su compuerta `role-apply:backend` aprobada en `gates.yaml` y sin `verify-report.backend.md`
+- **CUANDO** se evalúa la barrera
+- **ENTONCES** el resultado es rechazado (`Satisfied: false`)
+- **Y** se reporta que `backend` no tiene informe de verificación
 
 ---
 

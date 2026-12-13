@@ -100,9 +100,10 @@ Un fichero de un tipo de la lista cerrada que el proyecto no activa DEBE rechaza
 
 ### Requirement: Integración de los Documentos Tipados desde el Documento ODD (RF-SPD-05)
 
-En la sección `## Spec viva` de `odd/tasks/<feature>.md`, cada `### Capacidad: <dominio>` PUEDE traer, además de su valla `openspec` con la delta de requisitos, una valla `openspec <tipo>` por documento tipado, con `<tipo>` de la lista cerrada y su delta `Entries` dentro. Una capacidad PUEDE traer solo vallas tipadas. Dos vallas del mismo tipo en una capacidad, una valla tipada que no se puede analizar como delta `Entries` o que contiene secciones que no son una operación, o una casilla `- [ ]` dentro de ella DEBEN ser defectos del documento con la línea y la capacidad.
+En la sección `## Spec viva` de `odd/tasks/<feature>.md`, cada `### Capacidad: <dominio>` PUEDE traer, además de su valla `openspec` con la delta de requisitos, una valla `openspec <tipo>` por documento tipado, con `<tipo>` de la lista cerrada y su delta `Entries` dentro. Una capacidad PUEDE traer solo vallas tipadas. Dos vallas del mismo tipo en una capacidad, o una valla tipada que no se puede analizar como delta `Entries` o que contiene secciones que no son una operación, DEBEN ser defectos del documento con la línea y la capacidad. Una casilla (`- [ ]`, `- [x]`) dentro de una valla, tipada o de requisitos, es texto de la delta y no un defecto: el listado del documento ODD no cuenta las casillas de los bloques vallados.
 
 `axiom archive integrate --odd <feature>` DEBE integrar cada valla tipada con las mismas reglas que el archivo SDD (RF-SPD-04): crear el documento con un título y su origen cuando no existe, componer, reanudar o dar `already_integrated`, y escribirlo en el mismo conjunto atómico que las capacidades y el documento ODD. Una valla de un tipo que el proyecto no activa DEBE rechazar la integración con el código `spec_document_disabled`. El informe `axiom.odd-integration/v1` DEBE añadir `documents` solo cuando el documento trae vallas tipadas.
+(Previously: una casilla `- [ ]` dentro de una valla tipada era un defecto del documento, porque el listado la contaba como tarea; tras H-154 el listado salta las vallas)
 
 #### Scenario: Una feature ODD añade una entrada de glosario
 
@@ -116,6 +117,14 @@ En la sección `## Spec viva` de `odd/tasks/<feature>.md`, cada `### Capacidad: 
 - **DADO** un documento ODD con `### Capacidad: pagos` y dos vallas `openspec glosario`
 - **CUANDO** se ejecuta `axiom archive integrate --odd f`
 - **ENTONCES** la orden se niega con un defecto que nombra la capacidad `pagos`, el tipo `glosario` y la línea, sin escribir nada
+
+#### Scenario: Una casilla dentro de la valla no es un defecto
+
+- **DADO** un documento ODD con `### Capacidad: pagos` y una valla `openspec glosario` cuya entrada `### Recibo` contiene la línea `- [ ] pendiente`
+- **CUANDO** se analiza el documento
+- **ENTONCES** el documento es válido y la entrada conserva la línea como texto
+- **Y** el listado de tareas del documento no la cuenta
+
 ### Requirement: Un Documento Tipado Activado Es Artefacto de la Spec del Cambio (RF-SPD-06)
 
 Con `sdd.spec_documents` declarada, en cualquier cambio, el fichero `openspec/changes/<c>/specs/<dominio>/<tipo>.md` de un tipo activado DEBE contar como artefacto de spec junto a cada `spec.md`, con la misma regla en todos sus lectores: `axiom sdd status` (el estado `specs`, las rutas de `artifactPaths.specs` y los motivos), la apertura y la evidencia de la compuerta `spec`, la huella que guarda `axiom sdd gate record`, el detalle del cambio en el panel y el artefacto que exige `axiom integrations summary push` en un cambio `continuous`. Un cambio cuyos únicos artefactos de spec son documentos tipados activados DEBE tener su artefacto de spec hecho y su compuerta `spec` abierta sin ningún `spec.md`. Un fichero de un tipo de la lista cerrada que el proyecto no activa NO DEBE contar; si es el único contenido de `specs/`, el estado queda `partial` y el motivo DEBE nombrar `sdd.spec_documents`. Un documento tipado no declara requisitos: las reglas ISO, la proyección `requirements` del estado y el cruce de `pruebas.md` solo leen los `spec.md`.

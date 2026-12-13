@@ -141,14 +141,24 @@ func TestParseFeatureDocRejectsWithTypedProblems(t *testing.T) {
 		{"capacidad duplicada", "## Spec viva\n\n" + capability("facturacion", fence(addedDelta)) + capability("facturacion", fence(addedDelta)), "capability_duplicate", "facturacion"},
 		{"dominio inválido", "## Spec viva\n\n" + capability("Facturación", fence(addedDelta)), "capability_invalid", "Facturación"},
 		{"dominio vacío", "## Spec viva\n\n### Capacidad:\n\n" + fence(addedDelta), "capability_invalid", ""},
-		{"casilla sin marcar en la delta", "## Spec viva\n\n" + capability("facturacion", fence(addedDelta+"\n- [ ] pendiente\n")), "checkbox_in_delta", "facturacion"},
-		{"casilla marcada en la delta", "## Spec viva\n\n" + capability("facturacion", fence(addedDelta+"\n- [x] hecho\n")), "checkbox_in_delta", "facturacion"},
-		{"casilla anidada en la delta", "## Spec viva\n\n" + capability("facturacion", fence(addedDelta+"\n  - [X] hecho\n")), "checkbox_in_delta", "facturacion"},
 		{"sección Spec viva repetida", "## Spec viva\n\n" + capability("facturacion", fence(addedDelta)) + "## Spec viva\n\nOtra.\n", "section_duplicate", "## Spec viva"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			wantProblem(t, parseProblems(t, featureDoc("", tt.body)), tt.code, tt.subject)
+		})
+	}
+}
+
+// H-182: una casilla dentro de la delta es texto del requisito, no un defecto: el listado del
+// documento ODD ya no cuenta las casillas de los bloques vallados (H-154).
+func TestParseFeatureDocAcceptsCheckboxesInsideTheDelta(t *testing.T) {
+	for _, line := range []string{"- [ ] pendiente", "- [x] hecho", "  - [X] hecho"} {
+		t.Run(line, func(t *testing.T) {
+			doc := parseOK(t, featureDoc("", "## Spec viva\n\n"+capability("facturacion", fence(addedDelta+"\n"+line+"\n"))))
+			if len(doc.Capabilities) != 1 || !strings.Contains(doc.Capabilities[0].Text, line) {
+				t.Fatalf("la delta debe conservar la casilla como texto: %+v", doc.Capabilities)
+			}
 		})
 	}
 }
