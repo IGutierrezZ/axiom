@@ -1,0 +1,14 @@
+{
+  "videos": [
+    {"id": "00-bienvenida", "bytes": 2818328, "sha256": "a154b6c1870e73178731856bcb418d547b021e685cd3b57b9faad65735bda5bd"},
+    {"id": "01-instalar", "bytes": 2523202, "sha256": "b2dffb9aa8099146dc71fac1eb2d2c5fc298afcaa29f3bdebdbc53b3f1d46539"},
+    {"id": "02-proyecto", "bytes": 2223952, "sha256": "66c9cba17060318011b3c812918127a004146410e945c787e703a60735ae4f03"},
+    {"id": "03-equipo", "bytes": 3125865, "sha256": "8d3d44ecead9848be3e49768884c0f2da9cca5dc8f60d5fa64ac0c7b734bef6f"},
+    {"id": "04-personal", "bytes": 3097903, "sha256": "aee95593ab7a59ad6bb19d6b282899c69b4120443b5ca3115ebb51ea0ace3acc"},
+    {"id": "05-panel", "bytes": 7029725, "sha256": "8c68247330e56c55c870f19c0f45d5ebfcd9103fc486f37928527b6af34a8ca3"},
+    {"id": "06-agentes", "bytes": 2200824, "sha256": "6172d3db5c183a523010dbb7d42a9e42f8f8d15c10cca176b0c505d0d4ce419d"},
+    {"id": "07-flujo", "bytes": 3794292, "sha256": "de37b84f5c72197bb67ffaa36c1a029f1dca825a9632311b3e33aea73ce70282"},
+    {"id": "08-modelos", "bytes": 4334636, "sha256": "f884f8949f4bf5645bc5568542b25d6cd9e72f68acd39b546692b98754178e8a"},
+    {"id": "09-problemas", "bytes": 3471259, "sha256": "6228cdff863552de333bcf08d63afae5219b7fe0fc5e683054d128e42f52e5d5"}
+  ]
+}

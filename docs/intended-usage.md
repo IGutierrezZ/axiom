@@ -14,6 +14,8 @@ Once you run `axiom install` and select your agent(s) and components (or accept 
 
 Open your AI agent in a project and start working. For richer project context, the agent may run `/sdd-init` or refresh the skill registry automatically when SDD needs it. You can also run those manually, but they are not required for basic usage.
 
+**ODD first, SDD when it pays off.** Every request runs through ODD (Organic Driven Development), the default protocol: authorize, explore, resolve doubts, classify, record substantial work in `odd/tasks/<feature>.md` before the first write, implement task by task with one commit per task, and close. SDD is the formal lane inside ODD, used only when you ask for it, when `axiom.yaml` sets `workflow.lane: sdd`, or when you accept the agent's SDD proposal. A visual walkthrough lives in the [interactive manual](manual/index.html#/flujo).
+
 ---
 
 ## Engram™ (Memory) -- Automatic, But You CAN Use It
@@ -102,8 +104,9 @@ This pattern works today in several delegation models:
 
 | Model | Agents | How it runs |
 | ----- | ------ | ----------- |
-| **Full sub-agents** | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Kiro, Qwen Code, Pi | Each SDD phase can run in a focused context through native delegation, package-managed subagents, or an OpenCode-compatible overlay |
-| **Solo-agent** | Codex, Antigravity, Trae | SDD phases run inline in one conversation; Engram still provides cross-phase persistence when available |
+| **Full sub-agents** | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Kiro, Pi (Qwen Code only if it was already installed) | Each SDD phase can run in a focused context through native delegation, package-managed subagents, or an OpenCode-compatible overlay |
+| **Native multi-agent** | Codex | Native delegation with the TOML profiles `sdd-strong`, `sdd-mid` and `sdd-cheap`, selected with `codex --profile` |
+| **Solo-agent** | Antigravity, Trae | SDD phases run inline in one conversation; Engram still provides cross-phase persistence when available |
 
 You don't need to configure any of this. The installer sets up the right model for your agent, and the orchestrator manages delegation automatically.
 

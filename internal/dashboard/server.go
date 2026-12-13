@@ -75,6 +75,7 @@ type Server struct {
 	// ui.log y las pruebas lo sustituyen. errLogMu serializa las escrituras.
 	errLog   io.Writer
 	errLogMu sync.Mutex
+	manual   manualDownloads // trabajo de descarga de los vídeos del manual (manual_videos.go)
 }
 
 // NewServer inicializa el servidor HTTP y configura las rutas de la API y assets estáticos.
@@ -173,6 +174,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/system/update", s.handleSystemUpdate)
 	s.mux.HandleFunc("/api/system/update/status", s.handleSystemUpdateStatus)
 	s.mux.HandleFunc("/api/system/restart", s.handleSystemRestart)
+	s.registerManualRoutes()
 
 	// Iconos PNG de la aplicación, rasterizados en Go (sin binarios en el repo).
 	s.mux.HandleFunc("/icons/icon-192.png", iconHandler(192, false))

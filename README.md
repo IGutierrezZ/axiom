@@ -10,7 +10,7 @@
 <p><strong>Plataforma Determinista de Ingeniería de Software, Orquestación Multi-Agente y Spec-Driven Development (SDD).</strong></p>
 
 <p>
-<img src="https://img.shields.io/badge/go-1.25.10+-38BDF8?style=for-the-badge&labelColor=0F172A" alt="Go 1.25.10+">
+<img src="https://img.shields.io/badge/go-1.27.5+-38BDF8?style=for-the-badge&labelColor=0F172A" alt="Go 1.27.5+">
 <img src="https://img.shields.io/badge/agents-11-818CF8?style=for-the-badge&labelColor=0F172A" alt="11 agents">
 <img src="https://img.shields.io/badge/lifecycle-SDD%20%2B%20ODD-38BDF8?style=for-the-badge&labelColor=0F172A" alt="SDD + ODD">
 <img src="https://img.shields.io/badge/multi--project-Hub-C084FC?style=for-the-badge&labelColor=0F172A" alt="Multi-Project Hub">
@@ -93,7 +93,7 @@ Si el modelo tiene que adivinar el siguiente paso, mañana puede proponer uno di
 
 **Axiom incluye interfaces locales para trabajar con el proyecto.** `axiom` (o `axiom ui`) abre el panel web local; sin terminal interactiva, `axiom` devuelve un error. El panel escucha siempre en `http://127.0.0.1:47700`, se puede instalar como aplicación (PWA) desde Edge o Chrome y, en Windows, el instalador crea el acceso directo `Axiom` en el menú Inicio y una tarea programada que arranca el servidor al iniciar sesión ([guía](docs/usage.md#ui)).
 
-**[Docs →](docs/pi.md)**
+**[Docs →](docs/usage.md#ui)**
 
 ---
 
@@ -147,11 +147,14 @@ En Windows el binario se publica sin firma Authenticode: su integridad la da `ch
 Para volver a una versión anterior, con la misma verificación: `axiom upgrade --to vX.Y.Z` o, si Axiom no arranca, el instalador con `AXIOM_VERSION=vX.Y.Z` (`-Version` en PowerShell). Véase [Volver a la versión anterior](docs/versionado.md#volver-a-la-versión-anterior).
 
 ```bash
-axiom              # abre el panel web en una terminal interactiva
-axiom doctor       # diagnóstico de solo lectura
+axiom doctor               # diagnóstico de solo lectura
+cd /ruta/al/proyecto
+axiom init                 # registra el proyecto (o lo adopta si ya tiene axiom.yaml)
+axiom install              # configura tus agentes en el proyecto
+axiom                      # abre el panel web en una terminal interactiva
 ```
 
-Después, usa el agente con normalidad. Axiom crea respaldos antes de modificar ficheros de configuración; algunas integraciones también pueden aprovisionar runtimes si se selecciona esa acción. Si vienes de una versión anterior, consulta las [notas de retirada](docs/releases/notas-retirada-arranque.md) para limpiar a mano lo que dejó.
+Después, usa el agente con normalidad. Para un recorrido visual de todo (instalación, proyecto, panel, agentes y modelos), abre el [manual interactivo](docs/manual/index.html). Axiom crea respaldos antes de modificar ficheros de configuración; algunas integraciones también pueden aprovisionar runtimes si se selecciona esa acción. Si vienes de una versión anterior, consulta las [notas de retirada](docs/releases/notas-retirada-arranque.md) para limpiar a mano lo que dejó.
 
 **Contribuir / desarrollo.** Solo si vas a modificar Axiom necesitas Git y Go: `git clone https://github.com/IGutierrezZ/axiom.git && cd axiom && go install ./cmd/axiom`.
 

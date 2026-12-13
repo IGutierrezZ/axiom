@@ -8,6 +8,8 @@
 
 Ejecuta `axiom` sin argumentos en una terminal interactiva para abrir la interfaz web local, igual que `axiom ui`. Sin terminal interactiva, `axiom` devuelve un error. La instalación de agentes se hace con `axiom install`; hoy la interfaz web no instala agentes. `install`, `setup`, `sync`, `upgrade`, `update`, `uninstall`, `restore`, `backup` y `doctor` siguen en la CLI.
 
+La barra lateral del panel enlaza el **Manual** (`/manual/`, en pestaña nueva): el manual de usuario interactivo, embebido en el binario. Sus vídeos no viajan con Axiom: cada hueco ofrece «Descargar de GitHub» y guarda el MP4, verificado con SHA-256, en `~/.axiom/manual/videos/`. Véase [vídeos del manual](manual/videos.md#descarga-desde-el-panel).
+
 ```bash
 axiom
 ```
@@ -24,7 +26,7 @@ Antes de modificar cualquier fichero gestionado, Axiom crea una copia de segurid
 
 Configuración inicial: detecta tus herramientas y configura los agentes y componentes seleccionados. Al instalar un único agente con `--agent X`, Axiom **añade** el nuevo agente a la lista `installed_agents` existente en el estado del ámbito (`~/.axiom/state.json` en global; `.axiom/state.json` en la raíz del proyecto en workspace; si el proyecto aún no tiene el suyo, las preferencias parten del estado global como semilla de solo lectura, sin los agentes, véase [Estado de instalación por proyecto](#cli-flags-install)) y **conserva** los valores de `model_assignments`; no sobrescribe todo el estado. Axiom migra una vez el estado antiguo de `~/.gentle-ai/` a `~/.axiom/`.
 
-**Ámbito predeterminado: el proyecto.** `install`, `setup`, `sync` y `uninstall` trabajan por defecto con `--scope workspace`: escriben en la raíz del proyecto y no en tu carpeta de usuario. El ámbito global sigue disponible, pero solo se elige con `--scope global` explícito en la orden y `install` lo avisa antes de escribir. `AXIOM_INSTALL_SCOPE=global` se rechaza con un error, y ni la TUI ni el dashboard ofrecen el ámbito global. Con el ámbito workspace:
+**Ámbito predeterminado: el proyecto.** `install`, `setup`, `sync` y `uninstall` trabajan por defecto con `--scope workspace`: escriben en la raíz del proyecto y no en tu carpeta de usuario. El ámbito global sigue disponible, pero solo se elige con `--scope global` explícito en la orden y `install` lo avisa antes de escribir. `AXIOM_INSTALL_SCOPE=global` se rechaza con un error, y el panel no ofrece el ámbito global. Con el ámbito workspace:
 
 - Axiom no escribe en tu HOME salvo lo declarado: el binario `axiom`, el binario de Engram y el registro del hub (`~/.axiom/workspaces.json`). `~/.axiom` (o `AXIOM_STATE_DIR`) solo guarda el hub, las copias de seguridad, `bin` y la caché; el estado de cada proyecto vive en `<raíz>/.axiom/state.json`, sin versionar.
 - Lo opcional es opt-in. CodeGraph no entra en el conjunto por defecto y hay que pedirlo expresamente; si lo eliges, conserva su huella en HOME y Axiom la avisa.

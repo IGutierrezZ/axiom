@@ -101,15 +101,37 @@ var excludedRoutes = map[string]string{
 	"/icons/icon-512.png":                 "recurso estático",
 	"/icons/icon-maskable-512.png":        "recurso estático",
 	"/":                                   "recursos estáticos del panel",
+	"/manual/":                            "manual embebido: HTML público del binario, sin datos del proyecto",
+	"/manual/videos/":                     "portadas embebidas y MP4 descargados del manual: ficheros públicos del repositorio",
+	"/api/manual/videos":                  "estado de los vídeos del manual (ids, tamaños y progreso); no lee el proyecto ni el almacén de secretos",
+	"/api/manual/videos/download":         "mutación (POST): descarga de GitHub los vídeos del manual",
 }
 
-// registeredRoutes lee las rutas que registra server.go (s.mux.HandleFunc / s.mux.Handle).
+// registeredRoutes lee las rutas que registran los ficheros de producción del paquete
+// (s.mux.HandleFunc / s.mux.Handle): server.go y los que registran rutas propias, como manual.go.
 func registeredRoutes(t *testing.T) []string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "server.go", nil, 0)
+	sources, err := filepath.Glob("*.go")
 	if err != nil {
-		t.Fatalf("parsear server.go: %v", err)
+		t.Fatalf("listar los ficheros del paquete: %v", err)
 	}
+	var routes []string
+	for _, source := range sources {
+		if strings.HasSuffix(source, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), source, nil, 0)
+		if err != nil {
+			t.Fatalf("parsear %s: %v", source, err)
+		}
+		routes = append(routes, routesIn(file)...)
+	}
+	sort.Strings(routes)
+	return routes
+}
+
+// routesIn devuelve las rutas literales registradas con HandleFunc o Handle en un fichero.
+func routesIn(file *ast.File) []string {
 	var routes []string
 	ast.Inspect(file, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)

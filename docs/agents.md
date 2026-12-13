@@ -132,7 +132,7 @@ Antigravity is an agent-first platform with built-in sub-agents (Browser, Termin
 
 ### OpenCode
 
-- Full multi-agent overlay with 23 named agents in `opencode.json`: `axiom-orchestrator`, the `general` and `explore` agents, the 11 SDD phase agents (`sdd-init` to `sdd-onboard`), the Judgment Day agents (`jd-*`) and the review agents (`review-*`)
+- Full multi-agent overlay with 17 named agents in `opencode.json`: `axiom-orchestrator`, the `general` and `explore` agents, the 11 SDD phase agents (`sdd-init` to `sdd-onboard`) and the three Judgment Day agents (`jd-judge-a`, `jd-judge-b`, `jd-fix-agent`)
 - Slash commands for SDD phases (`/sdd-new`, `/sdd-explore`, etc.)
 - Native OpenCode `task` subagents; the managed task-result plugin records grouped `question` answers only for root sessions, injects the canonical SDD preflight block into every packaged SDD phase, and refuses missing, forged, child-session, malformed, or expired authority; it also canonicalizes the grouped `question` options before they are shown and accepts picked answers tolerantly, so the preflight never falls back to typed chat answers
 - La ejecución en segundo plano se configura con `axiom install` / `axiom sync`, usando `--opencode-background-subagents=auto|on|off` o la variable `AXIOM_OPENCODE_BACKGROUND_SUBAGENTS`.

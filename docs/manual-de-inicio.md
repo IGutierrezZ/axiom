@@ -64,8 +64,7 @@ Los agentes de inteligencia artificial para desarrollo de software sufren frecue
 
 Antes de instalar Axiom en una máquina nueva, asegúrate de contar con:
 
-* **Go 1.25+** (Axiom está compilado y validado en Go 1.25+):  
-  Verifica con: `go version`
+* **Nada de Go para instalar:** el camino normal es el binario de release (sección 3), que solo necesita `curl` y `minisign` en Linux/macOS, o PowerShell en Windows. **Go 1.27.5** solo hace falta para compilar desde el código o usar el canal beta.
 * **Git 2.38+**:  
   Verifica con: `git --version`
 * **Node.js (18+) y npm** *(necesario para herramientas satélite y análisis semántico)*:  
@@ -76,28 +75,30 @@ Antes de instalar Axiom en una máquina nueva, asegúrate de contar con:
 
 ## 3. Instalación en un Equipo Nuevo
 
-Axiom se compila e instala en el `PATH` del sistema mediante la herramienta estándar de Go:
+El camino normal es el binario de release: el script lo descarga, verifica su firma con `minisign` y lo deja en el `PATH`. Hay una versión visual de este apartado en el [manual interactivo](manual/index.html).
 
-### Canal de Desarrollo Continuo (`main` — Recomendado para novedades diarias)
-Permite obtener inmediatamente las últimas mejoras mergeadas sin esperar a una release empaquetada:
+### Binario de release (recomendado)
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1 | iex
+```
 ```bash
-# Windows (PowerShell) / Linux / macOS
-go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | bash
 ```
 
-### Canal Estable (`latest` — Hitos consolidados)
-```bash
-go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest
-```
+`install.sh` admite `--channel stable|beta|nightly` (o `AXIOM_CHANNEL`), `--dir DIR` y `AXIOM_VERSION=vX.Y.Z` para una versión estable exacta. El canal beta compila desde `main` y sí necesita Go. Detalle completo en [quickstart.md](quickstart.md).
 
-### Compilación desde el Código Fuente Local
-Si has clonado el repositorio de Axiom:
+Abre una terminal nueva y comprueba la instalación con `axiom version` y `axiom doctor`. Para actualizar más adelante: `axiom upgrade` (o `axiom upgrade --to vX.Y.Z`) y después `axiom sync`.
+
+### Compilación desde el código fuente
+Solo si vas a modificar Axiom (requiere Go 1.27.5):
 ```bash
 cd /ruta/hacia/axiom
 go install ./cmd/axiom
 ```
 
-El ejecutable `axiom` (o `axiom.exe` en Windows) quedará disponible inmediatamente en tu terminal dentro de `$GOPATH/bin` (habitualmente `%USERPROFILE%\go\bin` en Windows o `~/go/bin` en Linux/macOS).
+El ejecutable queda en `$GOPATH/bin` (habitualmente `%USERPROFILE%\go\bin` en Windows o `~/go/bin` en Linux/macOS).
 
 ---
 
@@ -328,7 +329,7 @@ roles:
     tech:
       - "go"
       - "postgres"
-    gate_policy: "blocking"       # 'blocking' detiene el avance hasta aprobar; 'advisory' es informativo
+    gate_policy: "blocking"       # blocking detiene el avance hasta aprobar; deferred y optional no lo detienen
 
   frontend:
     name: "Web Application"
@@ -953,11 +954,7 @@ Puntos de fricción, dependencias pendientes de terceros o dudas que requieren r
 
 ### Actualizar Axiom en tu Máquina
 
-1. **Desde la rama `main` (desarrollo activo continuo):**
-   ```bash
-   go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main
-   ```
-2. **Mediante el comando `upgrade`:**
+1. **Mediante el comando `upgrade` (recomendado):**
    ```bash
    # Utilizando el canal beta/nightly (apuntando a main):
    AXIOM_CHANNEL=beta axiom upgrade
