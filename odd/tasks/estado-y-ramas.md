@@ -97,7 +97,7 @@ paquetes tocados y `bash scripts/deadcode-ratchet.sh`.
 - [x] **T2 · H-192** — rutas relativas a la raíz en los motivos para la persona; pruebas. Ruta: inline.
 - [x] **T3 · H-191** — la existencia de un token se comprueba también tras la reubicación de repositorio; prueba
   con `web-app/src/nuevo`. Ruta: inline.
-- [ ] **T4 · H-195** — texto del rechazo `invalid_name` antes de sellar; pruebas. Ruta: inline.
+- [x] **T4 · H-195** — texto del rechazo `invalid_name` antes de sellar; pruebas. Ruta: inline.
 - [ ] **T5 · H-194** — `exceptions.promotions` en el registro, resolución y sellado; prueba de motor; ayuda y
   delta de RF-BRA-29. Ruta: inline.
 - [ ] **T6 · Cierre** — `axiom archive integrate --odd estado-y-ramas`, PR, `wait`, merge y `done`.

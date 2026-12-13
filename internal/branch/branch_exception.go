@@ -58,22 +58,38 @@ func branchFlagValues(exceptions Exceptions) []string {
 
 // UnknownBranchRepository es el rechazo `invalid_name` de un `--branch <repo>=<rama>` cuyo
 // repositorio no es del plan del cambio (H-79), como el de `--promotion`. No se ha tocado nada; la
-// continuación repite la orden sin ese valor.
-func UnknownBranchRepository(args EnsureArgs, name string, available []string) *Refusal {
-	available = slices.Clone(available)
-	slices.Sort(available)
-	listed := strings.Join(available, ", ")
-	if listed == "" {
-		listed = "ninguno"
-	}
+// continuación repite la orden sin ese valor. beforeSealing dice que available incluye, antes del
+// sellado, los repositorios que declaran los roles (H-195).
+func UnknownBranchRepository(args EnsureArgs, name string, available []string, beforeSealing bool) *Refusal {
 	without := args
 	without.Exceptions.Branches = maps.Clone(args.Exceptions.Branches)
 	delete(without.Exceptions.Branches, name)
 	return &Refusal{
 		Code: CodeInvalidName,
-		Message: fmt.Sprintf("el repositorio «%s» de --branch no es ninguno del plan del cambio %s: los repositorios del plan son %s; no se ha creado ninguna rama ni worktree",
-			name, args.Change, listed),
+		Message: fmt.Sprintf("el repositorio «%s» de --branch %s; no se ha creado ninguna rama ni worktree",
+			name, unknownRepositoryText(args.Change, available, beforeSealing)),
 		Continuation: fmt.Sprintf("usa `--branch <repo>=<rama>` con uno de esos repositorios y repite `%s`", without.Invocation()),
-		Details:      map[string]string{"change": args.Change, "repository": name, "available": strings.Join(available, "\n")},
+		Details:      map[string]string{"change": args.Change, "repository": name, "available": strings.Join(sortedNames(available), "\n")},
 	}
+}
+
+// unknownRepositoryText es la parte común de los rechazos `invalid_name` de `--branch <repo>=` y
+// `--promotion <repo>=`: el repositorio no es admisible y estos sí lo son. Antes del sellado la lista
+// incluye repositorios que aún no están en el plan, y el texto lo dice (H-195).
+func unknownRepositoryText(change string, available []string, beforeSealing bool) string {
+	listed := strings.Join(sortedNames(available), ", ")
+	if listed == "" {
+		listed = "ninguno"
+	}
+	if beforeSealing {
+		return fmt.Sprintf("no es del plan del cambio %s ni lo declara ningún rol: los repositorios admitidos antes de sellar (los del plan y los que declaran los roles) son %s", change, listed)
+	}
+	return fmt.Sprintf("no es ninguno del plan del cambio %s: los repositorios del plan son %s", change, listed)
+}
+
+// sortedNames es una copia ordenada de names.
+func sortedNames(names []string) []string {
+	sorted := slices.Clone(names)
+	slices.Sort(sorted)
+	return sorted
 }

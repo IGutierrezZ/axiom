@@ -86,9 +86,14 @@ func TestValidateExceptionsRejectsAnInvalidRepositoryBranch(t *testing.T) {
 // Un `--branch <repo>=…` cuyo repositorio no es del plan se rechaza con `invalid_name` y la lista.
 func TestUnknownBranchRepository(t *testing.T) {
 	args := EnsureArgs{Operation: "ensure", Change: "x", CWD: `C:\ws`, Exceptions: Exceptions{Branches: map[string]string{"nope": "fix/a"}}}
-	refusal := UnknownBranchRepository(args, "nope", []string{"repo-backend", "axiom"})
-	if refusal.Code != CodeInvalidName || !strings.Contains(refusal.Message, "nope") || !strings.Contains(refusal.Message, "axiom, repo-backend") {
+	refusal := UnknownBranchRepository(args, "nope", []string{"repo-backend", "axiom"}, false)
+	if refusal.Code != CodeInvalidName || !strings.Contains(refusal.Message, "nope") || !strings.Contains(refusal.Message, "los repositorios del plan son axiom, repo-backend") {
 		t.Errorf("refusal = %+v", refusal)
+	}
+	// H-195: antes del sellado la lista incluye repositorios que aún no están en el plan.
+	before := UnknownBranchRepository(args, "nope", []string{"repo-backend", "axiom"}, true)
+	if !strings.Contains(before.Message, "los repositorios admitidos antes de sellar (los del plan y los que declaran los roles) son axiom, repo-backend") || strings.Contains(before.Message, "los repositorios del plan son") {
+		t.Errorf("antes de sellar el mensaje no debe decir «los repositorios del plan son»: %s", before.Message)
 	}
 	if strings.Contains(refusal.Continuation, "nope=") {
 		t.Errorf("la continuación no debe repetir el repositorio desconocido: %s", refusal.Continuation)

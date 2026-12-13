@@ -434,6 +434,10 @@ func TestEnsurePromotionPerRepositoryBeforeSealing(t *testing.T) {
 				t.Errorf("mensaje = %q, detalles = %v; se esperaba que nombrara %s", result.Message, result.Details, want)
 			}
 		}
+		// H-195: la lista incluye repositorios que aún no están en el plan, y el mensaje lo dice.
+		if !strings.Contains(result.Message, "los repositorios admitidos antes de sellar") || strings.Contains(result.Message, "los repositorios del plan son") {
+			t.Errorf("mensaje = %q; antes de sellar no debe decir «los repositorios del plan son»", result.Message)
+		}
 		if record, err := registry.New().Load(commonDir(specs), branch.LaneSDD, "x"); err != nil || record != nil {
 			t.Errorf("no debía escribirse el registro, hay %+v (%v)", record, err)
 		}

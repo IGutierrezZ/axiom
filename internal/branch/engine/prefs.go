@@ -217,7 +217,7 @@ func (e *Engine) planWithPromotion(ctx context.Context, facts *changeFacts, req 
 	names := branchRepositoryNames(provisional, *facts)
 	for _, request := range req.requested {
 		if request.Repository != "" && !slices.Contains(names, request.Repository) {
-			return branch.ChangePlan{}, nil, branch.UnknownPromotionRepository(req.args, request.Repository, names)
+			return branch.ChangePlan{}, nil, branch.UnknownPromotionRepository(req.args, request.Repository, names, namesWidenedBeforeSealing(*facts))
 		}
 	}
 

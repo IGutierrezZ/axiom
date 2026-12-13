@@ -173,7 +173,7 @@ func TestPromotionConflictRepeatsWithTheMaterializedMode(t *testing.T) {
 func TestUnknownPromotionRepositoryListsTheValidNames(t *testing.T) {
 	args := EnsureArgs{Operation: "ensure", Change: "x", CWD: promotionTestCWD, Lane: LaneSDD,
 		Promotions: []PromotionRequest{{Repository: "nope", Mode: PromotionBranch}}}
-	refusal := UnknownPromotionRepository(args, "nope", []string{"web", "api"})
+	refusal := UnknownPromotionRepository(args, "nope", []string{"web", "api"}, false)
 
 	if refusal.Code != CodeInvalidName {
 		t.Fatalf("código = %s, se esperaba invalid_name", refusal.Code)
@@ -184,8 +184,12 @@ func TestUnknownPromotionRepositoryListsTheValidNames(t *testing.T) {
 	if strings.Contains(refusal.Continuation, "--promotion nope") {
 		t.Errorf("la continuación no repite la petición inválida: %q", refusal.Continuation)
 	}
-	if !strings.Contains(UnknownPromotionRepository(args, "nope", nil).Message, "ninguno") {
+	if !strings.Contains(UnknownPromotionRepository(args, "nope", nil, false).Message, "ninguno") {
 		t.Errorf("sin repositorios en el plan, el mensaje lo dice")
+	}
+	// H-195: antes del sellado la lista incluye repositorios que aún no están en el plan.
+	if before := UnknownPromotionRepository(args, "nope", []string{"web", "api"}, true).Message; !strings.Contains(before, "los repositorios admitidos antes de sellar (los del plan y los que declaran los roles) son api, web") || strings.Contains(before, "los repositorios del plan son") {
+		t.Errorf("antes de sellar el mensaje no debe decir «los repositorios del plan son»: %s", before)
 	}
 }
 

@@ -2,7 +2,6 @@ package branch
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
@@ -160,20 +159,15 @@ func PromotionConflict(args EnsureArgs, repo RepoPlan, materialized, requested P
 }
 
 // UnknownPromotionRepository es el rechazo `invalid_name` de un `--promotion <repo>=…` cuyo
-// `<repo>` no es ningún repositorio del plan del cambio. available son los nombres válidos.
-func UnknownPromotionRepository(args EnsureArgs, name string, available []string) *Refusal {
-	available = slices.Clone(available)
-	slices.Sort(available)
-	listed := strings.Join(available, ", ")
-	if listed == "" {
-		listed = "ninguno"
-	}
+// `<repo>` no es ningún repositorio del plan del cambio. available son los nombres válidos y
+// beforeSealing dice que incluyen, antes del sellado, los que declaran los roles (H-195).
+func UnknownPromotionRepository(args EnsureArgs, name string, available []string, beforeSealing bool) *Refusal {
 	return &Refusal{
 		Code:    CodeInvalidName,
-		Message: fmt.Sprintf("el repositorio «%s» de --promotion no es ninguno del plan del cambio %s: los repositorios del plan son %s", name, args.Change, listed),
+		Message: fmt.Sprintf("el repositorio «%s» de --promotion %s", name, unknownRepositoryText(args.Change, available, beforeSealing)),
 		Continuation: fmt.Sprintf("usa `--promotion <repo>=branch` o `--promotion <repo>=release` con uno de esos repositorios y repite `%s`",
 			args.withoutPromotions().Invocation()),
-		Details: map[string]string{"change": args.Change, "repository": name, "available": strings.Join(available, "\n")},
+		Details: map[string]string{"change": args.Change, "repository": name, "available": strings.Join(sortedNames(available), "\n")},
 	}
 }
 
