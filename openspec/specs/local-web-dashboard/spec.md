@@ -69,13 +69,20 @@ Asimismo, DEBE responder a `GET /api/increments/{name}` proveyendo el detalle de
 
 ### Requirement: Endpoint REST de Estado Multi-Rol y Barrera (RF-WEB-03)
 
-El servidor DEBE responder a `GET /api/roles?change={name}` analizando el desglose de roles del cambio solicitado mediante `internal/multirole`, retornando la lista de roles, sus políticas de compuerta (`blocking`, `deferred`, `optional`), el avance de sus tareas (`tasks.<rol>.md`), el estado de verificación (`verify-report.<rol>.md`) y el dictamen global de la barrera de sincronización (*Satisfied* o *Blocked*).
+El servidor DEBE responder a `GET /api/roles?change={name}` analizando el desglose de roles del cambio solicitado mediante `internal/multirole`, retornando la lista de roles, sus políticas de compuerta (`blocking`, `deferred`, `optional`), el avance de sus tareas (`tasks.<rol>.md`), el estado de verificación (`verify-report.<rol>.md`) y el dictamen global de la barrera de sincronización (*Satisfied* o *Blocked*). Los roles DEBEN ser el mismo elenco que usa la CLI (`axiom role status` y `axiom role barrier`): el de `kickoff.yaml` cuando el cambio está sellado y, sin sellar, los roles declarados en `design.md` o el rol único de compatibilidad. El `barrier_report` del detalle `GET /api/increments/{name}` DEBE evaluarse con ese mismo elenco.
+(Previously: los roles se deducían siempre de `design.md`, aunque el cambio tuviera un elenco sellado en `kickoff.yaml`)
 
 #### Scenario: Consulta de roles y diagnóstico de barrera para un cambio
-- **DADO** un cambio con roles concurrentes declarados en `design.md`
+- **DADO** un cambio sin sellar con roles concurrentes declarados en `design.md`
 - **CUANDO** se realiza una petición `GET /api/roles?change={name}`
 - **ENTONCES** el servidor retorna código `200 OK`
 - **Y** el JSON incluye la evaluación de cada rol y el estado de la barrera de sincronización
+
+#### Scenario: El elenco sellado manda sobre `design.md`
+- **DADO** un cambio sellado con los roles `frontend` y `qa` (`blocking`) cuyo `design.md` no declara esos roles
+- **Y** los dos con sus tareas cerradas y su informe de verificación `**Estado:** limpio`
+- **CUANDO** se pide `GET /api/roles?change={name}` o el detalle `GET /api/increments/{name}`
+- **ENTONCES** la barrera evalúa exactamente `frontend` y `qa`, en ese orden, y está satisfecha
 
 ---
 
@@ -1877,8 +1884,8 @@ El panel DEBE listar un repositorio por fila (specs y cada rol) con su rama, sus
 
 ### Requirement: Sondeo del Panel con Caché y Ejecución Compartida (RF-WEB-56)
 
-El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api/increments`, `GET /api/ecosystem/doctor`, `GET /api/workspace/specs/sync-status` y `GET /api/skills/inbox`) por proyecto: las peticiones simultáneas comparten el resultado. El listado de incrementos DEBE reutilizar la evaluación de cada carpeta de cambio mientras no cambien el mtime de la carpeta ni el nombre, el mtime o el tamaño de sus entradas, y la de cada worktree ODD y la de los cambios pendientes de archivar mientras no cambien las referencias de git, el `index` del worktree ni los documentos de `odd/tasks`, leídos como ficheros: sin cambios, una ronda NO DEBE lanzar procesos `git`. El Doctor NO DEBE formar parte del sondeo periódico de 60 s: la interfaz lo pide al cargar, al entrar en Ecosistema y tras una operación, y el servidor DEBE reutilizar su resultado durante 5 minutos por proyecto salvo con `force=1`, que envían «Volver a diagnosticar» y las operaciones que cambian el estado. El sondeo de 60 s y el regreso a la pestaña o a la PWA DEBEN refrescar también el tablero de Incrementos, no solo Inicio y las insignias; si ese refresco falla y el tablero ya tenía datos, los conserva. Al volver a la pestaña o a la PWA, la interfaz DEBE refrescar las fuentes del sondeo sin esperar al siguiente ciclo.
-(Previously: el sondeo refrescaba Inicio y las insignias, pero el tablero de Incrementos solo se recargaba al cargar la página, con «Actualizar» o tras una acción)
+El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api/increments`, `GET /api/ecosystem/doctor`, `GET /api/workspace/specs/sync-status` y `GET /api/skills/inbox`) por proyecto: las peticiones simultáneas comparten el resultado. El listado de incrementos DEBE reutilizar la evaluación de cada carpeta de cambio mientras no cambien el mtime de la carpeta ni el nombre, el mtime o el tamaño de sus entradas, y la de cada worktree ODD y la de los cambios pendientes de archivar mientras no cambien las referencias de git, el `index` del worktree ni los documentos de `odd/tasks`, leídos como ficheros: sin cambios, una ronda NO DEBE lanzar procesos `git`. El Doctor NO DEBE formar parte del sondeo periódico de 60 s: la interfaz lo pide al cargar, al entrar en Ecosistema y tras una operación, y el servidor DEBE reutilizar su resultado durante 5 minutos por proyecto salvo con `force=1`, que envían «Volver a diagnosticar» y las operaciones que cambian el estado. El sondeo de 60 s y el regreso a la pestaña o a la PWA DEBEN refrescar también el tablero de Incrementos, no solo Inicio y las insignias; si ese refresco falla y el tablero ya tenía datos, los conserva. Al volver a la pestaña o a la PWA, la interfaz DEBE refrescar las fuentes del sondeo sin esperar al siguiente ciclo. El sondeo, el regreso a la pestaña o a la PWA y la vuelta al detalle de un incremento desde otra vista de la aplicación DEBEN refrescar también ese detalle, en silencio: solo se repinta si el servidor devuelve otro detalle, no mientras la persona escribe en un campo del detalle, y un fallo conserva lo que se veía. Volver a Inicio o al tablero desde otra vista DEBE refrescar sus fuentes como el sondeo.
+(Previously: el sondeo y el regreso a la pestaña no refrescaban el detalle abierto, y volver a una vista dentro de la aplicación pintaba lo que había, de modo que un cambio hecho por CLI no se veía hasta recargar la página)
 
 #### Scenario: La segunda ronda sin cambios no lanza git
 - **DADO** un proyecto con un worktree ODD registrado y cambios archivados
@@ -1904,6 +1911,12 @@ El servidor DEBE ejecutar una sola vez a la vez cada fuente del panel (`GET /api
 - **DADO** el tablero de Incrementos abierto y una compuerta aprobada desde la CLI
 - **CUANDO** llega el siguiente ciclo del sondeo o se vuelve a la pestaña
 - **ENTONCES** el tablero muestra el estado nuevo del cambio sin pulsar «Actualizar»
+
+#### Scenario: El detalle abierto recoge un cambio hecho por CLI
+- **DADO** el detalle de un cambio abierto y su compuerta `integration` aprobada desde la CLI
+- **CUANDO** llega el siguiente ciclo del sondeo, se vuelve a la pestaña o se vuelve a ese detalle desde otra vista de la aplicación
+- **ENTONCES** la cabecera y la puerta muestran el estado nuevo sin recargar la página
+- **Y** si la persona está escribiendo en un campo del detalle, no se repinta hasta el siguiente refresco
 
 ### Requirement: Los Errores Internos del Panel se Registran en `ui.log` con una Referencia y No Viajan en la Respuesta (RF-WEB-57)
 

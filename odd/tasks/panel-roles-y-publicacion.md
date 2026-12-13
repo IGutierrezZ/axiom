@@ -113,7 +113,8 @@ Modo: desactivado (sin configuración ni petición). RED y GREEN en la CI de la 
   - Arreglo: `pollDetail` y `editingDetail` (`assets/js/screens/detalle.js`): piden el detalle, repintan solo si cambió y nadie escribe en el detalle (foco en un campo o un campo con texto distinto del inicial), y un fallo conserva lo que se veía; `enterDetail(route, { refresh })` lo usa al volver al mismo incremento desde otra vista. `main.js`: `pollViews` (el `onPoll` del sondeo y del regreso a la pestaña) refresca el tablero y el detalle abierto; `showView` refresca el detalle al volver a él y, al volver a Inicio o al tablero, `refreshOverview(POLLED_SOURCES)` y `loadIncrements({ poll: true })`. Cambiar de pestaña dentro del mismo incremento no pide nada.
   - Pruebas: `TestPanelPicksUpCLIChangesWithoutReload` (nueva) y `TestPollRefreshesTheIncrementsBoard` (adaptada a `onPoll: pollViews`), en `internal/dashboard/board_poll_assets_test.go`.
   - RED: no observado en local (§8.1); el JS anterior no tenía `pollViews` ni `pollDetail`. GREEN: en la CI de la PR. En local: `gofmt -l`, `go vet ./internal/dashboard` y `node --check` de `main.js` y `detalle.js` limpios.
-- [ ] **Cierre.** `axiom archive integrate --odd panel-roles-y-publicacion` integra RF-WEB-03 y RF-WEB-56.
+  - Commit: `f3846721c`.
+- [x] **Cierre.** `axiom archive integrate --odd panel-roles-y-publicacion` integra RF-WEB-03 y RF-WEB-56 en `openspec/specs/local-web-dashboard/spec.md` («local-web-dashboard: composed»).
 
 ## Verificación en F7.5
 
