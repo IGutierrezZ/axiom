@@ -54,14 +54,14 @@ Base: `origin/main` `791010a3b` (posterior a `704ad3453`).
 
 ## Tareas
 
-- [x] **T1 · H-184.** `tasks create --dry-run` y `archive close --dry-run` salen con `status: no_writes` (código `0`) cuando no prevén ninguna escritura; con escrituras previstas siguen en `dry_run`. Pruebas de CLI con el simulador; delta de RF-INT-35 y RF-INT-37; manual y ayudas. Evidencia: commit `fix(integrations): tasks create y archive close en dry-run sin escrituras salen con no_writes`; `TestIntegrationsTasksCreateDryRunWithoutWritesSaysNoWrites`, `TestIntegrationsArchiveCloseDryRunWithoutWritesSaysNoWrites` (y `TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking` ajustada); RED y GREEN, en la CI.
-- [x] **T2 · H-198 (verbo).** `time record --hours` no escribe horas: valida la Task, registra la imputación en `integrations.yaml`, devuelve `reminder` (horas, Task, URL y el texto «Imputa <h> h en la Task <id>: <URL>») y, en `continuous`, aplica la transición de cierre con `AdvanceUnlessClosed`. No escribe intenciones; las heredadas se siguen reconciliando. Se retira `RecordHours` del puerto, del adaptador y del doble. Pruebas de CLI y del adaptador; delta de RF-ADO-22, RF-INT-32 y RF-INT-35; ayuda y manual. Evidencia: commit `feat(integrations): time record registra y recuerda imputar en vez de escribir horas`; `TestIntegrationsTimeRecordRegistersTheEntryAndRemindsWithoutWritingHours`, `TestIntegrationsTimeRecordOnAClosedTaskRemindsWithoutWriting` (reproduce F7.4: Task `Closed` y un proceso que rechaza cualquier `PATCH`), `TestIntegrationsTimeRecordLocalFailureWritesNothing`, `TestIntegrationsTimeRecordLegacyIntentAlreadyAppliedIsRecovered`, `TestIntegrationsTimeRecordDryRunRemindsWithoutWritingOrRegistering`, `TestIntegrationsTimeRecordDryRunPlansOnlyTheCloseTransition`; las pruebas de `patchHours` del adaptador pasan a la sustitución de la estimación (`TestHoursPatch*`); RED y GREEN, en la CI. `integrations_time.go` baja de 874 a 847 líneas (línea base ajustada).
-- [ ] **T3 · H-198 (doctrina).** «Tracker writes» del orquestador y el paso 4c de `sdd-apply`: `time record` ya no imputa en el tracker; su recordatorio se presenta tal cual en la parada `role-apply` (`checkpointed`) y en el resumen final (`continuous`). Golden, prueba de la doctrina y delta del requisito de `sdd-orchestrator-assets`.
+- [x] **T1 · H-184.** `tasks create --dry-run` y `archive close --dry-run` salen con `status: no_writes` (código `0`) cuando no prevén ninguna escritura; con escrituras previstas siguen en `dry_run`. Pruebas de CLI con el simulador; delta de RF-INT-35 y RF-INT-37; manual y ayudas. Evidencia: commit `b384deace`; `TestIntegrationsTasksCreateDryRunWithoutWritesSaysNoWrites`, `TestIntegrationsArchiveCloseDryRunWithoutWritesSaysNoWrites` (y `TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking` ajustada); RED y GREEN, en la CI.
+- [x] **T2 · H-198 (verbo).** `time record --hours` no escribe horas: valida la Task, registra la imputación en `integrations.yaml`, devuelve `reminder` (horas, Task, URL y el texto «Imputa <h> h en la Task <id>: <URL>») y, en `continuous`, aplica la transición de cierre con `AdvanceUnlessClosed`. No escribe intenciones; las heredadas se siguen reconciliando. Se retira `RecordHours` del puerto, del adaptador y del doble. Pruebas de CLI y del adaptador; delta de RF-ADO-22, RF-INT-32 y RF-INT-35; ayuda y manual. Evidencia: commit `3934d4cee`; `TestIntegrationsTimeRecordRegistersTheEntryAndRemindsWithoutWritingHours`, `TestIntegrationsTimeRecordOnAClosedTaskRemindsWithoutWriting` (reproduce F7.4: Task `Closed` y un proceso que rechaza cualquier `PATCH`), `TestIntegrationsTimeRecordLocalFailureWritesNothing`, `TestIntegrationsTimeRecordLegacyIntentAlreadyAppliedIsRecovered`, `TestIntegrationsTimeRecordDryRunRemindsWithoutWritingOrRegistering`, `TestIntegrationsTimeRecordDryRunPlansOnlyTheCloseTransition`; las pruebas de `patchHours` del adaptador pasan a la sustitución de la estimación (`TestHoursPatch*`); RED y GREEN, en la CI. `integrations_time.go` baja de 874 a 847 líneas (línea base ajustada).
+- [x] **T3 · H-198 (doctrina).** «Tracker writes» del orquestador y el paso 4c de `sdd-apply`: `time record` ya no imputa en el tracker; su recordatorio se presenta tal cual en la parada `role-apply` (`checkpointed`) y en el resumen final (`continuous`). Golden, prueba de la doctrina y delta del requisito de `sdd-orchestrator-assets`. Evidencia: commits `74ffb3a8f` (doctrina, `sdd-apply`, 11 golden y `tracker_doctrine_test.go`) y `295463c07` (corrige el golden de OpenCode, cuyo JSON escapa `<` y `>`: la CI de la PR falló en `TestGoldenSDD_OpenCode_Multi`); delta de RF-ORQ-32.
 - [ ] **T4 · Cierre.** `axiom archive integrate --odd recordatorio-horas`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`.
 
 ## Spec viva
 
-RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `archive close --dry-run` cuando no prevén ninguna escritura (H-184). RF-INT-32 y RF-ADO-22 dejan de imputar horas en la Task: `time record` registra y recuerda imputar (H-198); RF-INT-35 recoge su dry-run.
+RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `archive close --dry-run` cuando no prevén ninguna escritura (H-184). RF-INT-32 y RF-ADO-22 dejan de imputar horas en la Task: `time record` registra y recuerda imputar (H-198); RF-INT-35 recoge su dry-run, y RF-ORQ-32 manda presentar el recordatorio en vez de reintentar un `rev_conflict` que ya no existe.
 
 ### Capacidad: integration-plugins
 
@@ -341,6 +341,39 @@ El adaptador DEBE leer `OriginalEstimate`, `RemainingWork` y `CompletedWork` de 
 - **ENTONCES** ningún `PATCH` suma a `CompletedWork` ni resta horas imputadas de `RemainingWork`
 ```
 
+### Capacidad: sdd-orchestrator-assets
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: `sdd-apply` Propone e Imputa las Horas al Cerrar el Rol (RF-ORQ-32)
+
+Con tracker activo, al cerrar el apply de un rol la doctrina DEBE ordenar `axiom integrations time propose --change <cambio> --role <rol>` y después `time record` con las horas definitivas. En `checkpointed` DEBE presentar la propuesta a la persona, aceptar sus horas (que PUEDEN diferir de la propuesta) y llamar a `time record` solo tras esa confirmación, y solo con la compuerta `role-apply:<rol>` aprobada. En `continuous` DEBE llamar a `time record` con las horas de la propuesta, sin parada y sin pedir confirmación. `time record` no escribe horas en el tracker (RF-INT-32): la doctrina DEBE ordenar presentar tal cual su recordatorio («Imputa <h> h en la Task <id>: <URL>») junto a la parada `role-apply` en `checkpointed` y en el resumen final en `continuous`, para que la persona impute las horas en el tracker. Un `time_pending_ambiguous`, que solo procede de una intención que dejó una versión anterior, NO DEBE reintentarse: se presenta con los valores releídos y la decisión es de la persona (en `continuous` queda en el resumen final). La skill NO DEBE registrar horas en el carril ODD ni sin tracker activo.
+(Previously: `time record` imputaba las horas en el tracker y la doctrina ordenaba no reintentar un `rev_conflict` de esa escritura; no había recordatorio que presentar)
+
+#### Scenario: `checkpointed` con confirmación
+- **DADO** un rol cerrado con `role-apply:fullstack` aprobada y una propuesta de 11 horas
+- **CUANDO** la persona confirma 9 horas
+- **ENTONCES** el orquestador ejecuta `time record --hours 9` y no 11
+- **Y** presenta junto a la parada el recordatorio «Imputa 9 h en la Task <id>: <URL>»
+
+#### Scenario: `continuous` sin parada
+- **DADO** un rol cerrado en `continuous` con una propuesta de 11 horas
+- **CUANDO** el orquestador sigue la doctrina
+- **ENTONCES** ejecuta `time record --hours 11` sin presentar ninguna parada
+- **Y** el resumen final incluye el recordatorio «Imputa 11 h en la Task <id>: <URL>»
+
+#### Scenario: Intención heredada ambigua
+- **DADO** un `time record` que termina con `time_pending_ambiguous`
+- **CUANDO** el orquestador lo recibe
+- **ENTONCES** no lo reintenta, presenta los valores releídos y deja la decisión a la persona
+
+#### Scenario: Sin tracker o en ODD
+- **DADO** un cambio sin tracker activo, o una característica ODD
+- **CUANDO** se cierra el rol o la característica
+- **ENTONCES** no se propone ni se registra ninguna hora
+```
+
 ## Criterios de aceptación
 
 - `time record --hours <h>` no envía ningún `PATCH` de horas; registra `role.close/<rol>/<n>` y la salida (texto y JSON) lleva el recordatorio con las horas, el identificador y la URL de la Task.
@@ -362,7 +395,7 @@ El adaptador DEBE leer `OriginalEstimate`, `RemainingWork` y `CompletedWork` de 
 
 - 2026-12-13: exploración hecha; documento creado con 4 tareas.
 - 2026-12-13: T1 hecha (H-184).
-- 2026-12-13: T3 en curso: doctrina del orquestador (11 golden) y `sdd-apply` hechas; falta la delta del requisito de `sdd-orchestrator-assets` (líneas 824 y 920-950 de su spec).
+- 2026-12-13: T3 hecha (doctrina). Primera CI de la PR: solo falló `TestGoldenSDD_OpenCode_Multi` por el escapado JSON del golden editado a mano; corregido.
 - 2026-12-13: T2 hecha (H-198, verbo). Se conservan la reconciliación de intenciones heredadas y `--resolve-pending`: quitarlas rompería la compatibilidad con un diario que dejara la versión anterior; `time record` ya no escribe intenciones nuevas y `PutPendingTime` pasa a las pruebas.
 
 ## Candidatos a hallazgo
