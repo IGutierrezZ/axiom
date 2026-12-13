@@ -57,7 +57,7 @@ Base: `origin/main` `791010a3b`.
 - [x] **T2 · H-187.** Fuera el atajo `artifacts_only` de `ci.yml`: función `is_planning_artifact`, salida del job `changes`, la variable `PR_HAS_WINDOWS_LABEL` que solo lo usaba y la condición de los siete jobs (`opencode-v2-contracts`, `go-format`, `go-tests`, `binary-smoke`, `deadcode-ratchet`, `govulncheck`, `unit-tests`), que quedan con `!cancelled() && up_to_date != 'true'`; comentarios al día. `TestCIPlanningArtifactsLeaveOutODDDocuments` pasa a `TestCIHasNoShortcutForDocumentOnlyPRs` (`internal/assets/ci_document_shortcut_test.go`), y `TestRequiredChecksFailClosedWhenFormatFails` exige `up_to_date` en lugar de `artifacts_only`. Evidencia: `go vet ./internal/assets` limpio; sin menciones del atajo en `AGENTS.md`, `CONTRIBUTING.md` ni `docs/` (salvo el plan histórico). GREEN, en la CI (`Go Format` y `Unit Tests` corren en la propia PR).
 - [x] **T3 · H-188.** `parseArchiveReadFlags` usa `parseFlagsAroundPositionals` y devuelve los posicionales: `archive show` admite un dominio y `archive list` ninguno; uno de más termina con 2 y lo nombra. Evidencia: `TestArchiveShowAppliesThePathAfterTheDomain` (desde otro directorio, `show datos --path <proyecto>` muestra su glosario) y `TestArchiveReadCommandsRejectAnExtraArgument` (`cmd/axiom/archive_living_test.go`); `go vet ./cmd/axiom` limpio. RED y GREEN, en la CI.
 - [x] **T4 · H-190.** El cuerpo de `EnsureRegeneratedIgnored` pasa a `rewriteRegeneratedBlock`, que conserva una entrada del bloque solo si git no la sigue y la ruta existe (`entryExists`; un error que no sea «no existe» la conserva). `PruneRegeneratedIgnored` lo aplica sin rutas nuevas y devuelve lo que quitó; `Service.updateState` lo llama cuando quedan agentes y apunta `info/exclude` en `ChangedFiles` si cambió. Evidencia: `TestPruneRegeneratedIgnoredDropsWhatNoLongerExists` (`internal/state/regenerated_ignore_test.go`) y `TestUninstallWorkspacePartialPrunesTheRemovedAgentFromGitExclude` (`internal/cli/uninstall_workspace_test.go`: instalar Codex y Claude Code, quitar Codex; sale `/.codex/` y se queda `/.claude/`). `go vet` de `internal/state`, `internal/components/uninstall` e `internal/cli` limpio. RED y GREEN, en la CI.
-- [ ] **T5 · Cierre.** `axiom archive integrate --odd ci-y-cli` y comprobaciones de entrega.
+- [x] **T5 · Cierre.** `axiom archive integrate --odd ci-y-cli` y comprobaciones de entrega. Evidencia: la integración informa «sin impacto en la spec» y no escribe nada; `gofmt -l cmd internal` limpio; `bash scripts/deadcode-ratchet.sh`: «no new unreachable functions»; ninguna línea añadida con identificadores heredados; tamaños revisados a mano (`regenerated_ignore.go` 270 líneas, `rewriteRegeneratedBlock` 65; nada entra en `.size-baseline.txt`). Commits: T1 `2b0e4eea1`, T2 `62bc08c59`, T3 `b51db3ed2`, T4 `39431433e`.
 
 ## Criterios de aceptación
 
@@ -83,7 +83,8 @@ Motivo: la CI y las pruebas son del propio repositorio; RF-LDO-08 ya declara `ar
 ## Progreso
 
 - 2026-12-13: exploración hecha; documento creado con 5 tareas.
+- 2026-12-13: T1–T5 hechas; pendiente la CI de la PR (con `ci:windows` para Windows Full Suite).
 
 ## Siguiente paso
 
-T1 · H-189.
+Abrir la PR a mano con `ci:windows`, esperar con `wait`, fusionar y `done`.
