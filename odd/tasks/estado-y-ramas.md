@@ -39,6 +39,8 @@ De implementación:
   `axiom-sdd-cli-integration` dice que lleva «las raíces absolutas»), las rutas del JSON de `branch ensure`
   (el orquestador las usa como `--cwd`), la `invocation` de `publish` ni el `--cwd <raíz>` de las órdenes que
   los motivos proponen ejecutar, que deben seguir funcionando desde cualquier directorio.
+  Confirmado por la coordinadora (2026-12-13): esos campos de máquina siguen absolutos, también el `--cwd` de
+  `wrong_branch`; la verificación de F7.5 se ajusta a ello.
 - **H-193.** Se conserva el token `blocked(edit_authority_missing)`; se traduce el resto del texto.
 - **H-194.** El `--promotion <repo>=<modo>` dado antes de sellar para un repositorio que aún no está en el plan
   se registra en las excepciones del registro local (`exceptions.promotions`), como `--branch <repo>=`; mientras
@@ -100,7 +102,7 @@ paquetes tocados y `bash scripts/deadcode-ratchet.sh`.
 - [x] **T4 · H-195** — texto del rechazo `invalid_name` antes de sellar; pruebas. Ruta: inline.
 - [x] **T5 · H-194** — `exceptions.promotions` en el registro, resolución y sellado; prueba de motor; ayuda y
   delta de RF-BRA-29. Ruta: inline.
-- [ ] **T6 · Cierre** — `axiom archive integrate --odd estado-y-ramas`, PR, `wait`, merge y `done`.
+- [x] **T6 · Cierre** — `axiom archive integrate --odd estado-y-ramas`, PR, `wait`, merge y `done`.
 
 ## Criterios de aceptación
 
@@ -133,7 +135,9 @@ paquetes tocados y `bash scripts/deadcode-ratchet.sh`.
 ## Progreso
 
 - 2026-12-13: exploración hecha; documento creado.
-- 2026-12-13: T1 `7264269ac`, T2 `cbc8b54f1`, T3 `10401c7ad`, T4 `a3227ebbd`, T5 (este commit). Pendiente T6. RED/GREEN en la CI de la PR.
+- 2026-12-13: tras rebasar sobre `origin/main` (`5c6de2fcd`): T1 `b7f9839b3`, T2 `4e9b213f8`, T3 `0156e2789`, T4
+  `7155dca9d`, T5 `55ebe0510`; T6 integra las deltas con `axiom archive integrate --odd estado-y-ramas`. RED/GREEN
+  en la CI de la PR.
 
 ## Spec viva
 
