@@ -223,6 +223,34 @@ func TestEvaluateBarrierBlockedByVerifyFail(t *testing.T) {
 	}
 }
 
+// H-183 / RF-FAN-04: la barrera no lee gates.yaml; una compuerta role-apply aprobada no
+// sustituye al informe de verify del rol.
+func TestEvaluateBarrierIgnoresApprovedRoleApplyGateWithoutVerifyReport(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	_ = os.WriteFile(filepath.Join(tmpDir, "tasks.backend.md"), []byte("- [x] Tarea 1"), 0644)
+	gates := "schema: axiom.sdd-gate-ledger/v1\nchange: inc-test\nrecords:\n" +
+		"    - gate: role-apply:backend\n      decision: approved\n      reason: revisado\n" +
+		"      actor: cli\n      recorded_at: 2026-12-13T10:00:00Z\n"
+	_ = os.WriteFile(filepath.Join(tmpDir, "gates.yaml"), []byte(gates), 0644)
+
+	roles := []RoleAssignment{
+		{Role: "backend", GatePolicy: PolicyBlocking},
+	}
+
+	report, err := EvaluateBarrier(tmpDir, "inc-test", roles)
+	if err != nil {
+		t.Fatalf("EvaluateBarrier falló: %v", err)
+	}
+
+	if report.Satisfied {
+		t.Error("Se esperaba Satisfied: false: la compuerta role-apply aprobada no sustituye al informe de verify")
+	}
+	if len(report.Blockers) == 0 || !strings.Contains(report.Blockers[0], "no tiene informe de verificación") {
+		t.Errorf("Bloqueo esperado no encontrado: %v", report.Blockers)
+	}
+}
+
 func TestEvaluateBarrierDeferredRoleWithPendingTasks(t *testing.T) {
 	tmpDir := t.TempDir()
 

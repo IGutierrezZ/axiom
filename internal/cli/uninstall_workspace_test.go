@@ -392,6 +392,42 @@ func TestUninstallWorkspacePartialKeepsTheOtherAgentsAndTheSharedSkills(t *testi
 	}
 }
 
+// H-190: al quitar un agente mientras quedan otros, sus rutas salen del bloque de
+// .git/info/exclude y las de los demás se quedan.
+func TestUninstallWorkspacePartialPrunesTheRemovedAgentFromGitExclude(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git no está disponible")
+	}
+	t.Setenv("AXIOM_STATE_DIR", t.TempDir())
+	home, workspace, _ := footprintEnv(t)
+	seedFootprintHome(t, home)
+	if out, err := exec.Command("git", "-C", workspace, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git init: %v\n%s", err, out)
+	}
+	if _, err := RunInstall([]string{"--scope", "workspace", "--agent", "codex,claude-code"}, macOSDetectionResult()); err != nil {
+		t.Fatalf("RunInstall() error = %v", err)
+	}
+	excludePath := filepath.Join(workspace, ".git", "info", "exclude")
+	if got, _ := os.ReadFile(excludePath); !strings.Contains(string(got), "/.codex/\n") || !strings.Contains(string(got), "/.claude/") {
+		t.Fatalf("la instalación debe excluir .codex/ y .claude/:\n%s", got)
+	}
+
+	result := runWorkspaceUninstall(t, "--agent", "codex", "--scope", "workspace")
+
+	got, _ := os.ReadFile(excludePath)
+	if strings.Contains(string(got), "/.codex/") {
+		t.Errorf(".codex/ debe salir de .git/info/exclude:\n%s", got)
+	}
+	if !strings.Contains(string(got), "/.claude/") {
+		t.Errorf("lo de Claude Code debe seguir excluido:\n%s", got)
+	}
+	if !slices.ContainsFunc(result.ChangedFiles, func(path string) bool {
+		return strings.HasSuffix(filepath.ToSlash(path), ".git/info/exclude")
+	}) {
+		t.Errorf("ChangedFiles = %v, falta .git/info/exclude", result.ChangedFiles)
+	}
+}
+
 // Cursor también vuelve a como estaba, conservando lo del equipo.
 func TestUninstallWorkspaceCursorKeepsTheTeamsContent(t *testing.T) {
 	t.Setenv("AXIOM_STATE_DIR", t.TempDir())

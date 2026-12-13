@@ -223,11 +223,6 @@ entries:
     tokens: [REQ-28.11]
     category: legacy-citation
     reason: "requisito retirado sin equivalente vivo"
-  - paths: ["openspec/specs/spec-baseline-integration/spec.md"]
-    scope: all
-    tokens: [REQ-24.46, REQ-24.49, REQ-24.50, REQ-24.52, REQ-24.59]
-    category: legacy-citation
-    reason: "requisito retirado sin equivalente vivo"
   - paths: ["openspec/specs/workspace-topology/spec.md"]
     scope: all
     tokens: [REQ-24.17]
