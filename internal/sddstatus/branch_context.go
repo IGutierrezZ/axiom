@@ -110,7 +110,7 @@ func resolveBranchContext(q branchQuery) branchContext {
 
 	consult(q.changeRoot)
 	if q.apply && result.wrongBranch == nil {
-		for _, root := range touchedCodeRepositories(q) {
+		for _, root := range touchedCodeRepositories(q, result.plans, result.rebase) {
 			consult(root)
 		}
 	}
@@ -123,18 +123,20 @@ func resolveBranchContext(q branchQuery) branchContext {
 // devuelve todo destino fuera del planning home, y se queda con las raíces de repositorios que
 // pertenecen al mismo workspace: un repositorio ajeno o anidado en un monorepo no tiene rama del cambio
 // que comprobar. Solo lee ficheros.
-func touchedCodeRepositories(q branchQuery) []string {
+//
+// plans y rebase son los de resolveRegisteredFacts, los mismos que pesa la autoridad de edición
+// (RF-CLI-16, H-196): una ruta `<repositorio>/...` cae en el worktree de la rama del rol dueño del plan
+// o, reubicada, en el del cambio, cuya rama es la que se consulta, y no en el checkout principal.
+func touchedCodeRepositories(q branchQuery, plans []planText, rebase func(string) string) []string {
 	specs, err := workspace.Locate(q.changeRoot)
 	if err != nil || topologyOf(specs) != workspace.TopologyMultirepo {
 		return nil
 	}
 	planningRoot := gitRootOf(resolveExistingPath(q.workspaceRoot))
-	// H-177: `<repositorio>/...` se lleva al checkout de ese repositorio, cuya rama es la que se consulta.
-	prefixed := repositoryPrefixRebase([]string{q.workspaceRoot}, declaredRepositories(specs))
 	seen := map[string]bool{}
 	var roots []string
-	for _, plan := range q.plans {
-		blocking, _ := detectUnauthorizedEditRootsForCurrentWorkUnit(plan.text, q.workspaceRoot, nil, prefixed)
+	for _, plan := range plans {
+		blocking, _ := detectUnauthorizedEditRootsForCurrentWorkUnit(plan.text, plan.baseOr(q.workspaceRoot), nil, plan.rebaseThen(rebase))
 		for _, root := range blocking {
 			if seen[root] || gitRootOf(root) != root {
 				continue
