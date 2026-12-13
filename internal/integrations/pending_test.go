@@ -2,7 +2,6 @@ package integrations
 
 import (
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/docpaths"
@@ -15,6 +14,28 @@ func samplePending(role, item string) PendingTime {
 	}
 }
 
+// putPending escribe la intención de un rol, sustituyendo la que hubiera, como la dejaba `time record`
+// antes de H-198: las pruebas siembran así el diario heredado.
+func putPending(t *testing.T, f Folder, p PendingTime) {
+	t.Helper()
+	doc, err := readPending(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaced := false
+	for i := range doc.Pending {
+		if doc.Pending[i].Role == p.Role {
+			doc.Pending[i], replaced = p, true
+		}
+	}
+	if !replaced {
+		doc.Pending = append(doc.Pending, p)
+	}
+	if err := writePending(f, doc); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPendingTimeRoundTripOnePerRole(t *testing.T) {
 	f := newWorkspace(t)
 	folder := f.Folder()
@@ -22,16 +43,10 @@ func TestPendingTimeRoundTripOnePerRole(t *testing.T) {
 	if _, ok, err := PendingTimeFor(folder, "be"); err != nil || ok {
 		t.Fatalf("sin diario: ok=%v err=%v", ok, err)
 	}
-	if err := PutPendingTime(folder, samplePending("be", "205")); err != nil {
-		t.Fatal(err)
-	}
-	if err := PutPendingTime(folder, samplePending("fe", "300")); err != nil {
-		t.Fatal(err)
-	}
+	putPending(t, folder, samplePending("be", "205"))
+	putPending(t, folder, samplePending("fe", "300"))
 	// Sustituir la del mismo rol no duplica.
-	if err := PutPendingTime(folder, samplePending("be", "206")); err != nil {
-		t.Fatal(err)
-	}
+	putPending(t, folder, samplePending("be", "206"))
 	got, ok, err := PendingTimeFor(folder, "be")
 	if err != nil || !ok || got.ItemID != "206" || got.BaseRev != 4 || got.ExpectedCompleted != 3.5 {
 		t.Fatalf("be = %+v ok=%v err=%v", got, ok, err)
@@ -62,49 +77,12 @@ func TestPendingTimeRoundTripOnePerRole(t *testing.T) {
 	}
 }
 
-func TestPendingTimeValidatesAndRejectsCorruptFiles(t *testing.T) {
+func TestPendingTimeRejectsCorruptFiles(t *testing.T) {
 	f := newWorkspace(t)
 	folder := f.Folder()
-	bad := samplePending("be", "205")
-	bad.Minutes = 0
-	if err := PutPendingTime(folder, bad); err == nil {
-		t.Fatal("una intención sin minutos se rechaza")
-	}
-	if fileExists(folder.path(PendingTimeFile)) {
-		t.Fatal("nada se escribe si es inválida")
-	}
 	writeTestFile(t, folder.path(PendingTimeFile), "schema: axiom.integrations-time-pending/v9\nchange: x\n")
 	if _, _, err := PendingTimeFor(folder, "be"); err == nil || !strings.Contains(err.Error(), "v9") {
 		t.Fatalf("esquema ajeno: %v", err)
-	}
-}
-
-func TestPendingTimeWritesAreSerializedByTheChangeLock(t *testing.T) {
-	f := newGitWorkspace(t)
-	folder := f.Folder()
-	roles := []string{"a", "b", "c", "d", "e", "f"}
-	var wg sync.WaitGroup
-	for _, r := range roles {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if err := PutPendingTime(folder, samplePending(r, "7")); err != nil {
-				t.Errorf("rol %s: %v", r, err)
-			}
-		}()
-	}
-	wg.Wait()
-	doc, err := readPending(folder)
-	if err != nil || len(doc.Pending) != len(roles) {
-		t.Fatalf("ninguna escritura concurrente se pierde: %d de %d (%v)", len(doc.Pending), len(roles), err)
-	}
-}
-
-func TestPendingTimeInArchivedFolderIsRefused(t *testing.T) {
-	f := newGitWorkspace(t)
-	archived := archivedFolderOf(t, f, "2026-11-19-x")
-	if err := PutPendingTime(archived, samplePending("be", "1")); err == nil || !strings.Contains(err.Error(), "RF-ARC-03") {
-		t.Fatalf("la archivada es inmutable: %v", err)
 	}
 }
 

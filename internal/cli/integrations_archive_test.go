@@ -98,6 +98,28 @@ func TestIntegrationsArchiveCloseDryRunListsThePlanWithoutWriting(t *testing.T) 
 	}
 }
 
+// H-184: con el work item y las Tasks ya en su estado de archivo, la vista previa no prevé ninguna
+// escritura y sale con no_writes (código 0), en JSON y en texto.
+func TestIntegrationsArchiveCloseDryRunWithoutWritesSaysNoWrites(t *testing.T) {
+	e := newArchiveCloseEnv(t, archiveCloseBlock, "Active", map[string]string{"fullstack": "Tech Review"})
+	if code, got, errOut := e.archiveCloseCLI(t); code != 0 || got.Status != trackerStatusDone {
+		t.Fatalf("cierre real: código %d, salida %+v, stderr %q", code, got, errOut)
+	}
+	patches := e.requests("PATCH")
+
+	code, got, errOut := e.archiveCloseCLI(t, "--dry-run")
+	if code != 0 || got.Status != trackerStatusNoWrites || !got.DryRun || got.Wrote || len(got.PlannedWrites) != 0 {
+		t.Fatalf("sin nada que cambiar: código %d, salida %+v, stderr %q", code, got, errOut)
+	}
+	code, text, errOut := runIntegrationsCLI(t, "", "archive", "close", "--change", "x", "--dry-run", "--cwd", e.root)
+	if code != 0 || !strings.Contains(text, trackerStatusNoWrites) || !strings.Contains(text, "no hay nada que escribir") {
+		t.Fatalf("texto: código %d, salida %q, stderr %q", code, text, errOut)
+	}
+	if e.requests("PATCH") != patches {
+		t.Errorf("la vista previa no escribe: %d PATCH antes, %d después", patches, e.requests("PATCH"))
+	}
+}
+
 func TestIntegrationsArchiveCloseApprovedResolvesTheWorkItemAndClosesEveryTask(t *testing.T) {
 	e := newArchiveCloseEnv(t, archiveCloseBlock, "Active", map[string]string{"fullstack": "Tech Review", "backend": "Active"})
 

@@ -48,6 +48,8 @@ func TestTrackerWritesRuleParity(t *testing.T) {
 				"--role <role> --close-only", "0 hours", "anything other than `task_not_bound`", "«sin imputación»",
 				// Failures.
 				"never undoes an approval", "`.tracker-notes.yaml`", "`rev_conflict`", "`time_pending_ambiguous`", "`time_pending`",
+				// H-198: time record reminds, the orchestrator relays the reminder.
+				"`time record` writes no hours to the tracker", "relay its text verbatim beside the `role-apply` stop",
 				// Archive.
 				"`axiom sdd publish --archive`", "archived folder",
 			} {
@@ -75,7 +77,7 @@ func TestTrackerDoctrineSkillsNameTheCloseAndTheJournal(t *testing.T) {
 		"axiom integrations time propose", "axiom integrations time record --hours <confirmed hours>",
 		"axiom integrations time record --hours <proposal>", "`axiom integrations time record --close-only`",
 		"proposal is 0 hours", "anything other than `task_not_bound`",
-		"`rev_conflict`", "`time_pending_ambiguous`", "`time_pending`",
+		"writes no hours to the tracker", "`reminder`", "`time_pending_ambiguous`", "`time_pending`",
 	} {
 		if !strings.Contains(apply, want) {
 			t.Errorf("sdd-apply missing %q", want)

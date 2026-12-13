@@ -28,9 +28,6 @@ func (p *taskPlugin) ValidateTask(context.Context, TaskRequest) (TaskItem, error
 func (p *taskPlugin) SetEstimate(context.Context, EstimateRequest) (EstimateResult, error) {
 	return EstimateResult{}, nil
 }
-func (p *taskPlugin) RecordHours(context.Context, HoursRequest) (HoursResult, error) {
-	return HoursResult{}, nil
-}
 func (p *taskPlugin) TransitionTask(context.Context, TransitionRequest) (TransitionResult, error) {
 	return TransitionResult{}, nil
 }
