@@ -349,3 +349,24 @@ func TestManualVideoWithWrongSizeCountsAsMissing(t *testing.T) {
 		t.Errorf("el fichero íntegro debe contar como presente: %+v", st.Videos[0])
 	}
 }
+
+// La barra lateral enlaza el manual en una pestaña nueva, al pie de Plataforma.
+func TestSidebarLinksToTheManualInANewTab(t *testing.T) {
+	raw, err := AssetsFS.ReadFile("assets/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(raw)
+	link := `<a class="nav-item" href="/manual/" target="_blank" rel="noopener">`
+	at := strings.Index(html, link)
+	if at < 0 {
+		t.Fatalf("falta el enlace al manual en la barra lateral: %s", link)
+	}
+	platform := strings.Index(html, `<span class="nav-label">Plataforma</span>`)
+	if platform < 0 || at < platform || at > strings.Index(html[platform:], "</nav>")+platform {
+		t.Errorf("el enlace al manual debe estar en el grupo Plataforma")
+	}
+	if !strings.Contains(html[at:at+300], "Manual") {
+		t.Errorf("el enlace al manual no lleva el texto «Manual»")
+	}
+}

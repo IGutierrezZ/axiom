@@ -148,6 +148,14 @@ select,input[type=text]{font:inherit;padding:7px 9px;border:1px solid var(--bord
 .video .play{width:46px;height:46px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;flex:none}
 .video ol{margin:6px 0 0;padding-left:18px;color:var(--text-2);font-size:13px}
 .video .meta{color:var(--text-3);font-size:12px}
+.video .cover{display:block;width:100%;filter:brightness(.6)}
+.video .dlbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px}
+.video .dlbar .msg{flex:1;min-width:200px;color:var(--text-2);font-size:13px}
+.video .dlbar .msg.bad{color:var(--bad)}
+.video .prog{flex:1;min-width:160px;height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+.video .prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.dlall{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.dlall[hidden]{display:none}
 
 /* Simulador del panel */
 .app{display:grid;grid-template-columns:190px 1fr;border:1px solid var(--border-strong);border-radius:var(--r-xl);overflow:hidden;background:var(--bg);min-height:440px;box-shadow:0 8px 30px #0000000f}
@@ -683,15 +691,78 @@ $$(".steps.walk").forEach(ol=>{
 });
 
 /* ---------- Huecos de vídeo ---------- */
+/* Servido por el panel (meta axiom-panel): los MP4 no viajan con Axiom; se descargan de GitHub a petición. */
+const inPanel=!!$('meta[name="axiom-panel"]');
+const mb=b=>(b/1048576).toFixed(1).replace(".",",")+" MB";
+const panel={slots:[],info:{},timer:0,all:null};
+const panelApi=(url,opts)=>fetch(url,Object.assign({credentials:"same-origin"},opts)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+function panelPoll(){
+  panelApi("/api/manual/videos").then(st=>{
+    panel.info={};st.videos.forEach(x=>panel.info[x.id]=x);
+    panel.slots.forEach(s=>s.paint(panel.info[s.id]));paintAll();
+    clearTimeout(panel.timer);
+    if(st.running||st.videos.some(x=>x.status==="downloading"))panel.timer=setTimeout(panelPoll,1000);
+  }).catch(()=>{panel.slots.forEach(s=>s.fail());paintAll()});
+}
+function panelStart(body){
+  panelApi("/api/manual/videos/download",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(panelPoll,panelPoll);
+}
+function paintAll(){
+  const all=panel.all;if(!all)return;
+  const list=Object.values(panel.info), busy=list.some(x=>x.status==="downloading");
+  const miss=list.filter(x=>x.status==="missing"||x.status==="failed");
+  all.hidden=busy||miss.length<2;
+  if(!all.hidden){all.querySelector("span").textContent=`Faltan ${miss.length} vídeos de este manual en tu máquina.`;all.querySelector("b").textContent=`Descargar todos (${mb(miss.reduce((n,x)=>n+x.bytes,0))})`}
+}
+function panelSlot(v,id,ph){
+  const slot={id,mode:""};
+  const msg=(html)=>{v.innerHTML=html};
+  slot.fail=()=>{slot.mode="err";msg(`<div class="dlbar"><div class="msg bad">No se pudo consultar el panel. Ábrelo de nuevo con <code>axiom ui</code> y vuelve a este manual desde la barra lateral.</div></div>`)};
+  slot.paint=x=>{
+    if(!x){slot.fail();return}
+    if(x.status==="present"){
+      if(slot.mode==="video")return;
+      slot.mode="video";v.textContent="";
+      const vid=document.createElement("video");vid.controls=true;vid.preload="metadata";vid.poster=`/manual/videos/${id}.jpg`;vid.src=`/manual/videos/${id}.mp4`;
+      vid.addEventListener("error",()=>{slot.mode="ph";v.innerHTML=ph},{once:true});
+      v.appendChild(vid);return;
+    }
+    const cover=`<img class="cover" src="/manual/videos/${esc(id)}.jpg" alt="">`;
+    if(x.status==="downloading"){
+      if(slot.mode!=="downloading"){
+        slot.mode="downloading";
+        msg(`${cover}<div class="dlbar"><div class="msg"></div><div class="prog"><i></i></div></div>`);
+      }
+      v.querySelector(".msg").textContent=`Descargando de GitHub… ${mb(x.received)} de ${mb(x.bytes)}`;
+      v.querySelector(".prog i").style.width=(x.bytes?Math.min(100,100*x.received/x.bytes):0)+"%";
+      return;
+    }
+    slot.mode=x.status;
+    const failed=x.status==="failed";
+    msg(`${cover}<div class="dlbar"><div class="msg${failed?" bad":""}">${failed?`No se pudo descargar: ${esc(x.error||"error desconocido")}`:"No tienes este vídeo descargado."}</div><button class="btn pri sm" type="button"><svg class="i"><use href="#i-dl"/></svg>${failed?"Reintentar":`Descargar de GitHub (${mb(x.bytes)})`}</button></div>`);
+    v.querySelector("button").onclick=()=>panelStart({id});
+  };
+  panel.slots.push(slot);
+}
 $$(".video").forEach(v=>{
   const id=v.dataset.video, shots=(v.dataset.shots||"").split("|").filter(Boolean);
   const ph=`<div class="ph"><div class="play"><svg class="i"><use href="#i-play"/></svg></div><div><b>Vídeo: ${esc(id)}</b> <span class="meta">· ${esc(v.dataset.dur||"")} · pendiente de grabar</span>
     <div class="meta">Cuando exista <code>videos/${esc(id)}.mp4</code>, añade <code>data-ready</code> a este hueco y se reproducirá aquí. Capturas previstas:</div><ol>${shots.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div></div>`;
   if(!v.hasAttribute("data-ready")){v.innerHTML=ph;return}
+  if(inPanel){
+    if(!panel.all){
+      const all=document.createElement("div");all.className="note dlall";all.hidden=true;
+      all.innerHTML=`<span></span><button class="btn pri sm" type="button"><svg class="i"><use href="#i-dl"/></svg><b>Descargar todos</b></button>`;
+      all.querySelector("button").onclick=()=>panelStart({all:true});
+      v.before(all);panel.all=all;
+    }
+    panelSlot(v,id,ph);return;
+  }
   const vid=document.createElement("video");vid.controls=true;vid.preload="metadata";vid.poster=`videos/${id}.jpg`;vid.src=`videos/${id}.mp4`;
   vid.addEventListener("error",()=>{vid.remove();v.innerHTML=ph},{once:true});
   v.appendChild(vid);
 });
+if(panel.slots.length)panelPoll();
 
 /* ---------- Asistente de alta de proyecto ---------- */
 (function(){

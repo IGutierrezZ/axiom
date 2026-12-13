@@ -36,3 +36,34 @@ Los vídeos se montan fuera de este repositorio, con [HyperFrames](https://hyper
 | `09-problemas` | 43 s | `axiom doctor`, Ecosistema → Diagnóstico y Respaldos, `restore --list` y `latest`. |
 
 Todas las capturas son del panel real (el proyecto Axiom o un repositorio inventado con estado aislado), las salidas de terminal son reales con los prefijos de ruta sustituidos, y cada vídeo se revisó con su hoja de fotogramas y la transcripción de Whisper del render.
+
+## Manifiesto
+
+`videos.json` lista, por cada MP4 de `videos/`, su `id`, su tamaño en bytes y su SHA-256. El panel lo embebe y lo usa para validar lo que descarga: corta si el fichero supera los bytes del manifiesto y no lo guarda si el hash no coincide. La prueba `TestManifestMatchesRepositoryVideos` (`go test ./docs/manual`) lo recalcula desde los MP4 y falla si difiere.
+
+Cada vez que vuelvas a renderizar un vídeo, regenera el manifiesto desde la raíz del repositorio y súbelo en el mismo commit que el MP4:
+
+```bash
+cd docs/manual
+{ echo '{'; echo '  "videos": ['; first=1
+  for f in videos/*.mp4; do
+    id=$(basename "$f" .mp4); bytes=$(stat -c %s "$f"); sha=$(sha256sum "$f" | cut -d' ' -f1)
+    [ "$first" = 1 ] || echo ','; first=0
+    printf '    {"id": "%s", "bytes": %s, "sha256": "%s"}' "$id" "$bytes" "$sha"
+  done
+  echo; echo '  ]'; echo '}'; } > videos.json
+```
+
+En macOS usa `stat -f %z` en lugar de `stat -c %s` y `shasum -a 256` en lugar de `sha256sum`.
+
+## Descarga desde el panel
+
+Los MP4 no viajan en el binario (unos 34 MB en total). El panel sirve el manual en `/manual/` (enlace «Manual» de la barra lateral, en pestaña nueva) con las portadas embebidas, y cada hueco de vídeo muestra «No tienes este vídeo descargado» con un botón «Descargar de GitHub (N MB)» y, una vez por página, «Descargar todos».
+
+- `GET /api/manual/videos` devuelve el estado de cada vídeo: `present`, `missing`, `downloading` (con los bytes recibidos) o `failed` (con el mensaje).
+- `POST /api/manual/videos/download` con `{"id":"03-equipo"}` o `{"all":true}` lanza la descarga en un trabajo de fondo (uno a la vez; si ya hay uno en curso devuelve su estado) y responde 202. El manual sondea el estado cada segundo.
+- Origen: `https://raw.githubusercontent.com/IGutierrezZ/axiom/<ref>/docs/manual/videos/<id>.mp4`, donde `<ref>` es la versión instalada si es exactamente `vX.Y.Z` y `main` en cualquier otro caso (binarios de desarrollo). Usa el proxy del entorno.
+- Cada fichero se escribe a un temporal en la misma carpeta y se renombra solo si el tamaño y el SHA-256 coinciden con el manifiesto. Destino: `<AxiomDir>/manual/videos/` (`~/.axiom/manual/videos/`, o `AXIOM_STATE_DIR`). Un fichero cuyo tamaño no coincide cuenta como ausente.
+- `GET /manual/videos/<id>.mp4` sirve (con rangos) solo los vídeos del manifiesto ya descargados.
+
+Abierto desde el repositorio con doble clic, el manual sigue usando `videos/<id>.mp4` relativo, sin red ni servidor.

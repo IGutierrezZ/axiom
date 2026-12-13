@@ -8,6 +8,8 @@
 
 Ejecuta `axiom` sin argumentos en una terminal interactiva para abrir la interfaz web local, igual que `axiom ui`. Sin terminal interactiva, `axiom` devuelve un error. La instalación de agentes se hace con `axiom install`; hoy la interfaz web no instala agentes. `install`, `setup`, `sync`, `upgrade`, `update`, `uninstall`, `restore`, `backup` y `doctor` siguen en la CLI.
 
+La barra lateral del panel enlaza el **Manual** (`/manual/`, en pestaña nueva): el manual de usuario interactivo, embebido en el binario. Sus vídeos no viajan con Axiom: cada hueco ofrece «Descargar de GitHub» y guarda el MP4, verificado con SHA-256, en `~/.axiom/manual/videos/`. Véase [vídeos del manual](manual/videos.md#descarga-desde-el-panel).
+
 ```bash
 axiom
 ```
