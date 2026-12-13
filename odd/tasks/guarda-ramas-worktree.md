@@ -44,7 +44,12 @@ Modo: desactivado (sin configuración ni petición). RED y GREEN en la CI de la 
 
 ## Tareas
 
-- [ ] **T1 · H-196.** La guarda de ramas resuelve las rutas `<repo>/...` con los planes preparados (base y reubicación del rol dueño) y la reubicación al worktree del cambio. Pruebas: multirepo con el worktree del cambio registrado en su rama y el checkout principal en `main` → sin `wrong_branch` y apply listo; con el worktree en otra rama → `wrong_branch`; con el worktree de rol registrado, `touchedCodeRepositories` devuelve el worktree del rol.
+- [x] **T1 · H-196.** La guarda de ramas resuelve las rutas `<repo>/...` con los planes preparados (base y reubicación del rol dueño) y la reubicación al worktree del cambio. Pruebas: multirepo con el worktree del cambio registrado en su rama y el checkout principal en `main` → sin `wrong_branch` y apply listo; con el worktree en otra rama → `wrong_branch`; con el worktree de rol registrado, `touchedCodeRepositories` devuelve el worktree del rol.
+  - Arreglo: `touchedCodeRepositories(q, plans, rebase)` recibe de `resolveBranchContext` los planes y la reubicación de `resolveRegisteredFacts` y llama al detector con `plan.baseOr(q.workspaceRoot)` y `plan.rebaseThen(rebase)`, como la autoridad de edición; desaparece su `repositoryPrefixRebase` propio. La función no crece (trinquete de tamaños).
+  - Pruebas: `TestBranchGuardConsultsTheRegisteredWorktreeOfACodeRepository` (status completo con la guarda activa), `TestTouchedCodeRepositoriesFollowTheRoleWorktree`; `TestTouchedCodeRepositoriesFollowTheRepositoryPrefix` adaptada a la firma nueva (ayudante `touchedFrom`).
+  - RED: no observado en local (§8.1, sin `go test`); con el código anterior la ruta caía en `ws.Backend` (en `main`), lo que da `wrong_branch` en la primera prueba y `[ws.Backend]` en la segunda. GREEN: en la CI de la PR. En local: `gofmt -l`, `go vet ./internal/sddstatus` y `bash scripts/deadcode-ratchet.sh` limpios.
+  - Commit: `401a2ed7d`.
+- [x] **Cierre.** `axiom archive integrate --odd guarda-ramas-worktree`: «No había nada que integrar: la spec viva no cambia».
 
 ## Verificación en F7.4
 
