@@ -57,6 +57,18 @@ Un manual de usuario interactivo en HTML que se recorra por menú y enseñe, de 
 - [x] Tanda 3: 06-agentes (49 s), 07-flujo (78 s, segunda pasada: decía que ODD es el carril por defecto y el código fija SDD, `internal/workspace/workflow.go:26`), 09-problemas (43 s).
 - Verificación conjunta: los diez huecos con `data-ready`, servidos en `127.0.0.1` y cargados en el navegador de la app (10/10 con `readyState` 4, duraciones 51, 57, 50, 48, 49, 84, 49, 78, 46 y 43 s, sin errores). Planos (`data-shots`) reescritos según lo que muestra cada vídeo.
 
+### Manual en el panel con vídeos descargables (decidido por el usuario el 2026-12-13)
+
+Los MP4 se versionan en el repositorio (`5076e5ea6`) y no viajan en el binario (30 MB hoy; doblaría cada descarga). El panel sirve el manual embebido y descarga cada vídeo de GitHub cuando la persona lo pide, lo verifica y lo guarda en su máquina.
+
+- [x] **T4 · Manual servido por el panel.** Paquete Go `docs/manual` (`package manual`) que embebe `index.html`, las portadas `videos/*.jpg` y un manifiesto `videos.json` (id, bytes, SHA-256 de cada MP4), con una prueba que lo contrasta con los MP4 del repositorio. El panel sirve `/manual/` con su propia CSP (script por hash, estilos en línea, todo lo demás del propio origen), reescribe la ruta de las fuentes a las del panel y marca la página como servida por el panel; las portadas salen del binario.
+- [x] **T5 · Estado y descarga verificada de los vídeos.** `GET /api/manual/videos` (estado de cada vídeo) y `POST /api/manual/videos/download` (uno o todos) en un trabajo de fondo, porque el servidor corta las respuestas a los 15 s. Origen: `raw.githubusercontent.com/IGutierrezZ/axiom/<etiqueta>/docs/manual/videos/<id>.mp4`, con la etiqueta de la versión instalada o `main` en binarios de desarrollo; tamaño máximo el del manifiesto, SHA-256 comprobado antes de renombrar el temporal; destino `<AxiomDir>/manual/videos/`. `GET /manual/videos/<id>.mp4` sirve solo ids del manifiesto ya descargados.
+- [x] **T6 · Botón de descarga en el manual y enlace en el panel.** Servido por el panel, cada hueco muestra la portada y «No tienes este vídeo descargado (N MB) · Descargar de GitHub», con progreso y «Descargar todos»; al terminar se reproduce. Abierto desde el repositorio sigue usando `videos/` relativo. Enlace «Manual» en la barra lateral del panel, en pestaña nueva.
+
+Evidencia: T4 y T5 en `fa2f38914` (un solo commit: el servidor de portadas y el de MP4 comparten manejador); T6 en `b85d659bc`. `gofmt -l` sin salida, `go vet ./internal/dashboard/... ./docs/manual/...` limpio y `scripts/deadcode-ratchet.sh` sin funciones nuevas sin alcanzar. Pruebas nuevas (`docs/manual/embed_test.go`, `internal/dashboard/manual_test.go`) pendientes de la CI. `.size-baseline.txt`: `server.go` sube de 1190 a 1192 líneas (campo del servidor y registro de rutas); el resto vive en ficheros nuevos.
+
+Ruta: un escritor delegado (`odd-worker`, sonnet) para T4–T6 por **contexto** del padre (sesión larga); el padre revisa el diff. Verificación local permitida en este equipo: `gofmt -l`, `go vet` de los paquetes tocados y `bash scripts/deadcode-ratchet.sh`; `go test` y `go build` se comprueban en la CI de la PR (regla del usuario del 2026-12-10).
+
 ## Desfases detectados (para T2)
 
 1. `README.md:13`: insignia «go 1.25.10+»; `go.mod:3` dice 1.27.5.
