@@ -92,7 +92,11 @@ func TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking(t *testin
 
 	code, got, _, errOut := e.tasksCLI(t, "create", "--change", "x", "--dry-run")
 
-	if code != 0 || !got.DryRun || got.Status != trackerStatusDryRun || roleResult(t, got, "fullstack").Result != tasksResultFoundByMark {
+	wantStatus := trackerStatusNoWrites // H-184: sin escrituras previstas, no_writes.
+	if len(got.PlannedWrites) > 0 {
+		wantStatus = trackerStatusDryRun
+	}
+	if code != 0 || !got.DryRun || got.Status != wantStatus || roleResult(t, got, "fullstack").Result != tasksResultFoundByMark {
 		t.Fatalf("código %d, salida %+v, stderr %q", code, got, errOut)
 	}
 	after, afterErr := os.ReadFile(linksFile)
@@ -291,5 +295,27 @@ func TestTimeRecordOutputNoWrites(t *testing.T) {
 	}
 	if text := stdout.String(); !strings.Contains(text, trackerStatusNoWrites) || !strings.Contains(text, "no hay nada que escribir") {
 		t.Errorf("texto: %q", text)
+	}
+}
+
+// H-184: tras un `tasks create` real, el dry-run no prevé ninguna escritura y sale con no_writes
+// (código 0), en JSON y en texto.
+func TestIntegrationsTasksCreateDryRunWithoutWritesSaysNoWrites(t *testing.T) {
+	e := newTasksEnv(t, kickoff.ExecutionContinuous, tasksDesign)
+	if code, _, out, errOut := e.tasksCLI(t, "create", "--change", "x"); code != 0 {
+		t.Fatalf("primer create: código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	posts, patches := e.requests("POST"), e.requests("PATCH")
+
+	code, got, out, errOut := e.tasksCLI(t, "create", "--change", "x", "--dry-run")
+	if code != 0 || got.Status != trackerStatusNoWrites || !got.DryRun || len(got.PlannedWrites) != 0 {
+		t.Fatalf("sin nada que escribir: código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	code, text, errOut := runIntegrationsCLI(t, "", "tasks", "create", "--change", "x", "--dry-run", "--cwd", e.root)
+	if code != 0 || !strings.Contains(text, trackerStatusNoWrites) || !strings.Contains(text, "no hay nada que escribir") {
+		t.Fatalf("texto: código %d, salida %q, stderr %q", code, text, errOut)
+	}
+	if e.requests("POST") != posts || e.requests("PATCH") != patches {
+		t.Errorf("el dry-run no escribe: POST %d→%d, PATCH %d→%d", posts, e.requests("POST"), patches, e.requests("PATCH"))
 	}
 }

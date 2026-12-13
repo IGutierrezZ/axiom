@@ -31,7 +31,8 @@ not_applicable con código 0 y sin red. El carril ODD no está admitido. No escr
 Banderas:
   --change <cambio>  Cambio SDD archivado (obligatorio)
   --cwd <ruta>       Directorio de partida (por defecto, el directorio de trabajo)
-  --dry-run          Vista previa: lista qué cambiaría (planned) y las escrituras previstas sin enviarlas; status dry_run
+  --dry-run          Vista previa: lista qué cambiaría (planned) y las escrituras previstas sin enviarlas; status dry_run, o no_writes
+                     si no hay nada que cambiar
   --json             Imprime el resultado como ` + integrationsArchiveSchema + `
 
 Sale con 0 si quedó hecho, en dry-run o no aplica; con 1 si se rechazó; con 2 por un error de uso.
@@ -230,7 +231,7 @@ func configString(values map[string]any, key, fallback string) string {
 	return fallback
 }
 
-// printArchiveCloseOutput imprime la salida y devuelve el código: 0 con done, dry_run o not_applicable;
+// printArchiveCloseOutput imprime la salida y devuelve el código: 0 con done, dry_run, no_writes o not_applicable;
 // 1 con refused o partial.
 func printArchiveCloseOutput(out *archiveCloseJSON, asJSON bool, stdout, stderr io.Writer) int {
 	if out.Status == "" {
@@ -239,6 +240,8 @@ func printArchiveCloseOutput(out *archiveCloseJSON, asJSON bool, stdout, stderr 
 			out.Status = trackerStatusPartial
 		case out.Refusal != nil:
 			out.Status = trackerStatusRefused
+		case out.DryRun && len(out.PlannedWrites) == 0:
+			out.Status = trackerStatusNoWrites // H-184: no hay nada que cambiar en el tracker.
 		case out.DryRun:
 			out.Status = trackerStatusDryRun
 		default:
@@ -273,8 +276,7 @@ func printArchiveCloseOutput(out *archiveCloseJSON, asJSON bool, stdout, stderr 
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	switch out.Status {
-	case trackerStatusDone, trackerStatusNotApplicable, trackerStatusDryRun:
+	if trackerStatusOK(out.Status) {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

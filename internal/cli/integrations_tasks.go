@@ -52,7 +52,8 @@ Banderas:
                              de 1000 como máximo (repetible, un rol una sola vez)
   --cwd <ruta>               Directorio de partida (por defecto, el directorio de trabajo)
   --dry-run                  Muestra las escrituras previstas (plannedWrites) sin crear Tasks ni vínculos; el rol
-                             que se crearía o cambiaría sale dry_run y el verbo, status dry_run
+                             que se crearía o cambiaría sale dry_run y el verbo, status dry_run (no_writes si no
+                             prevé ninguna escritura)
   --json                     Imprime el resultado como ` + integrationsTasksSchema + `
 
 Sale con 0 si todo quedó hecho, no aplica o es un dry-run sin rechazos; con 1 si algún rol se
@@ -148,6 +149,9 @@ func (o *tasksJSON) finalizeStatus() {
 		o.Status = trackerStatusRefused
 	case refused > 0:
 		o.Status = trackerStatusPartial
+	case o.DryRun && len(o.PlannedWrites) == 0:
+		// Como summary push y time record (H-156, H-184): el tracker no necesita ninguna escritura.
+		o.Status = trackerStatusNoWrites
 	case o.DryRun:
 		// Como summary push, time record y archive close (H-153a): nada se ha escrito.
 		o.Status = trackerStatusDryRun
@@ -211,7 +215,7 @@ func taskRef(id, url string) *trackerItemRef {
 	return &trackerItemRef{ID: id, URL: url}
 }
 
-// printTasksOutput imprime la salida y devuelve el código de salida: 0 con done, dry_run o
+// printTasksOutput imprime la salida y devuelve el código de salida: 0 con done, dry_run, no_writes o
 // not_applicable, 1 con refused o partial.
 func printTasksOutput(out *tasksJSON, asJSON bool, stdout, stderr io.Writer) int {
 	out.finalizeStatus()
@@ -248,7 +252,7 @@ func printTasksOutput(out *tasksJSON, asJSON bool, stdout, stderr io.Writer) int
 	if out.Refusal != nil {
 		fmt.Fprintf(stderr, "Error: %s\n", out.Refusal)
 	}
-	if out.Status == trackerStatusDone || out.Status == trackerStatusNotApplicable || out.Status == trackerStatusDryRun {
+	if trackerStatusOK(out.Status) {
 		return integrationsExitOK
 	}
 	return integrationsExitFail

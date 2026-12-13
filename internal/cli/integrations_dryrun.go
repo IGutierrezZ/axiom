@@ -16,8 +16,9 @@ import (
 const (
 	// trackerStatusDryRun es el estado de un verbo que habría escrito en el tracker y no lo ha hecho.
 	trackerStatusDryRun = "dry_run"
-	// trackerStatusNoWrites es el estado de `summary push` y `time record` en dry-run cuando el
-	// tracker no necesita ninguna escritura (H-156); `emit` y `sync --dry-run` usan el mismo valor.
+	// trackerStatusNoWrites es el estado de `summary push`, `time record`, `tasks create` y `archive
+	// close` en dry-run cuando el tracker no necesita ninguna escritura (H-156, H-184); `emit` y
+	// `sync --dry-run` usan el mismo valor.
 	trackerStatusNoWrites = "no_writes"
 	// tasksResultDryRun es el resultado de un rol cuya Task se habría creado o reparado.
 	tasksResultDryRun = "dry_run"
@@ -35,7 +36,7 @@ func (c *trackerContext) dryRunOutput(status string) (bool, []integrations.Plann
 	return true, writes, status
 }
 
-// trackerStatusOK dice si el estado de `summary push` o `time record` sale con código 0.
+// trackerStatusOK dice si el estado de un verbo de tracker sale con código 0.
 func trackerStatusOK(status string) bool {
 	switch status {
 	case trackerStatusDone, trackerStatusNotApplicable, trackerStatusDryRun, trackerStatusNoWrites:
