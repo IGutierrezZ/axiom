@@ -455,9 +455,12 @@ func jsonOf(t *testing.T, v any) string {
 	return string(b)
 }
 
-func (e *taskEnv) record(t *testing.T, base integrations.TaskItem, hours float64) (integrations.HoursResult, error) {
+// replaceEstimate fija la estimación con replace: es el PATCH de horas con test /rev que queda (H-198).
+func (e *taskEnv) replaceEstimate(t *testing.T, base integrations.TaskItem, hours float64) (integrations.EstimateResult, error) {
 	t.Helper()
-	return e.p.RecordHours(context.Background(), integrations.HoursRequest{PortRequest: e.port, Base: base, Hours: hours})
+	return e.p.SetEstimate(context.Background(), integrations.EstimateRequest{
+		PortRequest: e.port, TaskID: base.ID, Hours: hours, Mode: integrations.EstimateReplace, Base: base,
+	})
 }
 
 func lastPatch(t *testing.T, e *taskEnv) adotest.Request {
@@ -474,102 +477,13 @@ func lastPatch(t *testing.T, e *taskEnv) adotest.Request {
 	return last
 }
 
-func TestRecordHoursWritesCompletedAndRemainingWithTestRev(t *testing.T) {
-	e := newTaskEnv(t)
-	e.seedTask(120, 6, taskMark, "Active", taskParent, map[string]any{hoursOriginal: 8.0, hoursRemaining: 5.0, hoursCompleted: 3.0})
-	base := e.read(t, 120)
-
-	res, err := e.record(t, base, 1.25)
-
-	if err != nil || res.Recovered {
-		t.Fatalf("RecordHours: %+v, %v", res, err)
-	}
-	ops := patchOps(t, lastPatch(t, e).Body)
-	if ops[0]["op"] != "test" || ops[0]["path"] != "/rev" || ops[0]["value"] != 6.0 {
-		t.Fatalf("test /rev = %v", ops[0])
-	}
-	if got := opValue(ops, "/fields/"+hoursCompleted); got != 4.25 {
-		t.Errorf("CompletedWork = %v, esperaba 4.25", got)
-	}
-	if got := opValue(ops, "/fields/"+hoursRemaining); got != 3.75 {
-		t.Errorf("RemainingWork = %v, esperaba 3.75", got)
-	}
-	if res.Task.Hours.Completed != 4.25 || res.Task.Rev != 7 {
-		t.Fatalf("Task = %+v", res.Task)
-	}
-}
-
-func TestRecordHoursRemainingFloorsAtZero(t *testing.T) {
-	e := newTaskEnv(t)
-	e.seedTask(121, 1, taskMark, "Active", taskParent, map[string]any{hoursRemaining: 2.0, hoursCompleted: 0.0})
-
-	if _, err := e.record(t, e.read(t, 121), 6); err != nil {
-		t.Fatalf("RecordHours: %v", err)
-	}
-
-	if got := opValue(patchOps(t, lastPatch(t, e).Body), "/fields/"+hoursRemaining); got != 0.0 {
-		t.Fatalf("RemainingWork = %v, esperaba 0", got)
-	}
-}
-
-func TestRecordHoursReadsAbsentCompletedAsZero(t *testing.T) {
-	e := newTaskEnv(t)
-	e.seedTask(122, 1, taskMark, "Active", taskParent, map[string]any{hoursOriginal: 4.0})
-
-	if _, err := e.record(t, e.read(t, 122), 2); err != nil {
-		t.Fatalf("RecordHours: %v", err)
-	}
-
-	if got := opValue(patchOps(t, lastPatch(t, e).Body), "/fields/"+hoursCompleted); got != 2.0 {
-		t.Fatalf("CompletedWork = %v, esperaba 2", got)
-	}
-}
-
-func TestRecordHoursMissingProcessFieldWritesNothing(t *testing.T) {
-	e := newTaskEnv(t, hoursOriginal, hoursRemaining) // sin CompletedWork en el proceso
-	e.seedTask(123, 1, taskMark, "Active", taskParent, nil)
-
-	_, err := e.record(t, e.read(t, 123), 2)
-
-	var missing *integrations.FieldMissingError
-	if !errors.As(err, &missing) || missing.Field != hoursCompleted {
-		t.Fatalf("esperaba field_missing de %s: %v", hoursCompleted, err)
-	}
-	if e.srv.AppliedPatches(123) != 0 {
-		t.Fatal("no se escribe")
-	}
-}
-
-func TestRecordHoursStaleRevIsAConflictWithRereadValuesAndNoReapply(t *testing.T) {
-	e := newTaskEnv(t)
-	e.seedTask(124, 9, taskMark, "Active", taskParent, map[string]any{hoursRemaining: 7.0, hoursCompleted: 1.0})
-	base := e.read(t, 124)
-	base.Rev = 8 // la lectura previa está obsoleta
-
-	_, err := e.record(t, base, 1)
-
-	var conflict *integrations.RevConflictError
-	if !errors.Is(err, integrations.ErrRevConflict) || !errors.As(err, &conflict) {
-		t.Fatalf("esperaba rev_conflict: %v", err)
-	}
-	if conflict.Rev != 9 || conflict.Hours.Completed != 1 || conflict.Hours.Remaining != 7 || conflict.AfterRetry {
-		t.Fatalf("conflicto = %+v", conflict)
-	}
-	if e.srv.AppliedPatches(124) != 0 {
-		t.Fatal("el conflicto no reaplica")
-	}
-	if n := e.srv.Count("PATCH", "/contoso/Fabrikam/_apis/wit/workitems/124"); n != 1 {
-		t.Fatalf("PATCH = %d, esperaba 1 (sin reaplicar)", n)
-	}
-}
-
-func TestRecordHoursLostResponseIsRecoveredWhenTheRereadVerifies(t *testing.T) {
+func TestHoursPatchLostResponseIsRecoveredWhenTheRereadVerifies(t *testing.T) {
 	e := newTaskEnv(t)
 	e.seedTask(125, 2, taskMark, "Active", taskParent, map[string]any{hoursRemaining: 5.0, hoursCompleted: 0.0})
 	base := e.read(t, 125)
 	e.srv.LoseNextPatchResponse()
 
-	res, err := e.record(t, base, 2)
+	res, err := e.replaceEstimate(t, base, 2)
 
 	if err != nil || !res.Recovered {
 		t.Fatalf("esperaba recuperada: %+v, %v", res, err)
@@ -577,12 +491,12 @@ func TestRecordHoursLostResponseIsRecoveredWhenTheRereadVerifies(t *testing.T) {
 	if got := e.srv.AppliedPatches(125); got != 1 {
 		t.Fatalf("PATCH aplicados = %d, esperaba 1", got)
 	}
-	if res.Task.Hours.Completed != 2 || res.Task.Rev != 3 {
+	if res.Task.Hours.Original != 2 || res.Task.Rev != 3 {
 		t.Fatalf("Task = %+v", res.Task)
 	}
 }
 
-func TestRecordHoursConflictAfterRetryThatDoesNotVerifyIsUncertain(t *testing.T) {
+func TestHoursPatchConflictAfterRetryThatDoesNotVerifyIsUncertain(t *testing.T) {
 	e := newTaskEnv(t)
 	e.seedTask(126, 2, taskMark, "Active", taskParent, map[string]any{hoursRemaining: 5.0, hoursCompleted: 0.0})
 	base := e.read(t, 126)
@@ -590,7 +504,7 @@ func TestRecordHoursConflictAfterRetryThatDoesNotVerifyIsUncertain(t *testing.T)
 		adotest.Response{Drop: true},
 		adotest.Response{Status: 412, JSON: map[string]any{"message": "TF26071", "typeKey": "WorkItemRevisionMismatchException"}})
 
-	_, err := e.record(t, base, 2)
+	_, err := e.replaceEstimate(t, base, 2)
 
 	var conflict *integrations.RevConflictError
 	if !errors.As(err, &conflict) || !conflict.AfterRetry {
@@ -598,13 +512,13 @@ func TestRecordHoursConflictAfterRetryThatDoesNotVerifyIsUncertain(t *testing.T)
 	}
 }
 
-func TestRecordHoursTransportErrorOnBothAttemptsIsUncertainNotARejection(t *testing.T) {
+func TestHoursPatchTransportErrorOnBothAttemptsIsUncertainNotARejection(t *testing.T) {
 	e := newTaskEnv(t)
 	e.seedTask(127, 2, taskMark, "Active", taskParent, map[string]any{hoursRemaining: 5.0, hoursCompleted: 0.0})
 	base := e.read(t, 127)
 	e.srv.Reply("PATCH", "/contoso/Fabrikam/_apis/wit/workitems/127", adotest.Response{Drop: true})
 
-	_, err := e.record(t, base, 2)
+	_, err := e.replaceEstimate(t, base, 2)
 
 	var transport *azuredevops.TransportError
 	if !errors.As(err, &transport) || transport.Attempts < 2 {
@@ -615,14 +529,14 @@ func TestRecordHoursTransportErrorOnBothAttemptsIsUncertainNotARejection(t *test
 	}
 }
 
-func TestRecordHoursRejectionIs4xxAndDistinguishableFromConflict(t *testing.T) {
+func TestHoursPatchRejectionIs4xxAndDistinguishableFromConflict(t *testing.T) {
 	e := newTaskEnv(t)
 	e.seedTask(128, 2, taskMark, "Active", taskParent, map[string]any{hoursRemaining: 5.0, hoursCompleted: 0.0})
 	base := e.read(t, 128)
 	e.srv.Reply("PATCH", "/contoso/Fabrikam/_apis/wit/workitems/128",
 		adotest.Response{Status: 400, JSON: map[string]any{"message": "TF401320: regla incumplida", "typeKey": "RuleValidationException"}})
 
-	_, err := e.record(t, base, 2)
+	_, err := e.replaceEstimate(t, base, 2)
 
 	if !errors.Is(err, integrations.ErrTrackerRejected) || errors.Is(err, integrations.ErrRevConflict) {
 		t.Fatalf("esperaba tracker_rejected: %v", err)

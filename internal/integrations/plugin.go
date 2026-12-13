@@ -59,8 +59,9 @@ type Link struct {
 	StartedAt *time.Time `json:"started_at,omitempty" yaml:"started_at,omitempty"`
 }
 
-// TimeEntry es una imputación de tiempo en un elemento del tracker. La escribe `axiom integrations
-// time record` tras un cambio de horas con éxito; las de cierre de rol (`role.close/...`) llevan actor.
+// TimeEntry es una imputación de tiempo en un elemento del tracker. La registra `axiom integrations
+// time record`, que no escribe las horas en el tracker (H-198): recuerda a la persona imputarlas. Las
+// de cierre de rol (`role.close/...`) llevan actor.
 type TimeEntry struct {
 	Plugin     string    `json:"plugin" yaml:"plugin"`
 	Role       string    `json:"role,omitempty" yaml:"role,omitempty"`

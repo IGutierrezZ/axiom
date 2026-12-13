@@ -21,7 +21,6 @@ type TaskFake struct {
 	order     []string
 	nextID    int
 	methodErr map[string]error
-	conflicts int
 	calls     []string
 	summaries []integrations.SummaryRequest
 }
@@ -54,20 +53,11 @@ func (f *TaskFake) SeedTask(t integrations.TaskItem) *TaskFake {
 	return f
 }
 
-// FailMethod hace que toda llamada al método (por su nombre, p. ej. "RecordHours") falle con err.
+// FailMethod hace que toda llamada al método (por su nombre, p. ej. "SetEstimate") falle con err.
 func (f *TaskFake) FailMethod(method string, err error) *TaskFake {
 	f.tmu.Lock()
 	defer f.tmu.Unlock()
 	f.methodErr[method] = err
-	return f
-}
-
-// ConflictNext hace que los próximos n RecordHours o SetEstimate (con replace) fallen con un
-// conflicto de revisión, sin aplicar nada, aunque la revisión base coincida.
-func (f *TaskFake) ConflictNext(n int) *TaskFake {
-	f.tmu.Lock()
-	defer f.tmu.Unlock()
-	f.conflicts = n
 	return f
 }
 
@@ -213,10 +203,6 @@ func (f *TaskFake) SetEstimate(ctx context.Context, req integrations.EstimateReq
 		return integrations.EstimateResult{Task: cloneTask(*t)}, nil
 	}
 	if req.Mode == integrations.EstimateReplace {
-		if f.conflicts > 0 {
-			f.conflicts--
-			return integrations.EstimateResult{}, &integrations.RevConflictError{Rev: t.Rev, Hours: t.Hours}
-		}
 		if t.Rev != req.Base.Rev {
 			return integrations.EstimateResult{}, &integrations.RevConflictError{Rev: t.Rev, Hours: t.Hours}
 		}
@@ -225,31 +211,6 @@ func (f *TaskFake) SetEstimate(ctx context.Context, req integrations.EstimateReq
 	t.Hours.Remaining = max(0, req.Hours-t.Hours.Completed)
 	t.Rev++
 	return integrations.EstimateResult{Task: cloneTask(*t), Written: true}, nil
-}
-
-// RecordHours implementa integrations.TaskTracker: suma las horas a CompletedWork y las resta de
-// RemainingWork (con piso en cero) solo si la revisión coincide con la de la lectura previa.
-func (f *TaskFake) RecordHours(ctx context.Context, req integrations.HoursRequest) (integrations.HoursResult, error) {
-	f.tmu.Lock()
-	defer f.tmu.Unlock()
-	if err := f.enter(ctx, "RecordHours"); err != nil {
-		return integrations.HoursResult{}, err
-	}
-	t, ok := f.tasks[req.Base.ID]
-	if !ok {
-		return integrations.HoursResult{}, integrations.ErrTaskNotFound
-	}
-	if f.conflicts > 0 {
-		f.conflicts--
-		return integrations.HoursResult{}, &integrations.RevConflictError{Rev: t.Rev, Hours: t.Hours}
-	}
-	if t.Rev != req.Base.Rev {
-		return integrations.HoursResult{}, &integrations.RevConflictError{Rev: t.Rev, Hours: t.Hours}
-	}
-	t.Hours.Completed += req.Hours
-	t.Hours.Remaining = max(0, t.Hours.Remaining-req.Hours)
-	t.Rev++
-	return integrations.HoursResult{Task: cloneTask(*t)}, nil
 }
 
 // TransitionTask implementa integrations.TaskTracker: lleva la Task a State (sin escritura si ya

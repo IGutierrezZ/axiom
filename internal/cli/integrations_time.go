@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"strings"
 	"time"
@@ -17,10 +16,10 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
 )
 
-// `axiom integrations time propose|record` (eventos-ado, prov:INT:7 y prov:INT:8): proponen e imputan
-// las horas de un rol a la Task vinculada. `propose` es de solo lectura; `record` escribe con
-// `test /rev`, deja una intención en el diario local `.time-pending.yaml` antes de tocar el tracker
-// (D9) y solo registra la imputación en integrations.yaml tras una escritura con éxito.
+// `axiom integrations time propose|record` (eventos-ado, prov:INT:7 y prov:INT:8): proponen y registran
+// las horas de un rol. `propose` es de solo lectura; `record` no escribe horas en la Task (H-198):
+// registra la imputación en integrations.yaml y da el recordatorio para que la persona la impute en el
+// tracker. Las intenciones de `.time-pending.yaml` que dejó una versión anterior se siguen reconciliando.
 
 // Costuras de prueba del reloj: el instante actual y la zona horaria local (D7).
 var (
@@ -69,15 +68,32 @@ type timeTrackerJSON struct {
 }
 
 type timeRecordedJSON struct {
-	Hours         float64 `json:"hours"`
-	Minutes       int     `json:"minutes"`
-	Source        string  `json:"source"`
-	Date          string  `json:"date"`
-	Actor         string  `json:"actor"`
-	ItemID        string  `json:"item_id"`
-	CompletedWork float64 `json:"completed_work"`
-	RemainingWork float64 `json:"remaining_work"`
-	Recovered     bool    `json:"recovered"`
+	Hours   float64 `json:"hours"`
+	Minutes int     `json:"minutes"`
+	Source  string  `json:"source"`
+	Date    string  `json:"date"`
+	Actor   string  `json:"actor"`
+	ItemID  string  `json:"item_id"`
+	// CompletedWork y RemainingWork solo aparecen al registrar una intención heredada (D9).
+	CompletedWork *float64 `json:"completed_work,omitempty"`
+	RemainingWork *float64 `json:"remaining_work,omitempty"`
+	Recovered     bool     `json:"recovered"`
+}
+
+// timeReminderJSON es el recordatorio de imputar a mano las horas registradas (H-198).
+type timeReminderJSON struct {
+	Hours  float64 `json:"hours"`
+	TaskID string  `json:"task_id"`
+	URL    string  `json:"url,omitempty"`
+	Text   string  `json:"text"`
+}
+
+func timeReminderOf(hours float64, taskID, url string) *timeReminderJSON {
+	text := fmt.Sprintf("Imputa %s h en la Task %s", formatHours(hours), taskID)
+	if url != "" {
+		text += ": " + url
+	}
+	return &timeReminderJSON{Hours: hours, TaskID: taskID, URL: url, Text: text}
 }
 
 type timeTransitionJSON struct {
@@ -100,6 +116,7 @@ type timeJSON struct {
 	Proposal      *timeProposalJSON   `json:"proposal"`
 	Tracker       *timeTrackerJSON    `json:"tracker"`
 	Recorded      *timeRecordedJSON   `json:"recorded"`
+	Reminder      *timeReminderJSON   `json:"reminder,omitempty"`
 	Transition    *timeTransitionJSON `json:"transition"`
 	// Pending es lo que ocurrió con la intención del diario: not_applied, recovered, applied,
 	// discarded o kept (se conserva por un resultado incierto).
@@ -188,6 +205,8 @@ func timeDoneText(out *timeJSON) string {
 	switch {
 	case out.Verb == "propose" && out.Proposal != nil:
 		return fmt.Sprintf("propuesta de %s h", formatHours(out.Proposal.Hours))
+	case out.Reminder != nil:
+		return out.Reminder.Text
 	case out.Recorded != nil:
 		return fmt.Sprintf("imputadas %s h (%s)", formatHours(out.Recorded.Hours), out.Recorded.Source)
 	case out.Pending != "":
@@ -199,8 +218,6 @@ func timeDoneText(out *timeJSON) string {
 }
 
 func formatHours(h float64) string { return fmt.Sprintf("%g", h) }
-
-func roundHours2(h float64) float64 { return math.Round(h*100) / 100 }
 
 func trackerJSONOf(task integrations.TaskItem) *timeTrackerJSON {
 	out := &timeTrackerJSON{Rev: task.Rev, State: task.State, RemainingWork: task.Hours.Remaining, CompletedWork: task.Hours.Completed}
@@ -600,22 +617,32 @@ func (r *timeRun) reconcile(p integrations.PendingTime) bool {
 	return true
 }
 
-// registerPending registra la imputación de la intención en integrations.yaml (idempotente por source)
-// y borra la intención. Devuelve false, con el rechazo puesto, si el registro falla.
-func (r *timeRun) registerPending(p integrations.PendingTime, recovered bool) bool {
+// register anota la imputación en integrations.yaml (idempotente por source). Devuelve false, con el
+// rechazo puesto, si el registro falla.
+func (r *timeRun) register(p integrations.PendingTime, retry string) bool {
 	ctx := r.ctx
 	entry := integrations.TimeEntry{Plugin: ctx.PluginID, Role: r.role, ItemID: p.ItemID, Minutes: p.Minutes, Date: p.Date, Source: p.Source, Actor: p.Actor}
 	if _, err := trackerRecordTimeEntry(ctx.Folder, ctx.PluginID, entry, trackerNow().UTC()); err != nil {
-		r.out.Pending = "kept"
 		r.out.Refusal = newTrackerRefusal("write_failed",
-			fmt.Sprintf("la imputación %s consta en la intención pero no se ha podido registrar en integrations.yaml: %v.", p.Source, err), r.recordRetry())
+			fmt.Sprintf("la imputación %s no se ha podido registrar en integrations.yaml: %v.", p.Source, err), retry)
 		return false
 	}
-	if err := integrations.ClearPendingTime(ctx.Folder, r.role); err != nil {
+	r.out.Recorded = &timeRecordedJSON{Hours: p.Hours, Minutes: p.Minutes, Source: p.Source, Date: p.Date, Actor: p.Actor, ItemID: p.ItemID}
+	return true
+}
+
+// registerPending registra la imputación de una intención heredada y la borra; si el registro falla, la
+// intención se conserva.
+func (r *timeRun) registerPending(p integrations.PendingTime, recovered bool) bool {
+	if !r.register(p, r.recordRetry()) {
+		r.out.Pending = "kept"
+		return false
+	}
+	if err := integrations.ClearPendingTime(r.ctx.Folder, r.role); err != nil {
 		r.warn("time_pending", fmt.Sprintf("la imputación %s está registrada pero no se ha podido borrar la intención de %s: %v.", p.Source, integrations.PendingTimeFile, err), r.recordRetry())
 	}
-	r.out.Recorded = &timeRecordedJSON{Hours: p.Hours, Minutes: p.Minutes, Source: p.Source, Date: p.Date, Actor: p.Actor, ItemID: p.ItemID,
-		CompletedWork: p.ExpectedCompleted, RemainingWork: p.ExpectedRemaining, Recovered: recovered}
+	r.out.Recorded.CompletedWork, r.out.Recorded.RemainingWork = hoursPtr(p.ExpectedCompleted), hoursPtr(p.ExpectedRemaining)
+	r.out.Recorded.Recovered = recovered
 	return true
 }
 
@@ -658,6 +685,10 @@ func (r *timeRun) transition(taskID string) error {
 	result, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.TransitionResult, error) {
 		return t.TransitionTask(r.run, integrations.TransitionRequest{PortRequest: req, TaskID: taskID, State: state, Rule: integrations.AdvanceUnlessClosed})
 	})
+	if errors.Is(err, integrations.ErrDryRun) {
+		r.out.Status, r.out.Transition = trackerStatusDryRun, &timeTransitionJSON{State: state, Changed: true}
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -666,8 +697,8 @@ func (r *timeRun) transition(taskID string) error {
 	return nil
 }
 
-// closeAfter aplica la transición de cierre tras una imputación, una recuperación o `applied`, solo en
-// continuous. Un fallo no deshace nada: es el aviso `state_transition_failed`.
+// closeAfter aplica la transición de cierre tras registrar las horas, una recuperación o `applied`, solo
+// en continuous (en dry-run, la prevé). Un fallo no deshace nada: es el aviso `state_transition_failed`.
 func (r *timeRun) closeAfter(fallbackTaskID string) {
 	if !r.ctx.Continuous() {
 		return
@@ -694,7 +725,9 @@ func (r *timeRun) closeOnly() {
 	r.out.Status = trackerStatusDone
 }
 
-// recordHours es el flujo normal de D9: leer, escribir la intención, PATCH con test /rev y registrar.
+// recordHours registra las horas del rol sin escribirlas en el tracker (H-198): valida la Task, anota
+// role.close/<rol>/<n> en integrations.yaml y da el recordatorio de imputarlas a mano. En dry-run no
+// registra nada.
 func (r *timeRun) recordHours(hours float64, minutes int) {
 	ctx := r.ctx
 	link, refusal := r.roleTaskLink()
@@ -708,19 +741,15 @@ func (r *timeRun) recordHours(hours float64, minutes int) {
 		r.out.Refusal = r.notStarted()
 		return
 	}
-	retry := r.command("record", "--hours", formatHours(hours))
-
-	base, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.TaskItem, error) {
+	task, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.TaskItem, error) {
 		return t.ValidateTask(r.run, integrations.TaskRequest{PortRequest: req, TaskID: link.ID, ParentID: ctx.WorkItem.ID})
 	})
 	if err != nil {
 		r.out.Refusal = classifyBindError(ctx, err, fmt.Sprintf("axiom integrations tasks bind --change %s --role %s=<id> --replace", ctx.Change, r.role))
 		return
 	}
-	if base.ID == "" {
-		base.ID = link.ID
-	}
-	r.out.Tracker = trackerJSONOf(base)
+	r.out.Tracker = trackerJSONOf(task)
+	r.out.Reminder = timeReminderOf(hours, link.ID, link.URL)
 
 	entries, err := integrations.TimeEntries(ctx.Folder)
 	if err != nil {
@@ -729,39 +758,15 @@ func (r *timeRun) recordHours(hours float64, minutes int) {
 		return
 	}
 	actor, actorWarning := defaultActor(ctx.Loc.WorkspaceRoot, gateActorTarget)
-	now := trackerNow()
-	intent := integrations.PendingTime{
-		Role: r.role, ItemID: link.ID, Hours: hours, Minutes: minutes, Actor: actor, Date: now.In(r.loc).Format("2006-01-02"),
-		Source: trackersync.NextCloseSource(r.role, closeEntries(entries)), BaseRev: base.Rev,
-		ExpectedCompleted: roundHours2(base.Hours.Completed + hours),
-		ExpectedRemaining: roundHours2(math.Max(0, base.Hours.Remaining-hours)),
+	entry := integrations.PendingTime{
+		Role: r.role, ItemID: link.ID, Hours: hours, Minutes: minutes, Actor: actor, Date: trackerNow().In(r.loc).Format("2006-01-02"),
+		Source: trackersync.NextCloseSource(r.role, closeEntries(entries)),
 	}
-	// En dry-run no hay escritura real ni, por tanto, intención que guardar.
-	if ctx.DryRun == nil {
-		if err := integrations.PutPendingTime(ctx.Folder, intent); err != nil {
-			r.out.Refusal = newTrackerRefusal("write_failed",
-				fmt.Sprintf("no se ha podido escribir la intención en %s antes de tocar el tracker: %v.", integrations.PendingTimeFile, err), retry)
-			return
-		}
-	}
-
-	result, err := callTasks(ctx, func(t integrations.TaskTracker, req integrations.PortRequest) (integrations.HoursResult, error) {
-		return t.RecordHours(r.run, integrations.HoursRequest{PortRequest: req, Base: base, Hours: hours})
-	})
-	if err != nil {
-		if errors.Is(err, integrations.ErrDryRun) {
-			r.out.Status = trackerStatusDryRun
-			return
-		}
-		r.writeFailed(err, retry)
-		return
-	}
-	if !r.registerPending(intent, result.Recovered) {
+	if ctx.DryRun == nil && !r.register(entry, r.command("record", "--hours", formatHours(hours))) {
 		return
 	}
 	emitTimeActorWarning(r.stderr, actorWarning)
 	r.out.Status = trackerStatusDone
-	r.out.Tracker = trackerJSONOf(result.Task)
 	r.closeAfter(link.ID)
 }
 
@@ -769,41 +774,6 @@ func emitTimeActorWarning(stderr io.Writer, warning string) {
 	if warning != "" && stderr != nil {
 		fmt.Fprintln(stderr, warning)
 	}
-}
-
-// writeFailed clasifica un fallo del PATCH de horas (D9, puntos 5 y 6): solo cuando consta que no se
-// aplicó (conflicto en el primer intento o 4xx que no es conflicto) se borra la intención; en todo
-// resultado incierto se conserva y se avisa time_pending.
-func (r *timeRun) writeFailed(err error, retry string) {
-	var conflict *integrations.RevConflictError
-	firmConflict := errors.As(err, &conflict) && !conflict.AfterRetry
-	notApplied := firmConflict || errors.Is(err, integrations.ErrTrackerRejected) ||
-		errors.Is(err, integrations.ErrTaskNotFound) || errors.Is(err, integrations.ErrFieldMissing)
-
-	switch {
-	case firmConflict:
-		r.out.Tracker = &timeTrackerJSON{Rev: conflict.Rev, RemainingWork: conflict.Hours.Remaining, CompletedWork: conflict.Hours.Completed}
-		if conflict.Hours.HasOriginal {
-			r.out.Tracker.OriginalEstimate = hoursPtr(conflict.Hours.Original)
-		}
-		r.out.Refusal = newTrackerRefusal("rev_conflict",
-			fmt.Sprintf("la Task cambió desde la lectura: ahora está en la revisión %d con CompletedWork %s y RemainingWork %s; no se reaplica la escritura ni se registra la imputación.",
-				conflict.Rev, formatHours(conflict.Hours.Completed), formatHours(conflict.Hours.Remaining)),
-			r.command("propose"))
-	default:
-		r.out.Refusal = r.classify(err, retry)
-	}
-
-	if notApplied {
-		if clearErr := integrations.ClearPendingTime(r.ctx.Folder, r.role); clearErr != nil {
-			r.out.Pending = "kept"
-			r.warn("time_pending", fmt.Sprintf("no se ha podido borrar la intención no aplicada de %s: %v.", integrations.PendingTimeFile, clearErr), r.recordRetry())
-		}
-		return
-	}
-	r.out.Pending = "kept"
-	r.warn("time_pending", "no consta si la escritura de horas se aplicó: la intención queda en "+integrations.PendingTimeFile+
-		" y el siguiente time record del rol la reconcilia releyendo la Task.", r.recordRetry())
 }
 
 // printTimeOutput imprime la salida y devuelve el código: 0 con done o not_applicable, 1 con refused.
@@ -863,6 +833,9 @@ func printTimeText(out *timeJSON, stdout io.Writer) {
 	}
 	if out.Recorded != nil {
 		fmt.Fprintf(stdout, "  Imputación %s: %s h (%d min) el %s por %s\n", out.Recorded.Source, formatHours(out.Recorded.Hours), out.Recorded.Minutes, out.Recorded.Date, out.Recorded.Actor)
+	}
+	if out.Reminder != nil {
+		fmt.Fprintf(stdout, "  Recordatorio: %s\n", out.Reminder.Text)
 	}
 	if out.Transition != nil {
 		fmt.Fprintf(stdout, "  Estado de cierre: %s (cambiado: %t)\n", out.Transition.State, out.Transition.Changed)

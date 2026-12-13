@@ -15,6 +15,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations"
 	"github.com/IGutierrezZ/axiom/v4/internal/integrations/azuredevops/adotest"
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -120,11 +121,14 @@ func (e *timeEnv) pending(t *testing.T) (integrations.PendingTime, bool) {
 	return p, ok
 }
 
+// putPending siembra el diario con la intención que dejaba `time record` antes de H-198.
 func (e *timeEnv) putPending(t *testing.T, p integrations.PendingTime) {
 	t.Helper()
-	if err := integrations.PutPendingTime(e.folder, p); err != nil {
-		t.Fatalf("PutPendingTime: %v", err)
+	data, err := yaml.Marshal(map[string]any{"schema": integrations.PendingTimeSchemaV1, "change": e.folder.Change(), "pending": []integrations.PendingTime{p}})
+	if err != nil {
+		t.Fatal(err)
 	}
+	writeCLIFixture(t, e.pendingFile(), string(data))
 }
 
 // intent es la intención de imputar 2 h a la Task 205 leída en la revisión 4 (3 y 5 → 5 y 3).
@@ -291,8 +295,9 @@ func mustRead(t *testing.T, path string) []byte {
 
 // ---------------------------------------------------------------- record
 
-// prov:INT:8: imputación correcta con test /rev, registro con actor, minutos y fecha solo tras el éxito.
-func TestIntegrationsTimeRecordWritesHoursAndRegistersTheEntry(t *testing.T) {
+// prov:INT:8 y H-198: time record no escribe horas en la Task; registra la imputación con actor,
+// minutos y fecha y da el recordatorio de imputarla a mano, con la Task y su URL.
+func TestIntegrationsTimeRecordRegistersTheEntryAndRemindsWithoutWritingHours(t *testing.T) {
 	e := newTimeEnv(t, kickoff.ExecutionCheckpointed, "")
 
 	code, got, out, errOut := e.record(t, "--hours", "2")
@@ -301,58 +306,57 @@ func TestIntegrationsTimeRecordWritesHoursAndRegistersTheEntry(t *testing.T) {
 		t.Fatalf("código %d, salida %s, stderr %q", code, out, errOut)
 	}
 	task := e.task(t, timeTaskID)
-	if task.Rev != 5 || fieldNumber(t, task, hoursCompletedField) != 5 || fieldNumber(t, task, hoursRemainingField) != 3 || e.requests("PATCH") != 1 {
-		t.Errorf("PATCH con test /rev 4: rev %d, %+v, %d PATCH", task.Rev, task.Fields, e.requests("PATCH"))
+	if task.Rev != 4 || fieldNumber(t, task, hoursCompletedField) != 3 || fieldNumber(t, task, hoursRemainingField) != 5 || e.requests("PATCH") != 0 {
+		t.Errorf("no se escriben horas: rev %d, %+v, %d PATCH", task.Rev, task.Fields, e.requests("PATCH"))
 	}
 	entries := e.entries(t)
 	if len(entries) != 1 || entries[0].Actor != timeActor || entries[0].Minutes != 120 || entries[0].Date != "2026-11-24" ||
 		entries[0].Role != "fullstack" || entries[0].ItemID != "205" || entries[0].Source != "role.close/fullstack/1" {
 		t.Errorf("imputación registrada: %+v", entries)
 	}
-	if _, ok := e.pending(t); ok {
-		t.Errorf("la intención se borra tras el registro")
+	if _, err := os.Stat(e.pendingFile()); !os.IsNotExist(err) {
+		t.Errorf("no se escribe ninguna intención: %v", err)
 	}
-	if got.Recorded.Source != "role.close/fullstack/1" || got.Recorded.CompletedWork != 5 || got.Recorded.RemainingWork != 3 {
+	if got.Recorded.Source != "role.close/fullstack/1" || got.Recorded.CompletedWork != nil || got.Recorded.RemainingWork != nil {
 		t.Errorf("salida de la imputación: %+v", got.Recorded)
+	}
+	url := e.workItemAPI(timeTaskID)
+	want := "Imputa 2 h en la Task 205: " + url
+	if r := got.Reminder; r == nil || r.Hours != 2 || r.TaskID != "205" || r.URL != url || r.Text != want {
+		t.Errorf("recordatorio: %+v, quería %q", got.Reminder, want)
 	}
 	if e.state(t, timeTaskID) != "To Do" || got.Transition != nil {
 		t.Errorf("en checkpointed no se toca el estado de la Task: %q", e.state(t, timeTaskID))
 	}
-}
-
-func TestIntegrationsTimeRecordRemainingNeverGoesBelowZero(t *testing.T) {
-	e := newTimeEnv(t, kickoff.ExecutionContinuous, closeToDone)
-	e.seedTimeTask(timeTaskID, 4, 8, 1, 3)
-
-	code, _, out, _ := e.record(t, "--hours", "2.5")
-
-	task := e.task(t, timeTaskID)
-	if code != 0 || fieldNumber(t, task, hoursRemainingField) != 0 || fieldNumber(t, task, hoursCompletedField) != 5.5 {
-		t.Fatalf("código %d, salida %s, tarea %+v", code, out, task.Fields)
-	}
-	if entries := e.entries(t); len(entries) != 1 || entries[0].Minutes != 150 {
-		t.Errorf("imputación: %+v", entries)
+	code, text, _ := runIntegrationsCLI(t, "", "time", "record", "--change", "x", "--role", "fullstack", "--hours", "1", "--cwd", e.root)
+	if code != 0 || !strings.Contains(text, "Recordatorio: Imputa 1 h en la Task 205: "+url) {
+		t.Errorf("la salida de texto da el recordatorio: código %d\n%s", code, text)
 	}
 }
 
-// Un conflicto de rev no reaplica, no registra, muestra los valores releídos y nombra time propose.
-func TestIntegrationsTimeRecordRevConflictNeverReappliesOrRegisters(t *testing.T) {
+// H-198: con la Task cerrada y un proceso que rechaza cualquier escritura en ella, time record en
+// continuous registra, recuerda y no la reabre: no envía ningún PATCH.
+func TestIntegrationsTimeRecordOnAClosedTaskRemindsWithoutWriting(t *testing.T) {
 	e := newTimeEnv(t, kickoff.ExecutionContinuous, closeToDone)
-	e.srv.EditAfterNextRead(timeTaskID, map[string]any{hoursCompletedField: 4.0})
+	e.srv.SeedStates("Task", adotest.State{Name: "To Do", Category: "Proposed"}, adotest.State{Name: "Done", Category: "Resolved"},
+		adotest.State{Name: "Closed", Category: "Completed"})
+	e.srv.SeedWorkItem(timeTaskID, 4, map[string]any{
+		"System.WorkItemType": "Task", "System.State": "Closed", "System.Title": "x / fullstack",
+		hoursOriginalField: 8.0, hoursCompletedField: 3.0,
+	}, map[string]any{"rel": "System.LinkTypes.Hierarchy-Reverse", "url": e.workItemAPI(tasksParentID)})
+	e.srv.Reply(http.MethodPatch, e.workitemPath(t), adotest.Response{Status: http.StatusBadRequest,
+		JSON: map[string]any{"message": "TF401320: Rule Error for field Remaining Work. Error code: InvalidNotEmpty", "typeKey": "RuleValidationException"}})
 
-	code, got, out, _ := e.record(t, "--hours", "2")
+	code, got, out, errOut := e.record(t, "--hours", "0.5")
 
-	if code != 1 || got.Refusal == nil || got.Refusal.Code != "rev_conflict" || got.Refusal.Next != "axiom integrations time propose --change x --role fullstack" {
-		t.Fatalf("código %d, salida %s", code, out)
+	if code != 0 || got.Status != trackerStatusDone || got.Refusal != nil || len(e.entries(t)) != 1 {
+		t.Fatalf("código %d, salida %s, stderr %q", code, out, errOut)
 	}
-	if got.Tracker == nil || got.Tracker.Rev != 5 || got.Tracker.CompletedWork != 4 || !strings.Contains(got.Refusal.Text, "CompletedWork 4") {
-		t.Errorf("valores releídos: %+v / %s", got.Tracker, got.Refusal.Text)
+	if e.requests("PATCH") != 0 || e.state(t, timeTaskID) != "Closed" {
+		t.Errorf("ni horas ni reapertura: %d PATCH, estado %q", e.requests("PATCH"), e.state(t, timeTaskID))
 	}
-	if len(e.entries(t)) != 0 || e.srv.AppliedPatches(timeTaskID) != 0 || e.state(t, timeTaskID) != "To Do" {
-		t.Errorf("sin imputación ni reaplicación ni transición: %d parches, estado %q", e.srv.AppliedPatches(timeTaskID), e.state(t, timeTaskID))
-	}
-	if _, ok := e.pending(t); ok {
-		t.Errorf("un conflicto en el primer intento borra la intención: consta que no se aplicó")
+	if got.Reminder == nil || !strings.HasPrefix(got.Reminder.Text, "Imputa 0.5 h en la Task 205") {
+		t.Errorf("recordatorio: %+v", got.Reminder)
 	}
 }
 
@@ -538,9 +542,8 @@ func TestIntegrationsTimeCloseOnlyInCheckpointedIsAUsageErrorWithoutRequests(t *
 
 // ---------------------------------------------------------------- diario pendiente (D9, D10, D21)
 
-// El PATCH se aplicó pero el registro local falló: la intención sobrevive y el siguiente time record
-// la reconcilia sin ningún PATCH más.
-func TestIntegrationsTimeRecordLocalFailureAfterPatchIsRecoveredByTheNextRecord(t *testing.T) {
+// Un fallo del registro local no deja intención ni toca el tracker; la resolución repite el verbo.
+func TestIntegrationsTimeRecordLocalFailureWritesNothing(t *testing.T) {
 	e := newTimeEnv(t, kickoff.ExecutionContinuous, closeToDone)
 	trackerRecordTimeEntry = func(integrations.Folder, string, integrations.TimeEntry, time.Time) (bool, error) {
 		return false, errors.New("disco lleno")
@@ -548,37 +551,43 @@ func TestIntegrationsTimeRecordLocalFailureAfterPatchIsRecoveredByTheNextRecord(
 
 	code, got, _, _ := e.record(t, "--hours", "2")
 
-	if code != 1 || got.Refusal == nil || got.Refusal.Code != "write_failed" || len(e.entries(t)) != 0 {
+	if code != 1 || got.Refusal == nil || got.Refusal.Code != "write_failed" || len(e.entries(t)) != 0 ||
+		got.Refusal.Next != "axiom integrations time record --change x --role fullstack --hours 2" {
 		t.Fatalf("código %d, %+v", code, got.Refusal)
 	}
-	if p, ok := e.pending(t); !ok || p.Source != "role.close/fullstack/1" || p.BaseRev != 4 || p.ExpectedCompleted != 5 || p.ExpectedRemaining != 3 || p.Actor != timeActor {
-		t.Fatalf("la intención se conserva: %+v", p)
+	if _, ok := e.pending(t); ok || e.requests("PATCH") != 0 || e.state(t, timeTaskID) != "To Do" {
+		t.Errorf("sin intención, sin PATCH y sin transición: %d PATCH, estado %q", e.requests("PATCH"), e.state(t, timeTaskID))
 	}
-	patches := e.requests("PATCH")
-	trackerRecordTimeEntry = integrations.RecordTimeEntry
+}
+
+// Una intención heredada ya aplicada en el tracker se registra sin escribir horas ni recordar nada.
+func TestIntegrationsTimeRecordLegacyIntentAlreadyAppliedIsRecovered(t *testing.T) {
+	e := newTimeEnv(t, kickoff.ExecutionContinuous, closeToDone)
+	e.seedTimeTask(timeTaskID, 5, 8, 3, 5)
+	e.putPending(t, intent())
 
 	code, got, out, _ := e.record(t, "--hours", "2")
 
-	if code != 0 || got.Pending != "recovered" || warningCodes(got.Warnings) != "time_record_recovered" {
+	if code != 0 || got.Pending != "recovered" || warningCodes(got.Warnings) != "time_record_recovered" || got.Reminder != nil {
 		t.Fatalf("código %d, salida %s", code, out)
 	}
 	if !strings.Contains(got.Warnings[0].Next, "axiom integrations time propose --change x --role fullstack") {
 		t.Errorf("la ejecución recuperada nombra time propose: %q", got.Warnings[0].Next)
 	}
-	if e.requests("PATCH") != patches+1 { // solo el PATCH de la transición de cierre
-		t.Errorf("no hay ningún PATCH de horas más: %d antes, %d después", patches, e.requests("PATCH"))
+	if e.requests("PATCH") != 1 { // solo el PATCH de la transición de cierre
+		t.Errorf("ningún PATCH de horas: %d", e.requests("PATCH"))
 	}
 	if entries := e.entries(t); len(entries) != 1 || entries[0].Source != "role.close/fullstack/1" || entries[0].Minutes != 120 {
 		t.Errorf("imputación de la intención: %+v", entries)
 	}
+	if r := got.Recorded; r == nil || !r.Recovered || r.CompletedWork == nil || *r.CompletedWork != 5 {
+		t.Errorf("salida de la intención recuperada: %+v", got.Recorded)
+	}
 	if _, ok := e.pending(t); ok {
 		t.Errorf("la intención ya no está")
 	}
-	if got.Transition == nil || e.state(t, timeTaskID) != "Done" {
-		t.Errorf("en continuous la transición de cierre se aplica tras recuperar: %+v", got.Transition)
-	}
-	if e.task(t, timeTaskID).Rev != 6 || fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 5 {
-		t.Errorf("las horas no se reaplican: %+v", e.task(t, timeTaskID))
+	if got.Transition == nil || e.state(t, timeTaskID) != "Done" || fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 5 {
+		t.Errorf("transición de cierre tras recuperar y horas intactas: %+v", got.Transition)
 	}
 }
 
@@ -588,11 +597,11 @@ func TestIntegrationsTimeRecordNotAppliedIntentIsDroppedAndTheFlowContinues(t *t
 
 	code, got, out, _ := e.record(t, "--hours", "2")
 
-	if code != 0 || got.Recorded == nil || got.Recorded.Source != "role.close/fullstack/1" {
+	if code != 0 || got.Recorded == nil || got.Recorded.Source != "role.close/fullstack/1" || got.Pending != "not_applied" || got.Reminder == nil {
 		t.Fatalf("código %d, salida %s", code, out)
 	}
-	if fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 5 || e.srv.AppliedPatches(timeTaskID) < 1 || len(e.entries(t)) != 1 {
-		t.Errorf("la imputación sigue el flujo normal desde la revisión 4")
+	if fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 3 || len(e.entries(t)) != 1 {
+		t.Errorf("la imputación sigue el flujo normal, sin escribir horas")
 	}
 	if _, ok := e.pending(t); ok {
 		t.Errorf("la intención se borra")
@@ -685,9 +694,9 @@ func TestIntegrationsTimeRecordReconcilesTheIntentTaskAfterReplace(t *testing.T)
 		t.Fatalf("ReplaceTaskLink: %v", err)
 	}
 
-	code, _, out, _ := e.record(t, "--hours", "1")
+	code, got, out, _ := e.record(t, "--hours", "1")
 
-	if code != 0 {
+	if code != 0 || got.Reminder == nil || got.Reminder.TaskID != "206" {
 		t.Fatalf("código %d, salida %s", code, out)
 	}
 	first := ""
@@ -700,92 +709,11 @@ func TestIntegrationsTimeRecordReconcilesTheIntentTaskAfterReplace(t *testing.T)
 	if !strings.HasSuffix(first, "/workitems/205") {
 		t.Errorf("la primera lectura es la Task de la intención (205): %q", first)
 	}
-	if fieldNumber(t, e.task(t, 206), hoursCompletedField) != 1 || fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 3 {
-		t.Errorf("las horas nuevas van a la Task vigente (206)")
+	if fieldNumber(t, e.task(t, 206), hoursCompletedField) != 0 || fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 3 {
+		t.Errorf("no se escriben horas en ninguna Task")
 	}
 	if entries := e.entries(t); len(entries) != 1 || entries[0].ItemID != "206" {
 		t.Errorf("imputación: %+v", entries)
-	}
-}
-
-// Un corte de conexión sin respuesta conserva la intención; el siguiente time record la reconcilia.
-func TestIntegrationsTimeRecordConnectionLossKeepsTheIntentAndTheNextRecordReconciles(t *testing.T) {
-	e := newTimeEnv(t, kickoff.ExecutionCheckpointed, "")
-	path := e.workitemPath(t)
-	e.srv.Sequence(http.MethodPatch, path, adotest.Response{Drop: true})
-
-	code, got, out, _ := e.record(t, "--hours", "2")
-
-	if code != 1 || got.Refusal == nil || got.Refusal.Code != "tracker_unavailable" || warningCodes(got.Warnings) != "time_pending" || got.Pending != "kept" {
-		t.Fatalf("código %d, salida %s", code, out)
-	}
-	if len(e.entries(t)) != 0 {
-		t.Errorf("no se registra ninguna imputación")
-	}
-	p, ok := e.pending(t)
-	if !ok || p.BaseRev != 4 {
-		t.Fatalf("la intención se conserva: %+v", p)
-	}
-
-	// El PATCH sí se había aplicado en el tracker.
-	e.seedTimeTask(timeTaskID, 5, 8, 3, 5)
-	patches := e.requests("PATCH")
-
-	code, got, out, _ = e.record(t, "--hours", "2")
-
-	if code != 0 || got.Pending != "recovered" || len(e.entries(t)) != 1 {
-		t.Fatalf("la reconciliación registra la imputación: código %d, salida %s", code, out)
-	}
-	if e.task(t, timeTaskID).Rev != 5 || fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 5 || e.requests("PATCH") != patches {
-		t.Errorf("no se reaplican horas: %+v", e.task(t, timeTaskID))
-	}
-}
-
-func TestIntegrationsTimeRecordUncertainAndDefinitiveFailuresOfThePatch(t *testing.T) {
-	cases := []struct {
-		name        string
-		response    adotest.Response
-		wantCode    string
-		wantPending bool
-	}{
-		{"5xx tras el presupuesto: incierto", adotest.Response{Status: http.StatusInternalServerError, JSON: map[string]any{"message": "boom"}}, "tracker_unavailable", true},
-		{"4xx que no es conflicto: no se aplicó", adotest.Response{Status: http.StatusBadRequest, JSON: map[string]any{"message": "TF401320: regla", "typeKey": "RuleValidationException"}}, "tracker_rejected", false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			e := newTimeEnv(t, kickoff.ExecutionContinuous, closeToDone)
-			e.srv.Reply(http.MethodPatch, e.workitemPath(t), tc.response)
-
-			code, got, out, _ := e.record(t, "--hours", "2")
-
-			if code != 1 || got.Refusal == nil || got.Refusal.Code != tc.wantCode {
-				t.Fatalf("código %d, salida %s", code, out)
-			}
-			if _, ok := e.pending(t); ok != tc.wantPending {
-				t.Errorf("intención conservada: %v, quería %v", ok, tc.wantPending)
-			}
-			if tc.wantPending && warningCodes(got.Warnings) != "time_pending" {
-				t.Errorf("el resultado incierto avisa time_pending: %+v", got.Warnings)
-			}
-			if len(e.entries(t)) != 0 {
-				t.Errorf("un fallo del tracker no registra la imputación")
-			}
-		})
-	}
-}
-
-// Una respuesta perdida dentro de la misma ejecución se verifica (D10) y cuenta como éxito.
-func TestIntegrationsTimeRecordLostResponseIsVerifiedWithinTheSameRun(t *testing.T) {
-	e := newTimeEnv(t, kickoff.ExecutionContinuous, closeToDone)
-	e.srv.LoseNextPatchResponse()
-
-	code, got, out, _ := e.record(t, "--hours", "2")
-
-	if code != 0 || got.Recorded == nil || !got.Recorded.Recovered {
-		t.Fatalf("código %d, salida %s", code, out)
-	}
-	if fieldNumber(t, e.task(t, timeTaskID), hoursCompletedField) != 5 || len(e.entries(t)) != 1 {
-		t.Errorf("las horas se aplican una sola vez")
 	}
 }
 
@@ -803,6 +731,13 @@ func TestIntegrationsTimeTrackerNotesOnlyInContinuous(t *testing.T) {
 	}
 	if got := strings.Join(verbs, ","); !strings.Contains(got, "time propose:done") || !strings.Contains(got, "time record:done") {
 		t.Errorf("continuous anota propose y record con done: %v", verbs)
+	}
+	reminded := false
+	for _, n := range notes {
+		reminded = reminded || strings.HasPrefix(n.Message, "Imputa 2 h en la Task 205")
+	}
+	if !reminded {
+		t.Errorf("el diario de continuous lleva el recordatorio para el resumen final: %+v", notes)
 	}
 
 	check := newTimeEnv(t, kickoff.ExecutionCheckpointed, "")

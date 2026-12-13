@@ -108,20 +108,42 @@ func TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking(t *testin
 	}
 }
 
-func TestIntegrationsTimeRecordDryRunShowsThePatchWithoutRegistering(t *testing.T) {
+// H-198: en checkpointed, `time record --dry-run` no prevé ninguna escritura (no_writes), da el
+// recordatorio y no registra nada.
+func TestIntegrationsTimeRecordDryRunRemindsWithoutWritingOrRegistering(t *testing.T) {
 	e := newTimeEnv(t, kickoff.ExecutionCheckpointed, "")
 
 	code, got, out, errOut := e.record(t, "--hours", "2", "--dry-run")
 
-	if code != 0 || got.Status != trackerStatusDryRun || !got.DryRun || got.Recorded != nil {
+	if code != 0 || got.Status != trackerStatusNoWrites || !got.DryRun || len(got.PlannedWrites) != 0 || got.Recorded != nil {
 		t.Fatalf("código %d, salida %s, stderr %q", code, out, errOut)
 	}
-	assertPlannedWrite(t, got.PlannedWrites, "PATCH", "modificar el work item 205")
+	if got.Reminder == nil || got.Reminder.TaskID != "205" {
+		t.Errorf("el dry-run da el recordatorio: %+v", got.Reminder)
+	}
 	if e.requests("PATCH") != 0 || len(e.entries(t)) != 0 {
-		t.Errorf("el dry-run no escribe horas ni las registra: %d PATCH", e.requests("PATCH"))
+		t.Errorf("el dry-run no escribe ni registra: %d PATCH", e.requests("PATCH"))
 	}
 	if _, ok := e.pending(t); ok {
 		t.Errorf("el dry-run no deja intención en %s", integrations.PendingTimeFile)
+	}
+}
+
+// En continuous, el dry-run prevé solo la transición de cierre (dry_run).
+func TestIntegrationsTimeRecordDryRunPlansOnlyTheCloseTransition(t *testing.T) {
+	e := newTimeEnv(t, kickoff.ExecutionContinuous, "    task_state_close: Done\n")
+
+	code, got, out, errOut := e.record(t, "--hours", "2", "--dry-run")
+
+	if code != 0 || got.Status != trackerStatusDryRun || !got.DryRun || got.Recorded != nil || got.Transition == nil || got.Transition.State != "Done" {
+		t.Fatalf("código %d, salida %s, stderr %q", code, out, errOut)
+	}
+	assertPlannedWrite(t, got.PlannedWrites, "PATCH", "modificar el work item 205")
+	if len(got.PlannedWrites) != 1 || e.requests("PATCH") != 0 || len(e.entries(t)) != 0 {
+		t.Errorf("solo la transición prevista, sin escribir ni registrar: %+v, %d PATCH", got.PlannedWrites, e.requests("PATCH"))
+	}
+	if !strings.Contains(string(got.PlannedWrites[0].Body), "Done") || strings.Contains(string(got.PlannedWrites[0].Body), "CompletedWork") {
+		t.Errorf("la escritura prevista es la del estado, no la de horas: %s", got.PlannedWrites[0].Body)
 	}
 }
 

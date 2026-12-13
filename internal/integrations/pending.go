@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -22,10 +21,10 @@ const (
 	pendingTempPattern = ".time-pending-*.yaml"
 )
 
-// PendingTime es la intención de imputar horas de un rol, escrita antes de tocar el tracker. Una
-// intención que sobrevive (fallo local, resultado incierto, proceso interrumpido) la reconcilia el
-// siguiente `time record` de ese rol releyendo la Task de ItemID (la de la intención, no la del
-// vínculo vigente).
+// PendingTime es la intención de imputar horas de un rol que escribía `time record` antes de tocar el
+// tracker, hasta que dejó de escribir horas (H-198). Una intención que sobrevive de esa versión la
+// reconcilia el siguiente `time record` de ese rol releyendo la Task de ItemID (la de la intención, no
+// la del vínculo vigente); `time record` también la usa como borrador de la imputación que registra.
 type PendingTime struct {
 	Role              string  `yaml:"role"`
 	ItemID            string  `yaml:"item_id"`
@@ -71,51 +70,6 @@ func readPending(f Folder) (pendingDoc, error) {
 		return pendingDoc{}, fmt.Errorf("%s inválido en %q: el campo change es %q y la carpeta es la del cambio %q", PendingTimeFile, path, doc.Change, f.Change())
 	}
 	return doc, nil
-}
-
-func validatePending(p PendingTime) error {
-	if strings.TrimSpace(p.Role) == "" {
-		return errors.New("la intención pendiente exige role")
-	}
-	if err := validateItemID("item_id", p.ItemID); err != nil {
-		return err
-	}
-	if strings.TrimSpace(p.Source) == "" || strings.TrimSpace(p.Actor) == "" {
-		return errors.New("la intención pendiente exige source y actor")
-	}
-	if p.Minutes <= 0 {
-		return errors.New("minutes debe ser positivo")
-	}
-	return nil
-}
-
-// PutPendingTime escribe la intención de un rol bajo el cerrojo del cambio, sustituyendo la que ya
-// hubiera de ese rol. Un fallo se devuelve a quien llama: `time record` no toca el tracker si no
-// puede dejarla escrita.
-func PutPendingTime(f Folder, p PendingTime) error {
-	if err := validatePending(p); err != nil {
-		return err
-	}
-	release, err := f.acquire()
-	if err != nil {
-		return err
-	}
-	defer release()
-	doc, err := readPending(f)
-	if err != nil {
-		return err
-	}
-	replaced := false
-	for i := range doc.Pending {
-		if doc.Pending[i].Role == p.Role {
-			doc.Pending[i] = p
-			replaced = true
-		}
-	}
-	if !replaced {
-		doc.Pending = append(doc.Pending, p)
-	}
-	return writePending(f, doc)
 }
 
 // PendingTimeFor devuelve la intención pendiente del rol, si la hay. Lectura sin cerrojo: la

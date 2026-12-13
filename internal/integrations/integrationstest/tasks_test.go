@@ -83,39 +83,6 @@ func TestTaskFakeValidateReadAndErrors(t *testing.T) {
 	}
 }
 
-func TestTaskFakeHoursWithRevisionControl(t *testing.T) {
-	f := NewTaskFake().SeedTask(integrations.TaskItem{ID: "1", ParentID: "100", Hours: integrations.TaskHours{Original: 8, Remaining: 8, HasOriginal: true}})
-	ctx := context.Background()
-	base, _ := f.ReadTask(ctx, integrations.TaskRequest{TaskID: "1"})
-
-	res, err := f.RecordHours(ctx, integrations.HoursRequest{Base: base, Hours: 3})
-	if err != nil || res.Task.Hours.Completed != 3 || res.Task.Hours.Remaining != 5 || res.Task.Rev != base.Rev+1 {
-		t.Fatalf("RecordHours = %+v, %v", res, err)
-	}
-
-	// Revisión obsoleta: conflicto con los valores releídos y sin reaplicar.
-	_, err = f.RecordHours(ctx, integrations.HoursRequest{Base: base, Hours: 1})
-	var conflict *integrations.RevConflictError
-	if !errors.Is(err, integrations.ErrRevConflict) || !errors.As(err, &conflict) || conflict.Hours.Completed != 3 {
-		t.Fatalf("revisión obsoleta = %v", err)
-	}
-	if got, _ := f.Task("1"); got.Hours.Completed != 3 {
-		t.Errorf("un conflicto no debe aplicar horas: %+v", got.Hours)
-	}
-
-	// Piso en cero y conflicto programado.
-	fresh, _ := f.ReadTask(ctx, integrations.TaskRequest{TaskID: "1"})
-	res, err = f.RecordHours(ctx, integrations.HoursRequest{Base: fresh, Hours: 20})
-	if err != nil || res.Task.Hours.Remaining != 0 {
-		t.Errorf("piso en cero = %+v, %v", res.Task.Hours, err)
-	}
-	f.ConflictNext(1)
-	fresh, _ = f.ReadTask(ctx, integrations.TaskRequest{TaskID: "1"})
-	if _, err := f.RecordHours(ctx, integrations.HoursRequest{Base: fresh, Hours: 1}); !errors.Is(err, integrations.ErrRevConflict) {
-		t.Errorf("conflicto programado = %v", err)
-	}
-}
-
 func TestTaskFakeEstimateTransitionAndSummary(t *testing.T) {
 	f := NewTaskFake().SeedTask(integrations.TaskItem{ID: "1", ParentID: "100", State: "To Do"})
 	ctx := context.Background()

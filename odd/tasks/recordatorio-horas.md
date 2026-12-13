@@ -55,13 +55,13 @@ Base: `origin/main` `791010a3b` (posterior a `704ad3453`).
 ## Tareas
 
 - [x] **T1 · H-184.** `tasks create --dry-run` y `archive close --dry-run` salen con `status: no_writes` (código `0`) cuando no prevén ninguna escritura; con escrituras previstas siguen en `dry_run`. Pruebas de CLI con el simulador; delta de RF-INT-35 y RF-INT-37; manual y ayudas. Evidencia: commit `fix(integrations): tasks create y archive close en dry-run sin escrituras salen con no_writes`; `TestIntegrationsTasksCreateDryRunWithoutWritesSaysNoWrites`, `TestIntegrationsArchiveCloseDryRunWithoutWritesSaysNoWrites` (y `TestIntegrationsTasksCreateDryRunFindsTheTaskByMarkWithoutLinking` ajustada); RED y GREEN, en la CI.
-- [ ] **T2 · H-198 (verbo).** `time record --hours` no escribe horas: valida la Task, registra la imputación en `integrations.yaml`, devuelve `reminder` (horas, Task, URL y el texto «Imputa <h> h en la Task <id>: <URL>») y, en `continuous`, aplica la transición de cierre con `AdvanceUnlessClosed`. No escribe intenciones; las heredadas se siguen reconciliando. Se retira `RecordHours` del puerto, del adaptador y del doble. Pruebas de CLI y del adaptador; delta de RF-ADO-22, RF-INT-32 y RF-INT-35; ayuda y manual.
+- [x] **T2 · H-198 (verbo).** `time record --hours` no escribe horas: valida la Task, registra la imputación en `integrations.yaml`, devuelve `reminder` (horas, Task, URL y el texto «Imputa <h> h en la Task <id>: <URL>») y, en `continuous`, aplica la transición de cierre con `AdvanceUnlessClosed`. No escribe intenciones; las heredadas se siguen reconciliando. Se retira `RecordHours` del puerto, del adaptador y del doble. Pruebas de CLI y del adaptador; delta de RF-ADO-22, RF-INT-32 y RF-INT-35; ayuda y manual. Evidencia: commit `feat(integrations): time record registra y recuerda imputar en vez de escribir horas`; `TestIntegrationsTimeRecordRegistersTheEntryAndRemindsWithoutWritingHours`, `TestIntegrationsTimeRecordOnAClosedTaskRemindsWithoutWriting` (reproduce F7.4: Task `Closed` y un proceso que rechaza cualquier `PATCH`), `TestIntegrationsTimeRecordLocalFailureWritesNothing`, `TestIntegrationsTimeRecordLegacyIntentAlreadyAppliedIsRecovered`, `TestIntegrationsTimeRecordDryRunRemindsWithoutWritingOrRegistering`, `TestIntegrationsTimeRecordDryRunPlansOnlyTheCloseTransition`; las pruebas de `patchHours` del adaptador pasan a la sustitución de la estimación (`TestHoursPatch*`); RED y GREEN, en la CI. `integrations_time.go` baja de 874 a 847 líneas (línea base ajustada).
 - [ ] **T3 · H-198 (doctrina).** «Tracker writes» del orquestador y el paso 4c de `sdd-apply`: `time record` ya no imputa en el tracker; su recordatorio se presenta tal cual en la parada `role-apply` (`checkpointed`) y en el resumen final (`continuous`). Golden, prueba de la doctrina y delta del requisito de `sdd-orchestrator-assets`.
 - [ ] **T4 · Cierre.** `axiom archive integrate --odd recordatorio-horas`, `gofmt -l`, `go vet`, `deadcode-ratchet` y revisión manual de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`.
 
 ## Spec viva
 
-RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `archive close --dry-run` cuando no prevén ninguna escritura (H-184).
+RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `archive close --dry-run` cuando no prevén ninguna escritura (H-184). RF-INT-32 y RF-ADO-22 dejan de imputar horas en la Task: `time record` registra y recuerda imputar (H-198); RF-INT-35 recoge su dry-run.
 
 ### Capacidad: integration-plugins
 
@@ -70,8 +70,8 @@ RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `arch
 
 ### Requirement: Simulación de las Escrituras del Tracker con `--dry-run` (RF-INT-35)
 
-`axiom integrations summary push`, `axiom integrations tasks create`, `axiom integrations time record --hours`, `axiom integrations emit` y `axiom integrations sync` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push`, `time record` y `tasks create` salen con `status: dry_run` cuando no hay ningún rechazo; `summary push`, `time record` y `tasks create` DEBEN salir en su lugar con `status: no_writes` cuando el tracker no necesita ninguna escritura (ninguna escritura prevista), y la salida de texto DEBE decir que no hay nada que escribir; `tasks create` marca además `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`, tampoco cuando el tracker no necesita ninguna escritura (una Task que ya existe y se encuentra por su marca sale con su resultado, `found_by_mark`, sin vínculo). `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`). `emit --dry-run` DEBE aplicar las mismas validaciones que `emit` y entregar el evento a cada plugin activo que lo escucha con las escrituras anotadas en vez de enviadas; NO DEBE tomar el cerrojo, encolar en `.integrations-outbox.yaml`, contar intentos ni fusionar vínculos. Su salida DEBE llevar, por plugin, en `preview`, la clave, el plugin y un resultado (`planned` si anotó escrituras, `no_writes` si habría terminado sin escribir, `failed` con el error saneado, o `plugin_not_configured`), y DEBE salir con `1` si alguna entrega fallaría o no tiene plugin, y con `0` en otro caso. `sync --dry-run` DEBE tratar las mismas carpetas y aplicar la misma guarda que `sync`, y entregar en ensayo a su plugin, en orden de encolado, cada operación que el `sync` real reintentaría; NO DEBE tomar el cerrojo, cambiar `.integrations-outbox.yaml` ni `integrations.yaml` ni contar intentos, y con `--discard` y `--retry-abandoned` solo DEBE decir qué operaciones descartaría y reactivaría. Su salida DEBE llevar, por cambio, el resultado de cada operación en `preview` (los mismos valores que `emit --dry-run`), sus escrituras en `plannedWrites` y las abandonadas que no se reactivarían en `abandoned`, y DEBE salir con `1` si el `sync` real dejaría alguna operación en la cola (una entrega que fallaría o no tiene plugin, una abandonada sin reactivar o una carpeta que la guarda salta) y con `0` en otro caso. Las emisiones automáticas de los verbos (`gate record`, `branch ensure --role`, el archivo) no tienen simulación.
-(Previously: `tasks create --dry-run` salía con `status: dry_run` aunque no previera ninguna escritura; antes, `summary push --dry-run` y `time record --dry-run` salían con `status: done` cuando el tracker no necesitaba ninguna escritura; antes, `sync` no admitía `--dry-run` y siempre reintentaba de verdad, y `tasks create --dry-run` salía con `status: done`)
+`axiom integrations summary push`, `axiom integrations tasks create`, `axiom integrations time record --hours`, `axiom integrations emit` y `axiom integrations sync` DEBEN admitir `--dry-run`. Con él, el verbo DEBE hacer las mismas lecturas y comprobaciones y NO DEBE enviar ninguna escritura al tracker: el plugin anota cada escritura prevista (método, operación y cuerpo JSON) en vez de enviarla. La salida DEBE listarlas en `plannedWrites` con `dryRun: true`; `summary push`, `time record` y `tasks create` salen con `status: dry_run` cuando no hay ningún rechazo; `summary push`, `time record` y `tasks create` DEBEN salir en su lugar con `status: no_writes` cuando el tracker no necesita ninguna escritura (ninguna escritura prevista), y la salida de texto DEBE decir que no hay nada que escribir; `tasks create` marca además `dry_run` en cada rol cuya Task se crearía o cambiaría, todos con código `0`. `time record --hours --dry-run` DEBE dar el recordatorio de RF-INT-32 y solo prevé la transición de cierre de `continuous`, nunca horas. El verbo NO DEBE escribir nada local: ni vínculos en `integrations.yaml`, ni imputaciones, ni `.time-pending.yaml`, ni `.tracker-notes.yaml`, tampoco cuando el tracker no necesita ninguna escritura (una Task que ya existe y se encuentra por su marca sale con su resultado, `found_by_mark`, sin vínculo). `time record --dry-run` sin `--hours`, o con una intención pendiente del rol, DEBE ser un error de uso (código `2`). `emit --dry-run` DEBE aplicar las mismas validaciones que `emit` y entregar el evento a cada plugin activo que lo escucha con las escrituras anotadas en vez de enviadas; NO DEBE tomar el cerrojo, encolar en `.integrations-outbox.yaml`, contar intentos ni fusionar vínculos. Su salida DEBE llevar, por plugin, en `preview`, la clave, el plugin y un resultado (`planned` si anotó escrituras, `no_writes` si habría terminado sin escribir, `failed` con el error saneado, o `plugin_not_configured`), y DEBE salir con `1` si alguna entrega fallaría o no tiene plugin, y con `0` en otro caso. `sync --dry-run` DEBE tratar las mismas carpetas y aplicar la misma guarda que `sync`, y entregar en ensayo a su plugin, en orden de encolado, cada operación que el `sync` real reintentaría; NO DEBE tomar el cerrojo, cambiar `.integrations-outbox.yaml` ni `integrations.yaml` ni contar intentos, y con `--discard` y `--retry-abandoned` solo DEBE decir qué operaciones descartaría y reactivaría. Su salida DEBE llevar, por cambio, el resultado de cada operación en `preview` (los mismos valores que `emit --dry-run`), sus escrituras en `plannedWrites` y las abandonadas que no se reactivarían en `abandoned`, y DEBE salir con `1` si el `sync` real dejaría alguna operación en la cola (una entrega que fallaría o no tiene plugin, una abandonada sin reactivar o una carpeta que la guarda salta) y con `0` en otro caso. Las emisiones automáticas de los verbos (`gate record`, `branch ensure --role`, el archivo) no tienen simulación.
+(Previously: `tasks create --dry-run` salía con `status: dry_run` aunque no previera ninguna escritura, y `time record --dry-run` preveía el `PATCH` de horas; antes, `summary push --dry-run` y `time record --dry-run` salían con `status: done` cuando el tracker no necesitaba ninguna escritura; antes, `sync` no admitía `--dry-run` y siempre reintentaba de verdad, y `tasks create --dry-run` salía con `status: done`)
 
 #### Scenario: `summary push --dry-run`
 
@@ -110,10 +110,17 @@ RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `arch
 
 #### Scenario: `time record --dry-run`
 
-- **DADO** el rol con su Task vinculada e iniciada
+- **DADO** el rol con su Task vinculada e iniciada en un cambio `checkpointed`
 - **CUANDO** se ejecuta `axiom integrations time record --change x --role fullstack --hours 2 --dry-run --json`
-- **ENTONCES** sale con `status: dry_run` y un `PATCH` previsto de la Task
+- **ENTONCES** sale con `0`, `status: no_writes`, `plannedWrites` vacío y el recordatorio en `reminder`
 - **Y** no se escriben horas, imputación ni intención
+
+#### Scenario: `time record --dry-run` en `continuous`
+
+- **DADO** el rol con su Task vinculada e iniciada en un cambio `continuous`, con `task_state_close` igual a `Done` y la Task en `To Do`
+- **CUANDO** se ejecuta `axiom integrations time record --change x --role fullstack --hours 2 --dry-run --json`
+- **ENTONCES** sale con `status: dry_run` y un solo `PATCH` previsto, el del estado `Done`, sin horas
+- **Y** no se registra ninguna imputación
 
 #### Scenario: `emit --dry-run`
 
@@ -142,6 +149,117 @@ RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `arch
 - **CUANDO** se ejecuta `axiom integrations sync --dry-run`
 - **ENTONCES** sale con `1` y explica por stderr que la entrega fallaría, con el error saneado
 - **Y** la operación sigue en la cola con los mismos intentos
+
+### Requirement: Verbo `axiom integrations time record` (RF-INT-32)
+
+`axiom integrations time record --change <cambio> --role <rol> (--hours <horas> | --resolve-pending applied|discarded | --close-only)` NO DEBE escribir horas en la Task del rol: no envía `CompletedWork` ni `RemainingWork`, en ningún caso. Con `--hours` DEBE validar la Task vinculada del rol (RF-ADO-21), registrar en `integrations.yaml` una imputación con `actor` (la identidad git de la persona, la de `change-actor-identity`), `minutes` (las horas por 60 redondeadas al minuto), `date` (la fecha de la imputación), `role`, `item_id` y un `source` único por cierre con la forma `role.close/<rol>/<n>`, con `<n>` correlativo desde 1 entre las imputaciones del rol, y DEBE dar el recordatorio de imputarlas en el tracker: en la salida de texto, la línea «Imputa <h> h en la Task <id>: <URL>», y en `--json`, el campo `reminder` con `hours`, `task_id`, `url` (la del vínculo de la Task) y `text`. Así la persona imputa como acostumbre su equipo (con `Remaining Work` o con una extensión de imputación). Las horas son las de la propuesta de `time propose`: en `checkpointed` la persona la corrige antes de confirmarla y en `continuous` se registra sin preguntar. Las horas DEBEN ser un número positivo; cero, negativo o no numérico es un error de uso sin ninguna petición. Si el registro local falla, DEBE terminar con código distinto de cero y `write_failed`, sin tocar el tracker, y la resolución repite el verbo con las mismas `--hours`. En `checkpointed`, `time record` NO DEBE tocar el estado de la Task (lo aplica el evento `role.apply.approved`); en `continuous` DEBE, tras el registro, pasar la Task al estado `task_state_close` con la regla `AdvanceUnlessClosed` del adaptador, que no reabre una Task cerrada (RF-ADO-29), y un fallo de esa transición NO DEBE deshacer el registro y se informa como aviso tipado. En `continuous`, la misma transición de cierre DEBE aplicarse también:
+- tras registrar una imputación recuperada (`time_record_recovered`);
+- tras `--resolve-pending applied`;
+- con `--close-only`, que pasa la Task a `task_state_close` sin registrar horas, para un cierre sin horas que imputar.
+
+`--close-only` es incompatible con `--hours` y con `--resolve-pending`, y en `checkpointed` es un error de uso. Un rol rechazado y aprobado de nuevo PUEDE registrar otra vez: cada cierre usa su propio `source`.
+
+`time record` NO DEBE escribir intenciones en el diario local `.time-pending.yaml`. Ese diario lo escribían, antes de su `PATCH` de horas, las versiones que imputaban en el tracker, para no perder ni duplicar una imputación cuyo `PATCH` se aplicó pero cuyo registro local falló. Es estado local que nunca se publica ni se versiona. Cada intención lleva el rol, el `item_id`, las horas, los minutos, el actor, la fecha, el `source`, la revisión leída y los valores esperados de `CompletedWork` y `RemainingWork`.
+
+`time propose` es de solo lectura también con una intención pendiente: no la reconcilia ni la borra, y avisa `time_pending` con la resolución `axiom integrations time record --change <cambio> --role <rol>`. Al empezar `time record` de un rol con una intención pendiente, el verbo DEBE releer la Task de la intención (su `item_id`, aunque el vínculo del rol haya cambiado) y reconciliarla antes de nada:
+
+- Con la revisión igual a la leída, la intención se borra y el verbo sigue.
+- Con una revisión posterior y los dos valores iguales a los esperados, registra la imputación de la intención, la borra y avisa `time_record_recovered`, sin recordatorio, porque esas horas ya están en el tracker. En esa ejecución, `time record` NO DEBE registrar sus `--hours`.
+- En cualquier otro caso, DEBE rechazar con `time_pending_ambiguous`, mostrando los valores releídos y sin escribir nada. Su resolución nombra `axiom integrations time record --change <cambio> --role <rol> --resolve-pending applied|discarded`.
+
+`--resolve-pending applied` registra la imputación de la intención sin tocar el tracker y la borra; `--resolve-pending discarded` la borra sin registrar nada. `--resolve-pending` es incompatible con `--hours` (error de uso) y, sin intención pendiente del rol, es un error de uso.
+(Previously: `time record` imputaba las horas en la Task con `test /rev`, sumándolas a `CompletedWork` y restándolas de `RemainingWork`, escribía antes una intención en `.time-pending.yaml` y solo registraba la imputación tras una escritura con éxito; un proceso que exige `RemainingWork` vacío en una Task cerrada lo rechazaba con `tracker_rejected`)
+
+#### Scenario: Registro y recordatorio sin escribir horas
+- **DADO** una Task 205 en la revisión 4 con `CompletedWork` 3 y `RemainingWork` 5 y la persona `Ana <ana@x.test>` como actor git
+- **CUANDO** se ejecuta `time record --change x --role fullstack --hours 2`
+- **ENTONCES** el doble no recibe ningún `PATCH` y la Task sigue en la revisión 4 con `CompletedWork` 3 y `RemainingWork` 5
+- **Y** `integrations.yaml` contiene una imputación con actor `Ana <ana@x.test>`, 120 minutos, la fecha de hoy, `role: fullstack`, el `item_id` de la Task y `source: role.close/fullstack/1`
+- **Y** la salida da el recordatorio «Imputa 2 h en la Task 205: <URL de la Task>» y no se escribe `.time-pending.yaml`
+
+#### Scenario: Task cerrada
+- **DADO** un cambio `continuous` cuya Task del rol está en `Closed` y un proceso que rechaza cualquier escritura en ella
+- **CUANDO** se ejecuta `time record --change x --role fullstack --hours 0.5`
+- **ENTONCES** sale con `0`, registra la imputación y da el recordatorio
+- **Y** el doble no recibe ningún `PATCH` y la Task sigue en `Closed`
+
+#### Scenario: Segundo cierre del mismo rol
+- **DADO** una imputación `role.close/fullstack/1` ya registrada y el rol rechazado y aprobado de nuevo
+- **CUANDO** se ejecuta otro `time record` del rol
+- **ENTONCES** se registra una imputación con `source: role.close/fullstack/2` y no choca con la anterior
+
+#### Scenario: Horas inválidas
+- **DADO** `--hours 0`, `--hours -1` o `--hours mucho`
+- **CUANDO** se ejecuta `time record`
+- **ENTONCES** termina con error de uso, sin ninguna petición y sin tocar `integrations.yaml`
+
+#### Scenario: Registro local fallido
+- **DADO** un `integrations.yaml` que no se puede escribir
+- **CUANDO** se ejecuta `time record --change x --role fullstack --hours 2`
+- **ENTONCES** termina con código distinto de cero y `write_failed`, con la resolución `axiom integrations time record --change x --role fullstack --hours 2`
+- **Y** el doble no recibe ningún `PATCH` y no se escribe `.time-pending.yaml`
+
+#### Scenario: `checkpointed` no toca el estado
+- **DADO** un cambio sellado `checkpointed` con la compuerta `role-apply:fullstack` aprobada
+- **CUANDO** se ejecuta `time record`
+- **ENTONCES** el doble no recibe ningún cambio de estado de la Task
+
+#### Scenario: `continuous` aplica el estado de cierre
+- **DADO** un cambio sellado `continuous` y `task_state_close` igual a `Tech Review`
+- **CUANDO** se ejecuta `time record` con éxito
+- **ENTONCES** la Task queda en `Tech Review`
+
+#### Scenario: Fallo de la transición en `continuous`
+- **DADO** un cambio `continuous` y un estado de cierre inexistente en el proceso
+- **CUANDO** se ejecuta `time record`
+- **ENTONCES** la imputación queda registrada
+- **Y** la salida incluye un aviso tipado con los estados válidos y el código de salida es 0
+
+#### Scenario: Intención heredada ya aplicada
+- **DADO** una intención pendiente de una versión anterior: 2 h sobre la Task leída en la revisión 4, con `CompletedWork` 3 y `RemainingWork` 5, que esperaba 5 y 3
+- **CUANDO** se ejecuta `time record --change x --role fullstack --hours 2` y la Task está en la revisión 5 con `CompletedWork` 5 y `RemainingWork` 3
+- **ENTONCES** se registra la imputación de la intención con su `source` y se avisa `time_record_recovered`, sin recordatorio
+- **Y** el doble no recibe ningún `PATCH` de horas y `.time-pending.yaml` ya no tiene la intención del rol
+
+#### Scenario: Intención no aplicada
+- **DADO** una intención pendiente con la revisión leída 4 y la Task todavía en la revisión 4
+- **CUANDO** se ejecuta `time record --change x --role fullstack --hours 2`
+- **ENTONCES** la intención se borra y las horas se registran por el flujo normal, con su recordatorio y sin escribirlas en la Task
+
+#### Scenario: Intención ambigua
+- **DADO** una intención pendiente con la revisión leída 4 y valores esperados `CompletedWork` 5 y `RemainingWork` 3, y la Task en la revisión 6 con `CompletedWork` 7
+- **CUANDO** se ejecuta `time record` del rol
+- **ENTONCES** se rechaza con `time_pending_ambiguous`, con los valores releídos y la resolución `axiom integrations time record --change x --role fullstack --resolve-pending applied|discarded`
+- **Y** no se escribe nada ni en el tracker ni en `integrations.yaml`
+
+#### Scenario: Resolver la intención a mano
+- **DADO** una intención pendiente ambigua del rol `fullstack`
+- **CUANDO** se ejecuta `time record --change x --role fullstack --resolve-pending applied`
+- **ENTONCES** se registra la imputación de la intención sin ninguna petición al tracker y la intención se borra
+- **Y** con `--resolve-pending discarded` la intención se borra sin registrar ninguna imputación
+
+#### Scenario: La intención es estado local
+- **DADO** un `.time-pending.yaml` en la carpeta del cambio
+- **CUANDO** se publican los documentos del cambio con `axiom sdd publish`
+- **ENTONCES** el fichero no se confirma ni se publica
+
+#### Scenario: `time propose` no reconcilia
+- **DADO** una intención pendiente del rol `fullstack`
+- **CUANDO** se ejecuta `time propose --change x --role fullstack`
+- **ENTONCES** la salida incluye el aviso `time_pending` con la resolución `axiom integrations time record --change x --role fullstack`
+- **Y** `.time-pending.yaml` e `integrations.yaml` no cambian
+
+#### Scenario: La reconciliación usa la Task de la intención
+- **DADO** una intención pendiente sobre el `item_id` 205 y el vínculo del rol ya sustituido por la Task 206
+- **CUANDO** se ejecuta `time record --change x --role fullstack --hours 2`
+- **ENTONCES** la reconciliación relee la Task 205, no la 206
+- **Y** el recordatorio de las horas nuevas nombra la Task 206
+
+#### Scenario: Cierre sin horas en `continuous`
+- **DADO** un cambio `continuous` y `task_state_close` igual a `Tech Review`
+- **CUANDO** se ejecuta `time record --change x --role fullstack --close-only`
+- **ENTONCES** la Task queda en `Tech Review` y no se registra ninguna imputación
+- **Y** en un cambio `checkpointed` la misma invocación es un error de uso sin ninguna petición
 
 ### Requirement: Verbo `axiom integrations archive close` (RF-INT-37)
 
@@ -191,6 +309,38 @@ RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `arch
 - **ENTONCES** se rechaza con `change_not_archived` y no hay ninguna petición
 ```
 
+### Capacidad: azure-devops-adapter
+
+```openspec
+## MODIFIED Requirements
+
+### Requirement: Lectura y Escritura de Horas con `test /rev` (RF-ADO-22)
+
+El adaptador DEBE leer `OriginalEstimate`, `RemainingWork` y `CompletedWork` de una Task; un campo ausente en la Task se lee como cero. El adaptador NO DEBE imputar horas: su puerto de Tasks no ofrece ninguna operación que sume a `CompletedWork` o reste de `RemainingWork`, y la imputación la hace la persona en Azure DevOps a partir del recordatorio de `time record` (RF-INT-32). Las únicas escrituras de horas son las de la estimación de la Task: al crearla (RF-ADO-20) y al sustituirla, que fija `OriginalEstimate` y `RemainingWork` en el máximo entre cero y la estimación menos `CompletedWork`. La sustitución DEBE hacerse con `PATCH` bajo RF-ADO-07 (primera operación `test /rev`), y un rechazo de `test /rev` DEBE devolverse como `ErrRevConflict` junto con los valores releídos del servidor, sin reaplicar ni reintentar. Si el proceso no tiene alguno de los campos, DEBE devolver un error tipado que lo nombra, sin escritura parcial.
+(Previously: el adaptador también imputaba `h` horas en una sola modificación con `test /rev` que fijaba `CompletedWork` en el valor leído más `h` y `RemainingWork` en el máximo entre cero y el valor leído menos `h`)
+
+#### Scenario: Lectura con un campo ausente
+- **DADO** una Task con `OriginalEstimate` 4 y sin `CompletedWork` en su lectura
+- **CUANDO** el adaptador la lee
+- **ENTONCES** `CompletedWork` se lee como 0
+
+#### Scenario: Sustitución de la estimación con `rev` vigente
+- **DADO** una Task en la revisión 4 con `OriginalEstimate` 4, `RemainingWork` 1 y `CompletedWork` 3
+- **CUANDO** el adaptador sustituye la estimación por 10 con `rev` 4
+- **ENTONCES** el `PATCH` empieza por `test /rev` con valor 4 y deja `OriginalEstimate` en 10 y `RemainingWork` en 7
+
+#### Scenario: Horas cambiadas a mano en Azure DevOps entre la lectura y la escritura
+- **DADO** una Task leída en la revisión 4 y que el servidor ya tiene en la revisión 5 por un cambio manual
+- **CUANDO** el adaptador sustituye la estimación con `rev` 4
+- **ENTONCES** devuelve `ErrRevConflict` con los valores releídos
+- **Y** el servidor no registra ninguna modificación y el adaptador no reintenta ni reaplica
+
+#### Scenario: Ninguna imputación
+- **DADO** cualquier verbo de tracker o evento del ciclo de vida que llega al adaptador
+- **CUANDO** el adaptador escribe en una Task
+- **ENTONCES** ningún `PATCH` suma a `CompletedWork` ni resta horas imputadas de `RemainingWork`
+```
+
 ## Criterios de aceptación
 
 - `time record --hours <h>` no envía ningún `PATCH` de horas; registra `role.close/<rol>/<n>` y la salida (texto y JSON) lleva el recordatorio con las horas, el identificador y la URL de la Task.
@@ -212,7 +362,8 @@ RF-INT-35 y RF-INT-37 dan `status: no_writes` a `tasks create --dry-run` y `arch
 
 - 2026-12-13: exploración hecha; documento creado con 4 tareas.
 - 2026-12-13: T1 hecha (H-184).
+- 2026-12-13: T2 hecha (H-198, verbo). Se conservan la reconciliación de intenciones heredadas y `--resolve-pending`: quitarlas rompería la compatibilidad con un diario que dejara la versión anterior; `time record` ya no escribe intenciones nuevas y `PutPendingTime` pasa a las pruebas.
 
 ## Candidatos a hallazgo
 
-(ninguno por ahora)
+- **C1.** El Propósito de `openspec/specs/azure-devops-adapter/spec.md` (línea 7) aún dice «la estimación y la imputación de horas, con `test /rev`»; tras H-198 el adaptador no imputa. El Propósito no se cambia con una delta ODD: queda para una corrección de la spec.

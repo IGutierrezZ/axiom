@@ -96,19 +96,6 @@ type EstimateResult struct {
 	Recovered bool // respuesta perdida verificada
 }
 
-// HoursRequest pide imputar Hours a una Task a partir de la lectura previa Base.
-type HoursRequest struct {
-	PortRequest
-	Base  TaskItem // lectura previa: Rev y Hours
-	Hours float64
-}
-
-// HoursResult es el resultado de RecordHours.
-type HoursResult struct {
-	Task      TaskItem
-	Recovered bool // respuesta perdida verificada
-}
-
 // TransitionRule es la regla de avance de estado de una Task.
 type TransitionRule string
 
@@ -177,7 +164,6 @@ type TaskTracker interface {
 	ReadTask(ctx context.Context, req TaskRequest) (TaskItem, error)
 	ValidateTask(ctx context.Context, req TaskRequest) (TaskItem, error)
 	SetEstimate(ctx context.Context, req EstimateRequest) (EstimateResult, error)
-	RecordHours(ctx context.Context, req HoursRequest) (HoursResult, error)
 	TransitionTask(ctx context.Context, req TransitionRequest) (TransitionResult, error)
 	TransitionItem(ctx context.Context, req ItemTransitionRequest) (ItemTransitionResult, error)
 	UpdateSummary(ctx context.Context, req SummaryRequest) (SummaryResult, error)
