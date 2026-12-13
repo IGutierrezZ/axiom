@@ -44,7 +44,7 @@ Tipo: bug
 ## Tareas
 
 - [x] **T1** · H-185: preámbulo de `spec-baseline-integration` sin citas heredadas y entrada de `residues.yaml` borrada. Ruta: inline.
-- [ ] **T2** · H-183: RF-FAN-04 y el manual dicen que la barrera exige el verify del rol aunque `role-apply` esté aprobada. Ruta: inline.
+- [x] **T2** · H-183: RF-FAN-04 y el manual dicen que la barrera exige el verify del rol aunque `role-apply` esté aprobada. Ruta: inline.
 - [ ] **T3** · H-182: retirar `checkbox_in_delta`; las pruebas pasan a afirmar que la casilla se acepta; RF-SPD-05 sin la casilla. Ruta: inline.
 - [ ] **T4** · Cierre: `axiom archive integrate --odd spec-viva-y-baseline`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Ruta: inline.
 
