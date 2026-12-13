@@ -47,7 +47,6 @@ const (
 var (
 	capabilityName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	kindLine       = regexp.MustCompile(`^Tipo:[ \t]*(.*?)[ \t]*$`)
-	checkboxInText = regexp.MustCompile(`^\s*- \[[ xX]\]|^#{2,6}\s+\[[ xX]\]`)
 )
 
 // FeatureDoc es el contenido de un documento ODD que le importa a la spec viva.
@@ -353,16 +352,6 @@ func blockText(block fencedBlock) string {
 	return text.String()
 }
 
-// checkboxLine devuelve la primera línea de la valla con una casilla de tarea.
-func checkboxLine(block fencedBlock) (docLine, bool) {
-	for _, l := range block.lines {
-		if checkboxInText.MatchString(l.text) {
-			return l, true
-		}
-	}
-	return docLine{}, false
-}
-
 // textLineOf es la línea en la que empieza el contenido de la valla.
 func textLineOf(block fencedBlock) int {
 	if len(block.lines) > 0 {
@@ -383,15 +372,11 @@ func parseRequirementBlock(name string, line int, block fencedBlock, add func(co
 		add("delta_unknown_section", line, name, fmt.Sprintf("la delta de la capacidad %s tiene secciones que no son una operación (%s) y se perderían; quítalas o muévelas fuera de la valla", name, strings.Join(delta.Unknown, ", ")))
 		return CapabilityDelta{}, false
 	}
-	if l, ok := checkboxLine(block); ok {
-		add("checkbox_in_delta", l.n, name, fmt.Sprintf("la delta de la capacidad %s contiene una casilla (%s) y el listado del documento la contaría como tarea; reescríbela sin `- [ ]` ni `- [x]`", name, strings.TrimSpace(l.text)))
-		return CapabilityDelta{}, false
-	}
 	return CapabilityDelta{Name: name, Line: line, Delta: delta, Text: text, TextLine: textLineOf(block)}, true
 }
 
 // parseDocumentBlocks valida las vallas `openspec <tipo>` de una capacidad: una por tipo, cada
-// una con una delta `Entries` sin otras secciones ni casillas.
+// una con una delta `Entries` sin otras secciones.
 func parseDocumentBlocks(feature, name string, line int, typed []fencedBlock, add func(code string, line int, subject, message string)) []DocumentDelta {
 	var out []DocumentDelta
 	seen := map[string]bool{}
@@ -410,10 +395,6 @@ func parseDocumentBlocks(feature, name string, line int, typed []fencedBlock, ad
 		}
 		if len(delta.Unknown) > 0 {
 			add("document_unknown_section", block.open, subject, fmt.Sprintf("la valla `openspec %s` de la capacidad %s tiene secciones que no son una operación (%s) y se perderían; quítalas o muévelas fuera de la valla", block.docType, name, strings.Join(delta.Unknown, ", ")))
-			continue
-		}
-		if l, ok := checkboxLine(block); ok {
-			add("checkbox_in_delta", l.n, subject, fmt.Sprintf("la valla `openspec %s` de la capacidad %s contiene una casilla (%s) y el listado del documento la contaría como tarea; reescríbela sin `- [ ]` ni `- [x]`", block.docType, name, strings.TrimSpace(l.text)))
 			continue
 		}
 		out = append(out, DocumentDelta{Capability: name, Type: block.docType, Text: text, File: oddDocRel(feature), Line: line, TextLine: textLineOf(block)})

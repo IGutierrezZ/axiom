@@ -35,7 +35,7 @@ Tipo: bug
 
 ## Alcance
 
-- `internal/livespec/odddoc.go` (+ `odddoc_test.go`, `typed_odd_test.go`); `internal/dashboard/odd_livespec_test.go` solo si la coordinadora lo autoriza (la ficha excluye `internal/dashboard`).
+- `internal/livespec/odddoc.go` (+ `odddoc_test.go`, `typed_odd_test.go`); `internal/dashboard/odd_livespec_test.go`, solo la prueba de `:51-61`: **excepción autorizada por la coordinadora** (2026-12-13), porque la ficha excluye `internal/dashboard`; ante un conflicto al rebasar se conserva lo de S54.
 - `docs/manual-de-inicio.md` (compuertas de bloque formales).
 - `openspec/specs/spec-baseline-integration/spec.md` (edición directa del preámbulo) e `internal/idmigration/residues.yaml` (solo su entrada).
 - Spec viva: RF-SPD-05 de `spec-typed-documents` y RF-FAN-04 de `multi-role-fan-out`.
@@ -44,8 +44,8 @@ Tipo: bug
 ## Tareas
 
 - [x] **T1** · H-185: preámbulo de `spec-baseline-integration` sin citas heredadas y entrada de `residues.yaml` borrada. Ruta: inline.
-- [x] **T2** · H-183: RF-FAN-04 y el manual dicen que la barrera exige el verify del rol aunque `role-apply` esté aprobada. Ruta: inline.
-- [ ] **T3** · H-182: retirar `checkbox_in_delta`; las pruebas pasan a afirmar que la casilla se acepta; RF-SPD-05 sin la casilla. Ruta: inline.
+- [x] **T2** · H-183: RF-FAN-04 y el manual dicen que la barrera exige el verify del rol aunque `role-apply` esté aprobada; prueba `TestEvaluateBarrierIgnoresApprovedRoleApplyGateWithoutVerifyReport` (`internal/multirole`). Ruta: inline.
+- [x] **T3** · H-182: retirar `checkbox_in_delta`; las pruebas pasan a afirmar que la casilla se acepta; RF-SPD-05 sin la casilla. Ruta: inline.
 - [ ] **T4** · Cierre: `axiom archive integrate --odd spec-viva-y-baseline`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Ruta: inline.
 
 Ruta de todas las tareas: inline (unidades de menos de 100 líneas, sin disparadores de delegación).
@@ -134,8 +134,9 @@ En la sección `## Spec viva` de `odd/tasks/<feature>.md`, cada `### Capacidad: 
 
 ## Candidatos a hallazgo
 
-(ninguno por ahora)
+- **Título de `spec-baseline-integration`.** Tras H-185 la capacidad solo conserva RF-BAS-01 (consulta de un requisito de la baseline), pero su título sigue siendo «Integración de los Cambios en la Baseline del Proyecto (INC-24)» y su cabecera cita la rebanada de integración de `inc-24`. La decisión del triaje solo cubre el Propósito y los Términos; renombrarla o reubicar RF-BAS-01 queda para el usuario.
 
 ## Progreso
 
 - 2026-12-13: exploración hecha; pregunta enviada a la coordinadora sobre `internal/dashboard/odd_livespec_test.go`.
+- 2026-12-13: T1 en `8e802a584` (`grep` sin `REQ-24.` en la spec). T2 en `2d7eaac78`. T3: regla retirada en `internal/livespec` y pruebas cambiadas; `gofmt -l` vacío, `go vet ./internal/livespec ./internal/multirole` limpio, deadcode sin funciones nuevas, `axiom archive integrate --odd spec-viva-y-baseline --check` compone `multi-role-fan-out` y `spec-typed-documents`. La coordinadora autoriza cambiar solo `TestParseODDDocIgnoresCheckboxesInsideFencesAndTheDeltaStillMayNotHaveThem`, que pasa a `...AndTheDeltaMayHaveThem` y afirma que el documento es válido; `go vet ./internal/dashboard` limpio.
