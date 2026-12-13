@@ -46,7 +46,7 @@ Tipo: bug
 - [x] **T1** · H-185: preámbulo de `spec-baseline-integration` sin citas heredadas y entrada de `residues.yaml` borrada. Ruta: inline.
 - [x] **T2** · H-183: RF-FAN-04 y el manual dicen que la barrera exige el verify del rol aunque `role-apply` esté aprobada; prueba `TestEvaluateBarrierIgnoresApprovedRoleApplyGateWithoutVerifyReport` (`internal/multirole`). Ruta: inline.
 - [x] **T3** · H-182: retirar `checkbox_in_delta`; las pruebas pasan a afirmar que la casilla se acepta; RF-SPD-05 sin la casilla. Ruta: inline.
-- [ ] **T4** · Cierre: `axiom archive integrate --odd spec-viva-y-baseline`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Ruta: inline.
+- [x] **T4** · Cierre: `axiom archive integrate --odd spec-viva-y-baseline`, revisión de `TestProductionSizesDoNotGrow` y `TestRepositoryLegacyIDResidues`. Ruta: inline.
 
 Ruta de todas las tareas: inline (unidades de menos de 100 líneas, sin disparadores de delegación).
 
@@ -140,3 +140,4 @@ En la sección `## Spec viva` de `odd/tasks/<feature>.md`, cada `### Capacidad: 
 
 - 2026-12-13: exploración hecha; pregunta enviada a la coordinadora sobre `internal/dashboard/odd_livespec_test.go`.
 - 2026-12-13: T1 en `8e802a584` (`grep` sin `REQ-24.` en la spec). T2 en `2d7eaac78`. T3: regla retirada en `internal/livespec` y pruebas cambiadas; `gofmt -l` vacío, `go vet ./internal/livespec ./internal/multirole` limpio, deadcode sin funciones nuevas, `axiom archive integrate --odd spec-viva-y-baseline --check` compone `multi-role-fan-out` y `spec-typed-documents`. La coordinadora autoriza cambiar solo `TestParseODDDocIgnoresCheckboxesInsideFencesAndTheDeltaStillMayNotHaveThem`, que pasa a `...AndTheDeltaMayHaveThem` y afirma que el documento es válido; `go vet ./internal/dashboard` limpio.
+- 2026-12-13: T3 en `a75afe778`. T4: `axiom archive integrate --odd spec-viva-y-baseline` compone RF-FAN-04 y RF-SPD-05 (sin provisionales: el documento no cambia). Guardas revisadas a mano: la única función de producción tocada (`parseRequirementBlock`, `parseDocumentBlocks` de `internal/livespec/odddoc.go`) se acorta (`TestProductionSizesDoNotGrow`), y el diff contra `origin/main` no añade ningún `REQ-n.m` (`TestRepositoryLegacyIDResidues`). Las pruebas se confirman en la CI de la PR.
