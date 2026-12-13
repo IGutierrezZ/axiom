@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -450,5 +451,54 @@ func TestEnsureWorkModeDecisionKeepsTheExceptionsAndThePromotionAnswers(t *testi
 				t.Errorf("la invocación %q debe conservar %q", choice.Invocation, want)
 			}
 		}
+	}
+}
+
+// H-194 (RF-BRA-29): el `--promotion <repo>=<modo>` dado antes del sellado para un repositorio de
+// código que aún no está en el plan queda guardado en el registro; el sellado lo congela en la
+// instantánea con su base efectiva y el `ensure` que sigue lo resuelve con origen `snapshot`, sin
+// repetirlo. No es una excepción de nombres: la instantánea no lleva `exceptions`.
+func TestEnsurePromotionGivenBeforeSealingIsSavedAndFrozenInTheSnapshot(t *testing.T) {
+	t.Parallel()
+	roles := map[string][]string{"backend": {"repo-a"}, "frontend": {"repo-b"}}
+	master, specs := newMultirepo(t, roles, "repo-a", "repo-b")
+	develop := map[string]string{}
+	for _, name := range []string{"repo-specs", "repo-a", "repo-b"} {
+		_, develop[name] = twoStageBranches(t, filepath.Join(master, name))
+	}
+	writeFile(t, filepath.Join(master, "axiom.yaml"), configFor("multirepo", "repo-specs", roles, twoStageGit))
+
+	before := ensurePromoted(t, EnsureRequest{CWD: master, Change: "x", Promotions: []branch.PromotionRequest{{Repository: "repo-b", Mode: branch.PromotionRelease}}})
+
+	wantReady(t, before)
+	wantWarning(t, before, "--promotion repo-b=release queda guardado")
+	if got := loadRecordAt(t, specs, branch.LaneSDD, "x").Exceptions.Promotions; !reflect.DeepEqual(got, map[string]branch.Promotion{"repo-b": branch.PromotionRelease}) {
+		t.Fatalf("modos guardados = %v, se esperaba repo-b=release", got)
+	}
+
+	snapshot := snapshotOf(t, master, "x", "backend", "frontend")
+	for _, entry := range snapshot.Repositories {
+		switch {
+		case entry.Name == "repo-b" && (entry.Promotion != "release" || entry.Base != "develop"):
+			t.Errorf("repo-b en la instantánea = %+v, se esperaba promotion release y base develop", entry)
+		case entry.Name == "repo-a" && (entry.Promotion != "" || entry.Base != "master"):
+			t.Errorf("repo-a en la instantánea = %+v, se esperaba sin modo y base master", entry)
+		}
+	}
+	if snapshot.Exceptions != nil {
+		t.Errorf("el modo guardado no es una excepción de nombres: exceptions = %+v", snapshot.Exceptions)
+	}
+
+	sealWithSnapshot(t, specs, "x", snapshot, "backend", "frontend")
+	after := ensurePromoted(t, EnsureRequest{CWD: master, Change: "x"})
+
+	wantReady(t, after)
+	for _, repository := range after.Repositories {
+		if repository.Name == "repo-b" {
+			wantPromotion(t, repository, branch.PromotionRelease, branch.PromotionSourceSnapshot)
+		}
+	}
+	if got := runGit(t, filepath.Join(master, "repo-b"), "rev-parse", "feat/x"); got != develop["repo-b"] {
+		t.Errorf("repo-b: feat/x sale de %s, se esperaba develop (%s)", got, develop["repo-b"])
 	}
 }

@@ -532,6 +532,14 @@ func (r Result) writeExceptions(stdout io.Writer) {
 		}
 		flags = append(flags, flag)
 	}
+	// H-194: un `--promotion <repo>=<modo>` guardado antes del sellado se lee igual.
+	for _, repository := range slices.Sorted(maps.Keys(r.Exceptions.Promotions)) {
+		flag := "--promotion " + repository + "=" + string(r.Exceptions.Promotions[repository])
+		if !slices.ContainsFunc(r.Repositories, func(described RepositoryResult) bool { return described.Name == repository }) {
+			flag += " (" + repository + " entra en el plan al sellar el kickoff)"
+		}
+		flags = append(flags, flag)
+	}
 	fmt.Fprintf(stdout, "Excepciones registradas: %s\n", strings.Join(flags, ", "))
 }
 

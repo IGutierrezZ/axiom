@@ -414,10 +414,10 @@ func TestEnsurePromotionPerRepositoryBeforeSealing(t *testing.T) {
 		wantReady(t, result)
 		warned := false
 		for _, warning := range result.Warnings {
-			warned = warned || (strings.Contains(warning, "--promotion repo-backend=branch no tiene efecto todavía") && strings.Contains(warning, "al sellar"))
+			warned = warned || (strings.Contains(warning, "--promotion repo-backend=branch queda guardado") && strings.Contains(warning, "no hace falta repetirlo"))
 		}
 		if !warned {
-			t.Errorf("avisos = %q, se esperaba el de que --promotion repo-backend=branch se aplica tras sellar", result.Warnings)
+			t.Errorf("avisos = %q, se esperaba el de que --promotion repo-backend=branch queda guardado para el sellado", result.Warnings)
 		}
 	})
 

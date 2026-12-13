@@ -188,6 +188,9 @@ type Exceptions struct {
 	// repositorio del plan, por su nombre (el mismo de `--promotion <repo>=…`). Gana a Branch en
 	// ese repositorio. Se omite vacío para no cambiar los registros de antes.
 	Branches map[string]string `json:"branches,omitempty"`
+	// Promotions son los `--promotion <repo>=<modo>` dados antes del sellado para un repositorio que
+	// aún no está en el plan (H-194): el sellado los lleva a la instantánea. Se omite vacío.
+	Promotions map[string]Promotion `json:"promotions,omitempty"`
 }
 
 // BranchFor es el `--branch` que rige en un repositorio: el cualificado con su nombre o, si no lo
@@ -204,7 +207,7 @@ func (e Exceptions) HasBranch() bool { return e.Branch != "" || len(e.Branches) 
 
 // IsZero dice si no hay ninguna excepción.
 func (e Exceptions) IsZero() bool {
-	return e.Prefix == "" && e.Base == "" && e.Kind == "" && !e.HasBranch()
+	return e.Prefix == "" && e.Base == "" && e.Kind == "" && !e.HasBranch() && len(e.Promotions) == 0
 }
 
 // WorktreeEntry es un worktree que git conoce (`git worktree list --porcelain`).
