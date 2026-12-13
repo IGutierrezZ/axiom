@@ -286,7 +286,7 @@ mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 2px}
       </ol></div>
   </div>
   <div class="note">Usa <kbd>←</kbd> y <kbd>→</kbd> para pasar de apartado y <kbd>/</kbd> para buscar. El manual recuerda qué apartados ya has visto.</div>
-  <div class="video" data-video="00-bienvenida" data-dur="1 min" data-shots="Panel abierto en Inicio con un proyecto de ejemplo|Agente Claude Code en un worktree trabajando un cambio|El mismo cambio en Incrementos del panel"></div>
+  <div class="video" data-video="00-bienvenida" data-ready data-dur="51 s" data-shots="Axiom prepara a tus agentes|Tres piezas: binario, proyecto y agentes|El orden normal en cuatro pasos|Panel abierto en Inicio"></div>
 </section>
 
 <!-- ========================================================= 2 -->
@@ -335,7 +335,7 @@ axiom version</pre></div>
     <tr><td><code>axiom uninstall --all</code></td><td>Retira todo lo de Axiom del proyecto. Con <code>--scope global --purge-state</code> borra también el estado de la máquina.</td></tr>
   </table></div>
   <div class="note">Desde el panel: <b>Ecosistema → Estado → Actualizar</b>, con selector de canal estable o <code>main</code>.</div>
-  <div class="video" data-video="01-instalar" data-dur="1–2 min" data-shots="PowerShell ejecutando install.ps1 y la verificación de firma|axiom version|axiom doctor con todo en verde|Ecosistema → Estado → Actualizar en el panel"></div>
+  <div class="video" data-video="01-instalar" data-ready data-dur="57 s" data-shots="Binario de release firmado, sin Go|PowerShell con install.ps1|axiom version en una terminal nueva|axiom doctor y su remedio|axiom upgrade y axiom sync|Ecosistema → Estado → Actualizar|Linux y macOS con install.sh"></div>
 </section>
 
 <!-- ========================================================= 3 -->
@@ -361,7 +361,7 @@ axiom version</pre></div>
     <tr><td><code>axiom workspace validate</code></td><td>Valida el <code>axiom.yaml</code> del proyecto.</td></tr>
   </table></div>
   <div class="note">En el panel, el selector de proyecto (arriba a la izquierda) tiene <b>Añadir proyecto…</b>, que abre «Vincular o inicializar proyecto en Axiom». Si el repositorio no está gobernado, Inicio ofrece <b>Inicializar proyecto con Axiom (1 clic)</b>.</div>
-  <div class="video" data-video="02-proyecto" data-dur="2 min" data-shots="axiom init en un repositorio de ejemplo con sus preguntas|axiom.yaml generado|axiom project list|Panel: Añadir proyecto… y el diálogo de vincular|axiom install --dry-run y axiom install"></div>
+  <div class="video" data-video="02-proyecto" data-ready data-dur="50 s" data-shots="Inicializar o adoptar un proyecto|Panel ante un repositorio sin gobernar|axiom init en un repositorio de ejemplo|axiom install --dry-run y axiom project list|axiom project add si ya trae axiom.yaml"></div>
 </section>
 
 <!-- ========================================================= 4 -->
@@ -373,7 +373,7 @@ axiom version</pre></div>
     <div class="ypanel card" id="ydesc"><h4>Elige una clave</h4><p style="color:var(--text-2)">Las líneas con fondo al pasar el ratón tienen explicación.</p></div>
   </div>
   <div class="note">Se edita a mano o desde el panel: <b>Ajustes → Proyecto</b>. La plantilla comentada completa está en <code>axiom.example.yaml</code>. Tras cambiarlo, cada persona ejecuta <code>axiom sync</code> para que sus agentes lo apliquen.</div>
-  <div class="video" data-video="03-equipo" data-dur="1–2 min" data-shots="axiom.yaml abierto en el editor|Ajustes → Proyecto en el panel cambiando el carril de trabajo|axiom sync aplicando el cambio"></div>
+  <div class="video" data-video="03-equipo" data-ready data-dur="48 s" data-shots="axiom.yaml, versionado con el código|El axiom.yaml que crea axiom init|Carril, prefijo de rama y versión mínima|Ajustes → Proyecto en el panel|axiom sync en cada máquina"></div>
 </section>
 
 <!-- ========================================================= 5 -->
@@ -401,7 +401,7 @@ axiom project add --worktree-mode worktree --worktree-root D:/wt C:/repos/portal
   </div>
   <h2>Pon a prueba: ¿equipo o personal?</h2>
   <div class="card quiz" data-widget="donde" style="padding:0"></div>
-  <div class="video" data-video="04-personal" data-dur="1 min" data-shots="Ajustes → Preferencias personales|Cambio de modo de trabajo a in_place y guardar|axiom autofetch status"></div>
+  <div class="video" data-video="04-personal" data-ready data-dur="49 s" data-shots="Equipo frente a lo tuyo|workspaces.json y state.json|Ajustes → Preferencias personales|axiom autofetch status|Los modelos por fase, también tuyos"></div>
 </section>
 
 <!-- ========================================================= 6 -->
@@ -420,7 +420,7 @@ axiom project add --worktree-mode worktree --worktree-root D:/wt C:/repos/portal
     <tr><td><code>--rotate-secret</code></td><td>Invalida las sesiones abiertas.</td></tr>
   </table></div>
   <div class="note">El panel se puede instalar como aplicación (botón <b>Instalar aplicación</b> de la barra superior).</div>
-  <div class="video" data-video="05-panel" data-dur="3 min" data-shots="Inicio con Necesita atención y Flujo SDD|Incrementos en Tablero y en Lista|Detalle de un incremento con sus seis pestañas|Specs vivas|Skills y el buzón de propuestas|Ecosistema: Estado, Agentes, Modelos, Respaldos, Diagnóstico|Integraciones|Ajustes"></div>
+  <div class="video" data-video="05-panel" data-ready data-dur="84 s" data-shots="axiom ui, solo en tu máquina|Inicio|Incrementos y el detalle de un cambio|Specs vivas|Skills y el buzón de propuestas|Ecosistema y sus cinco pestañas|Integraciones|Ajustes"></div>
 </section>
 
 <!-- ========================================================= 7 -->
@@ -467,7 +467,7 @@ axiom sync
 <span class="c"># solo un agente</span>
 axiom sync --agent claude-code</pre></div>
   <div class="note">Panel: <b>Ecosistema → Agentes</b> detecta qué agentes tienes (<i>Detectar de nuevo</i>) y <b>Ecosistema → Estado → Sincronizar</b> hace el <code>sync</code>.</div>
-  <div class="video" data-video="06-agentes" data-dur="2 min" data-shots="axiom install --dry-run con dos agentes|Carpeta .claude/ tras instalar|Ecosistema → Agentes|axiom sync"></div>
+  <div class="video" data-video="06-agentes" data-ready data-dur="49 s" data-shots="Qué recibe cada agente|axiom install --agent … --dry-run|Ecosistema → Agentes|axiom sync tras cambiar versión o axiom.yaml|Las skills, en tu agente"></div>
 </section>
 
 <!-- ========================================================= 8 -->
@@ -527,7 +527,7 @@ axiom skill list --inbox
 axiom skill approve &lt;nombre&gt;
 axiom skill reject &lt;nombre&gt;</pre></div>
   <div class="note">Lo mismo en el panel: <b>Skills → Analizar stack</b> y el <b>Buzón de propuestas</b> con <i>Aprobar</i> y <i>Rechazar</i>.</div>
-  <div class="video" data-video="07-flujo" data-dur="3 min" data-shots="Pedir un cambio a Claude Code y ver el documento odd/tasks creado|Commit por tarea|/sdd-new y la parada de la spec con sus tres salidas|El incremento avanzando en el panel|Skills → Buzón de propuestas"></div>
+  <div class="video" data-video="07-flujo" data-ready data-dur="78 s" data-shots="Dos carriles: ODD y SDD|ODD: explora, documento de tareas, rama propia, commit por tarea|Un documento ODD real y su git log|SDD: siete fases y paradas de revisión|workflow.lane decide el carril (por defecto, SDD)|Incrementos y el detalle de un cambio archivado"></div>
 </section>
 
 <!-- ========================================================= 9 -->
@@ -583,7 +583,7 @@ axiom restore latest</pre></div><p>Panel: <b>Ecosistema → Respaldos → Crear 
   <details class="card" style="margin-bottom:8px"><summary><b>El panel dice que ya está activo</b></summary><p style="margin-top:8px">Ya hay un panel en ese puerto y Axiom lo reutiliza. Usa <code>--port</code> para abrir otro.</p></details>
   <details class="card" style="margin-bottom:8px"><summary><b>Mi agente no ve las skills nuevas</b></summary><p style="margin-top:8px">Ejecuta <code>axiom sync</code> desde la raíz del proyecto y abre una sesión nueva del agente. <code>axiom skill-registry refresh --force</code> regenera el registro.</p></details>
   <details class="card"><summary><b>¿Dónde está la documentación completa?</b></summary><p style="margin-top:8px"><code>docs/manual-de-inicio.md</code> (referencia larga), <code>docs/usage.md</code> (CLI y panel), <code>docs/agents.md</code> (agentes) y <code>docs/opencode-profiles.md</code> (perfiles de OpenCode).</p></details>
-  <div class="video" data-video="09-problemas" data-dur="1 min" data-shots="axiom doctor con un aviso|Ecosistema → Diagnóstico y descarga del paquete|Ecosistema → Respaldos"></div>
+  <div class="video" data-video="09-problemas" data-ready data-dur="43 s" data-shots="Tres pasos cuando algo no cuadra|axiom doctor y su remedio|Ecosistema → Diagnóstico|Ecosistema → Respaldos|axiom restore --list y latest"></div>
 </section>
 
   <div class="foot"><span>Manual interactivo de Axiom · <span class="mono">docs/manual/index.html</span></span><span>Los ejemplos usan datos inventados.</span></div>

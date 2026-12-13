@@ -46,7 +46,16 @@ Un manual de usuario interactivo en HTML que se recorra por menú y enseñe, de 
 
 - [x] **T1 · Manual HTML interactivo.** `docs/manual/index.html` autocontenido: menú lateral, buscador, tema claro/oscuro, recorridos paso a paso con terminal simulado y botón de copiar, maqueta navegable del panel, comparador equipo/personal, configurador de modelos que genera el fragmento resultante, y hueco de vídeo por sección. Evidencia: servido en `127.0.0.1` y recorrido en el navegador de la app: 11 apartados, 21 terminales con cabecera, 10 huecos de vídeo, simulador del panel (Ecosistema → Modelos), asistente multirepo, configurador de Claude y OpenCode y filtro de la chuleta funcionando, sin errores de JavaScript. Comandos contrastados con el código: `install`/`sync --agent` como lista (`internal/cli/install.go:33`, `internal/cli/sync.go:124`), `restore --list|latest|<id>` (`internal/cli/restore.go:109`). Los vídeos se activan con `data-ready` para no provocar 404 mientras no existen.
 - [x] **T2 · Desfases de la documentación.** Corregir en los `.md` lo que el código contradice (lista abajo). Evidencia: los nueve desfases corregidos. T1 en `c8ca38bad`. Comprobado antes de escribir: el overlay de OpenCode tiene 17 agentes (lectura de `internal/assets/opencode/sdd-overlay-multi.json`); `gate_policy` admite `blocking`, `deferred` y `optional` (`internal/multirole/types.go:44-53`); `axiom init --name` toma por defecto el nombre del directorio (`cmd/axiom/main.go:1612`). Ninguna prueba Go fija los textos cambiados (búsqueda en `*.go`).
-- [ ] **T3 · Vídeos.** Piloto hecho; el resto, pendiente de que el usuario valide el piloto. Flujo en `docs/manual/videos.md`: proyecto HyperFrames `axiom-manual` en la carpeta de edición de vídeo del usuario, capturas reales del panel con Chrome sin interfaz (sin pulsar «Guardar»), locución edge-tts Elvira con grafía fonética, tiempos medidos con Whisper. Evidencia del piloto `08-modelos`: `hyperframes check` sin errores ni avisos; revisión de fotogramas (se corrigió un encuadre que ocultaba la columna Fase); transcripción del render correcta; −16 LUFS; 46,3 s, 1080p30, 4,3 MB; se reproduce en el manual con portada. Pendiente de decidir: si los MP4 se versionan en el repositorio (≈4 MB cada uno) o van fuera; por ahora `docs/manual/videos/*.mp4|jpg` no entran en el commit.
+- [x] **T3 · Vídeos.** Los diez montados y activados en el manual. Flujo en `docs/manual/videos.md`: un proyecto HyperFrames por vídeo en `manual-axiom/` de la carpeta de edición de vídeo del usuario, con lo común en `manual-axiom/comun/`, capturas reales del panel con Chrome sin interfaz (sin pulsar «Guardar»), locución edge-tts Elvira con grafía fonética, tiempos medidos con Whisper. Evidencia del piloto `08-modelos`: `hyperframes check` sin errores ni avisos; revisión de fotogramas (se corrigió un encuadre que ocultaba la columna Fase); transcripción del render correcta; −16 LUFS; 46,3 s, 1080p30, 4,3 MB; se reproduce en el manual con portada. Pendiente de decidir por el usuario: si los MP4 (≈34 MB los diez) se versionan en el repositorio o van fuera; por ahora `docs/manual/videos/*.mp4|jpg` no entran en el commit.
+
+### T3 · resto de vídeos (aprobado el piloto el 2026-12-13)
+
+- Ruta: escritores delegados (`odd-worker`, sonnet), uno por vídeo, en tres tandas de tres, por **paralelismo** (nueve unidades independientes, cada una con su carpeta de proyecto y sus dos ficheros de salida, de varios minutos cada una) y por **contexto** del padre. Brief común: `manual-axiom/comun/BRIEF.md` en la carpeta de edición de vídeo. El padre revisa hoja de contactos y transcripción de cada uno y activa `data-ready`.
+- Proyecto inventado para init/install/ajustes: `comun/tools/crear_demo.sh` con `AXIOM_STATE_DIR` aislado (comprobado: `axiom init` escribe el registro en ese directorio, `internal/hub/manager.go:39`, `internal/system/user_paths.go:10`).
+- [x] Tanda 1: 00-bienvenida (51 s), 01-instalar (57 s), 02-proyecto (50 s). Revisados con hoja de fotogramas del MP4 final; 02 se renombró a `02-proyecto.*` (el brief fija ahora el nombre completo).
+- [x] Tanda 2: 03-equipo (48 s), 04-personal (49 s, segunda pasada: cámara a ×1,45 en Preferencias personales porque el texto quedaba en ~12 px), 05-panel (84 s). En 05 se sanearon en el DOM las rutas del aviso de Inicio antes de capturar.
+- [x] Tanda 3: 06-agentes (49 s), 07-flujo (78 s, segunda pasada: decía que ODD es el carril por defecto y el código fija SDD, `internal/workspace/workflow.go:26`), 09-problemas (43 s).
+- Verificación conjunta: los diez huecos con `data-ready`, servidos en `127.0.0.1` y cargados en el navegador de la app (10/10 con `readyState` 4, duraciones 51, 57, 50, 48, 49, 84, 49, 78, 46 y 43 s, sin errores). Planos (`data-shots`) reescritos según lo que muestra cada vídeo.
 
 ## Desfases detectados (para T2)
 
@@ -69,7 +78,9 @@ Un manual de usuario interactivo en HTML que se recorra por menú y enseñe, de 
 ## Progreso
 
 - 2026-12-12: exploración hecha; worktree creado; documento registrado.
+- 2026-12-12: T1 (`c8ca38bad`), T2 (`ce24d5138`), piloto de T3 (`a92dd5f00`).
+- 2026-12-13: T3 completa: nueve vídeos más en tres tandas de escritores delegados; dos segundas pasadas (04 legibilidad, 07 carril por defecto).
 
 ## Siguiente paso
 
-T1.
+Decidir dónde viven los MP4 (repositorio o alojamiento externo); después, PR a cargo del usuario.
