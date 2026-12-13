@@ -167,8 +167,8 @@ func TestCharacterization_EditAuthorityMissingBlocksApplyAndArchive(t *testing.T
 		t.Fatal(err)
 	}
 	exactBlockedReasons(t, "edit authority missing", status.BlockedReasons, []string{
-		fmt.Sprintf("blocked(edit_authority_missing): tasks.md targets edit paths outside the authorized edit roots: \"%s\"; edit tasks.md so every work unit stays inside the authorized edit roots, or grant this change edit authority for the named paths, or mark a read-only input with (read-only) right after its backticked path", canonicalOutside),
-		fmt.Sprintf("Run `axiom sdd continue \"%s\" --cwd \"%s\"` with authorized change-directory writes to prepare the required marker; this grants no edit roots.", change, root),
+		fmt.Sprintf("blocked(edit_authority_missing): tasks.md apunta a rutas de edición fuera de las raíces de edición autorizadas: \"%s\"; edita tasks.md para que cada unidad de trabajo quede dentro de las raíces autorizadas, concede a este cambio autoridad de edición sobre esas rutas o marca una entrada de solo lectura con (read-only) justo después de su ruta entre comillas invertidas", canonicalOutside),
+		fmt.Sprintf("Ejecuta `axiom sdd continue \"%s\" --cwd \"%s\"` con permiso de escritura en la carpeta del cambio para preparar el marcador que hace falta; esto no concede ninguna raíz de edición.", change, root),
 	})
 }
 

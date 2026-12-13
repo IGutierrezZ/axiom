@@ -733,7 +733,7 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 	if len(unauthorizedRoots) != 0 {
 		if instance == "" {
 			blockedReasons.genuine = append(blockedReasons.genuine, fmt.Sprintf(
-				"Run `axiom sdd continue %s --cwd %s` with authorized change-directory writes to prepare the required marker; this grants no edit roots.",
+				"Ejecuta `axiom sdd continue %s --cwd %s` con permiso de escritura en la carpeta del cambio para preparar el marcador que hace falta; esto no concede ninguna raíz de edición.",
 				pathquote.Quote(changeName), pathquote.Quote(workspaceRoot),
 			))
 		} else {

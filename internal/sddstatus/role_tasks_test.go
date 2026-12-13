@@ -229,7 +229,7 @@ func TestMultiRoleEditAuthorityUnitesTheRootsOfEveryRole(t *testing.T) {
 	}
 	wantAPI, wantUI := realPath(t, apiRepo), realPath(t, uiRepo)
 	reasons := strings.Join(status.BlockedReasons, "\n")
-	for _, want := range []string{"blocked(edit_authority_missing): tasks.backend.md, tasks.frontend.md target edit paths", wantAPI, wantUI} {
+	for _, want := range []string{"blocked(edit_authority_missing): tasks.backend.md, tasks.frontend.md apuntan a rutas de edición", wantAPI, wantUI} {
 		if !strings.Contains(reasons, want) {
 			t.Fatalf("blockedReasons = %q, want it to contain %q", reasons, want)
 		}
@@ -251,7 +251,7 @@ func TestMultiRoleEditAuthorityUnitesTheRootsOfEveryRole(t *testing.T) {
 	}
 	// The later work unit of the backend plan is informational only.
 	notes := strings.Join(status.Notes, "\n")
-	if !strings.Contains(notes, "note(future_edit_roots): a later work unit in tasks.backend.md") || strings.Contains(strings.Join(status.BlockedReasons, "\n"), "later-repo") {
+	if !strings.Contains(notes, "note(future_edit_roots): una unidad de trabajo posterior de tasks.backend.md") || strings.Contains(strings.Join(status.BlockedReasons, "\n"), "later-repo") {
 		t.Fatalf("notes = %q, want the future root reported in notes naming tasks.backend.md, not as a blocker", notes)
 	}
 
@@ -300,7 +300,7 @@ func TestSingleSealedRoleWithOwnTasksFileResolvesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertArtifact(t, status, "tasks", ArtifactDone)
-	if reasons := strings.Join(status.BlockedReasons, "\n"); !strings.Contains(reasons, "blocked(edit_authority_missing): tasks.backend.md targets edit paths") {
+	if reasons := strings.Join(status.BlockedReasons, "\n"); !strings.Contains(reasons, "blocked(edit_authority_missing): tasks.backend.md apunta a rutas de edición") {
 		t.Fatalf("blockedReasons = %q, want the singular tasks.backend.md wording", reasons)
 	}
 }

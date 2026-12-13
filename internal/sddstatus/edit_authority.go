@@ -392,7 +392,7 @@ func withinAnyRoot(target string, roots []string) bool {
 // the named paths, or mark a genuine read-only input with `(read-only)`.
 //
 // files names the plan files that carry those targets; none means the shared
-// tasks.md, and the text is then the historical string byte for byte.
+// tasks.md. The token stays in English; the text is in Spanish (H-193).
 func editAuthorityBlockedReason(roots []string, files ...string) string {
 	quoted := make([]string, 0, len(roots))
 	for _, root := range roots {
@@ -400,22 +400,22 @@ func editAuthorityBlockedReason(roots []string, files ...string) string {
 	}
 	plans, verb := planFilesLabel(files)
 	return fmt.Sprintf(
-		"blocked(edit_authority_missing): %s %s edit paths outside the authorized edit roots: %s; edit %s so every work unit stays inside the authorized edit roots, or grant this change edit authority for the named paths, or mark a read-only input with (read-only) right after its backticked path",
+		"blocked(edit_authority_missing): %s %s rutas de edición fuera de las raíces de edición autorizadas: %s; edita %s para que cada unidad de trabajo quede dentro de las raíces autorizadas, concede a este cambio autoridad de edición sobre esas rutas o marca una entrada de solo lectura con (read-only) justo después de su ruta entre comillas invertidas",
 		plans, verb, strings.Join(quoted, ", "), plans,
 	)
 }
 
 // planFilesLabel renders the plan files a diagnostic names and the verb that
-// agrees with them: "tasks.md targets" for the shared plan (also when files is
-// empty) and "tasks.a.md, tasks.b.md target" for per-role plans.
+// agrees with them: "tasks.md apunta a" for the shared plan (also when files is
+// empty) and "tasks.a.md, tasks.b.md apuntan a" for per-role plans.
 func planFilesLabel(files []string) (label, verb string) {
 	if len(files) == 0 {
-		return "tasks.md", "targets"
+		return "tasks.md", "apunta a"
 	}
 	if len(files) == 1 {
-		return files[0], "targets"
+		return files[0], "apunta a"
 	}
-	return fileList(files), "target"
+	return fileList(files), "apuntan a"
 }
 
 // taskWorkUnitPrefix captures a checkbox line's own leading task number (the
@@ -515,7 +515,7 @@ func futureEditRootsNote(roots []string, files ...string) string {
 		plans = fileList(files)
 	}
 	return fmt.Sprintf(
-		"note(future_edit_roots): a later work unit in %s targets edit paths outside the authorized edit roots: %s; this does not block the current work unit and needs no action until that work unit is reached",
+		"note(future_edit_roots): una unidad de trabajo posterior de %s apunta a rutas de edición fuera de las raíces de edición autorizadas: %s; no bloquea la unidad de trabajo actual y no hace falta nada hasta llegar a esa unidad",
 		plans, strings.Join(quoted, ", "),
 	)
 }
