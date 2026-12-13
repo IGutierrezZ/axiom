@@ -151,9 +151,75 @@ func TestTouchedCodeRepositoriesFollowTheRepositoryPrefix(t *testing.T) {
 	switchTo(t, ws.Specs, "main")
 	switchTo(t, ws.Backend, "main")
 	changeRoot := seedReadyChange(t, ws.Specs, branchChange, "- [ ] 1.1 Editar `repo-backend/src/a.go`\n")
-	roots := touchedCodeRepositories(branchQuery{workspaceRoot: ws.Specs, changeRoot: changeRoot, change: branchChange,
-		plans: []planText{{name: "tasks.md", text: "- [ ] 1.1 Editar `repo-backend/src/a.go`\n"}}})
-	if want := []string{ws.Backend}; !reflect.DeepEqual(roots, want) {
+	if roots, want := touchedFrom(branchQuery{workspaceRoot: ws.Specs, changeRoot: changeRoot, change: branchChange,
+		plans: []planText{{name: "tasks.md", text: "- [ ] 1.1 Editar `repo-backend/src/a.go`\n"}}}), []string{ws.Backend}; !reflect.DeepEqual(roots, want) {
 		t.Errorf("touchedCodeRepositories = %v, se esperaba %v", roots, want)
 	}
+}
+
+// touchedFrom son los repositorios de código que consulta la guarda de ramas, con los planes y la
+// reubicación que resolveBranchContext le pasa.
+func touchedFrom(q branchQuery) []string {
+	facts := resolveRegisteredFacts(q)
+	return touchedCodeRepositories(q, facts.plans, facts.rebase)
+}
+
+// codeWorktree monta con ficheros un worktree enlazado del repositorio repo en la rama branchName, con
+// su `.git` apuntando a `<repo>/.git/worktrees/<name>`, el `commondir` y el `HEAD`. Devuelve su raíz.
+func codeWorktree(t *testing.T, repo, name, branchName string) string {
+	t.Helper()
+	dir := realPath(t, t.TempDir())
+	gitDir := filepath.Join(repo, ".git", "worktrees", name)
+	write(t, filepath.Join(dir, ".git"), "gitdir: "+gitDir+"\n")
+	write(t, filepath.Join(gitDir, "commondir"), "../..\n")
+	write(t, filepath.Join(gitDir, "HEAD"), "ref: refs/heads/"+branchName+"\n")
+	write(t, filepath.Join(dir, "src", "a.go"), "package src\n")
+	return dir
+}
+
+// H-196 (RF-CLI-05 y RF-CLI-16): con el worktree del rol dueño del plan registrado, la guarda de ramas
+// consulta ese worktree y no el checkout principal del repositorio.
+func TestTouchedCodeRepositoriesFollowTheRoleWorktree(t *testing.T) {
+	t.Parallel()
+	ws := workspacetest.Canonical(t)
+	for _, repo := range []string{ws.Specs, ws.Backend} {
+		switchTo(t, repo, "main")
+	}
+	plan := "- [ ] 1.1 Editar `repo-backend/src/a.go`\n"
+	changeRoot := seedMultiRoleChange(t, ws.Specs, branchChange, kickoff.ExecutionCheckpointed, map[string]string{"backend": plan}, "backend")
+	worktree := codeWorktree(t, ws.Backend, "x-backend", "feat/x-backend")
+	saveRegistry(t, ws.Specs, branch.ModeWorktree,
+		registeredRepo(t, ws.Specs, branch.RepoSpecsInPlace),
+		registeredRepo(t, ws.Backend, branch.RepoCode, branch.RecordBranch{Name: "feat/x-backend", Kind: branch.KindRole, RoleID: "backend", Worktree: worktree}),
+	)
+	roots := touchedFrom(branchQuery{workspaceRoot: ws.Specs, changeRoot: changeRoot, change: branchChange,
+		plans: []planText{{name: "tasks.backend.md", text: plan}}})
+	if want := []string{worktree}; !reflect.DeepEqual(roots, want) {
+		t.Errorf("touchedCodeRepositories = %v, se esperaba el worktree del rol %v", roots, want)
+	}
+}
+
+// H-196: multirepo con el worktree del cambio registrado en `repo-backend` y su checkout principal en
+// main. Con el worktree en la rama del cambio, apply no queda en wrong_branch; con el worktree en otra
+// rama, sí.
+func TestBranchGuardConsultsTheRegisteredWorktreeOfACodeRepository(t *testing.T) {
+	useBranchGuard(t)
+	ws := workspacetest.Canonical(t)
+	switchTo(t, ws.Specs, "main")
+	switchTo(t, ws.Backend, "main")
+	seedReadyChange(t, ws.Specs, branchChange, "- [ ] 1.1 Editar `repo-backend/src/a.go`\n")
+	worktree := codeWorktree(t, ws.Backend, "x", "feat/x")
+	saveRegistry(t, ws.Specs, branch.ModeWorktree,
+		registeredRepo(t, ws.Specs, branch.RepoSpecsInPlace),
+		registeredRepo(t, ws.Backend, branch.RepoCode, changeBranch("feat/x", worktree)),
+	)
+
+	status := resolveFrom(t, ws.Specs, branchChange)
+	wantNotWrongBranch(t, status)
+	if status.ApplyState != ApplyReady {
+		t.Errorf("applyState = %q (motivos %v), se esperaba ready con el worktree en la rama del cambio", status.ApplyState, status.BlockedReasons)
+	}
+
+	write(t, filepath.Join(ws.Backend, ".git", "worktrees", "x", "HEAD"), "ref: refs/heads/otra\n")
+	wantWrongBranchStatus(t, resolveFrom(t, ws.Specs, branchChange), filepath.Base(worktree), "otra", "feat/x", "axiom branch ensure --cwd ")
 }
