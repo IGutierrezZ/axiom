@@ -760,7 +760,7 @@ func runRoleList(args []string) {
 	wsConfig := loc.Config
 
 	designFile := filepath.Join(changeDir, "design.md")
-	roster, err := resolveCLIRoster(changeDir, designFile, wsConfig)
+	roster, err := kickoff.ResolveRoster(changeDir, designFile, wsConfig)
 	if err != nil {
 		fmt.Printf("[ERROR] No se pudieron detectar los roles del cambio %q:\n  %v\n", changeName, err)
 		os.Exit(1)
@@ -812,7 +812,7 @@ func runRoleStatus(args []string) {
 	wsConfig := loc.Config
 
 	designFile := filepath.Join(changeDir, "design.md")
-	roster, err := resolveCLIRoster(changeDir, designFile, wsConfig)
+	roster, err := kickoff.ResolveRoster(changeDir, designFile, wsConfig)
 	if err != nil {
 		fmt.Printf("[ERROR] No se pudieron detectar los roles del cambio %q:\n  %v\n", changeName, err)
 		os.Exit(1)
@@ -885,7 +885,7 @@ func runRoleBarrier(args []string) {
 	wsConfig := loc.Config
 
 	designFile := filepath.Join(changeDir, "design.md")
-	roster, err := resolveCLIRoster(changeDir, designFile, wsConfig)
+	roster, err := kickoff.ResolveRoster(changeDir, designFile, wsConfig)
 	if err != nil {
 		fmt.Printf("[ERROR] No se pudieron detectar los roles del cambio %q:\n  %v\n", changeName, err)
 		os.Exit(1)
@@ -951,41 +951,6 @@ func runRoleBarrier(args []string) {
 
 	fmt.Println("\nResultado: SATISFIED (Autorizado para despliegue en staging y PR a main)")
 	os.Exit(0)
-}
-
-// resolveCLIRoster is the single call site `role list`/`role status`/`role
-// barrier` share to obtain the reconciled roster (D-06): it reads any
-// sealed kickoff.yaml for changeDir, converts its roles to
-// multirole.RoleAssignment, and delegates the actual precedence and
-// classification logic entirely to multirole.ResolveRoster. It never
-// imports internal/kickoff's decision-making — only kickoff.Load, a pure
-// read.
-func resolveCLIRoster(changeDir, designFile string, wsConfig *workspace.WorkspaceConfig) (multirole.Roster, error) {
-	sealedRoles, err := loadSealedRosterRoles(changeDir)
-	if err != nil {
-		return multirole.Roster{}, fmt.Errorf("leer el kickoff sellado: %w", err)
-	}
-	return multirole.ResolveRoster(sealedRoles, designFile, wsConfig)
-}
-
-// loadSealedRosterRoles converts a sealed kickoff's role entries to
-// multirole.RoleAssignment for ResolveRoster's "sealed" parameter. A change
-// with no sealed kickoff.yaml (kickoff.Load returns nil, nil) resolves to
-// an empty roster, which ResolveRoster's own contract treats as "no seal
-// yet" and falls back to DetectRoles.
-func loadSealedRosterRoles(changeDir string) ([]multirole.RoleAssignment, error) {
-	sealed, err := kickoff.Load(changeDir)
-	if err != nil {
-		return nil, err
-	}
-	if sealed == nil {
-		return nil, nil
-	}
-	roles := make([]multirole.RoleAssignment, 0, len(sealed.Config.Roles))
-	for _, r := range sealed.Config.Roles {
-		roles = append(roles, multirole.RoleAssignment{Role: r.Role, GatePolicy: r.GatePolicy})
-	}
-	return roles, nil
 }
 
 // printRosterConflictWarning prints the one-line warning naming a sealed

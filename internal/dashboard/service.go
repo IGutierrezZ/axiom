@@ -592,12 +592,12 @@ func (s *Service) GetIncrementDetail(name string) (*IncrementDetailDTO, error) {
 		dto.ArchiveReport, _ = readFileString(filepath.Join(path, "archive-report.md"))
 	}
 
-	// Cargar barrera multi-rol si es posible
+	// Cargar barrera multi-rol si es posible, con el elenco de la CLI: el sellado manda (H-197)
 	_, cfg, errCfg := s.effectiveConfig()
 	if errCfg == nil && dto.HasDesign {
-		roles, errRoles := multirole.DetectRoles(filepath.Join(path, "design.md"), cfg)
+		roster, errRoles := kickoff.ResolveRoster(path, filepath.Join(path, "design.md"), cfg)
 		if errRoles == nil {
-			report, errReport := multirole.EvaluateBarrier(path, filepath.Base(path), roles)
+			report, errReport := multirole.EvaluateBarrier(path, filepath.Base(path), roster.Roles)
 			if errReport == nil {
 				dto.BarrierReport = NewBarrierDTO(report)
 			}
@@ -652,13 +652,13 @@ func (s *Service) GetRoleStatus(changeName string) (*multirole.BarrierReport, er
 		return nil, fmt.Errorf("error cargando configuración de roles: %w", err)
 	}
 
-	designFile := filepath.Join(path, "design.md")
-	roles, err := multirole.DetectRoles(designFile, cfg)
+	// El mismo elenco que `axiom role status|barrier`: el sellado en kickoff.yaml manda (H-197).
+	roster, err := kickoff.ResolveRoster(path, filepath.Join(path, "design.md"), cfg)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudieron detectar los roles del cambio: %w", err)
 	}
 
-	return multirole.EvaluateBarrier(path, changeName, roles)
+	return multirole.EvaluateBarrier(path, changeName, roster.Roles)
 }
 
 // GetHandoff obtiene el relevo estructurado handoff.md de un cambio.
