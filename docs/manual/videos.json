@@ -9,6 +9,7 @@
     {"id": "06-agentes", "bytes": 2200824, "sha256": "6172d3db5c183a523010dbb7d42a9e42f8f8d15c10cca176b0c505d0d4ce419d"},
     {"id": "07-flujo", "bytes": 3794292, "sha256": "de37b84f5c72197bb67ffaa36c1a029f1dca825a9632311b3e33aea73ce70282"},
     {"id": "08-modelos", "bytes": 4334636, "sha256": "f884f8949f4bf5645bc5568542b25d6cd9e72f68acd39b546692b98754178e8a"},
-    {"id": "09-problemas", "bytes": 3471259, "sha256": "6228cdff863552de333bcf08d63afae5219b7fe0fc5e683054d128e42f52e5d5"}
+    {"id": "09-problemas", "bytes": 3471259, "sha256": "6228cdff863552de333bcf08d63afae5219b7fe0fc5e683054d128e42f52e5d5"},
+    {"id": "10-dentro", "bytes": 3313183, "sha256": "ea710255e0c19577b7a371bc8b81d373c6c47400d7d9e6fa062150d5443559c0"}
   ]
 }
