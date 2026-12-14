@@ -11,6 +11,14 @@ Corregir los ocho hallazgos aprobados del triaje de F7.6. H-220 respeta el contr
 
 Verificación con pruebas Go acotadas por paquete y pruebas del panel si cambia su presentación. Sin orden explícita de TDD en la configuración del proyecto; se añaden regresiones focalizadas.
 
+## Cierre local
+
+- T1: `41ed49f3b` · T2: `197106738` · T3: `7bd6c4591` · T4: `79e62897f`. Los cuatro commits se pueden revisar con `git show <sha>`; cada uno agrupa la corrección y sus pruebas.
+- `go test ./internal/dashboard ./internal/adoption ./internal/cli ./internal/kickoff ./internal/multirole ./internal/sddstatus ./internal/sddpublish ./internal/sizeratchet -run 'Test(Gate(PublishProjectsPublishRefusals|StatusContinuationQuotesWorkspace|RecordProjectsCoreRefusals|QuestionNarrativeIsInSpanish)|RoleEndpointsProjectMarkedDeferredTaskState|RoleBarrierListsMarkedDeferredTasks|IntegrationWithDeploymentEvidenceClosesDeferredTasks|LegacyIDsAvisaDe|ArchiveContextVerifyAndShow|ArchiveCheckIDs|RunSDDGateRecord(OnArchivedRootRefused|EmitsLastRoleNoticeExactlyOnceForSingleFullstackRole)|SDDPublishText|RefuseArchivedRoot|PublishMultirepoRefus|OnlyWarnsAboutRoleCode|ProductionSizesDoNotGrow|EveryProductionRefusalNamesResolutionOrDeclaresByDesign)' -count=1`: correcto en los paquetes con casos seleccionados; `multirole` se comprobó en la pasada siguiente.
+- `node --test internal\dashboard\jstest\increment.test.mjs`: 14 de 14.
+- `axiom archive integrate --odd ronda-7-f77 --cwd <worktree> --json`: RF-WEB-03 integrado. `go test ./internal/multirole ./internal/cli -run 'Test(EvaluateBarrierDoesNotMigrateDeferredTasks|CountTasksSeparatesDeferredTasks|RepositorySpecIDsAreUnique)' -count=1`: ambos paquetes correctos.
+- Sin publicación, PR ni ejecución de F7.7. Repetir F0–F6 con un binario que incorpore estos commits, no con el binario de F7.6. La suite completa queda para CI.
+
 ## Spec viva
 
 ### Capacidad: local-web-dashboard
