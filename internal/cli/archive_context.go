@@ -289,7 +289,7 @@ func contextVerifyText(target techcontext.Target, report techcontext.VerifyRepor
 	var b strings.Builder
 	if report.Passed {
 		fmt.Fprintf(&b, "Verificación del contexto técnico del cambio %s: superada\n", report.Change)
-		fmt.Fprintf(&b, "Las entradas de contexto quedan integradas en %s.\n", filepath.Join(target.ChangeRoot, techcontext.TraceFileName))
+		fmt.Fprintf(&b, "Las entradas de contexto quedan integradas en %s.\n", archiveDisplayPath(target.Location.Master, filepath.Join(target.ChangeRoot, techcontext.TraceFileName)))
 		fmt.Fprintf(&b, "Siguiente paso: mueve el cambio a openspec/changes/archive y añade la traza al informe con `%s --format markdown`\n", contextCommand("show", target))
 		return b.String()
 	}

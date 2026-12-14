@@ -79,8 +79,15 @@ func RefuseArchivedRoot(workspaceRoot, changeRoot string) error {
 	if rel == ".." || strings.HasPrefix(rel, "../") || filepath.IsAbs(rel) {
 		return fmt.Errorf("la raiz del cambio %q queda fuera del workspace %q", changeRoot, workspaceRoot)
 	}
-	if rel == archivedChangesPrefix || strings.HasPrefix(rel, archivedChangesPrefix+"/") {
-		return fmt.Errorf("el cambio %q ya esta archivado; gestiona la correccion mediante un ticket de bug o un nuevo incremento en vez de reabrirlo (RF-ARC-03)", rel)
+	if rel == archivedChangesPrefix {
+		return fmt.Errorf("la carpeta %q es la de archivado; gestiona la corrección mediante un ticket de bug o un nuevo incremento (RF-ARC-03)", rel)
+	}
+	if entry, ok := strings.CutPrefix(rel, archivedChangesPrefix+"/"); ok {
+		name, _, _ := strings.Cut(entry, "/")
+		if len(name) > 11 && archiveDatePrefixPattern.MatchString(name[:11]) {
+			name = name[11:]
+		}
+		return fmt.Errorf("el cambio %q (en %q) ya está archivado; gestiona la corrección mediante un ticket de bug o un nuevo incremento en vez de reabrirlo (RF-ARC-03)", name, rel)
 	}
 	return nil
 }

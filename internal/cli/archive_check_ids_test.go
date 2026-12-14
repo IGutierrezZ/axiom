@@ -76,7 +76,7 @@ func TestArchiveCheckIDsPassesWithUniqueIDs(t *testing.T) {
 	if err := RunArchiveCheckIDs([]string{"--cwd", ws.Master}, &stdout); err != nil {
 		t.Fatalf("specs sanas no deben fallar: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "Sin identificadores de requisito duplicados") {
+	if !strings.Contains(stdout.String(), "Sin identificadores de requisito duplicados en openspec/specs.") {
 		t.Errorf("stdout = %q", stdout.String())
 	}
 }

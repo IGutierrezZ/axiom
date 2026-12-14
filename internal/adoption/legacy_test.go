@@ -126,6 +126,18 @@ func TestLegacyIDsErrorNombraLaClave(t *testing.T) {
 	}
 }
 
+func TestLegacyIDsAvisaDeUnBinarioEnSingular(t *testing.T) {
+	root := t.TempDir()
+	writeLegacyFiles(t, root, map[string]string{"legado/a.pdf": "binario"})
+	read, err := LegacyIDs(root, []string{"legado"}, nil, mustPattern(t, "RF-<DOM>-<NNN>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(read.Warnings) != 1 || !strings.HasPrefix(read.Warnings[0], "1 binario del legado (.docx, .xlsx, .pdf) no se lee ") {
+		t.Errorf("aviso de un solo binario: %v", read.Warnings)
+	}
+}
+
 func TestLegacyIDsAvisaDeBinariosYFicherosGrandes(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{"legado/ok.md": "# Ok\n\n## RF-TIM-001 Uno\n"}

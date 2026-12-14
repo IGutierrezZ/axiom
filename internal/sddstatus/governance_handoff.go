@@ -141,7 +141,7 @@ func publicationDestination(publication *GatePublication) string {
 // hand-off out.
 func gateQuestionNarrative(change, gateKey, handOffUnavailable string, publication *GatePublication) (headline, reason, value string) {
 	headline = fmt.Sprintf("La compuerta de revisión %q espera tu decisión.", gateKey)
-	reason = fmt.Sprintf("el cambio %q todavía no ha aprobado ni rechazado esta compuerta, y la política de revisión por bloques de design.md bloquea toda fase o rol posterior hasta que lo haga (design.md S5.5).", change)
+	reason = fmt.Sprintf("el cambio %q todavía no ha aprobado ni rechazado esta compuerta, y la política de revisión por bloques de design.md bloquea toda fase o rol posterior hasta que lo haga (design.md §5.5).", change)
 	const ledgerNote = "Cada decisión, con su motivo, queda registrada en el registro de compuertas del cambio para auditarla después."
 	if gateKey == string(kickoff.GateIntegration) {
 		value = "Aprobar desbloquea la fase o el rol siguiente; rechazar deja esta compuerta abierta a la corrección. " + ledgerNote

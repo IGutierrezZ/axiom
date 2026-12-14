@@ -224,9 +224,9 @@ func publishChangeRoot(loc workspace.Location, change string) (string, bool) {
 
 // writePublishText escribe el resultado en texto, en castellano.
 func writePublishText(stdout io.Writer, result sddpublish.Result) {
-	subject := result.Change
+	subject := "de " + result.Change
 	if result.Context == sddpublish.ContextArchive {
-		subject = "el archivado de " + result.Change
+		subject = "del archivado de " + result.Change
 	}
 	target := ""
 	if result.Branch != "" {
@@ -239,7 +239,7 @@ func writePublishText(stdout io.Writer, result sddpublish.Result) {
 
 	switch result.Status {
 	case sddpublish.StatusRefused:
-		_, _ = fmt.Fprintf(stdout, "Publicación de %s rechazada: %s (%s)\n", subject, result.Refusal.Label, result.Refusal.Code)
+		_, _ = fmt.Fprintf(stdout, "Publicación %s rechazada: %s (%s)\n", subject, result.Refusal.Label, result.Refusal.Code)
 		_, _ = fmt.Fprintf(stdout, "  %s\n", result.Refusal.Message)
 		_, _ = fmt.Fprintf(stdout, "  Continuación: %s\n", result.Refusal.Continuation)
 		if result.Commit != nil {
@@ -247,9 +247,9 @@ func writePublishText(stdout io.Writer, result sddpublish.Result) {
 		}
 		return
 	case sddpublish.StatusUpToDate:
-		_, _ = fmt.Fprintf(stdout, "Publicación de %s%s%s: nada que publicar, la rama ya está al día.\n", subject, target, repository)
+		_, _ = fmt.Fprintf(stdout, "Publicación %s%s%s: nada que publicar, la rama ya está al día.\n", subject, target, repository)
 	default:
-		_, _ = fmt.Fprintf(stdout, "Publicación de %s%s%s:\n", subject, target, repository)
+		_, _ = fmt.Fprintf(stdout, "Publicación %s%s%s:\n", subject, target, repository)
 		if result.Commit != nil {
 			_, _ = fmt.Fprintf(stdout, "  Commit %s: %s (%d rutas)\n", publishShortSHA(result.Commit.SHA), result.Commit.Message, len(result.Commit.Paths))
 		}
