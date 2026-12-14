@@ -582,7 +582,7 @@ func archiveDependencyFromGovernance(governance *Governance, changeName string, 
 		}
 	}
 	return DependencyBlocked, fmt.Sprintf(
-		"El cambio %q no puede archivarse todavia: la compuerta \"integration\" no esta aprobada; ejecuta `axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged --commit <sha>` (o --evidence-kind deployment|attestation) para registrar la evidencia de integracion o despliegue (RF-ARC-01).",
+		"El cambio %q no puede archivarse todavía: la compuerta \"integration\" no está aprobada; ejecuta `axiom sdd gate record --gate integration --decision approved --evidence-kind pr_merged --commit <sha>` (o --evidence-kind deployment|attestation) para registrar la evidencia de integración o despliegue (RF-ARC-01).",
 		changeName,
 	)
 }

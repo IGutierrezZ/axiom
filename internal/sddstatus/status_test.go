@@ -1206,6 +1206,12 @@ func TestArchiveDependencyBlockedWithoutApprovedIntegrationGate(t *testing.T) {
 	if !strings.Contains(joined, "axiom sdd gate record --gate integration --decision approved") {
 		t.Fatalf("BlockedReasons = %v, want the exact executable invocation that satisfies the precondition", status.BlockedReasons)
 	}
+	// H-205: el motivo va en castellano con sus tildes.
+	for _, want := range []string{"no puede archivarse todavía", "no está aprobada", "evidencia de integración"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("BlockedReasons = %v, falta %q", status.BlockedReasons, want)
+		}
+	}
 }
 
 // TestArchiveDependencyReadyWithApprovedIntegrationGate is task 21.3's
