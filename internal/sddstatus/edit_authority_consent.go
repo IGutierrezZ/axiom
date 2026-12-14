@@ -235,7 +235,7 @@ func newEditAuthorityConsent(change, workspaceRoot string, missingRoots []string
 	statusInvocation := fmt.Sprintf("axiom sdd-status %s --cwd %s", change, pathquote.Quote(workspaceRoot))
 	evidence := make([]string, 0, len(missingRoots))
 	for _, root := range missingRoots {
-		evidence = append(evidence, fmt.Sprintf("%s is outside the authorized edit roots", root))
+		evidence = append(evidence, fmt.Sprintf("%s está fuera de las raíces de edición autorizadas", root))
 	}
 	var grant strings.Builder
 	fmt.Fprintf(&grant, "%s--cwd %s --change %s", sddConsentGrantInvocationPrefix, pathquote.Quote(workspaceRoot), change)
@@ -256,26 +256,26 @@ func newEditAuthorityConsent(change, workspaceRoot string, missingRoots []string
 		Blocking:     true,
 		Change:       change,
 		MissingRoots: append([]string{}, missingRoots...),
-		Headline:     "This change plans work outside its authorized edit roots.",
-		Reason:       "the task plan targets edit paths that no edit authority covers, so apply stays blocked until a human decides.",
-		Value:        "Granting edit authority to this change alone: the grant is recorded in the change's ledger, auditable, and dies with archive.",
+		Headline:     "Este cambio planifica trabajo fuera de sus raíces de edición autorizadas.",
+		Reason:       "el plan de tareas apunta a rutas de edición que ninguna autoridad de edición cubre, así que apply sigue bloqueado hasta que una persona decida.",
+		Value:        "Conceder autoridad de edición solo a este cambio: la concesión queda en el registro del cambio, es auditable y desaparece con el archivado.",
 		Evidence:     evidence,
 		Choices: []consentenvelope.Choice{
 			{
 				Answer:     sddConsentAnswerGranted,
-				Label:      "Grant this change edit authority over the named edit roots",
-				Effect:     "This change's apply actor may edit paths under the named edit roots. The grant is per-change, audited (who, when, which roots), and dies with archive; nothing is granted to any other change.",
+				Label:      "Conceder a este cambio autoridad de edición sobre las raíces nombradas",
+				Effect:     "El actor de apply de este cambio podrá editar rutas bajo las raíces de edición nombradas. La concesión es por cambio, queda auditada (quién, cuándo y qué raíces) y desaparece con el archivado; no se concede nada a ningún otro cambio.",
 				Invocation: grant.String(),
 			},
 			{
 				Answer:     sddConsentAnswerDeclined,
-				Label:      "Keep the change blocked",
-				Effect:     "The change stays blocked(edit_authority_missing) and nothing is persisted. Both exits stay open: edit the change's tasks.md so no work unit targets an unauthorized edit path, or grant edit authority for the named edit roots with the named grant invocation.",
+				Label:      "Mantener el cambio bloqueado",
+				Effect:     "El cambio sigue en blocked(edit_authority_missing) y no se guarda nada. Las dos salidas siguen abiertas: editar el tasks.md del cambio para que ninguna unidad de trabajo apunte a una ruta de edición no autorizada, o conceder autoridad de edición sobre las raíces nombradas con la orden de concesión indicada.",
 				Invocation: statusInvocation,
 			},
 		},
 		OffPath: consentenvelope.OffPath{
-			Note:    fmt.Sprintf("To keep this change inside its authorized edit roots instead, edit its tasks.md so no work unit targets an unauthorized edit path, then re-enter through '%s'.", statusInvocation),
+			Note:    fmt.Sprintf("Para mantener el cambio dentro de sus raíces de edición autorizadas, edita su tasks.md para que ninguna unidad de trabajo apunte a una ruta de edición no autorizada y vuelve a entrar con '%s'.", statusInvocation),
 			Command: statusInvocation,
 		},
 	}

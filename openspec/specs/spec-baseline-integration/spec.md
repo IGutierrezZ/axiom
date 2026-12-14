@@ -1,4 +1,4 @@
-# Especificación de Requerimientos: Integración de los Cambios en la Baseline del Proyecto (INC-24)
+# Especificación de Requerimientos: Integración de los Cambios en la Baseline del Proyecto
 
 > **Incremento:** `inc-24-spec-baseline-profile` · **Rebanada:** C (integración) · **Tipo:** capacidad nueva
 > **Idioma:** Español (castellano peninsular)

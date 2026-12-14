@@ -154,7 +154,7 @@ func RecordGate(ctx context.Context, in sddgate.GateRecordInput) (sddgate.GateRe
 		record.EvidenceBaseRef = evidence.BaseRef
 		record.Verified = evidence.Verified
 	}
-	if err := requireGateOpen(parsed, changeRoot, workspaceRoot); err != nil {
+	if err := requireGateOpen(parsed, loc, changeRoot, workspaceRoot); err != nil {
 		return fail(err)
 	}
 	if handOff != nil || commitReview != "" || in.ExpectedDigest != "" {

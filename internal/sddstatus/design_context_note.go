@@ -15,7 +15,8 @@ import (
 // técnico mantenido lo exige y todavía no existe (RF-CTX-11): con
 // `technical_context.maintained` declarado y válido y un almacén de ficheros.
 // Con `engram` o `none` declarados no hay delta posible, y esa causa la informa
-// declarationCauses.
+// declarationCauses. La ruta es la de un texto para la persona: relativa a la
+// carpeta maestra si está dentro de ella (H-203).
 func MissingContextDelta(location workspace.Location, changeRoot string) (string, bool) {
 	projected := projectTechnicalContext(location)
 	if projected == nil || projected.Maintained == nil {
@@ -24,7 +25,8 @@ func MissingContextDelta(location workspace.Location, changeRoot string) (string
 	if store, declared := workspace.DeclaredArtifactStore(location.WorkspaceRoot); declared && (store == string(ArtifactStoreEngram) || store == string(ArtifactStoreNone)) {
 		return "", false
 	}
-	return contextDeltaMissing(changeRoot)
+	delta, missing := contextDeltaMissing(changeRoot)
+	return displayPaths(location.Master, []string{delta})[0], missing
 }
 
 // contextDeltaMissing devuelve la ruta del delta de contexto del cambio y si falta.

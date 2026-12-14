@@ -4,7 +4,7 @@
 
 Primer adaptador real del marco de integraciones (C-07-c): el plugin `azure-devops`, su manifiesto, un cliente REST 7.1 único y robusto (autenticación por PAT, timeouts, límites de tasa, errores tipados y saneados), la lectura de work items, la escritura protegida por `/rev`, el descubrimiento del proceso del proyecto, la identidad de la persona en Azure DevOps y los verbos `axiom integrations connect` y `discover`. Desde C-07-e escribe además en el ciclo de vida:
 - una Task hija por rol, con marca determinista y sin duplicados;
-- la estimación y la imputación de horas, con `test /rev`;
+- la estimación de horas de la Task, con `test /rev` (el adaptador no imputa horas: las imputa la persona a partir del recordatorio de `time record`);
 - el resumen de la spec en la descripción del work item;
 - los IDs funcionales como etiquetas aparte;
 - el estado y la asignación de la Task en `role.start` y `role.apply.approved`;

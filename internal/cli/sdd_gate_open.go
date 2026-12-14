@@ -35,11 +35,11 @@ func requireRosterGate(parsed kickoff.GateRecordArgs, sealed *kickoff.Kickoff, r
 // estado (sddstatus.GateOpeningFor). Un rechazo no queda latente como aprobación y se admite; un
 // cambio sin sellar o `continuous` no tiene compuertas que abrir. Es la última lectura antes de escribir:
 // las negativas propias de la cesión, del modo de revisión y de la evidencia conservan su precedencia.
-func requireGateOpen(parsed kickoff.GateRecordArgs, changeRoot, workspaceRoot string) error {
+func requireGateOpen(parsed kickoff.GateRecordArgs, loc workspace.Location, changeRoot, workspaceRoot string) error {
 	if parsed.Decision != kickoff.DecisionApproved {
 		return nil
 	}
-	opening, err := sddstatus.GateOpeningFor(changeRoot, parsed.Gate)
+	opening, err := sddstatus.GateOpeningFor(changeRoot, loc.Master, parsed.Gate)
 	if err != nil || !opening.Gated || opening.Open {
 		return err
 	}

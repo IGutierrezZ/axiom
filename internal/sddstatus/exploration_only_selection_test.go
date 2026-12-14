@@ -57,7 +57,7 @@ func TestTwoFullChangesStayAmbiguousBesideExplorationOnlyDirectory(t *testing.T)
 		t.Fatalf("NextRecommended = %q, want select-change with two full changes", status.NextRecommended)
 	}
 	reasons := strings.Join(status.BlockedReasons, "\n")
-	if !strings.Contains(reasons, "ambiguous: first, second.") {
+	if !strings.Contains(reasons, "ambigua: first, second.") {
 		t.Fatalf("ambiguity must list exactly the two full changes.\ngot:\n%s", reasons)
 	}
 	if strings.Contains(reasons, "explore-widget-idea") {
@@ -100,7 +100,7 @@ func TestAllExplorationOnlyDirectoriesBlockAsNoActiveChanges(t *testing.T) {
 		t.Fatalf("NextRecommended = %q, want sdd-new when every directory is exploration-only", status.NextRecommended)
 	}
 	reasons := strings.Join(status.BlockedReasons, "\n")
-	if !strings.Contains(reasons, "No active OpenSpec changes") {
+	if !strings.Contains(reasons, "No hay cambios OpenSpec activos") {
 		t.Fatalf("BlockedReasons = %v, want the no-active-changes refusal", status.BlockedReasons)
 	}
 	if !strings.Contains(reasons, "explore-widget-idea") {

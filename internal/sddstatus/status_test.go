@@ -78,7 +78,7 @@ func TestResolveSelectionStates(t *testing.T) {
 			name:          "no active change blocks",
 			seed:          func(t *testing.T, root string) { mkdir(t, filepath.Join(root, "openspec", "changes")) },
 			wantNext:      "sdd-new",
-			wantBlockedRx: "No active OpenSpec changes",
+			wantBlockedRx: "No hay cambios OpenSpec activos",
 		},
 		{
 			name: "ambiguous active changes block",
@@ -87,7 +87,7 @@ func TestResolveSelectionStates(t *testing.T) {
 				mkdir(t, filepath.Join(root, "openspec", "changes", "second"))
 			},
 			wantNext:      "select-change",
-			wantBlockedRx: "ambiguous: first, second",
+			wantBlockedRx: "ambigua: first, second",
 		},
 		{
 			name: "explicit missing change blocks",
@@ -187,6 +187,17 @@ func TestDispatcherMarkdownRendersSelectChangeInstructions(t *testing.T) {
 	for _, want := range []string{"### Next Selection Operation", "axiom sdd status --cwd", "axiom sdd continue --cwd", "<change-name>"} {
 		if !strings.Contains(dispatcher, want) {
 			t.Fatalf("dispatcher missing %q for select-change:\n%s", want, dispatcher)
+		}
+	}
+	// H-204: sin cambio elegido, los motivos y la continuación van en castellano.
+	for _, want := range []string{"La selección del cambio es ambigua: ", "para continuar con ", "- Vuelve a ejecutarlo con uno de los cambios"} {
+		if !strings.Contains(dispatcher, want) {
+			t.Errorf("dispatcher sin %q para select-change:\n%s", want, dispatcher)
+		}
+	}
+	for _, unwanted := range []string{"selection is ambiguous", "to continue with", "Rerun with"} {
+		if strings.Contains(dispatcher, unwanted) {
+			t.Errorf("dispatcher conserva %q en inglés:\n%s", unwanted, dispatcher)
 		}
 	}
 }
@@ -708,7 +719,7 @@ func TestResolveExistingCWDWithoutOpenSpecChangesBlocks(t *testing.T) {
 	if status.NextRecommended != "sdd-new" {
 		t.Fatalf("NextRecommended = %q, want sdd-new", status.NextRecommended)
 	}
-	if !strings.Contains(strings.Join(status.BlockedReasons, "\n"), "No active OpenSpec changes") {
+	if !strings.Contains(strings.Join(status.BlockedReasons, "\n"), "No hay cambios OpenSpec activos") {
 		t.Fatalf("BlockedReasons = %v, want no active change block", status.BlockedReasons)
 	}
 }
@@ -1205,6 +1216,12 @@ func TestArchiveDependencyBlockedWithoutApprovedIntegrationGate(t *testing.T) {
 	}
 	if !strings.Contains(joined, "axiom sdd gate record --gate integration --decision approved") {
 		t.Fatalf("BlockedReasons = %v, want the exact executable invocation that satisfies the precondition", status.BlockedReasons)
+	}
+	// H-205: el motivo va en castellano con sus tildes.
+	for _, want := range []string{"no puede archivarse todavía", "no está aprobada", "evidencia de integración"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("BlockedReasons = %v, falta %q", status.BlockedReasons, want)
+		}
 	}
 }
 

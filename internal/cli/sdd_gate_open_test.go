@@ -26,10 +26,14 @@ func TestRecordGateRefusesRoleApplyWithPendingTasks(t *testing.T) {
 
 	_, err := RecordGate(context.Background(), approve)
 	coded := wantGateCode(t, err, sddgate.GateCodeNotOpen)
-	for _, want := range []string{"role-apply:fullstack", "2 tareas pendientes", tasksPath, "axiom sdd status"} {
+	// H-203: el motivo nombra el fichero de tareas relativo a la carpeta maestra, no su ruta absoluta.
+	for _, want := range []string{"role-apply:fullstack", "2 tareas pendientes", `"openspec/changes/inc-99-example/tasks.md"`, "axiom sdd status"} {
 		if !strings.Contains(coded.Error(), want) {
 			t.Errorf("el mensaje no nombra %q:\n%s", want, coded.Error())
 		}
+	}
+	if strings.Contains(coded.Error(), tasksPath) {
+		t.Errorf("el mensaje cita la ruta absoluta %q:\n%s", tasksPath, coded.Error())
 	}
 	if _, statErr := os.Stat(filepath.Join(changeRoot, "gates.yaml")); !os.IsNotExist(statErr) {
 		t.Fatalf("la negativa no debe escribir gates.yaml (stat = %v)", statErr)
@@ -150,8 +154,11 @@ func TestRecordGateIntegrationWithoutVerify(t *testing.T) {
 		root, changeRoot := sealRoleDoneForGateTest(t, true)
 		_, err := RecordGate(context.Background(), integration(root))
 		coded := wantGateCode(t, err, sddgate.GateCodeNotOpen)
-		if !strings.Contains(coded.Error(), "verify-report.md") || !strings.Contains(coded.Error(), "cambio ISO") {
-			t.Fatalf("el mensaje debe nombrar el verify y el cambio ISO:\n%s", coded.Error())
+		if !strings.Contains(coded.Error(), `"openspec/changes/inc-99-example/verify-report.md"`) || !strings.Contains(coded.Error(), "cambio ISO") {
+			t.Fatalf("el mensaje debe nombrar el verify, relativo a la carpeta maestra (H-203), y el cambio ISO:\n%s", coded.Error())
+		}
+		if strings.Contains(coded.Error(), filepath.Join(changeRoot, "verify-report.md")) {
+			t.Fatalf("el mensaje cita la ruta absoluta del verify:\n%s", coded.Error())
 		}
 		if records := ledgerRecords(t, changeRoot); len(records) != 1 {
 			t.Fatalf("la negativa no escribe: registros = %+v", records)
@@ -190,8 +197,8 @@ func TestRecordGateDesignWarnsAboutTheMissingContextDelta(t *testing.T) {
 			t.Fatalf("el aviso no impide aprobar: %v", err)
 		}
 		texts := contextNotices(outcome)
-		if len(texts) != 1 || !strings.Contains(texts[0], filepath.Join(changeRoot, "context-impact.md")) {
-			t.Fatalf("avisos del delta = %q, se esperaba uno con la ruta de context-impact.md", texts)
+		if len(texts) != 1 || !strings.Contains(texts[0], `"openspec/changes/inc-99-example/context-impact.md"`) || strings.Contains(texts[0], changeRoot) {
+			t.Fatalf("avisos del delta = %q, se esperaba uno con la ruta de context-impact.md relativa a la carpeta maestra (H-203)", texts)
 		}
 		if records := ledgerRecords(t, changeRoot); len(records) != 1 {
 			t.Fatalf("la aprobación se registra: %+v", records)

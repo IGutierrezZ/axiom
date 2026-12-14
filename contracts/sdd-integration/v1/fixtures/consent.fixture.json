@@ -9,29 +9,29 @@
     "/workspace/service-a",
     "/workspace/service-b"
   ],
-  "headline": "This change plans work outside its authorized edit roots.",
-  "reason": "the task plan targets edit paths that no edit authority covers, so apply stays blocked until a human decides.",
-  "value": "Granting edit authority to this change alone: the grant is recorded in the change's ledger, auditable, and dies with archive.",
+  "headline": "Este cambio planifica trabajo fuera de sus raíces de edición autorizadas.",
+  "reason": "el plan de tareas apunta a rutas de edición que ninguna autoridad de edición cubre, así que apply sigue bloqueado hasta que una persona decida.",
+  "value": "Conceder autoridad de edición solo a este cambio: la concesión queda en el registro del cambio, es auditable y desaparece con el archivado.",
   "evidence": [
-    "/workspace/service-a is outside the authorized edit roots",
-    "/workspace/service-b is outside the authorized edit roots"
+    "/workspace/service-a está fuera de las raíces de edición autorizadas",
+    "/workspace/service-b está fuera de las raíces de edición autorizadas"
   ],
   "choices": [
     {
       "answer": "granted",
-      "label": "Grant this change edit authority over the named edit roots",
-      "effect": "This change's apply actor may edit paths under the named edit roots. The grant is per-change, audited (who, when, which roots), and dies with archive; nothing is granted to any other change.",
+      "label": "Conceder a este cambio autoridad de edición sobre las raíces nombradas",
+      "effect": "El actor de apply de este cambio podrá editar rutas bajo las raíces de edición nombradas. La concesión es por cambio, queda auditada (quién, cuándo y qué raíces) y desaparece con el archivado; no se concede nada a ningún otro cambio.",
       "invocation": "axiom sdd-attempt grant --cwd \"/workspace/planning\" --change multi-repo-rollout --root \"/workspace/service-a\" --root \"/workspace/service-b\" --actor maintainer --reason edit-authority-consent-granted --request-id grant-8a3e3173cae03793 --change-instance sdd-b2f4c0a1d8e64953a7c15b9d3e0f2a68"
     },
     {
       "answer": "declined",
-      "label": "Keep the change blocked",
-      "effect": "The change stays blocked(edit_authority_missing) and nothing is persisted. Both exits stay open: edit the change's tasks.md so no work unit targets an unauthorized edit path, or grant edit authority for the named edit roots with the named grant invocation.",
+      "label": "Mantener el cambio bloqueado",
+      "effect": "El cambio sigue en blocked(edit_authority_missing) y no se guarda nada. Las dos salidas siguen abiertas: editar el tasks.md del cambio para que ninguna unidad de trabajo apunte a una ruta de edición no autorizada, o conceder autoridad de edición sobre las raíces nombradas con la orden de concesión indicada.",
       "invocation": "axiom sdd-status multi-repo-rollout --cwd \"/workspace/planning\""
     }
   ],
   "off_path": {
-    "note": "To keep this change inside its authorized edit roots instead, edit its tasks.md so no work unit targets an unauthorized edit path, then re-enter through 'axiom sdd-status multi-repo-rollout --cwd \"/workspace/planning\"'.",
+    "note": "Para mantener el cambio dentro de sus raíces de edición autorizadas, edita su tasks.md para que ninguna unidad de trabajo apunte a una ruta de edición no autorizada y vuelve a entrar con 'axiom sdd-status multi-repo-rollout --cwd \"/workspace/planning\"'.",
     "command": "axiom sdd-status multi-repo-rollout --cwd \"/workspace/planning\""
   }
 }

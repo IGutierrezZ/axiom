@@ -53,6 +53,16 @@ func wantContains(t *testing.T, what string, lines []string, wants ...string) {
 	}
 }
 
+// masterRelative es path relativa a master con «/», como la escribe un texto para la persona (H-203).
+func masterRelative(t *testing.T, master, path string) string {
+	t.Helper()
+	rel, err := filepath.Rel(master, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.ToSlash(rel)
+}
+
 func wantNotContains(t *testing.T, what string, lines []string, unwanted string) {
 	t.Helper()
 	if strings.Contains(joined(lines), unwanted) {
@@ -213,9 +223,11 @@ func TestArchiveBlockedWithoutTheContextDelta(t *testing.T) {
 		if status.Dependencies.Archive != DependencyBlocked || status.NextRecommended != "resolve-blockers" {
 			t.Fatalf("archive = %q next = %q", status.Dependencies.Archive, status.NextRecommended)
 		}
-		want := filepath.Join(ws.Home, "changes", "demo", "context-impact.md")
+		absolute := filepath.Join(ws.Home, "changes", "demo", "context-impact.md")
+		want := `"` + masterRelative(t, ws.Master, absolute) + `"`
 		for name, lines := range map[string][]string{"blockedReasons": status.BlockedReasons, "notes": status.Notes} {
 			wantContains(t, name, lines, "Falta el delta de contexto", want, "Sin impacto")
+			wantNotContains(t, name, lines, absolute)
 		}
 		if status.TechnicalContext == nil || status.TechnicalContext.Maintained == nil {
 			t.Error("el contexto sigue proyectado aunque falte el delta")
