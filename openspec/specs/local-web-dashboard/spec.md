@@ -69,8 +69,8 @@ Asimismo, DEBE responder a `GET /api/increments/{name}` proveyendo el detalle de
 
 ### Requirement: Endpoint REST de Estado Multi-Rol y Barrera (RF-WEB-03)
 
-El servidor DEBE responder a `GET /api/roles?change={name}` analizando el desglose de roles del cambio solicitado mediante `internal/multirole`, retornando la lista de roles, sus políticas de compuerta (`blocking`, `deferred`, `optional`), el avance de sus tareas (`tasks.<rol>.md`), el estado de verificación (`verify-report.<rol>.md`) y el dictamen global de la barrera de sincronización (*Satisfied* o *Blocked*). Los roles DEBEN ser el mismo elenco que usa la CLI (`axiom role status` y `axiom role barrier`): el de `kickoff.yaml` cuando el cambio está sellado y, sin sellar, los roles declarados en `design.md` o el rol único de compatibilidad. El `barrier_report` del detalle `GET /api/increments/{name}` DEBE evaluarse con ese mismo elenco.
-(Previously: los roles se deducían siempre de `design.md`, aunque el cambio tuviera un elenco sellado en `kickoff.yaml`)
+El servidor DEBE responder a `GET /api/roles?change={name}` analizando el desglose de roles del cambio solicitado mediante `internal/multirole`, retornando la lista de roles, sus políticas de compuerta (`blocking`, `deferred`, `optional`), el avance de sus tareas (`tasks.<rol>.md`), el estado de verificación (`verify-report.<rol>.md`) y el dictamen global de la barrera de sincronización (*Satisfied* o *Blocked*). Los roles DEBEN ser el mismo elenco que usa la CLI (`axiom role status` y `axiom role barrier`): el de `kickoff.yaml` cuando el cambio está sellado y, sin sellar, los roles declarados en `design.md` o el rol único de compatibilidad. Cada rol DEBE llevar el nombre y los repositorios que le declara `axiom.yaml` cuando el elenco no los trae, y su avance DEBE contar aparte las tareas con marcador `[diferida: …]`, que no son pendientes. Las tareas diferidas DEBEN incluir, además de las pendientes de los roles `deferred`, las tareas con marcador `[diferida: …]` de los planes del cambio, con su rol, su motivo y su fichero y línea, como las lista `axiom sdd status`. El `barrier_report` del detalle `GET /api/increments/{name}` DEBE evaluarse con ese mismo elenco y los mismos datos.
+(Previously: con el elenco sellado los roles salían sin nombre ni repositorios, y las tareas diferidas solo incluían las de los roles `deferred`)
 
 #### Scenario: Consulta de roles y diagnóstico de barrera para un cambio
 - **DADO** un cambio sin sellar con roles concurrentes declarados en `design.md`
@@ -83,6 +83,14 @@ El servidor DEBE responder a `GET /api/roles?change={name}` analizando el desglo
 - **Y** los dos con sus tareas cerradas y su informe de verificación `**Estado:** limpio`
 - **CUANDO** se pide `GET /api/roles?change={name}` o el detalle `GET /api/increments/{name}`
 - **ENTONCES** la barrera evalúa exactamente `frontend` y `qa`, en ese orden, y está satisfecha
+
+#### Scenario: Barrera superada con una tarea diferida
+- **DADO** un cambio sellado con los roles `core` y `web` (`blocking`), `axiom.yaml` con los repositorios de `web` y la barrera superada
+- **Y** en `tasks.web.md` una tarea cerrada y otra con `[diferida: tras el despliegue]`
+- **CUANDO** se pide `GET /api/roles?change={name}`
+- **ENTONCES** `web` lleva sus repositorios y su avance cuenta 2 tareas, ninguna pendiente y 1 diferida
+- **Y** las tareas diferidas incluyen la de `web` con el motivo «tras el despliegue» y `tasks.web.md:2`
+- **Y** la pantalla no dice que `web` deba completar sus tareas para abrir la barrera
 
 ---
 
@@ -1457,7 +1465,8 @@ Toda ruta nueva de integraciones y de arranque desde un work item DEBE clasifica
 
 ### Requirement: Consulta de la Parada Actual del Cambio desde el Detalle del Incremento (RF-WEB-38)
 
-El dashboard DEBE ofrecer una ruta de solo lectura que devuelva la parada que proyecta el status nativo (`nextRecommended == await-gate` y su `gateQuestion`) para un cambio `checkpointed`: puerta, criterios, evidencia, las opciones con sus etiquetas, efectos y tokens tal como las proyecta la `GateQuestion` (fuente única, sin recalcular `nextRecommended` ni reordenar), el digest visto y `publication{remote, branch, prTarget, invocation, state}`. DEBE presentar una sola parada a la vez, incluidas las `role-apply:<rol>` de cada rol, sin imponer un orden propio. Cuando no hay parada proyectada, DEBE responder «sin parada».
+El dashboard DEBE ofrecer una ruta de solo lectura que devuelva la parada que proyecta el status nativo (`nextRecommended == await-gate` y su `gateQuestion`) para un cambio `checkpointed`: puerta, criterios, evidencia, las opciones con sus etiquetas, efectos y tokens tal como las proyecta la `GateQuestion` (fuente única, sin recalcular `nextRecommended` ni reordenar), el digest visto y `publication{remote, branch, prTarget, invocation, state}`. Con `publication.state: foreign_unpublished`, `publication` DEBE llevar también los commits ajenos, los cambios ajenos y la configuración que proyecta el status, y las órdenes para la terminal: publicar este cambio junto con los ajenos (`axiom sdd publish --change <este> --include-change <otro> --cwd <raíz>`) y publicar antes cada cambio ajeno (`axiom sdd publish --change <otro> --cwd <raíz>`); la pantalla DEBE mostrarlas para copiarlas y NO DEBE ejecutarlas. Con `pending` o `code_unpublished`, DEBE llevar los commits de la configuración que la publicación subirá con aviso. DEBE presentar una sola parada a la vez, incluidas las `role-apply:<rol>` de cada rol, sin imponer un orden propio. Cuando no hay parada proyectada, DEBE responder «sin parada».
+(Previously: `publication` solo llevaba `remote`, `branch`, `prTarget`, `invocation` y `state`, y la pantalla no podía nombrar los cambios ajenos ni dar la orden con `--include-change`)
 
 #### Scenario: Parada `spec` pendiente
 
@@ -1476,6 +1485,13 @@ El dashboard DEBE ofrecer una ruta de solo lectura que devuelva la parada que pr
 - **DADO** un cambio sin `gateQuestion` en el status
 - **CUANDO** se consulta la parada
 - **ENTONCES** la respuesta indica «sin parada» y no contiene opciones
+
+#### Scenario: Documentos de otro cambio sin subir
+
+- **DADO** un cambio `c` cuya rama tiene commits sin subir con documentos del cambio `otro` y con `axiom.yaml` (`publication.state: foreign_unpublished`)
+- **CUANDO** se consulta la parada
+- **ENTONCES** `publication` lleva los commits ajenos, el cambio `otro` y `axiom.yaml`
+- **Y** las órdenes `axiom sdd publish --change c --include-change otro --cwd <raíz>` y `axiom sdd publish --change otro --cwd <raíz>`, que la pantalla muestra para copiarlas sin ejecutarlas
 
 ### Requirement: Ruta POST de Registro de Puerta con las Protecciones de las Rutas Mutantes (RF-WEB-39)
 
