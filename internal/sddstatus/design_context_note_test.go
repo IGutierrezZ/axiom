@@ -27,7 +27,8 @@ func TestDesignGateWarnsAboutTheMissingContextDelta(t *testing.T) {
 		if status.NextRecommended != "await-gate" || status.GateQuestion == nil || status.GateQuestion.Gate != string(kickoff.GateDesign) {
 			t.Fatalf("nextRecommended = %q, gateQuestion = %+v: el aviso no cambia la parada design", status.NextRecommended, status.GateQuestion)
 		}
-		wantContains(t, "notes", status.Notes, designContextNoteMarker, filepath.Join(changeRoot, "context-impact.md"))
+		wantContains(t, "notes", status.Notes, designContextNoteMarker, `"`+masterRelative(t, ws.Master, filepath.Join(changeRoot, "context-impact.md"))+`"`)
+		wantNotContains(t, "notes", status.Notes, filepath.Join(changeRoot, "context-impact.md"))
 		wantNotContains(t, "blockedReasons", status.BlockedReasons, designContextNoteMarker)
 	})
 

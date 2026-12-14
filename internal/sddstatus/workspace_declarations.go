@@ -195,7 +195,7 @@ func declarationCauses(status *Status, location workspace.Location) (causes []st
 			if delta, missing := contextDeltaMissing(*status.ChangeRoot); missing {
 				deltaCause = fmt.Sprintf(
 					"Falta el delta de contexto %s: registra las entradas del impacto o «Sin impacto: <motivo>».",
-					pathquote.Quote(delta))
+					displayFile(location.Master, delta))
 				causes = append(causes, deltaCause)
 			}
 		}
