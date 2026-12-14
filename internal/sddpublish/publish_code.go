@@ -108,9 +108,10 @@ func (p *Publisher) codeBranchesRefusal(ctx context.Context, target branch.Publi
 func (p *Publisher) roleCodeRefusal(ctx context.Context, pending []codeBranchUnpublished, committed bool, voice codeVoice) (*Refusal, error) {
 	var commits, paths, parts, pushes []string
 	var repositories []map[string]any
+	remaining := shownCodePaths
 	for _, entry := range pending {
 		code := entry.branch
-		var short []string
+		var short, branchPaths []string
 		for _, sha := range entry.commits {
 			short = append(short, shortSHA(sha))
 			touched, err := p.Git.CommitPaths(ctx, code.GitRoot, sha)
@@ -118,25 +119,31 @@ func (p *Publisher) roleCodeRefusal(ctx context.Context, pending []codeBranchUnp
 				return nil, fmt.Errorf("leer las rutas del commit %s de %s: %w", shortSHA(sha), code.Repository, err)
 			}
 			for _, rel := range touched {
-				if qualified := code.Repository + "/" + rel; !slices.Contains(paths, qualified) {
+				qualified := code.Repository + "/" + rel
+				if !slices.Contains(branchPaths, qualified) {
+					branchPaths = append(branchPaths, qualified)
+				}
+				if !slices.Contains(paths, qualified) {
 					paths = append(paths, qualified)
 				}
 			}
 		}
 		commits = append(commits, short...)
-		parts = append(parts, fmt.Sprintf("la rama %s de %s tiene commits de código sin subir (%s)", code.Branch, code.Repository, strings.Join(short, ", ")))
+		part := fmt.Sprintf("la rama %s de %s tiene commits de código sin subir (%s)", code.Branch, code.Repository, strings.Join(short, ", "))
+		numShown := min(len(branchPaths), remaining)
+		if numShown > 0 {
+			part += " que tocan " + strings.Join(branchPaths[:numShown], ", ")
+		}
+		if hidden := len(branchPaths) - numShown; hidden > 0 {
+			part += fmt.Sprintf(" (rutas sin mostrar: %d)", hidden)
+		}
+		remaining -= numShown
+		parts = append(parts, part)
 		pushes = append(pushes, "`"+pushCommand(code.GitRoot, code.Branch)+"`")
 		repositories = append(repositories, map[string]any{"repository": code.Repository, "branch": code.Branch, "commits": short})
 	}
-	shown, more := paths, 0
-	if len(paths) > shownCodePaths {
-		shown, more = paths[:shownCodePaths], len(paths)-shownCodePaths
-	}
-	message := strings.Join(parts, "; ") + " que tocan " + strings.Join(shown, ", ")
-	if more > 0 {
-		message += fmt.Sprintf(" y %d rutas más", more)
-	}
-	message += "; " + voice.effect
+	shown := paths[:min(len(paths), shownCodePaths)]
+	message := strings.Join(parts, "; ") + "; " + voice.effect
 	if committed {
 		message += "; el commit de los documentos se conserva en local"
 	}

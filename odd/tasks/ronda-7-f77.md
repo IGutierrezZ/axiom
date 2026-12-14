@@ -7,7 +7,7 @@ Corregir los ocho hallazgos aprobados del triaje de F7.6. H-220 respeta el contr
 - [x] T1 · H-209: continuaciones copiables desde el panel con espacios en `--cwd`. Ruta inline; comprobado con `go test ./internal/dashboard -run 'TestGate(PublishProjectsPublishRefusals|StatusContinuationQuotesWorkspace|RecordProjectsCoreRefusals)' -count=1`. La reproducción de `sdd status` en PowerShell confirmó el fallo original; no se ejecutó `publish`.
 - [x] T2 · H-210: ambos endpoints del panel muestran el estado canónico de las tareas con marcador, sin afectar a la barrera ni a la migración. Ruta delegada para el mapa y la implementación del contrato Go/JS; comprobación directa de ambos endpoints y prueba de la etiqueta visual. RF-WEB-03 integrado.
 - [x] T3 · H-215, H-216, H-217, H-218 y H-221: tildes, nombre del cambio archivado, rutas de lectura relativas, concordancia y cita de la sección. Ruta inline; comprobado con pruebas de la CLI, `adoption`, `kickoff` y `sddstatus`.
-- [ ] T4 · H-219: cada ruta sin subir se atribuye a su rama y repositorio.
+- [x] T4 · H-219: cada ruta sin subir se atribuye a su rama y repositorio. Ruta inline; comprobado con dos repositorios con el mismo nombre de rama, distintas rutas y el mismo contrato JSON de negativa.
 
 Verificación con pruebas Go acotadas por paquete y pruebas del panel si cambia su presentación. Sin orden explícita de TDD en la configuración del proyecto; se añaden regresiones focalizadas.
 
