@@ -1,7 +1,10 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,13 +21,22 @@ import (
 // ficheros.
 func checkpointedRolesEnv(t *testing.T, approved ...string) *Service {
 	t.Helper()
+	return checkpointedRolePoliciesEnv(t, multirole.PolicyBlocking, approved...)
+}
+
+func checkpointedRolePoliciesEnv(t *testing.T, webPolicy multirole.GatePolicy, approved ...string) *Service {
+	t.Helper()
 	svc, _, root := newNextEnv(t, sddgate.GateStop{}, errors.New("status ilegible"))
 	changeDir := filepath.Join(root, "openspec", "changes", "c")
 	workspacetest.WriteFile(t, filepath.Join(changeDir, "design.md"), "# design\n")
 	var roles []kickoff.KickoffRole
 	for _, role := range []string{"core", "web"} {
 		workspacetest.WriteFile(t, filepath.Join(changeDir, "tasks."+role+".md"), "- [x] 1.1 hecho\n")
-		roles = append(roles, kickoff.KickoffRole{Role: role, GatePolicy: "blocking", TasksFile: "tasks." + role + ".md", VerifyFile: "verify-report." + role + ".md"})
+		policy := multirole.PolicyBlocking
+		if role == "web" {
+			policy = webPolicy
+		}
+		roles = append(roles, kickoff.KickoffRole{Role: role, GatePolicy: policy, TasksFile: "tasks." + role + ".md", VerifyFile: "verify-report." + role + ".md"})
 	}
 	_, ok, err := kickoff.Seal(changeDir, kickoff.Kickoff{
 		Schema:    kickoff.KickoffSchemaV1,
@@ -43,6 +55,65 @@ func checkpointedRolesEnv(t *testing.T, approved ...string) *Service {
 		}
 	}
 	return svc
+}
+
+func TestRoleEndpointsProjectMarkedDeferredTaskState(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		decision kickoff.GateDecision
+		evidence kickoff.EvidenceKind
+		want     string
+	}{
+		{"sin decisión", "", "", "pending"},
+		{"despliegue rechazado", kickoff.DecisionRejected, kickoff.EvidenceDeployment, "pending"},
+		{"PR fusionada", kickoff.DecisionApproved, kickoff.EvidencePRMerged, "pending"},
+		{"despliegue aprobado", kickoff.DecisionApproved, kickoff.EvidenceDeployment, "closed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := checkpointedRolePoliciesEnv(t, multirole.PolicyDeferred, "core")
+			path, _, err := svc.FindIncrementPath("c")
+			if err != nil {
+				t.Fatal(err)
+			}
+			workspacetest.WriteFile(t, filepath.Join(path, "tasks.web.md"), "- [ ] 1.1 Trabajo por migrar\n- [ ] 1.2 Humo [diferida: tras el despliegue]\n")
+			workspacetest.WriteFile(t, filepath.Join(path, "verify-report.core.md"), "**Estado:** limpio\n")
+			if tc.decision != "" {
+				if err := kickoff.AppendGate(path, kickoff.GateRecord{Gate: kickoff.GateIntegration, Decision: tc.decision,
+					EvidenceKind: tc.evidence, EvidenceRef: "preproducción", Reason: tc.name, Actor: "prueba"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			router := NewServer(svc).Router()
+			for _, endpoint := range []string{"/api/roles?change=c", "/api/increments/c"} {
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, endpoint, nil))
+				if rec.Code != http.StatusOK {
+					t.Fatalf("%s = %d: %s", endpoint, rec.Code, rec.Body.String())
+				}
+				var response struct {
+					BarrierDTO
+					Detail *BarrierDTO `json:"barrier_report"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+					t.Fatalf("%s: %v", endpoint, err)
+				}
+				report := &response.BarrierDTO
+				if response.Detail != nil {
+					report = response.Detail
+				}
+				if !report.Satisfied || len(report.DeferredTasks) != 2 {
+					t.Fatalf("%s: barrera o tareas diferidas incorrectas: %+v", endpoint, report)
+				}
+				pending, marked := report.DeferredTasks[0], report.DeferredTasks[1]
+				if !strings.Contains(pending.TaskText, "Trabajo por migrar") || pending.State != "" || pending.Reason != "" {
+					t.Errorf("%s: pendiente migrable alterada: %+v", endpoint, pending)
+				}
+				if marked.State != tc.want || marked.Role != "web" || marked.Reason != "tras el despliegue" || marked.ChangeDirRef != "tasks.web.md:2" {
+					t.Errorf("%s: diferida = %+v, se esperaba estado %q", endpoint, marked, tc.want)
+				}
+			}
+		})
+	}
 }
 
 // H-147: con todos los role-apply aprobados, el panel muestra el paso siguiente real (la verificación

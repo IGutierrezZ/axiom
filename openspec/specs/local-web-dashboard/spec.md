@@ -72,6 +72,8 @@ Asimismo, DEBE responder a `GET /api/increments/{name}` proveyendo el detalle de
 El servidor DEBE responder a `GET /api/roles?change={name}` analizando el desglose de roles del cambio solicitado mediante `internal/multirole`, retornando la lista de roles, sus políticas de compuerta (`blocking`, `deferred`, `optional`), el avance de sus tareas (`tasks.<rol>.md`), el estado de verificación (`verify-report.<rol>.md`) y el dictamen global de la barrera de sincronización (*Satisfied* o *Blocked*). Los roles DEBEN ser el mismo elenco que usa la CLI (`axiom role status` y `axiom role barrier`): el de `kickoff.yaml` cuando el cambio está sellado y, sin sellar, los roles declarados en `design.md` o el rol único de compatibilidad. Cada rol DEBE llevar el nombre y los repositorios que le declara `axiom.yaml` cuando el elenco no los trae, y su avance DEBE contar aparte las tareas con marcador `[diferida: …]`, que no son pendientes. Las tareas diferidas DEBEN incluir, además de las pendientes de los roles `deferred`, las tareas con marcador `[diferida: …]` de los planes del cambio, con su rol, su motivo y su fichero y línea, como las lista `axiom sdd status`. El `barrier_report` del detalle `GET /api/increments/{name}` DEBE evaluarse con ese mismo elenco y los mismos datos.
 (Previously: con el elenco sellado los roles salían sin nombre ni repositorios, y las tareas diferidas solo incluían las de los roles `deferred`)
 
+En ambos endpoints, las tareas con marcador DEBEN llevar `state` con el mismo estado que `axiom sdd status`: `closed` solo con `integration` aprobada mediante evidencia `deployment`, y `pending` en los demás casos (RF-ARC-20). El panel DEBE mostrar esa distinción. Las tareas pendientes de roles `deferred` sin marcador no llevan ese campo.
+
 #### Scenario: Consulta de roles y diagnóstico de barrera para un cambio
 - **DADO** un cambio sin sellar con roles concurrentes declarados en `design.md`
 - **CUANDO** se realiza una petición `GET /api/roles?change={name}`
@@ -87,9 +89,10 @@ El servidor DEBE responder a `GET /api/roles?change={name}` analizando el desglo
 #### Scenario: Barrera superada con una tarea diferida
 - **DADO** un cambio sellado con los roles `core` y `web` (`blocking`), `axiom.yaml` con los repositorios de `web` y la barrera superada
 - **Y** en `tasks.web.md` una tarea cerrada y otra con `[diferida: tras el despliegue]`
-- **CUANDO** se pide `GET /api/roles?change={name}`
+- **CUANDO** se pide `GET /api/roles?change={name}` o el detalle `GET /api/increments/{name}`
 - **ENTONCES** `web` lleva sus repositorios y su avance cuenta 2 tareas, ninguna pendiente y 1 diferida
 - **Y** las tareas diferidas incluyen la de `web` con el motivo «tras el despliegue» y `tasks.web.md:2`
+- **Y** la tarea muestra `pending` sin evidencia de despliegue y `closed` tras aprobar `integration` con `deployment`
 - **Y** la pantalla no dice que `web` deba completar sus tareas para abrir la barrera
 
 ---

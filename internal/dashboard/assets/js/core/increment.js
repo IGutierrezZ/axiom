@@ -276,3 +276,9 @@ export function incrementStats(increments) {
     byPhase
   };
 }
+
+export function deferredTaskLabel(state) {
+  if (state === 'pending') return 'Diferida pendiente';
+  if (state === 'closed') return 'Diferida cerrada';
+  return 'Diferida';
+}
