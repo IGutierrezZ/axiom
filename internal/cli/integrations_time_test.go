@@ -355,8 +355,12 @@ func TestIntegrationsTimeRecordOnAClosedTaskRemindsWithoutWriting(t *testing.T) 
 	if e.requests("PATCH") != 0 || e.state(t, timeTaskID) != "Closed" {
 		t.Errorf("ni horas ni reapertura: %d PATCH, estado %q", e.requests("PATCH"), e.state(t, timeTaskID))
 	}
-	if got.Reminder == nil || !strings.HasPrefix(got.Reminder.Text, "Imputa 0.5 h en la Task 205") {
+	// H-208: el texto lleva la coma decimal; reminder.hours sigue siendo el número.
+	if got.Reminder == nil || got.Reminder.Hours != 0.5 || !strings.HasPrefix(got.Reminder.Text, "Imputa 0,5 h en la Task 205") {
 		t.Errorf("recordatorio: %+v", got.Reminder)
+	}
+	if got.Recorded == nil || got.Recorded.Hours != 0.5 {
+		t.Errorf("imputación: %+v", got.Recorded)
 	}
 }
 

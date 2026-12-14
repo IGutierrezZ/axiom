@@ -217,7 +217,7 @@ func timeDoneText(out *timeJSON) string {
 	return "hecho"
 }
 
-func formatHours(h float64) string { return fmt.Sprintf("%g", h) }
+func formatHours(h float64) string { return strings.Replace(fmt.Sprintf("%g", h), ".", ",", 1) }
 
 func trackerJSONOf(task integrations.TaskItem) *timeTrackerJSON {
 	out := &timeTrackerJSON{Rev: task.Rev, State: task.State, RemainingWork: task.Hours.Remaining, CompletedWork: task.Hours.Completed}
@@ -762,7 +762,7 @@ func (r *timeRun) recordHours(hours float64, minutes int) {
 		Role: r.role, ItemID: link.ID, Hours: hours, Minutes: minutes, Actor: actor, Date: trackerNow().In(r.loc).Format("2006-01-02"),
 		Source: trackersync.NextCloseSource(r.role, closeEntries(entries)),
 	}
-	if ctx.DryRun == nil && !r.register(entry, r.command("record", "--hours", formatHours(hours))) {
+	if ctx.DryRun == nil && !r.register(entry, r.command("record", "--hours", fmt.Sprint(hours))) {
 		return
 	}
 	emitTimeActorWarning(r.stderr, actorWarning)

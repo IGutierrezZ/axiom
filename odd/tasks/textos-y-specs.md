@@ -89,7 +89,7 @@ tocados y `bash scripts/deadcode-ratchet.sh`.
 ## Tareas
 
 - [x] **T1 · H-205** — tildes del motivo RF-ARC-01; la prueba lo fija. Ruta: inline.
-- [ ] **T2 · H-208** — coma decimal en el texto de `integrations time`; la orden `--hours` conserva el punto;
+- [x] **T2 · H-208** — coma decimal en el texto de `integrations time`; la orden `--hours` conserva el punto;
   pruebas. Ruta: inline.
 - [ ] **T3 · H-203** — rutas relativas a la maestra en los motivos de compuerta cerrada y en los avisos del delta de
   contexto; pruebas. Ruta: inline.
