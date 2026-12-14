@@ -114,8 +114,32 @@ tocados y `bash scripts/deadcode-ratchet.sh`.
 - F7.6: en F5 no hay motivos en inglés ni sin tildes (también el sobre de consentimiento si aparece); los motivos de
   compuerta cerrada y los avisos del delta citan rutas relativas; el recordatorio de F6 dice «0,5 h».
 
+## Impacto en la spec
+
+Sin impacto en la spec
+
+Motivo: los requisitos no fijan el idioma ni la forma de estos textos (RF-INT-32 dice «Imputa <h> h …» sin fijar el separador decimal; los motivos y el sobre no tienen texto normativo), y H-202 y H-200 son ediciones directas del preámbulo de dos specs vivas, que una delta no cambia.
+
 ## Candidatos a hallazgo
+
+- **C1.** Con un cambio elegido, la salida de texto de `sdd status` sigue en inglés en `await-gate` («Inspect the
+  pending gate», «Record the decision», `status.go:1839-1840`) y en las instrucciones de fase y los encabezados del
+  markdown (p. ej. «Archive records the actual task state…», `status.go:1781`; «Informational only…», `:1159`).
+- **C2.** Siguen en inglés los errores de la concesión de autoridad de edición que ve la persona al ejecutar el
+  `granted` del sobre (`ValidateCurrentChangeInstance`, `edit_authority_consent.go:197-207`) y los del registro de
+  ejecución (`runtime_ledger.go:169-203`).
+- **C3.** La evidencia del sobre de `edit_authority_missing` («<raíz> está fuera de las raíces…») conserva la raíz
+  absoluta, igual que `missing_roots` y los `--root` de la orden; si se quiere como texto relativo (H-192), es una
+  decisión aparte.
+- **C4.** El Propósito de `azure-devops-adapter` sigue listando «la transición del work item al archivar» entre las
+  escrituras del ciclo de vida, cuando ahora solo ocurre con `axiom integrations archive close` tras la aprobación de
+  la persona (RF-INT-37).
 
 ## Progreso
 
 - 2026-12-14: exploración hecha; documento creado.
+- 2026-12-14: T1 `bb8fe0cba`, T2 `9044d322e`, T3 `31397368c`, T4 `7d0274b17` (fixture del contrato regenerado a mano
+  con los mismos textos que el constructor; huella `c0e1428d…`), T5 `950758cb8`. Guardas revisadas a mano: `status.go`
+  (1969), `integrations_time.go` (847) y `RecordGate` (171) no cambian de líneas (`TestProductionSizesDoNotGrow`); el
+  diff no añade ningún `REQ-n.m` (`TestRepositoryLegacyIDResidues`); `gofmt -l`, `go vet` de `internal/sddstatus` e
+  `internal/cli` y `deadcode-ratchet.sh` limpios. RED/GREEN en la CI de la PR.
