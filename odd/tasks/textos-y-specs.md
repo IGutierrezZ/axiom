@@ -95,7 +95,7 @@ tocados y `bash scripts/deadcode-ratchet.sh`.
   contexto; pruebas. Ruta: inline.
 - [x] **T4 · H-204** — sobre de consentimiento y `sdd status` sin cambio elegido en castellano; fixture y huella;
   pruebas. Ruta: inline.
-- [ ] **T5 · H-202 y H-200** — Propósito de `azure-devops-adapter` y título de `spec-baseline-integration`. Ruta:
+- [x] **T5 · H-202 y H-200** — Propósito de `azure-devops-adapter` y título de `spec-baseline-integration`. Ruta:
   inline.
 - [ ] **T6 · Cierre** — `axiom archive integrate --odd textos-y-specs`, PR, `wait`, merge y `done`.
 
