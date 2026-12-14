@@ -591,7 +591,7 @@ axiom skill reject &lt;nombre&gt;</pre></div>
       <p>Los instaladores y <code>axiom upgrade</code> comprueban la firma minisign de la lista de sumas con claves fijadas, que esa firma es de la release pedida y el SHA-256 del paquete. Si algo no cuadra, no instalan nada. Los vídeos de este manual también se comprueban por SHA-256 al descargarlos.</p>
       <p style="margin:0"><b>Excepción:</b> el canal beta y la instalación con <code>go install</code> no van firmados.</p></div>
     <div class="card"><h4>Un panel solo para ti</h4>
-      <p>El panel escucha solo en <code>127.0.0.1</code>. Entras con un enlace de un solo uso que caduca en 60 s y deja una cookie de sesión que el JavaScript no puede leer. Rechaza peticiones con un Host u Origin ajenos, así que otra web abierta en tu navegador no puede usarlo, y no carga scripts de fuera.</p>
+      <p>El panel escucha solo en <code>127.0.0.1</code>. Entras con un enlace de un solo uso que caduca en 60 s y deja una cookie de sesión que el JavaScript no puede leer. Su API rechaza peticiones con un Host u Origin ajenos, así que otra web abierta en tu navegador no puede usarlo, y el panel no carga scripts de fuera.</p>
       <p style="margin:0"><b>Tus tokens:</b> van al Administrador de credenciales de Windows o al llavero de macOS (en Linux, a una variable de entorno), nunca a un fichero en claro, y el panel nunca los devuelve.</p></div>
     <div class="card"><h4>El conocimiento se queda en el proyecto</h4>
       <p>Las <b>specs vivas</b> (<code>openspec/specs/</code>) describen cómo se comporta hoy el sistema; al archivar un cambio, sus deltas se integran de una vez, todo o nada.</p>
@@ -601,6 +601,7 @@ axiom skill reject &lt;nombre&gt;</pre></div>
       <p style="margin:0"><b>Red:</b> solo trae cambios del remoto con <code>--fetch</code> o con el autofetch, que está apagado hasta que lo enciendes. Y las instrucciones de tus agentes les prohíben operar en remoto sin tu permiso explícito.</p></div>
   </div>
   <div class="note">Todo esto se apoya en hooks e instrucciones que Axiom instala en tus agentes y los mantiene al día con <code>axiom sync</code>. No es un sandbox: protege el trabajo diario del agente, no sustituye la revisión de una persona.</div>
+  <div class="video" data-video="10-dentro" data-ready data-dur="75 s" data-shots="Lo que Axiom hace sin que se vea|Cada cambio, en su worktree|La guarda de rama bloquea|gates.yaml solo crece|Panel: enlace de un solo uso|Respaldos y firmas|No es un sandbox"></div>
 </section>
 
 <!-- ========================================================= 10 -->

@@ -34,6 +34,7 @@ Los vídeos se montan fuera de este repositorio, con [HyperFrames](https://hyper
 | `07-flujo` | 78 s | Carriles ODD y SDD, documento ODD real, `git log`, compuertas, `workflow.lane`, Incrementos. |
 | `08-modelos` | 46 s | Fases y modelos, Ecosistema → Modelos, `sdd-apply` a opus · high, ficheros que cambian. |
 | `09-problemas` | 43 s | `axiom doctor`, Ecosistema → Diagnóstico y Respaldos, `restore --list` y `latest`. |
+| `10-dentro` | 75 s | `branch ensure` y `git worktree list`, `branch guard` bloqueando, `gates.yaml` real, enlace de un solo uso (303 y luego 401), respaldos y cadena de firma. |
 
 Todas las capturas son del panel real (el proyecto Axiom o un repositorio inventado con estado aislado), las salidas de terminal son reales con los prefijos de ruta sustituidos, y cada vídeo se revisó con su hoja de fotogramas y la transcripción de Whisper del render.
 
