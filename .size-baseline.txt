@@ -33,7 +33,7 @@ internal/components/uninstall/service.go	Service.componentOperations	311
 internal/components/uninstall/workspace.go	986
 internal/dashboard/server.go	1192
 internal/dashboard/service.go	1645
-internal/dashboard/types.go	1015
+internal/dashboard/types.go	972
 internal/hub/init.go	Initializer.Init	172
 internal/opencode/background.go	887
 internal/releasepolicy/policy.go	847

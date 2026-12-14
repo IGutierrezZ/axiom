@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 	"github.com/IGutierrezZ/axiom/v4/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
@@ -108,5 +109,64 @@ func TestRoleBarrierUsesTheSealedRoster(t *testing.T) {
 	}
 	if strings.Join(roles, ",") != "core,web" || !detail.BarrierReport.Satisfied {
 		t.Errorf("el barrier_report del detalle debe coincidir con GET /api/roles: roles %v, satisfied %v, blockers %v", roles, detail.BarrierReport.Satisfied, detail.BarrierReport.Blockers)
+	}
+}
+
+// H-206: con la barrera superada, la tarea con marcador [diferida: …] sale en las diferidas de
+// GET /api/roles y del detalle, con su rol, su motivo y su línea, y cuenta como diferida en el avance
+// del rol (no como pendiente), como en `axiom sdd status`; antes la lista salía vacía.
+func TestRoleBarrierListsMarkedDeferredTasks(t *testing.T) {
+	svc := checkpointedRolesEnv(t, "core", "web")
+	path, _, err := svc.FindIncrementPath("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspacetest.WriteFile(t, filepath.Join(path, "tasks.web.md"), "- [x] 1.1 hecho\n- [ ] 1.2 humo en preproducción [diferida: tras el despliegue]\n")
+	for _, role := range []string{"core", "web"} {
+		workspacetest.WriteFile(t, filepath.Join(path, "verify-report."+role+".md"), "# Verificación\n\n**Estado:** limpio\n")
+	}
+
+	report, err := svc.GetRoleStatus("c")
+	if err != nil {
+		t.Fatalf("GetRoleStatus: %v", err)
+	}
+	if !report.Satisfied || len(report.DeferredTasks) != 1 {
+		t.Fatalf("barrera satisfecha con una diferida: satisfied %v, blockers %v, diferidas %+v", report.Satisfied, report.Blockers, report.DeferredTasks)
+	}
+	if task := report.DeferredTasks[0]; task.Change != "c" || task.Role != "web" || task.Reason != "tras el despliegue" ||
+		task.ChangeDirRef != "tasks.web.md:2" || !strings.Contains(task.TaskText, "humo en preproducción") {
+		t.Errorf("diferida = %+v", task)
+	}
+
+	detail, err := svc.GetIncrementDetail("c")
+	if err != nil || detail.BarrierReport == nil {
+		t.Fatalf("detalle: %v", err)
+	}
+	if deferred := detail.BarrierReport.DeferredTasks; len(deferred) != 1 || deferred[0].Reason != "tras el despliegue" {
+		t.Errorf("deferred_tasks del detalle = %+v", deferred)
+	}
+	for _, role := range detail.BarrierReport.Roles {
+		if role.Role == "web" && (role.Tasks.Total != 2 || role.Tasks.Pending != 0 || role.Tasks.Deferred != 1 || !role.Compliant) {
+			t.Errorf("avance de web = %+v (compliant %v)", role.Tasks, role.Compliant)
+		}
+	}
+}
+
+// taskFileRole: el rol sale del nombre del plan; tasks.md solo es de un rol si el elenco es único.
+func TestTaskFileRole(t *testing.T) {
+	single := []multirole.RoleAssignment{{Role: "fullstack"}}
+	pair := []multirole.RoleAssignment{{Role: "core"}, {Role: "web"}}
+	for _, c := range []struct {
+		name  string
+		roles []multirole.RoleAssignment
+		want  string
+	}{
+		{"tasks.web.md", pair, "web"},
+		{"tasks.md", single, "fullstack"},
+		{"tasks.md", pair, ""},
+	} {
+		if got := taskFileRole(c.name, c.roles); got != c.want {
+			t.Errorf("taskFileRole(%q, %d roles) = %q, quiero %q", c.name, len(c.roles), got, c.want)
+		}
 	}
 }

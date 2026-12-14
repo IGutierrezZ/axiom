@@ -89,12 +89,15 @@ type RoleExecutionStatus struct {
 }
 
 // DeferredTask representa una tarea no concluida de un rol diferido con su trazabilidad de origen.
+// Reason solo lo lleva una tarea con marcador `[diferida: …]` (H-42/H-45), que sigue en su plan y
+// no se migra al acumulativo; el panel la lista junto a las de los roles diferidos (H-206).
 type DeferredTask struct {
 	Change       string
 	Role         string
 	TaskText     string
 	SpecRef      string
 	ChangeDirRef string
+	Reason       string
 }
 
 // BarrierReport consolida la evaluación determinista de la barrera de sincronización en Archive / Staging.

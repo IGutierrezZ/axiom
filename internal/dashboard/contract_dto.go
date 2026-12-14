@@ -7,6 +7,52 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
 
+// BarrierDTO es el contrato JSON propio del dashboard para la barrera de sincronización
+// multi-rol. Desacopla la API de multirole.BarrierReport, que no lleva etiquetas json.
+type BarrierDTO struct {
+	Satisfied     bool              `json:"satisfied"`
+	Change        string            `json:"change"`
+	Blockers      []string          `json:"blockers"`
+	Warnings      []string          `json:"warnings"`
+	Roles         []RoleStatusDTO   `json:"roles"`
+	DeferredTasks []DeferredTaskDTO `json:"deferred_tasks"`
+}
+
+// RoleStatusDTO consolida el estado de un rol frente a la barrera (una entrada por rol).
+type RoleStatusDTO struct {
+	Role         string          `json:"role"` // identificador canónico del rol
+	Name         string          `json:"name"` // nombre descriptivo opcional (puede ir vacío)
+	GatePolicy   string          `json:"gate_policy"`
+	Repositories []string        `json:"repositories"`
+	Deliverables []string        `json:"deliverables"`
+	TasksFound   bool            `json:"tasks_found"`
+	Tasks        TaskProgressDTO `json:"tasks"`
+	ApplyDone    bool            `json:"apply_done"`
+	VerifyDone   bool            `json:"verify_done"`
+	Verdict      string          `json:"verdict"` // "pass", "fail" o "missing"
+	Compliant    bool            `json:"compliant"`
+}
+
+// TaskProgressDTO es el desglose numérico de tareas de un rol.
+type TaskProgressDTO struct {
+	Total     int     `json:"total"`
+	Completed int     `json:"completed"`
+	Pending   int     `json:"pending"`
+	Deferred  int     `json:"deferred"` // con marcador [diferida: …]: cuentan en el total, nunca como pendientes (H-206)
+	Percent   float64 `json:"percent"`
+}
+
+// DeferredTaskDTO es una tarea no concluida de un rol diferido, con su trazabilidad de origen, o una
+// tarea con marcador [diferida: …] de cualquier rol, que lleva su motivo y sigue en su plan (H-206).
+type DeferredTaskDTO struct {
+	Change       string `json:"change"`
+	Role         string `json:"role"`
+	TaskText     string `json:"task_text"`
+	SpecRef      string `json:"spec_ref"`
+	ChangeDirRef string `json:"change_dir_ref"`
+	Reason       string `json:"reason,omitempty"`
+}
+
 // NewBarrierDTO convierte el informe de barrera del dominio al contrato JSON del dashboard.
 // Devuelve nil si el informe es nil. Las listas vacías se serializan como [] y no como null.
 func NewBarrierDTO(r *multirole.BarrierReport) *BarrierDTO {
@@ -33,6 +79,7 @@ func NewBarrierDTO(r *multirole.BarrierReport) *BarrierDTO {
 				Total:     rs.Tasks.Total,
 				Completed: rs.Tasks.Completed,
 				Pending:   rs.Tasks.Pending,
+				Deferred:  rs.Tasks.Deferred,
 				Percent:   rs.Tasks.Percent,
 			},
 			ApplyDone:  rs.ApplyDone,
@@ -48,6 +95,7 @@ func NewBarrierDTO(r *multirole.BarrierReport) *BarrierDTO {
 			TaskText:     dt.TaskText,
 			SpecRef:      dt.SpecRef,
 			ChangeDirRef: dt.ChangeDirRef,
+			Reason:       dt.Reason,
 		})
 	}
 	return dto

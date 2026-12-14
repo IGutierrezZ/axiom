@@ -8,13 +8,24 @@ import { icon } from '../core/icons.js';
 import { progressBar } from '../core/increment.js';
 
 const POLICIES = {
-  blocking: { label: 'Bloqueante', hint: 'Debe completar sus tareas y verificar para abrir la barrera.' },
+  // H-206: un rol bloqueante que ya cumplió no frena la barrera: su texto lo dice.
+  blocking: { label: 'Bloqueante', hint: 'Debe completar sus tareas y verificar para abrir la barrera.', doneHint: 'Ha completado sus tareas y su verificación: no frena la barrera.' },
   deferred: { label: 'Diferido', hint: 'No bloquea la entrega; sus tareas pendientes pueden pasar a un incremento acumulativo.' },
   optional: { label: 'Opcional', hint: 'Trabajo accesorio que no condiciona la barrera.' }
 };
 
 function policyOf(role) {
   return POLICIES[role.gate_policy] || { label: role.gate_policy || 'Sin política', hint: '' };
+}
+
+function hintOf(role, policy) {
+  return role.compliant && policy.doneHint ? policy.doneHint : policy.hint;
+}
+
+// tasksLabel: «6/7 tareas · 1 diferida» (H-206): la diferida cuenta en el total y no está pendiente.
+function tasksLabel(tasks) {
+  const deferred = tasks.deferred || 0;
+  return `${tasks.completed}/${tasks.total} tareas${deferred ? ` · ${deferred} diferida${deferred === 1 ? '' : 's'}` : ''}`;
 }
 
 // verdictPill: veredicto con icono y texto (nunca solo color).
@@ -61,7 +72,7 @@ function roleCardHtml(role) {
     ? `${escapeHtml(role.name)} <span class="mono dim">${escapeHtml(role.role)}</span>`
     : `<span class="mono">${escapeHtml(role.role)}</span>`;
   const taskBlock = role.tasks_found
-    ? `<div class="dt-role-tasks"><div class="ix-row"><span>${tasks.completed}/${tasks.total} tareas</span><span class="mono">${pct}%</span></div>${progressBar(pct, `Tareas de ${role.role}`)}</div>`
+    ? `<div class="dt-role-tasks"><div class="ix-row"><span>${tasksLabel(tasks)}</span><span class="mono">${pct}%</span></div>${progressBar(pct, `Tareas de ${role.role}`)}</div>`
     : '<p class="muted">Sin fichero de tareas para este rol.</p>';
   const repos = (role.repositories || []).length > 0
     ? role.repositories.map(r => `<code class="dt-tag">${escapeHtml(r)}</code>`).join('')
@@ -87,14 +98,18 @@ function roleCardHtml(role) {
       <dt>Repos</dt><dd class="dt-tags">${repos}</dd>
       ${deliverables}
     </dl>
-    ${policy.hint ? `<p class="dt-hint">${escapeHtml(policy.hint)}</p>` : ''}
+    ${hintOf(role, policy) ? `<p class="dt-hint">${escapeHtml(hintOf(role, policy))}</p>` : ''}
     ${migrate}
   </article>`;
 }
 
 function deferredHtml(tasks) {
   if (!tasks || tasks.length === 0) return '';
-  return `<section class="card" aria-labelledby="dt-deferred-h"><h3 id="dt-deferred-h" class="card-title-h">Tareas de roles diferidos (${tasks.length})</h3><ul class="dt-deferred">${tasks.map(t => `<li><span class="mono dt-tag">${escapeHtml(t.role)}</span><span class="dt-deferred-text">${escapeHtml(t.task_text)}</span>${t.spec_ref ? `<code class="dim">${escapeHtml(t.spec_ref)}</code>` : ''}</li>`).join('')}</ul></section>`;
+  // H-206: también las tareas con marcador [diferida: …] (con su motivo), que siguen en su plan.
+  const item = t => `<li>${t.role ? `<span class="mono dt-tag">${escapeHtml(t.role)}</span>` : ''}<span class="dt-deferred-text">${escapeHtml(t.task_text)}</span>`
+    + `${t.reason ? `<span class="dim">Diferida: ${escapeHtml(t.reason)} (<code>${escapeHtml(t.change_dir_ref)}</code>)</span>` : ''}`
+    + `${t.spec_ref ? `<code class="dim">${escapeHtml(t.spec_ref)}</code>` : ''}</li>`;
+  return `<section class="card" aria-labelledby="dt-deferred-h"><h3 id="dt-deferred-h" class="card-title-h">Tareas diferidas (${tasks.length})</h3><ul class="dt-deferred">${tasks.map(item).join('')}</ul></section>`;
 }
 
 // barrierHtml compone la pestaña a partir de un informe ya cargado.
