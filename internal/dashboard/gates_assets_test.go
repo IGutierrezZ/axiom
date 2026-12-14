@@ -91,14 +91,20 @@ func TestGateUnpublishedRebuiltFromPublicationState(t *testing.T) {
 		"code_unpublished", "pub.pushCommand",
 		// H-112: lo ajeno nombra los cambios que publicar antes, sin orden de push.
 		"foreign_unpublished", "pub.foreignChanges", "pub.foreignConfig",
-		// H-186: también la orden para publicarlos juntos con --include-change, para la terminal.
-		"publicationHtml(data && data.publication, view.change)", "axiom sdd publish --change ${change}", " --include-change ${c}",
+		// H-186 y H-207: también la orden para publicarlos juntos con --include-change y la de cada
+		// cambio ajeno, compuestas por el servidor con la raíz, para la terminal.
+		"publicationHtml(data && data.publication)", "pub.includeInvocation", "pub.foreignInvocations",
+		"Para publicarlos juntos, ejecuta en tu terminal:", "O publica antes el cambio",
 		// H-152: aviso previo de los commits de la configuración que la publicación subirá.
 		"pub.configCommits",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("detalle-puerta.js no contiene %q", marker)
 		}
+	}
+	// H-207: el navegador no conoce la raíz, así que no compone órdenes de publicar por su cuenta.
+	if strings.Contains(src, "axiom sdd publish --change ${") {
+		t.Error("detalle-puerta.js compone una orden de publicar sin la raíz: debe usar las del servidor")
 	}
 	// El reintento reutiliza el diálogo de aviso remoto y no registra nada.
 	retry := src[strings.Index(src, "async function retryFlow"):]
