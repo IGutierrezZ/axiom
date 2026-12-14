@@ -255,49 +255,6 @@ type AcceptanceFindingDTO struct {
 	Message string `json:"message"`
 }
 
-// BarrierDTO es el contrato JSON propio del dashboard para la barrera de sincronización
-// multi-rol. Desacopla la API de multirole.BarrierReport, que no lleva etiquetas json.
-type BarrierDTO struct {
-	Satisfied     bool              `json:"satisfied"`
-	Change        string            `json:"change"`
-	Blockers      []string          `json:"blockers"`
-	Warnings      []string          `json:"warnings"`
-	Roles         []RoleStatusDTO   `json:"roles"`
-	DeferredTasks []DeferredTaskDTO `json:"deferred_tasks"`
-}
-
-// RoleStatusDTO consolida el estado de un rol frente a la barrera (una entrada por rol).
-type RoleStatusDTO struct {
-	Role         string          `json:"role"` // identificador canónico del rol
-	Name         string          `json:"name"` // nombre descriptivo opcional (puede ir vacío)
-	GatePolicy   string          `json:"gate_policy"`
-	Repositories []string        `json:"repositories"`
-	Deliverables []string        `json:"deliverables"`
-	TasksFound   bool            `json:"tasks_found"`
-	Tasks        TaskProgressDTO `json:"tasks"`
-	ApplyDone    bool            `json:"apply_done"`
-	VerifyDone   bool            `json:"verify_done"`
-	Verdict      string          `json:"verdict"` // "pass", "fail" o "missing"
-	Compliant    bool            `json:"compliant"`
-}
-
-// TaskProgressDTO es el desglose numérico de tareas de un rol.
-type TaskProgressDTO struct {
-	Total     int     `json:"total"`
-	Completed int     `json:"completed"`
-	Pending   int     `json:"pending"`
-	Percent   float64 `json:"percent"`
-}
-
-// DeferredTaskDTO es una tarea no concluida de un rol diferido, con su trazabilidad de origen.
-type DeferredTaskDTO struct {
-	Change       string `json:"change"`
-	Role         string `json:"role"`
-	TaskText     string `json:"task_text"`
-	SpecRef      string `json:"spec_ref"`
-	ChangeDirRef string `json:"change_dir_ref"`
-}
-
 // HandoffDTO es el contrato JSON propio del dashboard para un relevo handoff.md.
 // Desacopla la API de handoff.Handoff, cuyos tipos no llevan etiquetas json.
 type HandoffDTO struct {

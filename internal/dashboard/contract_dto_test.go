@@ -62,6 +62,8 @@ func TestBarrierDTOContract(t *testing.T) {
 		},
 		DeferredTasks: []multirole.DeferredTask{
 			{Change: "inc-x", Role: "e2e", TaskText: "- [ ] prueba", SpecRef: "REQ-1", ChangeDirRef: "openspec/changes/inc-x"},
+			// H-206: una tarea con marcador [diferida: …] lleva además su motivo.
+			{Change: "inc-x", Role: "qa", TaskText: "despliegue", ChangeDirRef: "tasks.qa.md:7", Reason: "tras el despliegue"},
 		},
 	}
 
@@ -82,7 +84,7 @@ func TestBarrierDTOContract(t *testing.T) {
 	role := keysOf(t, roles[0])
 	requireKeys(t, "rol", role, "role", "name", "gate_policy", "repositories", "deliverables",
 		"tasks_found", "tasks", "apply_done", "verify_done", "verdict", "compliant")
-	requireKeys(t, "rol.tasks", keysOf(t, role["tasks"]), "total", "completed", "pending", "percent")
+	requireKeys(t, "rol.tasks", keysOf(t, role["tasks"]), "total", "completed", "pending", "deferred", "percent")
 
 	var got struct {
 		GatePolicy string `json:"gate_policy"`
@@ -99,10 +101,11 @@ func TestBarrierDTOContract(t *testing.T) {
 	}
 
 	var deferred []json.RawMessage
-	if err := json.Unmarshal(top["deferred_tasks"], &deferred); err != nil || len(deferred) != 1 {
-		t.Fatalf("deferred_tasks debe ser un array de 1 elemento: %v (%s)", err, top["deferred_tasks"])
+	if err := json.Unmarshal(top["deferred_tasks"], &deferred); err != nil || len(deferred) != 2 {
+		t.Fatalf("deferred_tasks debe ser un array de 2 elementos: %v (%s)", err, top["deferred_tasks"])
 	}
 	requireKeys(t, "deferred_task", keysOf(t, deferred[0]), "change", "role", "task_text", "spec_ref", "change_dir_ref")
+	requireKeys(t, "deferred_task con marcador", keysOf(t, deferred[1]), "change", "role", "task_text", "spec_ref", "change_dir_ref", "reason")
 }
 
 func TestBarrierDTOEmptySlicesAreArrays(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -653,6 +654,54 @@ func TestGateStopResponse(t *testing.T) {
 	stop, _ = r.Body["stop"].(map[string]any)
 	if commitReview, _ := stop["commitReview"].(map[string]any); commitReview["offered"] != true {
 		t.Errorf("tasks ofrece el modo de revisión: %v", stop["commitReview"])
+	}
+}
+
+// H-207: el GET de la parada lleva lo ajeno que proyecta el status y las órdenes para la terminal,
+// con la raíz entre comillas (puede llevar espacios); sin ello la puerta pintaba una lista vacía.
+func TestGateStopProjectsForeignPublication(t *testing.T) {
+	e := newGatesEnv(t)
+	root := "/proyectos/Mi Proyecto"
+	e.gw.stop.WorkspaceRoot = root
+	e.gw.stop.Publication = &sddstatus.PublicationProjection{State: "foreign_unpublished", Reasons: []string{"foreign_docs"},
+		Remote: "origin", Branch: "inc/c", ForeignCommits: []string{"aaa1111", "bbb2222"}, ForeignChanges: []string{"otro", "tercero"},
+		ForeignConfig: "axiom.yaml"}
+	r := e.get("/api/increments/gate/stop?change=c")
+	if r.Code != http.StatusOK {
+		t.Fatalf("GET = %d %s", r.Code, r.Raw)
+	}
+	publication, _ := r.Body["publication"].(map[string]any)
+	strs := func(key string) []string {
+		var out []string
+		values, _ := publication[key].([]any)
+		for _, v := range values {
+			out = append(out, v.(string))
+		}
+		return out
+	}
+	if publication["state"] != "foreign_unpublished" || publication["foreignConfig"] != "axiom.yaml" ||
+		!slices.Equal(strs("foreignCommits"), []string{"aaa1111", "bbb2222"}) || !slices.Equal(strs("foreignChanges"), []string{"otro", "tercero"}) {
+		t.Fatalf("publication no lleva lo ajeno: %v", publication)
+	}
+	quoted := `"` + root + `"`
+	if want := "axiom sdd publish --change c --include-change otro --include-change tercero --cwd " + quoted; publication["includeInvocation"] != want {
+		t.Errorf("includeInvocation = %v, quiero %q", publication["includeInvocation"], want)
+	}
+	if got, want := strs("foreignInvocations"), []string{"axiom sdd publish --change otro --cwd " + quoted,
+		"axiom sdd publish --change tercero --cwd " + quoted}; !slices.Equal(got, want) {
+		t.Errorf("foreignInvocations = %q, quiero %q", got, want)
+	}
+	if strings.Contains(r.Raw, "push origin") {
+		t.Errorf("lo ajeno nunca propone el push de la rama: %s", r.Raw)
+	}
+
+	// H-152: el aviso previo de `pending` necesita los commits de la configuración.
+	e.gw.stop.Publication = &sddstatus.PublicationProjection{State: "pending", Remote: "origin", Branch: "inc/c",
+		Invocation: "axiom sdd publish --branch inc/c", ConfigCommits: []string{"ccc3333"}}
+	r = e.get("/api/increments/gate/stop?change=c")
+	publication, _ = r.Body["publication"].(map[string]any)
+	if !slices.Equal(strs("configCommits"), []string{"ccc3333"}) || publication["includeInvocation"] != nil {
+		t.Errorf("publication pending = %v", publication)
 	}
 }
 

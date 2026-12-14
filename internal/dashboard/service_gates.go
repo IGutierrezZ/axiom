@@ -9,6 +9,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/branch"
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
+	"github.com/IGutierrezZ/axiom/v4/internal/pathquote"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathsafe"
 	"github.com/IGutierrezZ/axiom/v4/internal/sddgate"
 	"github.com/IGutierrezZ/axiom/v4/internal/sddstatus"
@@ -187,7 +188,17 @@ type GatePublicationDTO struct {
 	Invocation  string   `json:"invocation,omitempty"`
 	PushCommand string   `json:"pushCommand,omitempty"`
 	CodeCommits []string `json:"codeCommits,omitempty"`
-	Unavailable string   `json:"unavailable,omitempty"`
+	// pending y code_unpublished (H-152): los commits de la configuración que la publicación sube con aviso.
+	ConfigCommits []string `json:"configCommits,omitempty"`
+	// foreign_unpublished (H-112, H-207): lo ajeno que proyecta el status y las órdenes para la
+	// terminal, compuestas aquí porque solo el servidor conoce la raíz: publicar este cambio junto con
+	// los ajenos (--include-change, H-186) o publicar antes cada cambio ajeno. El panel no las ejecuta.
+	ForeignCommits     []string `json:"foreignCommits,omitempty"`
+	ForeignChanges     []string `json:"foreignChanges,omitempty"`
+	ForeignConfig      string   `json:"foreignConfig,omitempty"`
+	IncludeInvocation  string   `json:"includeInvocation,omitempty"`
+	ForeignInvocations []string `json:"foreignInvocations,omitempty"`
+	Unavailable        string   `json:"unavailable,omitempty"`
 }
 
 // GateLastDecisionDTO es el último registro del ledger, sin el actor.
@@ -357,7 +368,7 @@ func gateNoneResponse(change, reason string) *GateStopResponse {
 func gateStopResponse(change string, stop sddgate.GateStop) *GateStopResponse {
 	out := &GateStopResponse{
 		Change: change, ExecutionStyle: stop.ExecutionStyle, NextRecommended: stop.NextRecommended,
-		BlockedReasons: append([]string{}, stop.BlockedReasons...), Publication: gatePublicationDTO(stop.Publication),
+		BlockedReasons: append([]string{}, stop.BlockedReasons...), Publication: gatePublicationDTO(stop.Publication, change, stop.WorkspaceRoot),
 	}
 	if last := stop.LastDecision; last != nil {
 		out.LastDecision = &GateLastDecisionDTO{Gate: string(last.Gate), Decision: string(last.Decision),
@@ -406,13 +417,23 @@ func gateStopDTO(stop sddgate.GateStop) *GateStopDTO {
 	return dto
 }
 
-func gatePublicationDTO(p *sddstatus.PublicationProjection) *GatePublicationDTO {
+// gatePublicationDTO copia la proyección entera (H-207: también lo ajeno y la configuración) y, ante
+// lo ajeno, añade las mismas órdenes que la continuación de la negativa de publicar.
+func gatePublicationDTO(p *sddstatus.PublicationProjection, change, workspaceRoot string) *GatePublicationDTO {
 	if p == nil {
 		return nil
 	}
-	return &GatePublicationDTO{State: p.State, Reasons: p.Reasons, Remote: p.Remote, Branch: p.Branch,
+	dto := &GatePublicationDTO{State: p.State, Reasons: p.Reasons, Remote: p.Remote, Branch: p.Branch,
 		PRTarget: p.PRTarget, Invocation: p.Invocation, PushCommand: p.PushCommand, CodeCommits: p.CodeCommits,
-		Unavailable: p.Unavailable}
+		ConfigCommits: p.ConfigCommits, ForeignCommits: p.ForeignCommits, ForeignChanges: p.ForeignChanges,
+		ForeignConfig: p.ForeignConfig, Unavailable: p.Unavailable}
+	if len(p.ForeignChanges) > 0 {
+		dto.IncludeInvocation = includeChangeInvocation(change, p.ForeignChanges, workspaceRoot)
+		for _, other := range p.ForeignChanges {
+			dto.ForeignInvocations = append(dto.ForeignInvocations, changePublishInvocation(other, workspaceRoot))
+		}
+	}
+	return dto
 }
 
 // RecordGate registra la decisión de la puerta proyectada (D8). Cada paso responde y para; ninguno
@@ -656,17 +677,31 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 func foreignContinuation(publication *sddstatus.PublicationProjection, change, workspaceRoot string) string {
 	var steps []string
 	if others := publication.ForeignChanges; len(others) > 0 {
-		include := "axiom sdd publish --change " + change
 		var publishes []string
 		for _, other := range others {
-			include += " --include-change " + other
-			publishes = append(publishes, "`axiom sdd publish --change "+other+" --cwd "+workspaceRoot+"`")
+			publishes = append(publishes, "`"+changePublishInvocation(other, workspaceRoot)+"`")
 		}
-		steps = append(steps, "si quieres publicarlos juntos, ejecuta `"+include+" --cwd "+workspaceRoot+"`, que sube también los commits de "+
+		steps = append(steps, "si quieres publicarlos juntos, ejecuta `"+includeChangeInvocation(change, others, workspaceRoot)+"`, que sube también los commits de "+
 			strings.Join(others, " y ")+" y los lista; o publica antes ese cambio con "+strings.Join(publishes, " y "))
 	}
 	if publication.ForeignConfig != "" {
 		steps = append(steps, "los commits de "+publication.ForeignConfig+" no son de ningún cambio: subirán, con aviso, con la publicación del cambio que ya no tenga delante documentos de otro cambio sin subir; revísalos antes")
 	}
 	return strings.Join(append(steps, "y repite la publicación"), "; ")
+}
+
+// includeChangeInvocation es la orden que publica este cambio junto con los ajenos (H-164, H-186),
+// para la terminal: el panel no publica con `--include-change`. La raíz va entre comillas porque
+// puede llevar espacios.
+func includeChangeInvocation(change string, others []string, workspaceRoot string) string {
+	invocation := "axiom sdd publish --change " + change
+	for _, other := range others {
+		invocation += " --include-change " + other
+	}
+	return invocation + " --cwd " + pathquote.Quote(workspaceRoot)
+}
+
+// changePublishInvocation es la orden que publica un cambio por sí solo, para la terminal.
+func changePublishInvocation(change, workspaceRoot string) string {
+	return "axiom sdd publish --change " + change + " --cwd " + pathquote.Quote(workspaceRoot)
 }

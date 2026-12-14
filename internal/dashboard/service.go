@@ -597,7 +597,7 @@ func (s *Service) GetIncrementDetail(name string) (*IncrementDetailDTO, error) {
 	if errCfg == nil && dto.HasDesign {
 		roster, errRoles := kickoff.ResolveRoster(path, filepath.Join(path, "design.md"), cfg)
 		if errRoles == nil {
-			report, errReport := multirole.EvaluateBarrier(path, filepath.Base(path), roster.Roles)
+			report, errReport := roleBarrier(path, filepath.Base(path), roster.Roles)
 			if errReport == nil {
 				dto.BarrierReport = NewBarrierDTO(report)
 			}
@@ -658,7 +658,7 @@ func (s *Service) GetRoleStatus(changeName string) (*multirole.BarrierReport, er
 		return nil, fmt.Errorf("no se pudieron detectar los roles del cambio: %w", err)
 	}
 
-	return multirole.EvaluateBarrier(path, changeName, roster.Roles)
+	return roleBarrier(path, changeName, roster.Roles)
 }
 
 // GetHandoff obtiene el relevo estructurado handoff.md de un cambio.

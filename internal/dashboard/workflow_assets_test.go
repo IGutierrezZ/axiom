@@ -135,6 +135,8 @@ func TestIncrementDetailTabsAndRoutes(t *testing.T) {
 	for _, marker := range []string{
 		"barrier_report", "gate_policy", "deferred_tasks", "data-migrate", "'deferred'", "confirmDialog(",
 		"/api/increments/migrate-cumulative", "Rol unificado (fullstack)", "Barrera superada", "Barrera bloqueada", "Bloqueos",
+		// H-206: el rol que ya cumplió no «debe completar» nada; las diferidas cuentan y se listan con su motivo.
+		"role.compliant && policy.doneHint", "Ha completado sus tareas y su verificación", "tasks.deferred", "t.reason", "Tareas diferidas (",
 	} {
 		if !strings.Contains(roles, marker) {
 			t.Errorf("detalle-roles.js no contiene %q", marker)
