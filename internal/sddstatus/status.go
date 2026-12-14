@@ -592,9 +592,9 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 				// through to Engram: report it honestly and keep the
 				// directories addressable by explicit name.
 				return blockedStatus(ArtifactStoreOpenSpec, workspaceRoot, nil, nil, "sdd-new", []string{
-					"No active OpenSpec changes found under openspec/changes.",
+					"No hay cambios OpenSpec activos en openspec/changes.",
 					fmt.Sprintf(
-						"Exploration-only directories are not active changes: %s. Run `axiom sdd status <change-name> --cwd %s` to inspect one explicitly.",
+						"Los directorios solo de exploración no son cambios activos: %s. Ejecuta `axiom sdd status <change-name> --cwd %s` para inspeccionar uno explícitamente.",
 						strings.Join(activeChanges, ", "), pathquote.Quote(workspaceRoot),
 					),
 				}, options.IncludeInstructions), nil
@@ -602,11 +602,11 @@ func resolveByPreferenceOrder(options ResolveOptions) (Status, error) {
 			if status, ok, err := resolveEngramStatus(workspaceRoot, changeName, options.IncludeInstructions); ok || err != nil {
 				return status, err
 			}
-			return blockedStatus(ArtifactStoreOpenSpec, workspaceRoot, nil, nil, "sdd-new", []string{"No active OpenSpec changes found under openspec/changes."}, options.IncludeInstructions), nil
+			return blockedStatus(ArtifactStoreOpenSpec, workspaceRoot, nil, nil, "sdd-new", []string{"No hay cambios OpenSpec activos en openspec/changes."}, options.IncludeInstructions), nil
 		case 1:
 			changeName = candidates[0]
 		default:
-			return withCandidateChanges(blockedStatus(ArtifactStoreOpenSpec, workspaceRoot, nil, nil, "select-change", ambiguousChangeSelectionReasons("Change", workspaceRoot, candidates), options.IncludeInstructions), candidates), nil
+			return withCandidateChanges(blockedStatus(ArtifactStoreOpenSpec, workspaceRoot, nil, nil, "select-change", ambiguousChangeSelectionReasons("del cambio", workspaceRoot, candidates), options.IncludeInstructions), candidates), nil
 		}
 	}
 
@@ -865,7 +865,7 @@ func resolveEngramStatus(workspaceRoot string, requestedChange string, includeIn
 		case 1:
 			changeName = changes[0]
 		default:
-			return withCandidateChanges(blockedEngramStatus(workspaceRoot, nil, "select-change", ambiguousChangeSelectionReasons("Engram change", workspaceRoot, changes), includeInstructions), changes), true, nil
+			return withCandidateChanges(blockedEngramStatus(workspaceRoot, nil, "select-change", ambiguousChangeSelectionReasons("del cambio de Engram", workspaceRoot, changes), includeInstructions), changes), true, nil
 		}
 	}
 
@@ -1345,10 +1345,10 @@ func resolveExplicitWorkspaceRoot(workspaceRoot string) (string, error) {
 // through ParseCommandArgs so the spelling cannot drift from the parser again.
 func ambiguousChangeSelectionReasons(subject, workspaceRoot string, changes []string) []string {
 	reasons := make([]string, 0, len(changes)+1)
-	reasons = append(reasons, fmt.Sprintf("%s selection is ambiguous: %s.", subject, strings.Join(changes, ", ")))
+	reasons = append(reasons, fmt.Sprintf("La selección %s es ambigua: %s.", subject, strings.Join(changes, ", ")))
 	for _, change := range changes {
 		reasons = append(reasons, fmt.Sprintf(
-			"Run `axiom sdd status %s --cwd %s` to continue with %s.",
+			"Ejecuta `axiom sdd status %s --cwd %s` para continuar con %s.",
 			change, pathquote.Quote(workspaceRoot), change,
 		))
 	}
@@ -1795,18 +1795,18 @@ func nonPhaseRoutingInstructions(status Status) ([]string, bool) {
 		return []string{
 			"",
 			"### Next Selection Operation",
-			fmt.Sprintf("- Rerun with an explicit change name from Blocked Reasons above: `axiom sdd status --cwd %s <change-name>` or `axiom sdd continue --cwd %s <change-name>`.", pathquote.Quote(status.ActionContext.WorkspaceRoot), pathquote.Quote(status.ActionContext.WorkspaceRoot)),
+			fmt.Sprintf("- Vuelve a ejecutarlo con uno de los cambios que nombra «Blocked Reasons»: `axiom sdd status --cwd %s <change-name>` o `axiom sdd continue --cwd %s <change-name>`.", pathquote.Quote(status.ActionContext.WorkspaceRoot), pathquote.Quote(status.ActionContext.WorkspaceRoot)),
 		}, true
 	case "archived":
 		location := ""
 		if status.Archived != nil {
-			location = fmt.Sprintf(" at %s", status.Archived.Path)
+			location = fmt.Sprintf(" en %s", status.Archived.Path)
 		}
 		return []string{
 			"",
 			"### Archived Change",
-			fmt.Sprintf("- This change is already archived%s; no phase remains and nothing is blocked.", location),
-			fmt.Sprintf("- Start new work with a fresh change: `axiom sdd status --cwd %s` lists what is active.", pathquote.Quote(status.ActionContext.WorkspaceRoot)),
+			fmt.Sprintf("- Este cambio ya está archivado%s; no queda ninguna fase y no hay nada bloqueado.", location),
+			fmt.Sprintf("- Empieza el trabajo nuevo con otro cambio: `axiom sdd status --cwd %s` lista los activos.", pathquote.Quote(status.ActionContext.WorkspaceRoot)),
 		}, true
 	case "await-gate":
 		return awaitGateRoutingInstructions(status), true

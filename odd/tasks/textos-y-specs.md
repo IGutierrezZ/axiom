@@ -93,7 +93,7 @@ tocados y `bash scripts/deadcode-ratchet.sh`.
   pruebas. Ruta: inline.
 - [x] **T3 · H-203** — rutas relativas a la maestra en los motivos de compuerta cerrada y en los avisos del delta de
   contexto; pruebas. Ruta: inline.
-- [ ] **T4 · H-204** — sobre de consentimiento y `sdd status` sin cambio elegido en castellano; fixture y huella;
+- [x] **T4 · H-204** — sobre de consentimiento y `sdd status` sin cambio elegido en castellano; fixture y huella;
   pruebas. Ruta: inline.
 - [ ] **T5 · H-202 y H-200** — Propósito de `azure-devops-adapter` y título de `spec-baseline-integration`. Ruta:
   inline.

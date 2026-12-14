@@ -32,7 +32,7 @@ func TestSDDIntegrationConsentContractsArePinned(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "contracts", "sdd-integration", "v1")
 	want := map[string]string{
-		"fixtures/consent.fixture.json": "829e763673af2e084f572000803a6f749d33de8c0fa98d28e5b751f7fc719368",
+		"fixtures/consent.fixture.json": "c0e1428ddc1e0df93d5b23ca168a442a09df04019783400fd2ed5d56a098cfe6",
 		"schemas/consent.schema.json":   "785b57d32dd7669b6ff8dd0779d566f30defa4703568784657c452d31c5f062c",
 	}
 	for name, expected := range want {
