@@ -666,6 +666,7 @@ func (r *syncRuntime) stagePlan() pipeline.StagePlan {
 			homeDir:            r.homeDir,
 			runner:             codeGraphHomeRunner{homeDir: r.homeDir},
 			changedFiles:       &r.changedFiles,
+			notes:              &r.state.retirementNotes,
 			guidanceBeforeSync: communitytool.HasAnyCodeGraphGuidance(r.homeDir),
 		})
 		apply = append(apply, piCodeGraphSyncStep{id: "sync:community-tool:pi-codegraph", homeDir: r.homeDir, workspaceDir: r.workspaceDir, changedFiles: &r.changedFiles})
@@ -1029,18 +1030,6 @@ func retiredSkillRoots(homeDir, workspaceDir string, scope InstallScope, adapter
 	return roots
 }
 
-type codeGraphGuidanceSyncStep struct {
-	id           string
-	homeDir      string
-	runner       communitytool.Runner
-	changedFiles *[]string
-	before       map[string]syncFileSnapshot
-	// guidanceBeforeSync records whether CodeGraph guidance existed before the
-	// sync pipeline ran: persona may replace whole prompt files earlier in the
-	// same sync, so detecting it at Run time would miss it and drop it.
-	guidanceBeforeSync bool
-}
-
 type piCodeGraphSyncStep struct {
 	id, homeDir, workspaceDir string
 	changedFiles              *[]string
@@ -1098,57 +1087,6 @@ func (s piCodeGraphSyncStep) Run() error {
 		*s.changedFiles = append(*s.changedFiles, result.Files...)
 	}
 	return nil
-}
-
-func (s *codeGraphGuidanceSyncStep) ID() string {
-	return s.id
-}
-
-func (s *codeGraphGuidanceSyncStep) Run() (runErr error) {
-	before, err := snapshotSyncFiles(communitytool.CodeGraphManagedPaths(s.homeDir))
-	if err != nil {
-		return err
-	}
-	s.before = before
-	defer func() {
-		if runErr != nil {
-			runErr = errors.Join(runErr, restoreSyncFiles(s.before))
-		}
-	}()
-
-	status := communitytool.DetectStatus(model.CommunityToolCodeGraph, s.homeDir, communitytool.DetectorFunc(cmdLookPath))
-	if status.CLI == communitytool.AvailabilityAvailable && communitytool.NeedsOpenCodeCodeGraphReconcile(s.homeDir) {
-		reconciled, err := communitytool.ReconcileOpenCodeCodeGraph(s.homeDir, s.runner)
-		if err != nil {
-			return fmt.Errorf("sync OpenCode CodeGraph wiring: %w", err)
-		}
-		if s.changedFiles != nil && reconciled.Changed {
-			*s.changedFiles = append(*s.changedFiles, reconciled.Files...)
-		}
-	}
-
-	res, configured, err := communitytool.RefreshCodeGraphGuidanceIfConfigured(s.homeDir, communitytool.DetectorFunc(cmdLookPath))
-	if err == nil && !configured && s.guidanceBeforeSync && status.CLI == communitytool.AvailabilityAvailable {
-		res, err = communitytool.InjectCodeGraphGuidance(s.homeDir)
-		configured = true
-	}
-	if err != nil {
-		return fmt.Errorf("sync CodeGraph guidance: %w", err)
-	}
-	if !configured {
-		res, err = communitytool.CleanLegacyCodeGraphGuidance(s.homeDir)
-		if err != nil {
-			return fmt.Errorf("sync legacy CodeGraph guidance cleanup: %w", err)
-		}
-	}
-	if s.changedFiles != nil && res.Changed {
-		*s.changedFiles = append(*s.changedFiles, res.Files...)
-	}
-	return nil
-}
-
-func (s *codeGraphGuidanceSyncStep) Rollback() error {
-	return restoreSyncFiles(s.before)
 }
 
 type codeGraphHomeRunner struct {
