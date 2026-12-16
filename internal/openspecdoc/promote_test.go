@@ -1,6 +1,9 @@
 package openspecdoc
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // H-148: una delta solo ADDED de una capacidad nueva se promueve a spec completa; una spec
 // completa, una delta con otras secciones y lo que va dentro de una valla no cambian. Todos
@@ -62,5 +65,17 @@ func TestPromoteNewSpec(t *testing.T) {
 				t.Errorf("PromoteNewSpec:\n%q\nquiero\n%q", got, c.want)
 			}
 		})
+	}
+}
+
+// Ronda 8 (F4 de la prueba KVP25): una delta con finales de línea CRLF, como la deja git con
+// core.autocrlf=true en Windows, también se promueve y conserva sus CRLF.
+func TestPromoteNewSpecWithCRLF(t *testing.T) {
+	crlf := func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }
+	const req = "### Requirement: Alta (RF-DOC-01)\n\nEl sistema DEBE dar de alta.\n"
+	in := crlf("# Delta para Documentos (Gestión Documental)\n## ADDED Requirements\n" + req)
+	want := crlf("# Documentos (Gestión Documental)\n## Requirements\n" + req)
+	if got := PromoteNewSpec(in, "documentos"); got != want {
+		t.Errorf("PromoteNewSpec CRLF:\n%q\nquiero\n%q", got, want)
 	}
 }
