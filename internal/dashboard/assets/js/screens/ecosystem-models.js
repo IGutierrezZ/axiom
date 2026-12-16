@@ -1,5 +1,5 @@
 // Modelo por fase (Ecosistema): una tabla editable por adaptador instalado en el proyecto
-// abierto (OpenCode, Claude Code y GitHub Copilot). Cada fila es una fase SDD con su modelo
+// abierto (OpenCode, Claude Code, GitHub Copilot y Kiro). Cada fila es una fase SDD con su modelo
 // y su esfuerzo, agrupada por etapa (phaseGroups: Planificación, Implementación, Revisión y
 // Otros); «Guardar» envía solo lo que cambió a POST /api/ecosystem/models, que lo
 // guarda en .axiom/state.json y regenera los ficheros del adaptador en el proyecto.
@@ -114,7 +114,7 @@ export function modelsHtml(adapters) {
   blocks.clear();
   const list = Array.isArray(adapters) ? adapters : [];
   if (list.length === 0) {
-    return `<div class="eco-pad">${stateEmpty('Sin adaptadores con modelo por fase', 'El proyecto abierto no tiene instalados OpenCode, Claude Code ni GitHub Copilot. Instálalos con «axiom install --scope workspace --agent …» para elegir su modelo por fase.', 'cube')}</div>`;
+    return `<div class="eco-pad">${stateEmpty('Sin adaptadores con modelo por fase', 'El proyecto abierto no tiene instalados OpenCode, Claude Code, GitHub Copilot ni Kiro. Instálalos con «axiom install --scope workspace --agent …» para elegir su modelo por fase.', 'cube')}</div>`;
   }
   for (const block of list) blocks.set(block.id, block);
   return `<div class="eco-pad"><p class="eco-note">${escapeHtml(INTRO)}</p>${list.map(sectionHtml).join('')}</div>`;

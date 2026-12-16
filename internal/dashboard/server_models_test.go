@@ -362,6 +362,54 @@ func TestEcosystemModelsPostCopilotWritesTheSharedAgentFiles(t *testing.T) {
 	}
 }
 
+func TestEcosystemModelsKiroBlockSavesAndRemovesTheAgentModel(t *testing.T) {
+	router, root, home := modelsProject(t, state.InstallState{
+		InstalledAgents:      []string{"kiro"},
+		KiroPhaseAssignments: map[string]string{"sdd-verify": "claude-haiku-4.5"},
+	})
+	kiro := blockByID(t, getModels(t, router), "kiro")
+	if strings.Join(kiro.Phases, ",") != strings.Join(model.KiroPhaseNames(), ",") || !kiro.Options.FreeText || len(kiro.Options.Suggestions) != 0 {
+		t.Errorf("bloque de Kiro = %+v", kiro)
+	}
+	if kiro.Assignments["sdd-verify"].Model != "claude-haiku-4.5" || len(kiro.Destinations) != 1 || kiro.Destinations[0] != ".kiro/agents" {
+		t.Errorf("asignaciones y destino de Kiro = %+v %v", kiro.Assignments, kiro.Destinations)
+	}
+
+	code, body := postModels(router, `{"adapter":"kiro","assignments":{"sdd-apply":{"model":"claude-sonnet-4.6"}}}`)
+	if code != http.StatusOK {
+		t.Fatalf("POST = %d: %s", code, body)
+	}
+	if got := readProjectState(t, home, root).KiroPhaseAssignments; got["sdd-apply"] != "claude-sonnet-4.6" || got["sdd-verify"] != "claude-haiku-4.5" {
+		t.Errorf("el parche debe añadir sdd-apply y conservar sdd-verify: %+v", got)
+	}
+	apply, err := os.ReadFile(filepath.Join(root, ".kiro", "agents", "sdd-apply.md"))
+	if err != nil {
+		t.Fatalf("el agente de Kiro debe regenerarse en el proyecto: %v", err)
+	}
+	if !strings.HasPrefix(string(apply), "---\nmodel: claude-sonnet-4.6\nname: sdd-apply\n") {
+		t.Errorf("sdd-apply.md sin el modelo como primera clave del front matter:\n%.200s", apply)
+	}
+	if verify, _ := os.ReadFile(filepath.Join(root, ".kiro", "agents", "sdd-verify.md")); !strings.Contains(string(verify), "model: claude-haiku-4.5\n") {
+		t.Errorf("la asignación guardada de sdd-verify debe seguir en su agente:\n%.200s", verify)
+	}
+
+	code, body = postModels(router, `{"adapter":"kiro","assignments":{"sdd-apply":{"model":"x","effort":"high"},"sdd-nada":{"model":""}}}`)
+	if code != http.StatusBadRequest || !strings.Contains(string(body["violations"]), "Kiro no admite esfuerzo") || !strings.Contains(string(body["violations"]), "sdd-nada") {
+		t.Errorf("esfuerzo y fase desconocida deben rechazarse: %d %s", code, body["violations"])
+	}
+
+	code, body = postModels(router, `{"adapter":"kiro","assignments":{"sdd-apply":{"model":""},"sdd-verify":{"model":""}}}`)
+	if code != http.StatusOK {
+		t.Fatalf("POST de quitar = %d: %s", code, body)
+	}
+	if got := readProjectState(t, home, root).KiroPhaseAssignments; len(got) != 0 {
+		t.Errorf("el estado debe quedar sin asignaciones de Kiro: %+v", got)
+	}
+	if apply, _ = os.ReadFile(filepath.Join(root, ".kiro", "agents", "sdd-apply.md")); strings.Contains(string(apply), "model:") {
+		t.Errorf("el agente debe quedar sin modelo:\n%.200s", apply)
+	}
+}
+
 func TestEcosystemModelsPostCopilotCLIOnlyRegeneratesTheProjectAgents(t *testing.T) {
 	router, root, home := modelsProject(t, state.InstallState{InstalledAgents: []string{"github-copilot-cli"}})
 	code, body := postModels(router, `{"adapter":"copilot","assignments":{"sdd-spec":{"model":"GPT-5.2 (copilot)"}}}`)

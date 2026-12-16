@@ -32,7 +32,7 @@ Que la sección «Modelos» de Ecosistema en `axiom ui` ofrezca los modelos que 
 
 - [x] **T1 · Catálogo vacío de OpenCode V2.** Si la API V2 devuelve `data: []`, se reintenta con una espera corta dentro del plazo del catálogo. Si sigue vacía, el bloque avisa de que el catálogo llegó vacío y no cae en silencio al texto libre. Ruta: inline.
 - [x] **T2 · Sugerencias reales de Copilot.** Se sustituyen las tres sugerencias fijas por los modelos `github-copilot` del catálogo de OpenCode, con el formato de VS Code «Nombre (copilot)». Se consulta el catálogo una sola vez por petición. Sin catálogo no hay sugerencias, y una nota lo explica. Ruta: inline.
-- [ ] **T3 · Kiro con modelo por agente.** Se añaden el estado por proyecto, la validación, la generación de `model:` en `.kiro/agents`, el bloque del panel con texto libre y el guardado. Se actualiza `TestKiroAgentsUseTheCurrentKiroSchema`: la plantilla sigue sin `model:` y solo se inyecta cuando hay asignación. Ruta: por decidir tras explorar.
+- [x] **T3 · Kiro con modelo por agente.** Se añaden el estado por proyecto, la validación, la generación de `model:` en `.kiro/agents`, el bloque del panel con texto libre y el guardado. Se actualiza `TestKiroAgentsUseTheCurrentKiroSchema`: la plantilla sigue sin `model:` y solo se inyecta cuando hay asignación. Ruta: por decidir tras explorar.
 - [ ] **T4 · Adaptadores plegables.** Cada bloque se pinta en un `<details>` plegado por defecto, con el nombre y el número de fases asignadas. El estado abierto se conserva al guardar. Ruta: inline.
 
 ## Criterios de aceptación
@@ -51,6 +51,20 @@ Que la sección «Modelos» de Ecosistema en `axiom ui` ofrezca los modelos que 
 - **T2** (inline). `copilotSuggestions` en `internal/dashboard/service_models.go` toma los modelos con herramientas de `github-copilot`, quita «(latest)», omite `auto` y añade « (copilot)». OpenCode y Copilot comparten una sola consulta al catálogo con `sync.OnceValues`.
   - `go test ./internal/dashboard -run "PhaseModels|EcosystemModels"`: PASS, incluida `TestEcosystemModelsCopilotWithoutCatalogHasNoSuggestions`.
 
+- **T3** (inline; un explorador de solo lectura mapeó primero el cableado de Copilot porque no cabía en el presupuesto de lectura).
+  - Datos: estado `kiro_phase_assignments` (fase → identificador), `Selection.KiroPhaseAssignments`, `PhaseModelOverrides.Kiro` y `model.KiroPhaseAssignmentProblems`, que reutiliza el validador de Copilot.
+  - Generación: `injectKiroModelFrontmatter` en `internal/components/sdd/kiro_agents.go` añade `model:` como primera clave del front matter. Las plantillas siguen sin modelo, así que `TestKiroAgentsUseTheCurrentKiroSchema` no cambia.
+  - Panel: el bloque `kiro` es de texto libre, sin esfuerzo y con destino `.kiro/agents`.
+  - Trinquete: para que `componentSyncStep.Run` no creciera se extrajeron `sddInjectOptions` y `restoreFreeTextPhaseModels` a `internal/cli/sync_phase_models.go`. La línea base bajó en `sync.go` y en `inject.go`.
+  - Comprobaciones, todas en PASS:
+    - `go test ./internal/components/sdd -run "Kiro|Copilot|FreeText"`
+    - `go test ./internal/cli -run "RestoreFreeText|RunSync_.*Copilot|PhaseModels|Kiro|Workspace"`
+    - `go test ./internal/dashboard -run "PhaseModels|EcosystemModels"`, incluida `TestEcosystemModelsKiroBlockSavesAndRemovesTheAgentModel`, que pasa por el sync real
+    - `go test ./internal/model ./internal/state ./internal/assets`
+    - `node --test "internal/dashboard/jstest/*.test.mjs"` (134 pruebas)
+    - `go test ./internal/sizeratchet`
+- T2 quedó en el commit `c3e12caef`.
+
 ## Siguiente paso
 
-T3.
+T4.

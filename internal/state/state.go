@@ -124,6 +124,11 @@ type InstallState struct {
 	// generated without `model` and inherit the conversation's.
 	CopilotPhaseAssignments map[string]CopilotPhaseAssignmentState `json:"copilot_phase_assignments,omitempty"`
 
+	// KiroPhaseAssignments maps SDD phase names to the Kiro model id of the agent
+	// for that phase (`model:` in .kiro/agents/<phase>.md). Absent = the agents
+	// are generated without `model` and use Kiro's default model.
+	KiroPhaseAssignments map[string]string `json:"kiro_phase_assignments,omitempty"`
+
 	// CodexModelAssignments maps SDD phase names to a Codex reasoning_effort value
 	// (low|medium|high|xhigh). Persisted so that `axiom sync` preserves the
 	// user's per-phase effort preset instead of falling back to Recommended.
@@ -344,6 +349,7 @@ func MergeAgents(existing InstallState, newAgents []string) InstallState {
 		ClaudeModelAssignments:      existing.ClaudeModelAssignments,
 		ClaudePhaseAssignments:      existing.ClaudePhaseAssignments,
 		CopilotPhaseAssignments:     existing.CopilotPhaseAssignments,
+		KiroPhaseAssignments:        existing.KiroPhaseAssignments,
 		CodexModelAssignments:       existing.CodexModelAssignments,
 		CodexOrchestratorAssignment: existing.CodexOrchestratorAssignment,
 		CodexCarrilModelAssignments: existing.CodexCarrilModelAssignments,

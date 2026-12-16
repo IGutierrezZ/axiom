@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,7 @@ const (
 	modelsAdapterOpenCode = "opencode"
 	modelsAdapterClaude   = "claude-code"
 	modelsAdapterCopilot  = "copilot"
+	modelsAdapterKiro     = "kiro"
 )
 
 // copilotCatalogProvider es el proveedor del catálogo de OpenCode del que salen las
@@ -46,7 +48,7 @@ func (e *ModelsValidationError) Error() string {
 }
 
 // adapterModelBlocks devuelve un bloque por cada adaptador (OpenCode, Claude Code,
-// Copilot) instalado en el proyecto de root, leyendo su estado en .axiom/state.json.
+// Copilot, Kiro) instalado en el proyecto de root, leyendo su estado en .axiom/state.json.
 func (s *Service) adapterModelBlocks(ctx context.Context, root string) ([]AdapterModelsDTO, error) {
 	project, err := readProjectPhaseModels(root)
 	if err != nil {
@@ -67,7 +69,31 @@ func (s *Service) adapterModelBlocks(ctx context.Context, root string) ([]Adapte
 	if hasAgent(project.Agents, model.AgentVSCodeCopilot) || hasAgent(project.Agents, model.AgentGitHubCopilotCLI) {
 		blocks = append(blocks, copilotBlock(project, catalog))
 	}
+	if hasAgent(project.Agents, model.AgentKiro) {
+		blocks = append(blocks, kiroBlock(project))
+	}
 	return blocks, nil
+}
+
+// kiroBlock es el bloque de Kiro: un identificador de modelo de texto libre por agente,
+// sin esfuerzo, porque el front matter de Kiro no tiene ese campo.
+func kiroBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
+	assignments := map[string]PhaseModelDTO{}
+	for phase, id := range project.Kiro {
+		assignments[phase] = PhaseModelDTO{Model: id}
+	}
+	return AdapterModelsDTO{
+		ID:           modelsAdapterKiro,
+		Name:         "Kiro",
+		Phases:       model.KiroPhaseNames(),
+		Assignments:  assignments,
+		Options:      ModelOptionsDTO{FreeText: true},
+		Destinations: []string{".kiro/agents"},
+		Notes: []string{
+			"El modelo es el identificador de Kiro, por ejemplo «claude-sonnet-4.6»: los disponibles se ven con /model en una sesión de Kiro. Una fase sin asignación usa el modelo por defecto de Kiro.",
+			"Si el modelo de un agente no está disponible, su primer prompt falla en lugar de usar otro: Kiro vuelve al modelo anterior y basta con reintentar o corregir la asignación.",
+		},
+	}
 }
 
 // catalogLookup devuelve el catálogo de OpenCode, consultado como mucho una vez.
@@ -309,8 +335,12 @@ func (s *Service) SaveModelAssignments(ctx context.Context, req ModelsSaveReques
 		} else if hasAgent(project.Agents, model.AgentGitHubCopilotCLI) {
 			agents = []model.AgentID{model.AgentGitHubCopilotCLI}
 		}
+	case modelsAdapterKiro:
+		violations = installedViolation(violations, project, "Kiro", model.AgentKiro)
+		overrides.Kiro, result, violations = mergeKiro(project, req.Assignments, violations)
+		agents = []model.AgentID{model.AgentKiro}
 	default:
-		violations = append(violations, fmt.Sprintf("el adaptador %q no existe: usa %s, %s o %s", req.Adapter, modelsAdapterOpenCode, modelsAdapterClaude, modelsAdapterCopilot))
+		violations = append(violations, fmt.Sprintf("el adaptador %q no existe: usa %s, %s, %s o %s", req.Adapter, modelsAdapterOpenCode, modelsAdapterClaude, modelsAdapterCopilot, modelsAdapterKiro))
 	}
 	if len(violations) > 0 {
 		return nil, &ModelsValidationError{Violations: violations}
@@ -400,6 +430,35 @@ func mergeCopilot(project state.ProjectPhaseModels, patch map[string]PhaseModelD
 	result := map[string]PhaseModelDTO{}
 	for phase, a := range merged {
 		result[phase] = PhaseModelDTO{Model: a.Model, Effort: a.Effort}
+	}
+	return merged, result, violations
+}
+
+// mergeKiro aplica el parche sobre las asignaciones guardadas de Kiro y valida lo que
+// llega con el mismo validador que usa `axiom sync`. Kiro no admite esfuerzo por agente.
+func mergeKiro(project state.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]string, map[string]PhaseModelDTO, []string) {
+	incoming := map[string]string{}
+	merged := maps.Clone(project.Kiro)
+	if merged == nil {
+		merged = map[string]string{}
+	}
+	for phase, p := range patch {
+		id := strings.TrimSpace(p.Model)
+		if id == "" {
+			delete(merged, phase)
+			continue
+		}
+		if strings.TrimSpace(p.Effort) != "" {
+			violations = append(violations, fmt.Sprintf("%s: Kiro no admite esfuerzo por agente", phase))
+		}
+		incoming[phase] = id
+		merged[phase] = id
+	}
+	violations = append(violations, unknownPhaseOnClear(patch, model.KiroPhaseNames())...)
+	violations = append(violations, model.KiroPhaseAssignmentProblems(incoming)...)
+	result := map[string]PhaseModelDTO{}
+	for phase, id := range merged {
+		result[phase] = PhaseModelDTO{Model: id}
 	}
 	return merged, result, violations
 }
