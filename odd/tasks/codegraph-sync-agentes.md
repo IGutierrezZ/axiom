@@ -60,6 +60,8 @@ Motivo: RF-ORQ-34 ya exige la concesión `@codegraph` con CodeGraph activo; la c
 - `gofmt -l` y `go vet` de los dos paquetes: limpios.
 - No verificado: un `axiom sync` real con este binario (la máquina del usuario ya se arregló a mano) ni que Kiro en Windows resuelva `command: "codegraph"` (shim `.cmd` de npm) tras reiniciarlo.
 
+- Commit de T1: `782660967`.
+
 ## Siguiente paso
 
 PR hacia `main` cuando la persona lo pida (`scripts/axiom-worktree.ps1 pr codegraph-sync-agentes -Lane odd`).
