@@ -13,6 +13,7 @@
 export const ADAPTER_CLAUDE = 'claude-code';
 export const ADAPTER_OPENCODE = 'opencode';
 export const ADAPTER_COPILOT = 'copilot';
+export const ADAPTER_KIRO = 'kiro';
 
 // Un carácter de control en el modelo o el esfuerzo acabaría en el frontmatter del agente:
 // el servidor lo rechaza y aquí se avisa antes.
@@ -80,6 +81,8 @@ export function effortInput(block, model) {
     const found = catalogModel(block, value);
     return { kind: 'select', values: found ? found.variants || [] : [] };
   }
+  // Kiro no tiene esfuerzo por agente: el selector queda vacío y deshabilitado.
+  if (block?.id === ADAPTER_KIRO) return { kind: 'select', values: [] };
   return { kind: 'text' };
 }
 
@@ -88,7 +91,17 @@ export function effortInput(block, model) {
 export function defaultLabel(block, phase) {
   const fallback = block?.defaults?.[phase]?.model;
   if (fallback) return `por defecto de Axiom (${fallback})`;
-  return block?.id === ADAPTER_COPILOT ? 'hereda el modelo de la conversación' : 'sin asignar (hereda)';
+  if (block?.id === ADAPTER_COPILOT) return 'hereda el modelo de la conversación';
+  return block?.id === ADAPTER_KIRO ? 'modelo por defecto de Kiro' : 'sin asignar (hereda)';
+}
+
+// assignedSummary resume en la cabecera plegada de un bloque cuántas de sus fases tienen
+// modelo propio.
+export function assignedSummary(block) {
+  const phases = block?.phases || [];
+  const assigned = phases.filter(phase => block.assignments?.[phase]?.model).length;
+  if (assigned === 0) return 'sin modelos propios: todas las fases heredan';
+  return `${assigned} de ${phases.length} ${phases.length === 1 ? 'fase' : 'fases'} con modelo propio`;
 }
 
 // rowsFor convierte las asignaciones guardadas del bloque en filas, en el orden de sus fases.

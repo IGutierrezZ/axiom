@@ -55,6 +55,7 @@ type InjectOptions struct {
 	// agentes `.agent.md` de VS Code Copilot y Copilot CLI. Sin entrada de una fase,
 	// el agente no lleva ninguna de las dos claves.
 	CopilotPhaseAssignments map[string]model.CopilotPhaseAssignment
+	KiroPhaseAssignments    map[string]string // fase→modelo de Kiro: `model:` en .kiro/agents
 
 	// WorkspaceDir is the root of the current workspace (e.g. os.Getwd()).
 	WorkspaceDir string
@@ -3543,11 +3544,7 @@ func writeSubAgents(homeDir string, adapter agents.Adapter, opts InjectOptions) 
 			contentStr = injectClaudeEffortFrontmatter(contentStr, assignment)
 		}
 
-		// Los agentes de Copilot son los únicos con este marcador, así que no hace
-		// falta que el adaptador implemente ningún resolver.
-		if strings.Contains(contentStr, copilotModelFrontmatterPlaceholder) {
-			contentStr = injectCopilotModelFrontmatter(contentStr, opts.CopilotPhaseAssignments[copilotAgentPhase(entry.Name())])
-		}
+		contentStr = injectFreeTextPhaseModel(contentStr, adapter.Agent(), entry.Name(), opts)
 
 		contentStr = expandEngramToolNames(contentStr)
 

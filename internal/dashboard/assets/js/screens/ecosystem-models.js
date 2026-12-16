@@ -1,5 +1,5 @@
 // Modelo por fase (Ecosistema): una tabla editable por adaptador instalado en el proyecto
-// abierto (OpenCode, Claude Code y GitHub Copilot). Cada fila es una fase SDD con su modelo
+// abierto (OpenCode, Claude Code, GitHub Copilot y Kiro). Cada fila es una fase SDD con su modelo
 // y su esfuerzo, agrupada por etapa (phaseGroups: Planificación, Implementación, Revisión y
 // Otros); «Guardar» envía solo lo que cambió a POST /api/ecosystem/models, que lo
 // guarda en .axiom/state.json y regenera los ficheros del adaptador en el proyecto.
@@ -11,7 +11,7 @@
 import { api, escapeHtml } from '../core/api.js';
 import { setBusy, stateEmpty, tableWrap, toast } from '../core/components.js';
 import {
-  NO_CHANGES_MESSAGE, buildPatch, defaultLabel, effortInput, modelInput, phaseGroups, rowsFor, savedMessage, withSavedAssignments
+  NO_CHANGES_MESSAGE, assignedSummary, buildPatch, defaultLabel, effortInput, modelInput, phaseGroups, rowsFor, savedMessage, withSavedAssignments
 } from '../core/phasemodels.js';
 import { violationsFromError } from '../core/projectform.js';
 
@@ -81,29 +81,39 @@ function groupHtml(block, group) {
   </tbody>`;
 }
 
-function sectionHtml(block) {
+// sectionHtml pinta un adaptador; open lo deja desplegado (un único adaptador, o el que se
+// acaba de guardar, que estaba abierto).
+function sectionHtml(block, open = false) {
   const rows = phaseGroups(rowsFor(block)).map(group => groupHtml(block, group)).join('');
   const datalist = modelInput(block).kind === 'text'
     ? `<datalist id="pm-dl-${escapeHtml(block.id)}">${(block.options?.suggestions || []).map(s => `<option value="${escapeHtml(s)}"></option>`).join('')}</datalist>`
     : '';
   const dest = (block.destinations || []).map(d => `<code>${escapeHtml(d)}</code>`).join(' ');
+  const catalogCause = block.options?.catalog_error === 'empty_catalog'
+    ? 'OpenCode respondió sin ningún modelo; recarga la pantalla para volver a consultarlo'
+    : `No se pudo cargar el catálogo de modelos de OpenCode (${escapeHtml(block.options?.catalog_error || '')})`;
   const catalogError = block.options?.catalog_error
-    ? `<p class="eco-note text-bad" role="status">No se pudo cargar el catálogo de modelos de OpenCode (${escapeHtml(block.options.catalog_error)}): puedes escribir «proveedor/modelo» a mano y la variante, pero no se comprueban contra el catálogo.</p>`
+    ? `<p class="eco-note text-bad" role="status">${catalogCause}: puedes escribir «proveedor/modelo» a mano y la variante, pero no se comprueban contra el catálogo.</p>`
     : '';
   const notes = (block.notes || []).map(n => `<p class="eco-note">${escapeHtml(n)}</p>`).join('');
-  return `<section class="eco-models-adapter" data-adapter="${escapeHtml(block.id)}" aria-labelledby="pm-h-${escapeHtml(block.id)}">
-    <div class="eco-models-head">
+  // Cada adaptador es un <details> plegado por defecto: con varios instalados se despliega
+  // solo el que se quiere editar. La cabecera resume cuántas fases tienen modelo propio.
+  return `<details class="eco-models-adapter" data-adapter="${escapeHtml(block.id)}"${open ? ' open' : ''}>
+    <summary class="eco-models-head">
       <h3 class="eco-models-title" id="pm-h-${escapeHtml(block.id)}">${escapeHtml(block.name)}</h3>
+      <span class="eco-note" data-pm-summary>${escapeHtml(assignedSummary(block))}</span>
       ${dest ? `<span class="eco-note">Se regenera en ${dest}</span>` : ''}
+    </summary>
+    <div class="eco-models-body" role="group" aria-labelledby="pm-h-${escapeHtml(block.id)}">
+      ${notes}${catalogError}
+      ${tableWrap(`<table class="data-table eco-models-table"><thead><tr><th>Fase</th><th>Modelo</th><th>Esfuerzo / variante</th></tr></thead>${rows}</table>${datalist}`, `Modelos por fase de ${block.name}`)}
+      <div class="eco-wt-actions">
+        <button type="button" class="btn btn-primary" data-pm-save>Guardar modelos de ${escapeHtml(block.name)}</button>
+        <span class="eco-note" data-pm-status role="status"></span>
+      </div>
+      <div class="alert alert-bad" data-pm-errors role="alert" hidden></div>
     </div>
-    ${notes}${catalogError}
-    ${tableWrap(`<table class="data-table eco-models-table"><thead><tr><th>Fase</th><th>Modelo</th><th>Esfuerzo / variante</th></tr></thead>${rows}</table>${datalist}`, `Modelos por fase de ${block.name}`)}
-    <div class="eco-wt-actions">
-      <button type="button" class="btn btn-primary" data-pm-save>Guardar modelos de ${escapeHtml(block.name)}</button>
-      <span class="eco-note" data-pm-status role="status"></span>
-    </div>
-    <div class="alert alert-bad" data-pm-errors role="alert" hidden></div>
-  </section>`;
+  </details>`;
 }
 
 // modelsHtml registra los bloques y devuelve el HTML de todas las tablas.
@@ -111,10 +121,10 @@ export function modelsHtml(adapters) {
   blocks.clear();
   const list = Array.isArray(adapters) ? adapters : [];
   if (list.length === 0) {
-    return `<div class="eco-pad">${stateEmpty('Sin adaptadores con modelo por fase', 'El proyecto abierto no tiene instalados OpenCode, Claude Code ni GitHub Copilot. Instálalos con «axiom install --scope workspace --agent …» para elegir su modelo por fase.', 'cube')}</div>`;
+    return `<div class="eco-pad">${stateEmpty('Sin adaptadores con modelo por fase', 'El proyecto abierto no tiene instalados OpenCode, Claude Code, GitHub Copilot ni Kiro. Instálalos con «axiom install --scope workspace --agent …» para elegir su modelo por fase.', 'cube')}</div>`;
   }
   for (const block of list) blocks.set(block.id, block);
-  return `<div class="eco-pad"><p class="eco-note">${escapeHtml(INTRO)}</p>${list.map(sectionHtml).join('')}</div>`;
+  return `<div class="eco-pad"><p class="eco-note">${escapeHtml(INTRO)}</p>${list.map(block => sectionHtml(block, list.length === 1)).join('')}</div>`;
 }
 
 function readRows(section) {
@@ -185,7 +195,7 @@ async function save(section, button) {
     blocks.set(block.id, updated);
     // Se repinta la tabla con lo guardado y se deja el mensaje con los ficheros regenerados.
     const holder = document.createElement('div');
-    holder.innerHTML = sectionHtml(updated);
+    holder.innerHTML = sectionHtml(updated, section.open !== false);
     const fresh = holder.firstElementChild;
     section.replaceWith(fresh);
     showStatus(fresh, [savedMessage(response), ...(response.notes || [])].join(' '), 'ok');

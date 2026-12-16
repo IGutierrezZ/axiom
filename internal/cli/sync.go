@@ -1249,23 +1249,7 @@ func (s componentSyncStep) Run() error {
 		skillsDirs := newWorkspaceSkillsDirs(s.scope)
 		for _, adapter := range adapters {
 			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)
-			opts := sdd.InjectOptions{
-				OpenCodeModelAssignments:           s.selection.ModelAssignments,
-				OpenCodeSettingsPath:               effectiveOpenCodeSettingsPath(s.homeDir, s.workspaceDir, s.scope, adapter),
-				ClaudeModelAssignments:             s.selection.ClaudeModelAssignments,
-				ClaudePhaseAssignments:             s.selection.ClaudePhaseAssignments,
-				CopilotPhaseAssignments:            s.selection.CopilotPhaseAssignments,
-				CodexModelAssignments:              s.selection.CodexModelAssignments,
-				CodexCarrilModelAssignments:        s.selection.CodexCarrilModelAssignments,
-				CodexPhaseModelAssignments:         s.selection.CodexPhaseModelAssignments,
-				StrictTDD:                          s.selection.StrictTDD,
-				PreserveOpenCodeOrchestratorPrompt: profileStrategy == model.SDDProfileStrategyExternalSingleActive,
-				Profiles:                           profiles,
-				CodeGraphGuidanceMarkdown:          codeGraphGuidanceMarkdownForSDD(s.homeDir, s.selection.CommunityTools),
-			}
-			if s.scope == ScopeWorkspace {
-				opts.WorkspaceDir = s.workspaceDir
-			}
+			opts := s.sddInjectOptions(adapter, profiles, profileStrategy == model.SDDProfileStrategyExternalSingleActive)
 			opts.SkillsAlreadyWritten = skillsDirs.claimSDD(adapter, targetDir)
 			opts.IncludeOpenCodeBackgroundPolicy = s.backgroundPolicy && adapter.Agent() == model.AgentOpenCode
 			inject := sdd.Inject
@@ -1914,15 +1898,8 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 		}
 		selection.ClaudeModelAssignments = m
 	}
-	// Las asignaciones de Copilot son texto libre: a diferencia de las de Claude no
-	// se descartan en silencio las inválidas, porque un cambio manual erróneo en el
-	// estado dejaría el agente sin el modelo que el usuario creía haber elegido.
-	if len(selection.CopilotPhaseAssignments) == 0 && len(persistedState.CopilotPhaseAssignments) > 0 {
-		assignments := persistedState.CopilotAssignments()
-		if err := model.ValidateCopilotPhaseAssignments(assignments); err != nil {
-			return SyncResult{Agents: agentIDs, Selection: selection}, fmt.Errorf("copilot_phase_assignments del estado del proyecto: %w; corrígelo en .axiom/state.json o bórralo y vuelve a ejecutar `axiom sync`", err)
-		}
-		selection.CopilotPhaseAssignments = assignments
+	if err := restoreFreeTextPhaseModels(&selection, persistedState); err != nil {
+		return SyncResult{Agents: agentIDs, Selection: selection}, err
 	}
 	if len(selection.ModelAssignments) == 0 && len(persistedState.ModelAssignments) > 0 {
 		selection.ModelAssignments = restoreOpenCodeModelAssignmentsFromState(homeDir, workspaceDir, scope, persistedState, selection.SDDMode)

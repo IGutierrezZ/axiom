@@ -37,6 +37,11 @@ func modelsProject(t *testing.T, st state.InstallState) (router http.Handler, ro
 			"openai": {ID: "openai", Models: map[string]opencode.Model{
 				"gpt-5": {ID: "gpt-5", Name: "GPT-5", ToolCall: true},
 			}},
+			"github-copilot": {ID: "github-copilot", Models: map[string]opencode.Model{
+				"claude-haiku-4.5": {ID: "claude-haiku-4.5", Name: "Claude Haiku 4.5 (latest)", ToolCall: true},
+				"gpt-6-sol":        {ID: "gpt-6-sol", Name: "GPT-6 Sol", ToolCall: true},
+				"auto":             {ID: "auto", Name: "Auto", ToolCall: true},
+			}},
 		}, nil
 	}
 	t.Cleanup(func() { discoverOpenCodeCatalog = previous })
@@ -98,7 +103,7 @@ func TestEcosystemModelsGetReturnsOneBlockPerInstalledAdapter(t *testing.T) {
 	if !slices.Contains(oc.Phases, "sdd-init") || !slices.Contains(oc.Phases, "jd-judge-a") {
 		t.Errorf("fases de OpenCode = %v", oc.Phases)
 	}
-	if len(oc.Options.Providers) != 2 || oc.Options.CatalogError != "" {
+	if len(oc.Options.Providers) != 3 || oc.Options.CatalogError != "" {
 		t.Fatalf("catálogo = %+v", oc.Options)
 	}
 	anthropic := oc.Options.Providers[0]
@@ -147,10 +152,12 @@ func TestEcosystemModelsGetReturnsOneBlockPerInstalledAdapter(t *testing.T) {
 	if strings.Join(cp.Phases, ",") != strings.Join(want, ",") {
 		t.Errorf("fases de Copilot = %v, quiero %v", cp.Phases, want)
 	}
-	if !cp.Options.FreeText || len(cp.Options.Suggestions) == 0 {
-		t.Errorf("Copilot debe admitir texto libre con sugerencias: %+v", cp.Options)
+	// Las sugerencias salen del proveedor github-copilot del catálogo de OpenCode, con el
+	// formato de VS Code, sin «(latest)» y sin «auto».
+	if got := strings.Join(cp.Options.Suggestions, "|"); !cp.Options.FreeText || got != "Claude Haiku 4.5 (copilot)|GPT-6 Sol (copilot)" {
+		t.Errorf("Copilot debe admitir texto libre con las sugerencias del catálogo: %+v", cp.Options)
 	}
-	if len(cp.Destinations) != 1 || cp.Destinations[0] != ".github/agents" || len(cp.Notes) != 1 {
+	if len(cp.Destinations) != 1 || cp.Destinations[0] != ".github/agents" || len(cp.Notes) != 2 || !strings.Contains(cp.Notes[1], "github-copilot") {
 		t.Errorf("destino y avisos de Copilot = %v %v", cp.Destinations, cp.Notes)
 	}
 }
@@ -176,6 +183,32 @@ func TestEcosystemModelsGetOmitsAdaptersThatAreNotInstalledAndDegradesWithoutCat
 	}
 	if oc.Assignments == nil {
 		t.Error("assignments debe ser un objeto, no null")
+	}
+}
+
+// TestEcosystemModelsCopilotWithoutCatalogHasNoSuggestions fija que, sin catálogo de
+// OpenCode, Copilot no inventa sugerencias y lo explica, y que OpenCode y Copilot
+// comparten una sola consulta al catálogo por petición.
+func TestEcosystemModelsCopilotWithoutCatalogHasNoSuggestions(t *testing.T) {
+	router, _, _ := modelsProject(t, state.InstallState{InstalledAgents: []string{"opencode", "vscode-copilot"}})
+	calls := 0
+	previous := discoverOpenCodeCatalog
+	discoverOpenCodeCatalog = func(context.Context, string) (map[string]opencode.Provider, error) {
+		calls++
+		return nil, &opencode.CatalogError{Kind: opencode.CatalogErrorMissingBinary}
+	}
+	t.Cleanup(func() { discoverOpenCodeCatalog = previous })
+
+	dto := getModels(t, router)
+	cp := blockByID(t, dto, "copilot")
+	if len(cp.Options.Suggestions) != 0 || !cp.Options.FreeText {
+		t.Errorf("sin catálogo Copilot es texto libre sin sugerencias: %+v", cp.Options)
+	}
+	if len(cp.Notes) != 2 || !strings.Contains(cp.Notes[1], "No hay sugerencias") {
+		t.Errorf("Copilot debe explicar por qué no hay sugerencias: %v", cp.Notes)
+	}
+	if calls != 1 {
+		t.Errorf("el catálogo se consultó %d veces, quiero 1", calls)
 	}
 }
 
@@ -326,6 +359,54 @@ func TestEcosystemModelsPostCopilotWritesTheSharedAgentFiles(t *testing.T) {
 	agent, _ = os.ReadFile(filepath.Join(root, ".github", "agents", "sdd-apply.agent.md"))
 	if strings.Contains(string(agent), "Claude Sonnet 4.6") {
 		t.Errorf("el agente debe quedar sin modelo:\n%s", agent)
+	}
+}
+
+func TestEcosystemModelsKiroBlockSavesAndRemovesTheAgentModel(t *testing.T) {
+	router, root, home := modelsProject(t, state.InstallState{
+		InstalledAgents:      []string{"kiro"},
+		KiroPhaseAssignments: map[string]string{"sdd-verify": "claude-haiku-4.5"},
+	})
+	kiro := blockByID(t, getModels(t, router), "kiro")
+	if strings.Join(kiro.Phases, ",") != strings.Join(model.KiroPhaseNames(), ",") || !kiro.Options.FreeText || len(kiro.Options.Suggestions) != 0 {
+		t.Errorf("bloque de Kiro = %+v", kiro)
+	}
+	if kiro.Assignments["sdd-verify"].Model != "claude-haiku-4.5" || len(kiro.Destinations) != 1 || kiro.Destinations[0] != ".kiro/agents" {
+		t.Errorf("asignaciones y destino de Kiro = %+v %v", kiro.Assignments, kiro.Destinations)
+	}
+
+	code, body := postModels(router, `{"adapter":"kiro","assignments":{"sdd-apply":{"model":"claude-sonnet-4.6"}}}`)
+	if code != http.StatusOK {
+		t.Fatalf("POST = %d: %s", code, body)
+	}
+	if got := readProjectState(t, home, root).KiroPhaseAssignments; got["sdd-apply"] != "claude-sonnet-4.6" || got["sdd-verify"] != "claude-haiku-4.5" {
+		t.Errorf("el parche debe añadir sdd-apply y conservar sdd-verify: %+v", got)
+	}
+	apply, err := os.ReadFile(filepath.Join(root, ".kiro", "agents", "sdd-apply.md"))
+	if err != nil {
+		t.Fatalf("el agente de Kiro debe regenerarse en el proyecto: %v", err)
+	}
+	if !strings.HasPrefix(string(apply), "---\nmodel: claude-sonnet-4.6\nname: sdd-apply\n") {
+		t.Errorf("sdd-apply.md sin el modelo como primera clave del front matter:\n%.200s", apply)
+	}
+	if verify, _ := os.ReadFile(filepath.Join(root, ".kiro", "agents", "sdd-verify.md")); !strings.Contains(string(verify), "model: claude-haiku-4.5\n") {
+		t.Errorf("la asignación guardada de sdd-verify debe seguir en su agente:\n%.200s", verify)
+	}
+
+	code, body = postModels(router, `{"adapter":"kiro","assignments":{"sdd-apply":{"model":"x","effort":"high"},"sdd-nada":{"model":""}}}`)
+	if code != http.StatusBadRequest || !strings.Contains(string(body["violations"]), "Kiro no admite esfuerzo") || !strings.Contains(string(body["violations"]), "sdd-nada") {
+		t.Errorf("esfuerzo y fase desconocida deben rechazarse: %d %s", code, body["violations"])
+	}
+
+	code, body = postModels(router, `{"adapter":"kiro","assignments":{"sdd-apply":{"model":""},"sdd-verify":{"model":""}}}`)
+	if code != http.StatusOK {
+		t.Fatalf("POST de quitar = %d: %s", code, body)
+	}
+	if got := readProjectState(t, home, root).KiroPhaseAssignments; len(got) != 0 {
+		t.Errorf("el estado debe quedar sin asignaciones de Kiro: %+v", got)
+	}
+	if apply, _ = os.ReadFile(filepath.Join(root, ".kiro", "agents", "sdd-apply.md")); strings.Contains(string(apply), "model:") {
+		t.Errorf("el agente debe quedar sin modelo:\n%.200s", apply)
 	}
 }
 

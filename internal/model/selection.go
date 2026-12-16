@@ -12,6 +12,7 @@ type Selection struct {
 	ClaudeModelAssignments           map[string]ClaudeModelAlias       // key = phase name; value = fable|opus|sonnet|haiku
 	ClaudePhaseAssignments           map[string]ClaudePhaseAssignment  // key = phase name; value = Claude model+effort
 	CopilotPhaseAssignments          map[string]CopilotPhaseAssignment // key = phase name; value = Copilot model (free text)+effort
+	KiroPhaseAssignments             map[string]string                 // key = phase name; value = Kiro model id (free text)
 	CodexModelAssignments            map[string]CodexEffort            // key = phase name; value = low|medium|high|xhigh
 	CodexOrchestratorAssignment      *CodexOrchestratorAssignment      // non-nil = apply curated top-level Codex model/effort
 	ClearCodexOrchestratorAssignment bool                              // true = clear persisted curated assignment while preserving config.toml

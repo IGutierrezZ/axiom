@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,6 +73,7 @@ func phaseModelsFromState(current state.InstallState) state.ProjectPhaseModels {
 		Agents:   append([]string(nil), current.InstalledAgents...),
 		SDDMode:  string(current.SDDMode),
 		Copilot:  current.CopilotAssignments(),
+		Kiro:     maps.Clone(current.KiroPhaseAssignments),
 		OpenCode: map[string]model.ModelAssignment{},
 	}
 	if len(current.ClaudePhaseAssignments) > 0 {
@@ -154,6 +156,12 @@ func applyOverridesToState(current state.InstallState, overrides state.PhaseMode
 	}
 	if overrides.Copilot != nil {
 		current.CopilotPhaseAssignments = state.CopilotAssignmentsToState(overrides.Copilot)
+	}
+	if overrides.Kiro != nil {
+		current.KiroPhaseAssignments = nil
+		if len(overrides.Kiro) > 0 {
+			current.KiroPhaseAssignments = maps.Clone(overrides.Kiro)
+		}
 	}
 	return current
 }

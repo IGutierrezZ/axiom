@@ -149,6 +149,42 @@ func TestDiscoverCatalogSelectsTransportByDetectedRuntime(t *testing.T) {
 	}
 }
 
+// TestDiscoverCatalogV2RetriesAnEmptyCatalog fija el arreglo del servicio de
+// fondo de OpenCode V2, que responde `data: []` la primera vez que consulta un
+// directorio aún no cargado: se repite la consulta y, si nunca trae modelos, el
+// resultado es CatalogErrorEmpty, no un catálogo vacío que parezca válido.
+func TestDiscoverCatalogV2RetriesAnEmptyCatalog(t *testing.T) {
+	previous := v2EmptyCatalogRetryDelays
+	v2EmptyCatalogRetryDelays = []time.Duration{time.Millisecond, time.Millisecond}
+	t.Cleanup(func() { v2EmptyCatalogRetryDelays = previous })
+	detect := func(context.Context) (RuntimeMajor, error) { return RuntimeV2, nil }
+	empty := `{"location":{"directory":"project"},"data":[]}`
+
+	calls := 0
+	warming := func(context.Context, Command) (io.Reader, error) {
+		calls++
+		if calls == 1 {
+			return strings.NewReader(empty), nil
+		}
+		return strings.NewReader(v2ModelAPISample), nil
+	}
+	providers, err := discoverCatalog(context.Background(), "project", detect, nil, warming)
+	if err != nil || calls != 2 || providers["openai"].Models["gpt-5.5-fast"].ID == "" {
+		t.Fatalf("catálogo tras calentar = %+v, err = %v, llamadas = %d; quiero el catálogo en la segunda", providers, err, calls)
+	}
+
+	calls = 0
+	alwaysEmpty := func(context.Context, Command) (io.Reader, error) {
+		calls++
+		return strings.NewReader(empty), nil
+	}
+	providers, err = discoverCatalog(context.Background(), "project", detect, nil, alwaysEmpty)
+	var catalogErr *CatalogError
+	if !errors.As(err, &catalogErr) || catalogErr.Kind != CatalogErrorEmpty || providers != nil || calls != 3 {
+		t.Fatalf("siempre vacío: providers = %+v, err = %v, llamadas = %d; quiero %s tras 3 llamadas", providers, err, calls, CatalogErrorEmpty)
+	}
+}
+
 func TestDiscoverCatalogV2MapsFailuresToTypedErrors(t *testing.T) {
 	run := func(r io.Reader, err error) error {
 		_, got := discoverCatalogForMajor(context.Background(), "project", RuntimeV2, func(context.Context, Command) (io.Reader, error) { return r, err })

@@ -10,6 +10,8 @@ type PhaseModelOverrides struct {
 	Claude   map[string]model.ClaudePhaseAssignment
 	OpenCode map[string]model.ModelAssignment
 	Copilot  map[string]model.CopilotPhaseAssignment
+	// Kiro es fase → identificador de modelo de Kiro.
+	Kiro map[string]string
 }
 
 // ApplyTo escribe las sustituciones en la selección. Con un receptor nil no hace nada.
@@ -29,6 +31,9 @@ func (o *PhaseModelOverrides) ApplyTo(selection *model.Selection) {
 	if o.Copilot != nil {
 		selection.CopilotPhaseAssignments = o.Copilot
 	}
+	if o.Kiro != nil {
+		selection.KiroPhaseAssignments = o.Kiro
+	}
 }
 
 // ProjectPhaseModels son las asignaciones de modelo por fase guardadas en el estado
@@ -40,4 +45,5 @@ type ProjectPhaseModels struct {
 	Claude   map[string]model.ClaudePhaseAssignment
 	OpenCode map[string]model.ModelAssignment
 	Copilot  map[string]model.CopilotPhaseAssignment
+	Kiro     map[string]string
 }

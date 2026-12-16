@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
@@ -21,15 +23,12 @@ const (
 	modelsAdapterOpenCode = "opencode"
 	modelsAdapterClaude   = "claude-code"
 	modelsAdapterCopilot  = "copilot"
+	modelsAdapterKiro     = "kiro"
 )
 
-// copilotModelSuggestions son nombres de ejemplo para el campo de texto libre de Copilot:
-// el catálogo de Copilot cambia a menudo y Axiom no lo valida.
-var copilotModelSuggestions = []string{
-	"Claude Sonnet 4.6 (copilot)",
-	"Claude Haiku 4.5 (copilot)",
-	"GPT-5.2 (copilot)",
-}
+// copilotCatalogProvider es el proveedor del catálogo de OpenCode del que salen las
+// sugerencias de Copilot: OpenCode lo resuelve con la sesión de Copilot de la persona.
+const copilotCatalogProvider = "github-copilot"
 
 // discoverOpenCodeCatalog consulta el catálogo de modelos de OpenCode. Es una variable
 // para que las pruebas no ejecuten el binario `opencode`.
@@ -49,24 +48,56 @@ func (e *ModelsValidationError) Error() string {
 }
 
 // adapterModelBlocks devuelve un bloque por cada adaptador (OpenCode, Claude Code,
-// Copilot) instalado en el proyecto de root, leyendo su estado en .axiom/state.json.
+// Copilot, Kiro) instalado en el proyecto de root, leyendo su estado en .axiom/state.json.
 func (s *Service) adapterModelBlocks(ctx context.Context, root string) ([]AdapterModelsDTO, error) {
 	project, err := readProjectPhaseModels(root)
 	if err != nil {
 		return nil, err
 	}
+	// OpenCode y Copilot leen el mismo catálogo: se consulta una sola vez y solo si
+	// alguno de los dos está instalado.
+	catalog := sync.OnceValues(func() (map[string]opencode.Provider, error) {
+		return discoverOpenCodeCatalog(ctx, root)
+	})
 	blocks := []AdapterModelsDTO{}
 	if hasAgent(project.Agents, model.AgentOpenCode) {
-		blocks = append(blocks, openCodeBlock(ctx, root, project))
+		blocks = append(blocks, openCodeBlock(root, project, catalog))
 	}
 	if hasAgent(project.Agents, model.AgentClaudeCode) {
 		blocks = append(blocks, claudeBlock(project))
 	}
 	if hasAgent(project.Agents, model.AgentVSCodeCopilot) || hasAgent(project.Agents, model.AgentGitHubCopilotCLI) {
-		blocks = append(blocks, copilotBlock(project))
+		blocks = append(blocks, copilotBlock(project, catalog))
+	}
+	if hasAgent(project.Agents, model.AgentKiro) {
+		blocks = append(blocks, kiroBlock(project))
 	}
 	return blocks, nil
 }
+
+// kiroBlock es el bloque de Kiro: un identificador de modelo de texto libre por agente,
+// sin esfuerzo, porque el front matter de Kiro no tiene ese campo.
+func kiroBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
+	assignments := map[string]PhaseModelDTO{}
+	for phase, id := range project.Kiro {
+		assignments[phase] = PhaseModelDTO{Model: id}
+	}
+	return AdapterModelsDTO{
+		ID:           modelsAdapterKiro,
+		Name:         "Kiro",
+		Phases:       model.KiroPhaseNames(),
+		Assignments:  assignments,
+		Options:      ModelOptionsDTO{FreeText: true},
+		Destinations: []string{".kiro/agents"},
+		Notes: []string{
+			"El modelo es el identificador de Kiro, por ejemplo «claude-sonnet-4.6»: los disponibles se ven con /model en una sesión de Kiro. Una fase sin asignación usa el modelo por defecto de Kiro.",
+			"Si el modelo de un agente no está disponible, su primer prompt falla en lugar de usar otro: Kiro vuelve al modelo anterior y basta con reintentar o corregir la asignación.",
+		},
+	}
+}
+
+// catalogLookup devuelve el catálogo de OpenCode, consultado como mucho una vez.
+type catalogLookup func() (map[string]opencode.Provider, error)
 
 func hasAgent(agents []string, id model.AgentID) bool {
 	return slices.Contains(agents, string(id))
@@ -87,7 +118,7 @@ func openCodeAssignments(root string, project state.ProjectPhaseModels) map[stri
 	return readOpenCodeConfigAssignments(root)
 }
 
-func openCodeBlock(ctx context.Context, root string, project state.ProjectPhaseModels) AdapterModelsDTO {
+func openCodeBlock(root string, project state.ProjectPhaseModels, lookup catalogLookup) AdapterModelsDTO {
 	phases := openCodePhases()
 	assignments := map[string]PhaseModelDTO{}
 	for phase, a := range openCodeAssignments(root, project) {
@@ -102,7 +133,7 @@ func openCodeBlock(ctx context.Context, root string, project state.ProjectPhaseM
 		Assignments:  assignments,
 		Destinations: []string{"opencode.json (proyecto)"},
 	}
-	catalog, err := discoverOpenCodeCatalog(ctx, root)
+	catalog, err := lookup()
 	if err != nil {
 		block.Options.CatalogError = err.Error()
 	} else {
@@ -207,25 +238,55 @@ func claudeBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
 	}
 }
 
-func copilotBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
+func copilotBlock(project state.ProjectPhaseModels, lookup catalogLookup) AdapterModelsDTO {
 	assignments := map[string]PhaseModelDTO{}
 	for phase, a := range project.Copilot {
 		assignments[phase] = PhaseModelDTO{Model: a.Model, Effort: a.Effort}
+	}
+	suggestions := copilotSuggestions(lookup)
+	source := "Las sugerencias son los modelos del proveedor github-copilot del catálogo de OpenCode: comprueba el nombre en el selector de modelos de VS Code. Los modelos que añadas en VS Code con otro proveedor (por ejemplo LiteLLM) no aparecen aquí; escribe su nombre a mano."
+	if len(suggestions) == 0 {
+		source = "No hay sugerencias: Axiom las toma del proveedor github-copilot del catálogo de OpenCode, y OpenCode no está disponible o no tiene la sesión de Copilot iniciada. Escribe el nombre tal como aparece en el selector de modelos de VS Code."
 	}
 	block := AdapterModelsDTO{
 		ID:          modelsAdapterCopilot,
 		Name:        "GitHub Copilot",
 		Phases:      model.CopilotPhaseNames(),
 		Assignments: assignments,
-		Options:     ModelOptionsDTO{Suggestions: copilotModelSuggestions, FreeText: true},
+		Options:     ModelOptionsDTO{Suggestions: suggestions, FreeText: true},
 		Notes: []string{
 			"El nombre del modelo es texto libre con el formato de VS Code, por ejemplo «Claude Sonnet 4.6 (copilot)». Una fase sin asignación hereda el modelo de la conversación.",
+			source,
 		},
 	}
 	// Los agentes por fase de Copilot viven solo en .github/agents del proyecto: los lee VS
 	// Code Copilot y también Copilot CLI, así que basta con que haya uno de los dos.
 	block.Destinations = []string{".github/agents"}
 	return block
+}
+
+// copilotSuggestions convierte los modelos con herramientas del proveedor github-copilot
+// del catálogo de OpenCode en nombres con el formato de VS Code, «Nombre (copilot)». Se
+// quita el sufijo «(latest)» que añade OpenCode y se omite «auto», que en VS Code no es
+// un modelo que se pueda fijar. Sin catálogo devuelve una lista vacía.
+func copilotSuggestions(lookup catalogLookup) []string {
+	catalog, err := lookup()
+	if err != nil {
+		return []string{}
+	}
+	out := []string{}
+	for _, m := range opencode.FilterModelsForSDD(catalog[copilotCatalogProvider]) {
+		name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(m.Name), "(latest)"))
+		if m.ID == "auto" || name == "" {
+			continue
+		}
+		suggestion := name + " (copilot)"
+		if !slices.Contains(out, suggestion) {
+			out = append(out, suggestion)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // SaveModelAssignments valida y guarda las asignaciones por fase de un adaptador en el
@@ -274,8 +335,12 @@ func (s *Service) SaveModelAssignments(ctx context.Context, req ModelsSaveReques
 		} else if hasAgent(project.Agents, model.AgentGitHubCopilotCLI) {
 			agents = []model.AgentID{model.AgentGitHubCopilotCLI}
 		}
+	case modelsAdapterKiro:
+		violations = installedViolation(violations, project, "Kiro", model.AgentKiro)
+		overrides.Kiro, result, violations = mergeKiro(project, req.Assignments, violations)
+		agents = []model.AgentID{model.AgentKiro}
 	default:
-		violations = append(violations, fmt.Sprintf("el adaptador %q no existe: usa %s, %s o %s", req.Adapter, modelsAdapterOpenCode, modelsAdapterClaude, modelsAdapterCopilot))
+		violations = append(violations, fmt.Sprintf("el adaptador %q no existe: usa %s, %s, %s o %s", req.Adapter, modelsAdapterOpenCode, modelsAdapterClaude, modelsAdapterCopilot, modelsAdapterKiro))
 	}
 	if len(violations) > 0 {
 		return nil, &ModelsValidationError{Violations: violations}
@@ -365,6 +430,35 @@ func mergeCopilot(project state.ProjectPhaseModels, patch map[string]PhaseModelD
 	result := map[string]PhaseModelDTO{}
 	for phase, a := range merged {
 		result[phase] = PhaseModelDTO{Model: a.Model, Effort: a.Effort}
+	}
+	return merged, result, violations
+}
+
+// mergeKiro aplica el parche sobre las asignaciones guardadas de Kiro y valida lo que
+// llega con el mismo validador que usa `axiom sync`. Kiro no admite esfuerzo por agente.
+func mergeKiro(project state.ProjectPhaseModels, patch map[string]PhaseModelDTO, violations []string) (map[string]string, map[string]PhaseModelDTO, []string) {
+	incoming := map[string]string{}
+	merged := maps.Clone(project.Kiro)
+	if merged == nil {
+		merged = map[string]string{}
+	}
+	for phase, p := range patch {
+		id := strings.TrimSpace(p.Model)
+		if id == "" {
+			delete(merged, phase)
+			continue
+		}
+		if strings.TrimSpace(p.Effort) != "" {
+			violations = append(violations, fmt.Sprintf("%s: Kiro no admite esfuerzo por agente", phase))
+		}
+		incoming[phase] = id
+		merged[phase] = id
+	}
+	violations = append(violations, unknownPhaseOnClear(patch, model.KiroPhaseNames())...)
+	violations = append(violations, model.KiroPhaseAssignmentProblems(incoming)...)
+	result := map[string]PhaseModelDTO{}
+	for phase, id := range merged {
+		result[phase] = PhaseModelDTO{Model: id}
 	}
 	return merged, result, violations
 }
