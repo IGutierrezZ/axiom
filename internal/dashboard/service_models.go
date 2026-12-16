@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
@@ -23,13 +24,9 @@ const (
 	modelsAdapterCopilot  = "copilot"
 )
 
-// copilotModelSuggestions son nombres de ejemplo para el campo de texto libre de Copilot:
-// el catálogo de Copilot cambia a menudo y Axiom no lo valida.
-var copilotModelSuggestions = []string{
-	"Claude Sonnet 4.6 (copilot)",
-	"Claude Haiku 4.5 (copilot)",
-	"GPT-5.2 (copilot)",
-}
+// copilotCatalogProvider es el proveedor del catálogo de OpenCode del que salen las
+// sugerencias de Copilot: OpenCode lo resuelve con la sesión de Copilot de la persona.
+const copilotCatalogProvider = "github-copilot"
 
 // discoverOpenCodeCatalog consulta el catálogo de modelos de OpenCode. Es una variable
 // para que las pruebas no ejecuten el binario `opencode`.
@@ -55,18 +52,26 @@ func (s *Service) adapterModelBlocks(ctx context.Context, root string) ([]Adapte
 	if err != nil {
 		return nil, err
 	}
+	// OpenCode y Copilot leen el mismo catálogo: se consulta una sola vez y solo si
+	// alguno de los dos está instalado.
+	catalog := sync.OnceValues(func() (map[string]opencode.Provider, error) {
+		return discoverOpenCodeCatalog(ctx, root)
+	})
 	blocks := []AdapterModelsDTO{}
 	if hasAgent(project.Agents, model.AgentOpenCode) {
-		blocks = append(blocks, openCodeBlock(ctx, root, project))
+		blocks = append(blocks, openCodeBlock(root, project, catalog))
 	}
 	if hasAgent(project.Agents, model.AgentClaudeCode) {
 		blocks = append(blocks, claudeBlock(project))
 	}
 	if hasAgent(project.Agents, model.AgentVSCodeCopilot) || hasAgent(project.Agents, model.AgentGitHubCopilotCLI) {
-		blocks = append(blocks, copilotBlock(project))
+		blocks = append(blocks, copilotBlock(project, catalog))
 	}
 	return blocks, nil
 }
+
+// catalogLookup devuelve el catálogo de OpenCode, consultado como mucho una vez.
+type catalogLookup func() (map[string]opencode.Provider, error)
 
 func hasAgent(agents []string, id model.AgentID) bool {
 	return slices.Contains(agents, string(id))
@@ -87,7 +92,7 @@ func openCodeAssignments(root string, project state.ProjectPhaseModels) map[stri
 	return readOpenCodeConfigAssignments(root)
 }
 
-func openCodeBlock(ctx context.Context, root string, project state.ProjectPhaseModels) AdapterModelsDTO {
+func openCodeBlock(root string, project state.ProjectPhaseModels, lookup catalogLookup) AdapterModelsDTO {
 	phases := openCodePhases()
 	assignments := map[string]PhaseModelDTO{}
 	for phase, a := range openCodeAssignments(root, project) {
@@ -102,7 +107,7 @@ func openCodeBlock(ctx context.Context, root string, project state.ProjectPhaseM
 		Assignments:  assignments,
 		Destinations: []string{"opencode.json (proyecto)"},
 	}
-	catalog, err := discoverOpenCodeCatalog(ctx, root)
+	catalog, err := lookup()
 	if err != nil {
 		block.Options.CatalogError = err.Error()
 	} else {
@@ -207,25 +212,55 @@ func claudeBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
 	}
 }
 
-func copilotBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
+func copilotBlock(project state.ProjectPhaseModels, lookup catalogLookup) AdapterModelsDTO {
 	assignments := map[string]PhaseModelDTO{}
 	for phase, a := range project.Copilot {
 		assignments[phase] = PhaseModelDTO{Model: a.Model, Effort: a.Effort}
+	}
+	suggestions := copilotSuggestions(lookup)
+	source := "Las sugerencias son los modelos del proveedor github-copilot del catálogo de OpenCode: comprueba el nombre en el selector de modelos de VS Code. Los modelos que añadas en VS Code con otro proveedor (por ejemplo LiteLLM) no aparecen aquí; escribe su nombre a mano."
+	if len(suggestions) == 0 {
+		source = "No hay sugerencias: Axiom las toma del proveedor github-copilot del catálogo de OpenCode, y OpenCode no está disponible o no tiene la sesión de Copilot iniciada. Escribe el nombre tal como aparece en el selector de modelos de VS Code."
 	}
 	block := AdapterModelsDTO{
 		ID:          modelsAdapterCopilot,
 		Name:        "GitHub Copilot",
 		Phases:      model.CopilotPhaseNames(),
 		Assignments: assignments,
-		Options:     ModelOptionsDTO{Suggestions: copilotModelSuggestions, FreeText: true},
+		Options:     ModelOptionsDTO{Suggestions: suggestions, FreeText: true},
 		Notes: []string{
 			"El nombre del modelo es texto libre con el formato de VS Code, por ejemplo «Claude Sonnet 4.6 (copilot)». Una fase sin asignación hereda el modelo de la conversación.",
+			source,
 		},
 	}
 	// Los agentes por fase de Copilot viven solo en .github/agents del proyecto: los lee VS
 	// Code Copilot y también Copilot CLI, así que basta con que haya uno de los dos.
 	block.Destinations = []string{".github/agents"}
 	return block
+}
+
+// copilotSuggestions convierte los modelos con herramientas del proveedor github-copilot
+// del catálogo de OpenCode en nombres con el formato de VS Code, «Nombre (copilot)». Se
+// quita el sufijo «(latest)» que añade OpenCode y se omite «auto», que en VS Code no es
+// un modelo que se pueda fijar. Sin catálogo devuelve una lista vacía.
+func copilotSuggestions(lookup catalogLookup) []string {
+	catalog, err := lookup()
+	if err != nil {
+		return []string{}
+	}
+	out := []string{}
+	for _, m := range opencode.FilterModelsForSDD(catalog[copilotCatalogProvider]) {
+		name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(m.Name), "(latest)"))
+		if m.ID == "auto" || name == "" {
+			continue
+		}
+		suggestion := name + " (copilot)"
+		if !slices.Contains(out, suggestion) {
+			out = append(out, suggestion)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // SaveModelAssignments valida y guarda las asignaciones por fase de un adaptador en el

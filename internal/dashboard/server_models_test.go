@@ -37,6 +37,11 @@ func modelsProject(t *testing.T, st state.InstallState) (router http.Handler, ro
 			"openai": {ID: "openai", Models: map[string]opencode.Model{
 				"gpt-5": {ID: "gpt-5", Name: "GPT-5", ToolCall: true},
 			}},
+			"github-copilot": {ID: "github-copilot", Models: map[string]opencode.Model{
+				"claude-haiku-4.5": {ID: "claude-haiku-4.5", Name: "Claude Haiku 4.5 (latest)", ToolCall: true},
+				"gpt-6-sol":        {ID: "gpt-6-sol", Name: "GPT-6 Sol", ToolCall: true},
+				"auto":             {ID: "auto", Name: "Auto", ToolCall: true},
+			}},
 		}, nil
 	}
 	t.Cleanup(func() { discoverOpenCodeCatalog = previous })
@@ -98,7 +103,7 @@ func TestEcosystemModelsGetReturnsOneBlockPerInstalledAdapter(t *testing.T) {
 	if !slices.Contains(oc.Phases, "sdd-init") || !slices.Contains(oc.Phases, "jd-judge-a") {
 		t.Errorf("fases de OpenCode = %v", oc.Phases)
 	}
-	if len(oc.Options.Providers) != 2 || oc.Options.CatalogError != "" {
+	if len(oc.Options.Providers) != 3 || oc.Options.CatalogError != "" {
 		t.Fatalf("catálogo = %+v", oc.Options)
 	}
 	anthropic := oc.Options.Providers[0]
@@ -147,10 +152,12 @@ func TestEcosystemModelsGetReturnsOneBlockPerInstalledAdapter(t *testing.T) {
 	if strings.Join(cp.Phases, ",") != strings.Join(want, ",") {
 		t.Errorf("fases de Copilot = %v, quiero %v", cp.Phases, want)
 	}
-	if !cp.Options.FreeText || len(cp.Options.Suggestions) == 0 {
-		t.Errorf("Copilot debe admitir texto libre con sugerencias: %+v", cp.Options)
+	// Las sugerencias salen del proveedor github-copilot del catálogo de OpenCode, con el
+	// formato de VS Code, sin «(latest)» y sin «auto».
+	if got := strings.Join(cp.Options.Suggestions, "|"); !cp.Options.FreeText || got != "Claude Haiku 4.5 (copilot)|GPT-6 Sol (copilot)" {
+		t.Errorf("Copilot debe admitir texto libre con las sugerencias del catálogo: %+v", cp.Options)
 	}
-	if len(cp.Destinations) != 1 || cp.Destinations[0] != ".github/agents" || len(cp.Notes) != 1 {
+	if len(cp.Destinations) != 1 || cp.Destinations[0] != ".github/agents" || len(cp.Notes) != 2 || !strings.Contains(cp.Notes[1], "github-copilot") {
 		t.Errorf("destino y avisos de Copilot = %v %v", cp.Destinations, cp.Notes)
 	}
 }
@@ -176,6 +183,32 @@ func TestEcosystemModelsGetOmitsAdaptersThatAreNotInstalledAndDegradesWithoutCat
 	}
 	if oc.Assignments == nil {
 		t.Error("assignments debe ser un objeto, no null")
+	}
+}
+
+// TestEcosystemModelsCopilotWithoutCatalogHasNoSuggestions fija que, sin catálogo de
+// OpenCode, Copilot no inventa sugerencias y lo explica, y que OpenCode y Copilot
+// comparten una sola consulta al catálogo por petición.
+func TestEcosystemModelsCopilotWithoutCatalogHasNoSuggestions(t *testing.T) {
+	router, _, _ := modelsProject(t, state.InstallState{InstalledAgents: []string{"opencode", "vscode-copilot"}})
+	calls := 0
+	previous := discoverOpenCodeCatalog
+	discoverOpenCodeCatalog = func(context.Context, string) (map[string]opencode.Provider, error) {
+		calls++
+		return nil, &opencode.CatalogError{Kind: opencode.CatalogErrorMissingBinary}
+	}
+	t.Cleanup(func() { discoverOpenCodeCatalog = previous })
+
+	dto := getModels(t, router)
+	cp := blockByID(t, dto, "copilot")
+	if len(cp.Options.Suggestions) != 0 || !cp.Options.FreeText {
+		t.Errorf("sin catálogo Copilot es texto libre sin sugerencias: %+v", cp.Options)
+	}
+	if len(cp.Notes) != 2 || !strings.Contains(cp.Notes[1], "No hay sugerencias") {
+		t.Errorf("Copilot debe explicar por qué no hay sugerencias: %v", cp.Notes)
+	}
+	if calls != 1 {
+		t.Errorf("el catálogo se consultó %d veces, quiero 1", calls)
 	}
 }
 

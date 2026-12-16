@@ -30,8 +30,8 @@ Que la sección «Modelos» de Ecosistema en `axiom ui` ofrezca los modelos que 
 
 ## Tareas
 
-- [ ] **T1 · Catálogo vacío de OpenCode V2.** Si la API V2 devuelve `data: []`, se reintenta con una espera corta dentro del plazo del catálogo. Si sigue vacía, el bloque avisa de que el catálogo llegó vacío y no cae en silencio al texto libre. Ruta: inline.
-- [ ] **T2 · Sugerencias reales de Copilot.** Se sustituyen las tres sugerencias fijas por los modelos `github-copilot` del catálogo de OpenCode, con el formato de VS Code «Nombre (copilot)». Se consulta el catálogo una sola vez por petición. Sin catálogo no hay sugerencias, y una nota lo explica. Ruta: inline.
+- [x] **T1 · Catálogo vacío de OpenCode V2.** Si la API V2 devuelve `data: []`, se reintenta con una espera corta dentro del plazo del catálogo. Si sigue vacía, el bloque avisa de que el catálogo llegó vacío y no cae en silencio al texto libre. Ruta: inline.
+- [x] **T2 · Sugerencias reales de Copilot.** Se sustituyen las tres sugerencias fijas por los modelos `github-copilot` del catálogo de OpenCode, con el formato de VS Code «Nombre (copilot)». Se consulta el catálogo una sola vez por petición. Sin catálogo no hay sugerencias, y una nota lo explica. Ruta: inline.
 - [ ] **T3 · Kiro con modelo por agente.** Se añaden el estado por proyecto, la validación, la generación de `model:` en `.kiro/agents`, el bloque del panel con texto libre y el guardado. Se actualiza `TestKiroAgentsUseTheCurrentKiroSchema`: la plantilla sigue sin `model:` y solo se inyecta cuando hay asignación. Ruta: por decidir tras explorar.
 - [ ] **T4 · Adaptadores plegables.** Cada bloque se pinta en un `<details>` plegado por defecto, con el nombre y el número de fases asignadas. El estado abierto se conserva al guardar. Ruta: inline.
 
@@ -44,8 +44,13 @@ Que la sección «Modelos» de Ecosistema en `axiom ui` ofrezca los modelos que 
 
 ## Progreso y evidencia
 
-(sin tareas cerradas todavía)
+- **T1** (inline, commit `fef6896dc`). Lo nuevo es `discoverV2Catalog` en `internal/opencode/catalog.go`, que reintenta tras 300, 700 y 1500 ms y devuelve `empty_catalog` si nunca llegan modelos. El panel lo explica con un texto propio.
+  - `go test ./internal/opencode -run Catalog`: PASS, incluida `TestDiscoverCatalogV2RetriesAnEmptyCatalog`.
+  - `go test ./internal/dashboard -run "PhaseModels|EcosystemModels"`: PASS.
+  - Reproducción real con OpenCode v2.4.2 sobre un directorio nuevo: primera consulta `data: []`, siguientes con 49 modelos.
+- **T2** (inline). `copilotSuggestions` en `internal/dashboard/service_models.go` toma los modelos con herramientas de `github-copilot`, quita «(latest)», omite `auto` y añade « (copilot)». OpenCode y Copilot comparten una sola consulta al catálogo con `sync.OnceValues`.
+  - `go test ./internal/dashboard -run "PhaseModels|EcosystemModels"`: PASS, incluida `TestEcosystemModelsCopilotWithoutCatalogHasNoSuggestions`.
 
 ## Siguiente paso
 
-T1.
+T3.
