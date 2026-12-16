@@ -1,0 +1,51 @@
+# ODD: Catálogos y presentación de «Modelos» en Ecosistema
+
+> **Documento vivo ODD.** Fichero autoritativo: `odd/tasks/ecosystem-models-catalogs.md`.
+> Espejo de recuperación en Engram: topic `odd/ecosystem-models-catalogs/tasks`, proyecto `axiom`.
+> Rama: `inc/ecosystem-models-catalogs` · Worktree: `axiom-wt/ecosystem-models-catalogs/axiom`.
+
+## Objetivo
+
+Que la sección «Modelos» de Ecosistema en `axiom ui` ofrezca los modelos que la persona tiene de verdad, para cada adaptador que los admite, y que sea manejable con varios adaptadores instalados.
+
+## Problema
+
+1. Con OpenCode V2 (comprobado en v2.4.2), `opencode api get /api/model?location[directory]=<dir>` responde `"data": []` la primera vez que se consulta un directorio que su servicio de fondo aún no ha cargado. A partir de la segunda consulta devuelve el catálogo completo. Axiom toma la lista vacía como un catálogo válido. La pantalla cae al texto libre sin ningún aviso, aunque github-copilot y litellm estén configurados.
+2. Copilot ofrece tres sugerencias fijadas en el código (`copilotModelSuggestions`) en lugar de los modelos disponibles.
+3. Kiro no aparece. Su formato de agente admite `model:` ([referencia](https://kiro.dev/docs/custom-agents/configuration-reference/)), pero Axiom lo prohíbe en sus agentes y el panel no tiene bloque para Kiro.
+4. Cada adaptador se pinta siempre desplegado, y con varios la pantalla es muy larga.
+
+## Alcance
+
+- Dentro: el descubrimiento del catálogo de OpenCode, los bloques del panel (Go y JS), el estado por proyecto de los modelos de Kiro y la generación de `.kiro/agents` con `model:`.
+- Fuera: la lectura de la configuración de VS Code y la validación de los modelos BYOK de Copilot (LiteLLM en VS Code). No hay forma verificada de obtener esa lista, así que el campo sigue siendo de texto libre.
+
+## Restricciones
+
+- Mensajes nuevos en español. Las pruebas locales cubren solo los paquetes tocados (`go test <paquetes> -run …`) y `node --test` para `core/`.
+- Las rutas que llegan del panel pasan por `pathsafe`.
+- Ninguna función de producción sin llamante, y nada crece por encima de `.size-baseline.txt`.
+- TDD: desactivado (fuente: sin configuración en `axiom.yaml` ni en la sesión). Se usan comprobaciones funcionales con `go test` y `node --test`.
+- Entrega: `single-pr`, un commit de unidad de trabajo por tarea. Previsión: unas 500-700 líneas.
+
+## Tareas
+
+- [ ] **T1 · Catálogo vacío de OpenCode V2.** Si la API V2 devuelve `data: []`, se reintenta con una espera corta dentro del plazo del catálogo. Si sigue vacía, el bloque avisa de que el catálogo llegó vacío y no cae en silencio al texto libre. Ruta: inline.
+- [ ] **T2 · Sugerencias reales de Copilot.** Se sustituyen las tres sugerencias fijas por los modelos `github-copilot` del catálogo de OpenCode, con el formato de VS Code «Nombre (copilot)». Se consulta el catálogo una sola vez por petición. Sin catálogo no hay sugerencias, y una nota lo explica. Ruta: inline.
+- [ ] **T3 · Kiro con modelo por agente.** Se añaden el estado por proyecto, la validación, la generación de `model:` en `.kiro/agents`, el bloque del panel con texto libre y el guardado. Se actualiza `TestKiroAgentsUseTheCurrentKiroSchema`: la plantilla sigue sin `model:` y solo se inyecta cuando hay asignación. Ruta: por decidir tras explorar.
+- [ ] **T4 · Adaptadores plegables.** Cada bloque se pinta en un `<details>` plegado por defecto, con el nombre y el número de fases asignadas. El estado abierto se conserva al guardar. Ruta: inline.
+
+## Criterios de aceptación
+
+- Con OpenCode V2 y un directorio aún no cargado, el bloque OpenCode muestra los proveedores en la primera carga, o un aviso explícito si el catálogo sigue vacío.
+- Con OpenCode y github-copilot configurados, las sugerencias de Copilot son los modelos reales de ese proveedor.
+- Con Kiro instalado en el proyecto aparece su bloque. Guardar escribe `model:` en `.kiro/agents/<fase>.md` y quitar la asignación lo retira.
+- Cada adaptador aparece plegado y se despliega por separado.
+
+## Progreso y evidencia
+
+(sin tareas cerradas todavía)
+
+## Siguiente paso
+
+T1.

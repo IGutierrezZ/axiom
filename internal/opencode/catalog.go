@@ -65,6 +65,8 @@ const (
 	CatalogErrorOutputTooLarge    CatalogErrorKind = "output_too_large"
 	CatalogErrorMalformed         CatalogErrorKind = "malformed_output"
 	CatalogErrorUnsupportedSchema CatalogErrorKind = "unsupported_schema"
+	// CatalogErrorEmpty indica que OpenCode respondió bien pero sin ningún modelo.
+	CatalogErrorEmpty CatalogErrorKind = "empty_catalog"
 )
 
 // CatalogError intentionally exposes a category, never command output.
@@ -99,9 +101,38 @@ func discoverCatalog(ctx context.Context, projectDir string, detect func(context
 		major = RuntimeV1
 	}
 	if major == RuntimeV2 {
-		return discoverCatalogForMajor(ctx, projectDir, RuntimeV2, v2)
+		return discoverV2Catalog(ctx, projectDir, v2)
 	}
 	return discoverCatalogForMajor(ctx, projectDir, RuntimeV1, v1)
+}
+
+// v2EmptyCatalogRetryDelays son las esperas entre consultas cuando la API V2
+// devuelve un catálogo vacío. Es una variable para que las pruebas no esperen.
+var v2EmptyCatalogRetryDelays = []time.Duration{300 * time.Millisecond, 700 * time.Millisecond, 1500 * time.Millisecond}
+
+// discoverV2Catalog consulta la API de modelos de V2 y repite la consulta si el
+// catálogo llega vacío. El servicio de fondo de OpenCode V2 (comprobado en
+// v2.4.2) responde `data: []` la primera vez que se le pregunta por un
+// directorio que todavía no ha cargado, y el catálogo completo a partir de la
+// siguiente. Si tras los reintentos sigue vacío, devuelve CatalogErrorEmpty en
+// lugar de un catálogo vacío que la pantalla tomaría por válido.
+func discoverV2Catalog(ctx context.Context, projectDir string, runner CatalogRunner) (map[string]Provider, error) {
+	for attempt := 0; ; attempt++ {
+		providers, err := discoverCatalogForMajor(ctx, projectDir, RuntimeV2, runner)
+		if err != nil || len(providers) > 0 {
+			return providers, err
+		}
+		if attempt >= len(v2EmptyCatalogRetryDelays) {
+			return nil, &CatalogError{Kind: CatalogErrorEmpty}
+		}
+		timer := time.NewTimer(v2EmptyCatalogRetryDelays[attempt])
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, &CatalogError{Kind: CatalogErrorTimeout}
+		case <-timer.C:
+		}
+	}
 }
 
 // discoverCatalogForMajor lee en streaming el catálogo de la versión mayor dada

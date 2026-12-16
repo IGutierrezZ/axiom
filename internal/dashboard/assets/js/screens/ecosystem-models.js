@@ -87,8 +87,11 @@ function sectionHtml(block) {
     ? `<datalist id="pm-dl-${escapeHtml(block.id)}">${(block.options?.suggestions || []).map(s => `<option value="${escapeHtml(s)}"></option>`).join('')}</datalist>`
     : '';
   const dest = (block.destinations || []).map(d => `<code>${escapeHtml(d)}</code>`).join(' ');
+  const catalogCause = block.options?.catalog_error === 'empty_catalog'
+    ? 'OpenCode respondió sin ningún modelo; recarga la pantalla para volver a consultarlo'
+    : `No se pudo cargar el catálogo de modelos de OpenCode (${escapeHtml(block.options?.catalog_error || '')})`;
   const catalogError = block.options?.catalog_error
-    ? `<p class="eco-note text-bad" role="status">No se pudo cargar el catálogo de modelos de OpenCode (${escapeHtml(block.options.catalog_error)}): puedes escribir «proveedor/modelo» a mano y la variante, pero no se comprueban contra el catálogo.</p>`
+    ? `<p class="eco-note text-bad" role="status">${catalogCause}: puedes escribir «proveedor/modelo» a mano y la variante, pero no se comprueban contra el catálogo.</p>`
     : '';
   const notes = (block.notes || []).map(n => `<p class="eco-note">${escapeHtml(n)}</p>`).join('');
   return `<section class="eco-models-adapter" data-adapter="${escapeHtml(block.id)}" aria-labelledby="pm-h-${escapeHtml(block.id)}">
