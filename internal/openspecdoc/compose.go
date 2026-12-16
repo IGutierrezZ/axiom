@@ -89,7 +89,9 @@ func (e *ProvisionalIDError) Error() string {
 
 var openSpecReqHeadingLine = regexp.MustCompile(`(?m)^### Requirement:[ \t]*(.+?)[ \t]*$`)
 var openSpecH2Heading = regexp.MustCompile(`(?m)^## \S`)
-var openSpecDeltaSectionHeading = regexp.MustCompile(`(?m)^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements[ \t]*$`)
+
+// `\r?` acepta finales CRLF: en Go, `$` con (?m) solo casa antes de `\n` (ronda 8, F4).
+var openSpecDeltaSectionHeading = regexp.MustCompile(`(?m)^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements[ \t]*\r?$`)
 
 // Gramática de los documentos tipados (H-95): entradas `### <Título>` y secciones
 // `## <OP> Entries`.
