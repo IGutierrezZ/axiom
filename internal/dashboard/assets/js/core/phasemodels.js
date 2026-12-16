@@ -95,6 +95,15 @@ export function defaultLabel(block, phase) {
   return block?.id === ADAPTER_KIRO ? 'modelo por defecto de Kiro' : 'sin asignar (hereda)';
 }
 
+// assignedSummary resume en la cabecera plegada de un bloque cuántas de sus fases tienen
+// modelo propio.
+export function assignedSummary(block) {
+  const phases = block?.phases || [];
+  const assigned = phases.filter(phase => block.assignments?.[phase]?.model).length;
+  if (assigned === 0) return 'sin modelos propios: todas las fases heredan';
+  return `${assigned} de ${phases.length} ${phases.length === 1 ? 'fase' : 'fases'} con modelo propio`;
+}
+
 // rowsFor convierte las asignaciones guardadas del bloque en filas, en el orden de sus fases.
 export function rowsFor(block) {
   return (block?.phases || []).map(phase => {

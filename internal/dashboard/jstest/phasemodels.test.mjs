@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   ADAPTER_CLAUDE, ADAPTER_OPENCODE, ADAPTER_COPILOT, ADAPTER_KIRO, NO_CHANGES_MESSAGE,
-  splitModelSpec, hasCatalog, modelInput, effortInput, defaultLabel, rowsFor, phaseGroups,
+  splitModelSpec, hasCatalog, assignedSummary, modelInput, effortInput, defaultLabel, rowsFor, phaseGroups,
   validateRows, buildPatch, savedMessage, withSavedAssignments
 } from '../assets/js/core/phasemodels.js';
 
@@ -59,6 +59,12 @@ test('defaultLabel explica qué pasa sin asignación', () => {
   assert.equal(defaultLabel(claude, 'sdd-apply'), 'sin asignar (hereda)');
   assert.equal(defaultLabel(copilot, 'sdd-apply'), 'hereda el modelo de la conversación');
   assert.equal(defaultLabel(kiro, 'sdd-apply'), 'modelo por defecto de Kiro');
+});
+
+test('assignedSummary cuenta las fases con modelo propio', () => {
+  assert.equal(assignedSummary(claude), '1 de 2 fases con modelo propio');
+  assert.equal(assignedSummary(opencode), 'sin modelos propios: todas las fases heredan');
+  assert.equal(assignedSummary({ phases: ['a'], assignments: { a: { model: 'x' }, otra: { model: 'y' } } }), '1 de 1 fase con modelo propio');
 });
 
 test('Kiro es texto libre sin esfuerzo por agente', () => {

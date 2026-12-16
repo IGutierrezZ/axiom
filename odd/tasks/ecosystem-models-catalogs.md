@@ -33,7 +33,7 @@ Que la sección «Modelos» de Ecosistema en `axiom ui` ofrezca los modelos que 
 - [x] **T1 · Catálogo vacío de OpenCode V2.** Si la API V2 devuelve `data: []`, se reintenta con una espera corta dentro del plazo del catálogo. Si sigue vacía, el bloque avisa de que el catálogo llegó vacío y no cae en silencio al texto libre. Ruta: inline.
 - [x] **T2 · Sugerencias reales de Copilot.** Se sustituyen las tres sugerencias fijas por los modelos `github-copilot` del catálogo de OpenCode, con el formato de VS Code «Nombre (copilot)». Se consulta el catálogo una sola vez por petición. Sin catálogo no hay sugerencias, y una nota lo explica. Ruta: inline.
 - [x] **T3 · Kiro con modelo por agente.** Se añaden el estado por proyecto, la validación, la generación de `model:` en `.kiro/agents`, el bloque del panel con texto libre y el guardado. Se actualiza `TestKiroAgentsUseTheCurrentKiroSchema`: la plantilla sigue sin `model:` y solo se inyecta cuando hay asignación. Ruta: por decidir tras explorar.
-- [ ] **T4 · Adaptadores plegables.** Cada bloque se pinta en un `<details>` plegado por defecto, con el nombre y el número de fases asignadas. El estado abierto se conserva al guardar. Ruta: inline.
+- [x] **T4 · Adaptadores plegables.** Cada bloque se pinta en un `<details>` plegado por defecto, con el nombre y el número de fases asignadas. El estado abierto se conserva al guardar. Ruta: inline.
 
 ## Criterios de aceptación
 
@@ -63,8 +63,13 @@ Que la sección «Modelos» de Ecosistema en `axiom ui` ofrezca los modelos que 
     - `go test ./internal/model ./internal/state ./internal/assets`
     - `node --test "internal/dashboard/jstest/*.test.mjs"` (134 pruebas)
     - `go test ./internal/sizeratchet`
-- T2 quedó en el commit `c3e12caef`.
+- T2 quedó en el commit `c3e12caef` y T3 en `1799e2370`.
+- **T4** (inline). Cada adaptador es un `<details>` cuya cabecera muestra el nombre, `assignedSummary` (fases con modelo propio) y el destino.
+  - Está plegado por defecto, desplegado si solo hay un adaptador, y sigue abierto tras guardar.
+  - `node --test "internal/dashboard/jstest/*.test.mjs"`: 134 PASS.
+  - `go test ./internal/dashboard -run "PhaseModels|EcosystemModels|Asset|CSS|Style"`: PASS. Incluye `TestPhaseModelsUIWiring`, que comprueba que las clases usadas estén definidas en `style.css`.
+  - Pendiente: no se ha revisado a ojo en el navegador.
 
 ## Siguiente paso
 
-T4.
+Revisión visual en `axiom ui` y PR (decisión de la persona).
