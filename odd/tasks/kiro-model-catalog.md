@@ -32,7 +32,7 @@ Comprobado en esta máquina (kiro-cli 3.11.1, instalado en `%LOCALAPPDATA%\Kiro-
 
 - [x] **T1 · Paquete `internal/kirocli`.** Localiza `kiro-cli` en el PATH y, en Windows, en `%LOCALAPPDATA%\Kiro-Cli`. Ejecuta el listado con tiempo y salida acotados. Clasifica `missing_binary`, `not_logged_in`, `timeout`, `command_failed`, `output_too_large`, `unreadable_output` y `empty_catalog`. Ruta: inline.
 - [x] **T2 · Bloque de Kiro y panel.** `kiroBlock` usa el listado como sugerencias y, si falla, `catalog_error` más `catalog_help` con la acción concreta. El panel muestra la ayuda. Los tipos de modelos por fase pasan a `types_models.go`. Ruta: inline.
-- [ ] **T3 · Formato real.** Con `kiro-cli login` hecho, se guarda la salida real como fixture y se ajusta el analizador. Bloqueada hasta que la persona inicie sesión.
+- [x] **T3 · Formato real.** Con `kiro-cli login` hecho, se guarda la salida real como fixture y se ajusta el analizador. Bloqueada hasta que la persona inicie sesión.
 
 ## Criterios de aceptación
 
@@ -52,6 +52,10 @@ Comprobado en esta máquina (kiro-cli 3.11.1, instalado en `%LOCALAPPDATA%\Kiro-
   - `go test ./internal/dashboard -run "EcosystemModels|PhaseModels|Wiring"` PASS, con `TestEcosystemModelsKiroBlockExplainsWhyThereAreNoModels` para los seis motivos.
   - `node --test "internal/dashboard/jstest/*.test.mjs"`: 134 PASS. `go test ./internal/sizeratchet` PASS.
 
+- **T3** (inline). Con la sesión iniciada, `kiro-cli 3.11.1 chat --list-models --format json` sale con código 0 y devuelve `{"models":[{"model_id","model_name","description","context_window_tokens","rate_multiplier","rate_unit"}],"default_model":"auto"}`. La cuenta tiene 5 modelos: `auto`, `claude-opus-5.5`, `claude-sonnet-5.5`, `claude-haiku-5.5` y `minimax-m2.5`.
+  - El analizador ya aceptaba esa forma sin cambios. Se añade la salida real como prueba (`TestParseModelsReadsTheRealKiroCLIOutput`).
+  - `ListModels` contra el binario real devuelve los 5 modelos con `auto` primero.
+
 ## Siguiente paso
 
-T3: bloqueada hasta que la persona ejecute `kiro-cli login`. No se abre la PR antes.
+PR, fusión, `done` e instalación de la versión nueva.

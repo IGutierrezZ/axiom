@@ -70,6 +70,18 @@ func TestListModelsRunsTheDocumentedCommandAndReturnsTheModels(t *testing.T) {
 	}
 }
 
+// realListModelsOutput es la salida de `kiro-cli chat --list-models --format json`
+// (kiro-cli 3.11.1) con una sesión iniciada.
+const realListModelsOutput = `{"models":[{"model_name":"auto","description":"Models chosen by task for optimal usage and consistent quality","model_id":"auto","context_window_tokens":1000000,"rate_multiplier":1.0,"rate_unit":"Credit"},{"model_name":"claude-opus-5.5","description":"Claude Opus 5.5 model with 1M context window","model_id":"claude-opus-5.5","context_window_tokens":1000000,"rate_multiplier":2.0,"rate_unit":"Credit"},{"model_name":"claude-sonnet-5.5","description":"Claude Sonnet 5.5 model with 1M context window","model_id":"claude-sonnet-5.5","context_window_tokens":1000000,"rate_multiplier":1.3,"rate_unit":"Credit"},{"model_name":"claude-haiku-5.5","description":"Claude Haiku 5.5 model with 1M context window","model_id":"claude-haiku-5.5","context_window_tokens":1000000,"rate_multiplier":0.06,"rate_unit":"Credit"},{"model_name":"minimax-m2.5","description":"MiniMax M2.5 model","model_id":"minimax-m2.5","context_window_tokens":196000,"rate_multiplier":0.25,"rate_unit":"Credit"}],"default_model":"auto"}`
+
+func TestParseModelsReadsTheRealKiroCLIOutput(t *testing.T) {
+	got, err := parseModels([]byte(realListModelsOutput))
+	want := "auto,claude-opus-5.5,claude-sonnet-5.5,claude-haiku-5.5,minimax-m2.5"
+	if err != nil || strings.Join(got, ",") != want {
+		t.Fatalf("parseModels() = %v, %v; quiero %s", got, err, want)
+	}
+}
+
 func TestListModelsReportsATimeout(t *testing.T) {
 	fakeRun(t, func(ctx context.Context, _ string, _ []string) ([]byte, []byte, error) {
 		<-ctx.Done()
