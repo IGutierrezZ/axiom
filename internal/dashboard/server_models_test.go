@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/kirocli"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
@@ -45,8 +47,17 @@ func modelsProject(t *testing.T, st state.InstallState) (router http.Handler, ro
 		}, nil
 	}
 	t.Cleanup(func() { discoverOpenCodeCatalog = previous })
+	stubKiroModels(t, []string{"auto", "claude-sonnet-5.5"}, nil)
 	router, _, _ = newPrefsServer(t, root)
 	return router, root, home
+}
+
+// stubKiroModels sustituye la lectura de modelos de Kiro CLI para no ejecutar el binario real.
+func stubKiroModels(t *testing.T, ids []string, err error) {
+	t.Helper()
+	previous := discoverKiroModels
+	discoverKiroModels = func(context.Context) ([]string, error) { return ids, err }
+	t.Cleanup(func() { discoverKiroModels = previous })
 }
 
 func getModels(t *testing.T, router http.Handler) ModelAssignmentsDTO {
@@ -368,8 +379,11 @@ func TestEcosystemModelsKiroBlockSavesAndRemovesTheAgentModel(t *testing.T) {
 		KiroPhaseAssignments: map[string]string{"sdd-verify": "claude-haiku-4.5"},
 	})
 	kiro := blockByID(t, getModels(t, router), "kiro")
-	if strings.Join(kiro.Phases, ",") != strings.Join(model.KiroPhaseNames(), ",") || !kiro.Options.FreeText || len(kiro.Options.Suggestions) != 0 {
+	if strings.Join(kiro.Phases, ",") != strings.Join(model.KiroPhaseNames(), ",") || !kiro.Options.FreeText {
 		t.Errorf("bloque de Kiro = %+v", kiro)
+	}
+	if strings.Join(kiro.Options.Suggestions, ",") != "auto,claude-sonnet-5.5" || kiro.Options.CatalogError != "" || kiro.Options.CatalogHelp != "" {
+		t.Errorf("con Kiro CLI el bloque ofrece sus modelos sin avisos: %+v", kiro.Options)
 	}
 	if kiro.Assignments["sdd-verify"].Model != "claude-haiku-4.5" || len(kiro.Destinations) != 1 || kiro.Destinations[0] != ".kiro/agents" {
 		t.Errorf("asignaciones y destino de Kiro = %+v %v", kiro.Assignments, kiro.Destinations)
@@ -407,6 +421,35 @@ func TestEcosystemModelsKiroBlockSavesAndRemovesTheAgentModel(t *testing.T) {
 	}
 	if apply, _ = os.ReadFile(filepath.Join(root, ".kiro", "agents", "sdd-apply.md")); strings.Contains(string(apply), "model:") {
 		t.Errorf("el agente debe quedar sin modelo:\n%.200s", apply)
+	}
+}
+
+// TestEcosystemModelsKiroBlockExplainsWhyThereAreNoModels fija que cada motivo por el que
+// no se puede leer la lista de Kiro llega al panel con su código y la acción concreta, y
+// que el campo sigue siendo de texto libre.
+func TestEcosystemModelsKiroBlockExplainsWhyThereAreNoModels(t *testing.T) {
+	router, _, _ := modelsProject(t, state.InstallState{InstalledAgents: []string{"kiro"}})
+	for _, tt := range []struct {
+		err        error
+		code, want string
+	}{
+		{&kirocli.Error{Kind: kirocli.KindMissingBinary}, "missing_binary", "https://kiro.dev/cli/"},
+		{&kirocli.Error{Kind: kirocli.KindNotLoggedIn}, "not_logged_in", "kiro-cli login"},
+		{&kirocli.Error{Kind: kirocli.KindTimeout}, "timeout", "--list-models"},
+		{&kirocli.Error{Kind: kirocli.KindUnreadableOutput}, "unreadable_output", "no reconoce"},
+		{&kirocli.Error{Kind: kirocli.KindEmptyCatalog}, "empty_catalog", "kiro-cli whoami"},
+		{errors.New("algo raro"), "command_failed", "falló"},
+	} {
+		t.Run(tt.code, func(t *testing.T) {
+			stubKiroModels(t, nil, tt.err)
+			kiro := blockByID(t, getModels(t, router), "kiro")
+			if kiro.Options.CatalogError != tt.code || !strings.Contains(kiro.Options.CatalogHelp, tt.want) {
+				t.Errorf("opciones = %+v; quiero código %s y ayuda con %q", kiro.Options, tt.code, tt.want)
+			}
+			if !kiro.Options.FreeText || len(kiro.Options.Suggestions) != 0 {
+				t.Errorf("sin lista el campo sigue siendo de texto libre y sin sugerencias: %+v", kiro.Options)
+			}
+		})
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/kirocli"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
@@ -33,6 +34,10 @@ const copilotCatalogProvider = "github-copilot"
 // discoverOpenCodeCatalog consulta el catálogo de modelos de OpenCode. Es una variable
 // para que las pruebas no ejecuten el binario `opencode`.
 var discoverOpenCodeCatalog = opencode.DiscoverCatalog
+
+// discoverKiroModels lee los modelos de la cuenta con Kiro CLI. Es una variable para que
+// las pruebas no ejecuten el binario `kiro-cli`.
+var discoverKiroModels = kirocli.ListModels
 
 // ErrNoProjectOpen indica que no hay un proyecto abierto sobre el que guardar.
 var ErrNoProjectOpen = errors.New("no hay un proyecto abierto: abre o registra uno en el dashboard antes de elegir modelos")
@@ -70,19 +75,21 @@ func (s *Service) adapterModelBlocks(ctx context.Context, root string) ([]Adapte
 		blocks = append(blocks, copilotBlock(project, catalog))
 	}
 	if hasAgent(project.Agents, model.AgentKiro) {
-		blocks = append(blocks, kiroBlock(project))
+		blocks = append(blocks, kiroBlock(ctx, project))
 	}
 	return blocks, nil
 }
 
 // kiroBlock es el bloque de Kiro: un identificador de modelo de texto libre por agente,
-// sin esfuerzo, porque el front matter de Kiro no tiene ese campo.
-func kiroBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
+// sin esfuerzo, porque el front matter de Kiro no tiene ese campo. Las sugerencias son los
+// modelos de la cuenta según Kiro CLI; si no se pueden leer, el bloque dice por qué y qué
+// hacer, y el campo sigue admitiendo texto libre.
+func kiroBlock(ctx context.Context, project state.ProjectPhaseModels) AdapterModelsDTO {
 	assignments := map[string]PhaseModelDTO{}
 	for phase, id := range project.Kiro {
 		assignments[phase] = PhaseModelDTO{Model: id}
 	}
-	return AdapterModelsDTO{
+	block := AdapterModelsDTO{
 		ID:           modelsAdapterKiro,
 		Name:         "Kiro",
 		Phases:       model.KiroPhaseNames(),
@@ -90,10 +97,37 @@ func kiroBlock(project state.ProjectPhaseModels) AdapterModelsDTO {
 		Options:      ModelOptionsDTO{FreeText: true},
 		Destinations: []string{".kiro/agents"},
 		Notes: []string{
-			"El modelo es el identificador de Kiro, por ejemplo «claude-sonnet-4.6»: los disponibles se ven con /model en una sesión de Kiro. Una fase sin asignación usa el modelo por defecto de Kiro.",
+			"El modelo es el identificador de Kiro, por ejemplo «claude-sonnet-5.5». Una fase sin asignación usa el modelo por defecto de Kiro.",
 			"Si el modelo de un agente no está disponible, su primer prompt falla en lugar de usar otro: Kiro vuelve al modelo anterior y basta con reintentar o corregir la asignación.",
 		},
 	}
+	ids, err := discoverKiroModels(ctx)
+	if err != nil {
+		block.Options.CatalogError, block.Options.CatalogHelp = kiroCatalogProblem(err)
+		return block
+	}
+	block.Options.Suggestions = ids
+	return block
+}
+
+// kiroCatalogProblem devuelve el código estable del fallo y la ayuda en castellano con lo
+// que la persona tiene que hacer.
+func kiroCatalogProblem(err error) (code, help string) {
+	var kindErr *kirocli.Error
+	if !errors.As(err, &kindErr) {
+		return string(kirocli.KindCommandFailed), kiroHelp[kirocli.KindCommandFailed]
+	}
+	return string(kindErr.Kind), kiroHelp[kindErr.Kind]
+}
+
+var kiroHelp = map[kirocli.Kind]string{
+	kirocli.KindMissingBinary:    "No se encuentra kiro-cli, la herramienta de la que Axiom lee los modelos de tu cuenta de Kiro. Instálala desde https://kiro.dev/cli/, abre una terminal nueva y recarga esta pantalla. Mientras tanto puedes escribir el identificador del modelo a mano.",
+	kirocli.KindNotLoggedIn:      "kiro-cli está instalado pero no tiene la sesión iniciada, y su inicio de sesión es independiente del del IDE de Kiro. Ejecuta «kiro-cli login» en una terminal, completa el acceso en el navegador y recarga esta pantalla.",
+	kirocli.KindTimeout:          "kiro-cli no respondió a tiempo al listar los modelos. Comprueba la conexión, recarga esta pantalla y, si sigue igual, ejecuta «kiro-cli chat --list-models» en una terminal para ver el motivo.",
+	kirocli.KindCommandFailed:    "kiro-cli falló al listar los modelos. Ejecuta «kiro-cli chat --list-models» en una terminal para ver el motivo; mientras tanto puedes escribir el identificador a mano.",
+	kirocli.KindOutputTooLarge:   "kiro-cli devolvió una respuesta demasiado grande para leerla. Puedes escribir el identificador del modelo a mano.",
+	kirocli.KindUnreadableOutput: "kiro-cli respondió con un formato que esta versión de Axiom no reconoce, así que no se pueden ofrecer sugerencias. Puedes escribir el identificador del modelo a mano.",
+	kirocli.KindEmptyCatalog:     "kiro-cli no devolvió ningún modelo para tu cuenta. Comprueba tu plan con «kiro-cli whoami» y escribe el identificador a mano si lo conoces.",
 }
 
 // catalogLookup devuelve el catálogo de OpenCode, consultado como mucho una vez.
