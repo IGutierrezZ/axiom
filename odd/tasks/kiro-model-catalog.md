@@ -30,8 +30,8 @@ Comprobado en esta máquina (kiro-cli 3.11.1, instalado en `%LOCALAPPDATA%\Kiro-
 
 ## Tareas
 
-- [ ] **T1 · Paquete `internal/kirocli`.** Localiza `kiro-cli` en el PATH y, en Windows, en `%LOCALAPPDATA%\Kiro-Cli`. Ejecuta el listado con tiempo y salida acotados. Clasifica `missing_binary`, `not_logged_in`, `timeout`, `command_failed`, `output_too_large`, `unreadable_output` y `empty_catalog`. Ruta: inline.
-- [ ] **T2 · Bloque de Kiro y panel.** `kiroBlock` usa el listado como sugerencias y, si falla, `catalog_error` más `catalog_help` con la acción concreta. El panel muestra la ayuda. Los tipos de modelos por fase pasan a `types_models.go`. Ruta: inline.
+- [x] **T1 · Paquete `internal/kirocli`.** Localiza `kiro-cli` en el PATH y, en Windows, en `%LOCALAPPDATA%\Kiro-Cli`. Ejecuta el listado con tiempo y salida acotados. Clasifica `missing_binary`, `not_logged_in`, `timeout`, `command_failed`, `output_too_large`, `unreadable_output` y `empty_catalog`. Ruta: inline.
+- [x] **T2 · Bloque de Kiro y panel.** `kiroBlock` usa el listado como sugerencias y, si falla, `catalog_error` más `catalog_help` con la acción concreta. El panel muestra la ayuda. Los tipos de modelos por fase pasan a `types_models.go`. Ruta: inline.
 - [ ] **T3 · Formato real.** Con `kiro-cli login` hecho, se guarda la salida real como fixture y se ajusta el analizador. Bloqueada hasta que la persona inicie sesión.
 
 ## Criterios de aceptación
@@ -43,8 +43,15 @@ Comprobado en esta máquina (kiro-cli 3.11.1, instalado en `%LOCALAPPDATA%\Kiro-
 
 ## Progreso y evidencia
 
-(sin tareas cerradas todavía)
+- **T1** (inline, commit `626526a9e`). `internal/kirocli.ListModels` ejecuta `kiro-cli chat --list-models --format json` con 20 s, sin entrada y con la salida acotada.
+  - Pruebas del paquete en PASS: cada fallo clasificado, la CLI de Windows fuera del PATH y todas las formas JSON admitidas.
+  - Contra el binario real, sin sesión: `err=not_logged_in`, y se encontró el binario aunque el proceso no tenía el PATH nuevo.
+- **T2** (inline).
+  - `kiroBlock` ofrece los modelos como sugerencias o, si fallan, `catalog_error` con `catalog_help`; el panel muestra la ayuda.
+  - `types_models.go` recibe los tipos de modelos por fase y `types.go` baja de 972 a 901 líneas (línea base actualizada).
+  - `go test ./internal/dashboard -run "EcosystemModels|PhaseModels|Wiring"` PASS, con `TestEcosystemModelsKiroBlockExplainsWhyThereAreNoModels` para los seis motivos.
+  - `node --test "internal/dashboard/jstest/*.test.mjs"`: 134 PASS. `go test ./internal/sizeratchet` PASS.
 
 ## Siguiente paso
 
-T1.
+T3: bloqueada hasta que la persona ejecute `kiro-cli login`. No se abre la PR antes.

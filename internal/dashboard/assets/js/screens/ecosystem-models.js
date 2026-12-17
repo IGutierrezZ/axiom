@@ -92,9 +92,12 @@ function sectionHtml(block, open = false) {
   const catalogCause = block.options?.catalog_error === 'empty_catalog'
     ? 'OpenCode respondió sin ningún modelo; recarga la pantalla para volver a consultarlo'
     : `No se pudo cargar el catálogo de modelos de OpenCode (${escapeHtml(block.options?.catalog_error || '')})`;
-  const catalogError = block.options?.catalog_error
-    ? `<p class="eco-note text-bad" role="status">${catalogCause}: puedes escribir «proveedor/modelo» a mano y la variante, pero no se comprueban contra el catálogo.</p>`
-    : '';
+  // El servidor explica en castellano qué falta y qué hacer (Kiro); sin esa ayuda, el aviso es el de OpenCode.
+  const catalogError = block.options?.catalog_help
+    ? `<p class="eco-note text-bad" role="status">${escapeHtml(block.options.catalog_help)}</p>`
+    : block.options?.catalog_error
+      ? `<p class="eco-note text-bad" role="status">${catalogCause}: puedes escribir «proveedor/modelo» a mano y la variante, pero no se comprueban contra el catálogo.</p>`
+      : '';
   const notes = (block.notes || []).map(n => `<p class="eco-note">${escapeHtml(n)}</p>`).join('');
   // Cada adaptador es un <details> plegado por defecto: con varios instalados se despliega
   // solo el que se quiere editar. La cabecera resume cuántas fases tienen modelo propio.
