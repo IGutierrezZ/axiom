@@ -90,7 +90,7 @@ func composeCorpusIdentity(t *testing.T, p reqid.Pattern, perRequirement func(do
 				t.Errorf("%s: MODIFIED identidad de %q: %v", domain, s.Name, err)
 				continue
 			}
-			if out != ensureTrailingNewline(text) && out != text {
+			if out != ensureTrailingEOL(text, "\n") && out != text {
 				t.Errorf("%s: MODIFIED identidad de %q cambió la spec", domain, s.Name)
 			}
 			checked++
