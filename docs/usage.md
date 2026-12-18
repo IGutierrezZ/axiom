@@ -335,6 +335,14 @@ axiom --version
 axiom -v
 ```
 
+#### Qué `axiom` usa un cliente de escritorio
+
+Los clientes de escritorio (Claude Code de escritorio, la ventana de agentes de Copilot en VS Code) no heredan el `PATH` de tu consola: usan el `axiom` instalado, por ejemplo `%LOCALAPPDATA%\Programs\Axiom\bin\axiom.exe`, y no el que hayas antepuesto al `PATH` de una consola para probar una versión.
+
+- Para ver cuál usa el cliente, pídele al agente que ejecute `(Get-Command axiom).Source` y `axiom --version`.
+- Para probar una versión concreta, lanza el cliente desde esa misma consola (`code .` o `claude`) o instala ese binario. Si el cliente ya estaba abierto, ciérralo antes.
+- Un `PATH` modificado solo en la consola vale para esa consola y sus procesos hijos. No hace falta tocar el `PATH` persistente para probar.
+
 ### ui
 
 Inicia el panel web local en `http://127.0.0.1:47700` (puerto fijo). Si el directorio actual no tiene `axiom.yaml`, usa el workspace activo del hub.
