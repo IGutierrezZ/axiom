@@ -149,3 +149,32 @@ Con `sdd.spec_documents` declarada, en cualquier cambio, el fichero `openspec/ch
 - **ENTONCES** `specs` queda `partial` y el motivo nombra `sdd.spec_documents`
 - **Y** `axiom sdd gate record --gate spec --decision approved` se rechaza con `gate_not_open`
 
+### Requirement: Final de Línea de los Documentos Tipados (RF-SPD-07)
+
+Un documento de spec tipado DEBE quedar, tras integrarlo (RF-SPD-04, RF-SPD-05), con un único final de línea: el de su canónica si ya existe y el de su delta si es nuevo (un documento ODD aporta el suyo a lo que crea). El final de línea de un texto es el de su primer salto de línea, CRLF si es `\r\n` y LF en otro caso; una canónica sin ningún salto toma el de la delta. Las entradas insertadas o sustituidas, la cabecera de un documento nuevo y el encabezado de una entrada renombrada DEBEN emitirse con ese final de línea, de modo que, partiendo de un documento uniforme, uno CRLF no tenga ningún `\n` sin `\r` y uno LF no tenga ningún `\r`. Lo que la delta no toca se conserva byte a byte (RF-SPD-03), aunque el documento mezcle finales de línea. Una delta CRLF DEBE componer igual que la misma delta en LF, sin recurrir a la reanudación.
+
+#### Scenario: Una delta CRLF compone sobre una canónica CRLF
+
+- **DADO** un `glosario.md` en CRLF con la entrada `### Recibo` y una delta CRLF con `## MODIFIED Entries` de `Recibo` y `## ADDED Entries` de `Remesa`
+- **CUANDO** se integra el cambio
+- **ENTONCES** el resultado es `composed`, no `resumed`
+- **Y** el documento no contiene ningún `\n` sin `\r`
+
+#### Scenario: Una delta LF sobre una canónica CRLF no mezcla finales de línea
+
+- **DADO** un `modelo-datos.md` en CRLF y una delta en LF con una entrada ADDED
+- **CUANDO** se integra el cambio
+- **ENTONCES** la entrada entra con CRLF y el documento no contiene ningún `\n` sin `\r`
+
+#### Scenario: Un documento nuevo toma el final de línea de su delta
+
+- **DADO** un cambio con `specs/pagos/glosario.md` en CRLF y sin `openspec/specs/pagos/glosario.md`
+- **CUANDO** se integra el cambio
+- **ENTONCES** el documento creado está en CRLF de principio a fin, cabecera incluida
+
+#### Scenario: Una canónica LF no gana ningún CR
+
+- **DADO** un `glosario.md` en LF y una delta CRLF con una entrada ADDED
+- **CUANDO** se integra el cambio
+- **ENTONCES** el documento resultante no contiene ningún `\r`
+
