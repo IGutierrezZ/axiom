@@ -40,6 +40,7 @@ Modo: desactivado (sin configuración en `axiom.yaml` ni petición). Aun así, l
   - Evidencia: `node --test "internal/dashboard/jstest/*.test.mjs"` → 148 tests, 148 pasan; `go test ./internal/dashboard/ -count=1 -run 'Asset|Project|Adoption|Branch|Init'` → `ok` (los tests de activos que leen `js/projects.js` siguen en verde).
   - Comprobación visual parcial: página estática con el `style.css` real y el HTML generado por el módulo, capturada con Edge sin interfaz (360×300). Se ve nombre y ruta en dos líneas, ruta recortada con «…», check e insignia en su sitio. No usa el tema ni las variables que inyecta el panel, y no se ha abierto el panel real (`axiom ui`): el aspecto con el tema real y el foco por teclado quedan sin verificar a ojo.
   - Commit: `f6ae11702`.
+  - Corrección tras la PR: el check no obligatorio `CodeQL` marcó en `projects.test.mjs` (línea 71) la alerta «Bad HTML filtering regexp» (`/<script>/` no cubre mayúsculas). Se cambia a `/<script/i`; commit correctivo posterior a `fdea234b7`, porque la rama ya estaba publicada.
 - [x] T3. Documento ODD y declaración de spec. Ruta: inline.
 
 ## Criterios de aceptación

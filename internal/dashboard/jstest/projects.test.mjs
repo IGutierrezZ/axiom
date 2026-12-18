@@ -68,7 +68,7 @@ test('el HTML del selector escapa nombre y ruta y conserva id, aria-current e in
       { id: 'b', name: '<b>x</b>', path: 'C:\\repos\\otro "dos"', is_configured: true }
     ]
   });
-  assert.doesNotMatch(html, /<script>/);
+  assert.doesNotMatch(html, /<script/i);
   assert.doesNotMatch(html, /<b>x/);
   assert.match(html, /data-project-id="a"[^>]*aria-current="false"/);
   assert.match(html, /data-project-id="b"[^>]*aria-current="true"/);
