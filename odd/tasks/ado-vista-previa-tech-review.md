@@ -35,7 +35,7 @@ Fuera de alcance: `RecordGate` (`sdd_gate_core.go`, salvo la ayuda), el panel, e
 
 ## Tareas
 - [x] **T1 · `emit --dry-run --assume-approved`.** RED: pruebas en `internal/cli` (ensayo contra `adotest` con PATCH a Tech Review sin escribir `gates.yaml` ni outbox; sin `--dry-run` falla; evento no de compuerta falla; `--dry-run` a secas sigue fallando). GREEN: bandera, `buildManualEvent` con registro sintético, salida de texto y JSON (`assumedApproval`), ayuda de `emit` y de `gate record`. Ruta: inline.
-- [ ] **T2 · Estado de la Task en el texto de `time propose|record`.** RED: la salida de texto lo imprime y el JSON no cambia. GREEN: línea en `printTimeText`. Ruta: inline.
+- [x] **T2 · Estado de la Task en el texto de `time propose|record`.** RED: la salida de texto lo imprime y el JSON no cambia. GREEN: línea en `printTimeText`. Ruta: inline.
 - [x] **T3 · Valoración: estado actual de la Task en la vista previa de `emit --dry-run`.** Decisión: **fuera de esta entrega**, candidato H-223 (ver «Decisiones», D4). No se escribe código.
 - [ ] **T4 · Docs, spec viva y cierre.** Manual y ayudas con golden, `## Spec viva` (RF-INT-12, RF-INT-35), `axiom archive integrate --odd ado-vista-previa-tech-review`. Ruta: inline.
 
@@ -43,7 +43,12 @@ Fuera de alcance: `RecordGate` (`sdd_gate_core.go`, salvo la ayuda), el panel, e
 **T1.**
 - RED (`go test ./internal/cli -count=1 -run "TestIntegrationsEmitAssumeApproved|TestIntegrationsEmitDryRunStillDoesNotFabricateApprovals"`, con solo el campo JSON añadido para que compilara): fallaron los 7 tests de comportamiento (`TestIntegrationsEmitAssumeApprovedPreviewsTechReviewWithoutApproval`, `…TextSaysItIsAssumed`, `…RequiresDryRun`, `…RejectsNonGateEvents`, `…UsesTheRealApprovalWhenThereIsOne`, `…UsesTheNextApprovalOrdinal`, `…CoversSpecAndDesign`) con `Error: flag provided but not defined: -assume-approved`. `TestIntegrationsEmitDryRunStillDoesNotFabricateApprovals` pasó, como guarda de regresión.
 - GREEN: los 8 tests y los subtests pasan; también `TestAssumeApprovedIsDocumentedInTheHelp` (escrito junto con la ayuda, sin RED previo porque el texto de ayuda se redactó en el mismo paso). Regresión: `-run "Emit|ApprovalOrdinal|AssumeApproved|GateRecordADO|GateIntegration|IntegrationsHelp|SDDGateHelp|GateHelp"` en `internal/cli`: ok. `go test ./internal/sizeratchet`: ok (`integrations.go` queda en 778 líneas).
-- Ficheros: `internal/cli/integrations.go` (bandera, error de uso, `buildManualEvent`, ayuda), `integrations_assume.go` (nuevo: `manualGateEvent`, `lastDecisionOf`, `assumeApprovedNotice`), `integrations_events.go` (`gateIntegrationEventAt`), `sdd_gate.go` (ayuda), `integrations_assume_approved_test.go` (nuevo).
+- (T1) Ficheros: `internal/cli/integrations.go` (bandera, error de uso, `buildManualEvent`, ayuda), `integrations_assume.go` (nuevo: `manualGateEvent`, `lastDecisionOf`, `assumeApprovedNotice`), `integrations_events.go` (`gateIntegrationEventAt`), `sdd_gate.go` (ayuda), `integrations_assume_approved_test.go` (nuevo).
+
+**T2.**
+- RED (`go test ./internal/cli -count=1 -run "TestTimeProposeTextPrintsTheTaskState|TestTimeRecordTextPrintsTheTaskState|TestTimeJSONKeepsTheStateOnlyInTrackerState|TestTimeTextWithoutTrackerReadHasNoStateLine"`): fallaron `TestTimeProposeTextPrintsTheTaskState` y `TestTimeRecordTextPrintsTheTaskState` (subtests `registro` y `simulación`) por falta de la línea «  Estado de la Task: To Do». `…KeepsTheStateOnlyInTrackerState` y `…WithoutTrackerReadHasNoStateLine` pasaron: son guardas de que el JSON y la salida sin lectura del tracker no cambian.
+- GREEN: los cuatro pasan. Regresión `-run "Time|Tracker|Lifecycle"` en `internal/cli`: ok.
+- `printTimeText` se mueve de `integrations_time.go` (847 líneas, en la línea base del trinquete) a `integrations_time_text.go`; `integrations_time.go` queda en 805 y `.size-baseline.txt` baja a 805 en el mismo commit.
 
 ## Comprobaciones
 (se rellena al cerrar)
