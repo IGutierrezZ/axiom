@@ -54,7 +54,7 @@ func CodeGraphGuidanceMarkdown() string {
 		"3. Check for `<project-root>/.codegraph/` before any broad Read/Glob/Grep filesystem exploration.",
 		"4. If `.codegraph/` is missing and CodeGraph is enabled/available, immediately run `axiom codegraph init --cwd <project-root>` once.",
 		"5. Missing .codegraph/ is the trigger to initialize, not a reason to skip CodeGraph. Do not fall back just because `.codegraph/` is missing; a missing index is the trigger to lazy-initialize, not a reason to skip CodeGraph.",
-		"6. Use `codegraph_explore` after initialization, or the read-only upstream CLI commands when MCP tools are absent.",
+		"6. Use `codegraph_explore` after initialization, or the read-only upstream CLI commands when MCP tools are absent. When you use the MCP tools from the master folder of a multi-repository workspace (no git root and no `.codegraph/` there), pass `projectPath` set to the `<project-root>` from step 2, because the MCP server's own root has no index; if `<project-root>/.codegraph/` is missing, initialize it as in step 4 first.",
 		"7. After edits, rely on watcher auto-sync by default. Run `codegraph sync` only when the watcher is disabled or CodeGraph reports stale files that do not refresh normally.",
 		"8. Only fall back to normal filesystem tools after CodeGraph initialization or use fails, and briefly explain the fallback.",
 		"",

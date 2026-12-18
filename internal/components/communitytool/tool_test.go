@@ -15,6 +15,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
@@ -345,6 +346,10 @@ func TestCodeGraphGuidanceContainsLazyInitAndUsageRules(t *testing.T) {
 		"Do not fall back just because `.codegraph/` is missing",
 		"the master folder of a multi-repository workspace",
 		"each repository has its own `.codegraph/`",
+		"When you use the MCP tools from the master folder of a multi-repository workspace",
+		"pass `projectPath` set to the `<project-root>` from step 2",
+		"the MCP server's own root has no index",
+		"initialize it as in step 4 first",
 		"missing index is the trigger to lazy-initialize",
 		"read-only upstream CLI commands when MCP tools are absent",
 		"rely on watcher auto-sync by default",
@@ -355,6 +360,73 @@ func TestCodeGraphGuidanceContainsLazyInitAndUsageRules(t *testing.T) {
 		if !strings.Contains(guidance, want) {
 			t.Fatalf("CodeGraphGuidanceMarkdown() missing %q:\n%s", want, guidance)
 		}
+	}
+}
+
+// El bloque gestionado se sustituye por su marcador, sin comparar con una
+// versión conocida: un bloque inyectado con el texto anterior (el paso 6 sin la
+// indicación de `projectPath`) pasa al nuevo, una sola vez, y repetir la
+// inyección no cambia el fichero.
+func TestInjectCodeGraphGuidanceUpdatesPreviousManagedBlock(t *testing.T) {
+	const previousStep6 = "6. Use `codegraph_explore` after initialization, or the read-only upstream CLI commands when MCP tools are absent."
+
+	current := CodeGraphGuidanceMarkdown()
+	lines := strings.Split(current, "\n")
+	replaced := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, "6. ") {
+			lines[i] = previousStep6
+			replaced = true
+		}
+	}
+	if !replaced {
+		t.Fatalf("la guía no tiene paso 6:\n%s", current)
+	}
+	previous := strings.Join(lines, "\n")
+	if strings.Contains(previous, "projectPath") {
+		t.Fatalf("el bloque anterior reconstruido aún menciona projectPath:\n%s", previous)
+	}
+
+	home := t.TempDir()
+	agentsPath := filepath.Join(home, ".config", "opencode", "AGENTS.md")
+	mustWrite(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{}`)
+	mustWrite(t, agentsPath, filemerge.InjectMarkdownSection("user notes\n", codeGraphGuidanceSectionID, previous))
+
+	first, err := InjectCodeGraphGuidance(home)
+	if err != nil {
+		t.Fatalf("InjectCodeGraphGuidance() error = %v", err)
+	}
+	if !first.Changed {
+		t.Fatalf("first.Changed = false, want true: el bloque anterior debía actualizarse")
+	}
+	body, err := os.ReadFile(agentsPath)
+	if err != nil {
+		t.Fatalf("ReadFile(%q) error = %v", agentsPath, err)
+	}
+	text := string(body)
+	if strings.Count(text, "pass `projectPath` set to the `<project-root>` from step 2") != 1 {
+		t.Fatalf("la indicación de projectPath debe aparecer una vez:\n%s", text)
+	}
+	if strings.Count(text, "<!-- axiom:"+codeGraphGuidanceSectionID+" -->") != 1 || strings.Count(text, "## CodeGraph") != 1 {
+		t.Fatalf("la sección gestionada debe quedar una sola vez:\n%s", text)
+	}
+	if !strings.Contains(text, "user notes") {
+		t.Fatalf("se perdió el contenido del usuario:\n%s", text)
+	}
+
+	second, err := InjectCodeGraphGuidance(home)
+	if err != nil {
+		t.Fatalf("segunda InjectCodeGraphGuidance() error = %v", err)
+	}
+	if second.Changed {
+		t.Fatalf("second.Changed = true, want false: la inyección debe ser idempotente")
+	}
+	again, err := os.ReadFile(agentsPath)
+	if err != nil {
+		t.Fatalf("ReadFile(%q) error = %v", agentsPath, err)
+	}
+	if string(again) != text {
+		t.Fatalf("la segunda inyección cambió el fichero:\n--- antes\n%s\n--- después\n%s", text, again)
 	}
 }
 
