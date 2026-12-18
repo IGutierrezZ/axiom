@@ -53,7 +53,7 @@ func canonicalCodeGraphProjectRoot(candidate string) (string, error) {
 	}
 	gitRoot, err := codeGraphGitTopLevel(canonicalCandidate)
 	if err != nil {
-		return "", fmt.Errorf("CodeGraph root %q is not a recognized project: %w", candidate, err)
+		return "", fmt.Errorf("%q no es la raíz de un repositorio git y CodeGraph no se inicializa ahí: si es la carpeta maestra de un multirepo, inicializa el repositorio que contiene el código (cada uno tiene su propio .codegraph/): %w", candidate, err)
 	}
 	canonicalRoot, err := filepath.EvalSymlinks(strings.TrimSpace(gitRoot))
 	if err != nil {

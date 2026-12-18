@@ -107,6 +107,26 @@ func TestRunCodeGraphInitRejectsUnsafeOrUnrecognizedRoots(t *testing.T) {
 	}
 }
 
+// Ronda 8 (F2 de la prueba KVP25): la carpeta maestra de un multirepo no es un repositorio
+// git. El rechazo debe decir qué hacer, no solo que no la reconoce.
+func TestRunCodeGraphInitExplainsTheMultirepoMaster(t *testing.T) {
+	workspace := t.TempDir()
+	originalRoot, originalTemp := codeGraphGitTopLevel, codeGraphTempDir
+	t.Cleanup(func() { codeGraphGitTopLevel, codeGraphTempDir = originalRoot, originalTemp })
+	codeGraphGitTopLevel = func(string) (string, error) { return "", errors.New("not a git repository") }
+	// El directorio temporal real del sistema es una raíz insegura: se aparta para llegar a la comprobación de git.
+	codeGraphTempDir = func() string { return filepath.Join(workspace, "otro-temporal") }
+	err := RunCodeGraph([]string{"init", "--cwd", workspace}, &bytes.Buffer{})
+	if err == nil {
+		t.Fatal("RunCodeGraph en una carpeta sin repositorio git debe fallar")
+	}
+	for _, want := range []string{"multirepo", "inicializa el repositorio que contiene el código", "not a git repository"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("el error debe contener %q: %v", want, err)
+		}
+	}
+}
+
 func TestRunCodeGraphInitAcceptsProjectBelowHome(t *testing.T) {
 	workspace := t.TempDir()
 	home := filepath.Join(workspace, "home")
