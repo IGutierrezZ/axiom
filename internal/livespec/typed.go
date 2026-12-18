@@ -113,7 +113,9 @@ func documentPath(loc workspace.Location, capability, docType string) string {
 // si no existe (solo con ADDED, o copiando un documento completo sin secciones `Entries`),
 // compone la delta entera sobre él o, si se rechaza, solo lo pendiente, y da
 // OutcomeAlready si todo está integrado. text es la delta ya sustituida con el mapa de
-// provisionales; origin nombra el cambio o el documento ODD en un documento nuevo.
+// provisionales; origin nombra el cambio o el documento ODD en un documento nuevo. Un
+// documento nuevo toma el final de línea de la delta y uno existente conserva el suyo
+// (openspecdoc.LineEnding), sin mezclar (H-226).
 func planDocument(loc workspace.Location, d DocumentDelta, text, origin string) (DocumentPlan, error) {
 	step := DocumentPlan{Capability: d.Capability, Type: d.Type, Path: documentPath(loc, d.Capability, d.Type)}
 	fail := func(code, entry, reason, continuation string) error {
@@ -158,7 +160,9 @@ func planDocument(loc workspace.Location, d DocumentDelta, text, origin string) 
 			if t, ok := workspace.LookupSpecDocumentType(d.Type); ok {
 				title = t.Title
 			}
-			step.Content = openspecdoc.RenderNewDocument(title+": "+d.Capability, origin, delta.Added)
+			// ParseEntryDelta entrega los cuerpos en LF: el documento nuevo toma el final de
+			// línea de la delta tal como se escribió (H-226).
+			step.Content = openspecdoc.WithLineEnding(openspecdoc.RenderNewDocument(title+": "+d.Capability, origin, delta.Added), openspecdoc.LineEnding(text))
 		}
 		return step, nil
 	}
