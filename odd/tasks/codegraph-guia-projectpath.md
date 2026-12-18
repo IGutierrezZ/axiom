@@ -21,6 +21,7 @@ Que la guía de CodeGraph que Axiom inyecta a los agentes diga que, con las herr
 - Se amplía el paso 6 de `CodeGraphGuidanceMarkdown` (`internal/components/communitytool/codegraph_guidance.go`) con una frase, en inglés como el resto de la guía: desde la maestra se pasa `projectPath` = `<project-root>` del paso 2, porque la raíz del servidor MCP no tiene índice, y si falta `<project-root>/.codegraph/` se inicializa antes como en el paso 4. No se añade un paso nuevo: la numeración no cambia.
 - La inyección sustituye la sección gestionada por su marcador (`filemerge.InjectMarkdownSection`), no compara el texto con una versión conocida: un bloque inyectado con el texto anterior se actualiza solo. `isKnownUpstreamCodeGraphLine` y compañía detectan únicamente el bloque de CodeGraph sin marcador (instalador upstream) y no ven la frase nueva. Se añade una prueba que lo fija.
 - La guía no está incrustada en ningún golden ni en ninguna copia versionada del repositorio: `git grep` de «Required order for structural/codebase questions», «CodeGraph-aware worktree placement» y la frase de #542 solo encuentra el `.go` y `tool_test.go`. No hay nada que regenerar.
+- 2026-12-18: T2. `axiom archive integrate --odd codegraph-guia-projectpath` → «No había nada que integrar: la spec viva no cambia» (sin impacto declarado).
 - **No se toca** `axiom codegraph init` (`internal/cli/codegraph.go`) ni el registro del MCP de CodeGraph.
 
 ## Impacto en la spec
@@ -37,7 +38,7 @@ Motivo: ninguna capacidad de `openspec/specs/` fija el texto de la guía de Code
 Ruta de todas: directa en línea (unidad de unas 5 líneas de producción, sin disparadores de delegación). Previsión: una PR.
 
 - [x] **T1.** Paso 6 de la guía con `projectPath` y pruebas en `internal/components/communitytool/tool_test.go`: `TestCodeGraphGuidanceContainsLazyInitAndUsageRules` (frase nueva) y `TestInjectCodeGraphGuidanceUpdatesPreviousManagedBlock` (un bloque gestionado con el texto de #542 pasa al nuevo, una sola vez, y una segunda inyección no cambia nada).
-- [ ] **T2.** Cierre: `pre-pr-check`, `axiom archive integrate --odd`, PR, checks obligatorios, merge commit y `done`.
+- [ ] **T2.** Cierre: `pre-pr-check`, `axiom archive integrate --odd`, PR, checks obligatorios, merge commit y `done`. `archive integrate` hecho.
 
 ## Criterios de aceptación
 
@@ -48,7 +49,9 @@ Ruta de todas: directa en línea (unidad de unas 5 líneas de producción, sin d
 ## Progreso
 
 - 2026-12-18: worktree creado sobre `main` `ae87f63e3`; documento creado.
+- 2026-12-18: T1 (commit `3eeba74b6`). Rojo observado antes del texto: `TestCodeGraphGuidanceContainsLazyInitAndUsageRules` (faltaba la frase «When you use the MCP tools from the master folder…») y `TestInjectCodeGraphGuidanceUpdatesPreviousManagedBlock` (`first.Changed = false`). Verde después: `go test ./internal/components/communitytool -count=1` → `ok`; `go test ./internal/components/sdd -run 'CodeGraph|Guidance'` → `ok`; `go test ./internal/cli -run CodeGraph` → `ok`; `go test ./internal/sizeratchet -run TestProductionSizesDoNotGrow` → `ok`; `gofmt -l` y `go vet` limpios. Golden y copias versionadas: ninguno incrusta la guía (`git grep` de sus frases solo encuentra el `.go` y las pruebas), nada que regenerar.
+- 2026-12-18: T2. `axiom archive integrate --odd codegraph-guia-projectpath` → «No había nada que integrar: la spec viva no cambia» (sin impacto declarado).
 
 ## Siguiente paso
 
-T2: cierre.
+T2: `scripts/axiom-worktree.ps1 pr codegraph-guia-projectpath -Lane odd`, `wait`, merge commit y `done`.
