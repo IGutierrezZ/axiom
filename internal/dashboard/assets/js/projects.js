@@ -7,6 +7,7 @@ import { adapterOptions, adapterWarning, adoptionPanel, buildRepositories, joinR
 import { $, openDialog, closeDialog, toast, setBusy, iconButton } from './core/components.js';
 import { icon } from './core/icons.js';
 import { resetProjectData } from './core/overview.js';
+import { projectListHtml } from './core/projects.js';
 import { state, set } from './core/state.js';
 
 let onSwitched = async () => {};
@@ -38,19 +39,7 @@ export function closePopover({ restoreFocus = false } = {}) {
 }
 
 function renderProjectList() {
-  const list = $('#project-list');
-  const data = state.projects;
-  const projects = (data && data.projects) || [];
-  if (projects.length === 0) {
-    list.innerHTML = '<span class="popover-label popover-label--plain">No hay proyectos registrados.</span>';
-    return;
-  }
-  list.innerHTML = projects.map(p => {
-    const active = p.id === data.active_workspace || p.path === data.active_workspace;
-    return `<button type="button" class="popover-item" data-project-id="${escapeHtml(p.id)}" aria-current="${active ? 'true' : 'false'}">
-      ${icon('folder', 16)}<span class="grow">${escapeHtml(p.name)}</span>${p.is_configured ? '' : '<span class="badge badge-warn">Sin configurar</span>'}${active ? icon('check', 16) : ''}
-    </button>`;
-  }).join('');
+  $('#project-list').innerHTML = projectListHtml(state.projects);
 }
 
 export async function loadProjects() {
