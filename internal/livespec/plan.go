@@ -246,11 +246,18 @@ func PlanIntegration(loc workspace.Location, doc FeatureDoc, reg *Registry) (Int
 		return Integration{}, err
 	}
 
+	// Lo que se crea desde un documento ODD toma el final de línea del documento (H-226): las
+	// deltas de sus vallas se leen siempre en LF. Lo que se compone sobre una spec viva
+	// existente conserva el de esa spec.
+	docEOL := openspecdoc.LineEnding(doc.text)
 	resulting := map[string]string{}
 	for _, item := range items {
 		step, err := compose(doc.Feature, item, pattern)
 		if err != nil {
 			return Integration{}, err
+		}
+		if step.Outcome == OutcomeCreated {
+			step.Content = openspecdoc.WithLineEnding(step.Content, docEOL)
 		}
 		if edited, ok := idPlan.Canonical[item.cap.Name]; ok && step.Outcome == OutcomeAlready {
 			// Solo cambió el número de un bloque propio de la spec viva (reasignación).
@@ -272,6 +279,9 @@ func PlanIntegration(loc workspace.Location, doc FeatureDoc, reg *Registry) (Int
 		step, err := planDocument(loc, d, text, "el documento ODD `"+docRel+"`")
 		if err != nil {
 			return Integration{}, err
+		}
+		if step.Outcome == OutcomeCreated {
+			step.Content = openspecdoc.WithLineEnding(step.Content, docEOL)
 		}
 		plan.Documents = append(plan.Documents, step)
 	}

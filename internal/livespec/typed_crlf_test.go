@@ -82,3 +82,32 @@ func TestPlanChangeKeepsALFTypedDocumentFreeOfCarriageReturns(t *testing.T) {
 		t.Fatalf("documento = %s:\n%q\nquiero:\n%q", d.Outcome, d.Content, want)
 	}
 }
+
+// En el carril ODD la delta vive dentro del documento `odd/tasks/<feature>.md`: una spec o un
+// documento tipado nuevos toman el final de línea de ese documento (con core.autocrlf=true,
+// CRLF), y uno en LF sigue saliendo en LF.
+func TestPlanIntegrationCreatesFromAnODDDocumentWithItsLineEnding(t *testing.T) {
+	delta := "## ADDED Requirements\n\n### Requirement: Cobro (prov:1:1)\n\nEl sistema DEBE cobrar.\n"
+	text := featureDoc("", "## Spec viva\n\n"+capability("pagos", fence(delta)+"\n"+typedFence("glosario", typedODDEntry)))
+	for _, tt := range []struct {
+		name string
+		text string
+		crlf bool
+	}{{"documento ODD CRLF", crlfText(text), true}, {"documento ODD LF", text, false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			loc, reg := typedODDLocation(t, []string{"glosario"}, nil)
+			plan, err := PlanIntegration(loc, parseOK(t, tt.text), reg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(plan.Capabilities) != 1 || len(plan.Documents) != 1 || plan.Capabilities[0].Outcome != OutcomeCreated || plan.Documents[0].Outcome != OutcomeCreated {
+				t.Fatalf("plan = %+v", plan)
+			}
+			for name, content := range map[string]string{"spec.md": plan.Capabilities[0].Content, "glosario.md": plan.Documents[0].Content} {
+				if tt.crlf && !uniformCRLF(content) || !tt.crlf && strings.Contains(content, "\r") {
+					t.Errorf("%s no tiene el final de línea del documento ODD:\n%q", name, content)
+				}
+			}
+		})
+	}
+}
