@@ -343,6 +343,8 @@ func TestCodeGraphGuidanceContainsLazyInitAndUsageRules(t *testing.T) {
 		"Reserve `codegraph index` for explicit index-corruption recovery, never routine use",
 		"Missing .codegraph/ is the trigger to initialize, not a reason to skip CodeGraph.",
 		"Do not fall back just because `.codegraph/` is missing",
+		"the master folder of a multi-repository workspace",
+		"each repository has its own `.codegraph/`",
 		"missing index is the trigger to lazy-initialize",
 		"read-only upstream CLI commands when MCP tools are absent",
 		"rely on watcher auto-sync by default",

@@ -64,20 +64,13 @@ func CopilotCLIContext7OverlayJSON() []byte {
 }
 
 // context7HTTPEntry es la forma de Claude Code (~/.claude.json y
-// <proyecto>/.mcp.json): `type: "http"` y `url`.
+// <proyecto>/.mcp.json): `type: "http"` y `url`. VS Code Copilot escribe la misma en
+// el `.mcp.json` que comparte con Claude Code. No lleva `tools`: Claude Code
+// rechaza `tools: ["*"]` en una entrada http («tools.0: expected object, received
+// string») y descarta el servidor entero, y Copilot toma `*` por defecto
+// (ronda 8 de la prueba KVP25, F2).
 func context7HTTPEntry() map[string]any {
 	return map[string]any{"type": "http", "url": context7RemoteURL}
-}
-
-// context7SharedMCPJSONEntry es la forma que escribe VS Code Copilot en
-// <proyecto>/.mcp.json, que comparte con Claude Code: la de Claude más
-// `tools: ["*"]`, que el arnés de Copilot espera. Como la migración conserva las
-// claves que no son de transporte, `tools` sobrevive cuando escribe Claude y cada
-// `sync` deja la misma entrada.
-func context7SharedMCPJSONEntry() map[string]any {
-	entry := context7HTTPEntry()
-	entry["tools"] = []any{"*"}
-	return entry
 }
 
 // context7HTTPURLEntry es la forma de Gemini CLI y Qwen Code: `httpUrl` es su
@@ -121,6 +114,10 @@ func context7RemoteEntry(base map[string]any, existing any) map[string]any {
 		if _, managed := base[key]; managed {
 			continue
 		}
+		if key == "tools" && base["type"] == "http" && isCatchAllTools(value) {
+			// Lo escribieron versiones anteriores de Axiom y Claude Code lo rechaza.
+			continue
+		}
 		entry[key] = value
 	}
 	apiKey := context7APIKey(previous)
@@ -147,6 +144,17 @@ func context7RemoteEntry(base map[string]any, existing any) map[string]any {
 	headers["Authorization"] = "Bearer " + apiKey
 	entry["headers"] = headers
 	return entry
+}
+
+// isCatchAllTools reporta si value es exactamente `["*"]`, el único valor de `tools`
+// que escribió Axiom. Cualquier otra lista es del usuario y se respeta.
+func isCatchAllTools(value any) bool {
+	list, ok := value.([]any)
+	if !ok || len(list) != 1 {
+		return false
+	}
+	only, _ := list[0].(string)
+	return only == "*"
 }
 
 // context7APIKey devuelve la clave de API de una entrada local de Context7:

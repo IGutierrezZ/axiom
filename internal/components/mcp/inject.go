@@ -282,7 +282,7 @@ func injectMCPConfigFile(homeDir string, adapter agents.Adapter) (InjectionResul
 	var err error
 	switch {
 	case copilot && filepath.Base(path) == ".mcp.json":
-		settingsWrite, err = mergeContext7(path, "mcpServers", context7SharedMCPJSONEntry())
+		settingsWrite, err = mergeContext7(path, "mcpServers", context7HTTPEntry())
 	case copilot:
 		settingsWrite, err = mergeJSONFile(path, CopilotCLIContext7OverlayJSON())
 	case adapter.Agent() == model.AgentAntigravity:

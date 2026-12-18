@@ -147,8 +147,14 @@ func TestRunInstallWorkspaceVSCodeUsesProjectLayout(t *testing.T) {
 			t.Errorf(".mcp.json debe declarar el servidor %q: %v", name, projectServers)
 			continue
 		}
-		if entry["type"] != transport || fmt.Sprint(entry["tools"]) != "[*]" {
-			t.Errorf(".mcp.json debe declarar %q con type %s y tools [*]: %v", name, transport, entry)
+		// Context7 va por http sin tools: Claude Code, que comparte este fichero, rechaza
+		// `tools: ["*"]` en una entrada http y descarta el servidor.
+		wantTools := fmt.Sprint(entry["tools"]) == "[*]"
+		if name == "context7" {
+			wantTools = entry["tools"] == nil
+		}
+		if entry["type"] != transport || !wantTools {
+			t.Errorf(".mcp.json debe declarar %q con type %s y las tools esperadas: %v", name, transport, entry)
 		}
 	}
 	legacy := readJSONObject(t, filepath.Join(workspace, ".vscode", "mcp.json"))

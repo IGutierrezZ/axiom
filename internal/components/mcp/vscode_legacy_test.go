@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,7 +89,8 @@ func TestRetireLegacyVSCodeServerRemovesEmptiedFileAndSkipsUnreadable(t *testing
 }
 
 // En el proyecto, Context7 de VS Code va a .mcp.json con la forma de Claude Code
-// (servidor remoto por http) más tools, y se retira del .vscode/mcp.json anterior.
+// (servidor remoto por http, sin tools: Claude Code lo rechaza), y se retira del
+// .vscode/mcp.json anterior.
 func TestInjectVSCodeWorkspaceWritesContext7ToProjectMCPJSON(t *testing.T) {
 	root := t.TempDir()
 	adapter := vscode.NewAdapter().WithWorkspace(root)
@@ -114,10 +116,13 @@ func TestInjectVSCodeWorkspaceWritesContext7ToProjectMCPJSON(t *testing.T) {
 	if strings.Contains(string(raw), "npx") {
 		t.Errorf(".mcp.json no debe lanzar Context7 con npx:\n%s", raw)
 	}
-	for _, want := range []string{`"mcpServers"`, `"type": "http"`, `"url": "https://mcp.context7.com/mcp"`, `"tools"`} {
+	for _, want := range []string{`"mcpServers"`, `"type": "http"`, `"url": "https://mcp.context7.com/mcp"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf(".mcp.json no contiene %s:\n%s", want, raw)
 		}
+	}
+	if strings.Contains(string(raw), `"tools"`) {
+		t.Errorf(".mcp.json no debe llevar tools en la entrada http de Context7:\n%s", raw)
 	}
 	if legacyRaw, _ := os.ReadFile(legacy); strings.Contains(string(legacyRaw), "context7") || !strings.Contains(string(legacyRaw), "propio") {
 		t.Errorf(".vscode/mcp.json debe conservar solo el servidor del usuario:\n%s", legacyRaw)
@@ -125,6 +130,42 @@ func TestInjectVSCodeWorkspaceWritesContext7ToProjectMCPJSON(t *testing.T) {
 
 	again, err := Inject(root, root, adapter)
 	if err != nil || again.Changed {
+		t.Errorf("una segunda inyección no cambia nada: %+v, %v", again, err)
+	}
+}
+
+// Un .mcp.json escrito por versiones anteriores trae `tools: ["*"]` en Context7 y Claude
+// Code descarta ese servidor. El siguiente sync lo retira, deja el resto del fichero
+// como estaba (Engram conserva su tools, que Claude acepta en stdio) y converge.
+func TestInjectVSCodeWorkspaceHealsCatchAllToolsInContext7(t *testing.T) {
+	root := t.TempDir()
+	adapter := vscode.NewAdapter().WithWorkspace(root)
+	seed := `{"mcpServers": {"context7": {"type": "http", "url": "https://mcp.context7.com/mcp", "tools": ["*"]}, "engram": {"type": "stdio", "command": "engram", "args": ["mcp"], "tools": ["*"]}}}`
+	path := filepath.Join(root, ".mcp.json")
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Inject(root, root, adapter); err != nil {
+		t.Fatalf("Inject() error = %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		MCPServers map[string]map[string]any `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf(".mcp.json no es JSON: %v\n%s", err, raw)
+	}
+	if _, has := doc.MCPServers["context7"]["tools"]; has {
+		t.Errorf("context7 no debe conservar tools:\n%s", raw)
+	}
+	if doc.MCPServers["engram"]["tools"] == nil {
+		t.Errorf("engram debe conservar su tools:\n%s", raw)
+	}
+	if again, err := Inject(root, root, adapter); err != nil || again.Changed {
 		t.Errorf("una segunda inyección no cambia nada: %+v, %v", again, err)
 	}
 }
