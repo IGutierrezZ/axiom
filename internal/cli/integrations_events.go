@@ -202,8 +202,14 @@ func gateEventFor(gate kickoff.GateKey) (manifest.EventType, string, bool) {
 
 // gateIntegrationEvent construye el evento de una aprobación ya registrada en gates.yaml (D-09).
 func gateIntegrationEvent(changeRoot string, eventType manifest.EventType, role string, record kickoff.GateRecord) integrations.Event {
+	return gateIntegrationEventAt(changeRoot, eventType, role, record, approvalOrdinal(changeRoot, record))
+}
+
+// gateIntegrationEventAt es gateIntegrationEvent con el ordinal de la aprobación dado: el ensayo con
+// aprobación supuesta (H-222) usa el de la que aún no está en gates.yaml.
+func gateIntegrationEventAt(changeRoot string, eventType manifest.EventType, role string, record kickoff.GateRecord, ordinal int) integrations.Event {
 	change := filepath.Base(changeRoot)
-	fingerprint := integrations.Fingerprint(record.ArtifactDigest, approvalOrdinal(changeRoot, record))
+	fingerprint := integrations.Fingerprint(record.ArtifactDigest, ordinal)
 	key := integrations.GateApprovedKey(eventType, change, fingerprint)
 	if eventType == manifest.EventRoleApplyApproved {
 		key = integrations.RoleApplyApprovedKey(change, role, fingerprint)
