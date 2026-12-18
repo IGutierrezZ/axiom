@@ -23,8 +23,14 @@ func RenderNewSpec(capability, origin string, added []Requirement) string {
 // RenderNewDocument escribe un documento de spec tipado que aún no existe (H-95) a partir
 // de las entradas ADDED de una delta: el encabezado `# <title>`, una línea con el origen y
 // las entradas, en su orden, separadas por una línea en blanco. El resultado se puede
-// componer después con ComposeEntries.
+// componer después con ComposeEntries. Todo el documento usa el final de línea de sus
+// entradas (LineEnding de sus cuerpos: CRLF si el primer salto de línea de la primera
+// entrada con alguno es CRLF; LF en otro caso).
 func RenderNewDocument(title, origin string, added []Requirement) string {
+	bodies := make([]string, len(added))
+	for i, r := range added {
+		bodies[i] = r.Body
+	}
 	var b strings.Builder
 	b.WriteString("# " + title + "\n\n")
 	b.WriteString("Integrado desde " + origin + ".\n")
@@ -33,5 +39,5 @@ func RenderNewDocument(title, origin string, added []Requirement) string {
 		b.WriteString(strings.TrimRight(strings.ReplaceAll(r.Body, "\r\n", "\n"), " \t\n"))
 		b.WriteString("\n")
 	}
-	return b.String()
+	return WithLineEnding(b.String(), LineEnding(bodies...))
 }

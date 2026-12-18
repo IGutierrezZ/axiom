@@ -87,16 +87,18 @@ func (e *ProvisionalIDError) Error() string {
 	return fmt.Sprintf("el requisito %q de %s contiene el identificador provisional %s, que no puede llegar a la spec viva; asigna los números definitivos antes de componer", e.Requirement, e.Section, e.Token)
 }
 
-var openSpecReqHeadingLine = regexp.MustCompile(`(?m)^### Requirement:[ \t]*(.+?)[ \t]*$`)
+// En las gramáticas, `\r?` acepta finales CRLF: en Go, `$` con (?m) solo casa antes de `\n`
+// (ronda 8, F4; ronda 9, H-226). En los encabezados deja el `\r` fuera del grupo del nombre;
+// la coincidencia sí lo incluye, y quien reescribe la línea lo conserva.
+var openSpecReqHeadingLine = regexp.MustCompile(`(?m)^### Requirement:[ \t]*(.+?)[ \t]*\r?$`)
 var openSpecH2Heading = regexp.MustCompile(`(?m)^## \S`)
 
-// `\r?` acepta finales CRLF: en Go, `$` con (?m) solo casa antes de `\n` (ronda 8, F4).
 var openSpecDeltaSectionHeading = regexp.MustCompile(`(?m)^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements[ \t]*\r?$`)
 
 // Gramática de los documentos tipados (H-95): entradas `### <Título>` y secciones
 // `## <OP> Entries`.
-var openSpecEntryHeadingLine = regexp.MustCompile(`(?m)^###[ \t]+(.+?)[ \t]*$`)
-var openSpecEntrySectionHeading = regexp.MustCompile(`(?m)^## (ADDED|MODIFIED|REMOVED|RENAMED) Entries[ \t]*$`)
+var openSpecEntryHeadingLine = regexp.MustCompile(`(?m)^###[ \t]+(.+?)[ \t]*\r?$`)
+var openSpecEntrySectionHeading = regexp.MustCompile(`(?m)^## (ADDED|MODIFIED|REMOVED|RENAMED) Entries[ \t]*\r?$`)
 
 // blockGrammar es la forma de los bloques que compone el compositor: requisitos
 // `### Requirement:` de un spec.md o entradas `### <Título>` de un documento tipado.
@@ -333,8 +335,17 @@ func renameBlockHeading(g blockGrammar, text, newName string) string {
 			return line
 		}
 		replaced = true
-		return g.prefix + newName
+		return g.prefix + newName + carriageReturnOf(line)
 	})
+}
+
+// carriageReturnOf es el `\r` con el que termina una línea de encabezado coincidente (la
+// coincidencia no incluye el `\n`), para que reescribirla no cambie su final de línea.
+func carriageReturnOf(line string) string {
+	if strings.HasSuffix(line, "\r") {
+		return "\r"
+	}
+	return ""
 }
 
 // openSpecThematicBreak es una línea de separación de Markdown (`---`, `***` o `___`, con
@@ -382,11 +393,14 @@ func keepSeparatorTail(old, replacement string) string {
 	return strings.TrimRight(replacement, "\r\n") + eol + tail
 }
 
-func ensureTrailingNewline(text string) string {
+// ensureTrailingEOL asegura que el texto termine en salto de línea; si no, añade eol. Con
+// eol `\n` es la única normalización de un bloque ADDED que reproducen otros paquetes
+// (isoevidence).
+func ensureTrailingEOL(text, eol string) string {
 	if strings.HasSuffix(text, "\n") {
 		return text
 	}
-	return text + "\n"
+	return text + eol
 }
 
 // ComposeOptions configura el comportamiento opcional de poda progresiva y archivado (ODD-4.1).
@@ -426,7 +440,7 @@ func extractReason(text string) string {
 	return "Requisito superado durante la consolidación de especificaciones"
 }
 
-func annotateRequirementSuperseded(text, name, reason string) string {
+func annotateRequirementSuperseded(text, name, reason, eol string) string {
 	replaced := false
 	out := openSpecReqHeadingLine.ReplaceAllStringFunc(text, func(line string) string {
 		if replaced {
@@ -434,9 +448,9 @@ func annotateRequirementSuperseded(text, name, reason string) string {
 		}
 		replaced = true
 		note := fmt.Sprintf("\n> [!CAUTION]\n> **REQUISITO HISTÓRICO SUPERADO / DEPRECADO:** Este requisito ha sido superado o deprecado.\n> Motivo: %s\n", reason)
-		return "### Requirement: " + name + reqid.SupersededSuffix + note
+		return WithLineEnding("### Requirement: "+name+reqid.SupersededSuffix+note, eol) + carriageReturnOf(line)
 	})
-	return ensureTrailingNewline(out)
+	return ensureTrailingEOL(out, eol)
 }
 
 // Compose merges an OpenSpec delta spec into a canonical
@@ -467,6 +481,11 @@ func ComposeEntries(canonical, delta string) (string, error) {
 }
 
 func composeBlocks(g blockGrammar, canonical, delta string, opts ComposeOptions) (string, error) {
+	// Único punto de decisión del final de línea (H-226): el de la canónica, o el de la
+	// delta si la canónica no tiene ningún salto. La delta se analiza siempre en LF y sus
+	// bloques se convierten a ese final de línea al insertarlos o sustituir otros.
+	eol := LineEnding(canonical, delta)
+	delta = strings.ReplaceAll(delta, "\r\n", "\n")
 	canonicalDoc := parseBlockDocument(g, canonical)
 	if !g.entry && !canonicalDoc.hasRequirement() {
 		return "", &UnappliedDeltaError{Section: "CANONICAL", Reason: `canonical spec has no "### Requirement:" headings to compose against`}
@@ -498,7 +517,7 @@ func composeBlocks(g blockGrammar, canonical, delta string, opts ComposeOptions)
 	// segments re-emits the whole document, including non-requirement spans
 	// between requirement blocks, so nothing but a targeted delta edit ever
 	// changes a byte of it.
-	c := &blockComposer{g: g, opts: opts, segments: append([]specSegment(nil), canonicalDoc.Segments...)}
+	c := &blockComposer{g: g, opts: opts, eol: eol, segments: append([]specSegment(nil), canonicalDoc.Segments...)}
 	if err := c.renamed(deltaDoc.Renamed); err != nil {
 		return "", err
 	}
@@ -528,9 +547,17 @@ func composeBlocks(g blockGrammar, canonical, delta string, opts ComposeOptions)
 
 // blockComposer aplica las secciones de una delta sobre los segmentos de la canónica.
 type blockComposer struct {
-	g        blockGrammar
-	opts     ComposeOptions
+	g    blockGrammar
+	opts ComposeOptions
+	// eol es el final de línea con el que se emiten los bloques insertados o sustituidos.
+	eol      string
 	segments []specSegment
+}
+
+// fit devuelve un bloque de la delta (en LF) con el final de línea del documento y terminado
+// en salto de línea.
+func (c *blockComposer) fit(block string) string {
+	return ensureTrailingEOL(WithLineEnding(block, c.eol), c.eol)
 }
 
 func (c *blockComposer) indexOf(name string) int {
@@ -613,7 +640,7 @@ func (c *blockComposer) modified(blocks []specRequirementBlock) error {
 		if err != nil {
 			return err
 		}
-		c.segments[i].Text = keepSeparatorTail(c.segments[i].Text, ensureTrailingNewline(r.Text))
+		c.segments[i].Text = keepSeparatorTail(c.segments[i].Text, c.fit(r.Text))
 		// El segmento toma el nombre de la delta: las operaciones siguientes de la misma
 		// delta lo ven con el título nuevo (RF-ARC-11).
 		c.segments[i].Name = r.Name
@@ -636,7 +663,7 @@ func (c *blockComposer) removed(blocks []specRequirementBlock, addAnchor int) (i
 			// de la delta cuando el requisito se resolvió por identificador.
 			reason := extractReason(r.Text)
 			canonicalName := c.segments[i].Name
-			c.segments[i].Text = annotateRequirementSuperseded(c.segments[i].Text, canonicalName, reason)
+			c.segments[i].Text = annotateRequirementSuperseded(c.segments[i].Text, canonicalName, reason, c.eol)
 			c.segments[i].Name = canonicalName + reqid.SupersededSuffix
 			continue
 		}
@@ -654,7 +681,7 @@ func (c *blockComposer) removed(blocks []specRequirementBlock, addAnchor int) (i
 func (c *blockComposer) supersedeExplicit() {
 	for _, name := range c.opts.ExplicitSuperseded {
 		if i := c.indexOf(name); i != -1 {
-			c.segments[i].Text = annotateRequirementSuperseded(c.segments[i].Text, name, "Superado por consolidación de arquitectura")
+			c.segments[i].Text = annotateRequirementSuperseded(c.segments[i].Text, name, "Superado por consolidación de arquitectura", c.eol)
 			c.segments[i].Name = name + reqid.SupersededSuffix
 		}
 	}
@@ -669,7 +696,7 @@ func (c *blockComposer) added(blocks []specRequirementBlock, addAnchor int) erro
 			return &UnappliedDeltaError{Section: "ADDED", Requirement: r.Name, Reason: fmt.Sprintf("a requirement named %q already exists in the canonical spec", r.Name)}
 		}
 		insertAt := addAnchor + 1
-		newSegment := specSegment{IsRequirement: true, Name: r.Name, Text: ensureTrailingNewline(r.Text)}
+		newSegment := specSegment{IsRequirement: true, Name: r.Name, Text: c.fit(r.Text)}
 		c.segments = append(c.segments[:insertAt], append([]specSegment{newSegment}, c.segments[insertAt:]...)...)
 		addAnchor = insertAt
 	}
@@ -680,7 +707,7 @@ func (c *blockComposer) render() string {
 	var b strings.Builder
 	for _, s := range c.segments {
 		if s.IsRequirement {
-			b.WriteString(ensureTrailingNewline(s.Text))
+			b.WriteString(ensureTrailingEOL(s.Text, c.eol))
 			continue
 		}
 		b.WriteString(s.Text)
