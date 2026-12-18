@@ -38,14 +38,14 @@ Run this phase when the orchestrator/user asks to initialize SDD in a project. Y
 - Always persist testing capabilities separately as `sdd/{project}/testing-capabilities` or `openspec/config.yaml` `testing:`.
 - Always build `.atl/skill-registry.md`; also save `skill-registry` to Engram when available.
 - Use `capture_prompt: false` for automated SDD/config saves when supported; omit it if the tool schema lacks it.
-- If `openspec/` already exists, report what exists and ask before updating it.
+- If `openspec/` already exists, never ask to "update bootstrap files". Report exactly which of these will be created: `openspec/config.yaml` (only if missing; if present, read it and update only its `testing:`/`strict_tdd`/`projects:` keys), the empty directories `openspec/specs/`, `openspec/changes/` and `openspec/changes/archive/` (only if missing), and `.atl/skill-registry.md`. `sdd-init` never modifies specs or changes: never create, modify, move or delete anything inside `openspec/specs/**` or `openspec/changes/**`, including archived changes. Ask before writing only when `openspec/config.yaml` already exists and its content would change.
 
 ## Decision Gates
 
 | Input | Action |
 |---|---|
 | `mode=engram` | Save context and capabilities to Engram only. |
-| `mode=openspec` | Create/update openspec bootstrap files only. |
+| `mode=openspec` | Create `openspec/config.yaml` and the missing empty skeleton directories; never touch `openspec/specs/**` or `openspec/changes/**`. |
 | `mode=hybrid` | Do both Engram and openspec persistence. |
 | `mode=none` | Return detected context only; write no SDD artifacts except registry if required. |
 | explicit `strict_tdd: false` marker/config | Preserve `strict_tdd: false`. |

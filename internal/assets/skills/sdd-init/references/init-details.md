@@ -74,7 +74,7 @@ openspec/
     └── archive/
 ```
 
-`specs/` holds the living specification of the project (`openspec/specs/`); `sdd-init` creates it empty and only `sdd-archive` promotes delta specs into it.
+`specs/` holds the living specification of the project (`openspec/specs/`); `sdd-init` creates it empty and only `sdd-archive` promotes delta specs into it. `sdd-init` never modifies specs or changes: when `openspec/` already exists, it creates only the missing skeleton directories and `config.yaml`, and never touches anything inside `openspec/specs/**` or `openspec/changes/**`, archived changes included.
 
 `config.yaml` should include concise context, `strict_tdd`, testing capabilities, and phase rules for proposal/spec/design/tasks/apply/verify/archive. Keep `context:` under 10 lines.
 
