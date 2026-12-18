@@ -103,6 +103,49 @@ Con `axiom install --scope workspace` (el ámbito predeterminado), Axiom declara
 
 ---
 
+## Dos definiciones de Engram en Claude Code: es lo esperado
+
+Claude Code puede avisar de que `engram` está definido en el ámbito de usuario y en el de proyecto. No hay nada que arreglar: Axiom escribe las dos entradas a propósito y el aviso es informativo.
+
+| Ámbito | Fichero | Orden | La escribe |
+| --- | --- | --- | --- |
+| Usuario | `~/.claude.json` | `engram mcp --tools=agent` | `install` o `sync` con `--scope global`. No se escribe si el plugin `engram@engram` de Claude Code está activado |
+| Proyecto | `.mcp.json` de la carpeta del proyecto (la maestra, en un multirepo) | En un multirepo, `engram mcp --tools=agent --project "<proyecto>"`; en las demás topologías (por ejemplo, `monorepo-embedded`), sin `--project` | `install`, `setup` y `sync` con el ámbito workspace (el predeterminado) |
+
+La orden es `engram` o la ruta absoluta de su binario, según qué agente escribió primero el fichero.
+
+### Por qué hay dos
+
+- **La de usuario no fija proyecto.** Es de todos tus proyectos, así que Axiom nunca le añade `--project`.
+- **La de proyecto lo fija en un multirepo.** La maestra contiene varios repositorios y no es un repositorio. Sin `--project`, Engram resolvería el proyecto por la carpeta o el remoto git de cada repositorio o worktree, y las memorias de una misma maestra acabarían repartidas en proyectos distintos. El nombre sale de `project_name` en `<maestra>/.engram/config.json`. Si el fichero falta, `setup` lo crea con el nombre de la carpeta maestra en minúsculas; si existe, no lo reescribe.
+- **VS Code Copilot comparte el `.mcp.json`.** Su entrada de Engram es la misma que la de Claude Code más `type: "stdio"` y `tools: ["*"]`. Claude Code acepta esas dos claves.
+
+### Qué hacer
+
+Nada. Para ver cuál se usa, ejecuta desde la carpeta del proyecto (la maestra, en un multirepo):
+
+```bash
+claude mcp list
+claude mcp get engram
+```
+
+`claude mcp get engram` muestra el ámbito (`Scope`), el estado, la orden y los argumentos. Si `Args` incluye `--project`, es la entrada de proyecto.
+
+Según la documentación de Claude Code, cuando un servidor está en varios ámbitos prevalece el local, después el de proyecto y por último el de usuario. Axiom no lo ha comprobado en vivo, así que no lo da por cierto. En una comprobación puntual (Claude Code 2.1.341, un `monorepo-embedded` con la misma entrada en los dos ámbitos), `claude mcp get engram` mostró el ámbito de usuario. No se averiguó la causa, por ejemplo si el `.mcp.json` estaba sin aprobar.
+
+### Cuándo sí es un problema
+
+Solo en un multirepo, y solo si Claude Code usa la entrada de usuario, que no lleva `--project`. Entonces Engram resuelve el proyecto por carpeta y las memorias se reparten.
+
+| Síntoma | Causa probable | Qué hacer |
+| --- | --- | --- |
+| `claude mcp get engram` desde la maestra muestra `Args` sin `--project` | El `.mcp.json` del proyecto no está aprobado en Claude Code, y se usa solo la entrada de usuario | Aprueba los MCP del proyecto: [Aprobar los MCP del proyecto](migracion-sdd-propio.md#3-aprobar-los-mcp-del-proyecto). `axiom doctor` lo avisa como `project:mcp_approval` |
+| Las memorias de un mismo proyecto aparecen con varios nombres en `engram projects list` | Sesiones abiertas con la entrada de usuario | Corrige la aprobación y consolida los nombres con `engram projects consolidate` ([Project Management](#project-management)) |
+
+Si solo trabajas con instalaciones por proyecto, puedes retirar la entrada de usuario siguiendo [Migrar de una instalación global a una por proyecto](usage.md#migrar-de-una-instalación-global-a-una-por-proyecto). Esa guía retira toda la configuración global de Axiom, no solo la de Engram.
+
+---
+
 ## Full Documentation
 
 For the complete source, configuration options, and contribution guide: [github.com/Gentleman-Programming/engram](https://github.com/Gentleman-Programming/engram)
