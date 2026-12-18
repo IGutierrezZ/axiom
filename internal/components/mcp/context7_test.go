@@ -94,7 +94,7 @@ func TestInjectContext7MigratesNpxEntriesKeepingUserConfig(t *testing.T) {
 	}{
 		{"claude user", model.AgentClaudeCode, false, func(_ agents.Adapter, home, _ string) string { return filepath.Join(home, ".claude.json") }, map[string]any{"type": "http", "url": context7RemoteURL}},
 		{"claude workspace", model.AgentClaudeCode, true, func(_ agents.Adapter, _, target string) string { return filepath.Join(target, ".mcp.json") }, map[string]any{"type": "http", "url": context7RemoteURL}},
-		{"vscode workspace", model.AgentVSCodeCopilot, true, func(a agents.Adapter, _, target string) string { return a.MCPConfigPath(target, "context7") }, map[string]any{"type": "http", "url": context7RemoteURL, "tools": []any{"*"}}},
+		{"vscode workspace", model.AgentVSCodeCopilot, true, func(a agents.Adapter, _, target string) string { return a.MCPConfigPath(target, "context7") }, map[string]any{"type": "http", "url": context7RemoteURL}},
 		{"gemini", model.AgentGeminiCLI, false, func(a agents.Adapter, home, _ string) string { return a.SettingsPath(home) }, map[string]any{"httpUrl": context7RemoteURL}},
 		{"qwen", model.AgentQwenCode, false, func(a agents.Adapter, home, _ string) string { return a.SettingsPath(home) }, map[string]any{"httpUrl": context7RemoteURL}},
 		{"cursor", model.AgentCursor, false, func(a agents.Adapter, home, _ string) string { return a.MCPConfigPath(home, "context7") }, map[string]any{"url": context7RemoteURL}},
@@ -209,6 +209,30 @@ func TestContext7RemoteEntryKeepsExistingAuthentication(t *testing.T) {
 	want := map[string]any{"url": context7RemoteURL, "headers": map[string]any{"Context7-API-Key": "from-header"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("context7RemoteEntry() = %#v; want %#v", got, want)
+	}
+}
+
+// Ronda 8 (F2 de la prueba KVP25): Claude Code descarta una entrada http con
+// `tools: ["*"]`. La entrada http no lo escribe y, si un fichero anterior lo trae
+// exactamente así, lo retira; una lista de `tools` del usuario se conserva.
+func TestContext7HTTPEntryDropsCatchAllTools(t *testing.T) {
+	if _, has := context7HTTPEntry()["tools"]; has {
+		t.Fatalf("la entrada http no debe llevar tools: %#v", context7HTTPEntry())
+	}
+	old := map[string]any{"type": "http", "url": context7RemoteURL, "tools": []any{"*"}}
+	want := map[string]any{"type": "http", "url": context7RemoteURL}
+	if got := context7RemoteEntry(context7HTTPEntry(), old); !reflect.DeepEqual(got, want) {
+		t.Fatalf("con tools [\"*\"] anterior: %#v; quiero %#v", got, want)
+	}
+	custom := map[string]any{"type": "http", "url": context7RemoteURL, "tools": []any{"resolve-library-id"}}
+	got := context7RemoteEntry(context7HTTPEntry(), custom)
+	if !reflect.DeepEqual(got["tools"], []any{"resolve-library-id"}) {
+		t.Fatalf("una lista de tools del usuario debe conservarse: %#v", got)
+	}
+	// Las demás formas no cambian: fuera del http, `tools` no es cosa de Axiom.
+	other := context7RemoteEntry(context7URLEntry(), map[string]any{"tools": []any{"*"}})
+	if !reflect.DeepEqual(other["tools"], []any{"*"}) {
+		t.Fatalf("la forma url no debe tocar tools: %#v", other)
 	}
 }
 
