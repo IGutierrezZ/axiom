@@ -43,7 +43,7 @@ type TaskProgressDTO struct {
 }
 
 // DeferredTaskDTO es una tarea no concluida de un rol diferido, con su trazabilidad de origen, o una
-// tarea con marcador [diferida: …] de cualquier rol, que lleva su motivo y sigue en su plan (H-206).
+// tarea con marcador [diferida: …] de cualquier rol, que sigue en su plan con motivo y estado.
 type DeferredTaskDTO struct {
 	Change       string `json:"change"`
 	Role         string `json:"role"`
@@ -51,6 +51,7 @@ type DeferredTaskDTO struct {
 	SpecRef      string `json:"spec_ref"`
 	ChangeDirRef string `json:"change_dir_ref"`
 	Reason       string `json:"reason,omitempty"`
+	State        string `json:"state,omitempty"`
 }
 
 // NewBarrierDTO convierte el informe de barrera del dominio al contrato JSON del dashboard.
@@ -96,6 +97,7 @@ func NewBarrierDTO(r *multirole.BarrierReport) *BarrierDTO {
 			SpecRef:      dt.SpecRef,
 			ChangeDirRef: dt.ChangeDirRef,
 			Reason:       dt.Reason,
+			State:        dt.State,
 		})
 	}
 	return dto

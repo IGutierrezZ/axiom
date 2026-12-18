@@ -78,7 +78,7 @@ func RunArchiveCheckIDs(args []string, stdout io.Writer) error {
 			return err
 		}
 	} else if report.OK {
-		if _, err := fmt.Fprintf(stdout, "Sin identificadores de requisito duplicados en %s.\n", filepath.Join(loc.PlanningHome, "specs")); err != nil {
+		if _, err := fmt.Fprintf(stdout, "Sin identificadores de requisito duplicados en %s.\n", archiveDisplayPath(loc.Master, filepath.Join(loc.PlanningHome, "specs"))); err != nil {
 			return err
 		}
 	}
@@ -96,8 +96,11 @@ func RunArchiveCheckIDs(args []string, stdout io.Writer) error {
 // specFileOf devuelve la spec viva de una capacidad relativa a la raíz del workspace y con
 // barras, o la ruta absoluta si no cuelga de ella.
 func specFileOf(loc workspace.Location, capability string) string {
-	path := filepath.Join(loc.PlanningHome, "specs", capability, "spec.md")
-	if rel, err := filepath.Rel(loc.WorkspaceRoot, path); err == nil && !strings.HasPrefix(rel, "..") {
+	return archiveDisplayPath(loc.WorkspaceRoot, filepath.Join(loc.PlanningHome, "specs", capability, "spec.md"))
+}
+
+func archiveDisplayPath(root, path string) string {
+	if rel, err := filepath.Rel(root, path); err == nil && !strings.HasPrefix(rel, "..") {
 		return filepath.ToSlash(rel)
 	}
 	return path

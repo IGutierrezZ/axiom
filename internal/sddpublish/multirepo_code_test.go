@@ -84,6 +84,42 @@ func TestPublishMultirepoRefusesWhileRoleCodeIsUnpublished(t *testing.T) {
 }
 
 // La rama del rol que aún no existe no tiene código que mirar.
+func TestPublishMultirepoRefusalAttributesPathsToEachRepository(t *testing.T) {
+	const feature = "inc/x"
+	var pending []codeBranchUnpublished
+	var paths []string
+	for _, repo := range []struct{ name, file string }{{"repo-app", "app.go"}, {"repo-qa", "checks.go"}} {
+		root := newRepo(t)
+		runGit(t, root, "switch", "-q", "-c", feature)
+		writeFile(t, filepath.Join(root, repo.file), "package example\n")
+		runGit(t, root, "add", "--", repo.file)
+		runGit(t, root, "commit", "-q", "-m", "feat: ejemplo")
+		pending = append(pending, codeBranchUnpublished{
+			branch:  branch.PublicationCodeBranch{GitRoot: root, Repository: repo.name, Branch: feature},
+			commits: []string{runGit(t, root, "rev-parse", "HEAD")},
+		})
+		paths = append(paths, repo.name+"/"+repo.file)
+	}
+
+	got, err := publisher().roleCodeRefusal(context.Background(), pending, false, docsVoice)
+	if err != nil || got == nil || got.Code != CodeCodeCommitsUnpublished {
+		t.Fatalf("negativa = %+v, error = %v", got, err)
+	}
+	groups := strings.Split(got.Message, "; ")
+	if len(groups) < 2 {
+		t.Fatalf("el mensaje no separa las ramas: %s", got.Message)
+	}
+	for i, entry := range pending {
+		want := "la rama " + feature + " de " + entry.branch.Repository
+		if !strings.HasPrefix(groups[i], want) || !strings.HasSuffix(groups[i], "que tocan "+paths[i]) {
+			t.Errorf("grupo %d no atribuye la ruta a su repositorio: %q", i, groups[i])
+		}
+	}
+	if gotPaths, ok := got.Details["paths"].([]string); !ok || !slices.Equal(gotPaths, paths) {
+		t.Errorf("rutas estructuradas = %v; se esperaban %v", gotPaths, paths)
+	}
+}
+
 func TestPublishMultirepoIgnoresAbsentRoleBranches(t *testing.T) {
 	master, specs, _ := newMultirepoSpecs(t)
 	sealBackend(t, specs)

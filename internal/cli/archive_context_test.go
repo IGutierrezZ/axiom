@@ -441,7 +441,11 @@ func TestArchiveContextVerifyAndShow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("verify: %v\n%s", err, text)
 	}
-	for _, want := range []string{"superada", "axiom archive context show --path"} {
+	rel, err := filepath.Rel(f.ws.Master, filepath.Join(f.changeRoot, techcontext.TraceFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"superada", "axiom archive context show --path", "quedan integradas en " + filepath.ToSlash(rel) + "."} {
 		if !strings.Contains(text, want) {
 			t.Errorf("falta %q:\n%s", want, text)
 		}

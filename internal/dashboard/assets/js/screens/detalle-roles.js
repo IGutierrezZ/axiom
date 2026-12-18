@@ -5,7 +5,7 @@
 import { api, escapeHtml } from '../core/api.js';
 import { button, confirmDialog, stateEmpty, stateLoading, statusPill, toast } from '../core/components.js';
 import { icon } from '../core/icons.js';
-import { progressBar } from '../core/increment.js';
+import { deferredTaskLabel, progressBar } from '../core/increment.js';
 
 const POLICIES = {
   // H-206: un rol bloqueante que ya cumplió no frena la barrera: su texto lo dice.
@@ -107,7 +107,7 @@ function deferredHtml(tasks) {
   if (!tasks || tasks.length === 0) return '';
   // H-206: también las tareas con marcador [diferida: …] (con su motivo), que siguen en su plan.
   const item = t => `<li>${t.role ? `<span class="mono dt-tag">${escapeHtml(t.role)}</span>` : ''}<span class="dt-deferred-text">${escapeHtml(t.task_text)}</span>`
-    + `${t.reason ? `<span class="dim">Diferida: ${escapeHtml(t.reason)} (<code>${escapeHtml(t.change_dir_ref)}</code>)</span>` : ''}`
+    + `${t.reason ? `<span class="dim">${deferredTaskLabel(t.state)}: ${escapeHtml(t.reason)} (<code>${escapeHtml(t.change_dir_ref)}</code>)</span>` : ''}`
     + `${t.spec_ref ? `<code class="dim">${escapeHtml(t.spec_ref)}</code>` : ''}</li>`;
   return `<section class="card" aria-labelledby="dt-deferred-h"><h3 id="dt-deferred-h" class="card-title-h">Tareas diferidas (${tasks.length})</h3><ul class="dt-deferred">${tasks.map(item).join('')}</ul></section>`;
 }

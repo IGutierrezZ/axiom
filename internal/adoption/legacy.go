@@ -170,6 +170,9 @@ func legacyBinariesNote(binaries []string) string {
 	if len(examples) > maxLegacyBinaryExamples {
 		examples, more = examples[:maxLegacyBinaryExamples], ", …"
 	}
+	if len(binaries) == 1 {
+		return fmt.Sprintf("1 binario del legado (.docx, .xlsx, .pdf) no se lee y sus requisitos no ocupan números: %s", examples[0])
+	}
 	return fmt.Sprintf("%d binarios del legado (.docx, .xlsx, .pdf) no se leen y sus requisitos no ocupan números: %s%s", len(binaries), strings.Join(examples, ", "), more)
 }
 

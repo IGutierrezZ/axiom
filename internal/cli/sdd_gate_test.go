@@ -132,15 +132,17 @@ func TestRunSDDGateRecordRoleApplyWithoutSealedKickoffIsRefused(t *testing.T) {
 // archived-root case (shared helper, task 10.4).
 func TestRunSDDGateRecordOnArchivedRootRefused(t *testing.T) {
 	root := t.TempDir()
-	archivedRoot := root + "/openspec/changes/archive/inc-01-old"
+	archivedRoot := root + "/openspec/changes/archive/2026-12-14-inc-01-old"
 	mustMkdirAllCLI(t, archivedRoot)
 
 	err := RunSDDGate([]string{"record", "--cwd", root, "--change", "inc-01-old", "--gate", "spec", "--decision", "approved", "--reason", "x"}, &bytes.Buffer{})
 	if err == nil {
 		t.Fatal("RunSDDGate() = nil error, se esperaba rechazo por raiz archivada (D-14)")
 	}
-	if !strings.Contains(err.Error(), "RF-ARC-03") {
-		t.Fatalf("error = %v, se esperaba que nombrase RF-ARC-03", err)
+	for _, want := range []string{`el cambio "inc-01-old"`, "ya está archivado", "gestiona la corrección", "RF-ARC-03"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %v, falta %q", err, want)
+		}
 	}
 }
 
@@ -204,14 +206,14 @@ func TestRunSDDGateRecordEmitsLastRoleNoticeExactlyOnceForSingleFullstackRole(t 
 	if err != nil {
 		t.Fatalf("RunSDDGate() error = %v", err)
 	}
-	occurrences := strings.Count(out.String(), lastRoleNoticeMarker)
+	occurrences := strings.Count(out.String(), "último rol activo")
+	if !strings.Contains(out.String(), "la implementación") || !strings.Contains(out.String(), "la verificación global de la solución") {
+		t.Errorf("aviso sin la redacción esperada: %s", out.String())
+	}
 	if occurrences != 1 {
 		t.Fatalf("el aviso de ultimo rol aparecio %d veces, se esperaba exactamente 1:\n%s", occurrences, out.String())
 	}
 
-	if !strings.Contains(out.String(), "verificacion global") {
-		t.Fatalf("el aviso debe decir que queda abierta la verificacion global:\n%s", out.String())
-	}
 	if _, statErr := os.Stat(filepath.Join(changeRoot, "handoff.md")); statErr == nil {
 		t.Fatal("handoff.md fue escrito al aprobar el ultimo rol; el relevo de integracion se retiro (REQ-21.14)")
 	}

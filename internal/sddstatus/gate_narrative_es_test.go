@@ -26,6 +26,9 @@ func TestGateQuestionNarrativeIsInSpanish(t *testing.T) {
 		if !strings.HasPrefix(headline, "La compuerta de revisión ") || !strings.HasPrefix(reason, "el cambio \"demo\" todavía no ha aprobado") {
 			t.Errorf("%s/%s: cabecera o motivo no están en castellano: %q / %q", c.gate, c.store, headline, reason)
 		}
+		if !strings.Contains(reason, "design.md §5.5") {
+			t.Errorf("%s/%s: cita de la sección incorrecta: %q", c.gate, c.store, reason)
+		}
 		for _, english := range []string{"Block review gate", "Iterate keeps", "Approving unblocks", "gate ledger", "the change branch"} {
 			if strings.Contains(headline+reason+value, english) {
 				t.Errorf("%s/%s: el texto conserva %q: %q", c.gate, c.store, english, value)

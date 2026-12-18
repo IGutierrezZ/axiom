@@ -2,8 +2,6 @@ package dashboard
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
@@ -14,30 +12,21 @@ import (
 // status|barrier`, y añade a su lista de tareas diferidas las que llevan el marcador `[diferida: …]`
 // en los planes del cambio (H-206), las mismas que `axiom sdd status` lista en `deferredTasks`. La
 // barrera solo lista las pendientes de los roles `deferred`, que son las que se migran al
-// acumulativo; las del marcador siguen en su plan y llevan su motivo (Reason).
+// acumulativo; las del marcador siguen en su plan y llevan su motivo y estado.
 func roleBarrier(changeDir, change string, roles []multirole.RoleAssignment) (*multirole.BarrierReport, error) {
 	report, err := multirole.EvaluateBarrier(changeDir, change, roles)
 	if err != nil {
 		return nil, err
 	}
-	paths, err := sddstatus.ChangeArtifactPaths(changeDir)
+	marked, err := sddstatus.ChangeDeferredTasks(changeDir)
 	if err != nil {
-		return report, nil
+		return nil, err
 	}
-	for _, file := range paths.Tasks {
-		content, readErr := os.ReadFile(file)
-		if readErr != nil {
-			continue
-		}
-		name := filepath.Base(file)
-		role := taskFileRole(name, roles)
-		for _, task := range multirole.ScanTaskLines(string(content)) {
-			if !task.Deferred() {
-				continue
-			}
-			report.DeferredTasks = append(report.DeferredTasks, multirole.DeferredTask{Change: change, Role: role,
-				TaskText: task.Text, ChangeDirRef: fmt.Sprintf("%s:%d", name, task.Line), Reason: task.DeferredReason})
-		}
+	for _, task := range marked {
+		report.DeferredTasks = append(report.DeferredTasks, multirole.DeferredTask{
+			Change: change, Role: taskFileRole(task.File, roles), TaskText: task.Text,
+			ChangeDirRef: fmt.Sprintf("%s:%d", task.File, task.Line), Reason: task.Reason, State: string(task.State),
+		})
 	}
 	return report, nil
 }

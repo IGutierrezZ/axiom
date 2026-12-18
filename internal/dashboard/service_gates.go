@@ -250,7 +250,7 @@ func gateArgsInvalid(message string) *MarksRefusal {
 func statusUnreadable(err error, change, root string) *MarksRefusal {
 	return marksRefuse(http.StatusConflict, codeStatusUnreadable,
 		"no se puede leer el estado del cambio: "+err.Error(),
-		"repáralo con `axiom sdd status --change "+change+" --cwd "+root+"` y recarga el detalle")
+		"repáralo con `"+changeStatusInvocation(change, root)+"` y recarga el detalle")
 }
 
 // gateTarget es dónde está el cambio: si está activo, su carpeta (la clave del cerrojo) y, si no, el
@@ -536,13 +536,13 @@ func gateRecordRefusal(err error, change, root string) *MarksRefusal {
 func gateCodedContinuation(code, change, root string) string {
 	switch code {
 	case sddgate.GateCodeDigestChanged:
-		return "reabre el detalle del incremento para ver el artefacto vigente o consulta `axiom sdd status --change " + change + " --cwd " + root + "`"
+		return "reabre el detalle del incremento para ver el artefacto vigente o consulta `" + changeStatusInvocation(change, root) + "`"
 	case sddgate.GateCodeAlreadyResolved:
 		return "recarga el detalle del incremento: la puerta ya tiene una aprobación"
 	case sddgate.GateCodeArgsInvalid:
 		return "corrige los datos de la decisión y repite la acción desde el detalle del incremento"
 	}
-	return "consulta `axiom sdd status --change " + change + " --cwd " + root + "` y repite la decisión"
+	return "consulta `" + changeStatusInvocation(change, root) + "` y repite la decisión"
 }
 
 // branchRefusal proyecta una negativa del motor de ramas (`wrong_branch`, etc.) con su continuación.
@@ -600,7 +600,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 	if stop.ExecutionStyle != string(kickoff.ExecutionCheckpointed) {
 		return nil, marksRefuse(http.StatusConflict, codeGateNotCheckpointed,
 			"la publicación desde el detalle solo existe en cambios con paradas de revisión (checkpointed)",
-			"publica con `axiom sdd publish --change "+change+" --cwd "+stop.WorkspaceRoot+"` cuando corresponda")
+			"publica con `"+changePublishInvocation(change, stop.WorkspaceRoot)+"` cuando corresponda")
 	}
 	if stop.ArtifactStore == string(sddstatus.ArtifactStoreEngram) || stop.ArtifactStore == string(sddstatus.ArtifactStoreNone) {
 		refusal := marksRefuse(http.StatusConflict, codePublishUnavailable,
@@ -631,7 +631,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 	default:
 		refusal := marksRefuse(http.StatusConflict, codePublicationNA,
 			"la publicación no se puede calcular ahora ("+publication.Unavailable+"); no se ha tocado nada",
-			"corrige el motivo con `axiom sdd status --change "+change+" --cwd "+stop.WorkspaceRoot+"` y recarga el detalle")
+			"corrige el motivo con `"+changeStatusInvocation(change, stop.WorkspaceRoot)+"` y recarga el detalle")
 		refusal.Details = map[string]any{"unavailable": publication.Unavailable}
 		return nil, refusal
 	}
@@ -651,7 +651,7 @@ func (s *Service) PublishGate(ctx context.Context, req PublishGateRequest) (*Gat
 		}
 		return nil, marksInternal(codeGatePublishFailed,
 			"no se pudo publicar", err,
-			"comprueba el remoto y repite la publicación, o publica con `axiom sdd publish --change "+change+" --cwd "+stop.WorkspaceRoot+"`")
+			"comprueba el remoto y repite la publicación, o publica con `"+changePublishInvocation(change, stop.WorkspaceRoot)+"`")
 	}
 	if r := result.Refusal; r != nil {
 		return nil, &MarksRefusal{HTTPStatus: http.StatusConflict, Status: marksStatusRefused, Code: r.Code, Label: r.Label,
@@ -704,4 +704,8 @@ func includeChangeInvocation(change string, others []string, workspaceRoot strin
 // changePublishInvocation es la orden que publica un cambio por sí solo, para la terminal.
 func changePublishInvocation(change, workspaceRoot string) string {
 	return "axiom sdd publish --change " + change + " --cwd " + pathquote.Quote(workspaceRoot)
+}
+
+func changeStatusInvocation(change, workspaceRoot string) string {
+	return "axiom sdd status --change " + change + " --cwd " + pathquote.Quote(workspaceRoot)
 }

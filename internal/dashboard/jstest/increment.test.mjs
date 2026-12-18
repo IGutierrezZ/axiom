@@ -6,6 +6,23 @@ import {
   PHASES, phaseIndex, isArchived, typeInfo, typeChip, statusFlag, flagBadge, formatDate, progressBar,
   miniStepper, nextCommand, detailSteps, needsAttention, attentionItems, incrementStats, matchesQuery
 } from '../assets/js/core/increment.js';
+import { barrierHtml } from '../assets/js/screens/detalle-roles.js';
+
+test('la barrera muestra el estado de las diferidas con marcador y no etiqueta las migrables', () => {
+  const html = barrierHtml({
+    satisfied: true,
+    roles: [{ role: 'web', gate_policy: 'deferred', tasks_found: true, tasks: { pending: 1 } }],
+    deferred_tasks: [
+      { task_text: 'Humo', reason: 'Tras <despliegue>', state: 'pending', change_dir_ref: 'tasks.web.md:2' },
+      { task_text: 'Validación', reason: 'Tras despliegue', state: 'closed', change_dir_ref: 'tasks.web.md:3' },
+      { task_text: 'Trabajo por migrar', spec_ref: 'spec.md' }
+    ]
+  });
+  assert.match(html, /Diferida pendiente: Tras &lt;despliegue&gt;/);
+  assert.match(html, /Diferida cerrada: Tras despliegue/);
+  assert.match(html, /Trabajo por migrar<\/span><code class="dim">spec.md<\/code><\/li>/);
+  assert.match(html, /data-migrate="web" data-pending="1"/);
+});
 
 test('phaseIndex e isArchived', () => {
   assert.equal(PHASES.length, 7);

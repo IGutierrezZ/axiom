@@ -608,7 +608,26 @@ func TestGatePublishProjectsPublishRefusals(t *testing.T) {
 	e.gw.publishErr = &branch.RefusalError{Refusal: branch.Refusal{Code: branch.CodeWrongBranch, Message: "rama", Continuation: "cámbiala"}}
 	e.wantRefusal(e.post("/api/increments/gate/publish", gatePublishBody()), http.StatusConflict, string(branch.CodeWrongBranch))
 	e.gw.publishErr = errors.New("sin red")
-	e.wantRefusal(e.post("/api/increments/gate/publish", gatePublishBody()), http.StatusInternalServerError, codeGatePublishFailed)
+	e.gw.stop.WorkspaceRoot = filepath.Join(e.root, "workspace con espacios")
+	r = e.post("/api/increments/gate/publish", gatePublishBody())
+	e.wantRefusal(r, http.StatusInternalServerError, codeGatePublishFailed)
+	command := `axiom sdd publish --change c --cwd "` + e.gw.stop.WorkspaceRoot + `"`
+	if cont, _ := r.Body["continuation"].(string); !strings.Contains(cont, command) {
+		t.Fatalf("la continuación no contiene la orden copiable %q: %s", command, r.Raw)
+	}
+}
+
+func TestGateStatusContinuationQuotesWorkspace(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "workspace con espacios")
+	want := `axiom sdd status --change c --cwd "` + root + `"`
+	for _, continuation := range []string{
+		statusUnreadable(errors.New("estado ilegible"), "c", root).Continuation,
+		gateCodedContinuation("desconocido", "c", root),
+	} {
+		if !strings.Contains(continuation, want) {
+			t.Errorf("la continuación no contiene la orden copiable %q: %s", want, continuation)
+		}
+	}
 }
 
 // D9 y D11: el GET devuelve la parada con sus opciones en orden, o su ausencia con el motivo, y

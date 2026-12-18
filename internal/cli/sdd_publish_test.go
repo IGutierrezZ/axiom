@@ -318,6 +318,15 @@ func publishGitOutputIn(dir string, args ...string) (string, error) {
 }
 
 // H-164: con --include-change, el texto lista el otro cambio y sus commits junto al publicado.
+func TestSDDPublishTextNamesTheArchive(t *testing.T) {
+	var out bytes.Buffer
+	writePublishText(&out, sddpublish.Result{Change: "x", Context: sddpublish.ContextArchive,
+		Status: sddpublish.StatusUpToDate, Remote: "origin", Branch: "main", Resume: []string{"git fetch origin", "axiom branch ensure --change x"}})
+	if !strings.HasPrefix(out.String(), "Publicación del archivado de x en origin/main:") {
+		t.Errorf("publicación del archivado: %s", out.String())
+	}
+}
+
 func TestSDDPublishTextListsTheIncludedChanges(t *testing.T) {
 	var out strings.Builder
 	writePublishText(&out, sddpublish.Result{

@@ -18,7 +18,7 @@ import (
 // named constant, rather than duplicating a literal string at every call and
 // assertion site, is what lets both this file and its test check "did the
 // notice fire" without agreeing on prose by coincidence.
-const lastRoleNoticeMarker = "ultimo rol activo"
+const lastRoleNoticeMarker = "último rol activo"
 
 // RunSDDGate is the CLI entry point for `axiom sdd gate <record|show>`
 // (design.md S5.7). Like RunSDDKickoff, it is a thin I/O adapter: gate
@@ -97,7 +97,7 @@ func runSDDGateRecord(args []string, stdout io.Writer) error {
 	// accompanies exit 2 and exit 3 alike, names the deferred and optional roles
 	// still open, and is not repeated when one of them closes later.
 	if outcome.LastRoleClosed != nil && *outcome.LastRoleClosed {
-		if _, err := fmt.Fprintf(stdout, "Aviso: se ha concluido la implementacion del %s del cambio %q; queda abierta la verificacion global de la solucion (RF-RCL-01, RF-RCL-03).%s\n", lastRoleNoticeMarker, parsed.Change, pendingNonBlockingNotice(outcome.PendingNonBlocking)); err != nil {
+		if _, err := fmt.Fprintf(stdout, "Aviso: se ha concluido la implementación del %s del cambio %q; queda abierta la verificación global de la solución (RF-RCL-01, RF-RCL-03).%s\n", lastRoleNoticeMarker, parsed.Change, pendingNonBlockingNotice(outcome.PendingNonBlocking)); err != nil {
 			return err
 		}
 	}

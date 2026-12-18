@@ -62,6 +62,19 @@ func decorateDeferredTasks(status *Status) {
 	status.DeferredTasks = deferredTasksOf(roleTaskPlans(status.ArtifactPaths.Tasks), status.Governance)
 }
 
+// ChangeDeferredTasks proyecta las tareas con marcador y su estado sin resolver todo el status.
+func ChangeDeferredTasks(changeRoot string) ([]DeferredTask, error) {
+	paths, err := ChangeArtifactPaths(changeRoot)
+	if err != nil || len(paths.Tasks) == 0 {
+		return nil, err
+	}
+	governance, err := loadGovernance(changeRoot)
+	if err != nil {
+		return nil, err
+	}
+	return deferredTasksOf(roleTaskPlans(paths.Tasks), governance), nil
+}
+
 // deferredTasksOf lists the deferred tasks of the task plans, plan by plan and in file order, naming
 // each one's tasks file. A task is pending until the integration gate is approved with deployment
 // evidence (deploymentClosesDeferred), and closed afterwards. It returns nil when there is none, so
