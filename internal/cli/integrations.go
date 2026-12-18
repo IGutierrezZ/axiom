@@ -76,11 +76,13 @@ Sale con 0 solo si no queda ninguna operación pendiente ni abandonada; con 1 si
 reactivar o una carpeta que la guarda salta.
 `
 
-const integrationsEmitHelp = `Uso: axiom integrations emit --change <cambio> --event <tipo> [--role <rol>] [--actor <id>] [--cwd <ruta>] [--dry-run] [--json]
+const integrationsEmitHelp = `Uso: axiom integrations emit --change <cambio> --event <tipo> [--role <rol>] [--actor <id>] [--cwd <ruta>] [--dry-run [--assume-approved]] [--json]
 
 Emite a mano un evento del ciclo de vida a los plugins configurados que lo escuchan. Los eventos de
 compuerta (gate.spec.approved, gate.design.approved, role.apply.approved) exigen que la última
-decisión de esa compuerta en gates.yaml sea approved: no se fabrican aprobaciones. Los eventos de rol
+decisión de esa compuerta en gates.yaml sea approved: no se fabrican aprobaciones. Solo el ensayo
+--dry-run --assume-approved admite una compuerta sin aprobar, por ejemplo para ver el PATCH que
+llevaría la Task a «Tech Review» antes de ejecutar axiom sdd gate record. Los eventos de rol
 (role.start, role.apply.approved) exigen --role de un rol del roster sellado. archive exige la
 carpeta archivada del cambio. change.start no se emite a mano en esta versión (lo emitirá C-07-d).
 
@@ -93,6 +95,11 @@ Banderas:
   --dry-run           Ensaya la entrega: cada plugin hace sus lecturas y anota sus escrituras sin
                       enviarlas (plannedWrites) y preview da su resultado (planned, no_writes, failed
                       o plugin_not_configured); no encola nada ni escribe integrations.yaml
+  --assume-approved   Solo con --dry-run y con eventos de compuerta: si la compuerta no está aprobada,
+                      ensaya como si se aprobara ahora (digest vigente, actor por defecto y ordinal
+                      de la próxima aprobación). No escribe gates.yaml ni encola nada; la salida lo
+                      dice y el JSON lleva assumedApproval: true. Con la compuerta ya aprobada usa su
+                      aprobación real. Sin --dry-run es un error de uso
   --json              Imprime el resultado como ` + integrationsEmitSchema + `
 
 Sale con 0 si se entregó todo o si ningún plugin activo escucha el evento; con 1 si algo queda
@@ -373,6 +380,9 @@ type integrationsEmitJSON struct {
 	DryRun        bool                            `json:"dryRun,omitempty"`
 	PlannedWrites []integrations.PlannedWrite     `json:"plannedWrites,omitempty"`
 	Preview       []integrations.PreviewOperation `json:"preview,omitempty"`
+	// AssumedApproval es true cuando el ensayo (`--dry-run --assume-approved`) ha supuesto una
+	// aprobación que gates.yaml no tiene (H-222).
+	AssumedApproval bool `json:"assumedApproval,omitempty"`
 }
 
 func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
@@ -383,9 +393,15 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 	role := flags.String("role", "", "rol del roster sellado")
 	actorFlag := flags.String("actor", "", "actor")
 	dryRun := flags.Bool("dry-run", false, dryRunFlagUsage)
+	assumeApproved := flags.Bool("assume-approved", false, assumeApprovedFlagUsage)
 	asJSON := flags.Bool("json", false, "imprime el resultado como JSON")
 	if code, done := parseIntegrationsFlags(flags, args, integrationsEmitHelp, stdout, stderr); done {
 		return code
+	}
+	if *assumeApproved && !*dryRun {
+		fmt.Fprintf(stderr, "Error: %v.\n", errAssumeApprovedNeedsDryRun)
+		fmt.Fprint(stdout, integrationsEmitHelp)
+		return integrationsExitUsage
 	}
 	if strings.TrimSpace(*change) == "" || strings.TrimSpace(*eventName) == "" {
 		fmt.Fprintln(stderr, "Error: --change y --event son obligatorios. Ejecuta `axiom integrations emit --help`.")
@@ -400,14 +416,14 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 		return integrationsExitFail
 	}
 
-	ev, root, err := buildManualEvent(loc, *change, *eventName, strings.ToLower(strings.TrimSpace(*role)), *actorFlag)
+	ev, root, assumed, err := buildManualEvent(loc, *change, *eventName, strings.ToLower(strings.TrimSpace(*role)), *actorFlag, *assumeApproved)
 	if err != nil {
 		fmt.Fprintf(stderr, "Error: %v\n", err)
 		return integrationsExitFail
 	}
 
 	out := integrationsEmitJSON{Schema: integrationsEmitSchema, Change: *change, Event: string(ev.Type), Key: ev.IdempotencyKey,
-		Delivered: []integrations.OperationReport{}, Pending: []integrations.OperationReport{}, Abandoned: []integrations.OperationReport{}, DryRun: *dryRun}
+		Delivered: []integrations.OperationReport{}, Pending: []integrations.OperationReport{}, Abandoned: []integrations.OperationReport{}, DryRun: *dryRun, AssumedApproval: assumed}
 	if !integrations.HasListeners(loc.Declarations.Integrations, ev.Type) {
 		out.NothingToDo = true
 		if *asJSON {
@@ -424,7 +440,8 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 		return integrationsExitFail
 	}
 	if *dryRun {
-		return printEmitPreview(out, dispatcher.Preview(context.Background(), root, ev), *asJSON, stdout, stderr)
+		notice := assumeApprovedNotice(*assumeApproved, ev.Gate, assumed)
+		return printEmitPreview(out, dispatcher.Preview(context.Background(), root, ev), *asJSON, notice, stdout, stderr)
 	}
 	report := dispatcher.Dispatch(context.Background(), root, ev, integrations.DispatchOptions{Durable: true, PersistOutcome: integrations.PolicyFor(ev.Type).PersistOutcome})
 	if report.Err != nil {
@@ -456,7 +473,7 @@ func runIntegrationsEmit(args []string, stdout, stderr io.Writer) int {
 
 // printEmitPreview imprime la vista previa de `emit --dry-run` (H-82) y devuelve el código: 0 si
 // ninguna entrega habría fallado, 1 en otro caso. Nada se ha escrito ni encolado.
-func printEmitPreview(out integrationsEmitJSON, report integrations.PreviewReport, asJSON bool, stdout, stderr io.Writer) int {
+func printEmitPreview(out integrationsEmitJSON, report integrations.PreviewReport, asJSON bool, notice string, stdout, stderr io.Writer) int {
 	if report.Err != nil {
 		fmt.Fprintf(stderr, "Error: no se ha podido ensayar el evento %s: %v\n", out.Event, report.Err)
 		return integrationsExitFail
@@ -466,6 +483,9 @@ func printEmitPreview(out integrationsEmitJSON, report integrations.PreviewRepor
 		writeIntegrationsJSON(stdout, out)
 	} else {
 		fmt.Fprintf(stdout, "Evento %s del cambio %s (clave %s), en ensayo:\n", out.Event, out.Change, out.Key)
+		if notice != "" {
+			fmt.Fprintln(stdout, notice)
+		}
 		for _, op := range out.Preview {
 			fmt.Fprintf(stdout, "  %s: %s%s\n", op.Plugin, op.Result, errorSuffix(op.Error))
 		}
@@ -483,16 +503,20 @@ func printEmitPreview(out integrationsEmitJSON, report integrations.PreviewRepor
 
 // buildManualEvent valida y construye el evento de `emit`. Devuelve el evento y la carpeta donde se
 // encola. Los eventos de compuerta no se fabrican: toman digest, huella y actor del último registro
-// approved de gates.yaml.
-func buildManualEvent(loc workspace.Location, change, eventName, role, actorFlag string) (integrations.Event, string, error) {
+// approved de gates.yaml. Solo con assume (`--dry-run --assume-approved`, H-222) se ensaya una
+// compuerta sin aprobar con un registro sintético; el tercer valor dice si el registro es supuesto.
+func buildManualEvent(loc workspace.Location, change, eventName, role, actorFlag string, assume bool) (integrations.Event, string, bool, error) {
 	ev, err := integrations.NewEvent(eventName, change)
 	if err != nil {
-		return integrations.Event{}, "", err
+		return integrations.Event{}, "", false, err
 	}
 	if ev.Type == manifest.EventChangeStart {
-		return integrations.Event{}, "", errors.New("change.start no se emite a mano en esta versión: lo emitirá C-07-d (`axiom change start`)")
+		return integrations.Event{}, "", false, errors.New("change.start no se emite a mano en esta versión: lo emitirá C-07-d (`axiom change start`)")
 	}
 	policy := integrations.PolicyFor(ev.Type)
+	if assume && !policy.NeedsApprovedGate {
+		return integrations.Event{}, "", false, fmt.Errorf("--assume-approved solo vale para los eventos de compuerta (gate.spec.approved, gate.design.approved, role.apply.approved), no para %s; ejecuta `axiom integrations emit --help`", ev.Type)
+	}
 
 	ordinary := filepath.Join(loc.PlanningHome, "changes", change)
 	archived, hasArchived := kickoff.ArchivedChangeRoot(loc.WorkspaceRoot, change)
@@ -500,31 +524,31 @@ func buildManualEvent(loc workspace.Location, change, eventName, role, actorFlag
 	switch {
 	case ev.Type == manifest.EventArchive:
 		if !hasArchived {
-			return integrations.Event{}, "", fmt.Errorf("archive exige la carpeta archivada del cambio %q y no existe ninguna bajo openspec/changes/archive/; comprueba el estado con `axiom sdd status --change %s`", change, change)
+			return integrations.Event{}, "", false, fmt.Errorf("archive exige la carpeta archivada del cambio %q y no existe ninguna bajo openspec/changes/archive/; comprueba el estado con `axiom sdd status --change %s`", change, change)
 		}
 		root = archived
 	case isDirectory(ordinary):
 		root = ordinary
 	case hasArchived:
-		return integrations.Event{}, "", fmt.Errorf("el cambio %q está archivado: solo se puede emitir archive; consulta su estado con `axiom sdd status --change %s`", change, change)
+		return integrations.Event{}, "", false, fmt.Errorf("el cambio %q está archivado: solo se puede emitir archive; consulta su estado con `axiom sdd status --change %s`", change, change)
 	default:
-		return integrations.Event{}, "", fmt.Errorf("el cambio %q no existe en %q; ejecuta `axiom sdd status` para ver los cambios activos", change, ordinary)
+		return integrations.Event{}, "", false, fmt.Errorf("el cambio %q no existe en %q; ejecuta `axiom sdd status` para ver los cambios activos", change, ordinary)
 	}
 
 	if policy.NeedsRole {
 		if role == "" {
-			return integrations.Event{}, "", fmt.Errorf("el evento %s exige --role con un rol del roster sellado; ejecuta `axiom integrations emit --help`", ev.Type)
+			return integrations.Event{}, "", false, fmt.Errorf("el evento %s exige --role con un rol del roster sellado; ejecuta `axiom integrations emit --help`", ev.Type)
 		}
 		sealed, err := kickoff.Load(root)
 		if err != nil {
-			return integrations.Event{}, "", err
+			return integrations.Event{}, "", false, err
 		}
 		if sealed == nil {
-			return integrations.Event{}, "", fmt.Errorf("el cambio %q no tiene un kickoff sellado con roster de roles; sella el kickoff con `axiom sdd kickoff seal --change %s --execution-style checkpointed`", change, change)
+			return integrations.Event{}, "", false, fmt.Errorf("el cambio %q no tiene un kickoff sellado con roster de roles; sella el kickoff con `axiom sdd kickoff seal --change %s --execution-style checkpointed`", change, change)
 		}
 		roster := rosterFromKickoff(*sealed)
 		if !gateKeyInRoster(kickoff.RoleApplyGate(role), roster) {
-			return integrations.Event{}, "", fmt.Errorf("el rol %q no pertenece al roster sellado de %q (roster: %s); repite con --role de uno de ellos o consulta el estado con `axiom sdd status --change %s`", role, change, strings.Join(rosterRoleNames(roster), ", "), change)
+			return integrations.Event{}, "", false, fmt.Errorf("el rol %q no pertenece al roster sellado de %q (roster: %s); repite con --role de uno de ellos o consulta el estado con `axiom sdd status --change %s`", role, change, strings.Join(rosterRoleNames(roster), ", "), change)
 		}
 	}
 
@@ -542,15 +566,14 @@ func buildManualEvent(loc workspace.Location, change, eventName, role, actorFlag
 		case manifest.EventRoleApplyApproved:
 			gate = kickoff.RoleApplyGate(role)
 		}
-		record, err := lastGateRecord(root, gate)
+		built, assumed, err := manualGateEvent(loc, root, ev.Type, gate, role, actorFlag, assume)
 		if err != nil {
-			return integrations.Event{}, "", err
+			return integrations.Event{}, "", false, err
 		}
-		built := gateIntegrationEvent(root, ev.Type, role, record)
 		if actorFlag != "" {
 			built.Actor = actorFlag
 		}
-		return built, root, nil
+		return built, root, assumed, nil
 	case ev.Type == manifest.EventRoleStart:
 		ev.Role, ev.Actor, ev.OccurredAt = role, actor, nowUTC()
 		ev.IdempotencyKey = integrations.RoleStartKey(change, role)
@@ -558,7 +581,7 @@ func buildManualEvent(loc workspace.Location, change, eventName, role, actorFlag
 		ev.Actor, ev.OccurredAt = actor, nowUTC()
 		ev.IdempotencyKey = integrations.ArchiveKey(change, filepath.Base(root))
 	}
-	return ev, root, nil
+	return ev, root, false, nil
 }
 
 // lastGateRecord devuelve la última decisión de la compuerta en gates.yaml; debe ser approved.
@@ -567,12 +590,7 @@ func lastGateRecord(changeRoot string, gate kickoff.GateKey) (kickoff.GateRecord
 	if err != nil {
 		return kickoff.GateRecord{}, err
 	}
-	var last *kickoff.GateRecord
-	for i := range ledger.Records {
-		if ledger.Records[i].Gate == gate {
-			last = &ledger.Records[i]
-		}
-	}
+	last := lastDecisionOf(ledger, gate)
 	if last == nil {
 		return kickoff.GateRecord{}, fmt.Errorf("la compuerta %s no tiene ninguna decisión en gates.yaml: emit no fabrica aprobaciones; regístrala con `axiom sdd gate record`", gate)
 	}
