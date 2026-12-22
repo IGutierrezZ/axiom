@@ -52,4 +52,4 @@ Quedan fuera las vulnerabilidades propias de dependencias o herramientas de terc
 
 ## Verificar una release
 
-Cada release estable publica `checksums.txt` firmado con minisign, un SBOM SPDX por archivo y una atestación de procedencia de GitHub. Cómo comprobarlos: [`docs/release-signing.md`](docs/release-signing.md).
+Cada release estable publica `checksums.txt` firmado con minisign, `executable-checksums.txt` con el SHA-256 de cada ejecutable sin comprimir, un SBOM SPDX por archivo y una atestación de procedencia de GitHub. Cómo comprobarlos: [`docs/release-signing.md`](docs/release-signing.md).
