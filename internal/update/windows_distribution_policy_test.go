@@ -1,8 +1,10 @@
 package update
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -162,6 +164,27 @@ func TestReleaseDistributionPolicyAssertionFailsClosed(t *testing.T) {
 			name: "resolved SBOM missing",
 			mutate: func(t *testing.T, root string) {
 				replaceReleasePolicyFile(t, root, filepath.Join("dist", "artifacts.json"), "  {\"name\":\"axiom_0.0.0-SNAPSHOT_linux_arm64.tar.gz.sbom.json\",\"path\":\"dist/axiom_0.0.0-SNAPSHOT_linux_arm64.tar.gz.sbom.json\",\"type\":\"SBOM\",\"extra\":{\"ID\":\"archives\"}},\n", "")
+			},
+		},
+		{
+			name: "executable checksums left out of the signed manifest",
+			mutate: func(t *testing.T, root string) {
+				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "  extra_files:\n    - glob: ./dist/executable-checksums.txt\n\nrelease:\n", "\nrelease:\n")
+			},
+		},
+		{
+			name: "executable checksum hook removed",
+			mutate: func(t *testing.T, root string) {
+				replaceReleasePolicyFile(t, root, ".goreleaser.yaml", "        - ./scripts/release-executable-checksum.sh ", "        - true ")
+			},
+		},
+		{
+			name: "executable checksum differs from the resolved binary",
+			mutate: func(t *testing.T, root string) {
+				output := filepath.Join(root, "dist", "axiom_windows_amd64_v1", "axiom.exe")
+				if err := os.WriteFile(output, []byte("binary changed after hashing\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
 			},
 		},
 		{
@@ -476,11 +499,14 @@ func newReleasePolicyFixture(t *testing.T) string {
 		"go.mod":           readRepositoryFile(t, "go.mod"),
 		"go.sum":           readRepositoryFile(t, "go.sum"),
 		filepath.Join(".github", "workflows", "release.yml"):              readRepositoryFile(t, ".github", "workflows", "release.yml"),
-		filepath.Join("internal", "releasepolicy", "policy.go"):           readRepositoryFile(t, "internal", "releasepolicy", "policy.go"),
 		filepath.Join("internal", "releasepolicycmd", "main.go"):          readRepositoryFile(t, "internal", "releasepolicycmd", "main.go"),
 		filepath.Join("scripts", "verify-release-assets.sh"):              readRepositoryFile(t, "scripts", "verify-release-assets.sh"),
 		filepath.Join("scripts", "verify-release-distribution-policy.sh"): readRepositoryFile(t, "scripts", "verify-release-distribution-policy.sh"),
 		filepath.Join("dist", "artifacts.json"):                           releasePolicyArtifacts(t),
+		filepath.Join("dist", "executable-checksums.txt"):                 releasePolicyExecutableChecksums(t),
+	}
+	for _, name := range []string{"policy.go", "goreleaser_plan.go", "executables.go"} {
+		files[filepath.Join("internal", "releasepolicy", name)] = readRepositoryFile(t, "internal", "releasepolicy", name)
 	}
 	for path, content := range files {
 		fullPath := filepath.Join(root, path)
@@ -496,7 +522,7 @@ func newReleasePolicyFixture(t *testing.T) string {
 		if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(fullPath, []byte("current snapshot output\n"), 0o600); err != nil {
+		if err := os.WriteFile(fullPath, []byte(releasePolicyOutput), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -592,6 +618,19 @@ func replaceReleasePolicyFile(t *testing.T, root, path, old, replacement string)
 	}
 }
 
+// releasePolicyExecutableChecksums returns the executable-checksums.txt of the
+// fixture, where every resolved binary holds releasePolicyOutput.
+func releasePolicyExecutableChecksums(t *testing.T) string {
+	t.Helper()
+	var content strings.Builder
+	for _, published := range []string{
+		"linux_amd64/axiom", "linux_arm64/axiom", "darwin_amd64/axiom", "darwin_arm64/axiom", "windows_amd64/axiom.exe", "windows_arm64/axiom.exe",
+	} {
+		fmt.Fprintf(&content, "%x  axiom_0.0.0-SNAPSHOT_%s\n", sha256.Sum256([]byte(releasePolicyOutput)), published)
+	}
+	return content.String()
+}
+
 func releasePolicyArtifacts(t *testing.T) string {
 	t.Helper()
 	return releasePolicyArtifactsFixture
@@ -620,6 +659,8 @@ const releasePolicyArtifactsFixture = `[
   {"name":"axiom_0.0.0-SNAPSHOT_windows_arm64.zip.sbom.json","path":"dist/axiom_0.0.0-SNAPSHOT_windows_arm64.zip.sbom.json","type":"SBOM","extra":{"ID":"archives"}},
   {"name":"checksums.txt","path":"dist/checksums.txt","type":"Checksum","extra":{}}
 ]`
+
+const releasePolicyOutput = "current snapshot output\n"
 
 const releasePolicyRunID = "release-policy-test-run"
 

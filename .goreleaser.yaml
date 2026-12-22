@@ -28,6 +28,12 @@ builds:
         -s -w
         -X main.version={{ .Version }}
         -X github.com/IGutierrezZ/axiom/v4/internal/update/upgrade.releaseMinisignPublicKeys={{ .Env.MINISIGN_PUBLIC_KEYS_CANONICAL }}
+    # Anota el SHA-256 de cada ejecutable sin comprimir, que es el que ve un EDR
+    # como Cortex, en dist/executable-checksums.txt. Es el mismo fichero de dist/
+    # que se archiva después, así que nada debe modificarlo entre ambos pasos.
+    hooks:
+      post:
+        - ./scripts/release-executable-checksum.sh "{{ .Path }}" "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}/{{ .Name }}"
 
 archives:
   - formats:
@@ -79,6 +85,15 @@ sboms:
 checksum:
   name_template: "checksums.txt"
   algorithm: sha256
+  # Las huellas de los ejecutables van en su propio fichero, y ese fichero en el
+  # manifiesto: la firma minisign y la atestación también lo cubren, y
+  # checksums.txt conserva una sola entrada por archivo.
+  extra_files:
+    - glob: ./dist/executable-checksums.txt
+
+release:
+  extra_files:
+    - glob: ./dist/executable-checksums.txt
 
 # Sign only the checksum manifest. The signed trusted comment binds the exact
 # repository and tag; the updater rejects a valid signature copied from any
