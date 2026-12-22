@@ -45,7 +45,7 @@ Ruta: directa en línea para todas (unidades de menos de 100 líneas, ya entendi
 
 - [x] **T1 · H-238** `wait` nombra los checks fallidos o cancelados en `UNSTABLE`, en los dos scripts (`Show-FailedChecks` y `show_failed_checks`). RED: `TestScriptsAxiomWorktreeWaitNamesTheFailedChecksOfAnUnstablePR` falla en `sh` y `ps1` en sus tres casos («la salida no dice "CodeQL (fallido)"», «…"No he podido consultar los checks"»). GREEN: `go test ./internal/workspace/ -count=1 -run '^TestScriptsAxiomWorktreeWait/^sh$'` y `…/^ps1$'`: `ok` las dos, incluida la prueba anterior de `wait`. Con `gh` real, en Windows PowerShell 5.1 y en Git Bash: la PR #512 da «Govulncheck (fallido)», la #547 ninguno y la #99999 el aviso de consulta fallida.
 - [x] **T2 · H-235** aviso de `go` en `scripts/pre-pr-check.sh` y línea en `CONTRIBUTING.md`. El script no tenía ninguna prueba propia (las de `pr` lo sustituyen por un resguardo): la nueva, en `internal/workspace/scripts_pre_pr_check_test.go`, ejecuta el script real sin `go` en el `PATH`. RED: `TestScriptsPrePRCheckExplainsAMissingGo` reproduce el síntoma («gofmt no pudo analizar algún fichero», «go: command not found», todas las guardas como no pasadas y `[1/3]` ejecutado). GREEN: `go test ./internal/workspace/ -count=1 -run '^TestScriptsPrePRCheckExplainsAMissingGo$'`: `ok`; con Git Bash y sin `go`, el script muestra el aviso y sale con 1.
-- [ ] **T3 · Cierre** `axiom archive integrate --odd scripts-worktree-avisos` y comprobaciones finales.
+- [x] **T3 · Cierre** `axiom archive integrate --odd scripts-worktree-avisos --path .` compuso RF-BRA-25 y `--check` da después `already_integrated`. Comprobaciones finales: `gofmt -l` y `go vet` de `internal/workspace` limpios; todas las pruebas `^TestScripts` del paquete, en cuatro partes: `ok`, sin omitidas; `scripts/pre-pr-check.sh` con Git Bash: «todo en verde»; `scripts/axiom-worktree.ps1` conserva el BOM y los finales LF.
 
 ## Criterios de aceptación
 
@@ -149,4 +149,9 @@ El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `i
 
 ## Progreso
 
-- 2026-12-22: documento creado y T1 y T2 hechas; T3 en curso.
+- 2026-12-22: documento creado y T1, T2 y T3 hechas. Commits: `ddf1c64b5` (T1), `833cd9caf` (T2) y el de cierre (T3).
+- Pendiente: autorización del usuario para publicar, y la CI de la PR (la suite completa y las pruebas de `sh` en Linux y macOS no se han ejecutado en local).
+
+## Candidatos a hallazgo (fuera de alcance)
+
+- **La consulta de los checks obligatorios de `wait` falla en Windows PowerShell 5.1.** `scripts/axiom-worktree.ps1` pasa a `gh pr checks --required` una expresión `--jq` con comillas dobles, que PowerShell 5.1 quita: `gh` responde «function not defined: fail/0» con código 1, y `2>$null` lo oculta. Reproducido con esa expresión y `gh` real. Consecuencia: con un obligatorio fallido, `wait` no lo detecta y agota las consultas (90 min) en lugar de terminar con error, que es lo que exige RF-BRA-25. La prueba no lo ve porque su `gh` es un `.ps1`, que recibe las comillas intactas. El `.sh` no está afectado. Arreglo: la misma expresión sin comillas de `Show-FailedChecks`.
