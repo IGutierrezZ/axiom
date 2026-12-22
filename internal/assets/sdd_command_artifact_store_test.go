@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"io/fs"
 	"regexp"
 	"strings"
 	"testing"
@@ -54,5 +55,30 @@ func TestClaudePersistingSDDCommandsFollowTheReportedStore(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// El almacén no es una preferencia de la persona: ningún agente `sdd-init`,
+// de ningún runtime, puede presentarlo así (H-246).
+func TestSDDInitAgentsDoNotTreatTheStoreAsAPreference(t *testing.T) {
+	checked := 0
+	err := fs.WalkDir(FS, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.Contains(path, "/agents/") || !strings.HasPrefix(entry.Name(), "sdd-init.") {
+			return nil
+		}
+		checked++
+		if strings.Contains(MustRead(path), "user preference") {
+			t.Errorf("%s presenta el almacén como preferencia de la persona", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("WalkDir error = %v", err)
+	}
+	if checked == 0 {
+		t.Error("no se encontró ningún agente sdd-init")
 	}
 }

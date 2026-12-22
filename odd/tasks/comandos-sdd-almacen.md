@@ -46,7 +46,7 @@ Rojo observado antes del arreglo, por regla de la ronda 10. Ejecutor: `go test` 
 Ruta de todas: directa en línea (textos y una prueba, sin disparadores de delegación). Previsión: unas 150 líneas, una PR.
 
 - [x] **T1.** Prueba de contrato, los seis comandos y sus golden.
-- [ ] **T2.** Paso 2 de los agentes `sdd-init` de Claude, Copilot, Cursor y Kiro, con su prueba.
+- [x] **T2.** Paso 2 de los agentes `sdd-init` de Claude, Copilot, Cursor y Kiro, con su prueba.
 - [ ] **T3.** Cierre local: comprobaciones, `axiom archive integrate --odd` y diff listo para revisar.
 
 ## Criterios de aceptación
@@ -60,7 +60,9 @@ Ruta de todas: directa en línea (textos y una prueba, sin disparadores de deleg
 
 - 2026-12-22: worktree creado sobre `main` `8c14aa07b`; documento creado.
 - 2026-12-22: T1. Rojo observado con `go test ./internal/assets -count=1 -run 'TestSDDCommandsDoNotFixAnArtifactStore|TestClaudePersistingSDDCommandsFollowTheReportedStore'`: los seis comandos de Claude con «fija un almacén: "Artifact store mode: engram"» y los seis sin `artifactStore`, `axiom sdd status`, `persistence-contract.md` ni la orden de escribir las dos copias. Los de OpenCode ya cumplían. Verde después, y golden regenerados con `go test ./internal/components -run '^TestGoldenSDD_Claude$' -update`: solo cambian los seis `sdd-claude-cmd-sdd-*.golden` de estos comandos.
+- 2026-12-22: T1 en el commit `9177b0b95`.
+- 2026-12-22: T2. Rojo observado con `go test ./internal/assets -count=1 -run TestSDDInitAgentsDoNot`: los agentes de Claude, Copilot, Cursor y Kiro. Verde después. Ningún golden incrusta ese texto.
 
 ## Siguiente paso
 
-T1.
+T3.
