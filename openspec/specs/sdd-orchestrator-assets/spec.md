@@ -377,8 +377,8 @@ Research MUST be optional before selection; no-request changes MUST skip only th
 
 ### Requirement: Optional Research Lifecycle Parity Across Catalog Agents (RF-ORQ-15)
 
-All source orchestrator templates MUST render equivalent optional research lifecycle guidance; mappings MAY be shared. Every AgentID returned by `catalog.AllAgents()` MUST render that guidance, including Pi/VS Code Copilot/Trae/Kiro using the generic runtime family.
-(Previously: the generic runtime family listed Pi, VS Code Copilot and Trae; Kiro returns to the catalog as `kiro` and uses the generic template.)
+All source orchestrator templates MUST render equivalent optional research lifecycle guidance; mappings MAY be shared. Every AgentID returned by `catalog.AllAgents()` MUST render that guidance, including VS Code Copilot/Trae/Kiro using the generic runtime family.
+(Previously: the generic runtime family also listed Pi, retired from the catalog.)
 
 #### Scenario: Catalog-derived parity test renders all agents
 

@@ -19,11 +19,6 @@ Los adaptadores de agentes DEBEN utilizar rutas y nombres de archivos que conten
 - **CUANDO** se consulta la ruta del archivo de system prompt mediante `SystemPromptFile()`
 - **ENTONCES** el nombre del archivo retornado es `axiom.instructions.md` (ubicado en la carpeta de prompts del usuario)
 
-#### Scenario: Directorio de modelos en Pi
-- **DADO** el adaptador de Pi
-- **CUANDO** se resuelve la configuración de modelos
-- **ENTONCES** la ruta de configuración apunta a `~/.pi/axiom/`
-
 #### Scenario: Archivo de steering en Kiro
 - **DADO** el adaptador de Kiro
 - **CUANDO** se consulta la ruta del archivo de system prompt mediante `SystemPromptFile()`

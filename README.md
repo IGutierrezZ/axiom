@@ -36,7 +36,6 @@ Tus agentes de IA generan código, pero pierden contexto en cada sesión y carec
 
 <sub><strong>COMPATIBLE CON EL AGENTE QUE YA UTILIZAS</strong></sub>
 
-<strong><a href="docs/agents.md#pi">Pi</a></strong> ·
 <strong><a href="docs/agents.md#opencode">OpenCode</a></strong> ·
 <strong><a href="docs/agents.md#claude-code">Claude Code</a></strong> ·
 <strong><a href="docs/agents.md#codex">Codex</a></strong> ·
@@ -101,7 +100,7 @@ Si el modelo tiene que adivinar el siguiente paso, mañana puede proponer uno di
 
 <img width="100%" src="docs/assets/features/agents.png" alt="The installer configuring multiple agents" />
 
-Axiom lleva sus flujos a Pi, OpenCode, Claude Code, Codex y otras integraciones. Cada adaptador usa las capacidades nativas del agente, por lo que funciones como la delegación pueden variar.
+Axiom lleva sus flujos a OpenCode, Claude Code, Codex y otras integraciones. Cada adaptador usa las capacidades nativas del agente, por lo que funciones como la delegación pueden variar.
 
 **[Docs →](docs/agents.md)**
 
@@ -118,7 +117,7 @@ Axiom lleva sus flujos a Pi, OpenCode, Claude Code, Codex y otras integraciones.
 | **Copias de configuración** | Crea respaldos antes de escribir |
 | **Diagnóstico** | `axiom doctor` — comprobación de solo lectura |
 | **Persona** | La persona de Axiom, si se selecciona el componente `persona` |
-| **Asignación de modelos por fase** | Permite asignar modelos por fase en Pi y OpenCode |
+| **Asignación de modelos por fase** | Permite asignar modelos por fase en OpenCode |
 
 > **Every component and skill: [Full breakdown →](docs/components.md)**
 

@@ -32,7 +32,9 @@ Configuración inicial: detecta tus herramientas y configura los agentes y compo
 - Lo opcional es opt-in. CodeGraph no entra en el conjunto por defecto y hay que pedirlo expresamente; si lo eliges, conserva su huella en HOME y Axiom la avisa.
 - El componente de permisos solo añade reglas de denegación (`deny`) y nunca fija modos de autoaprobación. Detalle en [Componentes](components.md).
 - Un directorio cuenta como proyecto de Axiom solo si tiene un `axiom.yaml` propio, o el que se alcanza mediante el puntero `.axiom-workspace` de un multirepo, en él o en un ancestro. Un `openspec/` suelto no basta. Los hooks que Axiom instala (registro de skills, guarda de rama y preflight SDD) no hacen nada fuera de un proyecto así.
-- Cada agente recibe su configuración en las rutas de proyecto que lee (véase [Agentes](agents.md#modo-workspace-por-agente)). Trae, Antigravity y Pi no tienen modo workspace y se omiten con un aviso; Qwen Code ya no se puede elegir ([agentes no disponibles](agents.md#agentes-no-disponibles-de-momento)).
+- Cada agente recibe su configuración en las rutas de proyecto que lee (véase [Agentes](agents.md#modo-workspace-por-agente)). Trae y Antigravity no tienen modo workspace y se omiten con un aviso; Qwen Code ya no se puede elegir ([agentes no disponibles](agents.md#agentes-no-disponibles-de-momento)).
+
+Axiom no instala agentes: solo configura los que detecta en el equipo ([qué pasa con los demás](agents.md#axiom-no-instala-agentes)).
 
 ```bash
 # Conjunto por defecto (Engram, SDD, skills, Context7, permisos y persona) para varios agentes
@@ -69,7 +71,7 @@ The command scans project skills first (`skills/`, `.opencode/skills/`, `.claude
 
 The command writes `.atl/skill-registry.md` and `.atl/.skill-registry.cache.json`. The cache fingerprint includes schema version plus each discovered `SKILL.md` file path, mtime, and size, so normal startup is a cheap cache-hit when skills have not changed.
 
-Codex, Claude Code, and OpenCode installs wire this command into startup/plugin hooks. Pi gets the equivalent behavior from `gentle-pi`; keep those hook/plugin scan roots in sync when changing these discovery rules.
+Codex, Claude Code, and OpenCode installs wire this command into startup/plugin hooks. Keep those hook/plugin scan roots in sync when changing these discovery rules.
 
 El registro es inerte fuera de los proyectos de Axiom, es decir, donde ni el directorio ni ninguno de sus ancestros tiene un `axiom.yaml` (propio o alcanzado por un puntero `.axiom-workspace`). Allí el comando, tanto lanzado a mano como por un hook, termina con código 0 sin crear `.atl/`, sin tocar el `AGENTS.md` del repositorio y sin guardar nada en Engram; con `--quiet` no imprime nada. Así los hooks instalados en tu equipo no ensucian repositorios ajenos. Dentro de un proyecto, la sección `## Skills` de `AGENTS.md` apunta cada skill a una sola carpeta: si una skill existe en `.agents/skills` y en la carpeta propia de un agente, el índice usa la compartida `.agents/skills`; una copia en `skills/` o en una raíz declarada en `axiom.yaml` sigue ganando a ambas.
 
@@ -104,7 +106,7 @@ CodeGraph es opcional: el conjunto por defecto no lo instala y `sync` no lo aña
 
 Tras actualizar el binario, `axiom sync --dry-run` previsualiza los destinos seleccionados y `axiom sync` actualiza sus instrucciones principales de autorización remota. Para elegir un cliente gestionado concreto, por ejemplo, usa `axiom sync --agent opencode`. Estas instrucciones de comportamiento se incorporan siempre, sin necesidad de seleccionar persona, SDD o `--include-permissions`. Exigen autorización explícita del destino, la operación y las credenciales o sesión antes de realizar trabajo remoto o descubrir y reutilizar accesos existentes.
 
-This update covers the 15 non-Pi primary instruction carriers only. Executor roles, named profiles, and Pi's package-owned instructions require separate behavioral coverage. Existing automation modes and remembered approvals may suppress runtime prompts. The guidance is not a sandbox or a fresh-human-per-execution guarantee. Shared settings merging and profile cleanup preserve existing permission-rule order.
+This update covers the primary instruction carriers only. Executor roles, and named profiles require separate behavioral coverage. Existing automation modes and remembered approvals may suppress runtime prompts. The guidance is not a sandbox or a fresh-human-per-execution guarantee. Shared settings merging and profile cleanup preserve existing permission-rule order.
 
 Para activar por separado las solicitudes nativas de autorización de comandos remotos en OpenCode, usa `axiom sync --agent opencode --include-permissions`. De forma predeterminada se solicita autorización para `ssh`, `scp`, `sftp` y `rsync` directos, con o sin argumentos; también se solicita de forma conservadora para `rsync` local. Las restricciones existentes y las autorizaciones personalizadas explícitas siguen teniendo prioridad, por lo que una configuración propia puede permitir comandos remotos. Los valores predeterminados no reescriben esas autorizaciones. Las excepciones por agente y las autorizaciones recordadas también pueden omitir la solicitud.
 
@@ -283,7 +285,7 @@ Checks performed:
 | Identidad git (`project:git_identity`) | Solo si existe `axiom.yaml`. Lee `user.name` y `user.email` (configuración efectiva: local, global o de sistema) en cada repositorio git del proyecto: la carpeta maestra si lo es, el de specs y los de rol. Avisa de los que no la tienen completa, porque las compuertas y el kickoff registrarían el actor `cli`. `setup` da el mismo aviso al terminar |
 | Legado sin adoptar (`project:legacy_sources`) | Solo si `axiom.yaml` declara `sdd.legacy_sources`. Avisa, con el remedio de corregirla o retirarla, de una entrada que no existe, sale del workspace o no se puede recorrer. Una carpeta de más de 2000 ficheros candidatos y los binarios del legado (no se leen) son informativos: aparecen en el detalle y la comprobación pasa, así que un legado bien declarado no deja `doctor` degradado durante la migración. `project:workspace` ya no los suma |
 | Espacio de VS Code (`project:code_workspace`) | Solo con VS Code Copilot instalado y `axiom.yaml`. Avisa de cada `.code-workspace` de la carpeta maestra o de su carpeta padre que no incluye la maestra entre sus raíces: Copilot no cargaría `.github/instructions`, `.github/agents` ni `.mcp.json` de Axiom |
-| Skills del proyecto (`project:skills`) | Solo con raíz de proyecto. Pasa `skillcheck` (perfil portable) por las skills de proyecto y de usuario que escanea el registro e informa de frontmatter roto, referencias rotas, colisiones de nombre entre carpetas (aviso si el contenido difiere, informativo si es copia idéntica), nombres reservados que el registro descarta y registro desactualizado. Es un aviso si hay errores o avisos y nunca un fallo; el alcance por carpeta y el aviso de Pi (las skills llegan por gentle-pi, fuera de Axiom) son informativos. Detalle con `axiom skill check` |
+| Skills del proyecto (`project:skills`) | Solo con raíz de proyecto. Pasa `skillcheck` (perfil portable) por las skills de proyecto y de usuario que escanea el registro e informa de frontmatter roto, referencias rotas, colisiones de nombre entre carpetas (aviso si el contenido difiere, informativo si es copia idéntica), nombres reservados que el registro descarta y registro desactualizado. Es un aviso si hay errores o avisos y nunca un fallo; el alcance por carpeta es informativo. Detalle con `axiom skill check` |
 | Lista de skills y stack (`project:skill_stack`) | Solo con estado de proyecto que guarda una lista `--skills` explícita y algún `roles.*.tech` en `axiom.yaml`. La lista explícita no se filtra por stack (el conjunto por defecto sí): avisa de las skills de stack de esa lista que ninguna tecnología declarada pide, por ejemplo `go-testing` sin `go` ni `golang`. Es un aviso informativo: no cambia la instalación. Si no hacen falta, repite `axiom setup --scope workspace --skills <lista>` sin ellas |
 
 Each check reports **pass**, **warn**, or **fail** with an optional remedy hint. Run `doctor` first when troubleshooting an unexpected install or sync result.
@@ -376,10 +378,10 @@ El botón de añadir proyecto abre un modal que da de alta un proyecto con su co
 - **Ruta y nombre** del proyecto.
 - **Topología**, `monorepo-embedded` o `multirepo`. Con multirepo aparece el **repositorio de especificaciones**, una ruta relativa a la carpeta del proyecto (obligatoria, distinta de la propia carpeta y dentro de ella). Si no existe, el alta lo crea (sin `git init`), escribe en él `axiom.yaml` y `openspec/` y deja en la carpeta del proyecto el puntero `.axiom-workspace` (`config: <repo>/axiom.yaml`). Después comprueba el resultado con el mismo localizador que usan los demás comandos.
 - **Roles**, opcionales: identificador, nombre, repositorios (rutas relativas separadas por comas), tecnologías y si es no bloqueante, que se escribe como `deferred`. Sin roles se crea uno `fullstack`.
-- **Adaptadores**, opcionales, que se instalan en el proyecto en modo workspace. Los que solo tienen configuración global (Pi, Antigravity y Trae) aparecen deshabilitados con el motivo. No elegir ninguno es válido: el proyecto queda sin adaptadores y se pueden instalar después con `axiom install --scope workspace`.
+- **Adaptadores**, opcionales, que se instalan en el proyecto en modo workspace. Los que solo tienen configuración global (Antigravity y Trae) y los que no se detectan en este equipo aparecen deshabilitados con el motivo. No elegir ninguno es válido: el proyecto queda sin adaptadores y se pueden instalar después con `axiom install --scope workspace`.
 - **Preferencias personales**: modo de trabajo y raíz de worktrees. Se guardan en tu hub, no en `axiom.yaml`.
 
-Todo se valida antes de escribir nada. Los errores de formulario (ruta vacía, claves repetidas, repositorios absolutos o fuera del proyecto, repositorio de specs inválido) se avisan en el propio modal, y el servidor repite la validación y responde con `400` y la lista completa de violaciones, que el modal muestra una por línea; no se crea ni registra nada. Un adaptador que no existe o no admite workspace también se rechaza antes de escribir.
+Todo se valida antes de escribir nada. Los errores de formulario (ruta vacía, claves repetidas, repositorios absolutos o fuera del proyecto, repositorio de specs inválido) se avisan en el propio modal, y el servidor repite la validación y responde con `400` y la lista completa de violaciones, que el modal muestra una por línea; no se crea ni registra nada. Un adaptador que no existe, no admite workspace o no se detecta en el equipo también se rechaza antes de escribir.
 
 Los adaptadores se instalan después de escribir el proyecto, en su carpeta y con el mismo código que `axiom install --scope workspace`, sin depender del directorio desde el que se lanzó el dashboard. Si la instalación falla, el proyecto queda creado y registrado, y el modal se cierra con un aviso que explica el fallo; no se deshace nada.
 
@@ -429,16 +431,16 @@ Se conservan los 5 respaldos sin fijar más recientes: cuando `install`, `sync` 
 
 En **Ecosistema → Agentes** aparecen los agentes que se pueden instalar en el proyecto, con dos marcas:
 
-- **Detectado**: su configuración global existe en este equipo.
+- **Detectado**: el agente está instalado en este equipo o existe su carpeta de configuración de usuario. Uno no detectado no se puede instalar en el proyecto: la fila pide instalar antes el agente.
 - **En el proyecto**: figura en `installed_agents` del `.axiom/state.json` del proyecto abierto. La lista del estado global no cuenta.
 
-No se listan los agentes que Axiom no admite (Qwen Code) ni los que solo tienen configuración global (Trae, Antigravity, Pi y Copilot CLI), salvo que ya figuren instalados en el proyecto. `GET /api/agents` sigue devolviendo el catálogo completo, con `supported`, `workspace` y el motivo (`reason`).
+No se listan los agentes que Axiom no admite (Qwen Code) ni los que solo tienen configuración global (Trae, Antigravity y Copilot CLI), salvo que ya figuren instalados en el proyecto. `GET /api/agents` sigue devolviendo el catálogo completo, con `supported`, `workspace` y el motivo (`reason`).
 
 **Detectar de nuevo**, en la cabecera del bloque, vuelve a buscar los agentes en el equipo (por ejemplo, tras instalar uno) sin recargar el resto de la pantalla. Si falla la instalación de un agente, la causa queda en una fila bajo él hasta que se instale bien o recargues la página.
 
 Mientras el proyecto no registra su lista (solo la escribe `axiom install`), `axiom sync` trabaja con los agentes que detecta en la carpeta de usuario sin guardarlos, y `axiom doctor` avisa en `state:json`. La pantalla lo dice.
 
-El botón **Instalar** aparece en los agentes que aún no están en el proyecto. Antes de instalar, la pantalla pide confirmación: la instalación escribe en el repositorio y, según el agente, en la carpeta de usuario.
+El botón **Instalar** aparece en los agentes detectados que aún no están en el proyecto. Antes de instalar, la pantalla pide confirmación: la instalación escribe en el repositorio y, según el agente, en la carpeta de usuario.
 
 La instalación equivale a `axiom install --scope workspace --agent <id>` en la carpeta del proyecto, con el conjunto de componentes por defecto. Añade el agente a `installed_agents` sin quitar los ya registrados. Desinstalar y la instalación global no se hacen desde la UI.
 
@@ -776,7 +778,7 @@ flowchart LR
 ```
 
 The retired `sdd-verify-validate` command is no longer required or available;
-reports are diagnostics, not certificates. Gentle Pi companion work is separate.
+reports are diagnostics, not certificates.
 
 ### Optional SDD research
 

@@ -72,3 +72,30 @@ El binario `gentle-ai` DEBE actuar como un envoltorio ligero que emite una adver
 - **ENTONCES** en `stderr` se emite un mensaje indicando que `gentle-ai` está deprecado y unificado en `axiom`
 - **Y** en `stdout` se emite la salida esperada del comando ejecutado
 - **Y** el código de salida coincide con el resultado de la operación
+### Requirement: Axiom Solo Configura Agentes Detectados y No Instala Ninguno (RF-TUI-04)
+
+Axiom NO DEBE instalar ni proporcionar ningún agente, ni ejecutar órdenes que instalen paquetes de un agente. Un agente se da por detectado cuando su programa está instalado o existe su carpeta de configuración de usuario, según su adaptador.
+
+- `axiom install --agent` y `axiom sync --agent` DEBEN fallar antes de escribir nada si alguno de los agentes pedidos no se detecta, nombrando solo los que faltan. NO DEBEN recortar la lista en silencio.
+- `axiom install` sin `--agent` DEBE configurar solo agentes detectados; sin ninguno, DEBE fallar antes de escribir y decirlo.
+- `axiom sync` sin `--agent` DEBE omitir con un aviso los agentes registrados que no se detectan, sincronizar el resto y conservarlos en el estado del proyecto.
+
+#### Scenario: Pedir un agente que no está en el equipo no escribe nada
+
+- **DADO** un equipo donde se detecta Trae y no se detecta Cursor
+- **CUANDO** se ejecuta `axiom install --agent trae-ide,cursor`
+- **ENTONCES** la orden falla y nombra `cursor`
+- **Y** no se escribe ningún fichero ni se lanza ninguna orden
+
+#### Scenario: Sin agentes detectados no se elige todo el catálogo
+
+- **DADO** un equipo sin ningún agente detectado
+- **CUANDO** se ejecuta `axiom install` sin `--agent`
+- **ENTONCES** la orden falla, dice que no se detecta ningún agente y no escribe nada
+
+#### Scenario: Sincronizar omite y conserva los registrados que faltan
+
+- **DADO** un proyecto que registra `claude-code` y `cursor` en un equipo donde solo se detecta Claude Code
+- **CUANDO** se ejecuta `axiom sync`
+- **ENTONCES** se sincroniza Claude Code y se avisa de que `cursor` se omite
+- **Y** el estado del proyecto sigue registrando los dos
