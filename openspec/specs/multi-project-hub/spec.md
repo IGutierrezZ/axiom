@@ -211,7 +211,7 @@ El servidor HTTP del dashboard DEBE exponer endpoints bajo `/api/projects`:
 ### Requirement: Componente UI Selector de Proyectos y Pantalla de Bienvenida (RF-HUB-06)
 
 La interfaz web (SPA) DEBE incorporar:
-1. **Selector Desplegable en el Navbar:** Muestra el nombre del proyecto activo actual con un icono de switch. Al desplegarlo, lista los proyectos disponibles con acceso rápido para alternar entre ellos y un botón "+ Añadir Proyecto".
+1. **Selector Desplegable en el Navbar:** Muestra el nombre del proyecto activo actual con un icono de switch. Al desplegarlo, lista los proyectos disponibles con acceso rápido para alternar entre ellos y un botón "+ Añadir Proyecto". El proyecto marcado en la lista DEBE ser el que el dashboard sirve (la carpeta con la que se lanzó o la última elegida en el selector), aunque el hub tenga otro como activo: `active_workspace` de `GET /api/projects` lleva el ID de ese proyecto. Si la carpeta servida no está registrada, `active_workspace` va vacío y no se marca ninguno. Consultar la lista NO DEBE cambiar el proyecto activo del hub. Cuando el nombre mostrado se repite entre los proyectos registrados, el botón del selector DEBE mostrar además la ruta abreviada del proyecto servido, con la misma abreviatura que la lista; con un nombre único NO DEBE mostrarla.
 2. **Modal de Registro de Proyecto:** Formulario simple para ingresar la ruta de un repositorio y agregarlo al catálogo, con los campos de preferencias personales de worktree: el modo (`worktree` por defecto, `in_place` o `ask`) y la raíz de worktrees, mostrando el valor por defecto que se aplicará si se deja vacía.
 3. **Estado "Zero-Config / Welcome":** Si el proyecto seleccionado o la carpeta donde se lanzó la UI no cuenta con `axiom.yaml`, la UI NO muestra un error 500 ni pantalla en blanco; muestra una tarjeta visual informativa:
    - *"Este repositorio no está gobernado con Axiom aún."*
@@ -219,7 +219,7 @@ La interfaz web (SPA) DEBE incorporar:
    - Botón de acción: *"[ Inicializar Proyecto con Axiom ]"*.
 
 El alta de 1 clic de la tarjeta no pregunta la topología y registra un `monorepo-embedded`, así que la tarjeta SOLO DEBE ofrecerla cuando la carpeta está dentro de un repositorio git y no tiene repositorios git en sus subdirectorios directos. Si no se cumple, la tarjeta DEBE ocultar ese botón, decir el motivo y ofrecer «Añadir proyecto…» con la carpeta ya indicada. Como defensa, `POST /api/projects/init` sin topología sobre esa carpeta DEBE rechazarse con 400 y la violación, sin escribir nada; con topología explícita (el formulario de registro) la regla no se aplica. Tras un alta por la UI, la interfaz DEBE olvidar los datos del proyecto anterior (como al cambiar de proyecto) antes de recargar.
-(Previously: el botón de 1 clic se ofrecía en cualquier carpeta sin `axiom.yaml` y registraba un `monorepo-embedded` también en una carpeta maestra con repositorios git dentro o fuera de git)
+(Previously: la lista marcaba el proyecto activo del hub, que podía no ser el que se veía, y el botón no distinguía proyectos con el mismo nombre)
 
 #### Scenario: Navegación a proyecto no inicializado
 - **DADO** que la UI se abre en una carpeta de un repositorio git sin `axiom.yaml` y sin repositorios git dentro
@@ -238,6 +238,23 @@ El alta de 1 clic de la tarjeta no pregunta la topología y registra un `monorep
 - **CUANDO** el usuario abre el modal "+ Añadir Proyecto"
 - **ENTONCES** el formulario incluye el selector de modo con `worktree` preseleccionado y el campo de raíz de worktrees con su valor por defecto visible
 - **Y** al confirmar, la petición a `/api/projects/add` incluye las preferencias elegidas
+
+#### Scenario: El selector marca el proyecto servido y no el activo del hub
+- **DADO** un hub con los proyectos `uno` y `dos`, y `dos` como proyecto activo
+- **CUANDO** se abre el dashboard con `axiom ui --path <uno>`
+- **ENTONCES** `GET /api/projects` devuelve en `active_workspace` el ID de `uno` y el selector marca `uno`
+- **Y** el proyecto activo del hub sigue siendo `dos`
+
+#### Scenario: Una carpeta sin registrar no marca ningún proyecto
+- **DADO** un dashboard que sirve una carpeta que no está en el hub, y otro proyecto activo en él
+- **CUANDO** el cliente envía `GET /api/projects`
+- **ENTONCES** `active_workspace` está vacío y el selector no marca ninguna fila
+
+#### Scenario: El botón distingue dos proyectos con el mismo nombre
+- **DADO** dos proyectos registrados con el nombre «Demo App» en carpetas distintas
+- **CUANDO** el dashboard sirve uno de ellos
+- **ENTONCES** el botón del selector muestra «Demo App» y la ruta abreviada de ese proyecto
+- **Y** con un nombre que no se repite, el botón no muestra la ruta
 
 ### Requirement: Preferencias Personales de Worktree por Proyecto en el Hub (RF-HUB-07)
 
