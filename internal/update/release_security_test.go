@@ -120,7 +120,7 @@ func TestReleaseAssetVerifierPreservesReadOnlyRotationVerification(t *testing.T)
 	if runtime.GOOS != "linux" {
 		t.Skip("release verification runtime is Ubuntu-specific")
 	}
-	for _, command := range []string{"bash", "jq", "sha256sum"} {
+	for _, command := range []string{"bash", "jq", "sha256sum", "tar", "unzip"} {
 		if _, err := exec.LookPath(command); err != nil {
 			t.Skipf("%s is unavailable: %v", command, err)
 		}
@@ -146,7 +146,7 @@ printf '%s\n' "$*" >>"$GH_CALL_LOG"
 tag=${RELEASE_VERIFICATION_TAG:-$GITHUB_REF_NAME}
 if [[ "$1" == api && "$2" == "repos/$GITHUB_REPOSITORY/releases/tags/$tag" ]]; then
   cat <<JSON
-{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[{"name":"axiom_1.2.3_darwin_amd64.tar.gz"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz"},{"name":"axiom_1.2.3_linux_amd64.tar.gz"},{"name":"axiom_1.2.3_linux_arm64.tar.gz"},{"name":"axiom_1.2.3_windows_amd64.zip"},{"name":"axiom_1.2.3_windows_arm64.zip"},{"name":"axiom_1.2.3_darwin_amd64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_linux_amd64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_linux_arm64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_windows_amd64.zip.sbom.json"},{"name":"axiom_1.2.3_windows_arm64.zip.sbom.json"},{"name":"axiom-release-provenance-v1.tar.gz"},{"name":"checksums.txt"},{"name":"checksums.txt.minisig"}]}
+{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[{"name":"axiom_1.2.3_darwin_amd64.tar.gz"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz"},{"name":"axiom_1.2.3_linux_amd64.tar.gz"},{"name":"axiom_1.2.3_linux_arm64.tar.gz"},{"name":"axiom_1.2.3_windows_amd64.zip"},{"name":"axiom_1.2.3_windows_arm64.zip"},{"name":"axiom_1.2.3_darwin_amd64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_darwin_arm64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_linux_amd64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_linux_arm64.tar.gz.sbom.json"},{"name":"axiom_1.2.3_windows_amd64.zip.sbom.json"},{"name":"axiom_1.2.3_windows_arm64.zip.sbom.json"},{"name":"axiom-release-provenance-v1.tar.gz"},{"name":"executable-checksums.txt"},{"name":"checksums.txt"},{"name":"checksums.txt.minisig"}]}
 JSON
   exit 0
 fi
@@ -168,18 +168,7 @@ if [[ "$1" == release && "$2" == download && "$3" == "$tag" ]]; then
   done
   [[ -n "$directory" ]]
   mkdir -p "$directory"
-  for platform in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
-    printf 'archive %s\n' "$platform" >"$directory/axiom_1.2.3_${platform}.tar.gz"
-  done
-  for platform in windows_amd64 windows_arm64; do
-    printf 'archive %s\n' "$platform" >"$directory/axiom_1.2.3_${platform}.zip"
-  done
-  for archive in "$directory"/axiom_1.2.3_*; do
-    printf '{"spdxVersion":"SPDX-2.3"}\n' >"$archive.sbom.json"
-  done
-  printf 'release provenance\n' >"$directory/axiom-release-provenance-v1.tar.gz"
-  (cd "$directory" && sha256sum axiom_1.2.3_*.tar.gz axiom_1.2.3_*.zip axiom_1.2.3_*.sbom.json axiom-release-provenance-v1.tar.gz >checksums.txt)
-  printf 'test signature\n' >"$directory/checksums.txt.minisig"
+  cp "$RELEASE_ASSETS"/* "$directory"/
   exit 0
 fi
 exit 64
@@ -206,6 +195,7 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 		verificationTag string
 		setExplicitTag  bool
 		unattested      string
+		executables     func([]string) []string
 		wantSuccess     bool
 		wantOutput      string
 	}{
@@ -258,6 +248,30 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 			unattested:  "axiom_1.2.3_windows_arm64.zip.sbom.json",
 			wantOutput:  "build provenance attestation does not verify for axiom_1.2.3_windows_arm64.zip.sbom.json",
 		},
+		{
+			name:        "executable checksum of other bytes fails closed",
+			githubRef:   "v1.2.3",
+			workflowRef: releaseWorkflowRef,
+			executables: func(lines []string) []string {
+				lines[0] = strings.Repeat("0", 64) + lines[0][64:]
+				return lines
+			},
+			wantOutput: "no coincide con el ejecutable del archivo publicado",
+		},
+		{
+			name:        "missing executable checksum fails closed",
+			githubRef:   "v1.2.3",
+			workflowRef: releaseWorkflowRef,
+			executables: func(lines []string) []string { return lines[1:] },
+			wantOutput:  "ejecutables repetidos, ausentes o inesperados",
+		},
+		{
+			name:        "repeated executable checksum fails closed",
+			githubRef:   "v1.2.3",
+			workflowRef: releaseWorkflowRef,
+			executables: func(lines []string) []string { return append(lines, lines[0]) },
+			wantOutput:  "ejecutables repetidos, ausentes o inesperados",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := os.WriteFile(ghLog, nil, 0o600); err != nil {
@@ -269,7 +283,7 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 			for _, value := range os.Environ() {
 				name, _, _ := strings.Cut(value, "=")
 				switch name {
-				case "PATH", "GH_CALL_LOG", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_REF_NAME", "GITHUB_WORKFLOW_REF", "MINISIGN_PUBLIC_KEYS", "EXPECTED_SIGNING_KEY", "RELEASE_VERIFICATION_TAG", "UNATTESTED_SUBJECT":
+				case "PATH", "GH_CALL_LOG", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_REF_NAME", "GITHUB_WORKFLOW_REF", "MINISIGN_PUBLIC_KEYS", "EXPECTED_SIGNING_KEY", "RELEASE_VERIFICATION_TAG", "UNATTESTED_SUBJECT", "RELEASE_ASSETS":
 					continue
 				}
 				environment = append(environment, value)
@@ -284,6 +298,7 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 				"MINISIGN_PUBLIC_KEYS="+firstKey+","+signingKey,
 				"EXPECTED_SIGNING_KEY="+signingKey,
 				"UNATTESTED_SUBJECT="+tc.unattested,
+				"RELEASE_ASSETS="+writeReleaseAssets(t, tc.executables),
 			)
 			if tc.setExplicitTag {
 				command.Env = append(command.Env, "RELEASE_VERIFICATION_TAG="+tc.verificationTag)
@@ -307,8 +322,9 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 			}
 			lines := strings.Split(strings.TrimSpace(string(calls)), "\n")
 			// The API read, the download, then one attestation check for each
-			// of the 7 archives and 6 SBOMs in the signed manifest.
-			if len(lines) != 15 || !strings.HasPrefix(lines[0], "api repos/") || !strings.HasPrefix(lines[1], "release download v1.2.3 ") {
+			// of the 7 archives, the 6 SBOMs and the executable checksums in the
+			// signed manifest.
+			if len(lines) != 16 || !strings.HasPrefix(lines[0], "api repos/") || !strings.HasPrefix(lines[1], "release download v1.2.3 ") {
 				t.Fatalf("release verifier used commands outside the approved read-only surface: %q", lines)
 			}
 			for _, line := range lines[2:] {
@@ -316,8 +332,8 @@ printf 'repo=%s;tag=%s\n' "$GITHUB_REPOSITORY" "${RELEASE_VERIFICATION_TAG:-$GIT
 					t.Fatalf("release verifier used commands outside the approved read-only surface: %q", line)
 				}
 			}
-			if output := string(output); !strings.Contains(output, "authenticated 7 archives and 6 SBOMs for v1.2.3") {
-				t.Fatalf("release verification output = %q, want the archive and SBOM census", output)
+			if output := string(output); !strings.Contains(output, "autenticados 7 archivos, 6 SBOM y 6 ejecutables de v1.2.3") {
+				t.Fatalf("release verification output = %q, want the archive, SBOM and executable census", output)
 			}
 		})
 	}
@@ -431,6 +447,7 @@ func TestReleaseSecurityScriptsAreSyntacticallyValidAndFailClosed(t *testing.T) 
 				`axiom-release-provenance-v1.tar.gz`,
 				`checksums.txt.minisig`,
 				`${archive}.sbom.json`,
+				`executable-checksums.txt`,
 				`gh attestation verify`,
 				`--signer-workflow "$signer_workflow"`,
 				`--source-ref "$signer_ref"`,

@@ -50,7 +50,9 @@ for archive in "${archives[@]}"; do
   [[ "$archive" == axiom-release-provenance-v1.tar.gz ]] && continue
   sboms+=("${archive}.sbom.json")
 done
-subjects=("${archives[@]}" "${sboms[@]}")
+# Las huellas de los ejecutables sin comprimir, también bajo el manifiesto firmado.
+executable_manifest=executable-checksums.txt
+subjects=("${archives[@]}" "${sboms[@]}" "$executable_manifest")
 expected_assets=("${subjects[@]}" checksums.txt checksums.txt.minisig)
 
 # Las atestaciones de procedencia las firma el job de publicación del mismo flujo
@@ -107,9 +109,38 @@ done
 mapfile -t manifest_assets < <(awk 'NF == 2 { print $2 }' "$download_dir/checksums.txt" | LC_ALL=C sort)
 mapfile -t sorted_subjects < <(printf '%s\n' "${subjects[@]}" | LC_ALL=C sort)
 if ! diff -u <(printf '%s\n' "${sorted_subjects[@]}") <(printf '%s\n' "${manifest_assets[@]}"); then
-  die "signed manifest has duplicate, missing, or unexpected archive or SBOM entries"
+  die "el manifiesto firmado tiene entradas repetidas, ausentes o inesperadas"
 fi
 (cd "$download_dir" && sha256sum --check --strict checksums.txt)
+
+# Cada huella de executable-checksums.txt debe ser la del ejecutable que va dentro
+# del archivo publicado. Se extrae en una carpeta con el nombre del archivo, que es
+# la ruta que cita el fichero.
+extract_dir=$work/executables
+executables=()
+for archive in "${archives[@]}"; do
+  case "$archive" in
+    axiom-release-provenance-v1.tar.gz) continue ;;
+    *.zip)
+      executable=${archive%.zip}/axiom.exe
+      mkdir -p "$extract_dir/${executable%/*}"
+      unzip -q "$download_dir/$archive" axiom.exe -d "$extract_dir/${executable%/*}" ||
+        die "$archive no contiene axiom.exe" ;;
+    *)
+      executable=${archive%.tar.gz}/axiom
+      mkdir -p "$extract_dir/${executable%/*}"
+      tar -xzf "$download_dir/$archive" -C "$extract_dir/${executable%/*}" axiom ||
+        die "$archive no contiene axiom" ;;
+  esac
+  executables+=("$executable")
+done
+mapfile -t published_executables < <(awk '{ print $2 }' "$download_dir/$executable_manifest" | LC_ALL=C sort)
+mapfile -t sorted_executables < <(printf '%s\n' "${executables[@]}" | LC_ALL=C sort)
+if ! diff -u <(printf '%s\n' "${sorted_executables[@]}") <(printf '%s\n' "${published_executables[@]}"); then
+  die "$executable_manifest tiene ejecutables repetidos, ausentes o inesperados"
+fi
+(cd "$extract_dir" && sha256sum --check --strict "$download_dir/$executable_manifest") ||
+  die "una huella de $executable_manifest no coincide con el ejecutable del archivo publicado"
 
 # Build provenance (SLSA) for every signed subject, from the exact signer
 # workflow and ref, on a GitHub-hosted runner.
@@ -122,4 +153,4 @@ for subject in "${subjects[@]}"; do
     die "build provenance attestation does not verify for $subject"
 done
 
-printf 'remote release verification: authenticated %d archives and %d SBOMs for %s\n' "${#archives[@]}" "${#sboms[@]}" "$tag"
+printf 'remote release verification: autenticados %d archivos, %d SBOM y %d ejecutables de %s\n' "${#archives[@]}" "${#sboms[@]}" "${#executables[@]}" "$tag"
