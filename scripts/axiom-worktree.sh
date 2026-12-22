@@ -12,7 +12,8 @@
 #                          Antes de subir la rama ejecuta el scripts/pre-pr-check.sh del worktree (gofmt,
 #                          guardas transversales y deadcode); si falla, no sube la rama ni crea la PR
 #   wait <slug> [--lane l]            espera a que GitHub deje fusionar la PR de la rama del cambio
-#                          (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS) o la PR ya está fusionada. Termina
+#                          (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS) o la PR ya está fusionada. Con
+#                          UNSTABLE nombra los checks fallidos o cancelados, que no la bloquean. Termina
 #                          con error si la PR tiene conflictos, está desfasada, es borrador o está cerrada, si
 #                          falla un check obligatorio o si se agotan las consultas (una cada
 #                          AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto; AXIOM_WORKTREE_WAIT_LIMIT consultas, 180
@@ -171,6 +172,26 @@ change_branch() {
         exit 1
     fi
     printf '%s\n' "$found"
+}
+
+# Nombra los checks fallidos o cancelados de una PR `UNSTABLE` (H-238). Es informativo: si la
+# consulta falla, avisa y `wait` termina igual. La expresión de `--jq` es la del .ps1, que no
+# puede llevar comillas. $3 es un fichero temporal para el error de gh.
+show_failed_checks() {
+    local checks failed
+    if ! checks="$(gh pr checks "$1" --repo "$2" --json name,bucket --jq '.[] | [.bucket, .name] | @tsv' 2>"$3")"; then
+        echo "[AVISO] No he podido consultar los checks de la PR de $1: $(tr -s '[:space:]' ' ' < "$3" | sed 's/ *$//')"
+        return 0
+    fi
+    failed="$(printf '%s\n' "$checks" | awk -F '\t' '
+        $1 == "fail" { print "  - " $2 " (fallido)" }
+        $1 == "cancel" { print "  - " $2 " (cancelado)" }')"
+    if [ -z "$failed" ]; then
+        echo "[INFO] Ningún check figura como fallido ni cancelado: puede quedar alguno informativo sin terminar."
+        return 0
+    fi
+    echo "[AVISO] Checks fallidos o cancelados de la PR de $1:"
+    printf '%s\n' "$failed"
 }
 
 # HOST/OWNER/REPO de origin (https o ssh) para no depender de 'gh repo set-default'.
@@ -360,6 +381,7 @@ case "$VERB" in
             fi
             case "$STATE" in
                 CLEAN|UNSTABLE|HAS_HOOKS)
+                    if [ "$STATE" = "UNSTABLE" ]; then show_failed_checks "$BRANCH" "$GH_REPO" "$VIEW_ERR"; fi
                     echo "[OK] La PR de $BRANCH se puede fusionar (mergeStateStatus: $STATE). Un check informativo fallido no la bloquea."
                     exit 0
                     ;;

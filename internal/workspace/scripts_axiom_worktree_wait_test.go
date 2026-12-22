@@ -90,6 +90,83 @@ func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
 	}
 }
 
+// H-238: con `UNSTABLE` la PR se puede fusionar, pero `wait` nombra cada check fallido o
+// cancelado: un aviso real (una alerta de CodeQL) no debe quedar oculto tras un éxito genérico.
+func TestScriptsAxiomWorktreeWaitNamesTheFailedChecksOfAnUnstablePR(t *testing.T) {
+	cases := []struct {
+		label, checks string
+		want, reject  []string
+	}{
+		{
+			"nombra los fallidos y los cancelados", "pass:Unit Tests;fail:CodeQL;cancel:Windows Full Suite (rest, 2);skipping:Darwin Runtime",
+			[]string{"CodeQL (fallido)", "Windows Full Suite (rest, 2) (cancelado)"}, []string{"Unit Tests", "Darwin Runtime"},
+		},
+		{
+			"ninguno fallido", "pass:Unit Tests;pending:Windows Runtime",
+			[]string{"Ningún check figura como fallido ni cancelado"}, []string{"Unit Tests", "(fallido)", "(cancelado)"},
+		},
+		{
+			"la consulta de los checks falla", "ERR503",
+			[]string{"No he podido consultar los checks", "HTTP 503"}, []string{"Ningún check"},
+		},
+	}
+
+	for name, run := range map[string]func(t *testing.T, f *wrapperFixture) (string, string, int){
+		"sh": func(t *testing.T, f *wrapperFixture) (string, string, int) {
+			return f.run(t, bashPath(t), "scripts/axiom-worktree.sh", "wait", "demo", "--lane", "odd")
+		},
+		"ps1": func(t *testing.T, f *wrapperFixture) (string, string, int) {
+			return f.run(t, powerShellPath(t), powerShellArgs(filepath.Join("scripts", "axiom-worktree.ps1"), "wait", "demo", "-Lane", "odd")...)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newWrapperFixture(t)
+			if name == "sh" {
+				f.installBashStubs(t)
+			} else {
+				f.installPowerShellStubs(t)
+			}
+			f.writeJSON(t, "status.json", demoChange(f, "fix/demo", "main", false))
+			base := f.env
+
+			for _, tc := range cases {
+				t.Run(tc.label, func(t *testing.T) {
+					if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
+						t.Fatal(err)
+					}
+					f.env = append(append([]string{}, base...),
+						"AXIOM_STUB_MERGE_STATES=UNSTABLE",
+						"AXIOM_STUB_CHECKS="+tc.checks,
+						"AXIOM_WORKTREE_POLL_SECONDS=0",
+						"AXIOM_WORKTREE_WAIT_LIMIT=2",
+					)
+					defer func() { f.env = base }()
+
+					stdout, stderr, code := run(t, f)
+					out := stdout + stderr
+					if code != 0 || !strings.Contains(out, "se puede fusionar") {
+						t.Fatalf("un check no obligatorio no bloquea: wait salió con %d\n%s", code, out)
+					}
+					for _, want := range tc.want {
+						if !strings.Contains(out, want) {
+							t.Errorf("la salida no dice %q:\n%s", want, out)
+						}
+					}
+					for _, reject := range tc.reject {
+						if strings.Contains(out, reject) {
+							t.Errorf("la salida no debe decir %q:\n%s", reject, out)
+						}
+					}
+					// Sin comillas dobles en `--jq`: PowerShell 5.1 no las pasa intactas a un ejecutable.
+					if log := f.logText(t); !strings.Contains(log, "--json name,bucket --jq .[] | [.bucket, .name] | @tsv") {
+						t.Errorf("wait no consultó los checks con la expresión sin comillas:\n%s", log)
+					}
+				})
+			}
+		})
+	}
+}
+
 // `pr` ya no presenta `gh pr checks --required --watch` como criterio de PR lista: remite a `wait`.
 func TestScriptsAxiomWorktreePrPointsToWait(t *testing.T) {
 	for _, name := range []string{"axiom-worktree.sh", "axiom-worktree.ps1"} {

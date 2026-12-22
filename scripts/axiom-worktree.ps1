@@ -17,6 +17,7 @@
                              la rama ni crea la PR
     wait <slug> [-Lane l]           espera a que GitHub deje fusionar la PR de la rama del cambio
                              (`mergeStateStatus` CLEAN, UNSTABLE o HAS_HOOKS) o la PR ya está fusionada.
+                             Con UNSTABLE nombra los checks fallidos o cancelados, que no la bloquean.
                              Termina con error si la PR tiene conflictos, está desfasada, es borrador o está
                              cerrada, si falla un check obligatorio o si se agotan las consultas (una cada
                              AXIOM_WORKTREE_POLL_SECONDS, 30 por defecto; AXIOM_WORKTREE_WAIT_LIMIT consultas,
@@ -151,6 +152,30 @@ function Get-GhRepo {
     param([string]$Dir)
     $url = ([string](git -C $Dir remote get-url origin 2>$null)).Trim() -replace '\.git$', ''
     return $url -replace '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:[^@/]+@)?([^/:]+)[:/]', '$1/'
+}
+
+# Nombra los checks fallidos o cancelados de una PR `UNSTABLE` (H-238). Es informativo: si la
+# consulta falla, avisa y `wait` termina igual. La expresión de `--jq` no lleva comillas, que
+# PowerShell 5.1 no pasa intactas a un ejecutable; por eso el filtro se hace aquí.
+function Show-FailedChecks {
+    param([string]$Branch, [string]$GhRepo)
+    $output = @(& gh pr checks $Branch --repo $GhRepo --json 'name,bucket' --jq '.[] | [.bucket, .name] | @tsv' 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        $reason = (@($output | ForEach-Object { "$_".Trim() }) -join ' ').Trim()
+        Warn "No he podido consultar los checks de la PR de $Branch`: $reason"
+        return
+    }
+    $labels = @{ fail = 'fallido'; cancel = 'cancelado' }
+    $failed = @($output | ForEach-Object {
+        $bucket, $name = "$_" -split "`t", 2
+        if ($name -and $labels.ContainsKey($bucket)) { "$name ($($labels[$bucket]))" }
+    })
+    if ($failed.Count -eq 0) {
+        Info "Ningún check figura como fallido ni cancelado: puede quedar alguno informativo sin terminar."
+        return
+    }
+    Warn "Checks fallidos o cancelados de la PR de $Branch`:"
+    foreach ($check in $failed) { Write-Host "  - $check" -ForegroundColor Yellow }
 }
 
 # Retira la carpeta de un worktree del cambio que `done` dejó vacía (y la del cambio en `-wt`, si
@@ -381,6 +406,7 @@ switch ($Verb) {
             if ($state -ne $previous) { Info "Consulta $i de $limit`: mergeStateStatus $state." }
             switch ($state) {
                 { $_ -in 'CLEAN', 'UNSTABLE', 'HAS_HOOKS' } {
+                    if ($state -eq 'UNSTABLE') { Show-FailedChecks $branch $ghRepo }
                     Ok "La PR de $branch se puede fusionar (mergeStateStatus: $state). Un check informativo fallido no la bloquea."
                     exit 0
                 }

@@ -161,7 +161,9 @@ esac
 	// `pr view` devuelve, consulta a consulta, los estados de AXIOM_STUB_MERGE_STATES (el
 	// último se repite) y `pr checks` los nombres de AXIOM_STUB_FAILED_CHECKS. Un estado
 	// `X:Y` imprime `mergeStateStatus` y `state` en dos líneas, como `--jq '.mergeStateStatus, .state'`;
-	// `ERR503` falla como un error del servidor y `NOTFOUND` como una rama sin PR.
+	// `ERR503` falla como un error del servidor y `NOTFOUND` como una rama sin PR. Sin
+	// `--required`, `pr checks` devuelve los `resultado:nombre` de AXIOM_STUB_CHECKS, separados
+	// por `;`, como `--jq '.[] | [.bucket, .name] | @tsv'`, o falla si vale `ERR503`.
 	gh := `#!/usr/bin/env bash
 echo "gh $*" >> "$AXIOM_STUB_LOG"
 case "$1 $2" in
@@ -176,6 +178,11 @@ case "$1 $2" in
     esac
     echo "$tok" | tr ':' '\n' ;;
   "pr checks")
+    if [[ " $* " != *" --required "* ]]; then
+      if [ "${AXIOM_STUB_CHECKS:-}" = "ERR503" ]; then echo "HTTP 503: Service Unavailable" >&2; exit 1; fi
+      printf '%s' "${AXIOM_STUB_CHECKS:-}" | tr ';' '\n' | sed $'s/:/\t/'
+      exit 0
+    fi
     if [ -n "${AXIOM_STUB_FAILED_CHECKS:-}" ]; then echo "$AXIOM_STUB_FAILED_CHECKS"; fi ;;
 esac
 exit 0
@@ -219,6 +226,11 @@ if ($args[0] -eq 'pr' -and $args[1] -eq 'view') {
     if ($token -eq 'ERR503') { Write-Error 'HTTP 503: Service Unavailable'; exit 1 }
     if ($token -eq 'NOTFOUND') { Write-Error ('no pull requests found for branch ' + $args[2]); exit 1 }
     $token -split ':'
+}
+if ($args[0] -eq 'pr' -and $args[1] -eq 'checks' -and $args -notcontains '--required') {
+    if ($env:AXIOM_STUB_CHECKS -eq 'ERR503') { Write-Error 'HTTP 503: Service Unavailable'; exit 1 }
+    "$env:AXIOM_STUB_CHECKS" -split ';' | Where-Object { $_ } | ForEach-Object { $_ -replace '^([^:]+):', ('$1' + [char]9) }
+    exit 0
 }
 if ($args[0] -eq 'pr' -and $args[1] -eq 'checks' -and $env:AXIOM_STUB_FAILED_CHECKS) { $env:AXIOM_STUB_FAILED_CHECKS }
 exit 0
