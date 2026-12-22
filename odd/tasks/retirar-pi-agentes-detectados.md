@@ -39,7 +39,7 @@ Desactivado (`openspec/config.yaml`: `strict_tdd: false`). En este equipo no se 
 - [x] **T1.** Retirar Pi del código, las pruebas y los assets. Ruta: escritor delegado, para proteger el contexto de la sesión principal (unos 55 ficheros).
 - [x] **T2.** Configurar solo agentes detectados en `install`, `sync` y dashboard, con pruebas. Ruta: en línea, después de T1 (comparten `run.go`, `sync.go` y `validate.go`).
 - [x] **T3.** Documentación, notas de migración y specs vivas (`axiom archive integrate --odd retirar-pi-agentes-detectados`). Ruta: en línea.
-- [ ] **T4.** Comprobaciones locales, PR y CI en verde.
+- [x] **T4.** Comprobaciones locales, PR y CI en verde.
 
 ## Criterios de aceptación
 
@@ -376,11 +376,11 @@ Los adaptadores de agentes DEBEN utilizar rutas y nombres de archivos que conten
 - **T1**, `b6256051b` (escritor delegado): Pi fuera del código, las pruebas y los assets, junto con los comandos de instalación que quedaban sin llamantes. `go vet ./...` (Windows, Linux, macOS y `real_agent_e2e`), `gofmt -l` y ratchet limpios. Efectos: la migración desde `~/.gentle-ai` ya no mueve `pi-codegraph.json` y `.pi/skills` sale de las raíces del registro de skills.
 - **T2**, `9ba89911d` (en línea): `agents.IsDetected` decide en `install`, `sync` y dashboard. `go vet` de los paquetes tocados, `gofmt -l` y ratchet limpios. Pruebas nuevas sin ejecutar en local: las valida la CI.
 - **T3** (en línea): documentación sin Pi, notas en `docs/releases/notas-retirada-pi.md` y spec viva integrada. En `change-branch-lifecycle` se corrigen además a mano dos líneas de prosa (principios y fuera de alcance) que nombraban Pi: no pertenecen a ningún requisito y la delta no las alcanza.
-- **T4**, en curso: PR https://github.com/IGutierrezZ/axiom/pull/551. La primera CI falló en nueve pruebas y ninguna señalaba un error de la detección: cifras de agentes que contaban a Pi (README y tres pruebas), líneas base de tamaños y de rechazos sin bajar, el rechazo de agente no detectado sin una orden de salida reconocible, dos pruebas de `doctor` con Cursor, que no tiene ejecutable que comprobar, y una de `sync` que leía el `XDG_CONFIG_HOME` de la máquina. Corregidas en un commit aparte.
+- **T4**: PR https://github.com/IGutierrezZ/axiom/pull/551. La primera CI falló en nueve pruebas y ninguna señalaba un error de la detección: cifras de agentes que contaban a Pi (README y tres pruebas), líneas base de tamaños y de rechazos sin bajar, el rechazo de agente no detectado sin una orden de salida reconocible, dos pruebas de `doctor` con Cursor, que no tiene ejecutable que comprobar, y una de `sync` que leía el `XDG_CONFIG_HOME` de la máquina. Corregidas en `8b6e04059`, con todos los checks de la PR en verde.
 
 ## Siguiente paso
 
-T4: CI en verde. La fusión la decide el usuario.
+Ninguno: cambio cerrado. El usuario autorizó la fusión con la CI en verde.
 
 ## Identificadores asignados
 
