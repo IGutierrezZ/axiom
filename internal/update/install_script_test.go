@@ -130,8 +130,8 @@ func TestInstallScriptsGoInstallPackageMatchesModuleMajor(t *testing.T) {
 		script  string
 		pattern string
 	}{
-		{"install.sh", `local go_package="github.com/${GITHUB_OWNER}/${GITHUB_REPO}/` + major + `/cmd/${BINARY_NAME}@${version}"`},
-		{"install.ps1", `$goPackage = "github.com/$GITHUB_OWNER/$GITHUB_REPO/` + major + `/cmd/$BINARY_NAME@$version"`},
+		{"install.sh", `local go_package="github.com/${GITHUB_OWNER}/${GITHUB_REPO}/` + major + `/cmd/${BINARY_NAME}@latest"`},
+		{"install.ps1", `$goPackage = "github.com/$GITHUB_OWNER/$GITHUB_REPO/` + major + `/cmd/$BINARY_NAME@latest"`},
 	}
 	stale := regexp.MustCompile(`/v[0-9]+/cmd/`)
 	for _, tc := range cases {
