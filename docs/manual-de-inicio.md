@@ -979,6 +979,20 @@ Este comando asegura que los prompts, agentes locales (`opencode.json`) y herram
 
 Los agentes consultan el código con CodeGraph directamente: por su MCP, que Axiom registra cuando eliges CodeGraph al instalar (no se instala por defecto), y por su CLI (`codegraph explore "<consulta>"`). Axiom no tiene comandos ni panel propios de análisis semántico. Para preparar o refrescar el índice de un proyecto, usa la CLI de CodeGraph en su raíz: `codegraph init` la primera vez y `codegraph index` después de refactorizaciones mayores.
 
+El índice es `.codegraph/codegraph.db`, es local de cada máquina y no se versiona. La carpeta `.codegraph/` sola no es un índice: si falta ese fichero, hay que inicializar.
+
+Si tu repositorio versiona `.codegraph/.gitignore`, usa el formato actual de CodeGraph:
+
+```gitignore
+# CodeGraph data files — local to each machine, not for committing.
+# Ignore everything in .codegraph/ except this file itself, so transient
+# files (the database, daemon.pid, sockets, logs) never show up in git.
+*
+!.gitignore
+```
+
+CodeGraph (comprobado en la 1.6.7) sustituye el formato antiguo que él mismo generaba, sin la línea `*`, al inicializar y al abrir el índice. Por eso `axiom codegraph init` puede dejar ese fichero modificado en `git status`. No es un error: confirma el cambio en un commit una vez y no se repetirá. Los demás ficheros de `.codegraph/` que ya estén versionados, como `config.json`, siguen en git.
+
 ### Automatización Post-Archivado y Scripts de Soporte
 
 Para acelerar el flujo tras finalizar un incremento o generar una release:

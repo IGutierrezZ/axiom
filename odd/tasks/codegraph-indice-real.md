@@ -42,7 +42,7 @@ Motivo: ninguna capacidad de `openspec/specs/` fija el texto de la guía de Code
 Ruta de todas: directa en línea (unidades de menos de 100 líneas, sin disparadores de delegación). Previsión: unas 130 líneas, una PR.
 
 - [x] **T1.** Pasos 3 a 6 de la guía con `codegraph.db` y pruebas en `tool_test.go`.
-- [ ] **T2.** `docs/manual-de-inicio.md`: formato recomendado de `.codegraph/.gitignore` versionado.
+- [x] **T2.** `docs/manual-de-inicio.md`: formato recomendado de `.codegraph/.gitignore` versionado.
 - [ ] **T3.** Cierre: `axiom archive integrate --odd`, comprobaciones y evidencia.
 
 ## Criterios de aceptación
@@ -54,4 +54,5 @@ Ruta de todas: directa en línea (unidades de menos de 100 líneas, sin disparad
 ## Progreso
 
 - 2026-12-22: worktree creado sobre `main` `8c14aa07b`; documento creado.
-- 2026-12-22: T1. Rojo antes del cambio: `go test ./internal/components/communitytool -count=1 -run 'TestCodeGraphGuidance|TestInjectCodeGraphGuidance'` → fallan `TestCodeGraphGuidanceContainsLazyInitAndUsageRules` (falta «Check for `<project-root>/.codegraph/codegraph.db`») y `TestCodeGraphGuidanceChecksTheIndexNotTheFolder` (4 frases ausentes y 5 condiciones sobre la carpeta). Verde después: `go test ./internal/components/communitytool -count=1` → `ok`; `./internal/components/sdd -run 'CodeGraph|Guidance'`, `./internal/cli -run CodeGraph` y `./internal/sizeratchet` → `ok`; `gofmt -l` y `go vet` del paquete, limpios.
+- 2026-12-22: T1 (commit `ac41dc482`). Rojo antes del cambio: `go test ./internal/components/communitytool -count=1 -run 'TestCodeGraphGuidance|TestInjectCodeGraphGuidance'` → fallan `TestCodeGraphGuidanceContainsLazyInitAndUsageRules` (falta «Check for `<project-root>/.codegraph/codegraph.db`») y `TestCodeGraphGuidanceChecksTheIndexNotTheFolder` (4 frases ausentes y 5 condiciones sobre la carpeta). Verde después: `go test ./internal/components/communitytool -count=1` → `ok`; `./internal/components/sdd -run 'CodeGraph|Guidance'`, `./internal/cli -run CodeGraph` y `./internal/sizeratchet` → `ok`; `gofmt -l` y `go vet` del paquete, limpios.
+- 2026-12-22: T2. Sección «CodeGraph en Uso Directo» del manual, contrastada con `GITIGNORE_CONTENT` e `isStaleDefaultGitignore` de CodeGraph 1.6.7. `go test ./internal/workspace -count=1 -run Doc` → `ok`.
