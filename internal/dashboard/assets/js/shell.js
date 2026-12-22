@@ -8,6 +8,7 @@ import { doctorSummary, sourceData, refreshOverview, POLLED_SOURCES, onProjectRe
 import { hrefFor } from './core/router.js';
 import { state, on } from './core/state.js';
 import { topologyLabel } from './core/projectform.js';
+import { projectTrigger } from './core/projects.js';
 import { isAutoCheckEnabled, setAutoCheckEnabled, describeRemoteCheck, describeRepo, oldestLastFetch } from './core/remotecheck.js';
 
 const ROUTE_LABELS = {
@@ -320,7 +321,13 @@ export function renderProjectBlock() {
   subEl.textContent = `${topologyLabel(ws.topology) || 'Monorepo'} ·${roles} ${roles === 1 ? 'rol' : 'roles'}`;
   const words = String(ws.name || '?').split(/[\s_\-./\\]+/).filter(Boolean);
   initialsEl.textContent = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
-  trigger.setAttribute('aria-label', `Cambiar de proyecto: ${ws.name || 'Workspace'}`);
+  // La ruta solo se ve cuando hay proyectos con el mismo nombre (H-237).
+  const { pathLabel, title, label } = projectTrigger(ws, state.projects);
+  const pathEl = $('#ws-path');
+  pathEl.textContent = pathLabel;
+  pathEl.title = title;
+  pathEl.hidden = !pathLabel;
+  trigger.setAttribute('aria-label', label);
 }
 
 // initShell enlaza lo propio de la estructura. Las acciones que dependen de
@@ -332,6 +339,7 @@ export function initShell({ onRefresh, reloadWorkspace, onPoll = () => {} }) {
   initSpecsPull(reloadWorkspace);
   initRemoteCheck();
   on('workspace', renderProjectBlock);
+  on('projects', renderProjectBlock);
   on('overview', renderSyncBanner);
   on('overview', renderNavBadges);
 

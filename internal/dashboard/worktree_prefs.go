@@ -84,12 +84,20 @@ func (s *Service) activeProjectRecord() (*hub.WorkspaceRecord, error) {
 		return nil, err
 	}
 	root := s.getRootPath()
-	for i := range records {
-		if pathidentity.SameDirectory(records[i].Path, root) || strings.EqualFold(filepath.Clean(records[i].Path), filepath.Clean(root)) {
-			return &records[i], nil
-		}
+	if rec := recordForRoot(records, root); rec != nil {
+		return rec, nil
 	}
 	return nil, &projectNotRegisteredError{path: root}
+}
+
+// recordForRoot devuelve la entrada de records cuya carpeta es root, o nil si no hay ninguna.
+func recordForRoot(records []hub.WorkspaceRecord, root string) *hub.WorkspaceRecord {
+	for i := range records {
+		if pathidentity.SameDirectory(records[i].Path, root) || strings.EqualFold(filepath.Clean(records[i].Path), filepath.Clean(root)) {
+			return &records[i]
+		}
+	}
+	return nil
 }
 
 // GetActiveWorktreePrefs devuelve las preferencias de worktree, guardadas y efectivas, del

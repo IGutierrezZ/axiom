@@ -41,8 +41,27 @@ export function projectEntries(projects) {
   }));
 }
 
-// projectListHtml pinta las filas del selector. El proyecto activo se reconoce
-// por id o por ruta, como hace /api/projects.
+// El proyecto marcado se reconoce por id o por ruta, como hace /api/projects.
+const isMarked = (p, key) => p.id === key || p.path === key;
+
+// projectTrigger da los textos del botón del selector. La ruta solo aparece si el
+// nombre no basta (H-237): el proyecto que se sirve comparte nombre con otro, u otro
+// proyecto registrado se llama como el nombre mostrado (el de axiom.yaml, que puede
+// diferir del guardado en el hub).
+export function projectTrigger(ws, data) {
+  const name = ws.name || 'Workspace';
+  const entries = projectEntries(data && data.projects);
+  const served = entries.find(p => isMarked(p, data.active_workspace));
+  const ambiguous = Boolean(served && served.duplicate) || entries.some(p => p !== served && nameKey(p) === nameKey({ name }));
+  const pathLabel = ambiguous ? shortPath(ws.root) : '';
+  return {
+    pathLabel,
+    title: pathLabel ? String(ws.root) : '',
+    label: `Cambiar de proyecto: ${name}${pathLabel ? ` (${pathLabel})` : ''}`
+  };
+}
+
+// projectListHtml pinta las filas del selector y marca el proyecto que se sirve.
 export function projectListHtml(data) {
   const entries = projectEntries(data && data.projects);
   if (entries.length === 0) {
@@ -50,7 +69,7 @@ export function projectListHtml(data) {
   }
   const activeKey = data.active_workspace;
   return entries.map(p => {
-    const active = p.id === activeKey || p.path === activeKey;
+    const active = isMarked(p, activeKey);
     const title = p.title ? ` title="${escapeHtml(p.title)}"` : '';
     const duplicate = p.duplicate ? ' data-duplicate="true"' : '';
     const sub = p.pathLabel ? `<span class="project-item-path dim">${escapeHtml(p.pathLabel)}</span>` : '';
