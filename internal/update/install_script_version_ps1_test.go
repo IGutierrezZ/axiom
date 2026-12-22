@@ -57,7 +57,8 @@ Report 'main' { Main -Version v1.2.3 }
 Report 'mainenv' { $env:AXIOM_VERSION = 'v1.2.4'; try { Main } finally { Remove-Item Env:AXIOM_VERSION } }
 Report 'mainlatest' { Main }
 Report 'mainbad' { Main -Version 1.2.3 }
-Report 'mainbeta' { Main -Version v1.2.3 -Channel beta }
+Report 'mainbeta' { Main -Channel beta }
+Report 'mainchannelenv' { $env:AXIOM_CHANNEL = 'beta'; try { Main } finally { Remove-Item Env:AXIOM_CHANNEL } }
 Report 'maingo' { Main -Version v1.2.3 -Method go }
 `
 	// The whole script does not fit in -EncodedCommand: it runs from a file.
@@ -96,14 +97,22 @@ Report 'maingo' { Main -Version v1.2.3 -Method go }
 		"mainenv":      func(v string) bool { return v == "ERROR INSTALL:v1.2.4" },
 		"mainlatest":   func(v string) bool { return v == "ERROR INSTALL:" },
 		// El formato se comprueba en Main, antes de llegar a la instalación.
-		"mainbad":  refused,
-		"mainbeta": onlyBinary,
-		"maingo":   onlyBinary,
+		"mainbad": refused,
+		// El canal beta se retiró: -Channel es un parámetro desconocido y AXIOM_CHANNEL se
+		// ignora con un aviso.
+		"mainbeta": func(v string) bool {
+			return strings.HasPrefix(v, "ERROR ") && strings.Contains(v, "Channel") && !strings.Contains(v, "INSTALL")
+		},
+		"mainchannelenv": func(v string) bool { return v == "ERROR INSTALL:" },
+		"maingo":         onlyBinary,
 	}
 	for name, ok := range expectations {
 		value, present := results[name]
 		if !present || !ok(value) {
 			t.Errorf("%s = %q (present %v)\n%s", name, value, present, output)
 		}
+	}
+	if got := strings.Count(string(output), "AXIOM_CHANNEL=beta ya no tiene efecto"); got != 1 {
+		t.Errorf("el aviso de AXIOM_CHANNEL aparece %d veces, quiero 1\n%s", got, output)
 	}
 }

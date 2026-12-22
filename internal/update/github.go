@@ -27,19 +27,6 @@ type githubRelease struct {
 	Prerelease bool   `json:"prerelease"`
 }
 
-type githubCommit struct {
-	SHA     string `json:"sha"`
-	HTMLURL string `json:"html_url"`
-	// Commit carries the committer date so the beta main-head check can tell
-	// whether a local pseudo-version build is already ahead of the fetched
-	// commit instead of offering every prefix mismatch as an update.
-	Commit struct {
-		Committer struct {
-			Date time.Time `json:"date"`
-		} `json:"committer"`
-	} `json:"commit"`
-}
-
 // resolveGitHubToken returns a GitHub token for API auth, trying in order:
 // 1. GITHUB_TOKEN env var
 // 2. GH_TOKEN env var (gh CLI convention)
@@ -86,59 +73,6 @@ func fetchLatestRelease(ctx context.Context, owner, repo string) (githubRelease,
 	}
 
 	return release, nil
-}
-
-// fetchCommit resuelve ref (la rama `main` o `tags/vX.Y.Z`) al commit al que
-// apunta. Con una etiqueta anotada devuelve el commit, no el objeto etiqueta.
-func fetchCommit(ctx context.Context, owner, repo, ref string) (githubCommit, error) {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/commits/%s", owner, repo, ref)
-
-	resp, err := doGitHubRequest(ctx, url)
-	if err != nil {
-		return githubCommit{}, err
-	}
-	defer resp.Body.Close()
-
-	if err := checkGitHubResponse(resp, owner, repo); err != nil {
-		return githubCommit{}, err
-	}
-
-	var commit githubCommit
-	if err := json.NewDecoder(resp.Body).Decode(&commit); err != nil {
-		return githubCommit{}, fmt.Errorf("decode github commit: %w", err)
-	}
-	return commit, nil
-}
-
-// githubCommitComparison es lo que se usa de `GET /compare/<base>...<head>`:
-// status es `ahead` cuando head avanza base, y `behind`, `diverged` o
-// `identical` en los demás casos.
-type githubCommitComparison struct {
-	Status   string `json:"status"`
-	AheadBy  int    `json:"ahead_by"`
-	BehindBy *int   `json:"behind_by"`
-}
-
-// compareCommits compara dos commits ya resueltos, nunca referencias móviles.
-// `per_page=1` acota la lista de commits; los contadores cubren todo el rango.
-func compareCommits(ctx context.Context, owner, repo, base, head string) (githubCommitComparison, error) {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/compare/%s...%s?per_page=1", owner, repo, base, head)
-
-	resp, err := doGitHubRequest(ctx, url)
-	if err != nil {
-		return githubCommitComparison{}, err
-	}
-	defer resp.Body.Close()
-
-	if err := checkGitHubResponse(resp, owner, repo); err != nil {
-		return githubCommitComparison{}, err
-	}
-
-	var comparison githubCommitComparison
-	if err := json.NewDecoder(resp.Body).Decode(&comparison); err != nil {
-		return githubCommitComparison{}, fmt.Errorf("decodificar la comparación de commits de GitHub: %w", err)
-	}
-	return comparison, nil
 }
 
 func doGitHubRequest(ctx context.Context, url string) (*http.Response, error) {

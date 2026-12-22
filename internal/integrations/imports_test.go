@@ -115,7 +115,7 @@ func TestImportsDirection(t *testing.T) {
 		assertNoImporters(t, filepath.Join(root, "internal", "dashboard"), pkg("internal/cli"),
 			"el panel recibe de cmd/axiom las órdenes de la CLI (dashboard.SetCommands)")
 		assertNoImporters(t, filepath.Join(root, "internal", "update", "upgrade"), pkg("internal/cli"),
-			"el actualizador solo necesita el canal, que vive en internal/channel")
+			"el actualizador no depende de los verbos de la CLI")
 	})
 
 	t.Run("ni internal/dashboard ni internal/update/upgrade dependen de internal/cli por otra vía", func(t *testing.T) {

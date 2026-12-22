@@ -158,27 +158,6 @@ export function presentUpgradeError(err) {
   return lines.filter(Boolean).join('\n');
 }
 
-// mainCheckView presenta «Buscar en main» (GET /api/system/version/main): si la cabeza
-// de main va por delante del Axiom instalado. Un binario de release no lleva commit
-// y no se puede comparar; aun así se dice cuál es la cabeza de main.
-export function mainCheckView(info) {
-  const mine = (info && (info.installed || info.current)) || '';
-  const latest = (info && info.latest) || '';
-  switch (info && info.status) {
-    case 'update_available':
-      return { tone: 'warn', label: 'commits nuevos', text: `main va por delante: ${mine} → ${latest}. Para instalarlo, elige el canal Main y pulsa Actualizar.` };
-    case 'up_to_date':
-      return { tone: 'ok', label: 'al día', text: `Tu Axiom ya está en la cabeza de main (${latest}).` };
-    case 'dev_build':
-      return { tone: 'neutral', label: 'sin comparar', text: 'Es una compilación de desarrollo: no se compara con main.' };
-    default:
-      if (latest.startsWith('main@')) {
-        return { tone: 'neutral', label: 'sin comparar', text: `La cabeza de main es ${latest}. Tu Axiom (${mine}) no se compiló desde main y no se puede comparar.` };
-      }
-      return { tone: 'bad', label: 'sin respuesta', text: 'No se pudo consultar main. Inténtalo más tarde.' };
-  }
-}
-
 // ---- Agentes -----------------------------------------------------------------------------
 
 // visibleAgents deja en la tabla de Agentes los que se pueden usar en el proyecto: los
@@ -268,7 +247,7 @@ export function operationOutcome(kind, data, failed) {
 export const STABLE_RELEASE_TAG = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 // upgradeVersionInput lee el campo «Versión» de «Actualizar herramientas»: vacío es la
-// última versión del canal; si no, la versión a la que se lleva Axiom o el motivo por el
+// última versión publicada; si no, la versión a la que se lleva Axiom o el motivo por el
 // que no vale, con el mismo texto que el servidor.
 export function upgradeVersionInput(raw) {
   const version = String(raw ?? '').trim();
@@ -284,7 +263,7 @@ export function upgradeVersionConfirm(version, check) {
   const bare = String(version).replace(/^v/, '');
   const projects = (check && Array.isArray(check.projects)) ? check.projects : [];
   const unread = !!(check && check.error);
-  const lines = [`Axiom pasará a ${version}, también si es anterior a la instalada. Solo cambia Axiom, en el canal estable, con la misma verificación de firma y checksum que una actualización.`];
+  const lines = [`Axiom pasará a ${version}, también si es anterior a la instalada. Solo cambia Axiom, con la misma verificación de firma y checksum que una actualización.`];
   if (unread) {
     lines.push(`Aviso: no se pudo leer el registro de proyectos (${check.error}); no se comprueba su axiom.min_version.`);
   } else if (projects.length) {

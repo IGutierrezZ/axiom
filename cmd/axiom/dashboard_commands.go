@@ -41,7 +41,7 @@ func dashboardCommands() dashboard.Commands {
 			return result.ChangedFiles, nil
 		},
 		RunArgsFrom:           app.RunArgsFrom,
-		RunUpgradeReport:      app.RunUpgradeReportWithChannel,
+		RunUpgradeReport:      app.RunUpgradeReport,
 		RegenerateSkillsIndex: app.RegenerateSkillsIndex,
 		RunSkillIndex:         app.RunSkillIndex,
 		RunUpgradeTo:          app.RunUpgradeReportTo,

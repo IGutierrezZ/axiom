@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
-	"github.com/IGutierrezZ/axiom/v4/internal/channel"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
@@ -14,7 +13,6 @@ import (
 type InstallInput struct {
 	Selection model.Selection
 	Scope     InstallScope
-	Channel   channel.InstallChannel
 	DryRun    bool
 }
 
@@ -55,12 +53,7 @@ func NormalizeInstallFlags(flags InstallFlags, detection system.DetectionResult)
 		return InstallInput{}, err
 	}
 
-	channel, err := channel.ResolveInstallChannel(flags.Channel)
-	if err != nil {
-		return InstallInput{}, err
-	}
-
-	return InstallInput{Selection: selection, Scope: scope, Channel: channel, DryRun: flags.DryRun}, nil
+	return InstallInput{Selection: selection, Scope: scope, DryRun: flags.DryRun}, nil
 }
 
 func normalizeComponents(values []string) ([]model.ComponentID, error) {

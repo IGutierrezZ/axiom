@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IGutierrezZ/axiom/v4/internal/channel"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
@@ -17,7 +16,6 @@ func TestParseInstallFlagsSupportsCSVAndRepeated(t *testing.T) {
 		"--component", "engram,sdd",
 		"--component", "skills",
 		"--skill", "sdd-apply",
-		"--channel", "beta",
 		"--dry-run",
 	})
 	if err != nil {
@@ -35,14 +33,14 @@ func TestParseInstallFlagsSupportsCSVAndRepeated(t *testing.T) {
 	if !flags.DryRun {
 		t.Fatalf("DryRun = false, want true")
 	}
-	if flags.Channel != "beta" {
-		t.Fatalf("Channel = %q, want beta", flags.Channel)
-	}
 }
 
-func TestInstallChannelHelpMentionsNightly(t *testing.T) {
-	if !strings.Contains(installChannelHelp, "nightly") {
-		t.Fatalf("installChannelHelp = %q, want nightly mentioned", installChannelHelp)
+// El canal beta se retiró sin lápida: --channel es una opción desconocida como
+// cualquier otra y la instalación se rechaza antes de tocar nada.
+func TestParseInstallFlagsRejectsRetiredChannelFlag(t *testing.T) {
+	_, err := ParseInstallFlags([]string{"--agent", "claude-code", "--channel", "beta"})
+	if err == nil || !strings.Contains(err.Error(), "channel") {
+		t.Fatalf("ParseInstallFlags(--channel beta) error = %v, se esperaba el rechazo de la opción", err)
 	}
 }
 
@@ -82,9 +80,6 @@ func TestNormalizeInstallFlagsDefaults(t *testing.T) {
 	if !reflect.DeepEqual(input.Selection, want) {
 		t.Fatalf("selection = %#v, want %#v", input.Selection, want)
 	}
-	if input.Channel != channel.ChannelStable {
-		t.Fatalf("Channel = %q, want %q", input.Channel, channel.ChannelStable)
-	}
 }
 
 func TestNormalizeInstallFlagsAcceptsBundledSkills(t *testing.T) {
@@ -99,16 +94,6 @@ func TestNormalizeInstallFlagsAcceptsBundledSkills(t *testing.T) {
 	want := []model.SkillID{model.SkillSystemicIssueTriage, model.SkillGoTesting}
 	if !reflect.DeepEqual(input.Selection.Skills, want) {
 		t.Fatalf("skills = %v, want %v", input.Selection.Skills, want)
-	}
-}
-
-func TestNormalizeInstallFlagsChannelBeta(t *testing.T) {
-	input, err := NormalizeInstallFlags(InstallFlags{Channel: "beta"}, system.DetectionResult{})
-	if err != nil {
-		t.Fatalf("NormalizeInstallFlags() error = %v", err)
-	}
-	if input.Channel != channel.ChannelBeta {
-		t.Fatalf("Channel = %q, want %q", input.Channel, channel.ChannelBeta)
 	}
 }
 

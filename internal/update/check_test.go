@@ -28,6 +28,21 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// upstreamSourceTool is the self-tool with foreign repository coordinates, so a test
+// never depends on the shipped registry entry.
+var upstreamSourceTool = ToolInfo{
+	Name:  "axiom",
+	Owner: "Gentleman-Programming",
+	Repo:  "gentle-ai",
+}
+
+// forkSourceTool is the self-tool with the coordinates of this repository.
+var forkSourceTool = ToolInfo{
+	Name:  "axiom",
+	Owner: "IGutierrezZ",
+	Repo:  "axiom",
+}
+
 // --- TestDetectInstalledVersion ---
 
 func TestDetectInstalledVersion(t *testing.T) {
@@ -325,181 +340,6 @@ func TestCheckSingleToolOpenCodePluginRegisteredNotMaterialized(t *testing.T) {
 	}
 }
 
-func TestCheckSingleToolAxiomBetaComparesMainHead(t *testing.T) {
-	t.Setenv("AXIOM_CHANNEL", "beta")
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/gentle-ai/releases/latest":
-			json.NewEncoder(w).Encode(githubRelease{TagName: "v1.40.3", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.40.3"})
-		case "/repos/Gentleman-Programming/gentle-ai/commits/main":
-			json.NewEncoder(w).Encode(githubCommit{SHA: "972997650b51abcdef0123456789abcdef012345", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/commit/972997650b51abcdef0123456789abcdef012345"})
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
-
-	if result.Status != UpdateAvailable {
-		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
-	}
-	if result.LatestVersion != "main@972997650b51" {
-		t.Fatalf("LatestVersion = %q, want main@972997650b51", result.LatestVersion)
-	}
-	if !strings.Contains(result.ReleaseURL, "/compare/6eff4a1ba110...972997650b51") {
-		t.Fatalf("ReleaseURL = %q, want compare URL with local and remote commits", result.ReleaseURL)
-	}
-}
-
-func TestCheckSingleToolAxiomPseudoVersionComparesMainHeadWithoutChannel(t *testing.T) {
-	unsetUpdateChannelEnv(t)
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/gentle-ai/releases/latest":
-			json.NewEncoder(w).Encode(githubRelease{TagName: "v1.40.3", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.40.3"})
-		case "/repos/Gentleman-Programming/gentle-ai/commits/main":
-			json.NewEncoder(w).Encode(githubCommit{SHA: "b6872c69e3e4abcdef0123456789abcdef012345", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/commit/b6872c69e3e4abcdef0123456789abcdef012345"})
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614211459-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
-
-	if result.Status != UpdateAvailable {
-		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
-	}
-	if result.LatestVersion != "main@b6872c69e3e4" {
-		t.Fatalf("LatestVersion = %q, want main@b6872c69e3e4", result.LatestVersion)
-	}
-	if !strings.Contains(result.ReleaseURL, "/compare/6eff4a1ba110...b6872c69e3e4") {
-		t.Fatalf("ReleaseURL = %q, want compare URL with local and remote commits", result.ReleaseURL)
-	}
-}
-
-func TestUsesBetaMainHeadCheck(t *testing.T) {
-	tests := []struct {
-		name           string
-		channel        string
-		channelSet     bool
-		explicit       string // CheckOptions.Channel
-		tool           ToolInfo
-		currentVersion string
-		want           bool
-	}{
-		{
-			name:           "explicit beta channel uses main head for stable version",
-			channel:        "beta",
-			channelSet:     true,
-			tool:           Tools[0],
-			currentVersion: "1.40.3",
-			want:           true,
-		},
-		{
-			name:           "pseudo-version uses main head without channel",
-			tool:           Tools[0],
-			currentVersion: "1.40.3-0.20260614211459-b6872c69e3e4",
-			want:           true,
-		},
-		{
-			name:           "dirty pseudo-version uses main head without channel",
-			tool:           Tools[0],
-			currentVersion: "v1.40.3-0.20260614211459-b6872c69e3e4+dirty",
-			want:           true,
-		},
-		{
-			name:           "stable semver without channel uses latest release",
-			tool:           Tools[0],
-			currentVersion: "1.40.3",
-			want:           false,
-		},
-		{
-			name:           "invalid version without channel uses latest release",
-			tool:           Tools[0],
-			currentVersion: "1.40.3-local",
-			want:           false,
-		},
-		{
-			name:           "timestamp and sha shaped invalid version uses latest release",
-			tool:           Tools[0],
-			currentVersion: "not-a-go-version-20260614211459-deadbee",
-			want:           false,
-		},
-		{
-			name:           "other tool pseudo-version still uses latest release",
-			tool:           ToolInfo{Name: "engram", Owner: "Gentleman-Programming", Repo: "engram"},
-			currentVersion: "1.40.3-0.20260614211459-b6872c69e3e4",
-			want:           false,
-		},
-		{
-			name:           "explicit stable env ignores pseudo-version",
-			channel:        "stable",
-			channelSet:     true,
-			tool:           Tools[0],
-			currentVersion: "1.40.3-0.20260614211459-b6872c69e3e4",
-			want:           false,
-		},
-		{
-			name:           "explicit stable option ignores pseudo-version",
-			explicit:       "stable",
-			tool:           Tools[0],
-			currentVersion: "v1.40.3-0.20260614211459-b6872c69e3e4+dirty",
-			want:           false,
-		},
-		{
-			name:           "explicit stable option wins over beta env",
-			channel:        "beta",
-			channelSet:     true,
-			explicit:       "stable",
-			tool:           Tools[0],
-			currentVersion: "1.40.3-0.20260614211459-b6872c69e3e4",
-			want:           false,
-		},
-		{
-			name:           "explicit main option uses main head for stable version",
-			explicit:       "main",
-			tool:           Tools[0],
-			currentVersion: "1.40.3",
-			want:           true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if tt.channelSet {
-				t.Setenv("AXIOM_CHANNEL", tt.channel)
-			} else {
-				unsetUpdateChannelEnv(t)
-			}
-
-			got := usesBetaMainHeadCheck(tt.tool, tt.currentVersion, tt.explicit)
-			if got != tt.want {
-				t.Fatalf("usesBetaMainHeadCheck() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestCheckSingleToolAxiomStableVersionWithoutChannelComparesLatestRelease(t *testing.T) {
 	unsetUpdateChannelEnv(t)
 
@@ -532,7 +372,7 @@ func TestCheckSingleToolAxiomStableVersionWithoutChannelComparesLatestRelease(t 
 	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3", system.PlatformProfile{}, CheckOptions{})
 
 	if mainHeadRequested.Load() {
-		t.Fatal("stable channel must not request main HEAD")
+		t.Fatal("la comprobación no debe consultar la cabeza de main")
 	}
 	if result.Status != UpdateAvailable {
 		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
@@ -545,11 +385,11 @@ func TestCheckSingleToolAxiomStableVersionWithoutChannelComparesLatestRelease(t 
 	}
 }
 
-// TestCheckSingleToolAxiomPseudoVersionStableChannelComparesReleases fija el aviso
-// solo de releases: con el canal estable explícito, un binario compilado desde
-// main no consulta la cabeza de main, y la release con las mismas cifras es
-// posterior a su pseudo-versión.
-func TestCheckSingleToolAxiomPseudoVersionStableChannelComparesReleases(t *testing.T) {
+// TestCheckSingleToolAxiomMainBuildComparesReleases fija la vuelta a releases de un
+// binario compilado desde main: se compara siempre con la última publicada, también con
+// AXIOM_CHANNEL=beta, sin consultar la cabeza de main, y la release con las mismas
+// cifras es posterior a su pseudo-versión.
+func TestCheckSingleToolAxiomMainBuildComparesReleases(t *testing.T) {
 	tests := []struct {
 		name   string
 		tag    string
@@ -564,7 +404,7 @@ func TestCheckSingleToolAxiomPseudoVersionStableChannelComparesReleases(t *testi
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("AXIOM_CHANNEL", "beta") // la opción explícita manda sobre el entorno
+			t.Setenv("AXIOM_CHANNEL", "beta") // retirado: no debe cambiar nada
 
 			origClient := httpClient
 			t.Cleanup(func() { httpClient = origClient })
@@ -586,10 +426,10 @@ func TestCheckSingleToolAxiomPseudoVersionStableChannelComparesReleases(t *testi
 			httpClient = server.Client()
 			httpClient.Transport = &testTransport{server: server}
 
-			result := checkSingleTool(context.Background(), upstreamSourceTool, tt.local, system.PlatformProfile{}, CheckOptions{Channel: ChannelStable})
+			result := checkSingleTool(context.Background(), upstreamSourceTool, tt.local, system.PlatformProfile{}, CheckOptions{})
 
 			if mainHeadRequested.Load() {
-				t.Fatal("stable channel must not request main HEAD")
+				t.Fatal("la comprobación no debe consultar la cabeza de main")
 			}
 			if result.Status != tt.want {
 				t.Fatalf("status = %q, want %q", result.Status, tt.want)
@@ -615,39 +455,6 @@ func TestHasPrereleaseSuffix(t *testing.T) {
 		if got := hasPrereleaseSuffix(in); got != want {
 			t.Errorf("hasPrereleaseSuffix(%q) = %v, want %v", in, got, want)
 		}
-	}
-}
-
-func TestCheckSingleToolAxiomBetaAcceptsLocalCommitPrefix(t *testing.T) {
-	t.Setenv("AXIOM_CHANNEL", "beta")
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/gentle-ai/releases/latest":
-			json.NewEncoder(w).Encode(githubRelease{TagName: "v1.40.3", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.40.3"})
-		case "/repos/Gentleman-Programming/gentle-ai/commits/main":
-			json.NewEncoder(w).Encode(githubCommit{SHA: "6eff4a1ba110abcdef0123456789abcdef012345", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/commit/6eff4a1ba110abcdef0123456789abcdef012345"})
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
-
-	if result.Status != UpToDate {
-		t.Fatalf("status = %q, want %q", result.Status, UpToDate)
-	}
-	if result.LatestVersion != "main@6eff4a1ba110" {
-		t.Fatalf("LatestVersion = %q, want main@6eff4a1ba110", result.LatestVersion)
 	}
 }
 
@@ -694,163 +501,6 @@ func TestCheckSingleToolSelfToolIgnoresHomebrewOwnership(t *testing.T) {
 	}
 	if strings.Contains(result.UpdateHint, "brew") {
 		t.Fatalf("UpdateHint = %q, must not point the self tool at Homebrew", result.UpdateHint)
-	}
-}
-
-func TestCheckSingleToolAxiomBetaHintNamesAdvertisedTarget(t *testing.T) {
-	// When the checker advertises main@<sha>, the printed instruction must
-	// install that channel. The stable install.sh hint silently replaces a beta
-	// build with the latest stable release (issue #2323).
-	unsetUpdateChannelEnv(t)
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/gentle-ai/releases/latest":
-			json.NewEncoder(w).Encode(githubRelease{TagName: "v1.40.3", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.40.3"})
-		case "/repos/Gentleman-Programming/gentle-ai/commits/main":
-			json.NewEncoder(w).Encode(githubCommit{SHA: "972997650b51abcdef0123456789abcdef012345", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/commit/972997650b51abcdef0123456789abcdef012345"})
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", profile, CheckOptions{})
-
-	if result.Status != UpdateAvailable {
-		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
-	}
-	if result.LatestVersion != "main@972997650b51" {
-		t.Fatalf("LatestVersion = %q, want main@972997650b51", result.LatestVersion)
-	}
-	derived := SourceInstallCommand(result.Tool, result.LatestVersion)
-	if result.UpdateHint != derived {
-		t.Fatalf("UpdateHint = %q, want the instruction derived from the advertised target: %q", result.UpdateHint, derived)
-	}
-	if result.UpdateHint != "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main" {
-		t.Fatalf("UpdateHint = %q, want the go install @main command", result.UpdateHint)
-	}
-}
-
-func TestCheckSingleToolAxiomBetaNewerLocalPseudoVersionIsNotOffered(t *testing.T) {
-	// A local build whose pseudo-version timestamp is newer than the remote
-	// main-head commit date is not behind main: offering "update available" on
-	// a bare prefix mismatch advertises a downgrade as an upgrade (issue #2319
-	// offer half).
-	unsetUpdateChannelEnv(t)
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/gentle-ai/releases/latest":
-			json.NewEncoder(w).Encode(githubRelease{TagName: "v1.40.3", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.40.3"})
-		case "/repos/Gentleman-Programming/gentle-ai/commits/main":
-			// Real API shape: the commit date rides inside commit.committer.date.
-			fmt.Fprint(w, `{"sha":"aaaabbbbcccc0123456789abcdef0123456789ab","html_url":"https://github.com/Gentleman-Programming/gentle-ai/commit/aaaabbbbcccc0123456789abcdef0123456789ab","commit":{"committer":{"date":"2026-07-25T10:00:00Z"}}}`)
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	// Local pseudo-version timestamp 2026-08-01 15:26:09 UTC is newer than the
-	// remote commit date 2026-07-25.
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260801152609-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
-
-	if result.Status != UpToDate {
-		t.Fatalf("status = %q, want %q: local build is newer than remote main HEAD", result.Status, UpToDate)
-	}
-}
-
-func TestCheckSingleToolAxiomBetaOlderLocalPseudoVersionStillOffered(t *testing.T) {
-	// The ordering guard must not suppress the genuine offer: a local build
-	// older than the remote main-head commit keeps UpdateAvailable.
-	unsetUpdateChannelEnv(t)
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/gentle-ai/releases/latest":
-			json.NewEncoder(w).Encode(githubRelease{TagName: "v1.40.3", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.40.3"})
-		case "/repos/Gentleman-Programming/gentle-ai/commits/main":
-			fmt.Fprint(w, `{"sha":"aaaabbbbcccc0123456789abcdef0123456789ab","html_url":"https://github.com/Gentleman-Programming/gentle-ai/commit/aaaabbbbcccc0123456789abcdef0123456789ab","commit":{"committer":{"date":"2026-08-01T00:00:00Z"}}}`)
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	// Local pseudo-version timestamp 2026-06-14 predates the remote commit.
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "1.40.3-0.20260614151827-6eff4a1ba110", system.PlatformProfile{}, CheckOptions{})
-
-	if result.Status != UpdateAvailable {
-		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
-	}
-	if result.LatestVersion != "main@aaaabbbbcccc" {
-		t.Fatalf("LatestVersion = %q, want main@aaaabbbbcccc", result.LatestVersion)
-	}
-	if !strings.Contains(result.ReleaseURL, "/compare/6eff4a1ba110...aaaabbbbcccc") {
-		t.Fatalf("ReleaseURL = %q, want compare URL with local and remote commits", result.ReleaseURL)
-	}
-}
-
-func TestCheckSingleToolAxiomDirtyPseudoVersionStillComparesMainHead(t *testing.T) {
-	// `go install` from a working tree with uncommitted changes stamps the build
-	// metadata `+dirty` after the commit. The commit is still known, so the
-	// main-head check must compare it instead of reporting VersionUnknown, which
-	// made the upgrade skip with "version could not be determined".
-	unsetUpdateChannelEnv(t)
-
-	origClient := httpClient
-	t.Cleanup(func() { httpClient = origClient })
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/repos/Gentleman-Programming/gentle-ai/releases/latest":
-			json.NewEncoder(w).Encode(githubRelease{TagName: "v1.40.3", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.40.3"})
-		case "/repos/Gentleman-Programming/gentle-ai/commits/main":
-			fmt.Fprint(w, `{"sha":"aaaabbbbcccc0123456789abcdef0123456789ab","html_url":"https://github.com/Gentleman-Programming/gentle-ai/commit/aaaabbbbcccc0123456789abcdef0123456789ab","commit":{"committer":{"date":"2026-08-01T00:00:00Z"}}}`)
-		default:
-			// Stray or misdirected request: reply 404 and let the test's
-			// main-goroutine assertions decide (see simulateStrayForeignRequest).
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	result := checkSingleTool(context.Background(), upstreamSourceTool, "v1.40.3-0.20260614151827-6eff4a1ba110+dirty", system.PlatformProfile{}, CheckOptions{})
-
-	if result.Status != UpdateAvailable {
-		t.Fatalf("status = %q, want %q", result.Status, UpdateAvailable)
-	}
-	if !strings.Contains(result.ReleaseURL, "/compare/6eff4a1ba110...aaaabbbbcccc") {
-		t.Fatalf("ReleaseURL = %q, want compare URL with the local commit without +dirty", result.ReleaseURL)
 	}
 }
 
@@ -2165,40 +1815,6 @@ func mockCmd(name string, args ...string) *exec.Cmd {
 		}
 	}
 	return exec.Command(name, args...)
-}
-
-// TestIsBetaUpdateChannelPrecedence pins AXIOM_CHANNEL as the primary variable
-// and the retired GENTLE_AI_CHANNEL as ignored (its literal only proves that).
-func TestIsBetaUpdateChannelPrecedence(t *testing.T) {
-	tests := []struct {
-		name     string
-		axiom    string
-		legacy   string
-		wantBeta bool
-	}{
-		{name: "neither set defaults to stable", wantBeta: false},
-		{name: "legacy beta is ignored", legacy: "beta", wantBeta: false},
-		{name: "legacy nightly is ignored", legacy: "nightly", wantBeta: false},
-		{name: "axiom beta", axiom: "beta", wantBeta: true},
-		{name: "axiom stable with legacy beta", axiom: "stable", legacy: "beta", wantBeta: false},
-		{name: "axiom beta with legacy stable", axiom: "beta", legacy: "stable", wantBeta: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			unsetUpdateChannelEnv(t)
-			if tt.axiom != "" {
-				t.Setenv(system.EnvChannelAxiom, tt.axiom)
-			}
-			if tt.legacy != "" {
-				t.Setenv("GENTLE_AI_CHANNEL", tt.legacy)
-			}
-
-			if got := isBetaChannel(effectiveChannel("")); got != tt.wantBeta {
-				t.Fatalf("isBetaChannel(effectiveChannel(\"\")) = %v, want %v", got, tt.wantBeta)
-			}
-		})
-	}
 }
 
 // TestCheckSingleTool_CodeGraphComparesWithPinnedVersion fija que CodeGraph se compara con

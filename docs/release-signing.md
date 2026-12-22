@@ -126,12 +126,12 @@ analyze and allow (for example in an EDR such as Cortex) before it is rolled out
   artifact, with their SHA-256 in the run summary. It has read-only permissions,
   never signs and never creates a release. The embedded version of that build is
   `X.Y.Z-SNAPSHOT-<sha>`, so the published binary has a different fingerprint.
-- **Upgrades.** On the stable channel `axiom upgrade` downloads the zip,
+- **Upgrades.** `axiom upgrade` downloads the zip,
   authenticates `checksums.txt` with the embedded minisign keys, checks the
   digest and swaps the running `axiom.exe` (it is moved aside to a `.old` name
   and removed on a later upgrade). An installation made with `go install`
-  migrates to the published binary, in its own directory, on its next stable
-  upgrade. The beta channel still builds `main` with `go install`.
+  migrates to the published binary, in its own directory, on its next
+  upgrade.
 - **First install.** `scripts/install.ps1` downloads the zip and checks its
   SHA-256 against `checksums.txt`, and verifies the signature of that manifest
   with `minisign.exe` and the keys pinned in the script

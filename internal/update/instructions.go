@@ -7,47 +7,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
-// SourceInstallCommand returns the actionable install/update instruction for a
-// tool at an exact release, a beta main build, or the latest release when
-// version is empty. It emits a `go install` ONLY when the tool's declared module
-// makes that command resolvable (RF-UPD-02); otherwise it emits a clone-and-build
-// instruction naming the tool's own Owner/Repo and never names upstream (D-04).
-func SourceInstallCommand(tool ToolInfo, version string) string {
-	target := sourceInstallTarget(version)
-	if tool.GoInstallResolvable() {
-		return "go install " + tool.GoImportPath + "@" + target
-	}
-	return sourceCloneBuildCommand(tool, target)
-}
-
-// sourceInstallTarget maps a checked version onto the install target token:
-// "main" for a beta main-head build, "v<X>" for an exact release, and "latest"
-// when no version is advertised.
-func sourceInstallTarget(version string) string {
-	version = strings.TrimSpace(version)
-	if strings.HasPrefix(version, "main@") {
-		return "main"
-	}
-	if version != "" {
-		return "v" + strings.TrimPrefix(version, "v")
-	}
-	return "latest"
-}
-
-// sourceCloneBuildCommand returns the manual clone-and-build instruction used
-// when `go install` is not resolvable. It names the tool's own repository and
-// ./cmd/<Name> package and contains zero `go install` (RF-UPD-02). The empty
-// "latest" target clones the repository's default branch; exact releases and
-// the beta channel pin the branch explicitly.
-func sourceCloneBuildCommand(tool ToolInfo, target string) string {
-	clone := "git clone "
-	if target != "latest" {
-		clone += "--branch " + target + " "
-	}
-	clone += "https://github.com/" + tool.Owner + "/" + tool.Repo
-	return clone + " && cd " + tool.Repo + " && go build -o " + tool.Name + " ./cmd/" + tool.Name
-}
-
 // updateHint returns a platform-specific instruction string for updating the given tool.
 func updateHint(tool ToolInfo, profile system.PlatformProfile) string {
 	if IsSelfTool(tool) {
@@ -80,11 +39,8 @@ func openCodeRegisteredNotMaterializedHint(tool ToolInfo) string {
 	return fmt.Sprintf("registered in ~/.config/opencode/tui.json; pending npm dependency materialization for %s. Run axiom upgrade to install/update ~/.config/opencode dependencies, then restart or reload OpenCode; if it stays pending, check OpenCode logs for package or peer dependency errors.", pkg)
 }
 
-// selfToolHint is the stable-channel instruction only. When the checker
-// resolves a main-head beta target, applyBetaMainHeadStatus overrides this
-// hint with SourceInstallCommand so the printed instruction installs
-// the advertised target instead of the latest stable release. Every value is
-// derived from tool; no upstream coordinate is hardcoded (D-04).
+// selfToolHint is the update instruction of the self-tool. Every value is derived
+// from tool; no upstream coordinate is hardcoded (D-04).
 func selfToolHint(tool ToolInfo, profile system.PlatformProfile) string {
 	switch profile.OS {
 	case "linux":

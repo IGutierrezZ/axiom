@@ -53,7 +53,6 @@ func TestInstallScriptInstallsTheRequestedVersion(t *testing.T) {
 		})
 	}
 	for name, args := range map[string]string{
-		"canal beta":  "--channel beta",
 		"--method go": "--method go",
 	} {
 		t.Run("rechaza con "+name, func(t *testing.T) {
@@ -65,4 +64,17 @@ func TestInstallScriptInstallsTheRequestedVersion(t *testing.T) {
 			}
 		})
 	}
+	t.Run("AXIOM_CHANNEL=beta se ignora con un aviso", func(t *testing.T) {
+		r := newFakeRelease(t)
+		out, code := r.run("detect_platform() { :; }\nAXIOM_CHANNEL=beta AXIOM_VERSION=v1.2.3 main --dir \"$2\"", true)
+		r.assertInstalled(out, code)
+		if !strings.Contains(out, "AXIOM_CHANNEL=beta ya no tiene efecto") || strings.Contains(out, "go install") {
+			t.Errorf("debe avisar e instalar el binario publicado\n%s", out)
+		}
+	})
+	t.Run("--channel es una opción desconocida", func(t *testing.T) {
+		r := newFakeRelease(t)
+		out, code := r.run("main --channel beta", true)
+		r.assertRefused(out, code, "Unknown option: --channel")
+	})
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/cli"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
@@ -18,32 +17,10 @@ import (
 // RunUpgradeReport runs the same binary-only upgrade the `upgrade` verb runs
 // (never install, never sync) and returns the structured outcome.
 func RunUpgradeReport(ctx context.Context, stdout io.Writer) (upgradereport.Report, error) {
-	return RunUpgradeReportWithChannel(ctx, stdout, "")
-}
-
-// RunUpgradeReportWithChannel runs the binary-only upgrade with an optional channel override (e.g. "main", "beta", "stable").
-func RunUpgradeReportWithChannel(ctx context.Context, stdout io.Writer, channel string) (upgradereport.Report, error) {
 	detection, err := detectSystem(ctx)
 	if err != nil {
 		return upgradereport.Report{Status: upgradereport.StatusFailed}, fmt.Errorf("detect system: %w", err)
 	}
-
-	if channel != "" {
-		normalized := channel
-		if strings.EqualFold(channel, "main") || strings.EqualFold(channel, "nightly") {
-			normalized = "beta"
-		}
-		origAxiom, hadAxiom := os.LookupEnv("AXIOM_CHANNEL")
-		_ = os.Setenv("AXIOM_CHANNEL", normalized)
-		defer func() {
-			if hadAxiom {
-				_ = os.Setenv("AXIOM_CHANNEL", origAxiom)
-			} else {
-				_ = os.Unsetenv("AXIOM_CHANNEL")
-			}
-		}()
-	}
-
 	return runUpgradeReport(ctx, upgradeArgs{}, detection, stdout)
 }
 
@@ -79,6 +56,7 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 	}
 
 	profile := cli.ResolveInstallProfile(detection)
+	printRetiredChannelNotice(stdout)
 
 	// Check for available updates (filtered to requested tools if specified).
 	// With --to, only Axiom is checked, against the requested release.
@@ -86,7 +64,6 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 	var checkResults []update.UpdateResult
 	if args.to != "" {
 		checkResults = updateCheckWithOptions(ctx, Version, profile, []string{update.SelfToolName}, update.CheckOptions{
-			Channel:    update.ChannelStable,
 			SelfTarget: args.to,
 		})
 	} else {
@@ -112,6 +89,9 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 	})
 
 	_, _ = fmt.Fprint(stdout, upgrade.RenderUpgradeReport(execReport))
+	if notice := update.MainBuildNotice(checkResults); notice != "" && args.to == "" {
+		_, _ = fmt.Fprintln(stdout, notice)
+	}
 
 	structured := classifyUpgradeRun(execReport)
 
@@ -142,6 +122,14 @@ func runUpgradeReport(ctx context.Context, args upgradeArgs, detection system.De
 		}
 	}
 	return structured, nil
+}
+
+// printRetiredChannelNotice avisa en update y upgrade a quien conserva AXIOM_CHANNEL
+// de que el canal beta se retiró y se usan las versiones publicadas.
+func printRetiredChannelNotice(stdout io.Writer) {
+	if notice := system.RetiredChannelNotice(); notice != "" {
+		_, _ = fmt.Fprintln(stdout, "AVISO: "+notice)
+	}
 }
 
 // classifyUpgradeRun derives the structured report from executor results. The

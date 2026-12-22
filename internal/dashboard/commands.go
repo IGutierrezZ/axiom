@@ -43,9 +43,9 @@ type Commands struct {
 	SaveProjectPhaseModels func(projectDir string, agents []model.AgentID, overrides state.PhaseModelOverrides) ([]string, error)
 	// RunArgsFrom ejecuta en proceso la línea de `axiom` args con startDir como raíz del proyecto.
 	RunArgsFrom func(args []string, stdout io.Writer, startDir string) error
-	// RunUpgradeReport ejecuta la actualización solo del binario, en el canal channel si no está
-	// vacío, y devuelve su informe estructurado.
-	RunUpgradeReport func(ctx context.Context, stdout io.Writer, channel string) (upgradereport.Report, error)
+	// RunUpgradeReport ejecuta la actualización solo del binario a la última release y devuelve
+	// su informe estructurado.
+	RunUpgradeReport func(ctx context.Context, stdout io.Writer) (upgradereport.Report, error)
 	// RegenerateSkillsIndex regenera el índice unificado de skills de cwd.
 	RegenerateSkillsIndex func(cwd, home string) error
 	// RunSkillIndex ejecuta `axiom skill index` y devuelve su código de salida.
@@ -146,12 +146,12 @@ func runAppArgs(args []string, stdout io.Writer, startDir string) error {
 	return run(args, stdout, startDir)
 }
 
-func runUpgradeReport(ctx context.Context, stdout io.Writer, channel string) (upgradereport.Report, error) {
+func runUpgradeReport(ctx context.Context, stdout io.Writer) (upgradereport.Report, error) {
 	run := currentCommands().RunUpgradeReport
 	if run == nil {
 		return upgradereport.Report{Status: upgradereport.StatusFailed}, errCommandMissing
 	}
-	return run(ctx, stdout, channel)
+	return run(ctx, stdout)
 }
 
 func regenerateSkillsIndex(cwd, home string) error {

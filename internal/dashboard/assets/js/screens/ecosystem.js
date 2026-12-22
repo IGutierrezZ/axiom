@@ -30,7 +30,7 @@ import { api, escapeHtml } from '../core/api.js';
 import { $, $all, badge, confirmDialog, promptDialog, setBusy, stateEmpty, stateError, stateLoading, statusPill, tableWrap, toast } from '../core/components.js';
 import {
   OPERATION_LABEL, backupSourceLabel, doctorSections, failureParts, formatBytes, formatEcosystemUpgradeSequence, healthSummary,
-  mainCheckView, operationOutcome, presentUpgradeError, sortChecks, statusView, upgradeJobResult, upgradeVersionConfirm, upgradeVersionInput,
+  operationOutcome, presentUpgradeError, sortChecks, statusView, upgradeJobResult, upgradeVersionConfirm, upgradeVersionInput,
   visibleAgents
 } from '../core/ecosystem.js';
 import { formatDateTime, plural } from '../core/format.js';
@@ -471,11 +471,10 @@ async function runDoctorAction(button) {
 }
 
 // runUpgrade responde a «Actualizar». Con el campo «Versión» vacío actualiza a la última
-// del canal; con una versión vX.Y.Z lleva Axiom a ella (como `axiom upgrade --to`), antes
+// publicada; con una versión vX.Y.Z lleva Axiom a ella (como `axiom upgrade --to`), antes
 // pide confirmación con el aviso de los proyectos cuya axiom.min_version queda por encima.
 async function runUpgrade(button) {
   if (busy) return;
-  const channel = $('#select-eco-channel').value || 'stable';
   const field = $('#input-eco-version');
   const target = upgradeVersionInput(field && field.value);
   if (target.error) {
@@ -494,35 +493,16 @@ async function runUpgrade(button) {
   }
   return runOperation({
     kind: 'upgrade', button, busyLabel: 'Actualizando…',
-    progress: target.version ? `Llevando Axiom a ${target.version}…` : `Comprobando y actualizando herramientas en el canal ${channel}…`,
+    progress: target.version ? `Llevando Axiom a ${target.version}…` : 'Comprobando y actualizando herramientas…',
     // La cadena corre en el trabajo en segundo plano del servidor, como «Reiniciar con
     // la última versión»: la petición no espera a que termine. Si Axiom se sustituye,
     // el dashboard se relanza y la página se recarga sola.
-    run: () => startEcosystemUpgrade(channel, target.version).then(upgradeJobResult),
+    run: () => startEcosystemUpgrade(target.version).then(upgradeJobResult),
     present: data => formatEcosystemUpgradeSequence(data),
     // Un trabajo fallido conserva las fases en err.data: se presentan igualmente.
     presentError: presentUpgradeError,
     refresh: refreshAfterChange
   });
-}
-
-// checkMain responde a «Buscar en main»: la cabeza de main solo se consulta aquí, bajo
-// demanda; el aviso de versión nueva solo anuncia releases.
-async function checkMain(button) {
-  const box = $('#eco-main-status');
-  const restore = setBusy(button, 'Buscando…');
-  try {
-    const info = await api('/api/system/version/main');
-    const view = mainCheckView(info);
-    const compare = view.tone === 'warn' && typeof info.release_url === 'string' && /^https:\/\//i.test(info.release_url)
-      ? ` <a class="link-btn" href="${escapeHtml(info.release_url)}" target="_blank" rel="noopener noreferrer">Ver los cambios</a>`
-      : '';
-    box.innerHTML = `${statusPill(view.tone, view.label)} ${escapeHtml(view.text)}${compare}`;
-  } catch (err) {
-    box.innerHTML = `${statusPill('bad', 'sin respuesta')} ${escapeHtml(`No se pudo consultar main: ${err.message}`)}`;
-  } finally {
-    restore();
-  }
 }
 
 async function runBackup(button) {
@@ -590,7 +570,6 @@ async function toggleBackupPin(button) {
 export function initEcosystem() {
   $('#btn-eco-sync').addEventListener('click', event => runSync(event.currentTarget));
   $('#btn-eco-upgrade').addEventListener('click', event => runUpgrade(event.currentTarget));
-  $('#btn-eco-check-main').addEventListener('click', event => checkMain(event.currentTarget));
   $('#btn-eco-create-backup').addEventListener('click', event => runBackup(event.currentTarget));
   bindModelsEditor($('#eco-models-body'));
   $('#btn-eco-agents-detect').addEventListener('click', event => {

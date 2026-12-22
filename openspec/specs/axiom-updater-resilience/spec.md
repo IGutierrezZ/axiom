@@ -13,25 +13,16 @@ Estrategias y salvaguardas de actualización del binario `axiom` para entornos W
 
 ### Requirement: Ejecución segura de la actualización en Windows (RF-UPD-01)
 
-El sistema DEBE aplicar, en entorno Windows, una estrategia de actualización de la herramienta del fork que no falle por discrepancia de ruta de módulo en `go.mod` y que reemplace el binario de forma segura y transparente. Cuando ninguna estrategia automatizada pueda garantizar esas dos condiciones, el sistema DEBE degradar a una instrucción de actualización manual accionable con `ManualFallbackError` y NO DEBE dejar el binario a medias ni duplicar binarios en PATH.
+El sistema DEBE actualizar Axiom en Windows sustituyendo el binario del `PATH` en su misma ruta por el binario publicado y verificado, sin compilar nada. Cuando no pueda garantizarlo, el sistema DEBE fallar o degradar a una instrucción manual accionable, y NO DEBE dejar el binario a medias ni duplicar binarios en el `PATH`.
+(Previously: la estrategia podía ser `go install` y se rehusaba cuando el destino de `GOBIN`/`GOPATH` difería del ejecutable activo.)
 
-#### Scenario: Degradación manual segura ante destinos disjuntos
-- **DADO** un entorno Windows donde el ejecutable activo en PATH difiere del destino resuelto por `go env GOBIN`/`GOPATH`
-- **CUANDO** se intenta una auto-actualización
-- **ENTONCES** la actualización se rehúsa antes de escribir
-- **Y** se emite una instrucción manual precisa con comandos para el usuario
+#### Scenario: Binario instalado fuera de GOBIN
+- **DADO** un `axiom.exe` en uso cuya carpeta del `PATH` no es la de `go env GOBIN`
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** el binario publicado sustituye a ese `axiom.exe` en su misma ruta
+- **Y** no se escribe ningún otro `axiom.exe`
 
 ---
-
-### Requirement: Predicado de identidad del módulo para Go install (RF-UPD-02)
-
-Las instrucciones de instalación y las comprobaciones de compatibilidad DEBEN derivarse de la estructura `ToolInfo` asociada al binario (`GoModulePath`, `GoImportPath`), reconociendo la identidad del fork mediante el predicado `IsSelfToolName`/`IsSelfTool`. La función `GoInstallResolvable()` DEBE validar que la ruta declarada sea alcanzable mediante `go install` estándar antes de seleccionar esa estrategia. Esta regla decide la compilación local del canal beta; el canal estable usa el binario publicado en todos los sistemas.
-
-#### Scenario: Ruteo condicionado por resolubilidad de módulo
-- **DADO** que `GoInstallResolvable()` retorna falso para el binario `axiom`
-- **CUANDO** se resuelve el método de una actualización beta (`main@<sha>`) en Windows
-- **ENTONCES** el actualizador selecciona la estrategia de construcción desde código fuente (`InstallSourceBuild`) o degradación manual
-- **Y** no invoca `go install` contra un import path no coincidente con `go.mod`
 
 ### Requirement: Salvaguardas de actualización ancladas a la identidad del fork (RF-UPD-03)
 
@@ -47,7 +38,7 @@ Todas las salvaguardas de comprobación previa de binarios en ejecución, renomb
 
 ### Requirement: Endpoint Web UI encadena upgrade ➔ sync con reporte consolidado (RF-UPD-04)
 
-El endpoint `POST /api/ecosystem/upgrade` del Dashboard Web DEBE ejecutar secuencialmente la fase de actualización de binarios (`upgrade`) seguida de la fase de sincronización de reglas y configuraciones (`sync`) en el trabajo de actualización en segundo plano del proceso, con el canal indicado en la petición, y DEBE responder `202 Accepted` con el estado del trabajo sin esperar a que termine. Al terminar, `GET /api/system/update/status` DEBE incluir en `result` el DTO consolidado con el desglose por fases (`phases.upgrade`, `phases.sync`). Si la fase `upgrade` requiere reinicio del proceso (`restart_required: true`), la fase `sync` DEBE omitirse limpiamente (`skipped_reason: "restart-required"`) y el dashboard DEBE relanzarse con el binario nuevo. Si ya hay un trabajo en curso, DEBE devolver su estado y no lanzar otro.
+El endpoint `POST /api/ecosystem/upgrade` del Dashboard Web DEBE ejecutar secuencialmente la fase de actualización de binarios (`upgrade`) seguida de la fase de sincronización de reglas y configuraciones (`sync`) a la última versión publicada, o a la pedida en `version`, en el trabajo de actualización en segundo plano del proceso, y DEBE responder `202 Accepted` con el estado del trabajo sin esperar a que termine. Al terminar, `GET /api/system/update/status` DEBE incluir en `result` el DTO consolidado con el desglose por fases (`phases.upgrade`, `phases.sync`). Si la fase `upgrade` requiere reinicio del proceso (`restart_required: true`), la fase `sync` DEBE omitirse limpiamente (`skipped_reason: "restart-required"`) y el dashboard DEBE relanzarse con el binario nuevo. Si ya hay un trabajo en curso, DEBE devolver su estado y no lanzar otro.
 
 #### Scenario: Secuencia completada en el Dashboard
 - **DADO** una petición `POST /api/ecosystem/upgrade` desde la Web UI
@@ -131,7 +122,7 @@ El dashboard DEBE comparar la versión del proceso en ejecución con la del bina
 
 ### Requirement: Reinicio forzado con la última versión (RF-UPD-10)
 
-El dashboard DEBE ofrecer en todo momento, en la barra lateral, el reinicio forzado (`POST /api/system/restart`, solo desde el propio dashboard). El botón DEBE destacarse con el texto «Reiniciar con la última versión» solo cuando la comprobación de versión indique una versión nueva (`update_available`) o un reinicio pendiente (`restart_required`). En cualquier otro caso DEBE mostrarse discreto con el texto «Reiniciar», y su acción DEBE ser la misma. Esa acción DEBE instalar la última versión publicada cuando el binario instalado esté por detrás y DEBE relanzar siempre el dashboard con el binario instalado, también cuando ya está al día. Si la instalación falla, el dashboard en ejecución DEBE seguir sirviendo y mostrar el motivo con la orden manual del canal en uso: `@main` en el canal beta y `@latest` en el estable.
+El dashboard DEBE ofrecer en todo momento, en la barra lateral, el reinicio forzado (`POST /api/system/restart`, solo desde el propio dashboard). El botón DEBE destacarse con el texto «Reiniciar con la última versión» solo cuando la comprobación de versión indique una versión nueva (`update_available`) o un reinicio pendiente (`restart_required`). En cualquier otro caso DEBE mostrarse discreto con el texto «Reiniciar», y su acción DEBE ser la misma. Esa acción DEBE instalar la última versión publicada cuando el binario instalado esté por detrás y DEBE relanzar siempre el dashboard con el binario instalado, también cuando ya está al día. Si la instalación falla, el dashboard en ejecución DEBE seguir sirviendo y mostrar el motivo con la orden manual, que instala la última versión publicada.
 
 #### Scenario: Reinicio forzado sin versión nueva
 - **DADO** un dashboard al día
@@ -152,22 +143,23 @@ El dashboard DEBE ofrecer en todo momento, en la barra lateral, el reinicio forz
 
 ### Requirement: Instalación propia en Windows independiente del nombre apartado (RF-UPD-11)
 
-En Windows, la actualización del propio binario con `go install` DEBE compilar en un directorio temporal dentro del destino y sustituir el binario apartando el anterior con un nombre único, de modo que un `axiom.exe~` ocupado por un proceso anterior no impida la actualización. Si la sustitución falla, el binario anterior DEBE quedar restaurado en su ruta.
+En Windows, la actualización del propio binario DEBE sustituirlo apartando el anterior con un nombre único, de modo que un `axiom.exe~` o un `.old` ocupado por un proceso anterior no impida la actualización. Si la sustitución falla, el binario anterior DEBE quedar restaurado en su ruta.
+(Previously: regulaba la compilación con `go install` en un directorio temporal dentro del destino.)
 
 #### Scenario: Nombre apartado ocupado por un dashboard anterior
-- **DADO** un `axiom.exe~` en uso por un proceso anterior en el directorio de destino
-- **CUANDO** se actualiza Axiom con `go install` en Windows
+- **DADO** un binario apartado en uso por un proceso anterior en la carpeta de `axiom.exe`
+- **CUANDO** se actualiza Axiom en Windows
 - **ENTONCES** el binario nuevo queda en `axiom.exe`
 - **Y** el anterior queda apartado con un nombre único terminado en `.old`
 
 #### Scenario: Falla la sustitución
-- **DADO** una compilación correcta en el directorio temporal
+- **DADO** un binario publicado, descargado y verificado
 - **CUANDO** no se puede mover el binario nuevo a su ruta
 - **ENTONCES** el binario anterior vuelve a su ruta y la actualización informa del fallo
 
 ### Requirement: Aviso de versión nueva solo con releases (RF-UPD-12)
 
-La comprobación automática de versión del dashboard (`GET /api/system/version`) y el trabajo que lanzan el aviso y «Reiniciar con la última versión» DEBEN comparar el binario instalado solo con la última release publicada, aunque el binario sea una pseudo-versión compilada desde `main`. Con las mismas cifras `X.Y.Z`, una versión con sufijo de prerrelease DEBE considerarse anterior a la release. Un canal estable explícito DEBE comparar con releases; solo un canal beta explícito (`beta`, `main` o `nightly`) consulta la cabeza de `main`.
+La comprobación automática de versión del dashboard (`GET /api/system/version`) y el trabajo que lanzan el aviso y «Reiniciar con la última versión» DEBEN comparar el binario instalado solo con la última release publicada, aunque el binario sea una pseudo-versión compilada desde `main`. Con las mismas cifras `X.Y.Z`, una versión con sufijo de prerrelease DEBE considerarse anterior a la release. Ninguna comprobación DEBE consultar la cabeza de `main`.
 
 #### Scenario: Binario de main sin release nueva
 - **DADO** un binario instalado `v3.9.1-0.<fecha>-<sha>` y la última release `v3.9.0`
@@ -179,23 +171,13 @@ La comprobación automática de versión del dashboard (`GET /api/system/version
 - **CUANDO** se consulta `GET /api/system/version`
 - **ENTONCES** el estado es `update_available` con `latest: 3.9.1`
 
-### Requirement: Comprobación de main bajo demanda (RF-UPD-13)
-
-El dashboard DEBE exponer `GET /api/system/version/main`, que compara el binario instalado con la cabeza de `main` sin caché, y la pantalla Ecosistema DEBE ofrecer «Buscar en main» en la tarjeta «Actualizar herramientas» para mostrar si hay un commit más reciente. La comprobación de `main` NO DEBE ejecutarse de forma automática.
-
-#### Scenario: Main por delante del binario instalado
-- **DADO** un binario instalado compilado desde un commit anterior a la cabeza de `main`
-- **CUANDO** el usuario pulsa «Buscar en main»
-- **ENTONCES** la tarjeta muestra `main@<sha>` como versión disponible
-- **Y** para instalarla basta con elegir el canal Main y pulsar «Actualizar»
-
 ### Requirement: Actualización estable de Windows con el binario publicado (RF-UPD-14)
 
-En el canal estable, `axiom upgrade` DEBE actualizar Axiom en Windows con el `zip` publicado de su arquitectura, igual que en Linux y macOS: autentica `checksums.txt` con las claves minisign incrustadas y el comentario `repo=<owner>/<repo>;tag=v<versión>`, comprueba el SHA-256 del `zip` y extrae exactamente un `axiom.exe`. El ejecutable en uso DEBE apartarse con un nombre único terminado en `.old` antes de que el nuevo ocupe su ruta, y DEBE restaurarse si la sustitución falla. Una instalación hecha con `go install` DEBE migrar al binario publicado, en su misma ruta, en su siguiente actualización estable. El canal beta en Windows sigue compilando `main` con `go install`. Las demás herramientas sin descarga propia en Windows conservan la instrucción manual.
+`axiom upgrade` DEBE actualizar Axiom en Windows con el `zip` publicado de su arquitectura, igual que en Linux y macOS: autentica `checksums.txt` con las claves minisign incrustadas y el comentario `repo=<owner>/<repo>;tag=v<versión>`, comprueba el SHA-256 del `zip` y extrae exactamente un `axiom.exe`. El ejecutable en uso DEBE apartarse con un nombre único terminado en `.old` antes de que el nuevo ocupe su ruta, y DEBE restaurarse si la sustitución falla. Una instalación hecha con `go install` DEBE migrar al binario publicado, en su misma ruta, en su siguiente actualización. Las demás herramientas sin descarga propia en Windows conservan la instrucción manual.
 
 #### Scenario: Migración desde go install
 - **DADO** un `axiom.exe` instalado con `go install` en el `GOBIN` del usuario
-- **CUANDO** se ejecuta `axiom upgrade` en el canal estable
+- **CUANDO** se ejecuta `axiom upgrade`
 - **ENTONCES** se descarga y verifica `axiom_<versión>_windows_<arquitectura>.zip`
 - **Y** el `axiom.exe` de esa ruta pasa a ser el binario publicado, sin compilar nada
 
@@ -257,18 +239,24 @@ Las descargas de `axiom upgrade` (el archivo de la release, `checksums.txt` y su
 - **CUANDO** pasa el tiempo máximo de inactividad
 - **ENTONCES** el intento se cancela y se reintenta, sin esperar al tope total
 
-### Requirement: Canal beta desde un binario de release (RF-UPD-18)
+### Requirement: Solo versiones publicadas de Axiom y Engram (RF-UPD-19)
 
-Con el canal beta y un binario de release instalado (versión `X.Y.Z` sin sufijo), la comprobación DEBE resolver la etiqueta `vX.Y.Z` a su commit y compararlo con la cabeza de `main`. Si es el mismo commit, la herramienta DEBE figurar al día. Si no, solo DEBE ofrecer `main@<sha>` cuando la comparación de commits de GitHub confirme que `main` avanza la release (va por delante y no por detrás); si `main` va por detrás, ha divergido o la comparación no se puede verificar, el estado DEBE ser «versión desconocida» con un motivo que pida conservar el binario instalado. Si la etiqueta no se puede resolver, el estado DEBE ser «versión desconocida» con la orden manual de instalación desde `main` de la ruta del módulo declarada. El informe de comprobación NO DEBE decir que todo está al día cuando haya herramientas con versión desconocida.
+`axiom install`, `axiom setup`, `axiom update`, `axiom upgrade`, el panel y los instaladores DEBEN instalar y ofrecer solo versiones publicadas de Axiom y de Engram, y NO DEBEN compilar ni consultar `main`. Engram DEBE instalarse con la descarga de versión y SHA-256 fijados, o con Homebrew donde ya lo gestiona. La variable `AXIOM_CHANNEL` NO DEBE cambiar el resultado: con cualquier valor distinto de `stable`, `install`, `setup`, `update`, `upgrade` y los instaladores DEBEN avisar de que ya no tiene efecto y continuar. Un Axiom compilado desde `main` (pseudoversión `vX.Y.Z-0.<fecha>-<commit>`) DEBE compararse con la última release: `axiom upgrade` DEBE instalarla cuando alcance sus cifras y, mientras vaya por detrás, `axiom update` y `axiom upgrade` DEBEN decir que el binario se compiló desde `main` y dar la orden `axiom upgrade --to` de la última publicada. El informe de comprobación NO DEBE decir que todo está al día cuando haya herramientas con versión desconocida.
 
-#### Scenario: Main avanza la release instalada
-- **DADO** un binario `4.0.0` con `AXIOM_CHANNEL=beta` y una cabeza de `main` posterior a la etiqueta `v4.0.0`
-- **CUANDO** se comprueban las actualizaciones
-- **ENTONCES** el estado es «actualización disponible» con `main@<sha>`
-- **Y** la orden es `go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main`
+#### Scenario: AXIOM_CHANNEL conservada
+- **DADO** `AXIOM_CHANNEL=beta` en el entorno
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** la salida avisa de que la variable ya no tiene efecto
+- **Y** Axiom y Engram se comparan solo con versiones publicadas, sin invocar `go install`
 
-#### Scenario: Main por detrás de la release
-- **DADO** un binario `4.0.0` con `AXIOM_CHANNEL=beta` y una cabeza de `main` anterior a la etiqueta `v4.0.0`
-- **CUANDO** se comprueban las actualizaciones
-- **ENTONCES** el estado es «versión desconocida» y el aviso pide conservar el binario instalado
+#### Scenario: Binario de main por delante de la última release
+- **DADO** un Axiom `v4.1.1-0.<fecha>-<commit>` y la última release `v4.1.0`
+- **CUANDO** se ejecuta `axiom update` o `axiom upgrade`
+- **ENTONCES** no se instala nada
+- **Y** la salida muestra `axiom upgrade --to v4.1.0` para volver a la última publicada
+
+#### Scenario: Release que alcanza al binario de main
+- **DADO** un Axiom `v4.1.1-0.<fecha>-<commit>` y la última release `v4.1.1`
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** se descarga y verifica el binario publicado de `v4.1.1` y sustituye al instalado
 

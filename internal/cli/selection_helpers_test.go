@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/IGutierrezZ/axiom/v4/internal/channel"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/planner"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
@@ -51,11 +50,11 @@ func SetCommandOutputStreaming(enabled bool) func() {
 	}
 }
 
-func newInstallRuntime(homeDir string, scope InstallScope, channel channel.InstallChannel, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
+func newInstallRuntime(homeDir string, scope InstallScope, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
 	// En ámbito workspace la raíz es la del proyecto, no la carpeta desde la que
 	// se lanzó el comando. El aviso al usuario lo emite quien llama.
 	workspaceDir, _ := resolveWorkspaceDir(scope, homeDir)
-	return newInstallRuntimeAt(homeDir, workspaceDir, scope, channel, selection, resolved, profile)
+	return newInstallRuntimeAt(homeDir, workspaceDir, scope, selection, resolved, profile)
 }
 
 // Warnings lists every warning a completed sync raised, in the order the CLI

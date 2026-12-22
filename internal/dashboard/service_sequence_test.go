@@ -33,7 +33,7 @@ func stubUpgradeSequence(
 		upgradeSequenceSyncFn = origSync
 	})
 
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, _ ...string) (upgradereport.Report, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 		return report, reportErr
 	}
 	upgradeSequenceSyncFn = func(*Service) (*EcosystemActionResponse, error) {
@@ -310,51 +310,22 @@ func TestEcosystemSyncEndpointContractUnchanged(t *testing.T) {
 	}
 }
 
-func TestRunUpgradeSequence_PropagatesChannel(t *testing.T) {
-	var capturedChannel string
-	origReport := upgradeSequenceReportFn
-	origSync := upgradeSequenceSyncFn
-	t.Cleanup(func() {
-		upgradeSequenceReportFn = origReport
-		upgradeSequenceSyncFn = origSync
-	})
-
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, ch ...string) (upgradereport.Report, error) {
-		if len(ch) > 0 {
-			capturedChannel = ch[0]
-		}
-		return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
-	}
-	upgradeSequenceSyncFn = func(*Service) (*EcosystemActionResponse, error) {
-		return &EcosystemActionResponse{Success: true}, nil
-	}
-
-	svc := NewService(t.TempDir())
-	_, err := svc.RunUpgradeSequence("main")
-	if err != nil {
-		t.Fatalf("RunUpgradeSequence error: %v", err)
-	}
-	if capturedChannel != "main" {
-		t.Fatalf("capturedChannel = %q, want %q", capturedChannel, "main")
-	}
-}
-
 func TestEcosystemEndpointsAcceptOptionalPayloads(t *testing.T) {
 	rec := stubAppRun(t)
 	svc := NewService(t.TempDir())
 	router := NewServer(svc).Router()
 
-	// Test POST /api/ecosystem/upgrade with channel payload
-	body := strings.NewReader(`{"channel":"main"}`)
+	// Test POST /api/ecosystem/upgrade with an empty payload
+	body := strings.NewReader(`{}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/ecosystem/upgrade", body)
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
 	if rr.Code != http.StatusAccepted {
-		t.Fatalf("POST /api/ecosystem/upgrade with channel = %d, want 202", rr.Code)
+		t.Fatalf("POST /api/ecosystem/upgrade = %d, want 202", rr.Code)
 	}
 	waitUpdateFinished(t, svc)
-	if len(rec.channels) != 1 || rec.channels[0] != "main" {
-		t.Errorf("el canal del payload debía llegar al upgrade, registrado: %q", rec.channels)
+	if rec.upgrades != 1 {
+		t.Errorf("la cadena debía actualizar una vez, registrado: %d", rec.upgrades)
 	}
 
 	// Test POST /api/ecosystem/sync with scope payload

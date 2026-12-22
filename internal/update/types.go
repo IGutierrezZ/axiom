@@ -48,10 +48,6 @@ const (
 	// InstallOpenCodePlugin is a manual upgrade method: Axiom registers the
 	// package in tui.json, and OpenCode owns package resolution on restart/reload.
 	InstallOpenCodePlugin InstallMethod = "opencode-plugin"
-	// InstallSourceBuild compiles the tool from a controlled source clone
-	// (git clone of the exact tag, then go build). Used as the resilient
-	// Windows path when `go install` is not resolvable (RF-UPD-01, D-02).
-	InstallSourceBuild InstallMethod = "source-build"
 	// InstallCommunityTool actualiza la herramienta con el instalador de herramientas de
 	// la comunidad de Axiom: instala la versión fijada, verificada, y reconcilia los agentes.
 	InstallCommunityTool InstallMethod = "community-tool"
@@ -69,11 +65,6 @@ type ToolInfo struct {
 	GoImportPath  string        // for go-install tools (e.g. "github.com/.../cmd/engram")
 	NpmPackage    string        // for OpenCode community plugins installed in ~/.config/opencode/node_modules
 
-	// GoModulePath is the `module` directive the published source actually
-	// declares. It is the single source of truth for whether `go install
-	// <GoImportPath>@ver` is resolvable by the toolchain (RF-UPD-02).
-	GoModulePath string
-
 	// FallbackPaths returns a list of absolute paths to check when exec.LookPath
 	// fails. This covers the Windows scenario where AddToUserPath updates the
 	// registry but the running process PATH is stale after install. When a path
@@ -83,45 +74,6 @@ type ToolInfo struct {
 	// The function receives the user home directory and the value of LOCALAPPDATA
 	// (empty on non-Windows). May be nil when no fallback is needed.
 	FallbackPaths func(homeDir, localAppData string) []string
-}
-
-// GoInstallResolvable reports whether a `go install` naming GoImportPath can be
-// resolved against the declared module path. It reads ONLY GoModulePath and
-// GoImportPath; it never derives the module from Owner/Repo (D-01). For the
-// fork this is false while go.mod declares the upstream module, and the system
-// MUST NOT emit or run any `go install` for it (RF-UPD-02).
-func (t ToolInfo) GoInstallResolvable() bool {
-	m := strings.TrimSpace(t.GoModulePath)
-	p := strings.TrimSpace(t.GoImportPath)
-	if m == "" || p == "" {
-		return false
-	}
-	if p == m {
-		return true
-	}
-	if !strings.HasPrefix(p, m+"/") {
-		return false
-	}
-	// A major-version suffix (v2, v3, ...) immediately after the declared
-	// module makes `go install` resolve a DIFFERENT module (m + "/" + suffix).
-	// `.../axiom` therefore does not make `.../axiom/v4/...` resolvable.
-	rest := p[len(m)+1:]
-	seg, _, _ := strings.Cut(rest, "/")
-	return !isGoMajorVersionSuffix(seg)
-}
-
-// isGoMajorVersionSuffix reports whether seg is a Go major-version module
-// suffix (v2, v3, ...). v0 and v1 are un-suffixed and never match.
-func isGoMajorVersionSuffix(seg string) bool {
-	if len(seg) < 2 || seg[0] != 'v' {
-		return false
-	}
-	for _, c := range seg[1:] {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return seg != "v0" && seg != "v1"
 }
 
 // UpdateResult holds the result of checking a single tool for updates.

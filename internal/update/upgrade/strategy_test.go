@@ -108,87 +108,6 @@ func TestRunStrategy_GoInstallUpgrade(t *testing.T) {
 	}
 }
 
-func TestRunStrategy_BetaAxiomSelfUpgradeUsesGoInstallMain(t *testing.T) {
-	origExecCommand := execCommand
-	t.Cleanup(func() { execCommand = origExecCommand })
-
-	var gotName string
-	var gotArgs []string
-	var gotCmd *exec.Cmd
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		gotName = name
-		gotArgs = args
-		gotCmd = mockCmd("true")
-		return gotCmd
-	}
-
-	r := update.UpdateResult{
-		Tool: update.ToolInfo{
-			Name:          "axiom",
-			Owner:         "Gentleman-Programming",
-			Repo:          "gentle-ai",
-			InstallMethod: update.InstallBinary,
-			GoImportPath:  "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
-			GoModulePath:  "github.com/IGutierrezZ/axiom/v4",
-		},
-		LatestVersion: "main@972997650b51",
-		Status:        update.UpdateAvailable,
-	}
-	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt", Supported: true}
-
-	_, err := runStrategy(context.Background(), r, profile)
-	if err != nil {
-		t.Fatalf("runStrategy beta axiom: unexpected error: %v", err)
-	}
-
-	if gotName != "go" {
-		t.Fatalf("exec name = %q, want %q", gotName, "go")
-	}
-	wantArgs := []string{"install", "github.com/IGutierrezZ/axiom/v4/cmd/axiom@main"}
-	if len(gotArgs) != len(wantArgs) || gotArgs[0] != wantArgs[0] || gotArgs[1] != wantArgs[1] {
-		t.Fatalf("exec args = %v, want %v", gotArgs, wantArgs)
-	}
-	for _, want := range []string{
-		"GONOSUMDB=github.com/IGutierrezZ/axiom/v4",
-		"GOPRIVATE=github.com/IGutierrezZ/axiom/v4",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
-	} {
-		if !envContains(gotCmd.Env, want) {
-			t.Fatalf("go install env missing %q in %v", want, gotCmd.Env)
-		}
-	}
-}
-
-func envContains(env []string, want string) bool {
-	for _, entry := range env {
-		if entry == want {
-			return true
-		}
-	}
-	return false
-}
-
-func TestGoProxyBypassEnvPreservesExistingPatterns(t *testing.T) {
-	module := "github.com/IGutierrezZ/axiom/v4"
-	env := goProxyBypassEnv([]string{
-		"PATH=/usr/bin",
-		"GONOSUMDB=example.com/private",
-		"GOPRIVATE=github.com/acme/*",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
-	}, module)
-
-	for _, want := range []string{
-		"PATH=/usr/bin",
-		"GONOSUMDB=github.com/IGutierrezZ/axiom/v4,example.com/private",
-		"GOPRIVATE=github.com/IGutierrezZ/axiom/v4,github.com/acme/*",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
-	} {
-		if !envContains(env, want) {
-			t.Fatalf("env missing %q in %v", want, env)
-		}
-	}
-}
-
 // --- TestRunStrategy_GoInstallMissingImportPath ---
 
 func TestRunStrategy_GoInstallMissingImportPath(t *testing.T) {
@@ -281,8 +200,7 @@ func TestRunStrategy_GoInstallFailure(t *testing.T) {
 // TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy verifies that a stable
 // axiom upgrade on Windows is the published, minisign-authenticated binary,
 // never a remote installer script, a go install or a source build, whatever
-// the declared install method. Only a beta result keeps the local-compilation
-// routes.
+// the declared install method.
 func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 	tests := []struct {
 		name string
@@ -290,7 +208,7 @@ func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 	}{
 		{name: "binary declaration", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary}},
 		{name: "legacy script declaration is disabled", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallScript}},
-		{name: "go import path does not divert a stable upgrade", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v4"}},
+		{name: "go import path does not divert a stable upgrade", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom"}},
 	}
 
 	for _, tc := range tests {
@@ -302,14 +220,6 @@ func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 		})
 	}
 
-	t.Run("beta keeps the go install route", func(t *testing.T) {
-		tool := update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v4"}
-		profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: true}
-		r := update.UpdateResult{Tool: tool, LatestVersion: "main@abc1234", Status: update.UpdateAvailable}
-		if method := upgradeMethod(r, profile); method != update.InstallGoInstall {
-			t.Errorf("upgradeMethod(beta) = %q, want %q", method, update.InstallGoInstall)
-		}
-	})
 }
 
 // --- TestEffectiveMethod_NonAxiomToolsOnWindowsUseBinary ---
@@ -1668,18 +1578,16 @@ func TestRunStrategy_ScriptUpgradeExecFailure(t *testing.T) {
 	}
 }
 
-// --- TestEngramBinaryUpgrade_ChannelRouting (Slice 3) ---
-
-// TestEngramBinaryUpgrade_StableChannelCallsDownloadFn verifies that when
-// AXIOM_CHANNEL is unset or "stable", engramBinaryUpgrade delegates to
-// engramDownloadFn (the release-download path) and NOT go install @main.
-func TestEngramBinaryUpgrade_StableChannelCallsDownloadFn(t *testing.T) {
+// TestEngramBinaryUpgrade_AlwaysDownloadsThePinnedBinary: Engram solo se actualiza
+// descargando el binario fijado; AXIOM_CHANNEL=beta ya no lo compila desde main.
+func TestEngramBinaryUpgrade_AlwaysDownloadsThePinnedBinary(t *testing.T) {
 	tests := []struct {
 		name   string
 		envVal string
 	}{
 		{name: "channel unset", envVal: ""},
 		{name: "channel explicit stable", envVal: "stable"},
+		{name: "retired beta channel", envVal: "beta"},
 	}
 
 	for _, tt := range tests {
@@ -1699,56 +1607,20 @@ func TestEngramBinaryUpgrade_StableChannelCallsDownloadFn(t *testing.T) {
 				return "/tmp/engram", nil
 			}
 
-			// go install must NOT be called for stable channel.
+			// No debe lanzarse ningún proceso: tampoco go install.
 			execCommand = func(name string, args ...string) *exec.Cmd {
-				t.Errorf("execCommand called unexpectedly for stable channel: %s %v", name, args)
+				t.Errorf("execCommand called unexpectedly: %s %v", name, args)
 				return mockCmd("echo", "unexpected")
 			}
 
 			profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
 			err := engramBinaryUpgrade(profile)
 			if err != nil {
-				t.Fatalf("engramBinaryUpgrade stable: unexpected error: %v", err)
+				t.Fatalf("engramBinaryUpgrade: unexpected error: %v", err)
 			}
 			if !downloadCalled {
-				t.Error("expected engramDownloadFn to be called for stable channel, but it was not")
+				t.Error("expected engramDownloadFn to be called, but it was not")
 			}
 		})
-	}
-}
-
-// TestEngramBinaryUpgrade_BetaChannelUsesGoInstallMain verifies that when
-// AXIOM_CHANNEL=beta, engramBinaryUpgrade delegates to
-// engramBetaInstallFn (the consolidated beta path, backed by
-// engram.DownloadPinnedBinary(profile, true) in production). The stable
-// engramDownloadFn must NOT be called.
-func TestEngramBinaryUpgrade_BetaChannelUsesGoInstallMain(t *testing.T) {
-	t.Setenv("AXIOM_CHANNEL", "beta")
-
-	origDownloadFn := engramDownloadFn
-	origBetaFn := engramBetaInstallFn
-	t.Cleanup(func() {
-		engramDownloadFn = origDownloadFn
-		engramBetaInstallFn = origBetaFn
-	})
-
-	engramDownloadFn = func(profile system.PlatformProfile) (string, error) {
-		t.Error("engramDownloadFn (stable path) must NOT be called for beta channel")
-		return "", nil
-	}
-
-	var betaCalled bool
-	engramBetaInstallFn = func(profile system.PlatformProfile) (string, error) {
-		betaCalled = true
-		return "/tmp/engram-beta", nil
-	}
-
-	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	err := engramBinaryUpgrade(profile)
-	if err != nil {
-		t.Fatalf("engramBinaryUpgrade beta: unexpected error: %v", err)
-	}
-	if !betaCalled {
-		t.Fatal("expected engramBetaInstallFn (beta path) to be called, but it was not")
 	}
 }

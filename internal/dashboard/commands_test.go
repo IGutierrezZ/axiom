@@ -39,7 +39,7 @@ func cliCommands() Commands {
 			return result.ChangedFiles, nil
 		},
 		RunArgsFrom:           app.RunArgsFrom,
-		RunUpgradeReport:      app.RunUpgradeReportWithChannel,
+		RunUpgradeReport:      app.RunUpgradeReport,
 		RegenerateSkillsIndex: app.RegenerateSkillsIndex,
 		RunSkillIndex:         app.RunSkillIndex,
 		RunUpgradeTo:          app.RunUpgradeReportTo,
@@ -81,7 +81,7 @@ func TestCommandsMissingFailClosed(t *testing.T) {
 	if err := runAppArgs([]string{"sync"}, &bytes.Buffer{}, t.TempDir()); !errors.Is(err, errCommandMissing) {
 		t.Errorf("línea de axiom sin inyectar = %v", err)
 	}
-	if report, err := runUpgradeReport(context.Background(), &bytes.Buffer{}, ""); !errors.Is(err, errCommandMissing) || report.Status != upgradereport.StatusFailed {
+	if report, err := runUpgradeReport(context.Background(), &bytes.Buffer{}); !errors.Is(err, errCommandMissing) || report.Status != upgradereport.StatusFailed {
 		t.Errorf("upgrade sin inyectar = %+v, %v", report, err)
 	}
 	if err := regenerateSkillsIndex(t.TempDir(), t.TempDir()); !errors.Is(err, errCommandMissing) {

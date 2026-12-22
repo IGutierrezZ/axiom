@@ -66,7 +66,6 @@ Usage: install.sh [OPTIONS]
 
 Options:
   --method METHOD   Force install method: go, binary (default: binary)
-  --channel CHANNEL Axiom channel: stable (default), beta, or nightly (env: AXIOM_CHANNEL)
   --dir DIR         Custom install directory for binary method
   -h, --help        Show this help
 
@@ -86,7 +85,6 @@ Install methods:
 Examples:
   curl -fsSL https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/scripts/install.sh | bash
   ./install.sh --method binary
-  ./install.sh --channel beta
   ./install.sh --method binary --dir \$HOME/.local/bin
   curl -fsSL https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/scripts/install.sh | AXIOM_VERSION=v3.10.0 bash
 
@@ -161,15 +159,6 @@ check_prerequisites() {
 # ============================================================================
 
 detect_install_method() {
-    if [ "${CHANNEL}" = "beta" ]; then
-        if [ -n "${FORCE_METHOD:-}" ] && [ "${FORCE_METHOD}" != "go" ]; then
-            fatal "--channel beta installs Axiom from main and only supports --method go"
-        fi
-        INSTALL_METHOD="go"
-        info "Using beta channel — will install ${BINARY_NAME} from main via go install"
-        return
-    fi
-
     if [ -n "${FORCE_METHOD:-}" ]; then
         case "$FORCE_METHOD" in
             go|binary) INSTALL_METHOD="$FORCE_METHOD" ;;
@@ -199,27 +188,14 @@ install_go() {
         fatal "Go 1.27.5 or newer is required for --method go. Install it from https://go.dev/dl/ or use the default binary method."
     fi
 
-    local version="latest"
-    if [ "${CHANNEL}" = "beta" ]; then
-        version="main"
-    fi
     # /v4 is part of the module path, not decoration: Go refuses to resolve a
     # module whose tags are v4.x unless the import path carries the major
     # version suffix. Keep the owner's exact case (IGutierrezZ): Go compares the
     # module path case-sensitively, so a lowercased owner makes go install fail.
-    local go_package="github.com/${GITHUB_OWNER}/${GITHUB_REPO}/v4/cmd/${BINARY_NAME}@${version}"
+    local go_package="github.com/${GITHUB_OWNER}/${GITHUB_REPO}/v4/cmd/${BINARY_NAME}@latest"
 
     info "Running: go install ${go_package}"
-    if [ "${CHANNEL}" = "beta" ]; then
-        prepend_go_env_pattern GONOSUMDB github.com/IGutierrezZ/axiom/v4
-        prepend_go_env_pattern GOPRIVATE github.com/IGutierrezZ/axiom/v4
-        prepend_go_env_pattern GONOPROXY github.com/IGutierrezZ/axiom/v4
-        export GONOSUMDB GOPRIVATE GONOPROXY
-
-        if ! go install "$go_package"; then
-            fatal "Failed to install via go install. Make sure Go is properly configured."
-        fi
-    elif ! go install "$go_package"; then
+    if ! go install "$go_package"; then
         fatal "Failed to install via go install. Make sure Go is properly configured."
     fi
 
@@ -324,22 +300,6 @@ ensure_dir_in_path() {
     warn "Add this to your shell profile (~/.bashrc, ~/.zshrc, etc.):"
     echo -e "  ${DIM}export PATH=\"\$PATH:${dir}\"${NC}"
     echo ""
-}
-
-prepend_go_env_pattern() {
-    local name="$1"
-    local pattern="$2"
-    local current="${!name:-}"
-
-    if [ -z "$current" ]; then
-        printf -v "$name" '%s' "$pattern"
-        return
-    fi
-
-    case ",$current," in
-        *",$pattern,"*) return ;;
-        *) printf -v "$name" '%s,%s' "$pattern" "$current" ;;
-    esac
 }
 
 # ============================================================================
@@ -642,11 +602,7 @@ print_next_steps() {
     echo -e "${GREEN}${BOLD}Installation complete!${NC}"
     echo ""
     echo -e "${BOLD}Next steps:${NC}"
-    if [ "${CHANNEL}" = "beta" ]; then
-        echo -e "  ${CYAN}1.${NC} Run ${BOLD}AXIOM_CHANNEL=beta ${BINARY_NAME} install${NC} to keep using the beta channel"
-    else
-        echo -e "  ${CYAN}1.${NC} Run ${BOLD}${BINARY_NAME} install --agent <agent>${NC} to configure your AI agent (add ${BOLD}--dry-run${NC} to preview)"
-    fi
+    echo -e "  ${CYAN}1.${NC} Run ${BOLD}${BINARY_NAME} install --agent <agent>${NC} to configure your AI agent (add ${BOLD}--dry-run${NC} to preview)"
     echo -e "  ${CYAN}2.${NC} Without --component, the default set is installed (Engram, SDD, skills, Context7, permissions and persona)"
     echo -e "  ${CYAN}3.${NC} Run ${BOLD}${BINARY_NAME}${NC} to open the local dashboard"
     echo ""
@@ -659,13 +615,21 @@ print_next_steps() {
 # Main
 # ============================================================================
 
+# Avisa a quien conserva AXIOM_CHANNEL: el canal beta se retiró y la instalación
+# sigue con la release publicada.
+warn_retired_channel() {
+    case "${AXIOM_CHANNEL:-}" in
+        ""|stable) ;;
+        *) warn "AXIOM_CHANNEL=${AXIOM_CHANNEL} ya no tiene efecto: el canal beta se ha retirado y Axiom solo usa versiones publicadas. Elimina la variable para no ver este aviso." ;;
+    esac
+}
+
 main() {
     setup_colors
 
     # Parse arguments
     FORCE_METHOD=""
     INSTALL_DIR=""
-    CHANNEL="${AXIOM_CHANNEL:-stable}"
     REQUESTED_VERSION="${AXIOM_VERSION:-}"
 
     while [ $# -gt 0 ]; do
@@ -673,10 +637,6 @@ main() {
             --method)
                 [ $# -lt 2 ] && fatal "--method requires an argument"
                 FORCE_METHOD="$2"; shift 2
-                ;;
-            --channel)
-                [ $# -lt 2 ] && fatal "--channel requires an argument"
-                CHANNEL="$2"; shift 2
                 ;;
             --dir)
                 [ $# -lt 2 ] && fatal "--dir requires an argument"
@@ -696,21 +656,15 @@ main() {
         esac
     done
 
-    case "${CHANNEL}" in
-        stable|beta|nightly) ;;
-        *) fatal "Unknown channel: ${CHANNEL}. Use: stable, beta, or nightly" ;;
-    esac
-    if [ "${CHANNEL}" = "nightly" ]; then
-        CHANNEL="beta"
-    fi
     if [ -n "$REQUESTED_VERSION" ]; then
         assert_requested_version "$REQUESTED_VERSION"
-        if [ "${CHANNEL}" = "beta" ] || [ "${FORCE_METHOD}" = "go" ]; then
-            fatal "AXIOM_VERSION solo se aplica al binario publicado, que se verifica con minisign: no se combina con el canal beta ni con --method go. No se ha instalado nada."
+        if [ "${FORCE_METHOD}" = "go" ]; then
+            fatal "AXIOM_VERSION solo se aplica al binario publicado, que se verifica con minisign: no se combina con --method go. No se ha instalado nada."
         fi
     fi
 
     print_banner
+    warn_retired_channel
 
     step "Detecting platform"
     detect_platform

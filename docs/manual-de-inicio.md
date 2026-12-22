@@ -64,7 +64,7 @@ Los agentes de inteligencia artificial para desarrollo de software sufren frecue
 
 Antes de instalar Axiom en una máquina nueva, asegúrate de contar con:
 
-* **Nada de Go para instalar:** el camino normal es el binario de release (sección 3), que solo necesita `curl` y `minisign` en Linux/macOS, o PowerShell en Windows. **Go 1.27.5** solo hace falta para compilar desde el código o usar el canal beta.
+* **Nada de Go para instalar:** el camino normal es el binario de release (sección 3), que solo necesita `curl` y `minisign` en Linux/macOS, o PowerShell en Windows. **Go 1.27.5** solo hace falta para compilar desde el código.
 * **Git 2.38+**:  
   Verifica con: `git --version`
 * **Node.js (18+) y npm** *(necesario para herramientas satélite y análisis semántico)*:  
@@ -87,7 +87,7 @@ irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1
 curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | bash
 ```
 
-`install.sh` admite `--channel stable|beta|nightly` (o `AXIOM_CHANNEL`), `--dir DIR` y `AXIOM_VERSION=vX.Y.Z` para una versión estable exacta. El canal beta compila desde `main` y sí necesita Go. Detalle completo en [quickstart.md](quickstart.md).
+`install.sh` admite `--dir DIR` y `AXIOM_VERSION=vX.Y.Z` para una versión estable exacta. Solo se instalan versiones publicadas. Detalle completo en [quickstart.md](quickstart.md).
 
 Abre una terminal nueva y comprueba la instalación con `axiom version` y `axiom doctor`. Para actualizar más adelante: `axiom upgrade` (o `axiom upgrade --to vX.Y.Z`) y después `axiom sync`.
 
@@ -956,10 +956,7 @@ Puntos de fricción, dependencias pendientes de terceros o dudas que requieren r
 
 1. **Mediante el comando `upgrade` (recomendado):**
    ```bash
-   # Utilizando el canal beta/nightly (apuntando a main):
-   AXIOM_CHANNEL=beta axiom upgrade
-
-   # O canal estable:
+   # A la última versión publicada:
    axiom upgrade
 
    # Volver a una versión concreta, también anterior (ver docs/versionado.md):

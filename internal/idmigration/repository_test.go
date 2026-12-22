@@ -31,9 +31,11 @@ const idMapEntries = 513
 const idMapSHA256 = "197be163ae5ef98e35f8c9de87cb36c660fcc9798cbba73d9ac0b2eeb98620c1"
 
 // withdrawnCubre lista las citas `Cubre:` de documentos vivos que apuntan a un requisito
-// retirado y siguen siendo válidas a propósito: ID -> motivo. Está vacía mientras ningún
-// documento vivo cite un requisito retirado; añadir una entrada exige un motivo explícito.
-var withdrawnCubre = map[string]string{}
+// retirado y siguen siendo válidas a propósito: ID -> motivo. Añadir una entrada exige un
+// motivo explícito.
+var withdrawnCubre = map[string]string{
+	"RF-UPD-13": "retirado por retirar-canal-beta: lo cita la tarea que lo creó (ecosistema-actualizar-async), ya cerrada",
+}
 
 // withdrawnRequirements lista los IDs del mapa cuyo requisito se retiró de la spec viva después
 // de la migración: ID -> motivo. El mapa es inmutable y conserva la entrada, porque `axiom trace`
@@ -44,6 +46,7 @@ var withdrawnRequirements = map[string]string{
 	"RF-ASK-07": "retirado por skills-solo-autoskills: se elimina la minería heurística de skills",
 	"RF-LDO-02": "retirado por f2-spec-viva: Axiom deja de generar openspec/INDEX.md",
 	"RF-LDO-06": "retirado por f2-spec-viva: se retira axiom archive sync, que solo regeneraba openspec/INDEX.md",
+	"RF-UPD-02": "retirado por retirar-canal-beta: Axiom ya no se compila con go install en el equipo del usuario",
 }
 
 // fenceMarker devuelve el delimitador de una línea de valla de código, o "".

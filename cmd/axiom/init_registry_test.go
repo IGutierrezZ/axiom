@@ -16,7 +16,7 @@ import (
 
 // TestSelfToolRegistryEntry pins the shipped self-tool registry entry: the binary
 // no longer rewrites it at start-up, so the registry must already carry the real
-// coordinates and the module path that keeps the go install self-upgrade available.
+// coordinates. It declares no import path: Axiom is never compiled to upgrade itself.
 func TestSelfToolRegistryEntry(t *testing.T) {
 	var selfTool *update.ToolInfo
 	for i := range update.Tools {
@@ -38,11 +38,8 @@ func TestSelfToolRegistryEntry(t *testing.T) {
 	if selfTool.Repo != "axiom" {
 		t.Errorf("Repo = %q, want %q", selfTool.Repo, "axiom")
 	}
-	if selfTool.GoImportPath != "github.com/IGutierrezZ/axiom/v4/cmd/axiom" {
-		t.Errorf("GoImportPath = %q", selfTool.GoImportPath)
-	}
-	if !selfTool.GoInstallResolvable() {
-		t.Errorf("GoInstallResolvable() = false for GoImportPath %q and GoModulePath %q", selfTool.GoImportPath, selfTool.GoModulePath)
+	if selfTool.GoImportPath != "" {
+		t.Errorf("GoImportPath = %q, want empty", selfTool.GoImportPath)
 	}
 	if selfTool.DetectCmd != nil {
 		t.Errorf("DetectCmd = %v, want nil", selfTool.DetectCmd)
@@ -52,9 +49,6 @@ func TestSelfToolRegistryEntry(t *testing.T) {
 	}
 	if selfTool.InstallMethod != update.InstallBinary {
 		t.Errorf("InstallMethod = %q, want %q", selfTool.InstallMethod, update.InstallBinary)
-	}
-	if selfTool.GoModulePath != "github.com/IGutierrezZ/axiom/v4" {
-		t.Errorf("GoModulePath = %q", selfTool.GoModulePath)
 	}
 	if update.IsSelfToolName("gentle-ai") {
 		t.Error(`IsSelfToolName("gentle-ai") = true, want false (retired name)`)

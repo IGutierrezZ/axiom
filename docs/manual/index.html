@@ -302,7 +302,7 @@ mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 2px}
 <!-- ========================================================= 2 -->
 <section class="page" id="instalar" data-title="Instalar Axiom" data-grp="Empezar" data-icon="dl">
   <h1>Instalar Axiom</h1>
-  <p class="lead">Se instala un binario de release firmado. No necesitas Go ni Git para instalarlo; Go solo hace falta si compilas desde el código o usas el canal beta.</p>
+  <p class="lead">Se instala un binario de release firmado. No necesitas Go ni Git para instalarlo; Go solo hace falta si compilas desde el código.</p>
   <div class="tabs">
     <div class="tab" data-tab="Windows">
       <ol class="steps walk">
@@ -318,10 +318,8 @@ mark{background:var(--warn-soft);color:inherit;border-radius:3px;padding:0 2px}
       <ol class="steps walk">
         <li><h4>Instala el binario</h4><p>Necesitas <code>curl</code> y <code>minisign</code>.</p>
           <div class="term" data-label="bash"><pre>curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | bash</pre></div>
-          <p>Opciones útiles del script:</p>
-          <div class="term"><pre><span class="c"># canal: stable (por defecto), beta o nightly</span>
-curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | bash -s -- --channel beta
-<span class="c"># una versión estable exacta</span>
+          <p>Para instalar una versión concreta:</p>
+          <div class="term"><pre><span class="c"># una versión estable exacta</span>
 curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | AXIOM_VERSION=v4.1.0 bash</pre></div></li>
         <li><h4>Comprueba la versión</h4><div class="term"><pre>axiom version</pre></div></li>
         <li><h4>Diagnóstico</h4><div class="term"><pre>axiom doctor</pre></div></li>
@@ -339,12 +337,12 @@ axiom version</pre></div>
   <div class="tbl"><table>
     <tr><th style="width:42%">Comando</th><th>Qué hace</th></tr>
     <tr><td><code>axiom update</code></td><td>Comprueba si hay una versión nueva.</td></tr>
-    <tr><td><code>axiom upgrade</code></td><td>Actualiza a la última versión del canal. Haz <code>axiom sync</code> después para refrescar tus agentes.</td></tr>
+    <tr><td><code>axiom upgrade</code></td><td>Actualiza a la última versión publicada. Haz <code>axiom sync</code> después para refrescar tus agentes.</td></tr>
     <tr><td><code>axiom upgrade --to v4.1.0</code></td><td>Instala esa versión exacta, también una anterior. <code>--dry-run</code> enseña qué haría.</td></tr>
     <tr><td><code>axiom uninstall --agent claude-code</code></td><td>Retira lo que Axiom instaló en un agente del proyecto actual.</td></tr>
     <tr><td><code>axiom uninstall --all</code></td><td>Retira todo lo de Axiom del proyecto. Con <code>--scope global --purge-state</code> borra también el estado de la máquina.</td></tr>
   </table></div>
-  <div class="note">Desde el panel: <b>Ecosistema → Estado → Actualizar</b>, con selector de canal estable o <code>main</code>.</div>
+  <div class="note">Desde el panel: <b>Ecosistema → Estado → Actualizar</b>, con un campo para elegir una versión concreta.</div>
   <div class="video" data-video="01-instalar" data-ready data-dur="57 s" data-shots="Binario de release firmado, sin Go|PowerShell con install.ps1|axiom version en una terminal nueva|axiom doctor y su remedio|axiom upgrade y axiom sync|Ecosistema → Estado → Actualizar|Linux y macOS con install.sh"></div>
 </section>
 
@@ -587,7 +585,7 @@ axiom skill reject &lt;nombre&gt;</pre></div>
       <p style="margin:0"><b>Si algo sale mal:</b> <code>axiom restore latest</code> vuelve al estado anterior, tras pedirte confirmación.</p></div>
     <div class="card"><h4>Solo binarios firmados</h4>
       <p>Los instaladores y <code>axiom upgrade</code> comprueban la firma minisign de la lista de sumas con claves fijadas, que esa firma es de la release pedida y el SHA-256 del paquete. Si algo no cuadra, no instalan nada. Los vídeos de este manual también se comprueban por SHA-256 al descargarlos.</p>
-      <p style="margin:0"><b>Excepción:</b> el canal beta y la instalación con <code>go install</code> no van firmados.</p></div>
+      <p style="margin:0"><b>Excepción:</b> la instalación con <code>go install</code> no va firmada.</p></div>
     <div class="card"><h4>Un panel solo para ti</h4>
       <p>El panel escucha solo en <code>127.0.0.1</code>. Entras con un enlace de un solo uso que caduca en 60 s y deja una cookie de sesión que el JavaScript no puede leer. Su API rechaza peticiones con un Host u Origin ajenos, así que otra web abierta en tu navegador no puede usarlo, y el panel no carga scripts de fuera.</p>
       <p style="margin:0"><b>Tus tokens:</b> van al Administrador de credenciales de Windows o al llavero de macOS (en Linux, a una variable de entorno), nunca a un fichero en claro, y el panel nunca los devuelve.</p></div>
@@ -912,7 +910,7 @@ if(panel.slots.length)panelPoll();
       ["Buzón de propuestas",`react-testing · vista previa del SKILL.md <span class="mbtn p">Aprobar</span><span class="mbtn">Rechazar</span>`,"Revisas el <code>SKILL.md</code> propuesto y decides. Lo aprobado llega a los agentes en el siguiente <code>sync</code>."],
       ["Skills activas",`judgment-day · work-unit-commits · chained-pr…`,"Lo que ya usan tus agentes, filtrable por nombre o trigger."]]},
     ecosistema:{h:"Ecosistema",s:"La salud de Axiom en tu máquina",tabs:["Estado","Agentes","Modelos","Respaldos","Diagnóstico"],b:[
-      ["Estado",`<span class="mbtn p">Sincronizar</span><span class="mbtn">Actualizar</span> Canal: estable · main <span class="mbtn">Buscar en main</span><br>Topología: monorepo-embedded`,"Sincroniza tus agentes, actualiza Axiom eligiendo canal y versión, y muestra la topología del proyecto."],
+      ["Estado",`<span class="mbtn p">Sincronizar</span><span class="mbtn">Actualizar</span> Versión: última<br>Topología: monorepo-embedded`,"Sincroniza tus agentes, actualiza Axiom a la última versión o a la que elijas, y muestra la topología del proyecto."],
       ["Agentes",`Claude Code ✓ · OpenCode ✓ · Cursor — <span class="mbtn">Detectar de nuevo</span>`,"Qué agentes hay instalados en la máquina."],
       ["Modelos",`sdd-design · opus · high<br>sdd-apply · sonnet · default`,"Modelo y esfuerzo por fase para cada agente. Ver el apartado Modelos."],
       ["Respaldos",`<span class="mbtn p">Crear respaldo</span> 3 respaldos en ~/.axiom/backups`,"Instantáneas de la configuración; se conservan las 5 más recientes sin fijar."],
