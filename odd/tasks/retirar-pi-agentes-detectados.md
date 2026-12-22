@@ -376,10 +376,11 @@ Los adaptadores de agentes DEBEN utilizar rutas y nombres de archivos que conten
 - **T1**, `b6256051b` (escritor delegado): Pi fuera del código, las pruebas y los assets, junto con los comandos de instalación que quedaban sin llamantes. `go vet ./...` (Windows, Linux, macOS y `real_agent_e2e`), `gofmt -l` y ratchet limpios. Efectos: la migración desde `~/.gentle-ai` ya no mueve `pi-codegraph.json` y `.pi/skills` sale de las raíces del registro de skills.
 - **T2**, `9ba89911d` (en línea): `agents.IsDetected` decide en `install`, `sync` y dashboard. `go vet` de los paquetes tocados, `gofmt -l` y ratchet limpios. Pruebas nuevas sin ejecutar en local: las valida la CI.
 - **T3** (en línea): documentación sin Pi, notas en `docs/releases/notas-retirada-pi.md` y spec viva integrada. En `change-branch-lifecycle` se corrigen además a mano dos líneas de prosa (principios y fuera de alcance) que nombraban Pi: no pertenecen a ningún requisito y la delta no las alcanza.
+- **T4**, en curso: PR https://github.com/IGutierrezZ/axiom/pull/551. La primera CI falló en nueve pruebas y ninguna señalaba un error de la detección: cifras de agentes que contaban a Pi (README y tres pruebas), líneas base de tamaños y de rechazos sin bajar, el rechazo de agente no detectado sin una orden de salida reconocible, dos pruebas de `doctor` con Cursor, que no tiene ejecutable que comprobar, y una de `sync` que leía el `XDG_CONFIG_HOME` de la máquina. Corregidas en un commit aparte.
 
 ## Siguiente paso
 
-T4: push, PR y CI en verde.
+T4: CI en verde. La fusión la decide el usuario.
 
 ## Identificadores asignados
 

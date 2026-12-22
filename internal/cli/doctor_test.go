@@ -1319,7 +1319,7 @@ func TestCheckToolBinaries_DerivesAgentsFromInstalled(t *testing.T) {
 
 // TestCheckToolBinaries_AgentNotInState_NotReported verifies that agents NOT
 // in state.json's InstalledAgents are not added to the required set, so a
-// user with only Cursor installed is not flagged as unhealthy because opencode
+// user with only Gemini CLI installed is not flagged as unhealthy because opencode
 // is missing (#709).
 func TestCheckToolBinaries_AgentNotInState_NotReported(t *testing.T) {
 	orig := lookPathFn
@@ -1328,31 +1328,31 @@ func TestCheckToolBinaries_AgentNotInState_NotReported(t *testing.T) {
 	// appear in the report.
 	lookPathFn = func(string) (string, error) { return "", errors.New("not found") }
 
-	results := checkToolBinaries([]string{"/usr/local/bin"}, []string{"cursor"})
+	results := checkToolBinaries([]string{"/usr/local/bin"}, []string{"gemini-cli"})
 
 	for _, r := range results {
 		if r.Name == "tool:opencode" {
-			t.Errorf("did not expect tool:opencode to appear when state lists only cursor; got %+v", r)
+			t.Errorf("did not expect tool:opencode to appear when state lists only gemini-cli; got %+v", r)
 		}
 		if r.Name == "tool:claude" {
-			t.Errorf("did not expect tool:claude to appear when state lists only cursor; got %+v", r)
+			t.Errorf("did not expect tool:claude to appear when state lists only gemini-cli; got %+v", r)
 		}
 	}
 
 	// Core tools must still be required.
-	var sawAxiom, sawEngram, sawCursor bool
+	var sawAxiom, sawEngram, sawGemini bool
 	for _, r := range results {
 		switch r.Name {
 		case "tool:axiom":
 			sawAxiom = true
 		case "tool:engram":
 			sawEngram = true
-		case "tool:cursor":
-			sawCursor = true
+		case "tool:gemini":
+			sawGemini = true
 		}
 	}
-	if !sawAxiom || !sawEngram || !sawCursor {
-		t.Errorf("expected core+cursor checks present; got sawAxiom=%v sawEngram=%v sawCursor=%v", sawAxiom, sawEngram, sawCursor)
+	if !sawAxiom || !sawEngram || !sawGemini {
+		t.Errorf("expected core+gemini checks present; got sawAxiom=%v sawEngram=%v sawGemini=%v", sawAxiom, sawEngram, sawGemini)
 	}
 }
 
@@ -1468,7 +1468,7 @@ func TestCheckOneTool_FileWithoutExecBit_NotCountedAsDuplicate(t *testing.T) {
 }
 
 // TestRunDoctor_OnlySelectedAgentsAreRequired wires the full RunDoctor flow
-// end-to-end with state.json containing cursor and verifies that opencode —
+// end-to-end with state.json containing gemini-cli and verifies that opencode —
 // although not on PATH — is NOT in the rendered report (because it is not
 // in state.json's InstalledAgents). This is the headline scenario from #709.
 func TestRunDoctor_OnlySelectedAgentsAreRequired(t *testing.T) {
@@ -1498,18 +1498,18 @@ func TestRunDoctor_OnlySelectedAgentsAreRequired(t *testing.T) {
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cursorDir := filepath.Join(homeDir, ".cursor")
-	if err := os.MkdirAll(cursorDir, 0o755); err != nil {
+	geminiDir := filepath.Join(homeDir, ".gemini")
+	if err := os.MkdirAll(geminiDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cursorMCPPath := filepath.Join(homeDir, ".cursor", "mcp.json")
-	if err := os.MkdirAll(filepath.Dir(cursorMCPPath), 0o755); err != nil {
+	geminiMCPPath := filepath.Join(homeDir, ".gemini", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(geminiMCPPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cursorMCPPath, []byte(`{"mcpServers":{"engram":{"command":"engram","args":["mcp","--tools=agent"]}}}`), 0o600); err != nil {
+	if err := os.WriteFile(geminiMCPPath, []byte(`{"mcpServers":{"engram":{"command":"engram","args":["mcp","--tools=agent"]}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	payload := `{"installed_agents":["cursor"]}`
+	payload := `{"installed_agents":["gemini-cli"]}`
 	if err := os.WriteFile(filepath.Join(stateDir, "state.json"), []byte(payload), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1541,11 +1541,11 @@ func TestRunDoctor_OnlySelectedAgentsAreRequired(t *testing.T) {
 	if strings.Contains(output, "tool:claude") {
 		t.Errorf("did not expect tool:claude in the rendered report when claude-code is not in state.json; got:\n%s", output)
 	}
-	if !strings.Contains(output, "tool:cursor") {
-		t.Errorf("expected tool:cursor in the rendered report; got:\n%s", output)
+	if !strings.Contains(output, "tool:gemini") {
+		t.Errorf("expected tool:gemini in the rendered report; got:\n%s", output)
 	}
 	if !strings.Contains(output, "Status:  healthy") {
-		t.Errorf("expected healthy status for cursor-only install with all binaries present; got:\n%s", output)
+		t.Errorf("expected healthy status for gemini-only install with all binaries present; got:\n%s", output)
 	}
 }
 

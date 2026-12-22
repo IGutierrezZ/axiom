@@ -1765,7 +1765,7 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 	// guardar modelos desde el dashboard (overrides), donde la lista es la del proyecto.
 	agentIDs, undetectedAgents := splitDetectedAgents(homeDir, agentIDs)
 	if len(undetectedAgents) > 0 && len(flags.Agents) > 0 && overrides == nil {
-		return SyncResult{}, errUndetectedAgents("sync", undetectedAgents)
+		return SyncResult{}, errUndetectedAgents(undetectedAgents)
 	}
 	noteUndetectedAgents(undetectedAgents)
 	// Con --scope workspace se omiten los agentes sin modo workspace, sea cual sea su

@@ -33,18 +33,18 @@ func requireInstallAgents(homeDir string, agentIDs []model.AgentID) error {
 		return errNoDetectedAgents
 	}
 	if _, undetected := splitDetectedAgents(homeDir, agentIDs); len(undetected) > 0 {
-		return errUndetectedAgents("install", undetected)
+		return errUndetectedAgents(undetected)
 	}
 	return nil
 }
 
 // errUndetectedAgents es el error de un --agent que nombra agentes que no están en el equipo.
-func errUndetectedAgents(command string, undetected []model.AgentID) error {
+func errUndetectedAgents(undetected []model.AgentID) error {
 	names := make([]string, 0, len(undetected))
 	for _, id := range undetected {
 		names = append(names, string(id))
 	}
-	return fmt.Errorf("no se detecta en este equipo: %s. Axiom solo configura agentes ya instalados: instala el que falta y ábrelo una vez, o repite `axiom %s --agent <agente>` sin él", strings.Join(names, ", "), command)
+	return fmt.Errorf("no se detecta en este equipo: %s. Axiom solo configura agentes ya instalados: instala el que falta y ábrelo una vez, o quítalo de --agent; sin --agent, `axiom install` y `axiom sync` solo usan los detectados", strings.Join(names, ", "))
 }
 
 // noteUndetectedAgents avisa de los agentes registrados que sync omite porque no están

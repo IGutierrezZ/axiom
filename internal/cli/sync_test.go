@@ -2220,6 +2220,8 @@ func TestRunSyncReportsLegacySelectionMigrationPersistenceFailure(t *testing.T) 
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+	// Con HOME en la carpeta de la prueba, OpenCode atendería al XDG_CONFIG_HOME de la máquina.
+	t.Setenv("XDG_CONFIG_HOME", "")
 	original := state.InstallState{InstalledAgents: []string{"opencode"}}
 	if err := state.Write(home, original); err != nil {
 		t.Fatal(err)
