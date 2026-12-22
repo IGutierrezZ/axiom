@@ -44,6 +44,8 @@ En Linux y macOS, `scripts/axiom-worktree.sh` ofrece los mismos verbos. El workt
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/axiom-worktree.ps1 pr <slug> -Lane odd
    ```
 
+   En Windows, `scripts/pre-pr-check.sh` y `scripts/deadcode-ratchet.sh` necesitan Git Bash (Git for Windows) con `go` en su `PATH`. El envoltorio ya elige Git Bash; si los lanzas a mano, usa `& "C:\Program Files\Git\bin\bash.exe" scripts/pre-pr-check.sh`: el `bash` del `PATH` puede ser el de WSL, donde lo normal es que no haya `go`.
+
 2. La PR está lista cuando GitHub la deja fusionar (`mergeStateStatus` `CLEAN` o `UNSTABLE`). Espérala con el envoltorio, que falla ante conflictos o un check obligatorio fallido:
 
    ```powershell
