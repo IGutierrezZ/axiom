@@ -152,6 +152,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/handoffs", s.handleHandoffs)
 	s.mux.HandleFunc("/api/skills", s.handleSkills)
 	s.mux.HandleFunc("/api/skills/inbox", s.handleSkillsInbox)
+	s.mux.HandleFunc("/api/skills/status", s.handleSkillsStatus)
 	s.mux.HandleFunc("/api/skills/scan", s.handleSkillsScan)
 	s.mux.HandleFunc("/api/skills/approve", s.handleSkillsApprove)
 	s.mux.HandleFunc("/api/skills/reject", s.handleSkillsReject)
@@ -827,25 +828,6 @@ func (s *Server) handleSkillsInbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.respondJSON(w, http.StatusOK, proposals)
-}
-
-func (s *Server) handleSkillsScan(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-		return
-	}
-
-	var req SkillActionDTO
-	if r.Body != nil {
-		_ = json.NewDecoder(r.Body).Decode(&req)
-	}
-
-	report, err := s.service.ScanSkills(r.Context(), req.Role, req.Offline)
-	if err != nil {
-		s.respondError(w, http.StatusInternalServerError, "skills_scan_failed", err)
-		return
-	}
-	s.respondJSON(w, http.StatusOK, report)
 }
 
 func (s *Server) handleEcosystemSync(w http.ResponseWriter, r *http.Request) {

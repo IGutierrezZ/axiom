@@ -37,7 +37,7 @@ Fuera de alcance: activarlo en `.goreleaser.yaml`, la pipeline corporativa, `int
 ## Tareas
 
 - [x] T1 · Interruptor en `internal/autoskill` y en `axiom skill scan`, con sus pruebas. Ruta: inline.
-- [ ] T2 · Panel: rechazo en el servidor, estado para la pantalla y pantalla sin escaneo, con sus pruebas. Ruta: inline.
+- [x] T2 · Panel: rechazo en el servidor, estado para la pantalla y pantalla sin escaneo, con sus pruebas. Ruta: inline.
 - [ ] T3 · Documentación y spec viva integrada. Ruta: inline.
 
 ## Criterios de aceptación
@@ -49,3 +49,5 @@ Fuera de alcance: activarlo en `.goreleaser.yaml`, la pipeline corporativa, `int
 ## Progreso y evidencia
 
 - T1: `gofmt -l` y `go vet ./cmd/axiom ./internal/autoskill` limpios; `scripts/deadcode-ratchet.sh` sin funciones nuevas. `skill scan` sale de `main.go` a `skill_scan.go` (1864 → 1799 líneas, línea base ajustada). Pruebas escritas y pendientes de la CI.
+  - Commit: `9ee6f2445`.
+- T2: `gofmt -l` y `go vet ./internal/dashboard` limpios. El manejador del escaneo pasa a `server_skills.go` (`server.go`, 1192 → 1174 líneas, línea base ajustada). Pruebas de Go y de Node escritas y pendientes de la CI; la pantalla no se ha abierto en un navegador.

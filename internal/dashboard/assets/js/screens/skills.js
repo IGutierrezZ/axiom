@@ -8,10 +8,11 @@ import { formatDateTime, formatNumber, plural, shortHash } from '../core/format.
 import { icon } from '../core/icons.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { refreshOverview } from '../core/overview.js';
+import { scanView } from '../core/skills.js';
 
 const ORIGIN_LABEL = { midudev: 'midudev (auditado)' };
 
-const ctx = { proposals: [], selected: null, raw: false, active: [], filter: '' };
+const ctx = { proposals: [], selected: null, raw: false, active: [], filter: '', scan: scanView(null) };
 
 // ---- Estado y avisos en línea ------------------------------------------------------------
 
@@ -26,6 +27,20 @@ function feedback(kind, html) {
   box.innerHTML = `${icon(iconName, 18)}<div class="grow">${html}</div>`;
 }
 
+// ---- Escaneo disponible o apagado al compilar ---------------------------------------------
+
+async function loadScanStatus() {
+  try {
+    ctx.scan = scanView(await api('/api/skills/status'));
+  } catch (err) {
+    console.error(err);
+  }
+  $('#btn-scan-skills').hidden = !ctx.scan.canScan;
+  const notice = $('#scan-off');
+  notice.hidden = ctx.scan.canScan;
+  notice.innerHTML = ctx.scan.canScan ? '' : `${icon('info', 18)}<div class="grow">${escapeHtml(ctx.scan.reason)}</div>`;
+}
+
 // ---- Skills activas ------------------------------------------------------------------------
 
 function renderActive() {
@@ -38,7 +53,7 @@ function renderActive() {
     : all;
   count.textContent = q ? `skills/ · ${formatNumber(list.length)} de ${formatNumber(all.length)}` : `skills/ · ${formatNumber(all.length)}`;
   if (all.length === 0) {
-    container.innerHTML = stateEmpty('No hay skills activas', 'Aún no hay skills instaladas en skills/. Aprueba alguna propuesta del buzón o usa «Escanear».', 'cube');
+    container.innerHTML = stateEmpty('No hay skills activas', ctx.scan.activeHint, 'cube');
     return;
   }
   if (list.length === 0) {
@@ -56,6 +71,7 @@ function renderActive() {
 export async function loadSkills() {
   const container = $('#skills-container');
   try {
+    await loadScanStatus();
     ctx.active = (await api('/api/skills')) || [];
     renderActive();
   } catch (err) {
@@ -130,7 +146,7 @@ function renderInbox() {
   const count = $('#inbox-count');
   count.textContent = plural(ctx.proposals.length, 'pendiente', 'pendientes');
   if (ctx.proposals.length === 0) {
-    container.innerHTML = `<div class="kn-pad">${stateEmpty('Buzón vacío', 'No hay propuestas pendientes. Analiza el stack para que Axiom proponga skills del catálogo de autoskills.', 'inbox')}</div>`;
+    container.innerHTML = `<div class="kn-pad">${stateEmpty('Buzón vacío', ctx.scan.inboxHint, 'inbox')}</div>`;
     return;
   }
   if (!currentProposal()) ctx.selected = ctx.proposals[0].name;
@@ -152,6 +168,7 @@ function renderInbox() {
 export async function loadSkillsInbox() {
   const container = $('#inbox-container');
   try {
+    await loadScanStatus();
     ctx.proposals = (await api('/api/skills/inbox')) || [];
     renderInbox();
   } catch (err) {
@@ -189,9 +206,9 @@ async function scanSkills() {
 }
 
 // afterDecision devuelve el foco al buzón: la propuesta que queda seleccionada o,
-// con el buzón vacío, el botón de escanear.
+// con el buzón vacío, el botón de escanear (o el título, si el escaneo está apagado).
 function afterDecision() {
-  const target = $('#inbox-container [aria-pressed="true"][data-pick]') || $('#btn-scan-skills');
+  const target = $('#inbox-container [aria-pressed="true"][data-pick]') || $(ctx.scan.canScan ? '#btn-scan-skills' : '#skills-title');
   if (target) target.focus();
 }
 
