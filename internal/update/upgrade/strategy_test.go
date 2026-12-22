@@ -108,87 +108,6 @@ func TestRunStrategy_GoInstallUpgrade(t *testing.T) {
 	}
 }
 
-func TestRunStrategy_BetaAxiomSelfUpgradeUsesGoInstallMain(t *testing.T) {
-	origExecCommand := execCommand
-	t.Cleanup(func() { execCommand = origExecCommand })
-
-	var gotName string
-	var gotArgs []string
-	var gotCmd *exec.Cmd
-	execCommand = func(name string, args ...string) *exec.Cmd {
-		gotName = name
-		gotArgs = args
-		gotCmd = mockCmd("true")
-		return gotCmd
-	}
-
-	r := update.UpdateResult{
-		Tool: update.ToolInfo{
-			Name:          "axiom",
-			Owner:         "Gentleman-Programming",
-			Repo:          "gentle-ai",
-			InstallMethod: update.InstallBinary,
-			GoImportPath:  "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
-			GoModulePath:  "github.com/IGutierrezZ/axiom/v4",
-		},
-		LatestVersion: "main@972997650b51",
-		Status:        update.UpdateAvailable,
-	}
-	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt", Supported: true}
-
-	_, err := runStrategy(context.Background(), r, profile)
-	if err != nil {
-		t.Fatalf("runStrategy beta axiom: unexpected error: %v", err)
-	}
-
-	if gotName != "go" {
-		t.Fatalf("exec name = %q, want %q", gotName, "go")
-	}
-	wantArgs := []string{"install", "github.com/IGutierrezZ/axiom/v4/cmd/axiom@main"}
-	if len(gotArgs) != len(wantArgs) || gotArgs[0] != wantArgs[0] || gotArgs[1] != wantArgs[1] {
-		t.Fatalf("exec args = %v, want %v", gotArgs, wantArgs)
-	}
-	for _, want := range []string{
-		"GONOSUMDB=github.com/IGutierrezZ/axiom/v4",
-		"GOPRIVATE=github.com/IGutierrezZ/axiom/v4",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
-	} {
-		if !envContains(gotCmd.Env, want) {
-			t.Fatalf("go install env missing %q in %v", want, gotCmd.Env)
-		}
-	}
-}
-
-func envContains(env []string, want string) bool {
-	for _, entry := range env {
-		if entry == want {
-			return true
-		}
-	}
-	return false
-}
-
-func TestGoProxyBypassEnvPreservesExistingPatterns(t *testing.T) {
-	module := "github.com/IGutierrezZ/axiom/v4"
-	env := goProxyBypassEnv([]string{
-		"PATH=/usr/bin",
-		"GONOSUMDB=example.com/private",
-		"GOPRIVATE=github.com/acme/*",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
-	}, module)
-
-	for _, want := range []string{
-		"PATH=/usr/bin",
-		"GONOSUMDB=github.com/IGutierrezZ/axiom/v4,example.com/private",
-		"GOPRIVATE=github.com/IGutierrezZ/axiom/v4,github.com/acme/*",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v4",
-	} {
-		if !envContains(env, want) {
-			t.Fatalf("env missing %q in %v", want, env)
-		}
-	}
-}
-
 // --- TestRunStrategy_GoInstallMissingImportPath ---
 
 func TestRunStrategy_GoInstallMissingImportPath(t *testing.T) {
@@ -281,8 +200,7 @@ func TestRunStrategy_GoInstallFailure(t *testing.T) {
 // TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy verifies that a stable
 // axiom upgrade on Windows is the published, minisign-authenticated binary,
 // never a remote installer script, a go install or a source build, whatever
-// the declared install method. Only a beta result keeps the local-compilation
-// routes.
+// the declared install method.
 func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 	tests := []struct {
 		name string
@@ -290,7 +208,7 @@ func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 	}{
 		{name: "binary declaration", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary}},
 		{name: "legacy script declaration is disabled", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallScript}},
-		{name: "go import path does not divert a stable upgrade", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v4"}},
+		{name: "go import path does not divert a stable upgrade", tool: update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom"}},
 	}
 
 	for _, tc := range tests {
@@ -302,14 +220,6 @@ func TestEffectiveMethodAxiomOnWindowsUsesBinaryPolicy(t *testing.T) {
 		})
 	}
 
-	t.Run("beta keeps the go install route", func(t *testing.T) {
-		tool := update.ToolInfo{Name: "axiom", InstallMethod: update.InstallBinary, GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom", GoModulePath: "github.com/IGutierrezZ/axiom/v4"}
-		profile := system.PlatformProfile{OS: "windows", PackageManager: "winget", GoAvailable: true}
-		r := update.UpdateResult{Tool: tool, LatestVersion: "main@abc1234", Status: update.UpdateAvailable}
-		if method := upgradeMethod(r, profile); method != update.InstallGoInstall {
-			t.Errorf("upgradeMethod(beta) = %q, want %q", method, update.InstallGoInstall)
-		}
-	})
 }
 
 // --- TestEffectiveMethod_NonAxiomToolsOnWindowsUseBinary ---

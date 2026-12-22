@@ -66,11 +66,6 @@ type ExecuteOptions struct {
 	SkipBackup        bool
 }
 
-type executableUpdate struct {
-	result               update.UpdateResult
-	goInstallDestination string
-}
-
 // backupExcludeSubdirs lists subdirectory base names that should be skipped
 // when walking agent config root directories for backup. These directories
 // contain runtime state, caches, or session data that is not configuration
@@ -401,8 +396,6 @@ func writeBackupDiagnostic(w io.Writer, format string, args ...any) {
 //
 // The backup snapshot is created before any executable upgrade — this is the
 // architectural guarantee that config is safe even if an upgrade fails mid-way.
-// Windows axiom provenance is preflighted first because its manual fallback
-// must remain a true zero-mutation outcome.
 func Execute(ctx context.Context, results []update.UpdateResult, profile system.PlatformProfile, homeDir string, dryRun bool, progress ...io.Writer) UpgradeReport {
 	options := ExecuteOptions{}
 	if len(progress) > 0 && progress[0] != nil {
@@ -418,13 +411,13 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 	// dev-build (DevBuild), and version-unknown tools. Non-actionable but user-visible
 	// states are included in the report as UpgradeSkipped so the upgrade flow never
 	// fails silently.
-	var executable []executableUpdate
+	var executable []update.UpdateResult
 	var devBuilds []update.UpdateResult
 	var versionUnknowns []update.UpdateResult
 	for _, r := range results {
 		switch r.Status {
 		case update.UpdateAvailable, update.RegisteredNotMaterialized:
-			executable = append(executable, executableUpdate{result: r})
+			executable = append(executable, r)
 		case update.DevBuild:
 			devBuilds = append(devBuilds, r)
 		case update.VersionUnknown:
@@ -436,11 +429,6 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 	// If nothing is executable, dev-built, or version-unknown, return empty report.
 	if len(executable) == 0 && len(devBuilds) == 0 && len(versionUnknowns) == 0 {
 		return UpgradeReport{DryRun: dryRun}
-	}
-
-	var preflightSkips []ToolUpgradeResult
-	if !dryRun {
-		executable, preflightSkips = preflightWindowsSelfBinaryUpgrades(executable, profile)
 	}
 
 	// Create backup snapshot BEFORE any execution (only when there are executables).
@@ -483,7 +471,7 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 	}
 
 	// Build results slice: dev-build skips first (no exec), then executable tools.
-	toolResults := make([]ToolUpgradeResult, 0, len(executable)+len(devBuilds)+len(versionUnknowns)+len(preflightSkips))
+	toolResults := make([]ToolUpgradeResult, 0, len(executable)+len(devBuilds)+len(versionUnknowns))
 
 	// Dev-build tools: always UpgradeSkipped with a source-build hint.
 	for _, r := range devBuilds {
@@ -503,15 +491,12 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 		toolResults = append(toolResults, versionUnknownSkip(r, profile))
 	}
 
-	toolResults = append(toolResults, preflightSkips...)
-
 	// Executable tools: run upgrade strategy.
-	for _, candidate := range executable {
-		r := candidate.result
-		method := upgradeMethod(r, profile)
+	for _, r := range executable {
+		method := effectiveMethod(r.Tool, profile)
 		msg := fmt.Sprintf("Upgrading %s via %s (%s → %s)", r.Tool.Name, method, r.InstalledVersion, r.LatestVersion)
 		sp := NewSpinner(pw, msg)
-		toolResult := executeOne(ctx, r, profile, dryRun, candidate.goInstallDestination)
+		toolResult := executeOne(ctx, r, profile, dryRun)
 
 		// Check if the upgrade succeeded but requires immediate exit.
 		// This must be handled BEFORE calling sp.Finish() so the spinner can terminate properly.
@@ -549,48 +534,10 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 	}
 }
 
-// preflightWindowsSelfBinaryUpgrades removes unsafe Windows self-upgrades before
-// the backup phase. A manual fallback must not create or prune a backup because
-// no upgrade will be attempted.
-func preflightWindowsSelfBinaryUpgrades(executable []executableUpdate, profile system.PlatformProfile) ([]executableUpdate, []ToolUpgradeResult) {
-	remaining := make([]executableUpdate, 0, len(executable))
-	skipped := make([]ToolUpgradeResult, 0)
-	for _, candidate := range executable {
-		r := candidate.result
-		if profile.OS != "windows" || !update.IsSelfTool(r.Tool) || upgradeMethod(r, profile) != update.InstallGoInstall {
-			remaining = append(remaining, candidate)
-			continue
-		}
-
-		destination, err := preflightWindowsSelfBinaryWrite(r.Tool, profile)
-		if err != nil {
-			if hint, ok := AsManualFallback(err); ok {
-				skipped = append(skipped, ToolUpgradeResult{
-					ToolName:   r.Tool.Name,
-					OldVersion: r.InstalledVersion,
-					NewVersion: r.LatestVersion,
-					Method:     upgradeMethod(r, profile),
-					Status:     UpgradeSkipped,
-					ManualHint: hint,
-				})
-				continue
-			}
-		}
-
-		candidate.goInstallDestination = destination
-		remaining = append(remaining, candidate)
-	}
-	return remaining, skipped
-}
-
 // versionUnknownSkip reports a tool whose installed version could not be
-// determined. A release binary on the beta channel carries the checker's own
-// guidance: the manual install from main, or why the installed binary is kept.
+// determined.
 func versionUnknownSkip(r update.UpdateResult, profile system.PlatformProfile) ToolUpgradeResult {
-	hint := update.BetaReleaseUnknownHint(r)
-	if hint == "" {
-		hint = fmt.Sprintf("installed binary was found but its version could not be determined — check `%s` and reinstall if it is a stale source/dev build", detectCommandHint(r.Tool))
-	}
+	hint := fmt.Sprintf("installed binary was found but its version could not be determined — check `%s` and reinstall if it is a stale source/dev build", detectCommandHint(r.Tool))
 	return ToolUpgradeResult{
 		ToolName:   r.Tool.Name,
 		OldVersion: r.InstalledVersion,
@@ -610,12 +557,12 @@ func detectCommandHint(tool update.ToolInfo) string {
 }
 
 // executeOne runs the upgrade for a single tool.
-func executeOne(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile, dryRun bool, preflightDestination ...string) ToolUpgradeResult {
+func executeOne(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile, dryRun bool) ToolUpgradeResult {
 	base := ToolUpgradeResult{
 		ToolName:   r.Tool.Name,
 		OldVersion: r.InstalledVersion,
 		NewVersion: r.LatestVersion,
-		Method:     upgradeMethod(r, profile),
+		Method:     effectiveMethod(r.Tool, profile),
 	}
 
 	if dryRun {
@@ -626,7 +573,7 @@ func executeOne(ctx context.Context, r update.UpdateResult, profile system.Platf
 		base.NewVersion = ""
 	}
 
-	outcome, err := runStrategyWithOutcome(ctx, r, profile, preflightDestination...)
+	outcome, err := runStrategyWithOutcome(ctx, r, profile)
 	if err != nil {
 		// Distinguish manual fallback (informational skip) from real failures.
 		if hint, ok := AsManualFallback(err); ok {
@@ -656,9 +603,10 @@ func executeOne(ctx context.Context, r update.UpdateResult, profile system.Platf
 //  1. OpenCode plugins are always handled by their own method — never overridden.
 //  2. axiom (Axiom) never uses Homebrew: it has no formula of its own.
 //     For every other tool, Homebrew is used only when it confirms it owns it.
-//  3. axiom's own upgrade never falls through to the generic rules below; it
-//     is resolved entirely by selfUpgradeMethod, which is what keeps
-//     Linux and macOS on the signed release download.
+//  3. axiom's own upgrade never falls through to the generic rules below: on
+//     every platform it is the published binary, authenticated by the
+//     minisign-signed checksum manifest. An installation made with `go install`
+//     migrates to it on its next upgrade.
 //  4. For every other tool: when Go is available on PATH and the tool declares a
 //     GoImportPath, go-install is preferred over a direct binary download.
 //  5. Otherwise the tool's declared InstallMethod is used as-is.
@@ -672,7 +620,7 @@ func effectiveMethod(tool update.ToolInfo, profile system.PlatformProfile) updat
 	// Axiom has no Homebrew formula (a same-named one belongs to Gentleman-Programming),
 	// so the self tool is resolved before any Homebrew ownership check.
 	if update.IsSelfTool(tool) {
-		return selfUpgradeMethod(tool, profile, false)
+		return update.InstallBinary
 	}
 	if profile.PackageManager == "brew" && homebrewPackageInstalled(tool.Name) {
 		return update.InstallBrew
@@ -681,38 +629,4 @@ func effectiveMethod(tool update.ToolInfo, profile system.PlatformProfile) updat
 		return update.InstallGoInstall
 	}
 	return tool.InstallMethod
-}
-
-// upgradeMethod resolves the strategy for one update result. It differs from
-// effectiveMethod only for a beta self-upgrade on Windows, whose target is the
-// main branch and therefore has no published binary to download.
-func upgradeMethod(r update.UpdateResult, profile system.PlatformProfile) update.InstallMethod {
-	if IsSelfBetaUpgrade(r) {
-		return selfUpgradeMethod(r.Tool, profile, true)
-	}
-	return effectiveMethod(r.Tool, profile)
-}
-
-// selfUpgradeMethod resolves how the self-tool upgrades itself, once
-// Homebrew ownership has already been ruled out.
-//
-//   - A stable release on every platform, Windows included (F1-10), is the
-//     published binary, authenticated by the minisign-signed checksum
-//     manifest → InstallBinary. A Windows installation made with `go install`
-//     migrates to it on its next stable upgrade.
-//   - A beta (main) build on Windows is compiled locally: with
-//     GoInstallResolvable() → InstallGoInstall, otherwise InstallSourceBuild
-//     (clone + build). On Linux and macOS runStrategy sends the beta to
-//     `go install …@main` before any method is consulted.
-//
-// This function is the ONLY place the self-tool's method is decided, which
-// keeps the routing structural rather than incidental.
-func selfUpgradeMethod(tool update.ToolInfo, profile system.PlatformProfile, beta bool) update.InstallMethod {
-	if beta && profile.OS == "windows" {
-		if profile.GoAvailable && tool.GoInstallResolvable() {
-			return update.InstallGoInstall
-		}
-		return update.InstallSourceBuild
-	}
-	return update.InstallBinary
 }

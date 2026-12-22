@@ -110,8 +110,8 @@ func runUpgradeTo(t *testing.T, args upgradeArgs) string {
 	return buf.String()
 }
 
-// --to comprueba solo Axiom contra la release pedida, en el canal estable, y le
-// pasa ese resultado a la ejecución de siempre (descarga y verificación incluidas).
+// --to comprueba solo Axiom contra la release pedida y le pasa ese
+// resultado a la ejecución de siempre (descarga y verificación incluidas).
 func TestRunUpgradeToSelectsTheRequestedRelease(t *testing.T) {
 	f := newUpgradeToFixture(t, "3.11.0")
 
@@ -120,8 +120,8 @@ func TestRunUpgradeToSelectsTheRequestedRelease(t *testing.T) {
 	if len(f.gotFilter) != 1 || f.gotFilter[0] != update.SelfToolName {
 		t.Fatalf("filter = %v, want only %q", f.gotFilter, update.SelfToolName)
 	}
-	if f.gotOpts.SelfTarget != "3.10.0" || f.gotOpts.Channel != update.ChannelStable {
-		t.Fatalf("CheckOptions = %+v, want SelfTarget 3.10.0 on the stable channel", f.gotOpts)
+	if f.gotOpts.SelfTarget != "3.10.0" {
+		t.Fatalf("CheckOptions = %+v, want SelfTarget 3.10.0", f.gotOpts)
 	}
 	if len(f.gotChecks) != 1 || f.gotChecks[0].LatestVersion != "3.10.0" || f.gotDryRun {
 		t.Fatalf("executor got %+v (dryRun %v), want the 3.10.0 result for a real run", f.gotChecks, f.gotDryRun)
@@ -207,8 +207,8 @@ func TestRunUpgradeReportToRunsTheRequestedRelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunUpgradeReportTo error = %v\n%s", err, buf.String())
 	}
-	if f.gotOpts.SelfTarget != "3.10.0" || f.gotOpts.Channel != update.ChannelStable {
-		t.Fatalf("CheckOptions = %+v, want SelfTarget 3.10.0 on the stable channel", f.gotOpts)
+	if f.gotOpts.SelfTarget != "3.10.0" {
+		t.Fatalf("CheckOptions = %+v, want SelfTarget 3.10.0", f.gotOpts)
 	}
 	if report.Status != upgradereport.StatusSucceeded {
 		t.Fatalf("status = %q, want %q", report.Status, upgradereport.StatusSucceeded)

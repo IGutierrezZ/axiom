@@ -12,8 +12,8 @@ import (
 )
 
 // CheckOptions.SelfTarget (axiom upgrade --to) compara la herramienta propia con la
-// release pedida, sin consultar la red y en el canal estable, y la da por
-// disponible si difiere de la instalada en cualquier sentido.
+// release pedida, sin consultar la red, y la da por disponible si
+// difiere de la instalada en cualquier sentido.
 func TestCheckSingleToolSelfTargetSelectsTheRequestedRelease(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -28,7 +28,7 @@ func TestCheckSingleToolSelfTargetSelectsTheRequestedRelease(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// El canal beta del proceso no debe llevar la versión pedida a main.
+			// AXIOM_CHANNEL se ignora: no debe llevar la versión pedida a main.
 			t.Setenv("AXIOM_CHANNEL", "beta")
 			var requests atomic.Int32
 			useFakeGitHub(t, func(w http.ResponseWriter, r *http.Request) {

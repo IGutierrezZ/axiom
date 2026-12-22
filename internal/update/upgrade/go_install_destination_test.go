@@ -292,51 +292,6 @@ func TestGoInstallUpgradeReportsUnverifiedWhenNothingLandedInTheDestination(t *t
 	}
 }
 
-// The beta self-upgrade runs the same `go install` mechanism and carries the
-// same silent-no-op risk, so it must be verified identically.
-func TestBetaGoInstallMainUpgradeWarnsWhenDestinationDiffers(t *testing.T) {
-	stubDetectOS(t, "linux")
-	gobin := t.TempDir()
-	stale := t.TempDir()
-	installed := writeFakeBinary(t, gobin, "axiom")
-	shadowing := writeFakeBinary(t, stale, "axiom")
-
-	stubGoEnv(t, map[string]string{"GOBIN": gobin})
-	origLookPath := lookPathFn
-	t.Cleanup(func() { lookPathFn = origLookPath })
-	lookPathFn = func(string) (string, error) { return shadowing, nil }
-
-	r := update.UpdateResult{
-		Tool: update.ToolInfo{
-			Name:          "axiom",
-			Owner:         "Gentleman-Programming",
-			Repo:          "gentle-ai",
-			InstallMethod: update.InstallBinary,
-			GoImportPath:  "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
-			GoModulePath:  "github.com/IGutierrezZ/axiom/v4",
-		},
-		LatestVersion: "main@abc1234",
-		Status:        update.UpdateAvailable,
-	}
-
-	var upgradeErr error
-	stderr := captureStderr(t, func() {
-		_, upgradeErr = runStrategy(context.Background(), r, system.PlatformProfile{OS: "linux", PackageManager: "apt", Supported: true})
-	})
-
-	if upgradeErr != nil {
-		t.Fatalf("beta go-install upgrade returned error: %v", upgradeErr)
-	}
-	if !strings.Contains(stderr, "WARNING") {
-		t.Fatalf("beta destination mismatch must surface a warning; stderr = %q", stderr)
-	}
-	for _, want := range []string{installed, shadowing} {
-		if !strings.Contains(stderr, want) {
-			t.Errorf("beta warning must name %q; stderr = %q", want, stderr)
-		}
-	}
-}
-
 // No real Windows execution happens in this suite; a synthetic "windows" osName
 // is the only way the Windows naming and comparison rules are exercised.
 func TestGoInstallDestinationNoticeOnWindowsMatchesExeAgainstCaseDifferentPath(t *testing.T) {

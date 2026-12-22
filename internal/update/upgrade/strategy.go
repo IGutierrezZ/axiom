@@ -60,7 +60,7 @@ type strategyOutcome struct {
 //   - script method + windows → manualFallback
 //   - OpenCode plugin method → update materialized package in ~/.config/opencode when possible
 //   - unknown method → manualFallback with explicit message
-func runStrategy(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile, preflightDestination ...string) (bool, error) {
+func runStrategy(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile) (bool, error) {
 	ownership := update.HomebrewNone
 	// Axiom itself has no Homebrew formula: its tap would be Gentleman-Programming's,
 	// not ours, so it is never routed to brew even when a same-named package exists.
@@ -71,11 +71,8 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 			return false, fmt.Errorf("detect Homebrew ownership for %s: %w", r.Tool.Name, err)
 		}
 	}
-	if IsSelfBetaUpgrade(r) && profile.OS != "windows" && ownership == update.HomebrewNone {
-		return false, goInstallMainUpgrade(r.Tool)
-	}
 
-	method := upgradeMethod(r, profile)
+	method := effectiveMethod(r.Tool, profile)
 	if ownership != update.HomebrewNone {
 		method = update.InstallBrew
 	}
@@ -84,13 +81,7 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 	case update.InstallBrew:
 		return false, brewUpgrade(ctx, r, ownership)
 	case update.InstallGoInstall:
-		return false, goInstallUpgrade(ctx, r, profile, firstString(preflightDestination))
-	case update.InstallSourceBuild:
-		targetRef := "refs/tags/v" + r.LatestVersion
-		if IsSelfBetaUpgrade(r) {
-			targetRef = "refs/heads/main"
-		}
-		return false, sourceBuildUpgrade(ctx, r, profile, targetRef)
+		return false, goInstallUpgrade(r)
 	case update.InstallBinary:
 		return false, binaryUpgrade(ctx, r, profile)
 	case update.InstallScript:
@@ -108,12 +99,12 @@ func runStrategy(ctx context.Context, r update.UpdateResult, profile system.Plat
 	}
 }
 
-func runStrategyWithOutcome(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile, preflightDestination ...string) (strategyOutcome, error) {
+func runStrategyWithOutcome(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile) (strategyOutcome, error) {
 	if effectiveMethod(r.Tool, profile) == update.InstallOpenCodePlugin {
 		observedVersion, err := opencodePluginUpgrade(ctx, r)
 		return strategyOutcome{observedVersion: observedVersion}, err
 	}
-	exitRequested, err := runStrategy(ctx, r, profile, preflightDestination...)
+	exitRequested, err := runStrategy(ctx, r, profile)
 	return strategyOutcome{exitRequested: exitRequested}, err
 }
 
@@ -529,15 +520,11 @@ func homebrewFailureAdvice(toolName string, output string, detected ...update.Ho
 	return ""
 }
 
-// goInstallUpgrade runs `go install <importPath>@v<version>`.
-//
-// Generic Go-managed tools retain the post-install warning because the new
-// binary was genuinely written. Windows axiom self-upgrades are different:
-// they must prove that Go owns the active executable before writing, or skip to
-// a manual recovery instead of creating a second PATH-visible binary.
-func goInstallUpgrade(ctx context.Context, r update.UpdateResult, profile system.PlatformProfile, preflightDestination string) error {
+// goInstallUpgrade runs `go install <importPath>@v<version>`: always an exact tagged
+// version, never a branch. It keeps a post-install warning when the shell resolves the
+// tool somewhere else, because the new binary was genuinely written.
+func goInstallUpgrade(r update.UpdateResult) error {
 	tool := r.Tool
-	latestVersion := r.LatestVersion
 	if tool.GoImportPath == "" {
 		return fmt.Errorf("upgrade %q: GoImportPath is empty — cannot run go install", tool.Name)
 	}
@@ -545,153 +532,17 @@ func goInstallUpgrade(ctx context.Context, r update.UpdateResult, profile system
 	// GOBIN/GOPATH are static Go configuration that `go install` does not
 	// change, so they are read up front; the PATH lookup happens afterwards so
 	// a first-time install resolves correctly.
-	destDir := preflightDestination
-	var destErr error
-	if destDir == "" {
-		var pErr error
-		destDir, pErr = preflightWindowsSelfBinaryWrite(tool, profile)
-		if pErr != nil {
-			return pErr
-		}
-		if destDir == "" {
-			destDir, destErr = goInstallDestinationDir()
-		}
-	}
+	destDir, destErr := goInstallDestinationDir()
 
-	// Pin release installs to their exact version. Beta checks advertise
-	// main@<sha>, which Go installs by resolving the main branch, not by
-	// prepending a v to that display value.
-	target := fmt.Sprintf("%s@v%s", tool.GoImportPath, latestVersion)
-	betaSelf := IsSelfBetaUpgrade(r)
-	if betaSelf {
-		target = tool.GoImportPath + "@main"
-	}
-	var env []string
-	if betaSelf {
-		env = goProxyBypassEnv(nil, selfToolModulePath(tool))
-	}
-
-	// The Windows self-install never lets `go install` write over the running
-	// binary: it stages the build and swaps it in (RF-UPD-11).
-	if profile.OS == "windows" && update.IsSelfTool(tool) && destDir != "" {
-		if err := goInstallSelfWindows(tool, target, env, destDir); err != nil {
-			return err
-		}
-		warnGoInstallDestination(tool.Name, detectOS(), destDir, destErr)
-		return nil
-	}
-
+	target := fmt.Sprintf("%s@v%s", tool.GoImportPath, r.LatestVersion)
 	cmd := execCommand("go", "install", target)
 	cmd.Stdin = nil
-	if betaSelf {
-		cmd.Env = env
-	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("go install %s: %w (output: %s)", target, err, string(out))
 	}
 
 	warnGoInstallDestination(tool.Name, detectOS(), destDir, destErr)
 	return nil
-}
-
-func firstString(values []string) string {
-	if len(values) == 0 {
-		return ""
-	}
-	return values[0]
-}
-
-// IsSelfBetaUpgrade reports whether the update result targets the self-tool's
-// beta channel (a main-head build advertised as main@<sha>). It detects the
-// channel through the self-tool identity predicate (RF-UPD-03).
-func IsSelfBetaUpgrade(r update.UpdateResult) bool {
-	return update.IsSelfTool(r.Tool) &&
-		strings.HasPrefix(strings.TrimSpace(r.LatestVersion), "main@")
-}
-
-// goInstallMainUpgrade installs the self-tool from HEAD on the beta channel.
-// It composes `go install <GoImportPath>@main` ONLY when GoInstallResolvable()
-// is true (RF-UPD-02); otherwise it returns a manual fallback without emitting
-// any go install the toolchain cannot resolve.
-func goInstallMainUpgrade(tool update.ToolInfo) error {
-	if !tool.GoInstallResolvable() {
-		return &ManualFallbackError{
-			Hint: fmt.Sprintf(
-				"beta upgrade for %s cannot use go install: the declared module does not resolve %s. Update manually with:\n  %s",
-				tool.Name, tool.GoImportPath, update.SourceInstallCommand(tool, "main"),
-			),
-		}
-	}
-
-	module := selfToolModulePath(tool)
-
-	destDir, destErr := goInstallDestinationDir()
-
-	target := tool.GoImportPath + "@main"
-	cmd := execCommand("go", "install", target)
-	cmd.Stdin = nil
-	cmd.Env = goProxyBypassEnv(cmd.Env, module)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("go install %s: %w (output: %s)", target, err, strings.TrimSpace(string(out)))
-	}
-
-	warnGoInstallDestination(tool.Name, detectOS(), destDir, destErr)
-	return nil
-}
-
-// selfToolModulePath returns the declared GoModulePath (D-01). It never derives
-// the module from Owner/Repo — only the declared module decides resolvability.
-func selfToolModulePath(tool update.ToolInfo) string {
-	return strings.TrimSpace(tool.GoModulePath)
-}
-
-func goProxyBypassEnv(base []string, module string) []string {
-	if base == nil {
-		base = os.Environ()
-	}
-	env := append([]string{}, base...)
-	for _, key := range []string{"GONOSUMDB", "GOPRIVATE", "GONOPROXY"} {
-		env = setEnvValue(env, key, prependGoPattern(getEnvValue(env, key), module))
-	}
-	return env
-}
-
-func getEnvValue(env []string, key string) string {
-	prefix := key + "="
-	for i := len(env) - 1; i >= 0; i-- {
-		if strings.HasPrefix(env[i], prefix) {
-			return strings.TrimPrefix(env[i], prefix)
-		}
-	}
-	return ""
-}
-
-func setEnvValue(env []string, key, value string) []string {
-	prefix := key + "="
-	for i := len(env) - 1; i >= 0; i-- {
-		if strings.HasPrefix(env[i], prefix) {
-			env[i] = prefix + value
-			return env
-		}
-	}
-	return append(env, prefix+value)
-}
-
-func prependGoPattern(existing, pattern string) string {
-	pattern = strings.TrimSpace(pattern)
-	if pattern == "" {
-		return existing
-	}
-	parts := strings.Split(existing, ",")
-	for _, part := range parts {
-		if strings.TrimSpace(part) == pattern {
-			return existing
-		}
-	}
-	if strings.TrimSpace(existing) == "" {
-		return pattern
-	}
-	return pattern + "," + existing
 }
 
 // binaryUpgrade handles binary-release upgrades via GitHub Releases asset download.
