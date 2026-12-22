@@ -70,7 +70,12 @@ func NewManager(workspaceRoot string, client *Client, detector *Detector) *Manag
 }
 
 // Scan detecta el stack de los repositorios del proyecto y deposita en el buzón las skills del registro de autoskills que le corresponden.
+// Con el registro apagado al compilar devuelve ErrRegistryDisabled sin escribir nada, también con offline.
 func (m *Manager) Scan(ctx context.Context, targetRole string, offline bool) (*ScanReport, error) {
+	if !RegistryEnabled() {
+		return nil, ErrRegistryDisabled
+	}
+
 	report := &ScanReport{
 		DetectedTechnologies: make([]string, 0),
 		SkillsProposed:       make([]SkillProposal, 0),
