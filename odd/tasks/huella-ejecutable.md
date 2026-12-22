@@ -49,7 +49,7 @@ Sistemas autoriza el ejecutable en Cortex XDR por su SHA-256 y lo despliega con 
   **Evidencia:** los pasos 3 y 4 de `docs/autorizar-ejecutable.md`, ejecutados en Windows PowerShell sobre los activos simulados, devuelven `True` y la huella esperada. La descarga y `minisign` (pasos 1 y 2) no se han ejecutado: no hay ninguna release con el fichero.
 - [x] T4 · Spec viva e integración con `axiom archive integrate --odd huella-ejecutable`.
 
-  **Ruta:** inline.
+  **Ruta:** inline. **Commit:** `7fc58b107`.
   **Evidencia:** la integración asigna RF-DIS-15 y modifica RF-DIS-11, sin rechazos.
 
 ## Spec viva
@@ -112,15 +112,19 @@ Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom
 - `checksums.txt` conserva una sola entrada por archivo.
 - La guía permite a un administrador localizar y comprobar la huella con PowerShell.
 
+## Comprobación con GoReleaser real
+
+El workflow manual de solo lectura `windows-artifact.yml` se ejecutó sobre esta rama (run 51117131857, en verde). GoReleaser v2.15.2 lanzó el hook en los seis destinos y la política de distribución confirmó que las seis huellas son las de los binarios del snapshot. No firma ni publica, así que no cubre la subida ni el job `verify`.
+
 ## Pendiente de una release real
 
 - Que GoReleaser suba `executable-checksums.txt` y que el job `verify` termine en verde sobre los activos publicados.
 - Que la atestación de procedencia cubra los 14 ficheros de `checksums.txt`.
 - Que Cortex XDR calcule para `axiom.exe` la misma huella que se publica.
 
-## Siguiente paso
+## Cierre
 
-PR con la CI en verde. La fusión y la release las decide la persona.
+Las cuatro tareas están hechas en la PR #560, que se fusiona con los checks obligatorios en verde y merge commit. Publicar una release lo decide la persona; en la primera se comprueba lo pendiente, con la lista de `docs/release-signing.md`.
 
 ## Identificadores asignados
 
