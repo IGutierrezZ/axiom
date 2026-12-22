@@ -51,6 +51,7 @@ Cada retirada publica una nota en `docs/releases/notas-retirada-<tema>.md` con:
 | Arranque mínimo (TUI, persona heredada, presets, temas, logo y agent builder) | v3.10.0 | [notas-retirada-arranque.md](releases/notas-retirada-arranque.md) |
 | `axiom knowledge` y `axiom semantic` | v3.10.0 | [notas-retirada-knowledge-semantic.md](releases/notas-retirada-knowledge-semantic.md) |
 | Pi, y configurar agentes que no están en el equipo | pendiente | [notas-retirada-pi.md](releases/notas-retirada-pi.md) |
+| Canal beta (`AXIOM_CHANNEL`, `--channel` y «Main» en el panel) | pendiente | [notas-retirada-canal-beta.md](releases/notas-retirada-canal-beta.md) |
 
 ## Notas de cambio de comportamiento
 
@@ -84,7 +85,7 @@ Volver atrás instala una release publicada con la misma verificación que una a
 - **Si Axiom no arranca,** `upgrade` no sirve para salir: reinstala la versión con el instalador.
   - Linux y macOS: `curl -fsSL https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.sh | AXIOM_VERSION=v3.10.0 bash` (la variable se aplica a `bash`, no a `curl`).
   - Windows: `.\install.ps1 -Version v3.10.0`, o `$env:AXIOM_VERSION = "v3.10.0"` antes de `irm https://raw.githubusercontent.com/IGutierrezZ/axiom/main/scripts/install.ps1 | iex`.
-- **La versión es siempre una etiqueta estable exacta,** `vX.Y.Z`: se rechaza cualquier otra forma (`3.10.0`, `v3.10`, `v3.10.0-rc.1`) antes de descargar nada. Los instaladores solo la aceptan para el binario publicado, no con el canal beta ni con `go install`, y con ella no consultan cuál es la última release.
+- **La versión es siempre una etiqueta estable exacta,** `vX.Y.Z`: se rechaza cualquier otra forma (`3.10.0`, `v3.10`, `v3.10.0-rc.1`) antes de descargar nada. Los instaladores solo la aceptan para el binario publicado, no con `go install`, y con ella no consultan cuál es la última release.
 - **Los proyectos con una versión mínima mayor quedan bloqueados.** Antes de sustituir el binario, `axiom upgrade --to` avisa, sin impedirlo, de cada proyecto registrado cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre y su ruta: sus órdenes que escriben fallarán hasta que vuelvas a actualizar. Los instaladores no comprueban los proyectos.
 - **Después de volver atrás,** las demás órdenes te propondrán actualizar a la última al arrancar. Mientras no la quieras, define `AXIOM_NO_SELF_UPDATE=1`; para volver a la última, quítala y ejecuta `axiom upgrade`.
 - **No hace falta haber guardado el binario anterior.** La copia previa que hace `axiom upgrade` guarda la configuración, no el binario: para volver atrás se descarga de nuevo la release publicada, con `--to`, el campo «Versión» del panel o el instalador.
@@ -93,13 +94,6 @@ Volver atrás instala una release publicada con la misma verificación que una a
 
 Desde v4.0.0 el módulo Go se llama `github.com/IGutierrezZ/axiom/v4`: Go exige que la ruta de un módulo con etiquetas `v4.x.y` lleve el sufijo `/v4`. Solo cambia la instalación desde el código fuente:
 
-- **Binario publicado** (instaladores y `axiom upgrade` en el canal estable): no hay nada que hacer. `axiom upgrade` descarga y verifica la release v4 como cualquier otra.
-- **`go install` en el canal estable:** la ruta `/v3` se queda en v3.12.0. Instala la v4 con `go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest`.
-- **Canal beta** (`AXIOM_CHANNEL=beta`, compilado desde `main`): un binario compilado con la ruta `/v3` se actualiza pidiendo a `go install` la ruta `/v3` en `main`, y Go la rechaza porque el `go.mod` de `main` ya declara `/v4`. Ejecuta una vez a mano:
-
-  ```bash
-  go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main
-  ```
-
-  Si Go devuelve un commit antiguo de `main`, antepón `GOPROXY=direct` (en PowerShell, `$env:GOPROXY="direct"` antes de la orden). A partir de ahí `axiom upgrade` vuelve a funcionar en el canal beta.
-- **Binario publicado con el canal beta** (por ejemplo, la `4.0.0` de un instalador y después `AXIOM_CHANNEL=beta`): la versión no lleva el commit, así que la comprobación resuelve la etiqueta `v4.0.0` a su commit y lo compara con la cabeza de `main`. Solo ofrece `main@<sha>` cuando GitHub confirma que `main` avanza la release; si `main` va por detrás, ha divergido o no se puede comprobar, la versión queda como desconocida y el aviso pide conservar el binario instalado. Si la etiqueta no se puede resolver, el aviso da la orden de arriba para pasar a `main` a mano.
+- **Binario publicado** (instaladores y `axiom upgrade`): no hay nada que hacer. `axiom upgrade` descarga y verifica la release v4 como cualquier otra.
+- **`go install` de una versión publicada:** la ruta `/v3` se queda en v3.12.0. Instala la v4 con `go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest`.
+- **Binario compilado desde `main` con la ruta `/v3`:** el canal beta se ha retirado. Ejecuta `axiom upgrade --to vX.Y.Z` con la última versión publicada o, si tu Axiom no admite `--to`, reinstala con el instalador; véase [la nota de retirada](releases/notas-retirada-canal-beta.md#cómo-volver-a-una-versión-publicada).

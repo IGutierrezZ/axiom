@@ -2001,7 +2001,7 @@ Cada elemento de `GET /api/increments` DEBE incluir el campo `external_ref` cuan
 
 ### Requirement: Actualizar Axiom a una Versión Concreta desde Ecosistema (RF-WEB-59)
 
-La tarjeta «Actualizar herramientas» de Ecosistema DEBE ofrecer, junto al canal, un campo «Versión» opcional. Vacío, la actualización DEBE seguir siendo a la última versión del canal elegido. Con una versión, `POST /api/ecosystem/upgrade` DEBE recibirla en `version` y llevar Axiom a esa release, también cuando es anterior a la instalada, con la misma orden que `axiom upgrade --to` (RF-UPD-15): solo Axiom, en el canal estable, con la misma verificación de firma, comentario de confianza y checksum, en el trabajo de actualización en segundo plano y con la cadena `upgrade` ➔ `sync` de siempre. La versión DEBE ser una etiqueta estable exacta (`vX.Y.Z`); cualquier otro valor DEBE rechazarse con `400` y el código `invalid_version` sin lanzar ningún trabajo, y el navegador DEBE rechazarlo antes de enviarlo. La ruta DEBE seguir exenta de la negativa por `axiom.min_version`. Antes de lanzar, el panel DEBE consultar `GET /api/ecosystem/upgrade/min-version?version=vX.Y.Z` y pedir confirmación con el mismo aviso que `axiom upgrade --to`: cada proyecto registrado cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre, su ruta y la mínima que exige, o que el registro de proyectos no se pudo leer. El aviso NO DEBE impedir seguir.
+La tarjeta «Actualizar herramientas» de Ecosistema DEBE ofrecer un campo «Versión» opcional. Vacío, la actualización DEBE seguir siendo a la última versión publicada. Con una versión, `POST /api/ecosystem/upgrade` DEBE recibirla en `version` y llevar Axiom a esa release, también cuando es anterior a la instalada, con la misma orden que `axiom upgrade --to` (RF-UPD-15): solo Axiom, con la misma verificación de firma, comentario de confianza y checksum, en el trabajo de actualización en segundo plano y con la cadena `upgrade` ➔ `sync` de siempre. La versión DEBE ser una etiqueta estable exacta (`vX.Y.Z`); cualquier otro valor DEBE rechazarse con `400` y el código `invalid_version` sin lanzar ningún trabajo, y el navegador DEBE rechazarlo antes de enviarlo. La ruta DEBE seguir exenta de la negativa por `axiom.min_version`. Antes de lanzar, el panel DEBE consultar `GET /api/ecosystem/upgrade/min-version?version=vX.Y.Z` y pedir confirmación con el mismo aviso que `axiom upgrade --to`: cada proyecto registrado cuyo `axiom.min_version` es mayor que la versión pedida, con su nombre, su ruta y la mínima que exige, o que el registro de proyectos no se pudo leer. El aviso NO DEBE impedir seguir.
 
 #### Scenario: Volver a una versión anterior desde el panel
 - **DADO** un Axiom `v3.11.0` instalado y la release `v3.10.0` publicada y firmada
@@ -2011,8 +2011,8 @@ La tarjeta «Actualizar herramientas» de Ecosistema DEBE ofrecer, junto al cana
 
 #### Scenario: Sin versión, nada cambia
 - **DADO** el campo «Versión» vacío
-- **CUANDO** se pulsa «Actualizar» con el canal Estable
-- **ENTONCES** la petición no lleva `version` y se actualiza a la última versión del canal, sin pedir confirmación
+- **CUANDO** se pulsa «Actualizar»
+- **ENTONCES** la petición no lleva `version` y se actualiza a la última versión publicada, sin pedir confirmación
 
 #### Scenario: Versión que no es estable exacta
 - **DADO** `3.10.0` o `v3.10.0-rc.1` como versión

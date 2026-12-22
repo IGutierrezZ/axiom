@@ -8,7 +8,7 @@ Solo recibe correcciones de seguridad la **última versión estable** publicada 
 | --- | --- |
 | Última estable (`vX.Y.Z` más reciente) | ✅ |
 | Estables anteriores | ❌ Actualiza con `axiom upgrade` |
-| Canal beta (`main`, `go install …@main`) | ❌ La corrección llega con la siguiente estable |
+| Compilaciones propias desde `main` | ❌ La corrección llega con la siguiente estable |
 
 ## Cómo informar de una vulnerabilidad
 

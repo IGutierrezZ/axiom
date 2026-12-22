@@ -157,7 +157,7 @@ Después, usa el agente con normalidad. Para un recorrido visual de todo (instal
 
 **Contribuir / desarrollo.** Solo si vas a modificar Axiom necesitas Git y Go: `git clone https://github.com/IGutierrezZ/axiom.git && cd axiom && go install ./cmd/axiom`.
 
-> **Beta channel, signature verification and per-distro prerequisites: [Quickstart →](docs/quickstart.md)**
+> **Signature verification, exact versions and per-distro prerequisites: [Quickstart →](docs/quickstart.md)**
 
 <div align="right"><a href="#top">Back to top</a></div>
 

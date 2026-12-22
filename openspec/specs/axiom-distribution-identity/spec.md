@@ -36,7 +36,7 @@ Las compuertas de release (`scripts/verify-release-assets.sh`, `scripts/release-
 
 ### Requirement: Ruta de módulo Go migrada a /v4 (RF-DIS-03)
 
-La ruta de módulo Go DEBE llevar el sufijo de la versión mayor de las etiquetas publicadas: con las etiquetas `v4.x.y`, `github.com/IGutierrezZ/axiom/v4`. La migración desde la ruta `/v3` DEBE ser una única reescritura mecánica aplicada a todos los ficheros que citan la ruta anterior: `go.mod`, los imports, la ruta que declara el actualizador (`GoImportPath` y `GoModulePath`), los `ldflags` de `.goreleaser.yaml`, la ruta de `go install` y los patrones `GOPRIVATE`, `GONOPROXY` y `GONOSUMDB` de los instaladores, y la orden manual que muestra el panel. Los documentos históricos (cambios archivados y documentos ODD de otros cambios) NO DEBEN reescribirse.
+La ruta de módulo Go DEBE llevar el sufijo de la versión mayor de las etiquetas publicadas: con las etiquetas `v4.x.y`, `github.com/IGutierrezZ/axiom/v4`. La migración desde la ruta `/v3` DEBE ser una única reescritura mecánica aplicada a todos los ficheros que citan la ruta anterior: `go.mod`, los imports, los `ldflags` de `.goreleaser.yaml`, la ruta de `go install` de los instaladores y la orden manual que muestra el panel. Los documentos históricos (cambios archivados y documentos ODD de otros cambios) NO DEBEN reescribirse.
 (Previously: la ruta migraba de `github.com/gentleman-programming/gentle-ai/v2` a la ruta `/v3` de Axiom.)
 
 #### Scenario: Migración mecánica completa de la ruta de módulo
@@ -205,7 +205,7 @@ Cada release estable DEBE publicar un SBOM SPDX JSON por archivo de plataforma, 
 
 ### Requirement: Instaladores con versión explícita (RF-DIS-14)
 
-`install.ps1` (parámetro `-Version`, o la variable `AXIOM_VERSION`) e `install.sh` (variable `AXIOM_VERSION`) DEBEN instalar la release indicada en lugar de la última, con la misma verificación de firma minisign, comentario de confianza y checksum que la instalación de la última. El valor DEBE ser una etiqueta estable exacta (`vX.Y.Z`); cualquier otro valor DEBE rechazarse antes de descargar nada. Con versión explícita, los instaladores NO DEBEN consultar la última release en la API de GitHub. La versión explícita solo DEBE aceptarse con el binario publicado: con el canal beta o con `go install` el instalador DEBE detenerse sin instalar nada.
+`install.ps1` (parámetro `-Version`, o la variable `AXIOM_VERSION`) e `install.sh` (variable `AXIOM_VERSION`) DEBEN instalar la release indicada en lugar de la última, con la misma verificación de firma minisign, comentario de confianza y checksum que la instalación de la última. El valor DEBE ser una etiqueta estable exacta (`vX.Y.Z`); cualquier otro valor DEBE rechazarse antes de descargar nada. Con versión explícita, los instaladores NO DEBEN consultar la última release en la API de GitHub. La versión explícita solo DEBE aceptarse con el binario publicado: con `go install` el instalador DEBE detenerse sin instalar nada.
 
 #### Scenario: Instalar una versión anterior en Linux
 - **DADO** la release `v1.2.3` publicada y firmada
@@ -218,8 +218,8 @@ Cada release estable DEBE publicar un SBOM SPDX JSON por archivo de plataforma, 
 - **CUANDO** se ejecuta el instalador
 - **ENTONCES** se detiene sin descargar nada y nombra el formato `vX.Y.Z`
 
-#### Scenario: Versión explícita con el canal beta
-- **DADO** una versión explícita y el canal beta
+#### Scenario: Versión explícita con go install
+- **DADO** una versión explícita y `--method go` o `-Method go`
 - **CUANDO** se ejecuta el instalador
 - **ENTONCES** se detiene sin instalar nada
 
