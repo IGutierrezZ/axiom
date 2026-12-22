@@ -434,3 +434,20 @@ func TestReadSelectionScope(t *testing.T) {
 		})
 	}
 }
+
+// Un agente se da por detectado por su carpeta de usuario; uno ausente o desconocido, no.
+func TestIsDetected(t *testing.T) {
+	home := t.TempDir()
+	if IsDetected(model.AgentCursor, home) {
+		t.Error("sin ~/.cursor, Cursor no debe darse por detectado")
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".cursor"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !IsDetected(model.AgentCursor, home) {
+		t.Error("con ~/.cursor, Cursor debe darse por detectado")
+	}
+	if IsDetected("desconocido", home) {
+		t.Error("un agente desconocido no debe darse por detectado")
+	}
+}

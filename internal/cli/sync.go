@@ -1760,6 +1760,14 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 		agentIDs = DiscoverAgents(syncStateStore)
 	}
 	agentIDs = unique(agentIDs)
+	// Solo se configuran agentes que están en el equipo. Un --agent explícito que no
+	// está se rechaza; los que vienen del estado se omiten con un aviso, igual que al
+	// guardar modelos desde el dashboard (overrides), donde la lista es la del proyecto.
+	agentIDs, undetectedAgents := splitDetectedAgents(homeDir, agentIDs)
+	if len(undetectedAgents) > 0 && len(flags.Agents) > 0 && overrides == nil {
+		return SyncResult{}, errUndetectedAgents("sync", undetectedAgents)
+	}
+	noteUndetectedAgents(undetectedAgents)
 	// Con --scope workspace se omiten los agentes sin modo workspace, sea cual sea su
 	// origen: --agent, estado del proyecto o descubrimiento por las carpetas de HOME.
 	// Si no queda ninguno, el sync termina sin escribir (zeroAgentSyncNoOp).

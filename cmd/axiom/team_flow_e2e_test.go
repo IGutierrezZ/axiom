@@ -100,7 +100,8 @@ func newTeamFlow(t *testing.T) *teamFlow {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	repo := filepath.Join(root, "equipo")
-	for _, dir := range []string{home, repo} {
+	// La carpeta de Claude Code lo da por detectado: axiom sync solo configura agentes del equipo.
+	for _, dir := range []string{home, filepath.Join(home, ".claude"), repo} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}

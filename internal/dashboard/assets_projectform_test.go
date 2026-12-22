@@ -221,7 +221,7 @@ func TestProjectFormAdaptersRuntime(t *testing.T) {
 	out := runNodeModules(t, []string{"projectform"},
 		"import { adapterOptions, adapterWarning } from './projectform.mjs';\n"+
 			"console.log(JSON.stringify({\n"+
-			"  options: adapterOptions([{ id: 'claude-code', name: 'Claude Code', workspace: true }, { id: 'trae-ide', name: 'Trae', workspace: false, reason: 'solo usuario' }, { id: 'x', workspace: false }]),\n"+
+			"  options: adapterOptions([{ id: 'claude-code', name: 'Claude Code', workspace: true }, { id: 'trae-ide', name: 'Trae', workspace: false, reason: 'solo usuario' }, { id: 'x', workspace: false }, { id: 'cursor', name: 'Cursor', workspace: true, detected: false }]),\n"+
 			"  none: adapterOptions(undefined),\n"+
 			"  ok: adapterWarning({ adapters: { requested: ['a'], installed: ['a'] } }),\n"+
 			"  noAdapters: adapterWarning({}),\n"+
@@ -244,7 +244,7 @@ func TestProjectFormAdaptersRuntime(t *testing.T) {
 	if err := json.Unmarshal(out, &res); err != nil {
 		t.Fatalf("salida de node ilegible: %v\n%s", err, out)
 	}
-	if len(res.Options) != 3 || res.Options[0].Disabled || res.Options[0].Reason != "" {
+	if len(res.Options) != 4 || res.Options[0].Disabled || res.Options[0].Reason != "" {
 		t.Fatalf("opciones inesperadas: %+v", res.Options)
 	}
 	if !res.Options[1].Disabled || res.Options[1].Reason != "solo usuario" {
@@ -252,6 +252,9 @@ func TestProjectFormAdaptersRuntime(t *testing.T) {
 	}
 	if !res.Options[2].Disabled || res.Options[2].Name != "x" || res.Options[2].Reason == "" {
 		t.Errorf("sin nombre ni motivo se usan valores por defecto: %+v", res.Options[2])
+	}
+	if !res.Options[3].Disabled || res.Options[3].Reason != "no se detecta en este equipo" {
+		t.Errorf("un adaptador que no está en el equipo sale deshabilitado con el motivo: %+v", res.Options[3])
 	}
 	if len(res.None) != 0 || res.OK != "" || res.NoAdapters != "" || res.NullResponse != "" {
 		t.Errorf("sin catálogo o sin fallo no hay opciones ni aviso: %+v", res)

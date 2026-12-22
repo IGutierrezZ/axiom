@@ -531,7 +531,7 @@ function addRoleRow(key = '', name = '', nonBlocking = false, tech = '') {
 }
 
 // loadAdapters pinta el catálogo de adaptadores como casillas; los que no admiten el
-// modo workspace salen deshabilitados con su motivo. Si el catálogo no carga, el
+// modo workspace o no están en el equipo salen deshabilitados con su motivo. Si el catálogo no carga, el
 // alta sigue siendo posible sin adaptadores.
 async function loadAdapters() {
   const container = $('#adapters-container');

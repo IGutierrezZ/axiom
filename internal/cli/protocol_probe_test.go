@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/codex"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/gemini"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/qwen"
 	"github.com/IGutierrezZ/axiom/v4/internal/gitidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	runtimeopencode "github.com/IGutierrezZ/axiom/v4/internal/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
@@ -64,6 +66,9 @@ func TestMain(m *testing.M) {
 	// system temp directory, for instance in a developer's home directory,
 	// must not change what the tests resolve.
 	workspace.DiscoveryCeilingOverride = []string{os.TempDir()}
+	// Los agentes se dan por detectados: la mayoría de las pruebas ejerce la inyección, no
+	// la detección. Las que prueban la regla la restauran (realAgentDetection).
+	agents.DetectedOverride = func(model.AgentID, string) bool { return true }
 	runtimeopencode.VersionRunnerOverride = func(context.Context, runtimeopencode.Command) (runtimeopencode.CommandOutput, error) {
 		return runtimeopencode.CommandOutput{Stdout: []byte("1.18.30")}, nil
 	}

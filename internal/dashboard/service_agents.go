@@ -16,20 +16,26 @@ import (
 // errNoActiveProject es el rechazo de una instalación sin proyecto activo.
 var errNoActiveProject = errors.New("no hay un proyecto de Axiom activo: abre o da de alta un proyecto antes de instalar agentes")
 
-// detectAgentsFn devuelve los agentes que se detectan en el equipo: los que tienen
-// su carpeta de configuración global en homeDir. Es una comprobación de ficheros,
-// sin subprocesos. Es una variable para que las pruebas fijen el resultado sin
+// detectAgentsFn devuelve los agentes que se detectan en el equipo con la misma regla
+// que `axiom install` y `axiom sync` (agents.IsDetected), sin subprocesos. Es una variable para que las pruebas fijen el resultado sin
 // crear carpetas de agentes en el HOME de pruebas.
 var detectAgentsFn = func(homeDir string) map[model.AgentID]bool {
 	detected := map[model.AgentID]bool{}
-	reg, err := agents.NewDefaultRegistry()
-	if err != nil || homeDir == "" {
+	if homeDir == "" {
 		return detected
 	}
-	for _, agent := range agents.DiscoverInstalled(reg, homeDir) {
-		detected[agent.ID] = true
+	for _, agent := range catalog.AllAgents() {
+		if agents.IsDetected(agent.ID, homeDir) {
+			detected[agent.ID] = true
+		}
 	}
 	return detected
+}
+
+// detectedAgents son los agentes que se detectan para el usuario actual.
+func detectedAgents() map[model.AgentID]bool {
+	home, _ := os.UserHomeDir()
+	return detectAgentsFn(home)
 }
 
 // ListProjectAgents devuelve los agentes del catálogo, en su orden, con tres marcas
@@ -107,8 +113,8 @@ type AgentInstallError struct {
 func (e *AgentInstallError) Error() string { return e.Err.Error() }
 
 // CheckProjectAgentInstall valida, sin escribir nada, la instalación de un agente
-// en el proyecto activo: el agente debe existir, ser seleccionable y admitir el
-// ámbito workspace, y tiene que haber un proyecto activo.
+// en el proyecto activo: el agente debe existir, ser seleccionable, admitir el
+// ámbito workspace y estar en el equipo, y tiene que haber un proyecto activo.
 func (s *Service) CheckProjectAgentInstall(id string) error {
 	id = strings.TrimSpace(id)
 	if id == "" {

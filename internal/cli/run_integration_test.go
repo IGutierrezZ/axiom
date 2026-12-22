@@ -729,7 +729,7 @@ func TestRunInstallLinuxArchVerificationReportsReadyOnSuccess(t *testing.T) {
 
 func TestRunInstallLinuxDryRunSkipsVerification(t *testing.T) {
 	detection := linuxDetectionResult(system.LinuxDistroUbuntu, "apt")
-	result, err := RunInstall([]string{"--dry-run"}, detection)
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, detection)
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}
@@ -745,7 +745,7 @@ func TestRunInstallLinuxDryRunSkipsVerification(t *testing.T) {
 
 func TestRunInstallLinuxDryRunPlatformDecisionRendersCorrectly(t *testing.T) {
 	detection := linuxDetectionResult(system.LinuxDistroArch, "pacman")
-	result, err := RunInstall([]string{"--dry-run"}, detection)
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, detection)
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}
@@ -826,7 +826,7 @@ func TestRunInstallMacOSStillResolvesBrewCommands(t *testing.T) {
 
 func TestRunInstallMacOSDryRunPlatformDecision(t *testing.T) {
 	detection := macOSDetectionResult()
-	result, err := RunInstall([]string{"--dry-run"}, detection)
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, detection)
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}

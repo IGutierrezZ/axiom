@@ -62,13 +62,13 @@ func TestModelAssignmentsToStatePreservesEffort(t *testing.T) {
 }
 
 func TestNormalizeInstallFlagsDefaults(t *testing.T) {
-	input, err := NormalizeInstallFlags(InstallFlags{}, system.DetectionResult{})
+	input, err := NormalizeInstallFlags(InstallFlags{}, makeDetectionWithAgents("claude-code", "cursor"))
 	if err != nil {
 		t.Fatalf("NormalizeInstallFlags() error = %v", err)
 	}
 
 	want := model.Selection{
-		Agents: []model.AgentID{model.AgentClaudeCode, model.AgentOpenCode, model.AgentGeminiCLI, model.AgentCodex, model.AgentCursor, model.AgentVSCodeCopilot, model.AgentAntigravity, model.AgentTrae, model.AgentGitHubCopilotCLI, model.AgentKiro},
+		Agents: []model.AgentID{model.AgentClaudeCode, model.AgentCursor},
 		Components: []model.ComponentID{
 			model.ComponentEngram,
 			model.ComponentSDD,
@@ -201,7 +201,7 @@ func TestNormalizeInstallFlagsSDDModeInvalid(t *testing.T) {
 }
 
 func TestRunInstallDryRunSkipsExecution(t *testing.T) {
-	result, err := RunInstall([]string{"--dry-run"}, system.DetectionResult{})
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, system.DetectionResult{})
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}

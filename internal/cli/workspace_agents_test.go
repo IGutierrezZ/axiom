@@ -121,7 +121,7 @@ func TestComponentInjectionDirScopedNeverResolvesHomeInWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("registry error: %v", err)
 	}
-	for _, id := range []model.AgentID{model.AgentTrae, model.AgentTrae, model.AgentAntigravity} {
+	for _, id := range []model.AgentID{model.AgentTrae, model.AgentAntigravity} {
 		adapter, ok := reg.Get(id)
 		if !ok {
 			t.Fatalf("falta el adaptador %s", id)
@@ -415,7 +415,7 @@ func TestErrNoWorkspaceAgentsNamesEveryOmittedAgent(t *testing.T) {
 }
 
 // Un estado de una instalación anterior que guarda un agente retirado (aquí
-// "windsurf") sigue cargando: el sync avisa, lo ignora y sincroniza el resto.
+// "windsurf" y "pi") sigue cargando: el sync avisa, lo ignora y sincroniza el resto.
 func TestRunSyncWithRetiredAgentInStateWarnsAndSyncsTheRest(t *testing.T) {
 	root, _, home := workspaceAgentsFixture(t)
 	t.Chdir(root)

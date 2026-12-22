@@ -10,7 +10,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // retiredAgents son los agentes que se conservan en el código pero no se pueden
@@ -52,20 +51,6 @@ func TestCatalogRetiredAgentsStayKnownButNotSelectable(t *testing.T) {
 	}
 }
 
-// El valor por defecto de install (sin --agent y sin detección) no incluye los
-// agentes retirados.
-func TestNormalizeInstallFlagsDefaultsExcludeRetiredAgents(t *testing.T) {
-	input, err := NormalizeInstallFlags(InstallFlags{}, system.DetectionResult{})
-	if err != nil {
-		t.Fatalf("NormalizeInstallFlags() error = %v", err)
-	}
-	for _, id := range retiredAgents {
-		if slices.Contains(input.Selection.Agents, id) {
-			t.Errorf("la selección por defecto no debe incluir %s: %v", id, input.Selection.Agents)
-		}
-	}
-}
-
 // Con las carpetas de los agentes retirados detectadas, la selección por defecto
 // tampoco las adopta.
 func TestDefaultAgentsFromDetectionIgnoresRetiredAgents(t *testing.T) {
@@ -75,15 +60,9 @@ func TestDefaultAgentsFromDetectionIgnoresRetiredAgents(t *testing.T) {
 		t.Errorf("defaultAgentsFromDetection() = %v, want %v", got, want)
 	}
 
-	// Si solo hay agentes retirados detectados se cae al catálogo seleccionable.
-	got = defaultAgentsFromDetection(makeDetectionWithAgents("qwen-code"))
-	if len(got) == 0 {
-		t.Fatal("sin agentes seleccionables detectados debe usarse el catálogo seleccionable")
-	}
-	for _, id := range retiredAgents {
-		if slices.Contains(got, id) {
-			t.Errorf("el valor por defecto no debe incluir %s: %v", id, got)
-		}
+	// Si solo hay agentes retirados detectados no hay ninguno que configurar.
+	if got = defaultAgentsFromDetection(makeDetectionWithAgents("qwen-code")); len(got) != 0 {
+		t.Errorf("sin agentes seleccionables detectados la selección debe quedar vacía: %v", got)
 	}
 }
 

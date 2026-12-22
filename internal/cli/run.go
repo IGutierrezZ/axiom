@@ -167,6 +167,9 @@ func InstallInWorkspace(projectDir string, args []string, detection system.Detec
 // resuelta (workspaceDir) y su aviso (rootNotice, vacío si no hay) y no consulta
 // el directorio actual del proceso.
 func runInstall(flags InstallFlags, input InstallInput, detection system.DetectionResult, homeDir, workspaceDir, rootNotice string) (InstallResult, error) {
+	if err := requireInstallAgents(homeDir, input.Selection.Agents); err != nil {
+		return InstallResult{}, err
+	}
 
 	// Con --scope workspace los agentes sin modo workspace se omiten enteros, también
 	// los elegidos con --agent, antes de planificar nada: así ningún componente puede

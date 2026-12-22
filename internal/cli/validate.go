@@ -120,6 +120,8 @@ func normalizeSDDMode(value string) (model.SDDModeID, error) {
 	}
 }
 
+// defaultAgentsFromDetection devuelve los agentes que configura un install sin --agent:
+// los seleccionables que se detectan en el equipo, y ninguno más.
 func defaultAgentsFromDetection(detection system.DetectionResult) []model.AgentID {
 	agents := []model.AgentID{}
 	for _, state := range detection.Configs {
@@ -152,17 +154,8 @@ func defaultAgentsFromDetection(detection system.DetectionResult) []model.AgentI
 	}
 
 	// Qwen Code no se detecta aquí: no es seleccionable (véase
-	// catalog.IsSelectableAgent), aunque tenga carpeta en HOME.
-	if len(agents) > 0 {
-		return agents
-	}
-
-	catalogAgents := catalog.SelectableAgents()
-	agents = make([]model.AgentID, 0, len(catalogAgents))
-	for _, agent := range catalogAgents {
-		agents = append(agents, agent.ID)
-	}
-
+	// catalog.IsSelectableAgent), aunque tenga carpeta en HOME. Sin ningún agente
+	// detectado la lista queda vacía y la instalación se rechaza (requireInstallAgents).
 	return agents
 }
 
