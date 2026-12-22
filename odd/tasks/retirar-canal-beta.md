@@ -34,9 +34,9 @@ Que Axiom y Engram solo se instalen y se actualicen con releases publicadas y ve
 ## Tareas
 
 - [x] **T1 · Engram e `install`.** Fuera `internal/channel`, `engram_beta.go`, `--channel` y la rama `go install @main` de Engram; aviso de `AXIOM_CHANNEL`. Commit `7ce8b4c9c`.
-- [x] **T2 · Actualizador.** `internal/update`, `internal/update/upgrade` e `internal/app` comparan e instalan solo releases; vuelta a estable de un binario de `main`, con prueba.
+- [x] **T2 · Actualizador.** `internal/update`, `internal/update/upgrade` e `internal/app` comparan e instalan solo releases; vuelta a estable de un binario de `main`, con prueba. Commit `b8735198c`.
 - [x] **T3 · Panel.** Fuera el selector de canal, «Buscar en main» y `GET /api/system/version/main`. Commit `bd546f68e`.
-- [ ] **T4 · Instaladores.** `install.sh` e `install.ps1` sin canal.
+- [x] **T4 · Instaladores.** `install.sh` e `install.ps1` sin canal.
 - [ ] **T5 · Documentación, nota de retirada, spec viva y cierre.**
 
 ## Criterios de aceptación

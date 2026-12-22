@@ -3,7 +3,6 @@ package update
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -59,127 +58,6 @@ func TestWindowsInstallScriptHasNoUnsafeStringSubexpression(t *testing.T) {
 			if unsafeSubexpr.Match(str) {
 				t.Errorf("scripts/install.ps1 contains an unsafe ($var word) string subexpression that breaks PowerShell 5.1 parsing: %s\nUse the -f format operator instead.", str)
 			}
-		}
-	}
-}
-
-func TestInstallScriptBetaGoInstallBypassesPublicGoProxy(t *testing.T) {
-	path := filepath.Join("..", "..", "scripts", "install.sh")
-	content, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("ReadFile(%q) error = %v", path, err)
-	}
-
-	script := string(content)
-	for _, want := range []string{
-		"prepend_go_env_pattern GONOSUMDB github.com/IGutierrezZ/axiom/v4",
-		"prepend_go_env_pattern GOPRIVATE github.com/IGutierrezZ/axiom/v4",
-		"prepend_go_env_pattern GONOPROXY github.com/IGutierrezZ/axiom/v4",
-		"go install \"$go_package\"",
-	} {
-		if !strings.Contains(script, want) {
-			t.Fatalf("scripts/install.sh is missing %q in beta go install proxy-bypass path", want)
-		}
-	}
-
-	for _, clobber := range []string{
-		"GONOSUMDB=github.com/IGutierrezZ/axiom/v4 \\",
-		"GOPRIVATE=github.com/IGutierrezZ/axiom/v4 \\",
-		"GONOPROXY=github.com/IGutierrezZ/axiom/v4 \\",
-	} {
-		if strings.Contains(script, clobber) {
-			t.Fatalf("scripts/install.sh clobbers existing user env with %q; beta proxy bypass must preserve existing patterns", clobber)
-		}
-	}
-
-	start := strings.Index(script, "prepend_go_env_pattern() {")
-	if start == -1 {
-		t.Fatal("scripts/install.sh is missing prepend_go_env_pattern function")
-	}
-	endMarker := "\n}\n\n# ============================================================================\n# Install via binary download"
-	end := strings.Index(script[start:], endMarker)
-	if end == -1 {
-		t.Fatal("could not locate end of prepend_go_env_pattern function")
-	}
-	function := script[start : start+end+3]
-
-	bash, err := workingBash()
-	if err != nil {
-		t.Skipf("working bash shell required: %v", err)
-	}
-	cmd := exec.Command(bash, "-c", function+`
-GONOSUMDB=example.com/private
-GOPRIVATE=github.com/acme/*
-GONOPROXY=github.com/IGutierrezZ/axiom/v4
-prepend_go_env_pattern GONOSUMDB github.com/IGutierrezZ/axiom/v4
-prepend_go_env_pattern GOPRIVATE github.com/IGutierrezZ/axiom/v4
-prepend_go_env_pattern GONOPROXY github.com/IGutierrezZ/axiom/v4
-printf '%s\n%s\n%s\n' "$GONOSUMDB" "$GOPRIVATE" "$GONOPROXY"
-`)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("run prepend_go_env_pattern fixture: %v\noutput: %s", err, out)
-	}
-
-	got := strings.TrimSpace(string(out))
-	want := strings.Join([]string{
-		"github.com/IGutierrezZ/axiom/v4,example.com/private",
-		"github.com/IGutierrezZ/axiom/v4,github.com/acme/*",
-		"github.com/IGutierrezZ/axiom/v4",
-	}, "\n")
-	if got != want {
-		t.Fatalf("prepend_go_env_pattern output = %q, want %q", got, want)
-	}
-}
-
-func TestWindowsInstallScriptBetaGoInstallPreservesGoProxyBypassEnv(t *testing.T) {
-	path := filepath.Join("..", "..", "scripts", "install.ps1")
-	content, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("ReadFile(%q) error = %v", path, err)
-	}
-
-	script := string(content)
-	for _, want := range []string{
-		"Add-GoEnvPattern -Name \"GONOSUMDB\" -Pattern \"github.com/IGutierrezZ/axiom/v4\"",
-		"Add-GoEnvPattern -Name \"GOPRIVATE\" -Pattern \"github.com/IGutierrezZ/axiom/v4\"",
-		"Add-GoEnvPattern -Name \"GONOPROXY\" -Pattern \"github.com/IGutierrezZ/axiom/v4\"",
-		"& go install $goPackage",
-	} {
-		if !strings.Contains(script, want) {
-			t.Fatalf("scripts/install.ps1 is missing %q in beta go install proxy-bypass path", want)
-		}
-	}
-
-	for _, clobber := range []string{
-		"$env:GONOSUMDB = \"github.com/IGutierrezZ/axiom/v4\"",
-		"$env:GOPRIVATE = \"github.com/IGutierrezZ/axiom/v4\"",
-		"$env:GONOPROXY = \"github.com/IGutierrezZ/axiom/v4\"",
-	} {
-		if strings.Contains(script, clobber) {
-			t.Fatalf("scripts/install.ps1 clobbers existing user env with %q; beta proxy bypass must preserve existing patterns", clobber)
-		}
-	}
-
-	start := strings.Index(script, "function Add-GoEnvPattern {")
-	if start == -1 {
-		t.Fatal("scripts/install.ps1 is missing Add-GoEnvPattern function")
-	}
-	endMarker := "\n}\n\nfunction Test-Installation"
-	end := strings.Index(script[start:], endMarker)
-	if end == -1 {
-		t.Fatal("could not locate end of Add-GoEnvPattern function")
-	}
-	function := script[start : start+end+3]
-
-	for _, want := range []string{
-		"$current = [Environment]::GetEnvironmentVariable($Name, \"Process\")",
-		"Set-Item -Path \"Env:$Name\" -Value $Pattern",
-		"Set-Item -Path \"Env:$Name\" -Value (\"{0},{1}\" -f $Pattern, $current)",
-		"if ($patterns -contains $Pattern) { return }",
-	} {
-		if !strings.Contains(function, want) {
-			t.Fatalf("Add-GoEnvPattern does not preserve existing env patterns; missing %q", want)
 		}
 	}
 }
@@ -281,29 +159,21 @@ func TestInstallScriptsGoInstallPackageMatchesModuleMajor(t *testing.T) {
 	}
 }
 
-// TestInstallScriptsReadOnlyAxiomChannel pins that both installers resolve the
-// channel from AXIOM_CHANNEL alone, then stable; the retired GENTLE_AI_CHANNEL
-// is no longer read.
-func TestInstallScriptsReadOnlyAxiomChannel(t *testing.T) {
-	tests := []struct {
-		script string
-		want   string
-	}{
-		{"install.sh", `CHANNEL="${AXIOM_CHANNEL:-stable}"`},
-		{"install.ps1", `if ($env:AXIOM_CHANNEL) { $env:AXIOM_CHANNEL } else { "stable" }`},
-	}
-	for _, tc := range tests {
-		t.Run(tc.script, func(t *testing.T) {
-			content, err := os.ReadFile(filepath.Join("..", "..", "scripts", tc.script))
-			if err != nil {
-				t.Fatalf("ReadFile(%q) error = %v", tc.script, err)
+// Los instaladores no ofrecen canales ni compilan main: `go install` queda solo para la
+// última versión publicada (--method go, -Method go).
+func TestInstallScriptsOnlyInstallPublishedVersions(t *testing.T) {
+	for script, latest := range map[string]string{
+		"install.sh":  "/v4/cmd/${BINARY_NAME}@latest",
+		"install.ps1": "/v4/cmd/$BINARY_NAME@latest",
+	} {
+		content := readRepositoryFile(t, "scripts", script)
+		if !strings.Contains(content, latest) {
+			t.Errorf("scripts/%s no instala %q con go install", script, latest)
+		}
+		for _, retired := range []string{"@main", "@$", "--channel", "-Channel", "$Channel", "nightly", "GONOSUMDB", "GOPRIVATE"} {
+			if strings.Contains(content, retired) {
+				t.Errorf("scripts/%s conserva %q del canal beta retirado", script, retired)
 			}
-			if !strings.Contains(string(content), tc.want) {
-				t.Fatalf("scripts/%s does not resolve the channel as %q", tc.script, tc.want)
-			}
-			if strings.Contains(string(content), "GENTLE_AI_CHANNEL") {
-				t.Fatalf("scripts/%s still reads the retired GENTLE_AI_CHANNEL", tc.script)
-			}
-		})
+		}
 	}
 }
