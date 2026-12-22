@@ -131,7 +131,7 @@ Model hints:
 
 - If your assigned model tier is `small`, load only up to 3 relevant `SKILL.md` paths and prefer numbered step instructions instead of long paragraphs.
 
-Artifact store: default `engram` when available.
+Artifact store: use the `artifactStore` that `axiom sdd status` reports.
 
 When delegating to sub-agents, pass `## Skills to load before work` followed by exact `SKILL.md` paths. Sub-agents must `mem_save` important discoveries before returning.
 <!-- /section:model-small -->

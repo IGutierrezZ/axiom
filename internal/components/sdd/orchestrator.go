@@ -151,7 +151,7 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 	}
 	for _, section := range []struct{ start, end, body string }{
 		{"### Artifact Store Policy", "### Commands", "The session artifact store is always `hybrid` and is never asked. Pass the `artifactStore` that `axiom sdd status` reports to every phase; never detect or default a separate choice."},
-		{"### Artifact Store Mode", "### Delivery Strategy", "Pass the `artifactStore` that `axiom sdd status` reports as `artifact_store.mode` to every sub-agent launch; the session `hybrid` never overrides it."},
+		{"### Artifact Store Mode", "### Delivery Strategy", "Pass the `artifactStore` that `axiom sdd status` reports as `artifact_store.mode` to every sub-agent launch: `hybrid` when `openspec/config.yaml` declares nothing or declares `openspec`. When Engram is unavailable, phases keep the files, report the Engram copy as pending, and continue."},
 	} {
 		if agent == model.AgentCodex && section.start == "### Artifact Store Policy" {
 			const tableHeading = "### Artifact store (engram default)\n"
@@ -183,9 +183,6 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 		old, new string
 	}{
 		{[]model.AgentID{model.AgentCursor}, "**Interactive** is the default behavior", "**Interactive** uses the preflight choice"},
-		// Copilot CLI y Kiro usan la misma plantilla genérica que VS Code Copilot,
-		// así que llevan la misma cláusula de origen.
-		{[]model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentKiro}, "Artifact store: default `engram` when available.", "Artifact store: use the `artifactStore` that `axiom sdd status` reports."},
 	} {
 		want := 0
 		if slices.Contains(replacement.agents, agent) {

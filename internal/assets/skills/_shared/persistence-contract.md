@@ -2,7 +2,7 @@
 
 ## Mode Resolution
 
-The orchestrator passes `artifact_store.mode` with the `artifactStore` that `axiom sdd status` reports (`openspec` or `hybrid` in Axiom; `engram` and `none` only for a legacy declaration, which `axiom workspace validate` rejects). The orchestrator never asks the user for a mode: the session preflight always records `hybrid`, and it never overrides the reported store. If no mode is passed, STOP and report it; never detect or default one.
+The orchestrator passes `artifact_store.mode` with the `artifactStore` that `axiom sdd status` reports: `hybrid` when `openspec/config.yaml` declares nothing or declares `openspec`; `engram` only for a legacy declaration or an undeclared change that exists only in Engram, and `none` only for a legacy declaration (`axiom workspace validate` rejects both declarations). The orchestrator never asks the user for a mode and never overrides the reported store. If no mode is passed, STOP and report it; never detect or default one.
 
 ## Mode Roles
 
