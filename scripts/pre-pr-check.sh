@@ -13,6 +13,15 @@
 # pruebas de plataforma.
 set -euo pipefail
 
+# Los tres pasos necesitan go. Sin él, gofmt y todas las guardas aparecerían como
+# fallidas sin decir la causa (H-235).
+if ! command -v go >/dev/null 2>&1; then
+  echo "Comprobación previa: no encuentro \`go\` en el PATH de este bash (${BASH})." >&2
+  echo "En Windows ejecútala con Git Bash (normalmente C:\\Program Files\\Git\\bin\\bash.exe), no con el bash.exe de WSL que puede resolver el PATH." >&2
+  echo "Comprueba con \`go version\` que ese bash encuentra go y repite." >&2
+  exit 1
+fi
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_root}"
 log_dir="$(mktemp -d)"

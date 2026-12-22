@@ -44,7 +44,7 @@ RED observado antes de GREEN (instrucción de la sesión). Ejecutor: `go test ./
 Ruta: directa en línea para todas (unidades de menos de 100 líneas, ya entendidas). Entrega: `single-pr`, un commit por tarea. Previsión: unas 300 líneas, la mayor parte de la delta.
 
 - [x] **T1 · H-238** `wait` nombra los checks fallidos o cancelados en `UNSTABLE`, en los dos scripts (`Show-FailedChecks` y `show_failed_checks`). RED: `TestScriptsAxiomWorktreeWaitNamesTheFailedChecksOfAnUnstablePR` falla en `sh` y `ps1` en sus tres casos («la salida no dice "CodeQL (fallido)"», «…"No he podido consultar los checks"»). GREEN: `go test ./internal/workspace/ -count=1 -run '^TestScriptsAxiomWorktreeWait/^sh$'` y `…/^ps1$'`: `ok` las dos, incluida la prueba anterior de `wait`. Con `gh` real, en Windows PowerShell 5.1 y en Git Bash: la PR #512 da «Govulncheck (fallido)», la #547 ninguno y la #99999 el aviso de consulta fallida.
-- [ ] **T2 · H-235** aviso de `go` en `scripts/pre-pr-check.sh` y línea en `CONTRIBUTING.md`.
+- [x] **T2 · H-235** aviso de `go` en `scripts/pre-pr-check.sh` y línea en `CONTRIBUTING.md`. El script no tenía ninguna prueba propia (las de `pr` lo sustituyen por un resguardo): la nueva, en `internal/workspace/scripts_pre_pr_check_test.go`, ejecuta el script real sin `go` en el `PATH`. RED: `TestScriptsPrePRCheckExplainsAMissingGo` reproduce el síntoma («gofmt no pudo analizar algún fichero», «go: command not found», todas las guardas como no pasadas y `[1/3]` ejecutado). GREEN: `go test ./internal/workspace/ -count=1 -run '^TestScriptsPrePRCheckExplainsAMissingGo$'`: `ok`; con Git Bash y sin `go`, el script muestra el aviso y sale con 1.
 - [ ] **T3 · Cierre** `axiom archive integrate --odd scripts-worktree-avisos` y comprobaciones finales.
 
 ## Criterios de aceptación
@@ -149,4 +149,4 @@ El repositorio de Axiom DEBE declarar en su `axiom.yaml` el bloque `git:` con `i
 
 ## Progreso
 
-- 2026-12-22: documento creado y T1 hecha; T2 en curso.
+- 2026-12-22: documento creado y T1 y T2 hechas; T3 en curso.
