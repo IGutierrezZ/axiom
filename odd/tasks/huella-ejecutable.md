@@ -35,10 +35,74 @@ Sistemas autoriza el ejecutable en Cortex XDR por su SHA-256 y lo despliega con 
 
 ## Tareas
 
-- [ ] T1 · Generar y publicar `executable-checksums.txt` dentro del manifiesto firmado, con la política de distribución y sus pruebas.
-- [ ] T2 · `verify-release-assets.sh` compara cada huella con el ejecutable extraído, con sus pruebas.
-- [ ] T3 · Guía para administradores (`Get-FileHash`) y `docs/release-signing.md`.
-- [ ] T4 · Spec viva e integración con `axiom archive integrate --odd huella-ejecutable`.
+- [x] T1 · Generar y publicar `executable-checksums.txt` dentro del manifiesto firmado, con la política de distribución y sus pruebas.
+
+  **Ruta:** inline. **Commit:** `8f88bbf17`.
+  **Evidencia:** en el código de GoReleaser v2.15.2, el hook `post` recibe la ruta del binario que se archiva después, y `checksum.extra_files` y `release.extra_files` se resuelven tras compilar. El script, lanzado seis veces en paralelo en Git Bash, deja seis líneas que `sha256sum --check --strict` acepta; con un binario inexistente falla sin escribir. `policy.go` baja de 847 a 744 líneas (el plan canónico pasa a `goreleaser_plan.go`) y sale de `.size-baseline.txt`.
+- [x] T2 · `verify-release-assets.sh` compara cada huella con el ejecutable extraído, con sus pruebas.
+
+  **Ruta:** inline. **Commit:** `3f8fe3a0f`.
+  **Evidencia:** con archivos reales y el `gh` y el `minisign` simulados de la prueba, en Git Bash: el caso correcto y las líneas en otro orden terminan con «autenticados 7 archivos, 6 SBOM y 6 ejecutables»; una huella de otros bytes, una ausente, una repetida y una mal formada fallan. `expected_checksum` y `Get-ExpectedChecksum` de la etiqueta v4.1.0 devuelven la huella correcta del archivo con el `checksums.txt` nuevo, y `expectedChecksumFor` no ha cambiado desde esa etiqueta.
+- [x] T3 · Guía para administradores (`Get-FileHash`) y `docs/release-signing.md`.
+
+  **Ruta:** inline. **Commit:** `05685ff77`.
+  **Evidencia:** los pasos 3 y 4 de `docs/autorizar-ejecutable.md`, ejecutados en Windows PowerShell sobre los activos simulados, devuelven `True` y la huella esperada. La descarga y `minisign` (pasos 1 y 2) no se han ejecutado: no hay ninguna release con el fichero.
+- [x] T4 · Spec viva e integración con `axiom archive integrate --odd huella-ejecutable`.
+
+  **Ruta:** inline.
+  **Evidencia:** la integración asigna RF-DIS-15 y modifica RF-DIS-11, sin rechazos.
+
+## Spec viva
+
+### Capacidad: axiom-distribution-identity
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Huella de los ejecutables sin comprimir en cada release (RF-DIS-15)
+
+Cada release estable DEBE publicar `executable-checksums.txt` con una línea por cada uno de los seis ejecutables, en el formato `<sha256>  axiom_<versión>_<so>_<arquitectura>/<ejecutable>`, donde `<ejecutable>` es `axiom.exe` en Windows y `axiom` en los demás destinos. La huella DEBE ser la del ejecutable que va dentro del archivo publicado, byte a byte. El fichero DEBE figurar en `checksums.txt`, de modo que lo cubran la firma minisign y la atestación de procedencia; `checksums.txt` DEBE conservar una sola entrada por archivo y NO DEBE contener las huellas de los ejecutables. La política de distribución DEBE recalcular las huellas sobre el snapshot antes de publicar y rechazar una línea ausente, sobrante, repetida o que no coincida. La verificación posterior DEBE extraer cada ejecutable de su archivo publicado y fallar si su huella no coincide. La documentación DEBE explicar a un administrador dónde está la huella y cómo comprobarla con `Get-FileHash`.
+
+#### Scenario: Un administrador autoriza axiom.exe por su huella
+- **DADO** una release `vX.Y.Z` y el `zip` de Windows amd64 descomprimido
+- **CUANDO** el administrador ejecuta `Get-FileHash` sobre `axiom.exe`
+- **ENTONCES** el resultado es el SHA-256 de la línea `axiom_X.Y.Z_windows_amd64/axiom.exe` de `executable-checksums.txt`
+- **Y** la huella de `executable-checksums.txt` figura en el `checksums.txt` firmado
+
+#### Scenario: La huella publicada no es la del ejecutable
+- **DADO** una release en la que una línea de `executable-checksums.txt` no coincide con el ejecutable de su archivo
+- **CUANDO** el job `verify` ejecuta `scripts/verify-release-assets.sh`
+- **ENTONCES** la verificación falla
+
+#### Scenario: El binario cambia después de calcular su huella
+- **DADO** un snapshot en el que un ejecutable se modifica después de anotar su huella
+- **CUANDO** se ejecuta la política de distribución
+- **ENTONCES** la política falla antes de publicar
+
+#### Scenario: Un cliente instalado se actualiza
+- **DADO** un Axiom v4.1.0 y una release con `executable-checksums.txt` en `checksums.txt`
+- **CUANDO** se ejecuta `axiom upgrade` o un instalador anterior
+- **ENTONCES** encuentra exactamente una entrada para su archivo y la usa como hasta ahora
+
+## MODIFIED Requirements
+
+### Requirement: Distribución de Windows sin firma Authenticode bajo el manifiesto firmado (RF-DIS-11)
+
+Cada release estable DEBE publicar `axiom_<versión>_windows_amd64.zip` y `axiom_<versión>_windows_arm64.zip`, con `axiom.exe` dentro, junto a los archivos de Linux y macOS y en el mismo `checksums.txt` firmado con minisign. El ejecutable no lleva firma Authenticode. La política de distribución DEBE exigir exactamente los seis destinos y el formato `zip` en Windows, y NO DEBE admitir Scoop. Un workflow manual de solo lectura DEBE poder generar los `zip` de Windows de cualquier revisión como artefacto, sin firmar ni publicar una release. `install.ps1` DEBE exigir `minisign.exe` antes de descargar nada, verificar la firma de `checksums.txt` con las claves fijadas en el script y comprobar el SHA-256 del `zip`.
+(Previously: la verificación remota exigía exactamente los seis archivos de plataforma, sus SBOM, el de procedencia y el manifiesto firmado; ahora exige también `executable-checksums.txt`.)
+
+#### Scenario: La release incluye Windows bajo el mismo manifiesto
+- **DADO** una versión etiquetada `vX.Y.Z`
+- **CUANDO** el pipeline de release publica los activos
+- **ENTONCES** los dos `zip` de Windows aparecen en la release y en `checksums.txt`
+- **Y** la verificación remota exige exactamente seis archivos de plataforma, sus seis SBOM, el de procedencia, `executable-checksums.txt` y el manifiesto firmado
+
+#### Scenario: Instalación sin minisign
+- **DADO** un equipo Windows sin `minisign.exe` en el `PATH`
+- **CUANDO** se ejecuta `install.ps1`
+- **ENTONCES** el instalador se detiene antes de descargar nada
+- **Y** explica cómo instalar minisign y que no se ha instalado nada
+```
 
 ## Criterios de aceptación
 
@@ -48,6 +112,24 @@ Sistemas autoriza el ejecutable en Cortex XDR por su SHA-256 y lo despliega con 
 - `checksums.txt` conserva una sola entrada por archivo.
 - La guía permite a un administrador localizar y comprobar la huella con PowerShell.
 
+## Pendiente de una release real
+
+- Que GoReleaser suba `executable-checksums.txt` y que el job `verify` termine en verde sobre los activos publicados.
+- Que la atestación de procedencia cubra los 14 ficheros de `checksums.txt`.
+- Que Cortex XDR calcule para `axiom.exe` la misma huella que se publica.
+
 ## Siguiente paso
 
-T1.
+PR con la CI en verde. La fusión y la release las decide la persona.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:DIS:1
+    definitive: RF-DIS-15
+    capability: axiom-distribution-identity
+    requirement: Huella de los ejecutables sin comprimir en cada release (RF-DIS-15)
+```
