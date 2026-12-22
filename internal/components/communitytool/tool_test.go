@@ -319,7 +319,7 @@ func TestCodeGraphGuidanceContainsLazyInitAndUsageRules(t *testing.T) {
 		"git rev-parse --show-toplevel || pwd",
 		"Do not ask the user before initializing CodeGraph in a real project.",
 		"Do not initialize CodeGraph in `$HOME`, temporary directories, or non-project folders",
-		"<project-root>/.codegraph/",
+		"Check for `<project-root>/.codegraph/codegraph.db`",
 		"before any broad Read/Glob/Grep filesystem exploration",
 		"immediately run `axiom codegraph init --cwd <project-root>`",
 		"axiom codegraph init --cwd <project-root>",
@@ -342,8 +342,8 @@ func TestCodeGraphGuidanceContainsLazyInitAndUsageRules(t *testing.T) {
 		"`codegraph uninstall`",
 		"`codegraph upgrade`",
 		"Reserve `codegraph index` for explicit index-corruption recovery, never routine use",
-		"Missing .codegraph/ is the trigger to initialize, not a reason to skip CodeGraph.",
-		"Do not fall back just because `.codegraph/` is missing",
+		"A missing `codegraph.db` is the trigger to initialize, not a reason to skip CodeGraph.",
+		"Do not fall back just because `codegraph.db` is missing",
 		"the master folder of a multi-repository workspace",
 		"each repository has its own `.codegraph/`",
 		"When you use the MCP tools from the master folder of a multi-repository workspace",
@@ -359,6 +359,34 @@ func TestCodeGraphGuidanceContainsLazyInitAndUsageRules(t *testing.T) {
 	} {
 		if !strings.Contains(guidance, want) {
 			t.Fatalf("CodeGraphGuidanceMarkdown() missing %q:\n%s", want, guidance)
+		}
+	}
+}
+
+// Un repositorio puede versionar solo `.codegraph/config.json` y
+// `.codegraph/.gitignore`: la carpeta existe y el índice no. Los pasos que
+// deciden si inicializar miran `codegraph.db`, nunca la carpeta (H-247).
+func TestCodeGraphGuidanceChecksTheIndexNotTheFolder(t *testing.T) {
+	guidance := CodeGraphGuidanceMarkdown()
+	for _, want := range []string{
+		"The `.codegraph/` folder alone is not an index",
+		"If `<project-root>/.codegraph/codegraph.db` is missing, even when the `.codegraph/` folder exists,",
+		"no git root and no `.codegraph/codegraph.db` there",
+		"if the `.codegraph/codegraph.db` of that `<project-root>` is missing, initialize it as in step 4 first",
+	} {
+		if !strings.Contains(guidance, want) {
+			t.Errorf("la guía no contiene %q", want)
+		}
+	}
+	for _, folderCheck := range []string{
+		"Check for `<project-root>/.codegraph/` ",
+		"`.codegraph/` is missing",
+		"`<project-root>/.codegraph/` is missing",
+		"Missing .codegraph/",
+		"no `.codegraph/` there",
+	} {
+		if strings.Contains(guidance, folderCheck) {
+			t.Errorf("la guía decide por la carpeta: contiene %q", folderCheck)
 		}
 	}
 }
