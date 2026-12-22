@@ -6,60 +6,15 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
-
-	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
 // Windows does not let a running executable be overwritten or deleted, but it
-// does let it be renamed. `go install` relies on that by moving the old binary
-// to the fixed name `<name>~` and deleting it afterwards. When a previous
-// process is still running from `<name>~` (for example a dashboard that kept
-// serving while an external `go install` replaced its binary), that fixed slot
-// is taken and the next install fails with a sharing violation.
-//
-// The self-tool install on Windows therefore never lets `go install` touch the
-// destination: it builds into a staging directory next to the destination
-// (same volume, so the final move is a rename), moves the current binary aside
-// to a unique `.old` name and moves the new one into place (RF-UPD-11).
-
-// selfInstallStagingPrefix names the staging directories created inside the
-// destination directory. They are removed after every attempt.
-const selfInstallStagingPrefix = ".axiom-install-"
-
-// selfInstallMkdirTemp creates the staging directory. Package-level so tests can
-// make it fail.
-var selfInstallMkdirTemp = os.MkdirTemp
+// does let it be renamed. The self-upgrade therefore moves the current binary
+// aside to a unique `.old` name and moves the downloaded one, staged in the same
+// volume, into place (RF-UPD-11).
 
 // selfInstallNow stamps the aside name. Package-level so tests are deterministic.
 var selfInstallNow = time.Now
-
-// goInstallSelfWindows runs `go install target` with GOBIN pointing at a fresh
-// staging directory inside destDir and then swaps the staged binary into
-// destDir. env is the environment the command must run with (GOBIN is added).
-func goInstallSelfWindows(tool update.ToolInfo, target string, env []string, destDir string) error {
-	stageDir, err := selfInstallMkdirTemp(destDir, selfInstallStagingPrefix)
-	if err != nil {
-		return fmt.Errorf("go install %s: create staging directory in %s: %w", target, destDir, err)
-	}
-	defer os.RemoveAll(stageDir)
-
-	cmd := execCommand("go", "install", target)
-	cmd.Stdin = nil
-	if env == nil {
-		env = os.Environ()
-	}
-	cmd.Env = setEnvValue(append([]string(nil), env...), "GOBIN", stageDir)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("go install %s: %w (output: %s)", target, err, string(out))
-	}
-
-	name := goInstallBinaryName(tool.Name, "windows")
-	staged := filepath.Join(stageDir, name)
-	if _, err := os.Stat(staged); err != nil {
-		return fmt.Errorf("go install %s: the built binary was not found at %s: %w", target, staged, err)
-	}
-	return swapSelfBinary(staged, filepath.Join(destDir, name))
-}
 
 // swapSelfBinary replaces dst with staged. The current dst, if any, is moved
 // aside to a unique `.old` name first (a rename works even while that binary

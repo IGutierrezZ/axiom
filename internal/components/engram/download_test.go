@@ -21,15 +21,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
-func TestMain(m *testing.M) {
-	if os.Getenv("AXIOM_FAKE_GO") == "1" {
-		data := fmt.Sprintf("GONOSUMDB=%s\nGOPRIVATE=%s\nGONOPROXY=%s\n", os.Getenv("GONOSUMDB"), os.Getenv("GOPRIVATE"), os.Getenv("GONOPROXY"))
-		_ = os.WriteFile(os.Getenv("GO_ENV_RECORD"), []byte(data), 0o600)
-		os.Exit(0)
-	}
-	os.Exit(m.Run())
-}
-
 // --- test helpers ---
 
 // sha256Hex returns the SHA256 hex digest of data.
@@ -264,7 +255,7 @@ func TestDownloadPinnedBinaryLinux(t *testing.T) {
 	t.Cleanup(func() { engramInstallDirFn = origInstallDirFn })
 
 	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	installedPath, err := DownloadPinnedBinary(profile, false)
+	installedPath, err := DownloadPinnedBinary(profile)
 	if err != nil {
 		t.Fatalf("DownloadPinnedBinary() error = %v", err)
 	}
@@ -311,7 +302,7 @@ func TestDownloadPinnedBinaryWindows(t *testing.T) {
 	t.Cleanup(func() { engramInstallDirFn = origInstallDirFn })
 
 	profile := system.PlatformProfile{OS: "windows", PackageManager: "winget"}
-	installedPath, err := DownloadPinnedBinary(profile, false)
+	installedPath, err := DownloadPinnedBinary(profile)
 	if err != nil {
 		t.Fatalf("DownloadPinnedBinary() error = %v", err)
 	}
@@ -351,7 +342,7 @@ func TestDownloadPinnedBinaryDownloadError(t *testing.T) {
 	})
 
 	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	_, err := DownloadPinnedBinary(profile, false)
+	_, err := DownloadPinnedBinary(profile)
 	if err == nil {
 		t.Fatal("expected error when GitHub API returns 500, got nil")
 	}
@@ -383,7 +374,7 @@ func TestDownloadPinnedBinaryWindowsStopsEngramBeforeReplace(t *testing.T) {
 		return nil
 	}
 
-	installedPath, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"}, false)
+	installedPath, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"})
 	if err != nil {
 		t.Fatalf("DownloadPinnedBinary(windows) error = %v", err)
 	}
@@ -421,7 +412,7 @@ func TestDownloadPinnedBinaryWindowsStopFailureAbortsBeforeReplace(t *testing.T)
 	engramInstallDirFn = func(goos string) string { return installDir }
 	engramStopProcessesFn = func() error { return errors.New("stop denied") }
 
-	_, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"}, false)
+	_, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"})
 	if err == nil {
 		t.Fatal("expected stop failure, got nil")
 	}
@@ -464,7 +455,7 @@ func TestDownloadPinnedBinaryWindowsStopSucceedsWhenProcessNotRunning(t *testing
 	// Simulate stopEngramProcesses returning nil (no engram process found — clean).
 	engramStopProcessesFn = func() error { return nil }
 
-	installedPath, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"}, false)
+	installedPath, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"})
 	if err != nil {
 		t.Fatalf("DownloadPinnedBinary(windows) should succeed when stop returns nil, got: %v", err)
 	}
@@ -507,7 +498,7 @@ func TestDownloadPinnedBinaryWindowsStopNilProceedsToInstall(t *testing.T) {
 		return nil
 	}
 
-	installedPath, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"}, false)
+	installedPath, err := DownloadPinnedBinary(system.PlatformProfile{OS: "windows", PackageManager: "winget"})
 	if err != nil {
 		t.Fatalf("DownloadPinnedBinary(windows) should not abort when stop returns nil (warning path), got: %v", err)
 	}
@@ -596,7 +587,7 @@ func TestDownloadPinnedBinaryVerifiesAgainstManifest(t *testing.T) {
 			checksumRequests := 0
 			fixedPinServer(t, archive, tt.checksums, &checksumRequests)
 
-			path, err := DownloadPinnedBinary(profile, false)
+			path, err := DownloadPinnedBinary(profile)
 			if checksumRequests != 0 {
 				t.Errorf("no debe consultar checksums.txt, lo pidió %d veces", checksumRequests)
 			}
@@ -643,243 +634,12 @@ func TestDownloadPinnedBinaryDownloadsThePinnedVersion(t *testing.T) {
 		engramHTTPClient, engramGitHubBaseURL, engramInstallDirFn = origClient, origBaseURL, origInstallDirFn
 	})
 
-	if _, err := DownloadPinnedBinary(system.PlatformProfile{OS: "linux"}, false); err != nil {
+	if _, err := DownloadPinnedBinary(system.PlatformProfile{OS: "linux"}); err != nil {
 		t.Fatalf("DownloadPinnedBinary: %v", err)
 	}
 	want := "/Gentleman-Programming/engram/releases/download/v9.9.9/" + engramArchiveName("9.9.9", "linux", arch)
 	if len(requested) != 1 || requested[0] != want {
 		t.Fatalf("peticiones = %v, quiero solo %q (sin consultar la última release)", requested, want)
-	}
-}
-
-// --- TestDownloadPinnedBinary_ChannelRouting (Slice 3) ---
-
-// TestDownloadPinnedBinary_StableChannelUsesRelease verifies that calling
-// DownloadPinnedBinary with isBeta=false fetches from the release download
-// path (the existing GitHub Releases flow).
-func TestDownloadPinnedBinary_StableChannelUsesRelease(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("skipping on Windows: uses tar.gz server fixture")
-	}
-
-	server := makeServerWithFakeTarGz(t, "1.3.0")
-	defer server.Close()
-
-	origClient := engramHTTPClient
-	origBaseURL := engramGitHubBaseURL
-	engramHTTPClient = server.Client()
-	engramGitHubBaseURL = server.URL
-	t.Cleanup(func() {
-		engramHTTPClient = origClient
-		engramGitHubBaseURL = origBaseURL
-	})
-
-	tmpDir := t.TempDir()
-	origInstallDirFn := engramInstallDirFn
-	engramInstallDirFn = func(goos string) string { return tmpDir }
-	t.Cleanup(func() { engramInstallDirFn = origInstallDirFn })
-
-	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	// isBeta=false → should use the release download path.
-	installedPath, err := DownloadPinnedBinary(profile, false)
-	if err != nil {
-		t.Fatalf("DownloadPinnedBinary(stable): unexpected error: %v", err)
-	}
-	if !strings.HasPrefix(installedPath, tmpDir) {
-		t.Errorf("installedPath = %q, want prefix %q", installedPath, tmpDir)
-	}
-}
-
-// TestDownloadPinnedBinary_BetaChannelUsesGoInstallMain verifies that calling
-// DownloadPinnedBinary with isBeta=true performs go install @main instead of
-// fetching a release archive.
-func TestDownloadPinnedBinary_BetaChannelUsesGoInstallMain(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping: requires go install command")
-	}
-
-	origGoInstallFn := engramGoInstallFn
-	t.Cleanup(func() { engramGoInstallFn = origGoInstallFn })
-
-	var gotPkg string
-	engramGoInstallFn = func(pkg string) (string, error) {
-		gotPkg = pkg
-		return "/tmp/engram-beta", nil
-	}
-
-	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	// isBeta=true → should use go install @main, not release download.
-	installedPath, err := DownloadPinnedBinary(profile, true)
-	if err != nil {
-		t.Fatalf("DownloadPinnedBinary(beta): unexpected error: %v", err)
-	}
-	if !strings.Contains(gotPkg, "@main") {
-		t.Errorf("go install pkg = %q, want @main suffix", gotPkg)
-	}
-	if installedPath == "" {
-		t.Error("expected non-empty installedPath for beta channel")
-	}
-}
-
-func TestCanonicalEngramGoInstallPackagePreservesDeclaredModuleCasing(t *testing.T) {
-	tests := []struct {
-		name string
-		pkg  string
-		want string
-	}{
-		{
-			name: "lowercase owner is canonicalized",
-			pkg:  "github.com/gentleman-programming/engram/cmd/engram@main",
-			want: "github.com/Gentleman-Programming/engram/cmd/engram@main",
-		},
-		{
-			name: "canonical owner remains unchanged",
-			pkg:  "github.com/Gentleman-Programming/engram/cmd/engram@v1.2.3",
-			want: "github.com/Gentleman-Programming/engram/cmd/engram@v1.2.3",
-		},
-		{
-			name: "unrelated package remains unchanged",
-			pkg:  "github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest",
-			want: "github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := canonicalEngramGoInstallPackage(tt.pkg); got != tt.want {
-				t.Fatalf("canonicalEngramGoInstallPackage(%q) = %q, want %q", tt.pkg, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestEngramGoInstallFromMainCanonicalizesModuleCasing(t *testing.T) {
-	const fakeInstallDir = "/custom/gobin"
-
-	origGoInstallCmdFn := engramGoInstallCmdFn
-	origGoEnvFn := engramGoEnvFn
-	t.Cleanup(func() {
-		engramGoInstallCmdFn = origGoInstallCmdFn
-		engramGoEnvFn = origGoEnvFn
-	})
-
-	var gotPkg string
-	engramGoInstallCmdFn = func(pkg string) error {
-		gotPkg = pkg
-		return nil
-	}
-	engramGoEnvFn = func(keys ...string) (map[string]string, error) {
-		return map[string]string{"GOBIN": fakeInstallDir, "GOPATH": ""}, nil
-	}
-
-	_, err := engramGoInstallFromMain("github.com/gentleman-programming/engram/cmd/engram@main")
-	if err != nil {
-		t.Fatalf("engramGoInstallFromMain: unexpected error: %v", err)
-	}
-
-	wantPkg := "github.com/Gentleman-Programming/engram/cmd/engram@main"
-	if gotPkg != wantPkg {
-		t.Fatalf("go install package = %q, want %q", gotPkg, wantPkg)
-	}
-}
-
-// TestEngramGoInstallFromMain_UsesGoEnvForBinDir verifies that
-// engramGoInstallFromMain resolves the install directory via `go env GOBIN GOPATH`
-// (the effective Go environment) rather than reading raw shell env vars.
-// This matters when GOBIN is set via `go env -w GOBIN=...` (stored in Go's
-// env file) but NOT exported into the shell environment.
-func TestEngramGoInstallFromMain_UsesGoEnvForBinDir(t *testing.T) {
-	fakeInstallDir := filepath.Join(t.TempDir(), "custom", "gobin", "via", "go-env")
-
-	origGoEnvFn := engramGoEnvFn
-	t.Cleanup(func() { engramGoEnvFn = origGoEnvFn })
-
-	// Simulate GOBIN set only via `go env -w` (not in shell env).
-	// The raw os.Getenv("GOBIN") would return "", but go env GOBIN returns
-	// the persisted value from the Go env file.
-	t.Setenv("GOBIN", "")
-	t.Setenv("GOPATH", "")
-
-	engramGoEnvFn = func(keys ...string) (map[string]string, error) {
-		result := make(map[string]string, len(keys))
-		for _, k := range keys {
-			if k == "GOBIN" {
-				result[k] = fakeInstallDir
-			} else {
-				result[k] = ""
-			}
-		}
-		return result, nil
-	}
-
-	// Inject a fake go install that does nothing (no real network/build).
-	origGoInstallCmdFn := engramGoInstallCmdFn
-	t.Cleanup(func() { engramGoInstallCmdFn = origGoInstallCmdFn })
-	engramGoInstallCmdFn = func(pkg string) error { return nil }
-
-	binaryPath, err := engramGoInstallFromMain("github.com/Gentleman-Programming/engram/cmd/engram@main")
-	if err != nil {
-		t.Fatalf("engramGoInstallFromMain: unexpected error: %v", err)
-	}
-
-	wantDir := fakeInstallDir
-	gotDir := filepath.Dir(binaryPath)
-	if gotDir != wantDir {
-		t.Errorf("binary dir = %q, want %q (from go env GOBIN)", gotDir, wantDir)
-	}
-}
-
-func TestEngramGoInstallFromMain_BypassesPublicGoProxy(t *testing.T) {
-	binDir := t.TempDir()
-	goPath := filepath.Join(binDir, "go")
-	recordPath := filepath.Join(t.TempDir(), "go-env.txt")
-	fakeGo := filepath.Join(binDir, "go")
-	if runtime.GOOS == "windows" {
-		fakeGo += ".exe"
-		executable, err := os.Executable()
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, err := os.ReadFile(executable)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(fakeGo, data, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("AXIOM_FAKE_GO", "1")
-	} else {
-		script := "#!/usr/bin/env bash\n" +
-			"printf 'GONOSUMDB=%s\\nGOPRIVATE=%s\\nGONOPROXY=%s\\n' \"${GONOSUMDB:-}\" \"${GOPRIVATE:-}\" \"${GONOPROXY:-}\" > \"$GO_ENV_RECORD\"\n"
-		if err := os.WriteFile(fakeGo, []byte(script), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("GO_ENV_RECORD", recordPath)
-
-	origGoEnvFn := engramGoEnvFn
-	t.Cleanup(func() { engramGoEnvFn = origGoEnvFn })
-	engramGoEnvFn = func(keys ...string) (map[string]string, error) {
-		return map[string]string{"GOBIN": goPath, "GOPATH": filepath.Join(t.TempDir(), "gopath")}, nil
-	}
-
-	if _, err := engramGoInstallFromMain("github.com/Gentleman-Programming/engram/cmd/engram@main"); err != nil {
-		t.Fatalf("engramGoInstallFromMain() error = %v", err)
-	}
-
-	recorded, err := os.ReadFile(recordPath)
-	if err != nil {
-		t.Fatalf("ReadFile(%q) error = %v", recordPath, err)
-	}
-	for _, want := range []string{
-		"GONOSUMDB=github.com/Gentleman-Programming/engram",
-		"GOPRIVATE=github.com/Gentleman-Programming/engram",
-		"GONOPROXY=github.com/Gentleman-Programming/engram",
-	} {
-		if !strings.Contains(string(recorded), want) {
-			t.Fatalf("go install env missing %q\nrecorded:\n%s", want, recorded)
-		}
 	}
 }
 

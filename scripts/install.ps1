@@ -4,7 +4,7 @@
     Axiom installer for Windows.
 
 .DESCRIPTION
-    The stable channel (default) downloads the published Windows zip of the
+    By default the script downloads the published Windows zip of the
     latest release, checks its SHA-256 against checksums.txt and installs
     axiom.exe in a per-user folder that it adds to the user PATH. No Go is
     needed. The binary is not Authenticode-signed: its integrity comes from
@@ -14,8 +14,8 @@
     downloading anything. Later upgrades (axiom upgrade) verify the signature
     from the binary.
 
-    The beta channel (also "nightly") builds main with go install and needs Go
-    1.27.5 or newer. It also runs piped (irm <raw script URL> | iex), the
+    -Method go installs the latest published version with go install instead and
+    needs Go 1.27.5 or newer. The script also runs piped (irm <raw script URL> | iex), the
     one-line install documented in the README; parameters live inside Main so no
     top-level param block breaks that form.
 
@@ -36,7 +36,7 @@
     .\install.ps1 -InstallDir "$env:USERPROFILE\bin"
 
 .EXAMPLE
-    .\install.ps1 -Method go -Channel beta
+    .\install.ps1 -Method go
 
 .EXAMPLE
     # Do not start the dashboard server when you sign in to Windows.
@@ -116,21 +116,14 @@ function Get-Platform {
 function Test-Prerequisites {
     Write-Step "Checking prerequisites"
     if (-not (Get-Command "go" -ErrorAction SilentlyContinue)) {
-        Stop-WithError "The beta channel builds main from source and needs Go 1.27.5 or newer. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again. The stable channel needs no Go."
+        Stop-WithError "-Method go builds Axiom from source and needs Go 1.27.5 or newer. Install it with: winget install --id GoLang.Go -e (or from https://go.dev/dl/), open a new terminal so PATH is refreshed, then run this installer again. The default binary install needs no Go."
     }
     Write-Success "Go is available"
 }
 
 function Get-InstallMethod {
-    param([string]$Forced, [string]$Channel)
+    param([string]$Forced)
 
-    if ($Channel -eq "beta") {
-        if ($Forced -eq "binary") {
-            Stop-WithError "The beta channel has no published binary: it builds main with go install. Use -Method go, or the stable channel for the binary."
-        }
-        Write-Info "Using beta channel - installing $BINARY_NAME from main via go install"
-        return "go"
-    }
     if ($Forced -eq "go") {
         Write-Info "Using source installation via go install"
         return "go"
@@ -140,23 +133,14 @@ function Get-InstallMethod {
 }
 
 function Install-ViaGo {
-    param([string]$Channel = "stable")
-
     Write-Step "Installing via go install"
-    $version = if ($Channel -eq "beta") { "main" } else { "latest" }
     # /v4 is part of the module path, not decoration: Go refuses to resolve a
     # module whose tags are v4.x unless the import path carries the major
     # version suffix. The owner keeps its exact case (IGutierrezZ): Go compares the
     # module path declared in go.mod case-sensitively, so a lowercased owner fails
     # with "module declares its path as ... but was required as ...".
-    $goPackage = "github.com/$GITHUB_OWNER/$GITHUB_REPO/v4/cmd/$BINARY_NAME@$version"
+    $goPackage = "github.com/$GITHUB_OWNER/$GITHUB_REPO/v4/cmd/$BINARY_NAME@latest"
     Write-Info "Running: go install $goPackage"
-
-    if ($Channel -eq "beta") {
-        Add-GoEnvPattern -Name "GONOSUMDB" -Pattern "github.com/IGutierrezZ/axiom/v4"
-        Add-GoEnvPattern -Name "GOPRIVATE" -Pattern "github.com/IGutierrezZ/axiom/v4"
-        Add-GoEnvPattern -Name "GONOPROXY" -Pattern "github.com/IGutierrezZ/axiom/v4"
-    }
 
     & go install $goPackage
     if ($LASTEXITCODE -ne 0) {
@@ -473,23 +457,6 @@ function Confirm-UserPath {
     Write-Warn "Add it to your PATH environment variable."
 }
 
-function Add-GoEnvPattern {
-    param(
-        [string]$Name,
-        [string]$Pattern
-    )
-
-    $current = [Environment]::GetEnvironmentVariable($Name, "Process")
-    if (-not $current) {
-        Set-Item -Path "Env:$Name" -Value $Pattern
-        return
-    }
-
-    $patterns = $current.Split(",", [System.StringSplitOptions]::RemoveEmptyEntries).Trim()
-    if ($patterns -contains $Pattern) { return }
-    Set-Item -Path "Env:$Name" -Value ("{0},{1}" -f $Pattern, $current)
-}
-
 function Test-Installation {
     param([string]$BinaryPath)
 
@@ -606,7 +573,6 @@ function Register-AxiomLogonTask {
 
 function Show-NextSteps {
     param(
-        [string]$Channel = "stable",
         [bool]$Shortcuts = $false,
         [bool]$ServerTask = $false
     )
@@ -614,11 +580,7 @@ function Show-NextSteps {
     Write-Host ""
     Write-Host "Installation complete!" -ForegroundColor Green
     Write-Host ""
-    if ($Channel -eq "beta") {
-        Write-Host ('  Run ''$env:AXIOM_CHANNEL = "beta"; {0} install'' to keep using the beta channel' -f $BINARY_NAME) -ForegroundColor Cyan
-    } else {
-        Write-Host "  Run '$BINARY_NAME install --agent <agent>' to configure your AI agent (add --dry-run to preview)" -ForegroundColor Cyan
-    }
+    Write-Host "  Run '$BINARY_NAME install --agent <agent>' to configure your AI agent (add --dry-run to preview)" -ForegroundColor Cyan
     if ($Shortcuts -or $ServerTask) {
         Write-Host ""
         Write-Host "  Dashboard as a desktop app:" -ForegroundColor Cyan
@@ -646,9 +608,6 @@ function Main {
         [ValidateSet("auto", "go", "binary")]
         [string]$Method = "auto",
 
-        [ValidateSet("stable", "beta", "nightly")]
-        [string]$Channel = $(if ($env:AXIOM_CHANNEL) { $env:AXIOM_CHANNEL } else { "stable" }),
-
         [string]$InstallDir = "",
 
         [string]$Version = $(if ($env:AXIOM_VERSION) { $env:AXIOM_VERSION } else { "" }),
@@ -664,22 +623,26 @@ function Main {
     if ($Insecure) {
         Stop-WithError "-Insecure is not supported: the checksum is always verified."
     }
-    if ($Channel -eq "nightly") { $Channel = "beta" }
+    # The beta channel was retired: warn whoever still sets AXIOM_CHANNEL and go on
+    # with the published release.
+    if ($env:AXIOM_CHANNEL -and $env:AXIOM_CHANNEL -ne "stable") {
+        Write-Warn ("AXIOM_CHANNEL={0} ya no tiene efecto: el canal beta se ha retirado y Axiom solo usa versiones publicadas. Elimina la variable para no ver este aviso." -f $env:AXIOM_CHANNEL)
+    }
     if ($Version) {
         Assert-RequestedVersion -Tag $Version
     }
 
-    $installMethod = Get-InstallMethod -Forced $Method -Channel $Channel
+    $installMethod = Get-InstallMethod -Forced $Method
     if ($InstallDir -and $installMethod -eq "go") {
         Stop-WithError "-InstallDir only applies to the binary install. For go install, configure go env GOBIN instead."
     }
     if ($Version -and $installMethod -eq "go") {
-        Stop-WithError "-Version (o AXIOM_VERSION) solo se aplica al binario publicado, que se verifica con minisign: no se combina con el canal beta ni con -Method go. No se ha instalado nada."
+        Stop-WithError "-Version (o AXIOM_VERSION) solo se aplica al binario publicado, que se verifica con minisign: no se combina con -Method go. No se ha instalado nada."
     }
     $arch = Get-Platform
     if ($installMethod -eq "go") {
         Test-Prerequisites
-        $installed = Install-ViaGo -Channel $Channel
+        $installed = Install-ViaGo
     } else {
         if (-not $InstallDir) { $InstallDir = $DEFAULT_INSTALL_DIR }
         $installed = Install-ViaBinary -Arch $arch -InstallDir $InstallDir -RequestedVersion $Version
@@ -693,7 +656,7 @@ function Main {
     if (-not $NoAutostart) {
         $serverTask = Register-AxiomLogonTask -BinaryPath $binaryPath
     }
-    Show-NextSteps -Channel $Channel -Shortcuts $shortcuts -ServerTask $serverTask
+    Show-NextSteps -Shortcuts $shortcuts -ServerTask $serverTask
 }
 
 Main @args

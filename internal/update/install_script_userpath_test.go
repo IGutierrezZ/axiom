@@ -117,7 +117,7 @@ try {
 
 func TestInstallPs1HonorsNoPersistentPathAndWarnsOnFailure(t *testing.T) {
 	script := readRepositoryFile(t, "scripts", "install.ps1")
-	block := extractPowerShellBlock(t, script, "function Confirm-UserPath {", "function Add-GoEnvPattern")
+	block := extractPowerShellBlock(t, script, "function Confirm-UserPath {", "function Test-Installation")
 	for _, want := range []string{`AXIOM_NO_PERSISTENT_PATH`, `$env:Path = `, `Open a new terminal`, `is not in your PATH`} {
 		if !strings.Contains(block, want) {
 			t.Errorf("Confirm-UserPath is missing %q", want)

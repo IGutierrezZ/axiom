@@ -30,8 +30,8 @@ func stubUpgradeTo(t *testing.T, report upgradereport.Report, err error) *string
 		_, _ = io.WriteString(w, "Aviso: con Axiom v3.10.0, estos proyectos registrados exigen una versión mayor\n")
 		return report, err
 	}
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
-		t.Error("con una versión pedida no se debe actualizar a la última del canal")
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
+		t.Error("con una versión pedida no se debe actualizar a la última publicada")
 		return upgradereport.Report{Status: upgradereport.StatusFailed}, nil
 	}
 	upgradeSequenceSyncFn = func(*Service) (*EcosystemActionResponse, error) {
@@ -47,7 +47,7 @@ func TestEcosystemUpgradeToRunsTheRequestedVersion(t *testing.T) {
 	got := stubUpgradeTo(t, upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"}, nil)
 	svc := updateTestService(t, availableVersion)
 
-	code, st := postEcosystemUpgrade(t, svc, `{"channel":"main","version":" v3.10.0 "}`)
+	code, st := postEcosystemUpgrade(t, svc, `{"version":" v3.10.0 "}`)
 	if code != http.StatusAccepted || st.Kind != updateJobKindEcosystem || !strings.Contains(st.Message, "v3.10.0") {
 		t.Fatalf("POST = %d %+v, quiero 202 con el trabajo de Ecosistema hacia v3.10.0", code, st)
 	}

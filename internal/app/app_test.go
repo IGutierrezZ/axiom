@@ -195,9 +195,12 @@ func TestRunArgsInstallHelpPrintsInstallSpecificHelp(t *testing.T) {
 	}
 
 	out := buf.String()
-	for _, want := range []string{"--channel", "beta", "nightly", "AXIOM_CHANNEL"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("install help missing %q; output:\n%s", want, out)
+	if !strings.Contains(out, "--agent") {
+		t.Fatalf("install help missing --agent; output:\n%s", out)
+	}
+	for _, retired := range []string{"--channel", "nightly", "AXIOM_CHANNEL"} {
+		if strings.Contains(out, retired) {
+			t.Fatalf("install help still offers the retired %q; output:\n%s", retired, out)
 		}
 	}
 }

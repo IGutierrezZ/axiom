@@ -106,8 +106,10 @@ mem_save(
 
 Update existing artifact (when you have the observation ID):
 ```
-mem_update(id: {observation-id}, content: "{updated full content}")
+mem_update(id: {observation-id}, expected_project: "{project}", content: "{updated full content}")
 ```
+
+`expected_project` is the project that owns the observation. Engram requires it. If an older schema does not expose it, omit it rather than failing.
 
 Use `mem_update` when you have the exact ID. Use `mem_save` with same `topic_key` for upserts.
 

@@ -19,7 +19,6 @@ func TestEffectiveMethodSelfToolRouting(t *testing.T) {
 		Owner:        "IGutierrezZ",
 		Repo:         "axiom",
 		GoImportPath: "github.com/IGutierrezZ/axiom/cmd/axiom",
-		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
 	}
 
 	upstreamTool := update.ToolInfo{
@@ -27,7 +26,6 @@ func TestEffectiveMethodSelfToolRouting(t *testing.T) {
 		Owner:        "Gentleman-Programming",
 		Repo:         "gentle-ai",
 		GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
-		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
 	}
 
 	tests := []struct {
@@ -37,13 +35,13 @@ func TestEffectiveMethodSelfToolRouting(t *testing.T) {
 		want    update.InstallMethod
 	}{
 		{
-			name:    "self-tool Windows stable, !GoInstallResolvable → InstallBinary",
+			name:    "self-tool Windows stable, ruta de importación ajena → InstallBinary",
 			tool:    forkTool,
 			profile: system.PlatformProfile{OS: "windows", GoAvailable: true},
 			want:    update.InstallBinary,
 		},
 		{
-			name:    "self-tool Windows stable, GoInstallResolvable → InstallBinary",
+			name:    "self-tool Windows stable, ruta de importación propia → InstallBinary",
 			tool:    upstreamTool,
 			profile: system.PlatformProfile{OS: "windows", GoAvailable: true},
 			want:    update.InstallBinary,
@@ -104,44 +102,5 @@ func TestSelfToolNeverRoutesToHomebrew(t *testing.T) {
 
 	if got := effectiveMethod(tool, profile); got == update.InstallBrew {
 		t.Fatalf("effectiveMethod(self tool) = %q, must not be brew", got)
-	}
-}
-
-// TestUpgradeMethodSelfToolBetaRouting pins that only a beta (main@sha) self
-// upgrade on Windows still compiles locally; a stable release is the binary.
-func TestUpgradeMethodSelfToolBetaRouting(t *testing.T) {
-	origHomebrew := homebrewPackageInstalled
-	t.Cleanup(func() { homebrewPackageInstalled = origHomebrew })
-	homebrewPackageInstalled = func(string) bool { return false }
-
-	resolvable := update.ToolInfo{
-		Name:         "axiom",
-		Owner:        "IGutierrezZ",
-		Repo:         "axiom",
-		GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
-		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
-	}
-	unresolvable := resolvable
-	unresolvable.GoModulePath = ""
-
-	tests := []struct {
-		name    string
-		tool    update.ToolInfo
-		version string
-		profile system.PlatformProfile
-		want    update.InstallMethod
-	}{
-		{"windows beta with Go → go install", resolvable, "main@abc1234", system.PlatformProfile{OS: "windows", GoAvailable: true}, update.InstallGoInstall},
-		{"windows beta without Go → source build", resolvable, "main@abc1234", system.PlatformProfile{OS: "windows", GoAvailable: false}, update.InstallSourceBuild},
-		{"windows beta unresolvable module → source build", unresolvable, "main@abc1234", system.PlatformProfile{OS: "windows", GoAvailable: true}, update.InstallSourceBuild},
-		{"windows stable with Go → binary", resolvable, "2.2.0", system.PlatformProfile{OS: "windows", GoAvailable: true}, update.InstallBinary},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			r := update.UpdateResult{Tool: tc.tool, LatestVersion: tc.version, Status: update.UpdateAvailable}
-			if got := upgradeMethod(r, tc.profile); got != tc.want {
-				t.Errorf("upgradeMethod = %q, want %q", got, tc.want)
-			}
-		})
 	}
 }

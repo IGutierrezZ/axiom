@@ -27,14 +27,13 @@ func TestStrategyMessagesNeverNameUpstream(t *testing.T) {
 
 	origExec := execCommand
 	t.Cleanup(func() { execCommand = origExec })
-	execCommand = mockGoEnvError() // no go install / no downloads
+	execCommand = func(string, ...string) *exec.Cmd { return mockCmd("false") } // no go install / no downloads
 
 	forkTool := update.ToolInfo{
 		Name:         "axiom",
 		Owner:        "IGutierrezZ",
 		Repo:         "axiom",
 		GoImportPath: "github.com/IGutierrezZ/axiom/cmd/axiom",
-		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
 	}
 
 	forbidden := []string{"Gentleman-Programming/gentle-ai", "cmd/gentle-ai"}
@@ -64,63 +63,4 @@ func TestStrategyMessagesNeverNameUpstream(t *testing.T) {
 	// Default fallback (unsupported method).
 	_, err = runStrategy(context.Background(), r, system.PlatformProfile{OS: "windows", GoAvailable: true, PackageManager: "winget"})
 	collect("runStrategy unsupported method fallback", err)
-}
-
-// TestGoInstallMainUpgradeOnlyWhenResolvable verifies that goInstallMainUpgrade
-// composes `go install <GoImportPath>@main` ONLY when GoInstallResolvable()
-// (RF-UPD-02).
-func TestGoInstallMainUpgradeOnlyWhenResolvable(t *testing.T) {
-	origExec := execCommand
-	t.Cleanup(func() { execCommand = origExec })
-	origDetectOS := detectOS
-	t.Cleanup(func() { detectOS = origDetectOS })
-	detectOS = func() string { return "linux" }
-
-	t.Run("unresolvable module returns ManualFallbackError without go install", func(t *testing.T) {
-		execCommand = func(name string, args ...string) *exec.Cmd {
-			t.Fatalf("unresolvable beta path executed %s %v", name, args)
-			return nil
-		}
-		tool := update.ToolInfo{
-			Name:         "axiom",
-			Owner:        "IGutierrezZ",
-			Repo:         "axiom",
-			GoImportPath: "github.com/IGutierrezZ/axiom/cmd/axiom",
-			GoModulePath: "github.com/IGutierrezZ/axiom/v4",
-		}
-		err := goInstallMainUpgrade(tool)
-		if err == nil {
-			t.Fatal("expected ManualFallbackError for unresolvable go install")
-		}
-		if _, ok := AsManualFallback(err); !ok {
-			t.Fatalf("error = %T %v, want ManualFallbackError", err, err)
-		}
-	})
-}
-
-// TestIsSelfBetaUpgradeDetectsSelfTool verifies the beta channel predicate
-// works for axiom only (F6.2).
-func TestIsSelfBetaUpgradeDetectsSelfTool(t *testing.T) {
-	tests := []struct {
-		name     string
-		toolName string
-		version  string
-		want     bool
-	}{
-		{name: "axiom main@", toolName: "axiom", version: "main@abc123", want: true},
-		{name: "retired gentle-ai main@", toolName: "gentle-ai", version: "main@abc123", want: false},
-		{name: "axiom stable", toolName: "axiom", version: "1.0.0", want: false},
-		{name: "engram main@", toolName: "engram", version: "main@abc123", want: false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			r := update.UpdateResult{
-				Tool:          update.ToolInfo{Name: tc.toolName},
-				LatestVersion: tc.version,
-			}
-			if got := IsSelfBetaUpgrade(r); got != tc.want {
-				t.Errorf("IsSelfBetaUpgrade(%q, %q) = %v, want %v", tc.toolName, tc.version, got, tc.want)
-			}
-		})
-	}
 }

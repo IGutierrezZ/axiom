@@ -23,19 +23,10 @@ var Tools = []ToolInfo{
 		Repo:          "axiom",
 		DetectCmd:     nil, // version comes from build-time ldflags (app.Version)
 		VersionPrefix: "v",
-		// axiom (the Axiom CLI itself): authenticated binary
-		// release download on Linux/macOS, and `go install` on Windows, where no
-		// official signed binary is published.
+		// axiom (the Axiom CLI itself): published binary on every platform, checked
+		// against the signed manifest. It declares no GoImportPath, so it is never
+		// compiled on the user's machine.
 		InstallMethod: InstallBinary,
-		// GoImportPath is what makes the Windows self-upgrade possible. It is
-		// deliberately NOT a general opt-in to go-install: effectiveMethod routes
-		// axiom on Linux/macOS to InstallBinary regardless of this field, so
-		// those platforms keep the minisign-verified release download.
-		GoImportPath: "github.com/IGutierrezZ/axiom/v4/cmd/axiom",
-		// GoModulePath is the `module` directive go.mod actually declares
-		// (go.mod:1). It is deliberately NOT derived from Owner/Repo: only the
-		// declared module decides whether `go install` is resolvable (RF-UPD-02).
-		GoModulePath: "github.com/IGutierrezZ/axiom/v4",
 	},
 	{
 		Name:          "engram",

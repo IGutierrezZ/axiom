@@ -26,7 +26,7 @@ Previous progress, before starting work: if apply-progress exists (topic key `sd
 Files copy: mark each completed task [x] in the tasks file and save the progress report as `apply-progress.md` in the change folder.
 Engram copy, as you complete tasks:
   mem_search(query: "sdd/{change-name}/tasks", project: "{project}") → tasks_id
-  mem_update(id: {tasks_id}, content: "{updated tasks with [x] marks}")
+  mem_update(id: {tasks_id}, expected_project: "{project}", content: "{updated tasks with [x] marks}")
   mem_save(title: "sdd/{change-name}/apply-progress", topic_key: "sdd/{change-name}/apply-progress", type: "architecture", project: "{project}", capture_prompt: false, content: "{progress report}")
   Set capture_prompt: false when the Engram tool schema supports it; if an older schema rejects or does not expose the field, omit it rather than failing.
 

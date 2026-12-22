@@ -395,6 +395,7 @@ func runSkillRegistryList(args []string, stdout io.Writer) error {
 }
 
 func runUpdate(ctx context.Context, currentVersion string, profile system.PlatformProfile, stdout io.Writer) error {
+	printRetiredChannelNotice(stdout)
 	results := updateCheckAll(ctx, currentVersion, profile)
 	_, _ = fmt.Fprint(stdout, update.RenderCLI(results))
 	if err := updateCheckError(results); err != nil {

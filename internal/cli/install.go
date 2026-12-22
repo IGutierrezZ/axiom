@@ -13,14 +13,11 @@ type InstallFlags struct {
 	Skills     []string
 	SDDMode    string
 	Scope      string
-	Channel    string
 	DryRun     bool
 
 	OpenCodeBackgroundSubagents    string
 	OpenCodeBackgroundSubagentsSet bool
 }
-
-const installChannelHelp = "Axiom channel: stable (default), beta, or nightly (alias for beta) — env: AXIOM_CHANNEL"
 
 func PrintInstallHelp(w io.Writer) {
 	fmt.Fprint(w, `USAGE
@@ -32,7 +29,6 @@ FLAGS
   --skill, --skills <list>           Skills to install
   --sdd-mode single|multi            SDD orchestrator mode
   --scope global|workspace           Install scope (env: AXIOM_INSTALL_SCOPE, workspace only)
-  --channel stable|beta|nightly      Release channel; nightly is an alias for beta (env: AXIOM_CHANNEL)
   --opencode-background-subagents=auto|on|off
                                      Resolve OpenCode capability and manage a launcher when eligible; env: AXIOM_OPENCODE_BACKGROUND_SUBAGENTS
                                      auto inherits managed on/off, unsupported/unknown stays foreground, off removes only owned launchers
@@ -54,7 +50,6 @@ func ParseInstallFlags(args []string) (InstallFlags, error) {
 	registerListFlag(fs, "skills", &opts.Skills)
 	fs.StringVar(&opts.SDDMode, "sdd-mode", "", "SDD orchestrator mode: single or multi (default: single)")
 	fs.StringVar(&opts.Scope, "scope", "", "install scope: workspace (default) or global (only as an explicit flag) — env: AXIOM_INSTALL_SCOPE (workspace only)")
-	fs.StringVar(&opts.Channel, "channel", "", installChannelHelp)
 	fs.StringVar(&opts.OpenCodeBackgroundSubagents, "opencode-background-subagents", "", "--opencode-background-subagents=auto|on|off; env: AXIOM_OPENCODE_BACKGROUND_SUBAGENTS; eligible versions use a managed launcher")
 	fs.BoolVar(&opts.DryRun, "dry-run", false, "preview plan without executing")
 

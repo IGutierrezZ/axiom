@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,17 +29,13 @@ func postEcosystemUpgrade(t *testing.T, svc *Service, body string) (int, UpdateJ
 
 // TestEcosystemUpgradeJob_RunsTheChainInTheBackground fija el arreglo de
 // «Actualizar» de Ecosistema: la petición contesta enseguida (202) y la cadena
-// upgrade -> sync corre en el trabajo del proceso, con el canal pedido y el informe
-// consolidado en result.
+// upgrade -> sync corre en el trabajo del proceso, con el informe consolidado en
+// result. Un «channel» de un panel anterior se ignora.
 func TestEcosystemUpgradeJob_RunsTheChainInTheBackground(t *testing.T) {
-	var channel atomic.Value
 	release := make(chan struct{})
 	origReport, origSync := upgradeSequenceReportFn, upgradeSequenceSyncFn
 	t.Cleanup(func() { upgradeSequenceReportFn, upgradeSequenceSyncFn = origReport, origSync })
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, ch ...string) (upgradereport.Report, error) {
-		if len(ch) > 0 {
-			channel.Store(ch[0])
-		}
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 		<-release // la cadena sigue en curso cuando la petición ya ha contestado
 		return upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"}, nil
 	}
@@ -62,9 +57,6 @@ func TestEcosystemUpgradeJob_RunsTheChainInTheBackground(t *testing.T) {
 	if final.Phase != updatePhaseDone {
 		t.Fatalf("estado final = %+v, quiero done", final)
 	}
-	if got, _ := channel.Load().(string); got != "main" {
-		t.Fatalf("canal = %q, quiero main", got)
-	}
 	if final.Result == nil || final.Result.Phases == nil || !final.Result.Phases.Sync.Executed {
 		t.Fatalf("result = %+v, quiero el informe con la sincronización ejecutada", final.Result)
 	}
@@ -84,7 +76,7 @@ func TestEcosystemUpgradeJob_RelaunchesWhenAxiomIsReplaced(t *testing.T) {
 	relaunched := make(chan *UpdateSyncSummary, 1)
 	svc.restartFn = func(sync *UpdateSyncSummary) { relaunched <- sync }
 
-	if _, started := svc.StartEcosystemUpgrade("stable"); !started {
+	if _, started := svc.StartEcosystemUpgrade(); !started {
 		t.Fatal("StartEcosystemUpgrade debía lanzar un trabajo nuevo")
 	}
 	select {
@@ -104,16 +96,16 @@ func TestEcosystemUpgradeJob_RelaunchesWhenAxiomIsReplaced(t *testing.T) {
 	}
 }
 
-// TestEcosystemUpgradeJob_FailureKeepsTheReportAndTheChannelHint: un fallo deja el
-// informe por fases y la orden manual del canal pedido.
-func TestEcosystemUpgradeJob_FailureKeepsTheReportAndTheChannelHint(t *testing.T) {
+// TestEcosystemUpgradeJob_FailureKeepsTheReportAndTheManualHint: un fallo deja el
+// informe por fases y la orden manual.
+func TestEcosystemUpgradeJob_FailureKeepsTheReportAndTheManualHint(t *testing.T) {
 	stubUpgradeSequence(t, upgradereport.Report{Status: upgradereport.StatusFailed}, errors.New("sin red"), nil, nil)
 	svc := updateTestService(t, availableVersion)
 
-	svc.StartEcosystemUpgrade("main")
+	svc.StartEcosystemUpgrade()
 	st := waitUpdateFinished(t, svc)
-	if st.Phase != updatePhaseFailed || st.ManualHint != manualBetaUpdateHint {
-		t.Fatalf("estado = %+v, quiero failed con la orden de @main", st)
+	if st.Phase != updatePhaseFailed || st.ManualHint != manualUpdateHint {
+		t.Fatalf("estado = %+v, quiero failed con la orden manual", st)
 	}
 	if st.Result == nil || st.Result.Phases == nil || st.Result.Phases.Upgrade.Error != "sin red" {
 		t.Fatalf("result = %+v, quiero el informe con el error de upgrade", st.Result)
@@ -126,7 +118,7 @@ func TestEcosystemUpgradeJob_ReturnsTheJobInProgress(t *testing.T) {
 	release := make(chan struct{})
 	origReport, origSync := upgradeSequenceReportFn, upgradeSequenceSyncFn
 	t.Cleanup(func() { upgradeSequenceReportFn, upgradeSequenceSyncFn = origReport, origSync })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 		<-release
 		return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
 	}
@@ -138,19 +130,10 @@ func TestEcosystemUpgradeJob_ReturnsTheJobInProgress(t *testing.T) {
 	if _, started := svc.StartUpdate(); !started {
 		t.Fatal("StartUpdate debía lanzar un trabajo nuevo")
 	}
-	st, started := svc.StartEcosystemUpgrade("main")
+	st, started := svc.StartEcosystemUpgrade()
 	if started || st.Kind != updateJobKindUpdate || !st.Running {
 		t.Fatalf("StartEcosystemUpgrade = %+v, %v; quiero el trabajo de actualización en curso", st, started)
 	}
 	close(release)
 	waitUpdateFinished(t, svc)
-}
-
-func TestManualHintForChannel(t *testing.T) {
-	t.Parallel()
-	for channel, want := range map[string]string{"": manualUpdateHint, "stable": manualUpdateHint, "main": manualBetaUpdateHint, " Beta ": manualBetaUpdateHint} {
-		if got := manualHintForChannel(channel); got != want {
-			t.Errorf("manualHintForChannel(%q) = %q, quiero %q", channel, got, want)
-		}
-	}
 }

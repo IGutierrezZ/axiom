@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   doctorSections, statusView, categoryText, sortChecks, healthSummary, formatBytes,
-  formatEcosystemUpgradeSequence, upgradeJobResult, presentUpgradeError, mainCheckView, visibleAgents,
+  formatEcosystemUpgradeSequence, upgradeJobResult, presentUpgradeError, visibleAgents,
   brandVersionTag, restartButtonView, failureParts, backupSourceLabel, operationOutcome, upgradeVersionInput, upgradeVersionConfirm,
   servedVersionChanged
 } from '../assets/js/core/ecosystem.js';
@@ -96,15 +96,6 @@ test('presentUpgradeError añade la orden manual salvo que las fases ya la nombr
   const named = { data: { phases: { upgrade: { status: 'failed', manual_hint: 'go install' }, sync: {} } }, manualHint: 'go install' };
   assert.doesNotMatch(presentUpgradeError(named), /Puedes actualizar a mano/);
   assert.equal(presentUpgradeError(null), '');
-});
-
-test('mainCheckView compara con la cabeza de main', () => {
-  assert.equal(mainCheckView({ status: 'update_available', installed: 'main@a', latest: 'main@b' }).text,
-    'main va por delante: main@a → main@b. Para instalarlo, elige el canal Main y pulsa Actualizar.');
-  assert.equal(mainCheckView({ status: 'up_to_date', latest: 'main@b' }).tone, 'ok');
-  assert.equal(mainCheckView({ status: 'dev_build' }).label, 'sin comparar');
-  assert.match(mainCheckView({ current: 'v3.12.0', latest: 'main@c' }).text, /Tu Axiom \(v3\.12\.0\) no se compiló desde main/);
-  assert.equal(mainCheckView(null).tone, 'bad');
 });
 
 test('visibleAgents deja los instalados y los admitidos con workspace', () => {

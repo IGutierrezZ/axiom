@@ -60,7 +60,7 @@ func TestUpdateBannerOnlyShowsForAvailableUpdate(t *testing.T) {
 }
 
 // Con un binario instalado distinto del proceso y nada más reciente que instalar, el
-// aviso ofrece reiniciar y no actualizar (RF-UPD-09); la orden manual sigue el canal.
+// aviso ofrece reiniciar y no actualizar (RF-UPD-09).
 func TestUpdateBannerOffersRestartWhenTheInstalledBinaryDiffers(t *testing.T) {
 	t.Parallel()
 	src := readAsset(t, "js/update.js")
@@ -71,8 +71,7 @@ func TestUpdateBannerOffersRestartWhenTheInstalledBinaryDiffers(t *testing.T) {
 		`label: 'Reiniciar'`,
 		"info.status === 'update_available' || info.status === 'restart_required'",
 		"const from = info.installed || info.current;",
-		"axiom@main",
-		"latest.startsWith('main@')",
+		"axiom@latest",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("js/update.js no contiene %q", marker)
@@ -121,8 +120,8 @@ func TestEcosystemUpgradeUIFollowsTheBackgroundJob(t *testing.T) {
 	t.Parallel()
 	update := readAsset(t, "js/update.js")
 	for _, marker := range []string{
-		"export async function startEcosystemUpgrade(channel, version = '')",
-		"api('/api/ecosystem/upgrade', { body: version ? { channel, version } : { channel } })",
+		"export async function startEcosystemUpgrade(version = '')",
+		"api('/api/ecosystem/upgrade', { body: version ? { version } : {} })",
 		"on('updateJob', settleEcosystemWaiter)",
 		"!ownedByEcosystem(job)",
 	} {
@@ -132,7 +131,7 @@ func TestEcosystemUpgradeUIFollowsTheBackgroundJob(t *testing.T) {
 	}
 	screen := readAsset(t, "js/screens/ecosystem.js")
 	for _, marker := range []string{
-		"startEcosystemUpgrade(channel, target.version).then(upgradeJobResult)",
+		"startEcosystemUpgrade(target.version).then(upgradeJobResult)",
 		"/api/ecosystem/upgrade/min-version?version=",
 		"confirmDialog(upgradeVersionConfirm(target.version, check))",
 		"presentError: presentUpgradeError",
@@ -239,7 +238,7 @@ func TestUpdateBannerOffersReloadWhenTheServerRestartsOutsideThePage(t *testing.
 			t.Errorf("js/update.js no contiene %q", marker)
 		}
 	}
-	if !strings.Contains(src, "última release publicada") || !strings.Contains(src, "Buscar en main") {
-		t.Error("el aviso de «al día» debe decir que compara con releases y remitir a «Buscar en main»")
+	if !strings.Contains(src, "última release publicada") {
+		t.Error("el aviso de «al día» debe decir que compara con releases")
 	}
 }
