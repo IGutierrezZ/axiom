@@ -16,9 +16,8 @@ import (
 // EcosystemUpgradeRequest encapsula los parámetros de actualización de herramientas
 // desde la API. Version (vX.Y.Z, opcional) lleva Axiom a esa release, también
 // anterior a la instalada, como `axiom upgrade --to`; vacía, se actualiza a la
-// última del canal.
+// última publicada.
 type EcosystemUpgradeRequest struct {
-	Channel string `json:"channel,omitempty"`
 	Version string `json:"version,omitempty"`
 }
 
@@ -46,8 +45,8 @@ func invalidUpgradeVersion(version string) string {
 }
 
 // handleEcosystemUpgrade responde POST /api/ecosystem/upgrade: arranca la cadena
-// upgrade -> sync en el trabajo en segundo plano del proceso, con el canal pedido o
-// hacia la versión pedida, y contesta enseguida (202) con su estado, como POST
+// upgrade -> sync en el trabajo en segundo plano del proceso, a la última versión
+// publicada o a la pedida, y contesta enseguida (202) con su estado, como POST
 // /api/system/update. El informe por fases llega en `result` de GET
 // /api/system/update/status. Ejecutarla dentro de la petición superaba el
 // WriteTimeout (15 s): el navegador perdía la respuesta y nadie relanzaba el
@@ -64,7 +63,7 @@ func (s *Server) handleEcosystemUpgrade(w http.ResponseWriter, r *http.Request) 
 	}
 	version := strings.TrimSpace(req.Version)
 	if version == "" {
-		st, _ := s.service.StartEcosystemUpgrade(req.Channel)
+		st, _ := s.service.StartEcosystemUpgrade()
 		s.respondJSON(w, http.StatusAccepted, st)
 		return
 	}
@@ -130,7 +129,7 @@ func (s *Service) StartEcosystemUpgradeTo(version string) (UpdateJobStatus, bool
 }
 
 // RunUpgradeSequenceTo ejecuta la cadena upgrade -> sync (RF-UPD-04) con la fase
-// upgrade de `axiom upgrade --to version`: solo cambia Axiom, en el canal estable,
+// upgrade de `axiom upgrade --to version`: solo cambia Axiom,
 // con la misma verificación y el mismo aviso por axiom.min_version en su salida.
 func (s *Service) RunUpgradeSequenceTo(version string) (*EcosystemActionResponse, error) {
 	return s.runUpgradeSequence(func(ctx context.Context, w io.Writer) (upgradereport.Report, error) {

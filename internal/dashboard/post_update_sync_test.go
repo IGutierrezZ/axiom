@@ -99,7 +99,7 @@ func TestPostUpdateSync_IsSyncingWhileItRunsAndVisibleOverHTTP(t *testing.T) {
 	var upgrades int32
 	origReport := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = origReport })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 		atomic.AddInt32(&upgrades, 1)
 		return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
 	}

@@ -137,23 +137,13 @@ func TestParseVersionOutput(t *testing.T) {
 	}
 }
 
-func TestManualUpdateHintFollowsTheChannel(t *testing.T) {
-	t.Parallel()
-	if got := manualUpdateHintFor("main@56e2de9"); got != manualBetaUpdateHint || !strings.HasSuffix(got, "@main") {
-		t.Fatalf("canal beta: %q, quiero la orden @main", got)
-	}
-	if got := manualUpdateHintFor("v3.9.0"); got != manualUpdateHint {
-		t.Fatalf("canal estable: %q, quiero %q", got, manualUpdateHint)
-	}
-}
-
 // stubCountingUpgrade sustituye la actualización y cuenta cuántas veces se lanza.
 func stubCountingUpgrade(t *testing.T, report upgradereport.Report, err error) *int32 {
 	t.Helper()
 	calls := new(int32)
 	orig := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = orig })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 		atomic.AddInt32(calls, 1)
 		return report, err
 	}
@@ -188,16 +178,5 @@ func TestUpdateJob_RestartRequiredRelaunchesWithoutInstalling(t *testing.T) {
 	}
 	if n := atomic.LoadInt32(upgrades); n != 0 {
 		t.Fatalf("un reinicio pendiente no debe instalar nada: %d actualizaciones", n)
-	}
-}
-
-func TestUpdateJob_BetaFailureOffersTheMainCommand(t *testing.T) {
-	stubCountingUpgrade(t, upgradereport.Report{Status: upgradereport.StatusFailed}, errors.New("boom"))
-	svc := updateTestService(t, VersionInfo{Latest: "main@56e2de9", Status: versionStatusUpdateAvailable, UpdateAvailable: true})
-
-	svc.StartUpdate()
-	st := waitUpdateFinished(t, svc)
-	if st.Phase != updatePhaseFailed || st.ManualHint != manualBetaUpdateHint {
-		t.Fatalf("estado = %+v, quiero failed con la orden %q", st, manualBetaUpdateHint)
 	}
 }

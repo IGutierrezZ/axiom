@@ -6,7 +6,6 @@ internal/agents/errors.go	CapabilityNotSupportedError.Is
 internal/agents/factory.go	NewMVPRegistry
 internal/agents/registry.go	Registry.CapabilityManifest
 internal/app/app.go	Run
-internal/app/upgrade_report.go	RunUpgradeReport
 internal/app/version.go	ResolveVersion
 internal/catalog/agents.go	IsMVPAgent
 internal/catalog/agents.go	MVPAgents

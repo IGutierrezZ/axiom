@@ -1317,14 +1317,8 @@ func (s *Service) runSyncLocked(scopeOpt ...string) (*EcosystemActionResponse, e
 // los tests fijen la regla de salto sin sustituir binarios ni invocar un sync
 // real.
 var (
-	upgradeSequenceReportFn = func(ctx context.Context, stdout io.Writer, channel ...string) (upgradereport.Report, error) {
-		ch := ""
-		if len(channel) > 0 {
-			ch = channel[0]
-		}
-		return runUpgradeReport(ctx, stdout, ch)
-	}
-	upgradeSequenceSyncFn = func(s *Service) (*EcosystemActionResponse, error) { return s.RunSync("workspace") }
+	upgradeSequenceReportFn = runUpgradeReport
+	upgradeSequenceSyncFn   = func(s *Service) (*EcosystemActionResponse, error) { return s.RunSync("workspace") }
 )
 
 // upgradeSequenceLiteral es el identificador de la cadena que este endpoint
@@ -1341,18 +1335,12 @@ const upgradeSequenceLiteral = "upgrade->sync"
 //
 // Devuelve error solo cuando el servicio no logra producir reporte alguno
 // (spec §2.4): un fallo de la fase upgrade es un reporte válido, no un 500.
-func (s *Service) RunUpgradeSequence(channelOpt ...string) (*EcosystemActionResponse, error) {
-	channel := ""
-	if len(channelOpt) > 0 {
-		channel = strings.TrimSpace(channelOpt[0])
-	}
-	return s.runUpgradeSequence(func(ctx context.Context, w io.Writer) (upgradereport.Report, error) {
-		return upgradeSequenceReportFn(ctx, w, channel)
-	})
+func (s *Service) RunUpgradeSequence() (*EcosystemActionResponse, error) {
+	return s.runUpgradeSequence(upgradeSequenceReportFn)
 }
 
 // runUpgradeSequence compone la cadena con la fase upgrade que recibe: la última
-// versión del canal o la versión pedida (RunUpgradeSequenceTo).
+// versión publicada o la versión pedida (RunUpgradeSequenceTo).
 func (s *Service) runUpgradeSequence(runUpgrade func(context.Context, io.Writer) (upgradereport.Report, error)) (*EcosystemActionResponse, error) {
 	var upBuf bytes.Buffer
 	upReport, upErr := runUpgrade(context.Background(), &upBuf)

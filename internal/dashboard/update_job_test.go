@@ -134,7 +134,7 @@ func TestUpdateJob_NothingToUpdate(t *testing.T) {
 			var upgrades int32
 			orig := upgradeSequenceReportFn
 			t.Cleanup(func() { upgradeSequenceReportFn = orig })
-			upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
+			upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 				atomic.AddInt32(&upgrades, 1)
 				return upgradereport.Report{Status: upgradereport.StatusSucceeded}, nil
 			}
@@ -158,7 +158,7 @@ func TestUpdateJob_NothingToUpdate(t *testing.T) {
 func TestUpdateJob_PanicBecomesFailed(t *testing.T) {
 	orig := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = orig })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 		panic("kaboom")
 	}
 	svc := updateTestService(t, availableVersion)
@@ -178,7 +178,7 @@ func TestUpdateJob_SingleJobAndPostReturnsImmediately(t *testing.T) {
 	var upgrades int32
 	orig := upgradeSequenceReportFn
 	t.Cleanup(func() { upgradeSequenceReportFn = orig })
-	upgradeSequenceReportFn = func(context.Context, io.Writer, ...string) (upgradereport.Report, error) {
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
 		atomic.AddInt32(&upgrades, 1)
 		entered <- struct{}{}
 		<-release

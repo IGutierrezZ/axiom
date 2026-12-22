@@ -205,9 +205,9 @@ async function recheck(btn) {
   else toast('No se pudo comprobar la versión nueva. Inténtalo más tarde.', 'bad');
 }
 
-// El aviso compara con releases publicadas, no con main: lo dice para que nadie espere ver ahí
-// los cambios recién fusionados.
-const UP_TO_DATE_MESSAGE = 'Axiom ya está en la última release publicada. Para traer lo último de main, usa «Buscar en main» en Ecosistema.';
+// El aviso compara con releases publicadas: lo dice para que nadie espere ver ahí los cambios
+// recién fusionados.
+const UP_TO_DATE_MESSAGE = 'Axiom ya está en la última release publicada.';
 
 // watchServedVersion compara la versión que sirve el servidor con la de la carga. No avisa
 // mientras esta página sigue su propia actualización o reinicio: ese camino ya recarga solo.
@@ -352,7 +352,7 @@ async function pollUpdate() {
       set('updateJob', {
         phase: 'failed', running: false, sync: null,
         message: 'Se perdió la conexión con el dashboard durante la actualización.',
-        manual_hint: manualUpdateCommand()
+        manual_hint: MANUAL_UPDATE
       });
       return;
     }
@@ -360,15 +360,8 @@ async function pollUpdate() {
   }
 }
 
-// manualUpdateCommand es el comando manual del canal en uso: la comprobación beta
-// anuncia main@<sha> e instala la cabeza de main, no la última release.
+// MANUAL_UPDATE es el comando manual que se ofrece cuando el trabajo no trae uno propio.
 const MANUAL_UPDATE = 'go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest';
-const MANUAL_UPDATE_BETA = 'go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main';
-
-function manualUpdateCommand() {
-  const latest = state.version && state.version.latest;
-  return typeof latest === 'string' && latest.startsWith('main@') ? MANUAL_UPDATE_BETA : MANUAL_UPDATE;
-}
 
 // launchJob lanza el trabajo de actualización o de reinicio y sigue su estado.
 async function launchJob(btn, url, busyLabel, failure) {
@@ -392,8 +385,8 @@ async function launchJob(btn, url, busyLabel, failure) {
 // o cuando empieza el reinicio, que este módulo sigue hasta recargar la página. Si ya
 // había otro trabajo en curso, lo sigue el aviso superior y la promesa se rechaza. Con
 // version (vX.Y.Z) lleva Axiom a esa versión, como `axiom upgrade --to`.
-export async function startEcosystemUpgrade(channel, version = '') {
-  const job = await api('/api/ecosystem/upgrade', { body: version ? { channel, version } : { channel } });
+export async function startEcosystemUpgrade(version = '') {
+  const job = await api('/api/ecosystem/upgrade', { body: version ? { version } : {} });
   pollErrors = 0;
   stopPolling();
   trackUpdate(job);

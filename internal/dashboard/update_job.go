@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strings"
 	"sync"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/hub"
-	"github.com/IGutierrezZ/axiom/v4/internal/update"
 	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
@@ -26,19 +24,6 @@ const (
 // manualUpdateHint es el comando manual que se ofrece cuando la actualización
 // automática no puede completarse y la herramienta no aporta uno propio.
 const manualUpdateHint = "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest"
-
-// manualBetaUpdateHint es el comando manual del canal beta, que instala la cabeza
-// de main y no la última release.
-const manualBetaUpdateHint = "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@main"
-
-// manualUpdateHintFor devuelve el comando manual del canal al que pertenece latest:
-// la comprobación beta anuncia `main@<sha>`.
-func manualUpdateHintFor(latest string) string {
-	if strings.HasPrefix(strings.TrimSpace(latest), "main@") {
-		return manualBetaUpdateHint
-	}
-	return manualUpdateHint
-}
 
 // UpdateSyncSummary es el resultado de la sincronización del workspace asociada a
 // la actualización. Executed es false cuando se omitió (y SkippedReason dice por qué).
@@ -174,19 +159,11 @@ func (s *Service) startUpdateJob(force bool) (UpdateJobStatus, bool) {
 }
 
 // StartEcosystemUpgrade arranca la cadena upgrade -> sync de Ecosistema (RF-UPD-04)
-// en el canal pedido, en el mismo trabajo único que StartUpdate: no depende de la
-// petición HTTP ni de su WriteTimeout. Si ya hay un trabajo en curso devuelve su
-// estado y no lanza otro.
-func (s *Service) StartEcosystemUpgrade(channel string) (UpdateJobStatus, bool) {
-	channel = strings.TrimSpace(channel)
-	msg := "Comprobando y actualizando herramientas…"
-	if channel != "" {
-		msg = fmt.Sprintf("Comprobando y actualizando herramientas en el canal %s…", channel)
-	}
-	initial := UpdateJobStatus{Kind: updateJobKindEcosystem, Phase: updatePhaseUpgrading, Message: msg}
-	return s.startJob(initial, func() {
-		s.runEcosystemUpgradeJob(manualHintForChannel(channel), func() (*EcosystemActionResponse, error) { return s.RunUpgradeSequence(channel) })
-	})
+// en el mismo trabajo único que StartUpdate: no depende de la petición HTTP ni de su
+// WriteTimeout. Si ya hay un trabajo en curso devuelve su estado y no lanza otro.
+func (s *Service) StartEcosystemUpgrade() (UpdateJobStatus, bool) {
+	initial := UpdateJobStatus{Kind: updateJobKindEcosystem, Phase: updatePhaseUpgrading, Message: "Comprobando y actualizando herramientas…"}
+	return s.startJob(initial, func() { s.runEcosystemUpgradeJob(manualUpdateHint, s.RunUpgradeSequence) })
 }
 
 // startJob lanza run como el único trabajo del proceso, con initial como estado de
@@ -241,7 +218,7 @@ func (s *Service) runUpdateJob(force bool) {
 		s.restartWithInstalled(info)
 		return
 	case info.Status == versionStatusUpToDate:
-		j.finish(updatePhaseDone, "Axiom ya está en la última release publicada. Para traer lo último de main, usa «Buscar en main» en Ecosistema.", "", nil)
+		j.finish(updatePhaseDone, "Axiom ya está en la última release publicada.", "", nil)
 		return
 	case info.Status == versionStatusDevBuild:
 		j.finish(updatePhaseDone, "Esta es una compilación de desarrollo: no se actualiza automáticamente.", "", nil)
@@ -251,20 +228,19 @@ func (s *Service) runUpdateJob(force bool) {
 		return
 	}
 
-	// 2. Actualizar con la misma cadena que el botón de Ecosistema (upgrade -> sync),
-	// en el canal estable: el aviso anuncia releases y esto instala lo anunciado.
+	// 2. Actualizar con la misma cadena que el botón de Ecosistema (upgrade -> sync).
 	from := info.Current
 	if info.Installed != "" {
 		from = info.Installed
 	}
 	j.setPhase(updatePhaseUpgrading, fmt.Sprintf("Actualizando Axiom de %s a %s…", from, info.Latest))
-	resp, err := s.RunUpgradeSequence(update.ChannelStable)
+	resp, err := s.RunUpgradeSequence()
 	if err != nil || resp == nil || resp.Phases == nil {
 		msg := "La actualización no produjo resultado."
 		if err != nil {
 			msg = err.Error()
 		}
-		j.finish(updatePhaseFailed, msg, manualUpdateHintFor(info.Latest), nil)
+		j.finish(updatePhaseFailed, msg, manualUpdateHint, nil)
 		return
 	}
 	upgrade := resp.Phases.Upgrade
@@ -273,12 +249,12 @@ func (s *Service) runUpdateJob(force bool) {
 		if msg == "" {
 			msg = resp.Message
 		}
-		j.finish(updatePhaseFailed, msg, hintOrDefault(upgrade.ManualHint, info.Latest), nil)
+		j.finish(updatePhaseFailed, msg, hintOrDefault(upgrade.ManualHint), nil)
 		return
 	}
 	// «skipped»: la herramienta propia terminó en un relevo manual y no se reemplazó.
 	if upgrade.Status == upgradereport.StatusSkipped && !upgrade.RestartRequired {
-		j.finish(updatePhaseFailed, "Axiom no se pudo actualizar automáticamente.", hintOrDefault(upgrade.ManualHint, info.Latest), nil)
+		j.finish(updatePhaseFailed, "Axiom no se pudo actualizar automáticamente.", hintOrDefault(upgrade.ManualHint), nil)
 		return
 	}
 
@@ -300,7 +276,7 @@ func (s *Service) runUpdateJob(force bool) {
 }
 
 // runEcosystemUpgradeJob es el cuerpo del trabajo de Ecosistema: la cadena upgrade
-// -> sync completa que ejecuta run (en el canal o a la versión pedidos), con el
+// -> sync completa que ejecuta run (a la última versión o a la pedida), con el
 // informe consolidado en Result; manualHint es la orden manual si falla. Si Axiom
 // se ha sustituido, relanza el dashboard como el reinicio de la barra lateral y el
 // proceso nuevo sincroniza el workspace al arrancar.
@@ -344,16 +320,6 @@ func (s *Service) runEcosystemUpgradeJob(manualHint string, run func() (*Ecosyst
 	j.finish(updatePhaseDone, resp.Message, upgrade.ManualHint, sync)
 }
 
-// manualHintForChannel es la orden manual del canal pedido en Ecosistema.
-func manualHintForChannel(channel string) string {
-	switch strings.ToLower(strings.TrimSpace(channel)) {
-	case "main", "beta", "nightly":
-		return manualBetaUpdateHint
-	default:
-		return manualUpdateHint
-	}
-}
-
 // afterSelfUpgrade se ejecuta cuando el binario propio ya se ha reemplazado. El
 // servidor registra restartFn (relaunchAfterUpdate); sin servidor no hay a quién
 // relanzar y se pide el reinicio manual.
@@ -377,13 +343,12 @@ func (s *Service) restartWithInstalled(info VersionInfo) {
 	s.afterSelfUpgrade(nil)
 }
 
-// hintOrDefault devuelve la pista de la herramienta o, sin ella, el comando
-// manual del canal de latest.
-func hintOrDefault(hint, latest string) string {
+// hintOrDefault devuelve la pista de la herramienta o, sin ella, el comando manual.
+func hintOrDefault(hint string) string {
 	if hint != "" {
 		return hint
 	}
-	return manualUpdateHintFor(latest)
+	return manualUpdateHint
 }
 
 func summarizeUpdateSync(p SyncPhaseReport) *UpdateSyncSummary {

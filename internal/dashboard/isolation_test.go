@@ -51,11 +51,11 @@ func initGitFixture(t *testing.T, root string) {
 }
 
 // syncRecorder captures what the dashboard asked `axiom` to run, from which
-// working directory, and which release channels the upgrade step was given.
+// working directory, and how many times it ran the upgrade step.
 type syncRecorder struct {
 	args     [][]string
 	dirs     []string
-	channels []string
+	upgrades int
 }
 
 // stubAppRun replaces the in-process `axiom` runner (the sync step) and the
@@ -79,8 +79,8 @@ func stubAppRun(t *testing.T) *syncRecorder {
 		rec.dirs = append(rec.dirs, startDir)
 		return nil
 	}
-	upgradeSequenceReportFn = func(_ context.Context, _ io.Writer, channel ...string) (upgradereport.Report, error) {
-		rec.channels = append(rec.channels, strings.Join(channel, ","))
+	upgradeSequenceReportFn = func(context.Context, io.Writer) (upgradereport.Report, error) {
+		rec.upgrades++
 		return upgradereport.Report{Status: upgradereport.StatusSucceeded, SelfToolName: "axiom"}, nil
 	}
 	return rec
