@@ -25,7 +25,6 @@ var cmdGoVersion = func() ([]byte, error) {
 type CommandSequence = [][]string
 
 type Resolver interface {
-	ResolveAgentInstall(profile system.PlatformProfile, agent model.AgentID) (CommandSequence, error)
 	ResolveComponentInstall(profile system.PlatformProfile, component model.ComponentID) (CommandSequence, error)
 	ResolveDependencyInstall(profile system.PlatformProfile, dependency string) (CommandSequence, error)
 }
@@ -34,118 +33,6 @@ type profileResolver struct{}
 
 func NewResolver() Resolver {
 	return profileResolver{}
-}
-
-func (profileResolver) ResolveAgentInstall(profile system.PlatformProfile, agent model.AgentID) (CommandSequence, error) {
-	switch agent {
-	case model.AgentClaudeCode:
-		return resolveClaudeCodeInstall(profile), nil
-	case model.AgentOpenCode:
-		return resolveOpenCodeInstall(profile)
-	case model.AgentGitHubCopilotCLI:
-		return resolveCopilotCLIInstall(profile), nil
-	default:
-		return nil, fmt.Errorf("install command is not supported for agent %q", agent)
-	}
-}
-
-// resolveClaudeCodeInstall returns the npm install command sequence axiom
-// shows for Claude Code — display text only, never executed by axiom
-// (see agentInstallStep in internal/cli/run.go). On Linux with system npm,
-// sudo is required. With nvm/fnm/volta, it is not. On Windows and macOS,
-// sudo is never needed.
-//
-// --ignore-scripts blocks postinstall hooks, the primary supply-chain attack
-// vector for npm packages. The version advises "latest" rather than a pin:
-// a pin only guarded against a tampered "latest" tag when axiom itself
-// ran the command unattended. Now a human reads and runs it, and a stale
-// hardcoded version goes wrong the moment a newer release ships (the same
-// drift this shape fixed for Codex's GPT-5.6 update advice).
-func resolveClaudeCodeInstall(profile system.PlatformProfile) CommandSequence {
-	const pkg = "@anthropic-ai/claude-code@latest"
-	if profile.OS == "linux" && !profile.NpmWritable {
-		return CommandSequence{{"sudo", "npm", "install", "-g", "--ignore-scripts", pkg}}
-	}
-	return CommandSequence{{"npm", "install", "-g", "--ignore-scripts", pkg}}
-}
-
-// resolveCopilotCLIInstall devuelve el comando npm que se muestra para GitHub
-// Copilot CLI; es solo texto, Axiom no lo ejecuta. En Linux con npm del sistema
-// hace falta sudo; con nvm/fnm/volta, no. En Windows y macOS nunca.
-//
-// --ignore-scripts bloquea los scripts de instalación, el vector habitual de los
-// ataques a la cadena de suministro. @github/copilot no declara ninguno (sus
-// binarios por plataforma llegan como optionalDependencies), así que no se pierde
-// nada. La versión es "latest" porque lo lee y lo ejecuta una persona.
-func resolveCopilotCLIInstall(profile system.PlatformProfile) CommandSequence {
-	const pkg = "@github/copilot@latest"
-	if profile.OS == "linux" && !profile.NpmWritable {
-		return CommandSequence{{"sudo", "npm", "install", "-g", "--ignore-scripts", pkg}}
-	}
-	return CommandSequence{{"npm", "install", "-g", "--ignore-scripts", pkg}}
-}
-
-// npmBasedAgents is the set of agents whose auto-install runs npm commands.
-// When any of these agents is selected, npm (and therefore Node.js) must be
-// present before the pipeline reaches the agent install step.
-//
-// AgentPi is included because InstallCommand always runs engramInitCommand(),
-// which executes either `pnpm dlx` or `npm exec` (both require Node.js). The
-// npm-presence check is a sound proxy for Node.js availability.
-var npmBasedAgents = map[model.AgentID]struct{}{
-	model.AgentClaudeCode: {},
-	model.AgentOpenCode:   {},
-	model.AgentGeminiCLI:  {},
-	model.AgentCodex:      {},
-	model.AgentQwenCode:   {},
-	model.AgentPi:         {},
-
-	model.AgentGitHubCopilotCLI: {},
-}
-
-// ValidateAgentInstallPreflight validates agent-specific prerequisites that must
-// exist before running installation commands.
-func ValidateAgentInstallPreflight(profile system.PlatformProfile, agent model.AgentID) error {
-	if _, ok := npmBasedAgents[agent]; ok {
-		if err := validateNpmInstallPreflight(profile); err != nil {
-			return err
-		}
-	}
-	switch agent {
-	case model.AgentPi:
-		return validatePiInstallPreflight()
-	default:
-		return nil
-	}
-}
-
-func validatePiInstallPreflight() error {
-	if _, err := cmdLookPath("pi"); err != nil {
-		return fmt.Errorf("Pi requires the `pi` executable in PATH before installing Axiom Pi packages")
-	}
-
-	return nil
-}
-
-// validateNpmInstallPreflight ensures npm (and therefore Node.js) is available
-// before attempting any npm-based agent install. Called for all agents in
-// npmBasedAgents so the user gets a clear, actionable error instead of a
-// cryptic "exec: npm: executable file not found in PATH" mid-pipeline.
-func validateNpmInstallPreflight(profile system.PlatformProfile) error {
-	if _, err := cmdLookPath("npm"); err != nil {
-		hint := system.InstallHintForDep("node", profile)
-		msg := fmt.Sprintf(
-			"Node.js / npm is required but `npm` was not found in PATH.\n"+
-				"Install Node.js (npm is included) and retry:\n"+
-				"  %s",
-			hint,
-		)
-		if profile.PackageManager == "rpm-ostree" {
-			msg += "\nIf a pending deployment prevents --apply-live, stage without it and reboot:\n  rpm-ostree install -y nodejs npm && systemctl reboot"
-		}
-		return fmt.Errorf("%s", msg)
-	}
-	return nil
 }
 
 func (profileResolver) ResolveComponentInstall(profile system.PlatformProfile, component model.ComponentID) (CommandSequence, error) {
@@ -181,39 +68,6 @@ func (profileResolver) ResolveDependencyInstall(profile system.PlatformProfile, 
 			profile.PackageManager,
 			profile.OS,
 			profile.LinuxDistro,
-		)
-	}
-}
-
-// resolveOpenCodeInstall is display-only advice for new V2 installations.
-// Released @opencode/cli needs its postinstall binary setup: never add
-// --ignore-scripts. Existing V1 installations are not upgraded by this advice.
-// Source: https://opencode.ai/v2/docs/migrate-v1/
-func resolveOpenCodeInstall(profile system.PlatformProfile) (CommandSequence, error) {
-	const pkg = "@opencode/cli@latest"
-	switch profile.PackageManager {
-	case "brew":
-		return CommandSequence{
-			{"npm", "install", "-g", pkg},
-		}, nil
-	case "winget":
-		// On Windows, npm global installs do not require sudo.
-		return CommandSequence{{"npm", "install", "-g", pkg}}, nil
-	default:
-		// Any package manager the system probe accepted is enough here: the
-		// install runs through npm, never through the manager itself, so
-		// re-enumerating managers would silently narrow the probe's list
-		// (issue #2499). The gate keeps a probe-rejected Linux profile
-		// (empty PackageManager) on the unsupported arm.
-		if profile.OS == "linux" && profile.PackageManager != "" {
-			if profile.NpmWritable {
-				return CommandSequence{{"npm", "install", "-g", pkg}}, nil
-			}
-			return CommandSequence{{"sudo", "npm", "install", "-g", pkg}}, nil
-		}
-		return nil, fmt.Errorf(
-			"unsupported platform for opencode: os=%q distro=%q pm=%q",
-			profile.OS, profile.LinuxDistro, profile.PackageManager,
 		)
 	}
 }

@@ -465,7 +465,6 @@ axiom project add --worktree-mode worktree --worktree-root D:/wt C:/repos/portal
         <tr><th>Agente</th><th>Tipo</th><th>Notas</th></tr>
         <tr><td>Gemini CLI, Cursor, VS Code Copilot, Kiro</td><td><span class="pill ok">subagentes</span></td><td>Delegación completa. Kiro sin selector de modelos.</td></tr>
         <tr><td>Codex</td><td><span class="pill a">multiagente nativo</span></td><td>Perfiles <code>sdd-strong</code>, <code>sdd-mid</code>, <code>sdd-cheap</code>.</td></tr>
-        <tr><td>Pi</td><td><span class="pill ok">subagentes</span></td><td>Solo global; modelos con <code>/gentle:models</code>.</td></tr>
         <tr><td>Antigravity, Trae</td><td><span class="pill">un solo agente</span></td><td>Solo ámbito global.</td></tr>
         <tr><td>GitHub Copilot CLI</td><td><span class="pill">—</span></td><td>Solo ámbito global.</td></tr>
         <tr><td>Qwen Code</td><td><span class="pill w">no seleccionable</span></td><td>Solo se sigue sincronizando si ya estaba instalado.</td></tr>
@@ -558,7 +557,6 @@ axiom skill reject &lt;nombre&gt;</pre></div>
         <tr><th>Agente</th><th>Qué se ajusta</th><th>Dónde</th></tr>
         <tr><td>Copilot</td><td>Modelo por fase</td><td>Ecosistema → Modelos; se escribe en <code>.github/agents</code></td></tr>
         <tr><td>Codex</td><td>Carril, modelo y esfuerzo</td><td>Perfiles TOML; <code>codex --profile sdd-strong</code></td></tr>
-        <tr><td>Pi</td><td>Modelos</td><td><code>/gentle:models</code></td></tr>
         <tr><td>Kiro, Cursor, Gemini, Trae, Antigravity</td><td>—</td><td>Sin selector de modelos</td></tr>
       </table></div></div>
   </div>
@@ -949,8 +947,8 @@ if(panel.slots.length)panelPoll();
 /* ---------- Instalador de agentes ---------- */
 (function(){
   const w=$('[data-widget="install"]');if(!w)return;
-  const ag=[["claude-code","Claude Code",1],["opencode","OpenCode",0],["cursor","Cursor",0],["gemini-cli","Gemini CLI",0],["codex","Codex",0],["vscode-copilot","VS Code Copilot",0],["kiro","Kiro",0],["github-copilot-cli","Copilot CLI",0],["antigravity","Antigravity",0],["trae-ide","Trae",0],["pi","Pi",0]];
-  const solo=["github-copilot-cli","antigravity","trae-ide","pi"];
+  const ag=[["claude-code","Claude Code",1],["opencode","OpenCode",0],["cursor","Cursor",0],["gemini-cli","Gemini CLI",0],["codex","Codex",0],["vscode-copilot","VS Code Copilot",0],["kiro","Kiro",0],["github-copilot-cli","Copilot CLI",0],["antigravity","Antigravity",0],["trae-ide","Trae",0]];
+  const solo=["github-copilot-cli","antigravity","trae-ide"];
   w.innerHTML=`<div class="card"><div class="chk" id="ag">${ag.map(([k,l,c])=>`<label><input type="checkbox" value="${k}"${c?" checked":""}>${l}</label>`).join("")}</div>
   <div class="form"><label class="f">Ámbito<select id="ag-scope"><option value="workspace">Este proyecto (workspace)</option><option value="global">Global (toda la máquina)</option></select></label>
   <label class="f">Modo SDD<select id="ag-mode"><option value="">Por defecto</option><option>multi</option><option>single</option></select></label>

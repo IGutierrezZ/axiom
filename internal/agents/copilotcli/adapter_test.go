@@ -10,7 +10,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // useRealHome hace que os.UserHomeDir devuelva home: solo entonces se respeta
@@ -87,34 +86,6 @@ func TestAdapterSandboxedHomeIgnoresCopilotHome(t *testing.T) {
 
 	if got, want := NewAdapter().SkillsDir(sandbox), filepath.Join(sandbox, ".copilot", "skills"); got != want {
 		t.Fatalf("SkillsDir = %q, want %q: una raíz aislada no puede escapar", got, want)
-	}
-}
-
-func TestAdapterInstallCommand(t *testing.T) {
-	a := NewAdapter()
-	npm := []string{"npm", "install", "-g", "--ignore-scripts", "@github/copilot@latest"}
-	tests := []struct {
-		name    string
-		profile system.PlatformProfile
-		want    []string
-	}{
-		{"linux con npm del sistema", system.PlatformProfile{OS: "linux", NpmWritable: false}, append([]string{"sudo"}, npm...)},
-		{"linux con npm del usuario", system.PlatformProfile{OS: "linux", NpmWritable: true}, npm},
-		{"macos", system.PlatformProfile{OS: "darwin"}, npm},
-		{"windows", system.PlatformProfile{OS: "windows"}, npm},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := a.InstallCommand(tt.profile)
-			if err != nil || len(got) != 1 || len(got[0]) != len(tt.want) {
-				t.Fatalf("InstallCommand = %v, %v", got, err)
-			}
-			for i := range tt.want {
-				if got[0][i] != tt.want[i] {
-					t.Fatalf("InstallCommand = %v, want %v", got[0], tt.want)
-				}
-			}
-		})
 	}
 }
 

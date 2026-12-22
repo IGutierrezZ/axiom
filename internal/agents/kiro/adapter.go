@@ -20,7 +20,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // binaryNames son los ejecutables que delatan una instalación de Kiro, por orden:
@@ -86,10 +85,6 @@ func (a *Adapter) Detect(_ context.Context, homeDir string) (bool, string, strin
 
 func (a *Adapter) CapabilityManifest() capabilitymanifest.AgentCapabilityManifest {
 	return capabilitymanifest.MustForAgent(model.AgentKiro)
-}
-
-func (a *Adapter) InstallCommand(_ system.PlatformProfile) ([][]string, error) {
-	return nil, AgentNotInstallableError{Agent: model.AgentKiro}
 }
 
 // --- Config paths ---
@@ -182,16 +177,6 @@ func (a *Adapter) SupportsSystemPrompt() bool {
 
 func (a *Adapter) SupportsMCP() bool {
 	return a.CapabilityManifest().Features.MCP
-}
-
-// AgentNotInstallableError is returned when InstallCommand is called on an agent
-// Axiom does not install.
-type AgentNotInstallableError struct {
-	Agent model.AgentID
-}
-
-func (e AgentNotInstallableError) Error() string {
-	return "agent " + string(e.Agent) + " is not installed by axiom; install Kiro from https://kiro.dev"
 }
 
 func (a *Adapter) kiroRoot(homeDir string) string {

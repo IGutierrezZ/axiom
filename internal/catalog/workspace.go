@@ -6,13 +6,7 @@ import "github.com/IGutierrezZ/axiom/v4/internal/model"
 // raíz del proyecto. Los demás solo tienen configuración global: con --scope workspace se omiten
 // enteros en lugar de escribir en la carpeta de usuario.
 //
-// Pi no tiene modo workspace porque lo que Axiom le escribe no cabe del todo en el proyecto: la
-// documentación oficial respalda `pi install -l` (paquetes en .pi/settings.json), pero
-// `pi-engram init` solo tiene modo de usuario (~/.pi/agent/mcp.json), Axiom además escribe
-// ~/.pi/npm/package.json y el APPEND_SYSTEM.md de usuario, y no hay documentación de rutas de
-// proyecto para esos ficheros.
-//
-// Copilot CLI tampoco. Su configuración de Axiom (copilot-instructions.md, mcp-config.json,
+// Copilot CLI no tiene modo workspace. Su configuración de Axiom (copilot-instructions.md, mcp-config.json,
 // settings.json y skills) vive en <COPILOT_HOME|~/.copilot>, y no hay una ruta de proyecto
 // documentada para ella: aplicarle una raíz de proyecto escribiría <proyecto>/.copilot, que el
 // CLI no lee. Lo que sí lee del proyecto (AGENTS.md y .github/copilot-instructions.md) lo comparte
@@ -20,7 +14,7 @@ import "github.com/IGutierrezZ/axiom/v4/internal/model"
 // Copilot CLI debe recibir un modo workspace propio.
 func AgentHasWorkspaceMode(id model.AgentID) bool {
 	switch id {
-	case model.AgentTrae, model.AgentAntigravity, model.AgentPi, model.AgentGitHubCopilotCLI:
+	case model.AgentTrae, model.AgentAntigravity, model.AgentGitHubCopilotCLI:
 		return false
 	default:
 		return true
@@ -40,10 +34,5 @@ func WorkspaceUnsupportedReason(id model.AgentID) string {
 	if AgentSupportsWorkspace(id) {
 		return ""
 	}
-	switch id {
-	case model.AgentPi:
-		return "su configuración vive en la carpeta de usuario y no cabe en el proyecto"
-	default:
-		return "solo tiene configuración global: no admite el modo workspace"
-	}
+	return "solo tiene configuración global: no admite el modo workspace"
 }

@@ -24,7 +24,7 @@ El componente `permissions` escribe reglas de denegación para que el agente no 
 | Antigravity | Nada | — | Mecanismo parcial (ver abajo). |
 | Cursor | Nada | — | Mecanismo parcial (ver abajo). |
 | Codex | Nada | — | Tocar sus perfiles de permisos llegó a impedir que arrancara (#1794). |
-| Kiro, Trae, Pi | Nada | — | Fuera del alcance de esta revisión. |
+| Kiro, Trae | Nada | — | Fuera del alcance de esta revisión. |
 
 La desinstalación retira exactamente las reglas que Axiom añadió, incluidas las de versiones anteriores, y deja intactas las del usuario.
 

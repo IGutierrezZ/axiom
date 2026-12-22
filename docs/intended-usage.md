@@ -65,7 +65,6 @@ Support depends on the agent:
 | ----- | -------------------- |
 | **OpenCode** | SDD Profiles generate `axiom-orchestrator` plus phase sub-agents in `opencode.json` |
 | **Kiro** | Single-mode; the phase agents in `.kiro/agents` use the model active in Kiro (no `model` field) |
-| **Pi** | Owned by `gentle-pi` through Pi-managed agents, chains, and model overrides |
 | **Others** | Single-mode SDD; one active model handles all phases |
 
 Single-mode is not a downgrade. It is the simpler default and works well. Multi-mode is useful when you deliberately want cost, speed, or reasoning tradeoffs per phase.
@@ -104,7 +103,7 @@ This pattern works today in several delegation models:
 
 | Model | Agents | How it runs |
 | ----- | ------ | ----------- |
-| **Full sub-agents** | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Kiro, Pi (Qwen Code only if it was already installed) | Each SDD phase can run in a focused context through native delegation, package-managed subagents, or an OpenCode-compatible overlay |
+| **Full sub-agents** | Claude Code, OpenCode, Gemini CLI, Cursor, VS Code Copilot, Kiro (Qwen Code only if it was already installed) | Each SDD phase can run in a focused context through native delegation or an OpenCode-compatible overlay |
 | **Native multi-agent** | Codex | Native delegation with the TOML profiles `sdd-strong`, `sdd-mid` and `sdd-cheap`, selected with `codex --profile` |
 | **Solo-agent** | Antigravity, Trae | SDD phases run inline in one conversation; Engram still provides cross-phase persistence when available |
 
@@ -142,14 +141,14 @@ Once installed, your agent detects what you're working on and loads the relevant
 
 How it works:
 
-1. **The registry refreshes at startup where the agent supports hooks.** Normal Pi startup runs the `gentle-pi` session hook. Codex, Claude Code, and OpenCode run `axiom skill-registry refresh --quiet` from their installed startup/plugin hooks.
+1. **The registry refreshes at startup where the agent supports hooks.** Codex, Claude Code, and OpenCode run `axiom skill-registry refresh --quiet` from their installed startup/plugin hooks.
 2. **The refresh is cached.** Axiom fingerprints discovered `SKILL.md` files using schema version, path, mtime, and size. If `.atl/.skill-registry.cache.json` matches and `.atl/skill-registry.md` exists, startup is a cheap cache-hit.
 3. **The orchestrator uses it automatically** -- once the registry exists, the orchestrator reads it at session start and passes exact matching `SKILL.md` paths to sub-agents. You don't interact with the registry after that.
 4. **Manual fallback stays available** -- run `axiom skill-registry refresh --force` from a project if you want to regenerate immediately.
 
 There's also an automated side: `sdd-init` runs the same registry logic internally, so if you use SDD in a new project, the registry gets built as part of that flow.
 
-**Pro tip**: On Codex, Claude Code, OpenCode, and normal Pi startup you normally do not need to remember this. The startup hook refreshes the registry and the cache prevents unnecessary work. If you start Pi with `pi -ns`, Pi skips startup skill loading/hooks, so run the manual refresh when you need the registry updated in that session.
+**Pro tip**: On Codex, Claude Code, and OpenCode you normally do not need to remember this. The startup hook refreshes the registry and the cache prevents unnecessary work.
 
 ---
 

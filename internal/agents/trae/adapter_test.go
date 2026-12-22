@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 const testHome = "/tmp/home"
@@ -242,23 +241,6 @@ func TestCapabilities(t *testing.T) {
 	}
 	if a.SupportsSubAgents() {
 		t.Fatal("Trae should NOT support sub-agents")
-	}
-}
-
-func TestDesktopAppNotAutoInstallable(t *testing.T) {
-	a := NewAdapter()
-
-	_, err := a.InstallCommand(system.PlatformProfile{})
-	if err == nil {
-		t.Fatal("InstallCommand() should return error for desktop app")
-	}
-
-	notInstallable, ok := err.(AgentNotInstallableError)
-	if !ok {
-		t.Fatalf("InstallCommand() error type = %T, want AgentNotInstallableError", err)
-	}
-	if notInstallable.Agent != model.AgentTrae {
-		t.Fatalf("AgentNotInstallableError.Agent = %v, want %v", notInstallable.Agent, model.AgentTrae)
 	}
 }
 

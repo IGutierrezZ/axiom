@@ -89,12 +89,14 @@ func scrubKickoffAbsenceWorkspaceRoot(jsonText, root string) string {
 // kickoffAbsenceRegressionGolden was captured by running this test against
 // the unmodified tree, before governance.go existed and before status.go or
 // status_v2.go were touched (tasks.md 11.1). It is frozen pre-INC-21 truth:
-// no line of it may change while this control gate is in force.
+// no line of it may change while this control gate is in force. The one
+// deliberate exception is artifactStore: the undeclared default became hybrid
+// (H-251), which has nothing to do with the absence of kickoff.yaml.
 const kickoffAbsenceRegressionGolden = `{
   "schemaName": "axiom.sdd-status",
   "schemaVersion": 2,
   "changeName": "regression-no-kickoff",
-  "artifactStore": "openspec",
+  "artifactStore": "hybrid",
   "planningHome": {
     "mode": "repo-local",
     "path": "<WORKSPACE_ROOT>/openspec"
@@ -189,7 +191,7 @@ const kickoffAbsenceRegressionGolden = `{
       "Change: regression-no-kickoff",
       "State: ready",
       "Read proposal, specs, design, and tasks before editing.",
-      "Artifact store: openspec; read the file at that path.",
+      "Artifact store: hybrid; read the file at that path when the locator is a path, or the Engram observation when it is a topic key.",
       "Tasks locator: <WORKSPACE_ROOT>/openspec/changes/regression-no-kickoff/tasks.md",
       "Apply-progress locator: <unresolved>",
       "Resume from the apply-progress locator when it resolves; implement only unchecked tasks and mark each complete at the tasks locator as work completes."

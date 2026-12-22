@@ -12,7 +12,7 @@ Definir cómo crea, consulta, cierra y protege Axiom las ramas (y, opcionalmente
 - decide el modelo de ramas por la **topología** y por el **número de roles del cambio que tocan cada repositorio**;
 - crea, cuando el PR del cambio ya está fusionado, la **rama de archivado** donde se hace el archive y que se entrega en un PR documental aparte;
 - impide trabajar en la rama equivocada mediante tres capas de guarda (escritores Go, `axiom sdd status` y hook opcional);
-- se comporta igual en Claude Code, Codex, OpenCode, Pi y el resto de runtimes, sin depender de primitivas propias de uno de ellos.
+- se comporta igual en Claude Code, Codex, OpenCode y el resto de runtimes, sin depender de primitivas propias de uno de ellos.
 
 **Principio rector:** las ramas se crean siempre; los worktrees son una preferencia personal. La política del proyecto (rama de integración, prefijo, repositorios) se versiona en `axiom.yaml`; cómo trabaja cada persona en su máquina (modo de trabajo y raíz de los worktrees) vive en el hub personal.
 
@@ -143,7 +143,7 @@ Los resultados que no son «listo» se identifican por un código estable, nunca
 - Un comprobador para la CI ni un código de fallo por cambios activos en la rama de integración: con el archive en un PR documental aparte, es normal que la rama de integración contenga cambios activos de forma temporal (RF-BRA-21).
 - Un escritor Go del documento ODD `odd/tasks/<feature>.md`: ODD sigue siendo doctrina de agente y queda cubierto solo por la doctrina y por la guarda D (RF-BRA-14).
 - Edición de `axiom.yaml` desde el dashboard (`local-web-dashboard`).
-- Cobertura del hook en Pi: no hay canal demostrado y la capa D es de mejor esfuerzo (RF-BRA-23).
+- Cobertura del hook en runtimes sin canal demostrado: la capa D es de mejor esfuerzo (RF-BRA-23).
 - La eliminación de ramas remotas: `done` elimina el worktree y la rama local de un cambio ya fusionado, pero nunca toca ramas remotas (RF-BRA-18).
 - La migración de cambios preexistentes: se eximen, no se migran (RF-KOF-07 de `sdd-lane-kickoff`).
 
@@ -1621,7 +1621,7 @@ DEBE leer la rama actual leyendo `HEAD` del repositorio, sin lanzar git. Mientra
 
 ### Requirement: Instalación del Hook por `axiom sync` y Prohibición de Hooks de Git (RF-BRA-23)
 
-`axiom sync` DEBE instalar `axiom branch guard` como hook en los runtimes donde existan hooks demostrados (Claude Code, Codex, OpenCode y VS Code Copilot) de forma idempotente y determinista (misma entrada, mismo resultado), sin duplicar entradas en ejecuciones repetidas y sin alterar las entradas de hooks ajenas. Una ejecución posterior de `axiom sync` que ya no deba instalarlo DEBE retirarlo. NO DEBE instalar hooks de git (`pre-commit`, `pre-push`, ni otros) en ningún repositorio, propio o de terceros. NO DEBE instalarse en Pi, que no tiene canal demostrado. Con el ámbito de instalación `workspace` (el predeterminado) el hook queda en la configuración del proyecto; con `--scope global` queda en la de usuario, que corre en todo repositorio. En ambos casos la inercia de RF-BRA-22 fuera de proyectos Axiom y fuera de repositorios con un cambio activo registrado es condición de esta instalación: el hook no hace nada, no lanza procesos y no escribe en ellos. Un proyecto Axiom es el que tiene un `axiom.yaml` propio o el que se alcanza mediante un puntero `.axiom-workspace`, en el directorio o en un ancestro; un `openspec/` suelto no basta. El formato del hook de Codex se verifica en su documentación oficial al implementar (A-2). En VS Code Copilot el hook se instala solo con el ámbito `workspace`, en un fichero propio de Axiom (`.github/hooks/axiom-branch-guard.json`, con el formato del arnés de Copilot) que no altera los demás ficheros de `.github/hooks`. Como en `preToolUse` de ese arnés cualquier código de salida distinto de 0 deniega la escritura, la orden instalada DEBE terminar con código 0 aunque `axiom` falte o falle, y la decisión DEBE ir solo por la salida estándar.
+`axiom sync` DEBE instalar `axiom branch guard` como hook en los runtimes donde existan hooks demostrados (Claude Code, Codex, OpenCode y VS Code Copilot) de forma idempotente y determinista (misma entrada, mismo resultado), sin duplicar entradas en ejecuciones repetidas y sin alterar las entradas de hooks ajenas. Una ejecución posterior de `axiom sync` que ya no deba instalarlo DEBE retirarlo. NO DEBE instalar hooks de git (`pre-commit`, `pre-push`, ni otros) en ningún repositorio, propio o de terceros. NO DEBE instalarse en los runtimes sin canal demostrado. Con el ámbito de instalación `workspace` (el predeterminado) el hook queda en la configuración del proyecto; con `--scope global` queda en la de usuario, que corre en todo repositorio. En ambos casos la inercia de RF-BRA-22 fuera de proyectos Axiom y fuera de repositorios con un cambio activo registrado es condición de esta instalación: el hook no hace nada, no lanza procesos y no escribe en ellos. Un proyecto Axiom es el que tiene un `axiom.yaml` propio o el que se alcanza mediante un puntero `.axiom-workspace`, en el directorio o en un ancestro; un `openspec/` suelto no basta. El formato del hook de Codex se verifica en su documentación oficial al implementar (A-2). En VS Code Copilot el hook se instala solo con el ámbito `workspace`, en un fichero propio de Axiom (`.github/hooks/axiom-branch-guard.json`, con el formato del arnés de Copilot) que no altera los demás ficheros de `.github/hooks`. Como en `preToolUse` de ese arnés cualquier código de salida distinto de 0 deniega la escritura, la orden instalada DEBE terminar con código 0 aunque `axiom` falte o falle, y la decisión DEBE ir solo por la salida estándar.
 (Previously: los runtimes con hook eran Claude Code, Codex y OpenCode)
 (Previously: la inercia exigida era solo fuera de proyectos Axiom)
 (Previously: la inercia se justificaba solo por la configuración global de Claude Code y un `openspec/` suelto valía como marcador de proyecto Axiom)
@@ -1645,11 +1645,6 @@ DEBE leer la rama actual leyendo `HEAD` del repositorio, sin lanzar git. Mientra
 - **DADO** un runtime con hooks propios del usuario
 - **CUANDO** se ejecuta `axiom sync`
 - **ENTONCES** los hooks del usuario permanecen sin alterar
-
-#### Scenario: Pi queda fuera
-- **DADO** Pi configurado como runtime
-- **CUANDO** se ejecuta `axiom sync`
-- **ENTONCES** no se instala el hook en Pi y la ejecución termina con normalidad
 
 #### Scenario: En un repositorio ajeno la instalación global es inerte
 - **DADO** el hook instalado en la configuración global de Claude Code y un repositorio de terceros sin `axiom.yaml` ni puntero `.axiom-workspace` resoluble (aunque tenga un `openspec/`)
@@ -2731,7 +2726,7 @@ Si el remoto es inalcanzable o el fetch agota su tiempo, `run` MUST NOT bloquear
 
 ### Requirement: Disparo del Autofetch por Hook de Sesión y por la Doctrina (RF-BRA-40)
 
-Con el interruptor encendido, el autofetch MUST dispararse en tres momentos: (1) al iniciar la sesión, mediante un hook propio de inicio de sesión que `axiom sync` instala en Claude Code y en Codex y que ejecuta `axiom autofetch run --agent <runtime>`; (2) antes de `axiom branch ensure` (RF-BRA-10); (3) antes de presentar cada parada de una puerta de revisión, por doctrina del orquestador, que MUST ejecutar `axiom autofetch run` (sujeto al intervalo mínimo de RF-BRA-39) y relayar sus avisos. En los runtimes sin canal de hook demostrado (Gemini, Cursor, Antigravity, Kiro, Pi y OpenCode por esta vía) el disparo de inicio de sesión MUST ser solo doctrinal.
+Con el interruptor encendido, el autofetch MUST dispararse en tres momentos: (1) al iniciar la sesión, mediante un hook propio de inicio de sesión que `axiom sync` instala en Claude Code y en Codex y que ejecuta `axiom autofetch run --agent <runtime>`; (2) antes de `axiom branch ensure` (RF-BRA-10); (3) antes de presentar cada parada de una puerta de revisión, por doctrina del orquestador, que MUST ejecutar `axiom autofetch run` (sujeto al intervalo mínimo de RF-BRA-39) y relayar sus avisos. En los runtimes sin canal de hook demostrado (Gemini, Cursor, Antigravity, Kiro y OpenCode por esta vía) el disparo de inicio de sesión MUST ser solo doctrinal.
 
 La orden instalada del hook MUST ser fail-open: MUST terminar siempre con código 0, aunque `axiom` falte o falle; MUST NOT bloquear el arranque de la sesión; y MUST ser inerte fuera de un proyecto Axiom (un `axiom.yaml` propio o un puntero `.axiom-workspace`, en el directorio o en un ancestro, RF-BRA-23) y con el interruptor apagado: no lanza procesos de git, no hace red y no escribe. Los avisos de `run` MUST emitirse por el canal de contexto adicional del runtime, y solo cuando hay algo relevante. La instalación MUST ser idempotente y determinista, conservar las entradas de hooks ajenas y no alterar el hook de `axiom branch guard`; una ejecución posterior de `axiom sync` que ya no deba instalarlo, y la desinstalación, MUST retirarlo. La instalación del hook MUST NOT depender del estado del interruptor (el hook es inerte cuando está apagado) y MUST NOT instalar hooks de git.
 
@@ -2785,7 +2780,7 @@ La regla de doctrina de los textos del orquestador (y de las guías `AGENTS.md`,
 
 #### Scenario: Los runtimes sin hook demostrado quedan solo con la doctrina
 
-- **DADO** Gemini, Cursor, Antigravity, Kiro, Pi u OpenCode configurados
+- **DADO** Gemini, Cursor, Antigravity, Kiro u OpenCode configurados
 - **CUANDO** se ejecuta `axiom sync`
 - **ENTONCES** no se instala ningún hook de inicio de sesión de autofetch en ellos
 - **Y** la ejecución termina con normalidad

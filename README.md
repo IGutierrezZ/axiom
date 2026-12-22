@@ -11,7 +11,7 @@
 
 <p>
 <img src="https://img.shields.io/badge/go-1.27.5+-38BDF8?style=for-the-badge&labelColor=0F172A" alt="Go 1.27.5+">
-<img src="https://img.shields.io/badge/agents-11-818CF8?style=for-the-badge&labelColor=0F172A" alt="11 agents">
+<img src="https://img.shields.io/badge/agents-10-818CF8?style=for-the-badge&labelColor=0F172A" alt="10 agents">
 <img src="https://img.shields.io/badge/lifecycle-SDD%20%2B%20ODD-38BDF8?style=for-the-badge&labelColor=0F172A" alt="SDD + ODD">
 <img src="https://img.shields.io/badge/multi--project-Hub-C084FC?style=for-the-badge&labelColor=0F172A" alt="Multi-Project Hub">
 <a href="LICENSE"><img src="https://img.shields.io/badge/MIT-818CF8?style=for-the-badge&labelColor=0F172A" alt="License: MIT"></a>
@@ -36,7 +36,6 @@ Tus agentes de IA generan código, pero pierden contexto en cada sesión y carec
 
 <sub><strong>COMPATIBLE CON EL AGENTE QUE YA UTILIZAS</strong></sub>
 
-<strong><a href="docs/agents.md#pi">Pi</a></strong> ·
 <strong><a href="docs/agents.md#opencode">OpenCode</a></strong> ·
 <strong><a href="docs/agents.md#claude-code">Claude Code</a></strong> ·
 <strong><a href="docs/agents.md#codex">Codex</a></strong> ·
@@ -48,7 +47,7 @@ Tus agentes de IA generan código, pero pierden contexto en cada sesión y carec
 <strong><a href="docs/agents.md#antigravity">Antigravity</a></strong> ·
 <strong><a href="docs/agents.md#trae">Trae</a></strong>
 
-<sub>11 integraciones · configuración no-intrusiva · <a href="docs/agents.md">comparar capacidades →</a></sub><br/>
+<sub>10 integraciones · configuración no-intrusiva · <a href="docs/agents.md">comparar capacidades →</a></sub><br/>
 <sub>Qwen Code: no disponible de momento (<a href="docs/agents.md#agentes-no-disponibles-de-momento">detalle</a>).</sub>
 
 </div>
@@ -97,11 +96,11 @@ Si el modelo tiene que adivinar el siguiente paso, mañana puede proponer uno di
 
 ---
 
-### 11 agents — Keep the agent you already use
+### 10 agents — Keep the agent you already use
 
 <img width="100%" src="docs/assets/features/agents.png" alt="The installer configuring multiple agents" />
 
-Axiom lleva sus flujos a Pi, OpenCode, Claude Code, Codex y otras integraciones. Cada adaptador usa las capacidades nativas del agente, por lo que funciones como la delegación pueden variar.
+Axiom lleva sus flujos a OpenCode, Claude Code, Codex y otras integraciones. Cada adaptador usa las capacidades nativas del agente, por lo que funciones como la delegación pueden variar.
 
 **[Docs →](docs/agents.md)**
 
@@ -118,7 +117,7 @@ Axiom lleva sus flujos a Pi, OpenCode, Claude Code, Codex y otras integraciones.
 | **Copias de configuración** | Crea respaldos antes de escribir |
 | **Diagnóstico** | `axiom doctor` — comprobación de solo lectura |
 | **Persona** | La persona de Axiom, si se selecciona el componente `persona` |
-| **Asignación de modelos por fase** | Permite asignar modelos por fase en Pi y OpenCode |
+| **Asignación de modelos por fase** | Permite asignar modelos por fase en OpenCode |
 
 > **Every component and skill: [Full breakdown →](docs/components.md)**
 
@@ -172,7 +171,7 @@ Después, usa el agente con normalidad. Para un recorrido visual de todo (instal
 | **[Inicio rápido](docs/quickstart.md)** | Instalación desde el repositorio, configuración inicial, sincronización y diagnóstico. |
 | **[Uso y comandos](docs/usage.md)** | Guía de comandos y flujos operativos del CLI de Axiom; las opciones heredadas se identifican como tales. |
 | **[Migrar desde un SDD propio](docs/migracion-sdd-propio.md)** | Cómo pasar a Axiom un proyecto con su propio SDD: alta multirepo, qué se versiona, adopción de la spec por áreas y conversión del trabajo en vuelo al retomarlo. |
-| **[Agents](docs/agents.md)** | Feature matrix and per-agent notes for all 11 |
+| **[Agents](docs/agents.md)** | Feature matrix and per-agent notes for all 10 |
 | **[Routing](docs/trigger-rules.md)** | How the agent picks direct, delegated or SDD |
 | **[Versionado](docs/versionado.md)** | Qué rompe una versión mayor, cómo se agrupan las notas de cada release, cómo se retira algo y qué versiones reciben correcciones. |
 | **[Retirada de RDD](docs/releases/notas-retirada-rdd.md)** | Notas de migración: qué limpiar a mano antes de instalar la versión que retira `axiom review` y `bench/`. |

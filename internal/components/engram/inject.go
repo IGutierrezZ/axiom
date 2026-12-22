@@ -25,10 +25,6 @@ type InjectionResult struct {
 	Files   []string
 }
 
-type piEngramProvisioner interface {
-	ProvisionEngramMCP(homeDir string) (changed bool, files []string, err error)
-}
-
 // EngramLookPath is the function used to resolve the engram binary path.
 // It is a package-level variable so it can be replaced in tests — both from
 // within the engram package and from external test packages (e.g. golden_test.go).
@@ -259,14 +255,6 @@ func installAntigravityEngramPlugin(homeDir, engramCommand string, capture bool)
 }
 
 func injectWithOptions(configHomeDir, promptDir string, adapter agents.Adapter, opts InjectOptions, userScope bool) (InjectionResult, error) {
-	if provisioner, ok := adapter.(piEngramProvisioner); ok {
-		changed, files, err := provisioner.ProvisionEngramMCP(configHomeDir)
-		if err != nil {
-			return InjectionResult{}, err
-		}
-		return InjectionResult{Changed: changed, Files: files}, nil
-	}
-
 	if !adapter.SupportsMCP() {
 		return InjectionResult{}, nil
 	}

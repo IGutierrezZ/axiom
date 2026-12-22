@@ -49,7 +49,6 @@ var agentToolBinaries = map[string]string{
 	"claude-code":        "claude",
 	"opencode":           "opencode",
 	"codex":              "codex",
-	"pi":                 "pi",
 	"gemini-cli":         "gemini",
 	"qwen-code":          "qwen",
 	"vscode-copilot":     "code",

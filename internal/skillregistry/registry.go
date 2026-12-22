@@ -49,11 +49,9 @@ type cacheFile struct {
 	Fingerprint string `json:"fingerprint"`
 }
 
-// Keep these source roots in sync with the gentle-pi skill-registry extension.
 func UserSkillDirs(home string) []string {
 	return []string{
-		// Axiom/Pi and generic Agent Skills locations.
-		filepath.Join(home, ".pi", "agent", "skills"),
+		// Generic Agent Skills locations.
 		filepath.Join(home, ".config", "agents", "skills"),
 		filepath.Join(home, ".agents", "skills"),
 
@@ -108,8 +106,7 @@ func ProjectSkillDirs(cwd string) []string {
 		filepath.Join(cwd, ".kiro", "skills"),
 		filepath.Join(cwd, ".trae", "skills"),
 
-		// Axiom/Pi and generic Agent Skills workspace locations.
-		filepath.Join(cwd, ".pi", "skills"),
+		// Generic Agent Skills workspace locations.
 		filepath.Join(cwd, ".agent", "skills"),
 		filepath.Join(cwd, ".agents", "skills"),
 		filepath.Join(cwd, ".atl", "skills"),
@@ -367,7 +364,7 @@ func EnsureATLIgnored(cwd string) error {
 		prefix = "\n"
 	}
 	header := ""
-	if !strings.Contains(existing, "# Local AI runtime state") && !strings.Contains(existing, "# Local Pi runtime state") {
+	if !strings.Contains(existing, "# Local AI runtime state") {
 		header = "# Local AI runtime state\n"
 	}
 	// Atomic write guards against concurrent startup hooks (Codex + OpenCode +
@@ -617,7 +614,6 @@ var perAgentSkillsPrefixes = []string{
 	".codex/skills/",
 	".qwen/skills/",
 	".kiro/skills/",
-	".pi/skills/",
 }
 
 const sharedSkillsPrefix = ".agents/skills/"

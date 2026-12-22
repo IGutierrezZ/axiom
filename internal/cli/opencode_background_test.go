@@ -672,7 +672,7 @@ func TestSyncBackgroundPublicationWaitsForVerification(t *testing.T) {
 				SDDMode:    model.SDDModeSingle,
 			}
 			background := OpenCodeBackgroundResolution{Intent: tt.intent, Effective: tt.intent, Persist: tt.intent}
-			result, err := runSyncWithSelection(home, selection, background, PiBackgroundResolution{})
+			result, err := runSyncWithSelection(home, selection, background)
 			if (err != nil) != (tt.wantErr != "") || (err != nil && !strings.Contains(err.Error(), tt.wantErr)) {
 				t.Fatalf("sync error = %v, want %q", err, tt.wantErr)
 			}
@@ -719,7 +719,7 @@ func TestSyncReportsManagedLauncherChanges(t *testing.T) {
 		Components: []model.ComponentID{model.ComponentSDD, model.ComponentPersona},
 		SDDMode:    model.SDDModeSingle,
 	}
-	result, err := runSyncWithSelection(home, selection, background, PiBackgroundResolution{})
+	result, err := runSyncWithSelection(home, selection, background)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -752,7 +752,7 @@ func TestSyncBackgroundNoOpStillPublishesExplicitIntent(t *testing.T) {
 		SDDMode:    model.SDDModeSingle,
 	}
 	background := OpenCodeBackgroundResolution{Intent: model.OpenCodeBackgroundOn, Effective: model.OpenCodeBackgroundOn, Persist: model.OpenCodeBackgroundOn}
-	if _, err := runSyncWithSelection(home, selection, background, PiBackgroundResolution{}); err != nil {
+	if _, err := runSyncWithSelection(home, selection, background); err != nil {
 		t.Fatalf("initial sync error = %v", err)
 	}
 	persisted, err := state.Read(home)
@@ -763,7 +763,7 @@ func TestSyncBackgroundNoOpStillPublishesExplicitIntent(t *testing.T) {
 	if err := state.Write(home, persisted); err != nil {
 		t.Fatal(err)
 	}
-	result, err := runSyncWithSelection(home, selection, background, PiBackgroundResolution{})
+	result, err := runSyncWithSelection(home, selection, background)
 	if err != nil {
 		t.Fatalf("no-op sync error = %v", err)
 	}

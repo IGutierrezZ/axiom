@@ -40,7 +40,7 @@
       "mode": "subagent",
       "hidden": true,
       "description": "Freeform exploration fallback agent",
-      "prompt": "You are the explore fallback sub-agent aligned with gentle-pi guidance.\n- Independently inspect codebase files and execution paths in full without relying on unverified assumptions.\n- Read relevant code files completely before reaching conclusions.\n- Perform exploration, analysis, and discovery ONLY. Do not create, edit, or delete files.\n- Return concise, structured findings naming affected files, code paths, and clear recommendations.",
+      "prompt": "You are the explore fallback sub-agent.\n- Independently inspect codebase files and execution paths in full without relying on unverified assumptions.\n- Read relevant code files completely before reaching conclusions.\n- Perform exploration, analysis, and discovery ONLY. Do not create, edit, or delete files.\n- Return concise, structured findings naming affected files, code paths, and clear recommendations.",
       "permission": { "write": "deny", "edit": "deny", "bash": "deny", "task": "deny" }
     },
     "sdd-init": {

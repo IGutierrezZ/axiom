@@ -18,11 +18,12 @@ var installAdapters = installAdaptersInWorkspace
 
 // AdapterDTO describe un adaptador (agente) elegible al dar de alta un proyecto.
 // Workspace es si se puede instalar en el modo workspace, el único que usa el alta;
-// los que no, llevan en Reason el motivo.
+// los que no, llevan en Reason el motivo. Detected es si está en este equipo.
 type AdapterDTO struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Workspace bool   `json:"workspace"`
+	Detected  bool   `json:"detected"`
 	Reason    string `json:"reason,omitempty"`
 }
 
@@ -44,12 +45,14 @@ type ProjectInitResponse struct {
 // ListAdapters devuelve el catálogo de adaptadores seleccionables, en el orden del catálogo.
 func (s *Service) ListAdapters() []AdapterDTO {
 	agents := catalog.SelectableAgents()
+	detected := detectedAgents()
 	out := make([]AdapterDTO, 0, len(agents))
 	for _, agent := range agents {
 		out = append(out, AdapterDTO{
 			ID:        string(agent.ID),
 			Name:      agent.Name,
 			Workspace: catalog.AgentSupportsWorkspace(agent.ID),
+			Detected:  detected[agent.ID],
 			Reason:    catalog.WorkspaceUnsupportedReason(agent.ID),
 		})
 	}
@@ -57,10 +60,14 @@ func (s *Service) ListAdapters() []AdapterDTO {
 }
 
 // adapterViolations valida los identificadores pedidos: deben existir, ser
-// seleccionables y admitir el modo workspace. Los repetidos se cuentan una vez.
+// seleccionables, admitir el modo workspace y estar en el equipo. Los repetidos se cuentan una vez.
 func adapterViolations(ids []string) []string {
 	var violations []string
 	seen := map[string]bool{}
+	detected := map[model.AgentID]bool{}
+	if len(ids) > 0 {
+		detected = detectedAgents()
+	}
 	for _, raw := range ids {
 		id := strings.TrimSpace(raw)
 		if seen[id] {
@@ -75,6 +82,8 @@ func adapterViolations(ids []string) []string {
 			violations = append(violations, fmt.Sprintf("el adaptador %q no está disponible de momento", id))
 		case !catalog.AgentSupportsWorkspace(agent):
 			violations = append(violations, fmt.Sprintf("el adaptador %q no se puede instalar en el proyecto: %s", id, catalog.WorkspaceUnsupportedReason(agent)))
+		case !detected[agent]:
+			violations = append(violations, fmt.Sprintf("el adaptador %q no se detecta en este equipo: instala antes el agente", id))
 		}
 	}
 	return violations

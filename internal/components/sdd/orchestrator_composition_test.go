@@ -1,7 +1,6 @@
 package sdd
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,11 +14,9 @@ import (
 
 const testGenericFallbackOnlyNativeRoute = "- Native route: This variant has no classified native question UI for this contract; always use the plain chat or terminal fallback below. When the closed domain of a single-select envelope is unrepresentable here, fall through to the Fallback clause below."
 
-const testPiClosedSingleSelectNativeRoute = "- Native route: For every strictly closed single-select envelope, use ask_user_choice only when the interactive Pi TUI can represent its complete one-question 2-4 ordered-option domain. Pass each user-facing label and description with the envelope-owned canonical option token as value. The selector returns exactly one value; map it to the exact envelope-owned choice once, then select any envelope-owned continuation or invocation once where present. It has no custom/free-text or multi-select path. If the native TUI is unavailable or the envelope is not exactly representable, use the complete chat fallback. ask_user_question is the external open/free-text questionnaire and must not be used for a closed domain; open/free-text questionnaires may use ask_user_question when exactly representable."
-
 // TestCanonicalCompositionAddsOnlyItsKnownSteps proves that composition is
 // managed-asset rendering plus shared-section substitution, cohort preflight,
-// and the Pi route. Non-cohort runtimes retain their historical composition. It deliberately no longer claims to preserve
+// . Non-cohort runtimes retain their historical composition. It deliberately no longer claims to preserve
 // historical bytes: #3817 moved five section bodies into a shared asset, so
 // this test's expected side must apply the same substitution, which means it
 // cannot detect a substitution defect. Byte preservation across that move is
@@ -31,7 +28,7 @@ func TestCanonicalCompositionAddsOnlyItsKnownSteps(t *testing.T) {
 			path := sddOrchestratorAsset(agent.ID)
 			// #3817 adds shared-section substitution to the composition. The
 			// invariant is unchanged in spirit: composition is bounded review
-			// plus the shared sections plus the Pi route, and nothing else.
+			// plus the shared sections, and nothing else.
 			content := assets.MustRead(path)
 			if agent.ID == model.AgentVSCodeCopilot || agent.ID == model.AgentGitHubCopilotCLI || agent.ID == model.AgentCursor || agent.ID == model.AgentGeminiCLI ||
 				agent.ID == model.AgentAntigravity || agent.ID == model.AgentQwenCode || agent.ID == model.AgentCodex || agent.ID == model.AgentKiro {
@@ -39,9 +36,6 @@ func TestCanonicalCompositionAddsOnlyItsKnownSteps(t *testing.T) {
 				return
 			}
 			content = substituteSharedOrchestratorSections(content)
-			if agent.ID == model.AgentPi {
-				content = strings.Replace(content, testGenericFallbackOnlyNativeRoute, testPiClosedSingleSelectNativeRoute, 1)
-			}
 			before := bindRuntimeAgentIdentity(renderManagedAssetBodyFromContent(path, content), agent.ID)
 			after := composeOrchestratorPrompt(agent.ID)
 			if after != before {
@@ -83,8 +77,6 @@ func TestFallbackSessionPreflightRejectsAmbiguousSource(t *testing.T) {
 		clause string
 	}{
 		{model.AgentCursor, "**Interactive** is the default behavior"},
-		{model.AgentVSCodeCopilot, "Artifact store: default `engram` when available."},
-		{model.AgentGitHubCopilotCLI, "Artifact store: default `engram` when available."},
 	} {
 		for _, mutation := range []string{"drifted default", tc.clause + "\n" + tc.clause} {
 			t.Run(string(tc.agent)+"/"+mutation, func(t *testing.T) {
@@ -97,49 +89,6 @@ func TestFallbackSessionPreflightRejectsAmbiguousSource(t *testing.T) {
 				composeFallbackSessionPreflight(strings.Replace(source, tc.clause, mutation, 1), tc.agent)
 			})
 		}
-	}
-}
-
-func TestPiClosedChoiceRouteReplacesTheGenericFallback(t *testing.T) {
-	pi := composeOrchestratorPrompt(model.AgentPi)
-	if got := strings.Count(pi, testGenericFallbackOnlyNativeRoute); got != 0 {
-		t.Fatalf("Pi composition contains %d generic fallback-only route clauses, want 0", got)
-	}
-	if got := strings.Count(pi, testPiClosedSingleSelectNativeRoute); got != 1 {
-		t.Fatalf("Pi composition contains %d closed-choice route clauses, want 1", got)
-	}
-
-	genericPath := sddOrchestratorAsset(model.AgentPi)
-	generic := renderManagedAssetBodyFromContent(genericPath, resolvedOrchestratorSource(genericPath))
-	if got := strings.Count(generic, testGenericFallbackOnlyNativeRoute); got != 1 {
-		t.Fatalf("generic source contains %d fallback-only route clauses, want 1", got)
-	}
-	if strings.Contains(generic, testPiClosedSingleSelectNativeRoute) {
-		t.Fatal("generic source contains the Pi closed-choice route")
-	}
-
-	if strings.Contains(composeOrchestratorPrompt(model.AgentOpenCode), testPiClosedSingleSelectNativeRoute) {
-		t.Fatal("OpenCode composition received the Pi closed-choice route")
-	}
-}
-
-func TestPiClosedChoiceRouteFailsClosedWhenGenericSourceClauseIsNotUnique(t *testing.T) {
-	for _, tt := range []struct {
-		name    string
-		content string
-	}{
-		{name: "absent", content: "- Native route: custom runtime route"},
-		{name: "duplicated", content: testGenericFallbackOnlyNativeRoute + "\n" + testGenericFallbackOnlyNativeRoute},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			defer func() {
-				recovered := recover()
-				if recovered == nil || !strings.Contains(fmt.Sprint(recovered), "Pi native route source clause count") {
-					t.Fatalf("replacePiClosedSingleSelectRoute() panic = %v, want source clause count failure", recovered)
-				}
-			}()
-			replacePiClosedSingleSelectRoute(tt.content, model.AgentPi)
-		})
 	}
 }
 

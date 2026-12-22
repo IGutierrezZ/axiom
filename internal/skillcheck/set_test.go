@@ -90,22 +90,19 @@ func TestScanSetNombreReservadoEsInformativo(t *testing.T) {
 	}
 }
 
-func TestScanSetAlcanceYAvisoDePi(t *testing.T) {
+func TestScanSetAlcance(t *testing.T) {
 	cwd, home := t.TempDir(), t.TempDir()
 	shared := filepath.Join(cwd, ".agents", "skills")
 	orphan := filepath.Join(cwd, "skills")
-	piDir := filepath.Join(cwd, ".pi", "skills")
 	writeSkill(t, shared, "a", skillBody("a", "x"), nil)
 	writeSkill(t, orphan, "b", skillBody("b", "x"), nil)
-	writeSkill(t, piDir, "c", skillBody("c", "x"), nil)
 
 	rep := ScanSet(cwd, home, SetOptions{FolderRuntimes: map[string][]string{
 		shared: {"opencode", "codex"},
-		piDir:  {PiRuntime},
 	}})
 	scope := findRule(rep.SetFindings, RuleFolderScope)
-	if len(scope) != 3 {
-		t.Fatalf("folder-scope = %+v, want 3", scope)
+	if len(scope) != 2 {
+		t.Fatalf("folder-scope = %+v, want 2", scope)
 	}
 	var sawShared, sawOrphan bool
 	for _, f := range scope {
@@ -122,19 +119,10 @@ func TestScanSetAlcanceYAvisoDePi(t *testing.T) {
 	if !sawShared || !sawOrphan {
 		t.Errorf("alcance inesperado: %+v", scope)
 	}
-	pi := findRule(rep.SetFindings, RulePiNotice)
-	if len(pi) != 1 || pi[0].Severity != SeverityInfo || !strings.Contains(pi[0].Message, "gentle-pi") {
-		t.Errorf("pi-notice = %+v", pi)
-	}
 	if rep.Count(SeverityError)+rep.Count(SeverityWarning) != 0 {
-		t.Errorf("Pi y alcance nunca bloquean ni avisan: %+v", rep)
+		t.Errorf("el alcance nunca bloquea ni avisa: %+v", rep)
 	}
 
-	// Sin carpetas de Pi, solo con PiRelevant.
-	rep = ScanSet(t.TempDir(), home, SetOptions{PiRelevant: true})
-	if len(findRule(rep.SetFindings, RulePiNotice)) != 1 {
-		t.Errorf("PiRelevant debe emitir el aviso: %+v", rep.SetFindings)
-	}
 }
 
 func TestScanSetFrescuraDelRegistro(t *testing.T) {

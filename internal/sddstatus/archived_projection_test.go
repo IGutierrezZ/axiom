@@ -11,7 +11,7 @@ import (
 // openspec/changes/archive/YYYY-MM-DD-<change>; naming that change used to
 // answer "Active OpenSpec change not found" through the blocked channel, so an
 // orchestrator could not tell a finished change from a typo. These tests pin
-// the positive projection gentle-pi already ships (gentle-pi#538): terminal,
+// the positive projection upstream already ships (#538): terminal,
 // unblocked, nextRecommended "archived", and the archive location on the wire.
 
 func allDoneStatusDependencies() Dependencies {
@@ -61,8 +61,8 @@ func TestNamedArchivedOpenSpecChangeProjectsPositiveTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
-	if status.ArtifactStore != ArtifactStoreOpenSpec {
-		t.Fatalf("ArtifactStore = %q, want %q", status.ArtifactStore, ArtifactStoreOpenSpec)
+	if status.ArtifactStore != ArtifactStoreHybrid {
+		t.Fatalf("ArtifactStore = %q, want %q", status.ArtifactStore, ArtifactStoreHybrid)
 	}
 	if status.ChangeName == nil || *status.ChangeName != "wave-one" {
 		t.Fatalf("ChangeName = %v, want wave-one", ptrValue(status.ChangeName))

@@ -38,12 +38,7 @@ func RunSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope
 	if err != nil {
 		return SyncResult{Agents: selection.Agents, Selection: selection, Background: background}, fmt.Errorf("prepare OpenCode background activation: %w", err)
 	}
-	piBackground, err := resolvePiBackgroundCLI(false, "", persistedState)
-	if err != nil {
-		return SyncResult{Agents: selection.Agents, Selection: selection, Background: background}, err
-	}
-	preparePiBackgroundProjection(homeDir, &piBackground, containsAgent(selection.Agents, model.AgentPi))
-	return runSyncWithSelectionScoped(homeDir, workspaceDir, scope, selection, background, piBackground)
+	return runSyncWithSelectionScoped(homeDir, workspaceDir, scope, selection, background)
 }
 
 // SetCommandOutputStreaming toggles whether command stdout/stderr is streamed

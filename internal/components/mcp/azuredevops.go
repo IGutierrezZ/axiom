@@ -47,7 +47,7 @@ func AzureDevOpsArgs(entryPoint, organization string) []string {
 }
 
 // azureDevOpsEntry es la forma común `command` + `args` (Gemini, Cursor, Qwen,
-// Pi, Trae, Antigravity y los ficheros por servidor).
+// Trae, Antigravity y los ficheros por servidor).
 func azureDevOpsEntry(entryPoint, organization string) map[string]any {
 	return map[string]any{"command": azureDevOpsCommand, "args": AzureDevOpsArgs(entryPoint, organization)}
 }

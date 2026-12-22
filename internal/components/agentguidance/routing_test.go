@@ -15,7 +15,7 @@ import (
 // supportedAgentCount guards the catalog itself: routing is unconditional for
 // every supported adapter, so a silently shrinking catalog must fail here
 // instead of quietly reducing coverage of the table-driven tests below.
-const supportedAgentCount = 12
+const supportedAgentCount = 11
 
 func TestRenderRoutingSucceedsForEverySupportedAgent(t *testing.T) {
 	t.Parallel()

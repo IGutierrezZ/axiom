@@ -31,8 +31,8 @@ func excludeRegeneratedWorkspaceFiles(homeDir, root string, paths []string) {
 // persistSyncStateAndExclusions persiste el estado del sync y, en un proyecto, excluye de git todo lo
 // que el sync gestiona en la raíz, haya cambiado o no en esta ejecución: un sync sin cambios también
 // deja las exclusiones al día.
-func persistSyncStateAndExclusions(rt *syncRuntime, store state.Store, selection model.Selection, writer string, background model.OpenCodeBackgroundIntent, piBackground model.PiBackgroundIntent) error {
-	if err := persistSyncManagedAssetStateWithBackground(store, selection, writer, background, piBackground); err != nil {
+func persistSyncStateAndExclusions(rt *syncRuntime, store state.Store, selection model.Selection, writer string, background model.OpenCodeBackgroundIntent) error {
+	if err := persistSyncManagedAssetStateWithBackground(store, selection, writer, background); err != nil {
 		return err
 	}
 	excludeRegeneratedWorkspaceFiles(store.Home(), store.Root(), rt.managedPaths)

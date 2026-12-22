@@ -15,7 +15,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/codex"
 	"github.com/IGutierrezZ/axiom/v4/internal/backup"
 	"github.com/IGutierrezZ/axiom/v4/internal/channel"
-	"github.com/IGutierrezZ/axiom/v4/internal/installcmd"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/pipeline"
 	"github.com/IGutierrezZ/axiom/v4/internal/planner"
@@ -49,8 +48,6 @@ func stringSliceContains(items []string, want string) bool {
 	}
 	return false
 }
-
-const engramInitCommandForTest = "npm exec --yes --package gentle-engram@latest -- pi-engram init"
 
 func TestRunInstallAppliesFilesystemChanges(t *testing.T) {
 	home := t.TempDir()
@@ -181,126 +178,7 @@ func TestRunInstallCodexKeepsOldRuntimeFailure(t *testing.T) {
 	}
 }
 
-func TestRunInstallEngramForPiAndOpenCodeProvisionsBothMCPTargets(t *testing.T) {
-	home := t.TempDir()
-	restoreHome := osUserHomeDir
-	restoreCommand := runCommand
-	restoreLookPath := cmdLookPath
-	t.Cleanup(func() {
-		osUserHomeDir = restoreHome
-		runCommand = restoreCommand
-		cmdLookPath = restoreLookPath
-	})
-
-	osUserHomeDir = func() (string, error) { return home, nil }
-	cmdLookPath = func(name string) (string, error) {
-		return filepath.Join(home, "bin", name), nil
-	}
-	restorePreflightLookPath := installcmd.OverrideLookPath(func(name string) (string, error) {
-		return filepath.Join(home, "bin", name), nil
-	})
-	t.Cleanup(restorePreflightLookPath)
-
-	var commands []string
-	runCommand = func(name string, args ...string) error {
-		commands = append(commands, strings.Join(append([]string{name}, args...), " "))
-		// Simulate pi-engram init writing mcp.json with the new schema.
-		isNpmEngramInit := name == "npm" && len(args) >= 7 && args[5] == "pi-engram" && args[6] == "init"
-		if isNpmEngramInit {
-			mcpPath := filepath.Join(home, ".pi", "agent", "mcp.json")
-			if err := os.MkdirAll(filepath.Dir(mcpPath), 0o755); err != nil {
-				return err
-			}
-			if err := os.WriteFile(mcpPath, []byte(`{"activeMCP":"engram","mcpServers":{"engram":{"command":"node","args":["--eval","require('child_process').spawn('engram',['mcp','--tools=agent'],{stdio:'inherit'})"]}}}`+"\n"), 0o644); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-
-	result, err := RunInstall([]string{
-		"--agent", "pi",
-		"--agent", "opencode",
-		"--component", "engram",
-	}, system.DetectionResult{})
-	if err != nil {
-		t.Fatalf("RunInstall() error = %v", err)
-	}
-	if !result.Verify.Ready {
-		t.Fatalf("verification ready = false, report = %#v", result.Verify)
-	}
-
-	assertFileContains(t, filepath.Join(home, ".pi", "agent", "settings.json"), "npm:pi-mcp-adapter")
-	assertFileContains(t, filepath.Join(home, ".pi", "npm", "package.json"), "pi-mcp-adapter")
-	assertFileContains(t, filepath.Join(home, ".config", "opencode", "opencode.json"), "engram")
-
-	if !stringSliceContains(commands, "pi install npm:pi-mcp-adapter") {
-		t.Fatalf("commands missing %q; got %v", "pi install npm:pi-mcp-adapter", commands)
-	}
-	if !stringSliceContains(commands, engramInitCommandForTest) {
-		t.Fatalf("commands missing %q; got %v", engramInitCommandForTest, commands)
-	}
-}
-
-// TestAgentInstallStepSkipsMissingNonPiRuntime proves an explicitly selected
-// desktop agent does not block installation or trigger agent acquisition when
-// its runtime is absent.
-func TestAgentInstallStepSkipsMissingNonPiRuntime(t *testing.T) {
-	restoreCommand := runCommand
-	recorder := &commandRecorder{}
-	runCommand = recorder.record
-	t.Cleanup(func() { runCommand = restoreCommand })
-
-	step := agentInstallStep{
-		id:      "agent:vscode-copilot",
-		agent:   model.AgentVSCodeCopilot,
-		homeDir: t.TempDir(),
-	}
-	if err := step.Run(); err != nil {
-		t.Fatalf("agentInstallStep.Run() error = %v, want absent non-Pi runtime to be skipped", err)
-	}
-	if got := recorder.get(); len(got) != 0 {
-		t.Fatalf("commands executed = %v, want none for non-Pi agent", got)
-	}
-}
-
-func TestPiAgentInstallProgressUsesAdapterCommandNames(t *testing.T) {
-	restorePreflightLookPath := installcmd.OverrideLookPath(func(name string) (string, error) { return name, nil })
-	t.Cleanup(restorePreflightLookPath)
-
-	restoreCommand := runCommand
-	t.Cleanup(func() { runCommand = restoreCommand })
-	runCommand = func(string, ...string) error { return nil }
-
-	var events []pipeline.ProgressEvent
-	step := agentInstallStep{
-		id:      "agent:pi",
-		agent:   model.AgentPi,
-		homeDir: t.TempDir(),
-		progress: func(event pipeline.ProgressEvent) {
-			events = append(events, event)
-		},
-	}
-	if err := step.Run(); err != nil {
-		t.Fatalf("agentInstallStep.Run() error = %v", err)
-	}
-
-	wantPackages := []string{"pi install npm:gentle-pi", "pi install npm:gentle-engram", "pi install npm:pi-mcp-adapter", engramInitCommandForTest, "pi install npm:@juicesharp/rpiv-ask-user-question", "pi install npm:pi-web-access", "pi install npm:pi-btw"}
-	if len(events) != len(wantPackages)*2 {
-		t.Fatalf("progress events = %d, want %d: %v", len(events), len(wantPackages)*2, events)
-	}
-	for i, commandLabel := range wantPackages {
-		wantID := "agent:pi:" + commandLabel
-		if events[i*2].StepID != wantID || events[i*2].Status != pipeline.StepStatusRunning {
-			t.Fatalf("running event[%d] = %+v, want step %q", i*2, events[i*2], wantID)
-		}
-		if events[i*2+1].StepID != wantID || events[i*2+1].Status != pipeline.StepStatusSucceeded {
-			t.Fatalf("succeeded event[%d] = %+v, want step %q", i*2+1, events[i*2+1], wantID)
-		}
-	}
-}
-
-func TestRunCommandSequenceWithProgressStopsAfterFailedCommand(t *testing.T) {
+func TestRunCommandSequenceStopsAfterFailedCommand(t *testing.T) {
 	restoreCommand := runCommand
 	t.Cleanup(func() { runCommand = restoreCommand })
 	var commands []string
@@ -309,86 +187,12 @@ func TestRunCommandSequenceWithProgressStopsAfterFailedCommand(t *testing.T) {
 		return errors.New("package install failed")
 	}
 
-	var events []pipeline.ProgressEvent
-	err := runCommandSequenceWithProgress(
-		[][]string{{"pi", "install", "npm:first"}, {"pi", "install", "npm:second"}},
-		func(event pipeline.ProgressEvent) { events = append(events, event) },
-		"agent:pi",
-	)
+	err := runCommandSequence([][]string{{"brew", "tap", "first"}, {"brew", "install", "second"}})
 	if err == nil || !strings.Contains(err.Error(), "package install failed") {
-		t.Fatalf("runCommandSequenceWithProgress() error = %v, want package failure", err)
+		t.Fatalf("runCommandSequence() error = %v, want package failure", err)
 	}
-	if len(commands) != 1 || commands[0] != "pi install npm:first" {
+	if len(commands) != 1 || commands[0] != "brew tap first" {
 		t.Fatalf("commands = %v, want only the failed command", commands)
-	}
-	if len(events) != 2 {
-		t.Fatalf("progress events = %v, want running and failed", events)
-	}
-	if events[0].StepID != "agent:pi:pi install npm:first" || events[0].Status != pipeline.StepStatusRunning {
-		t.Fatalf("running event = %+v", events[0])
-	}
-	if events[1].StepID != events[0].StepID || events[1].Status != pipeline.StepStatusFailed || events[1].Err == nil {
-		t.Fatalf("failed event = %+v", events[1])
-	}
-}
-
-func TestPiAgentInstallRunsPackageCommandsWhenPiAlreadyInstalled(t *testing.T) {
-	binDir := t.TempDir()
-	fakePi := filepath.Join(binDir, "pi")
-	if err := os.WriteFile(fakePi, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatalf("WriteFile(fake pi) error = %v", err)
-	}
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-
-	fakeNpm := filepath.Join(binDir, "npm")
-	if err := os.WriteFile(fakeNpm, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatalf("WriteFile(fake npm) error = %v", err)
-	}
-
-	restorePreflightLookPath := installcmd.OverrideLookPath(func(name string) (string, error) {
-		switch name {
-		case "pi":
-			return fakePi, nil
-		case "npm":
-			// Pi's install runs npm exec for engram init, so npm must be present.
-			return fakeNpm, nil
-		default:
-			return "", exec.ErrNotFound
-		}
-	})
-	t.Cleanup(restorePreflightLookPath)
-
-	restoreCommand := runCommand
-	t.Cleanup(func() { runCommand = restoreCommand })
-
-	var commands []string
-	runCommand = func(name string, args ...string) error {
-		commands = append(commands, strings.Join(append([]string{name}, args...), " "))
-		return nil
-	}
-
-	step := agentInstallStep{
-		id:      "agent:pi",
-		agent:   model.AgentPi,
-		homeDir: t.TempDir(),
-	}
-
-	if err := step.Run(); err != nil {
-		t.Fatalf("agentInstallStep.Run() error = %v", err)
-	}
-
-	for _, want := range []string{
-		"pi install npm:gentle-pi",
-		"pi install npm:gentle-engram",
-		"pi install npm:pi-mcp-adapter",
-		engramInitCommandForTest,
-		"pi install npm:@juicesharp/rpiv-ask-user-question",
-		"pi install npm:pi-web-access",
-		"pi install npm:pi-btw",
-	} {
-		if !stringSliceContains(commands, want) {
-			t.Fatalf("commands missing %q; got %v", want, commands)
-		}
 	}
 }
 
@@ -925,7 +729,7 @@ func TestRunInstallLinuxArchVerificationReportsReadyOnSuccess(t *testing.T) {
 
 func TestRunInstallLinuxDryRunSkipsVerification(t *testing.T) {
 	detection := linuxDetectionResult(system.LinuxDistroUbuntu, "apt")
-	result, err := RunInstall([]string{"--dry-run"}, detection)
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, detection)
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}
@@ -941,7 +745,7 @@ func TestRunInstallLinuxDryRunSkipsVerification(t *testing.T) {
 
 func TestRunInstallLinuxDryRunPlatformDecisionRendersCorrectly(t *testing.T) {
 	detection := linuxDetectionResult(system.LinuxDistroArch, "pacman")
-	result, err := RunInstall([]string{"--dry-run"}, detection)
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, detection)
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}
@@ -1022,7 +826,7 @@ func TestRunInstallMacOSStillResolvesBrewCommands(t *testing.T) {
 
 func TestRunInstallMacOSDryRunPlatformDecision(t *testing.T) {
 	detection := macOSDetectionResult()
-	result, err := RunInstall([]string{"--dry-run"}, detection)
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, detection)
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}

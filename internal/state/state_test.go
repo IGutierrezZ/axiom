@@ -145,8 +145,8 @@ func TestMergeAgents(t *testing.T) {
 		{
 			name:      "empty existing state gets new agent",
 			existing:  InstallState{},
-			newAgents: []string{"pi"},
-			wantIDs:   []string{"pi"},
+			newAgents: []string{"cursor"},
+			wantIDs:   []string{"cursor"},
 		},
 		{
 			name:      "existing single agent plus new agent appended",
@@ -163,8 +163,8 @@ func TestMergeAgents(t *testing.T) {
 		{
 			name:      "existing multiple agents plus new agent appended",
 			existing:  InstallState{InstalledAgents: []string{"opencode", "vscode-copilot", "codex"}},
-			newAgents: []string{"pi"},
-			wantIDs:   []string{"opencode", "vscode-copilot", "codex", "pi"},
+			newAgents: []string{"cursor"},
+			wantIDs:   []string{"opencode", "vscode-copilot", "codex", "cursor"},
 		},
 		{
 			name: "model_assignments preserved across merge",
@@ -175,8 +175,8 @@ func TestMergeAgents(t *testing.T) {
 				ModelAssignments:         existingAssignments,
 				ClaudeModelAssignments:   existingClaude,
 			},
-			newAgents: []string{"pi"},
-			wantIDs:   []string{"opencode", "pi"},
+			newAgents: []string{"cursor"},
+			wantIDs:   []string{"opencode", "cursor"},
 		},
 	}
 

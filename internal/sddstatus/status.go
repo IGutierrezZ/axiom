@@ -289,7 +289,7 @@ type ContextModeProjection struct {
 // expose: the repo-relative archive folder for OpenSpec
 // (openspec/changes/archive/YYYY-MM-DD-<change>), the archive report topic key
 // for Engram (sdd/<change>/archive-report). When present, NextRecommended is
-// "archived", no phase remains, and nothing is blocked (#4002; gentle-pi#538
+// "archived", no phase remains, and nothing is blocked (#4002; #538
 // ships the same contract).
 type ArchivedProjection struct {
 	Path string `json:"path"`
@@ -559,13 +559,7 @@ func resolveStatus(options ResolveOptions, workspaceRoot string) (Status, error)
 	if err != nil {
 		return status, err
 	}
-	// A hybrid workspace is ONE declared store. Reporting engram for the change
-	// that happened to resolve from the Engram half, and openspec for the one
-	// that resolved from disk, is the same inference-over-declaration defect in
-	// a different direction.
-	if declaredOK && declared == ArtifactStoreHybrid && status.ArtifactStore != ArtifactStoreNone {
-		status.ArtifactStore = ArtifactStoreHybrid
-	}
+	reportArtifactStore(&status, declared, declaredOK)
 	return status, nil
 }
 

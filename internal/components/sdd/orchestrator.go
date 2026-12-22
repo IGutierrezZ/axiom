@@ -117,12 +117,11 @@ func composeOrchestratorPrompt(agent model.AgentID, options ...OrchestratorRende
 	if policy := renderOpenCodeBackgroundPolicy(agent, renderOptions); policy != "" {
 		content = appendOpenCodeBackgroundPolicy(content, policy)
 	}
-	content = replacePiClosedSingleSelectRoute(content, agent)
 	content = renderManagedAssetBodyFromContent(path, content)
 	return bindRuntimeAgentIdentity(content, agent)
 }
 
-// Generic is also consumed by Pi and Trae. Select by identity,
+// Generic is also consumed by Trae. Select by identity,
 // not asset path, so this cohort cannot change deferred runtime prompts.
 // Kiro usa la plantilla genérica, como VS Code Copilot y Copilot CLI, y entra en
 // la cohorte con ellos.
@@ -152,7 +151,7 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 	}
 	for _, section := range []struct{ start, end, body string }{
 		{"### Artifact Store Policy", "### Commands", "The session artifact store is always `hybrid` and is never asked. Pass the `artifactStore` that `axiom sdd status` reports to every phase; never detect or default a separate choice."},
-		{"### Artifact Store Mode", "### Delivery Strategy", "Pass the `artifactStore` that `axiom sdd status` reports as `artifact_store.mode` to every sub-agent launch; the session `hybrid` never overrides it."},
+		{"### Artifact Store Mode", "### Delivery Strategy", "Pass the `artifactStore` that `axiom sdd status` reports as `artifact_store.mode` to every sub-agent launch: `hybrid` when `openspec/config.yaml` declares nothing or declares `openspec`. When Engram is unavailable, phases keep the files, report the Engram copy as pending, and continue."},
 	} {
 		if agent == model.AgentCodex && section.start == "### Artifact Store Policy" {
 			const tableHeading = "### Artifact store (engram default)\n"
@@ -184,9 +183,6 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 		old, new string
 	}{
 		{[]model.AgentID{model.AgentCursor}, "**Interactive** is the default behavior", "**Interactive** uses the preflight choice"},
-		// Copilot CLI y Kiro usan la misma plantilla genérica que VS Code Copilot,
-		// así que llevan la misma cláusula de origen.
-		{[]model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentKiro}, "Artifact store: default `engram` when available.", "Artifact store: use the `artifactStore` that `axiom sdd status` reports."},
 	} {
 		want := 0
 		if slices.Contains(replacement.agents, agent) {
@@ -218,21 +214,6 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 		panic(err)
 	}
 	return projected
-}
-
-const genericFallbackOnlyNativeRoute = "- Native route: This variant has no classified native question UI for this contract; always use the plain chat or terminal fallback below. When the closed domain of a single-select envelope is unrepresentable here, fall through to the Fallback clause below."
-
-// piClosedSingleSelectNativeRoute is the Pi route for a strictly closed single-select envelope.
-const piClosedSingleSelectNativeRoute = "- Native route: For every strictly closed single-select envelope, use ask_user_choice only when the interactive Pi TUI can represent its complete one-question 2-4 ordered-option domain. Pass each user-facing label and description with the envelope-owned canonical option token as value. The selector returns exactly one value; map it to the exact envelope-owned choice once, then select any envelope-owned continuation or invocation once where present. It has no custom/free-text or multi-select path. If the native TUI is unavailable or the envelope is not exactly representable, use the complete chat fallback. ask_user_question is the external open/free-text questionnaire and must not be used for a closed domain; open/free-text questionnaires may use ask_user_question when exactly representable."
-
-func replacePiClosedSingleSelectRoute(content string, agent model.AgentID) string {
-	if agent != model.AgentPi {
-		return content
-	}
-	if count := strings.Count(content, genericFallbackOnlyNativeRoute); count != 1 {
-		panic(fmt.Sprintf("sdd: Pi native route source clause count = %d, want 1", count))
-	}
-	return strings.Replace(content, genericFallbackOnlyNativeRoute, piClosedSingleSelectNativeRoute, 1)
 }
 
 func composeOpenCodeOrchestratorPrompt(agent model.AgentID, options ...OrchestratorRenderOptions) (string, error) {

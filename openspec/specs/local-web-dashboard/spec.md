@@ -386,11 +386,11 @@ El servidor del Dashboard NO DEBE exponer el endpoint `/api/project/review-mode`
 - **ENTONCES** no existe `reviewmode.js` ni ninguna referencia a él en las páginas
 ### Requirement: Endpoint de Agentes del Proyecto Activo (RF-WEB-13)
 
-El servidor DEBE responder a `GET /api/agents` con la lista de agentes del catálogo de Axiom, en el orden del catálogo, y para cada uno: su identificador y nombre, si Axiom lo admite (`supported`, agente seleccionable), si se detecta en el equipo (`detected`, su carpeta de configuración global existe), si está instalado en el proyecto activo (`installed`), si admite el ámbito workspace (`workspace`) y, cuando no se puede instalar en el proyecto, el motivo en castellano (`reason`). La respuesta DEBE indicar además la raíz del proyecto activo, si esa raíz es un proyecto de Axiom (`project`, tiene en sí misma un marcador de workspace) y si el estado del proyecto registra su lista de agentes (`recorded`). Un agente solo figura como instalado cuando el proyecto ha registrado su lista (`installed_agents` no nulo en `.axiom/state.json` del proyecto) y lo incluye: la lista del estado global no cuenta. La consulta es de solo lectura y NO DEBE ejecutar subprocesos ni escribir ficheros. Si el estado del proyecto no se puede leer, la respuesta DEBE ser `200` con el motivo en `state_error` y ningún agente marcado como instalado.
+El servidor DEBE responder a `GET /api/agents` con la lista de agentes del catálogo de Axiom, en el orden del catálogo, y para cada uno: su identificador y nombre, si Axiom lo admite (`supported`, agente seleccionable), si se detecta en el equipo (`detected`, según RF-TUI-04 de `axiom-tui-branding`), si está instalado en el proyecto activo (`installed`), si admite el ámbito workspace (`workspace`) y, cuando no se puede instalar en el proyecto, el motivo en castellano (`reason`). La respuesta DEBE indicar además la raíz del proyecto activo, si esa raíz es un proyecto de Axiom (`project`, tiene en sí misma un marcador de workspace) y si el estado del proyecto registra su lista de agentes (`recorded`). Un agente solo figura como instalado cuando el proyecto ha registrado su lista (`installed_agents` no nulo en `.axiom/state.json` del proyecto) y lo incluye: la lista del estado global no cuenta. La consulta es de solo lectura y NO DEBE ejecutar subprocesos ni escribir ficheros. Si el estado del proyecto no se puede leer, la respuesta DEBE ser `200` con el motivo en `state_error` y ningún agente marcado como instalado.
 
 #### Scenario: Las tres marcas de cada agente
 
-- **DADO** un proyecto activo cuyo estado registra `installed_agents: ["claude-code"]` y un equipo donde existe la configuración global de Claude Code y de Cursor
+- **DADO** un proyecto activo cuyo estado registra `installed_agents: ["claude-code"]` y un equipo donde se detectan Claude Code y Cursor
 - **CUANDO** se solicita `GET /api/agents`
 - **ENTONCES** la respuesta es `200` y `recorded` es verdadero
 - **Y** `claude-code` figura como admitido, detectado e instalado
@@ -410,10 +410,10 @@ El servidor DEBE responder a `GET /api/agents` con la lista de agentes del catá
 
 ### Requirement: Instalar un Agente en el Proyecto Activo desde el Dashboard (RF-WEB-14)
 
-El servidor DEBE exponer `POST /api/agents/install` con un cuerpo `{"agent": "<id>"}` que instala ese único agente en el proyecto activo con el mismo núcleo que `axiom install --scope workspace --agent <id>`, sin depender del directorio actual del proceso. La instalación DEBE añadir el agente a `installed_agents` del estado del proyecto sin quitar los ya registrados. Antes de escribir nada, el servidor DEBE rechazar con `400` y el motivo un agente vacío, desconocido, no seleccionable o sin modo workspace, y con `409` una petición cuya raíz activa no es un proyecto de Axiom (sin marcador de workspace en ella). Un fallo de la instalación DEBE responder `500` con `success: false`, un `message` que nombra el agente y en `error` el mensaje de error interno con su referencia; la causa real (la orden que falló y por qué) DEBE conservarse en `ui.log` bajo esa referencia. Las instalaciones concurrentes DEBEN ejecutarse de una en una.
+El servidor DEBE exponer `POST /api/agents/install` con un cuerpo `{"agent": "<id>"}` que instala ese único agente en el proyecto activo con el mismo núcleo que `axiom install --scope workspace --agent <id>`, sin depender del directorio actual del proceso. La instalación DEBE añadir el agente a `installed_agents` del estado del proyecto sin quitar los ya registrados. Antes de escribir nada, el servidor DEBE rechazar con `400` y el motivo un agente vacío, desconocido, no seleccionable, sin modo workspace o no detectado en el equipo, y con `409` una petición cuya raíz activa no es un proyecto de Axiom (sin marcador de workspace en ella). Un fallo de la instalación DEBE responder `500` con `success: false`, un `message` que nombra el agente y en `error` el mensaje de error interno con su referencia; la causa real (la orden que falló y por qué) DEBE conservarse en `ui.log` bajo esa referencia. Las instalaciones concurrentes DEBEN ejecutarse de una en una.
 (Previously: el `error` del `500` llevaba la causa real en lugar de un mensaje genérico.)
 
-La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por agente, detectado en el equipo e instalado en el proyecto, y un botón «Instalar» en los que no están instalados. La lista DEBE omitir los agentes que Axiom no admite y los que no admiten el ámbito workspace, salvo que ya figuren instalados en el proyecto. El bloque DEBE ofrecer «Detectar de nuevo», que vuelve a consultar `GET /api/agents` y repinta solo ese bloque. Antes de llamar a la API de instalación, la interfaz DEBE pedir confirmación explicando que la instalación escribe en el repositorio y, según el agente, en la carpeta de usuario. Tras instalar, la interfaz DEBE refrescar la lista y el diagnóstico del Doctor.
+La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por agente, detectado en el equipo e instalado en el proyecto, y un botón «Instalar» en los detectados que no están instalados; en los no detectados DEBE indicar que hay que instalar antes el agente. La lista DEBE omitir los agentes que Axiom no admite y los que no admiten el ámbito workspace, salvo que ya figuren instalados en el proyecto. El bloque DEBE ofrecer «Detectar de nuevo», que vuelve a consultar `GET /api/agents` y repinta solo ese bloque. Antes de llamar a la API de instalación, la interfaz DEBE pedir confirmación explicando que la instalación escribe en el repositorio y, según el agente, en la carpeta de usuario. Tras instalar, la interfaz DEBE refrescar la lista y el diagnóstico del Doctor.
 
 #### Scenario: Instalar un agente lo registra sin pisar los demás
 
@@ -426,6 +426,13 @@ La pantalla Ecosistema DEBE mostrar un bloque «Agentes» con dos marcas por age
 
 - **DADO** un proyecto activo
 - **CUANDO** se envía `POST /api/agents/install` con `{"agent": "github-copilot-cli"}`
+- **ENTONCES** la respuesta es `400` con el motivo
+- **Y** no se ejecuta ninguna instalación
+
+#### Scenario: Un agente no detectado se rechaza antes de escribir
+
+- **DADO** un proyecto activo y un equipo donde no se detecta Cursor
+- **CUANDO** se envía `POST /api/agents/install` con `{"agent": "cursor"}`
 - **ENTONCES** la respuesta es `400` con el motivo
 - **Y** no se ejecuta ninguna instalación
 

@@ -13,7 +13,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/skillregistry"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 func claudeAdapter() agents.Adapter   { return claude.NewAdapter() }
@@ -203,9 +202,6 @@ func (a noSkillsAdapter) Agent() model.AgentID    { return "no-skills" }
 func (a noSkillsAdapter) Tier() model.SupportTier { return model.TierFull }
 func (a noSkillsAdapter) Detect(_ context.Context, _ string) (bool, string, string, bool, error) {
 	return false, "", "", false, nil
-}
-func (a noSkillsAdapter) InstallCommand(_ system.PlatformProfile) ([][]string, error) {
-	return nil, nil
 }
 func (a noSkillsAdapter) GlobalConfigDir(_ string) string  { return "" }
 func (a noSkillsAdapter) SystemPromptDir(_ string) string  { return "" }

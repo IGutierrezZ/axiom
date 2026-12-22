@@ -23,7 +23,7 @@ CONTEXT:
 - Current project: the `basename` of the detected workspace above.
 - Change name: $ARGUMENTS
 - Execution mode: ask/cache per orchestrator
-- Artifact store mode: ask/cache per orchestrator; do not hardcode Engram
+- Artifact store mode: the `artifactStore` that `axiom sdd status` reports; never ask it and never hardcode one
 - Delivery strategy: never asked; `single-pr` unless the person asks for chained PRs
 
 ENGRAM NOTE:

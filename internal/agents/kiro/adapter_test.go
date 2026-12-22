@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 func lookPathWith(found map[string]string, failure error) func(string) (string, error) {
@@ -175,13 +174,5 @@ func TestStrategiesAndCapabilities(t *testing.T) {
 	}
 	if a.SettingsPath(filepath.Join("home", "persona")) != "" {
 		t.Errorf("SettingsPath debe estar vacío: Axiom no escribe en un settings.json de Kiro")
-	}
-}
-
-func TestInstallCommandIsNotInstallable(t *testing.T) {
-	_, err := NewAdapter().InstallCommand(system.PlatformProfile{})
-	var notInstallable AgentNotInstallableError
-	if !errors.As(err, &notInstallable) || notInstallable.Agent != model.AgentKiro {
-		t.Fatalf("InstallCommand() error = %v, want AgentNotInstallableError", err)
 	}
 }

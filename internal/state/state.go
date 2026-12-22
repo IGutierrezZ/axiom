@@ -196,11 +196,6 @@ type InstallState struct {
 
 	BackgroundIntent model.OpenCodeBackgroundIntent `json:"opencode_background_subagents,omitempty"`
 
-	// PiBackgroundIntent is the managed Pi background-subagent choice. It is
-	// persisted separately from the OpenCode field because each key is part of
-	// an independent state contract.
-	PiBackgroundIntent model.PiBackgroundIntent `json:"pi_background_subagents,omitempty"`
-
 	// UpstreamVersion records the upstream version this fork is reconciled
 	// against. Only NewInstallState sets it, to DefaultUpstreamVersion: Write
 	// and WriteReconciled never invent the field and never overwrite a value
@@ -357,9 +352,8 @@ func MergeAgents(existing InstallState, newAgents []string) InstallState {
 		LastUpdateCheck:             existing.LastUpdateCheck,
 		PendingSync:                 existing.PendingSync,
 
-		BackgroundIntent:   existing.BackgroundIntent,
-		PiBackgroundIntent: existing.PiBackgroundIntent,
-		UpstreamVersion:    existing.UpstreamVersion,
+		BackgroundIntent: existing.BackgroundIntent,
+		UpstreamVersion:  existing.UpstreamVersion,
 	}
 }
 

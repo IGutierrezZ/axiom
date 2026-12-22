@@ -8,7 +8,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 type mockAdapter struct {
@@ -23,12 +22,11 @@ func (m mockAdapter) CapabilityManifest() capabilitymanifest.AgentCapabilityMani
 func (m mockAdapter) Detect(_ context.Context, _ string) (bool, string, string, bool, error) {
 	return false, "", "", false, nil
 }
-func (m mockAdapter) InstallCommand(system.PlatformProfile) ([][]string, error) { return nil, nil }
-func (m mockAdapter) GlobalConfigDir(_ string) string                           { return "" }
-func (m mockAdapter) SystemPromptDir(_ string) string                           { return "" }
-func (m mockAdapter) SystemPromptFile(_ string) string                          { return "" }
-func (m mockAdapter) SkillsDir(_ string) string                                 { return "" }
-func (m mockAdapter) SettingsPath(_ string) string                              { return "" }
+func (m mockAdapter) GlobalConfigDir(_ string) string  { return "" }
+func (m mockAdapter) SystemPromptDir(_ string) string  { return "" }
+func (m mockAdapter) SystemPromptFile(_ string) string { return "" }
+func (m mockAdapter) SkillsDir(_ string) string        { return "" }
+func (m mockAdapter) SettingsPath(_ string) string     { return "" }
 func (m mockAdapter) SystemPromptStrategy() model.SystemPromptStrategy {
 	return model.StrategyMarkdownSections
 }

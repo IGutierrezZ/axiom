@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 func TestDetect(t *testing.T) {
@@ -104,15 +103,6 @@ func TestStrategies(t *testing.T) {
 
 	if got := a.MCPStrategy(); got != model.StrategyMCPConfigFile {
 		t.Fatalf("MCPStrategy() = %v, want %v", got, model.StrategyMCPConfigFile)
-	}
-}
-
-func TestDesktopAppNotAutoInstallable(t *testing.T) {
-	a := NewAdapter()
-
-	_, err := a.InstallCommand(system.PlatformProfile{})
-	if err == nil {
-		t.Fatalf("InstallCommand() should return error for desktop app")
 	}
 }
 

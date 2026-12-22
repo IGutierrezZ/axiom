@@ -119,7 +119,7 @@ func TestPostUpdateSync_IsSyncingWhileItRunsAndVisibleOverHTTP(t *testing.T) {
 
 func TestPostUpdateSync_FailureShowsTheErrorAndTheManualCommand(t *testing.T) {
 	stubRunAppArgs(t, func(_ []string, out io.Writer) error {
-		_, _ = io.WriteString(out, "pi: fallo parcial")
+		_, _ = io.WriteString(out, "kiro: fallo parcial")
 		return errors.New("sync abortado")
 	})
 	svc := postUpdateService(t)

@@ -7,7 +7,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 type statResult struct {
@@ -72,10 +71,6 @@ func (a *Adapter) Detect(_ context.Context, homeDir string) (bool, string, strin
 
 func (a *Adapter) CapabilityManifest() capabilitymanifest.AgentCapabilityManifest {
 	return capabilitymanifest.MustForAgent(model.AgentAntigravity)
-}
-
-func (a *Adapter) InstallCommand(_ system.PlatformProfile) ([][]string, error) {
-	return nil, AgentNotInstallableError{Agent: model.AgentAntigravity}
 }
 
 // --- Config paths ---
@@ -165,14 +160,6 @@ func (a *Adapter) SupportsSystemPrompt() bool {
 
 func (a *Adapter) SupportsMCP() bool {
 	return a.CapabilityManifest().Features.MCP
-}
-
-type AgentNotInstallableError struct {
-	Agent model.AgentID
-}
-
-func (e AgentNotInstallableError) Error() string {
-	return "agent " + string(e.Agent) + " is managed by Antigravity and cannot be auto-installed"
 }
 
 func defaultStat(path string) statResult {

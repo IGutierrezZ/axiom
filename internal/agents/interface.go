@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // Capability tags for adapter feature checks.
@@ -22,7 +21,6 @@ type Adapter interface {
 	Detect(ctx context.Context, homeDir string) (installed bool, binaryPath string, configPath string, configFound bool, err error)
 
 	// Installation
-	InstallCommand(profile system.PlatformProfile) ([][]string, error)
 
 	// Config paths — components use these instead of hardcoding paths per agent.
 	GlobalConfigDir(homeDir string) string

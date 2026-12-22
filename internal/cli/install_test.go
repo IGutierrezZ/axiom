@@ -62,13 +62,13 @@ func TestModelAssignmentsToStatePreservesEffort(t *testing.T) {
 }
 
 func TestNormalizeInstallFlagsDefaults(t *testing.T) {
-	input, err := NormalizeInstallFlags(InstallFlags{}, system.DetectionResult{})
+	input, err := NormalizeInstallFlags(InstallFlags{}, makeDetectionWithAgents("claude-code", "cursor"))
 	if err != nil {
 		t.Fatalf("NormalizeInstallFlags() error = %v", err)
 	}
 
 	want := model.Selection{
-		Agents: []model.AgentID{model.AgentClaudeCode, model.AgentOpenCode, model.AgentGeminiCLI, model.AgentCodex, model.AgentCursor, model.AgentVSCodeCopilot, model.AgentAntigravity, model.AgentPi, model.AgentTrae, model.AgentGitHubCopilotCLI, model.AgentKiro},
+		Agents: []model.AgentID{model.AgentClaudeCode, model.AgentCursor},
 		Components: []model.ComponentID{
 			model.ComponentEngram,
 			model.ComponentSDD,
@@ -109,39 +109,6 @@ func TestNormalizeInstallFlagsChannelBeta(t *testing.T) {
 	}
 	if input.Channel != channel.ChannelBeta {
 		t.Fatalf("Channel = %q, want %q", input.Channel, channel.ChannelBeta)
-	}
-}
-
-func TestNormalizeInstallFlagsPiOnlyDefaultsToEngramAndPersona(t *testing.T) {
-	input, err := NormalizeInstallFlags(InstallFlags{
-		Agents: []string{string(model.AgentPi)},
-	}, system.DetectionResult{})
-	if err != nil {
-		t.Fatalf("NormalizeInstallFlags() error = %v", err)
-	}
-
-	wantAgents := []model.AgentID{model.AgentPi}
-	if !reflect.DeepEqual(input.Selection.Agents, wantAgents) {
-		t.Fatalf("agents = %#v, want %#v", input.Selection.Agents, wantAgents)
-	}
-	wantComponents := []model.ComponentID{model.ComponentEngram, model.ComponentPersona}
-	if !reflect.DeepEqual(input.Selection.Components, wantComponents) {
-		t.Fatalf("components = %#v, want %#v", input.Selection.Components, wantComponents)
-	}
-}
-
-func TestNormalizeInstallFlagsPiOnlyRespectsExplicitComponents(t *testing.T) {
-	input, err := NormalizeInstallFlags(InstallFlags{
-		Agents:     []string{string(model.AgentPi)},
-		Components: []string{string(model.ComponentEngram)},
-	}, system.DetectionResult{})
-	if err != nil {
-		t.Fatalf("NormalizeInstallFlags() error = %v", err)
-	}
-
-	want := []model.ComponentID{model.ComponentEngram}
-	if !reflect.DeepEqual(input.Selection.Components, want) {
-		t.Fatalf("components = %#v, want %#v", input.Selection.Components, want)
 	}
 }
 
@@ -234,7 +201,7 @@ func TestNormalizeInstallFlagsSDDModeInvalid(t *testing.T) {
 }
 
 func TestRunInstallDryRunSkipsExecution(t *testing.T) {
-	result, err := RunInstall([]string{"--dry-run"}, system.DetectionResult{})
+	result, err := RunInstall([]string{"--dry-run", "--agent", "claude-code"}, system.DetectionResult{})
 	if err != nil {
 		t.Fatalf("RunInstall() error = %v", err)
 	}
@@ -259,7 +226,7 @@ func TestRunInstallDryRunSkipsExecution(t *testing.T) {
 func makeDetectionWithAgents(present ...string) system.DetectionResult {
 	var configs []system.ConfigState
 	// Full canonical agent set — mirrors knownAgentConfigDirs in config_scan.go.
-	known := []string{"claude-code", "opencode", "gemini-cli", "cursor", "vscode-copilot", "codex", "antigravity", "qwen-code", "pi", "trae-ide", "github-copilot-cli", "kiro"}
+	known := []string{"claude-code", "opencode", "gemini-cli", "cursor", "vscode-copilot", "codex", "antigravity", "qwen-code", "trae-ide", "github-copilot-cli", "kiro"}
 	presentSet := make(map[string]bool, len(present))
 	for _, p := range present {
 		presentSet[p] = true
@@ -313,7 +280,6 @@ func TestDefaultAgentsFromDetection_AllAgentsMappedCorrectly(t *testing.T) {
 		{"vscode-copilot", model.AgentVSCodeCopilot},
 		{"codex", model.AgentCodex},
 		{"antigravity", model.AgentAntigravity},
-		{"pi", model.AgentPi},
 		{"trae-ide", model.AgentTrae},
 		{"kiro", model.AgentKiro},
 	}

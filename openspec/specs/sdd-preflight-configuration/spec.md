@@ -709,8 +709,8 @@ El retro-sellado `seal --infer` queda exento de esta comprobación (RF-KOF-04 de
 
 ### Requirement: La Doctrina del Orquestador Fija el Almacén `hybrid` y Hace que la Topología Decida el Ritmo (RF-PRE-12)
 
-La doctrina de los orquestadores SDD de todos los runtimes (incluidas las reescrituras que hace el instalador para los runtimes de reserva) y el contrato de persistencia compartido DEBEN declarar el almacén de artefactos `hybrid` como fijo: NO DEBEN indicar al orquestador que pregunte el almacén, ni que elija `engram` o `none` según la disponibilidad de Engram. Del mismo modo DEBEN declarar la estrategia de entrega `single-pr` como fija en el pre-vuelo: NO DEBEN indicar al orquestador que pregunte la estrategia de PR. La sección «Execution Mode» NO DEBE decir que por defecto el ritmo es automático: DEBE indicar que lo decide la topología (en `multirepo`, con paradas y reviews por bloque; en `monorepo-embedded`, el ritmo elegido en el pre-vuelo). El texto DEBE ser idéntico en todos los runtimes que lo proyectan. Las fases SDD siguen usando el almacén que devuelve `axiom sdd status` (autoridad nativa del binario): el valor por defecto de `status` sin `artifact_store` declarado sigue siendo `openspec` y NO cambia.
-(Previously: solo fijaba el almacén `hybrid` y el ritmo por topología; la estrategia de PR se preguntaba)
+La doctrina de los orquestadores SDD de todos los runtimes (incluidas las reescrituras que hace el instalador para los runtimes de reserva) y el contrato de persistencia compartido DEBEN declarar el almacén de artefactos `hybrid` como fijo: NO DEBEN indicar al orquestador que pregunte el almacén, ni que elija `engram` o `none` según la disponibilidad de Engram. Del mismo modo DEBEN declarar la estrategia de entrega `single-pr` como fija en el pre-vuelo: NO DEBEN indicar al orquestador que pregunte la estrategia de PR. La sección «Execution Mode» NO DEBE decir que por defecto el ritmo es automático: DEBE indicar que lo decide la topología (en `multirepo`, con paradas y reviews por bloque; en `monorepo-embedded`, el ritmo elegido en el pre-vuelo). El texto DEBE ser idéntico en todos los runtimes que lo proyectan. Los artefactos SDD se guardan siempre en OpenSpec y en Engram. Las fases SDD usan el almacén que devuelve `axiom sdd status` (autoridad nativa del binario), y `status` DEBE informar `hybrid` cuando el proyecto no declara `artifact_store` y cuando declara `openspec`, también en un estado bloqueado o archivado; las instrucciones de fase (`--instructions`) DEBEN nombrar ese mismo almacén. Informar `hybrid` NO cambia de dónde lee `status`: en esos dos casos resuelve el cambio desde sus ficheros, y con `openspec` declarado NO DEBE consultar Engram. Un cambio que solo existe en Engram, en un proyecto sin declaración que lo tiene habilitado, se sigue informando como `engram`. Si Engram no está disponible, la fase DEBE conservar los ficheros, declarar pendiente la copia de Engram y continuar.
+(Previously: el valor por defecto de `status` sin `artifact_store` declarado era `openspec`, y las fases guardaban solo ficheros)
 
 #### Scenario: La doctrina no pregunta el almacén ni elige `engram` o `none`
 
@@ -739,11 +739,26 @@ La doctrina de los orquestadores SDD de todos los runtimes (incluidas las reescr
 - **CUANDO** se regeneran y se comparan
 - **ENTONCES** el texto de almacén, de entrega y de ritmo es el mismo en todos
 
-#### Scenario: El valor por defecto de `status` no cambia
+#### Scenario: Sin declaración, `status` informa `hybrid` y lee los ficheros
 
-- **DADO** un proyecto sin `artifact_store` declarado en `openspec/config.yaml`
+- **DADO** un proyecto sin `artifact_store` declarado en `openspec/config.yaml` y con un cambio activo en `openspec/changes`
+- **CUANDO** se ejecuta `axiom sdd status --json --instructions`
+- **ENTONCES** el almacén informado es `hybrid`, también en las instrucciones de fase
+- **Y** las rutas de los artefactos son las de los ficheros del cambio
+- **Y** no se consulta Engram
+
+#### Scenario: `openspec` declarado también se informa como `hybrid`
+
+- **DADO** un proyecto con `artifact_store: openspec`, una carpeta `.engram` y datos del mismo cambio en Engram
 - **CUANDO** se ejecuta `axiom sdd status --json`
-- **ENTONCES** el almacén resuelto sigue siendo `openspec`
+- **ENTONCES** el almacén informado es `hybrid`
+- **Y** el cambio se resuelve desde sus ficheros, sin consultar Engram
+
+#### Scenario: Un `none` declarado no se convierte en `hybrid`
+
+- **DADO** un proyecto con `artifact_store: none`
+- **CUANDO** se ejecuta `axiom sdd status --json`
+- **ENTONCES** el almacén informado no es `hybrid`
 
 ---
 

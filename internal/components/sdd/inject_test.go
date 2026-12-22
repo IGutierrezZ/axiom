@@ -126,13 +126,6 @@ func TestInjectMaterializesStatusContinuationContract(t *testing.T) {
 					}
 				}
 			})
-			if agent == model.AgentPi {
-				entries, err := os.ReadDir(home)
-				if err != nil || len(entries) != 0 || result.Changed || len(result.Files) != 0 || adapter.SupportsSystemPrompt() {
-					t.Fatalf("Pi no-injection route wrote files: %+v, %v, %v", result, entries, err)
-				}
-				return // No Pi host-execution claim.
-			}
 			read := func(path string) string {
 				t.Helper()
 				data, err := os.ReadFile(path)
@@ -210,7 +203,6 @@ func TestSDDOrchestratorAssetSelectionCoversSupportedAgents(t *testing.T) {
 		{model.AgentCodex, "codex/sdd-orchestrator.md"},
 		{model.AgentAntigravity, "antigravity/sdd-orchestrator.md"},
 		{model.AgentQwenCode, "qwen/sdd-orchestrator.md"},
-		{model.AgentPi, "generic/sdd-orchestrator.md"},
 		{model.AgentTrae, "generic/sdd-orchestrator.md"},
 	}
 
@@ -7568,7 +7560,7 @@ func TestEnsureCodexBranchGuardHookRejectsUnexpectedHookSchema(t *testing.T) {
 }
 
 // RF-BRA-23: la instalación de Claude Code y de Codex entra por installSkillRegistryAutomation sin
-// alterar las demás rutas; Pi no recibe ninguna entrada y ningún repositorio recibe hooks de git.
+// alterar las demás rutas; ningún repositorio recibe hooks de git.
 func TestInstallSkillRegistryAutomationBranchGuardReachesClaudeAndCodexOnly(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -7611,20 +7603,6 @@ func TestInstallSkillRegistryAutomationBranchGuardReachesClaudeAndCodexOnly(t *t
 		t.Fatalf("la instalación de la guarda alteró los demás hooks de Claude:\n%s", text)
 	}
 	assertCodexSkillRegistryHandler(t, string(codexFirst))
-
-	// Pi no tiene canal demostrado: no recibe ninguna entrada ni escribe ningún fichero.
-	piAdapter, err := agents.NewAdapter(model.AgentPi)
-	if err != nil {
-		t.Fatalf("NewAdapter(pi): %v", err)
-	}
-	piHome := t.TempDir()
-	result, err := installSkillRegistryAutomation(piHome, piAdapter)
-	if err != nil || result.Changed || len(result.Files) != 0 {
-		t.Fatalf("Pi no recibe ninguna entrada: %+v err=%v", result, err)
-	}
-	if entries, err := os.ReadDir(piHome); err != nil || len(entries) != 0 {
-		t.Fatalf("Pi no debe escribir nada: %v err=%v", entries, err)
-	}
 
 	// Nunca hay hooks de git.
 	if entries, err := os.ReadDir(gitHooks); err != nil || len(entries) != 0 {

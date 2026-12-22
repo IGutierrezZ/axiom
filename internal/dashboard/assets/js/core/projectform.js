@@ -207,14 +207,15 @@ export function violationsFromError(err) {
 }
 
 // adapterOptions normaliza el catálogo de /api/adapters para pintarlo: los que no
-// admiten el modo workspace salen deshabilitados, con el motivo.
+// admiten el modo workspace y los que no están en el equipo salen deshabilitados, con
+// el motivo.
 export function adapterOptions(list) {
-  return (Array.isArray(list) ? list : []).map(item => ({
-    id: String(item.id),
-    name: String(item.name || item.id),
-    disabled: !item.workspace,
-    reason: item.workspace ? '' : String(item.reason || 'no admite el modo workspace')
-  }));
+  return (Array.isArray(list) ? list : []).map(item => {
+    let reason = '';
+    if (!item.workspace) reason = String(item.reason || 'no admite el modo workspace');
+    else if (item.detected === false) reason = 'no se detecta en este equipo';
+    return { id: String(item.id), name: String(item.name || item.id), disabled: reason !== '', reason };
+  });
 }
 
 // adapterWarning devuelve el aviso a mostrar tras el alta cuando el proyecto se creó

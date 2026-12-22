@@ -50,6 +50,7 @@ Cada retirada publica una nota en `docs/releases/notas-retirada-<tema>.md` con:
 | GGA y lápidas de telemetría | v3.9.0 | [notas-retirada-gga-telemetria.md](releases/notas-retirada-gga-telemetria.md) |
 | Arranque mínimo (TUI, persona heredada, presets, temas, logo y agent builder) | v3.10.0 | [notas-retirada-arranque.md](releases/notas-retirada-arranque.md) |
 | `axiom knowledge` y `axiom semantic` | v3.10.0 | [notas-retirada-knowledge-semantic.md](releases/notas-retirada-knowledge-semantic.md) |
+| Pi, y configurar agentes que no están en el equipo | pendiente | [notas-retirada-pi.md](releases/notas-retirada-pi.md) |
 
 ## Notas de cambio de comportamiento
 

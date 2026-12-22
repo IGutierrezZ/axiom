@@ -145,7 +145,7 @@ func jsonStringListContains(value any, want string) bool {
 // agentes instalados en el proyecto: los skills, la aprobación de sus servidores MCP y
 // el `.code-workspace` de VS Code.
 func agentProjectDoctorChecks(opts doctor.Options, homeDir, workspaceDir string, installedAgents []string) []doctor.Check {
-	checks := skillsDoctorChecks(opts, installedAgents)
+	checks := skillsDoctorChecks(opts)
 	checks = append(checks, mcpApprovalDoctorChecks(homeDir, workspaceDir, installedAgents)...)
 	return append(checks, codeWorkspaceDoctorChecks(workspaceDir, installedAgents)...)
 }

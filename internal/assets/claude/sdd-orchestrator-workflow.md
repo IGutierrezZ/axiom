@@ -93,7 +93,7 @@ On gate failure, re-run the same phase exactly once with specific corrective fee
 
 ### Artifact Store Mode
 
-The artifact store is never asked: in Axiom the session store is always `hybrid`. Pass, as `artifact_store.mode` to every phase launch, the `artifactStore` and `artifactPaths` that `axiom sdd status` reports for the change; that native value (`openspec` when `openspec/config.yaml` declares nothing) is the authority phases persist to, and the session `hybrid` never overrides it. `axiom workspace validate` rejects a declared `engram` or `none`.
+The artifact store is never asked: in Axiom SDD artifacts are always saved to both OpenSpec and Engram, `hybrid`. Pass, as `artifact_store.mode` to every phase launch, the `artifactStore` and `artifactPaths` that `axiom sdd status` reports for the change: that native value (`hybrid` when `openspec/config.yaml` declares nothing or declares `openspec`) is the authority phases persist to. When Engram is unavailable, phases keep the files, report the Engram copy as pending, and continue. `axiom workspace validate` rejects a declared `engram` or `none`.
 
 ### Delivery Strategy
 

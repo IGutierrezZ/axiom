@@ -22,7 +22,7 @@ func TestSDDTaskResultPluginIsOpenCodeOnlyAndCanonicallySynced(t *testing.T) {
 	}{
 		{name: "OpenCode", agent: model.AgentOpenCode, wantPlugin: true, assetPath: "opencode/sdd-orchestrator.md"},
 		{name: "Claude Code", agent: model.AgentClaudeCode, assetPath: "claude/sdd-orchestrator.md"},
-		{name: "Pi", agent: model.AgentPi, assetPath: "generic/sdd-orchestrator.md"},
+		{name: "VS Code Copilot", agent: model.AgentVSCodeCopilot, assetPath: "generic/sdd-orchestrator.md"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gotPlugin := slices.Contains(managedOpenCodePluginNames(tc.agent), sddTaskResultPluginName)
@@ -30,7 +30,7 @@ func TestSDDTaskResultPluginIsOpenCodeOnlyAndCanonicallySynced(t *testing.T) {
 				t.Fatalf("managedOpenCodePluginNames(%q) contains %q = %t, want %t", tc.agent, sddTaskResultPluginName, gotPlugin, tc.wantPlugin)
 			}
 
-			if tc.agent == model.AgentClaudeCode || tc.agent == model.AgentPi {
+			if tc.agent == model.AgentClaudeCode || tc.agent == model.AgentVSCodeCopilot {
 				if got := sddOrchestratorAsset(tc.agent); got != tc.assetPath {
 					t.Fatalf("sddOrchestratorAsset(%q) = %q, want %q", tc.agent, got, tc.assetPath)
 				}

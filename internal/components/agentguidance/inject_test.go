@@ -76,9 +76,6 @@ func TestRemoteAuthorizationRetainsExistingPermissionMergeBehavior(t *testing.T)
 func TestRemoteAuthorizationPrimaryCarriers(t *testing.T) {
 	covered := 0
 	for _, agent := range catalog.AllAgents() {
-		if agent.ID == model.AgentPi {
-			continue // The install/sync step leaves package-owned Pi prompts untouched.
-		}
 		covered++
 		t.Run(string(agent.ID), func(t *testing.T) {
 			home := t.TempDir()
@@ -105,7 +102,7 @@ func TestRemoteAuthorizationPrimaryCarriers(t *testing.T) {
 		})
 	}
 	if covered != 11 {
-		t.Fatalf("covered %d non-Pi clients, want 11", covered)
+		t.Fatalf("covered %d clients, want 11", covered)
 	}
 }
 
