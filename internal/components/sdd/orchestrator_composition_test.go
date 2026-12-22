@@ -77,8 +77,6 @@ func TestFallbackSessionPreflightRejectsAmbiguousSource(t *testing.T) {
 		clause string
 	}{
 		{model.AgentCursor, "**Interactive** is the default behavior"},
-		{model.AgentVSCodeCopilot, "Artifact store: default `engram` when available."},
-		{model.AgentGitHubCopilotCLI, "Artifact store: default `engram` when available."},
 	} {
 		for _, mutation := range []string{"drifted default", tc.clause + "\n" + tc.clause} {
 			t.Run(string(tc.agent)+"/"+mutation, func(t *testing.T) {

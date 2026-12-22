@@ -559,13 +559,7 @@ func resolveStatus(options ResolveOptions, workspaceRoot string) (Status, error)
 	if err != nil {
 		return status, err
 	}
-	// A hybrid workspace is ONE declared store. Reporting engram for the change
-	// that happened to resolve from the Engram half, and openspec for the one
-	// that resolved from disk, is the same inference-over-declaration defect in
-	// a different direction.
-	if declaredOK && declared == ArtifactStoreHybrid && status.ArtifactStore != ArtifactStoreNone {
-		status.ArtifactStore = ArtifactStoreHybrid
-	}
+	reportArtifactStore(&status, declared, declaredOK)
 	return status, nil
 }
 

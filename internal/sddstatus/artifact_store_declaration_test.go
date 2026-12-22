@@ -54,8 +54,9 @@ func TestDeclaredEngramStoreSurvivesEmptyEngram(t *testing.T) {
 }
 
 // TestDeclaredOpenSpecStoreBeatsEngramDataPresence pins the other direction: a
-// workspace that declares openspec must stay openspec even when Engram data
-// and a .engram directory are both present.
+// workspace that declares openspec must be served from its files even when Engram
+// data and a .engram directory are both present. The reported store is hybrid,
+// because phases always persist to both stores (H-251).
 func TestDeclaredOpenSpecStoreBeatsEngramDataPresence(t *testing.T) {
 	root := t.TempDir()
 	seedReadyChange(t, root, "add-auth", "- [x] 1.1 Work\n")
@@ -71,8 +72,12 @@ func TestDeclaredOpenSpecStoreBeatsEngramDataPresence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
-	if status.ArtifactStore != ArtifactStoreOpenSpec {
-		t.Errorf("ArtifactStore = %q, want openspec", status.ArtifactStore)
+	if status.ArtifactStore != ArtifactStoreHybrid {
+		t.Errorf("ArtifactStore = %q, want hybrid", status.ArtifactStore)
+	}
+	wantTasks := filepath.Join(root, "openspec", "changes", "add-auth", "tasks.md")
+	if got := status.ArtifactPaths.Tasks; len(got) != 1 || got[0] != wantTasks {
+		t.Errorf("ArtifactPaths.Tasks = %v, want only the file %s", got, wantTasks)
 	}
 }
 

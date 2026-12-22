@@ -321,7 +321,7 @@ The gatekeeper runs in addition to the Mandatory Delegation Triggers; it never r
 
 ### Artifact Store Mode
 
-Pass the `artifactStore` that `axiom sdd status` reports as `artifact_store.mode` to every sub-agent launch; the session `hybrid` never overrides it.
+Pass the `artifactStore` that `axiom sdd status` reports as `artifact_store.mode` to every sub-agent launch: `hybrid` when `openspec/config.yaml` declares nothing or declares `openspec`. When Engram is unavailable, phases keep the files, report the Engram copy as pending, and continue.
 
 ### Delivery Strategy
 
