@@ -61,8 +61,8 @@ func TestNamedArchivedOpenSpecChangeProjectsPositiveTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
-	if status.ArtifactStore != ArtifactStoreOpenSpec {
-		t.Fatalf("ArtifactStore = %q, want %q", status.ArtifactStore, ArtifactStoreOpenSpec)
+	if status.ArtifactStore != ArtifactStoreHybrid {
+		t.Fatalf("ArtifactStore = %q, want %q", status.ArtifactStore, ArtifactStoreHybrid)
 	}
 	if status.ChangeName == nil || *status.ChangeName != "wave-one" {
 		t.Fatalf("ChangeName = %v, want wave-one", ptrValue(status.ChangeName))
