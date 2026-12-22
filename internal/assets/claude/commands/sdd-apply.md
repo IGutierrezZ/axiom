@@ -10,7 +10,7 @@ The sdd-apply skill (v2.0) supports TDD workflow (RED-GREEN-REFACTOR cycle) when
 CONTEXT:
 - Working directory: Detect agent-side before proceeding by running `git rev-parse --show-toplevel` with the Bash tool; if that fails, run `pwd` with the Bash tool.
 - Current project: Derive agent-side from the detected working directory basename. Do not use slash-command shell interpolation for this value.
-- Artifact store mode: engram
+- Artifact store: the `artifactStore` that `axiom sdd status [change] --cwd <repo> --json` reports. Never ask for it, detect it, or default it; if the status does not report one, say so and STOP. Pass it to the native sub-agent when delegating.
 
 TASK:
 Implement the remaining incomplete tasks for the active SDD change.
@@ -18,23 +18,15 @@ Implement the remaining incomplete tasks for the active SDD change.
 STATUS GATE:
 Read `{{AXIOM_SKILLS_DIR}}/_shared/sdd-status-contract.md` and produce structured status before acting. If `$ARGUMENTS` is missing or ambiguous, ask the user to choose and STOP. Do not guess. Continue only when status says apply is `ready`, spec/design/tasks exist, and `actionContext` allows implementation edits. If status reports `workspace-planning` with no allowed edit roots, STOP before launching apply or editing inline. Carry `contextFiles`, task progress, dependency states, and `actionContext` into the native sub-agent prompt when delegating.
 
-ENGRAM PERSISTENCE (artifact store mode: engram):
-CRITICAL: mem_search returns 300-char PREVIEWS, not full content. You MUST call mem_get_observation(id) for EVERY artifact.
-STEP A — SEARCH (get IDs only):
-  mem_search(query: "sdd/{change-name}/spec", project: "{project}") → save spec_id
-  mem_search(query: "sdd/{change-name}/design", project: "{project}") → save design_id
-  mem_search(query: "sdd/{change-name}/tasks", project: "{project}") → save tasks_id
-STEP A2 — CHECK PREVIOUS PROGRESS (before starting work):
-  mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}") → if found, save progress_id
-  - Previous apply-progress (if exists): `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")` → read and merge
-STEP B — RETRIEVE FULL CONTENT (mandatory):
-  mem_get_observation(id: spec_id) → full spec
-  mem_get_observation(id: design_id) → full design
-  mem_get_observation(id: tasks_id) → full tasks (keep tasks_id for updates)
-  IF progress_id exists: mem_get_observation(id: progress_id) → read previous progress, skip completed tasks, MERGE when saving
-Update tasks as you complete them:
-  mem_update(id: {tasks-observation-id}, content: "{updated tasks with [x] marks}")
-Save progress:
+PERSISTENCE:
+Follow `{{AXIOM_SKILLS_DIR}}/_shared/persistence-contract.md` for the reported `artifactStore`. With `hybrid`, write BOTH copies, the files and the Engram observation, and read each one back. If one write fails, keep the other and report the missing copy as partial persistence.
+Read each dependency at the locator native status reports in `artifactPaths`: a path is read as a file; a topic key needs mem_search followed by mem_get_observation(id), because mem_search returns 300-char PREVIEWS, not full content.
+Required: spec, design, and tasks (topic keys `sdd/{change-name}/spec`, `sdd/{change-name}/design`, `sdd/{change-name}/tasks`).
+Previous progress, before starting work: if apply-progress exists (topic key `sdd/{change-name}/apply-progress`), read it in full, skip completed tasks, and MERGE it when saving.
+Files copy: mark each completed task [x] in the tasks file and save the progress report as `apply-progress.md` in the change folder.
+Engram copy, as you complete tasks:
+  mem_search(query: "sdd/{change-name}/tasks", project: "{project}") → tasks_id
+  mem_update(id: {tasks_id}, content: "{updated tasks with [x] marks}")
   mem_save(title: "sdd/{change-name}/apply-progress", topic_key: "sdd/{change-name}/apply-progress", type: "architecture", project: "{project}", capture_prompt: false, content: "{progress report}")
   Set capture_prompt: false when the Engram tool schema supports it; if an older schema rejects or does not expose the field, omit it rather than failing.
 
