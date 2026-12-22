@@ -54,9 +54,9 @@ If any dependency is missing, STOP and propose `/sdd-new` or `/sdd-ff`; do not i
 
 Before executing any SDD command or meta-command, check whether `sdd-init` has run for this project:
 
-1. Search Engram: `mem_search(query: "sdd-init/{project}", project: "{project}")`.
-2. If found, proceed normally.
-3. If not found, run `sdd-init` first, then continue with the requested command.
+1. Use the `artifactStore` that `axiom sdd status` reports. In `openspec` mode, check project context and testing capabilities in `openspec/config.yaml` without calling Engram. In `engram` mode, search `sdd-init/{project}` in Engram. In `hybrid` mode, check both copies.
+2. If every copy you checked contains initialized project context and testing capabilities, proceed normally; a directory alone is not initialization evidence.
+3. If any of those copies is missing, delegate to `sdd-init` with the reported `artifactStore` as `artifact_store.mode`, then proceed. If Engram is unavailable in `hybrid` mode, rely on the files, report the Engram copy as pending, and continue. If the only selected store is unavailable, STOP and report it. Never silently change the reported store.
 
 This ensures testing capabilities, Strict TDD mode, and project context are available to later phases.
 

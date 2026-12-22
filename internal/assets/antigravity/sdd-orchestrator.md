@@ -106,9 +106,9 @@ Meta-commands (type directly — orchestrator handles them, will not appear in a
 
 Before executing ANY SDD command (`/sdd-new`, `/sdd-ff`, `/sdd-continue`, `/sdd-explore`, `/sdd-status`, `/sdd-apply`, `/sdd-verify`, `/sdd-archive`), check if `sdd-init` has been run for this project:
 
-1. Search Engram: `mem_search(query: "sdd-init/{project}", project: "{project}")`
-2. If found → init was done, proceed normally
-3. If NOT found → invoke the `sdd-init` phase subagent FIRST, THEN proceed with the requested command
+1. Use the `artifactStore` that `axiom sdd status` reports. In `openspec` mode, check project context and testing capabilities in `openspec/config.yaml` without calling Engram. In `engram` mode, search `sdd-init/{project}` in Engram. In `hybrid` mode, check both copies.
+2. If every copy you checked contains initialized project context and testing capabilities, proceed normally; a directory alone is not initialization evidence.
+3. If any of those copies is missing, invoke the `sdd-init` phase subagent with the reported `artifactStore` as `artifact_store.mode`, then proceed. If Engram is unavailable in `hybrid` mode, rely on the files, report the Engram copy as pending, and continue. If the only selected store is unavailable, STOP and report it. Never silently change the reported store.
 
 This ensures:
 

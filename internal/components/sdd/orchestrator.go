@@ -104,7 +104,7 @@ func substituteSharedOrchestratorSections(content string) string {
 func composeOrchestratorPrompt(agent model.AgentID, options ...OrchestratorRenderOptions) string {
 	path := sddOrchestratorAsset(agent)
 	// Shared sections resolve first: the fallback session preflight matches
-	// exact clauses (init lookup, execution-mode producers) that now live in
+	// exact clauses (execution-mode producers) that now live in
 	// shared bodies, so it has to see the expanded text, not the placeholder.
 	content := substituteSharedOrchestratorSections(assets.MustRead(path))
 	if usesFallbackSessionPreflight(agent) {
@@ -193,22 +193,6 @@ func composeFallbackSessionPreflight(content string, agent model.AgentID) string
 		}
 		content = strings.Replace(content, replacement.old, replacement.new, want)
 	}
-	// Match each runtime's complete source clause, never a permissive substring.
-	legacyInitAction := "run `sdd-init` FIRST (delegate to sdd-init sub-agent)"
-	initAction := "delegate to `sdd-init`"
-	switch agent {
-	case model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentQwenCode, model.AgentCodex, model.AgentKiro:
-	case model.AgentAntigravity:
-		legacyInitAction = "invoke the `sdd-init` phase subagent FIRST"
-		initAction = "invoke the `sdd-init` phase subagent"
-	default:
-		panic("sdd: unsupported fallback runtime: " + string(agent))
-	}
-	legacyInitLookup := "1. Search Engram: `mem_search(query: \"sdd-init/{project}\", project: \"{project}\")`\n2. If found → init was done, proceed normally\n3. If NOT found → " + legacyInitAction + ", THEN proceed with the requested command"
-	if strings.Count(content, legacyInitLookup) != 1 {
-		panic("sdd: missing or ambiguous fallback init lookup")
-	}
-	content = strings.Replace(content, legacyInitLookup, "1. Use the `artifactStore` that `axiom sdd status` reports. In `openspec` mode, check project context and testing capabilities in `openspec/config.yaml` without calling Engram. In `engram` mode, search `sdd-init/{project}` in Engram. In `hybrid` mode, check both stores.\n2. If the selected store contains initialized project context and testing capabilities, proceed normally; a directory alone is not initialization evidence.\n3. If initialization is missing, "+initAction+" with the cached `artifact_store.mode`, then proceed. If a selected backend is unavailable, STOP and report it; never silently change the reported store.", 1)
 	projected, err := projectSDDSessionPreflightWithTool(content, "### Native SDD Dispatcher Guard", "")
 	if err != nil {
 		panic(err)

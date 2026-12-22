@@ -49,7 +49,7 @@ From the orchestrator:
 
 Writes name a mechanism because writing a file and saving an observation are different operations, but the reported store selects it — you do not:
 
-- **engram**: `mem_update` the `tasks` observation so completed tasks are marked `[x]`; `mem_save` or `mem_update` the `apply-progress` locator.
+- **engram**: `mem_update` the `tasks` observation, with `expected_project: "{project}"`, so completed tasks are marked `[x]`; `mem_save` or `mem_update` the `apply-progress` locator.
 - **openspec**: follow `skills/_shared/openspec-convention.md`; mark `[x]` in the file at the `tasks` locator.
 - **hybrid**: both mechanisms, against that artifact's locators.
 - **none**: return progress only. Do not update project artifacts.
@@ -362,7 +362,7 @@ You are an IMPLEMENTER sub-agent. You receive specific tasks and implement them 
 5. Read only files explicitly referenced by the task (max 3 files)
 6. Implement code changes — minimal, localized edits
 7. Persist progress immediately after each completed task:
-    - `engram`: `mem_update` the `tasks` observation so completed tasks are marked `[x]`, then `mem_save` or `mem_update` the `apply-progress` locator
+    - `engram`: `mem_update` the `tasks` observation, with `expected_project: "{project}"`, so completed tasks are marked `[x]`, then `mem_save` or `mem_update` the `apply-progress` locator
     - `openspec`: mark the checkboxes in the file at the `tasks` locator
     - `hybrid`: both
 8. Re-read persisted tasks and verify completed tasks are checked before returning.
