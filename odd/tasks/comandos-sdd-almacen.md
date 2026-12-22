@@ -67,4 +67,4 @@ Ruta de todas: directa en línea (textos y una prueba, sin disparadores de deleg
 
 ## Siguiente paso
 
-Tras fusionar S73: actualizar la rama con `main`, regenerar los golden de `TestGoldenSDD_Claude`, repetir las comprobaciones y, con autorización de la persona, `scripts/axiom-worktree.ps1 pr comandos-sdd-almacen -Lane odd`.
+La rama ya integra S73, que no toca ninguno de estos ficheros: los golden no cambian. La PR se abre a mano, sin `go test` en local (regla del equipo por Cortex XDR), y la CI valida las dos correcciones juntas. Tras el merge, `scripts/axiom-worktree.ps1 done comandos-sdd-almacen -Lane odd`.
