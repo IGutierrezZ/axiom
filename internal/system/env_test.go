@@ -1,6 +1,9 @@
 package system
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLookupEnv(t *testing.T) {
 	const axiomKey = "AXIOM_TEST_VAR"
@@ -89,4 +92,20 @@ func TestGetenv(t *testing.T) {
 			t.Errorf("Getenv(%s) = %q, want empty string (no fallback)", unsetAxiom, got)
 		}
 	})
+}
+
+func TestRetiredChannelNotice(t *testing.T) {
+	for _, silent := range []string{"", "  ", "stable", "Stable"} {
+		t.Setenv(EnvChannelAxiom, silent)
+		if got := RetiredChannelNotice(); got != "" {
+			t.Errorf("RetiredChannelNotice() con %q = %q, se esperaba vacío", silent, got)
+		}
+	}
+	for _, retired := range []string{"beta", "nightly", "main"} {
+		t.Setenv(EnvChannelAxiom, retired)
+		got := RetiredChannelNotice()
+		if !strings.Contains(got, "AXIOM_CHANNEL="+retired) || !strings.Contains(got, "se ha retirado") {
+			t.Errorf("RetiredChannelNotice() con %q = %q, debe nombrar la variable y la retirada", retired, got)
+		}
+	}
 }

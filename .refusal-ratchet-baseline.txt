@@ -1,5 +1,4 @@
 internal/cli/codegraph.go	"unsafe CodeGraph root %q"
-internal/cli/engram_beta.go	"go env returned empty GOBIN and GOPATH"
 internal/cli/install.go	"unexpected install argument %q"
 internal/cli/restore.go	"no backups available to restore"
 internal/cli/restore.go	"no confirmation provided (use --yes to skip prompt)"

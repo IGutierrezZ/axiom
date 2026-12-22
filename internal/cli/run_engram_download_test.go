@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -605,83 +604,56 @@ func TestRunInstallMacOSEngramStillUsesBrew(t *testing.T) {
 	}
 }
 
-func TestRunInstallBetaEngramUsesMainGoInstallAndInstalledBinary(t *testing.T) {
+// TestRunInstallConAXIOM_CHANNELBetaDescargaEngramYAvisa: el canal beta se retiró.
+// Quien conserva la variable instala la versión publicada, sin compilar nada, y ve un
+// aviso que lo explica.
+func TestRunInstallConAXIOM_CHANNELBetaDescargaEngramYAvisa(t *testing.T) {
 	home := t.TempDir()
-	gobin := filepath.Join(home, "go-bin")
-	binaryName := "engram"
-	if runtime.GOOS == "windows" {
-		binaryName += ".exe"
-	}
-	betaEngram := filepath.Join(gobin, binaryName)
-
-	restoreCommand := runCommand
-	restoreLookPath := cmdLookPath
-	restoreGoEnv := goEnv
-	restorePath := os.Getenv("PATH")
-	restoreVerifyVersionCommand := verifyEngramVersionCommand
-	restoreProbeCommand := probeEngramProtocolFlagCommand
+	restoreHome, restoreCommand, restoreLookPath, restoreDownload := osUserHomeDir, runCommand, cmdLookPath, engramDownloadFn
+	restoreStderr := os.Stderr
 	t.Cleanup(func() {
-		runCommand = restoreCommand
-		cmdLookPath = restoreLookPath
-		goEnv = restoreGoEnv
-		os.Setenv("PATH", restorePath)
-		verifyEngramVersionCommand = restoreVerifyVersionCommand
-		probeEngramProtocolFlagCommand = restoreProbeCommand
+		osUserHomeDir, runCommand, cmdLookPath, engramDownloadFn = restoreHome, restoreCommand, restoreLookPath, restoreDownload
+		os.Stderr = restoreStderr
 	})
+	t.Setenv("PATH", os.Getenv("PATH"))
+	t.Setenv(system.EnvChannelAxiom, "beta")
 
-	cmdLookPath = func(name string) (string, error) {
-		if name == "engram" {
-			return "/usr/local/bin/engram", nil
-		}
-		return missingBinaryLookPath(name)
-	}
-	goEnv = func(keys ...string) (map[string]string, error) {
-		return map[string]string{"GOBIN": gobin, "GOPATH": filepath.Join(home, "go")}, nil
-	}
+	osUserHomeDir = func() (string, error) { return home, nil }
+	cmdLookPath = missingBinaryLookPath
 	recorder := &commandRecorder{}
 	runCommand = recorder.record
-	var versionCommand string
-	verifyEngramVersionCommand = func(command string) (string, error) {
-		versionCommand = command
-		return "engram 1.18.0", nil
+	downloads := 0
+	engramDownloadFn = func(system.PlatformProfile) (string, error) {
+		downloads++
+		return "/tmp/fake-engram", nil
 	}
-	var probeCommand string
-	probeEngramProtocolFlagCommand = func(_ context.Context, command string) (string, error) {
-		probeCommand = command
-		return "Usage: engram setup <slug> [--protocol=slim|full]\n", nil
-	}
-
-	detection := linuxDetectionResult(system.LinuxDistroUbuntu, "apt")
-	_, err := RunInstall(
-		[]string{"--agent", "opencode", "--component", "engram", "--channel", "beta"},
-		detection,
-	)
+	stderr, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
 	if err != nil {
-		t.Fatalf("RunInstall() error = %v", err)
+		t.Fatal(err)
+	}
+	defer stderr.Close()
+	os.Stderr = stderr
+
+	_, installErr := RunInstall([]string{"--agent", "opencode", "--component", "engram"}, linuxDetectionResult(system.LinuxDistroUbuntu, "apt"))
+	os.Stderr = restoreStderr
+	if installErr != nil {
+		t.Fatalf("RunInstall() error = %v", installErr)
 	}
 
-	commands := recorder.get()
-	foundGoInstall := false
-	foundSetupWithBetaBinary := false
-	for _, cmd := range commands {
-		if cmd == "go install github.com/Gentleman-Programming/engram/cmd/engram@main" {
-			foundGoInstall = true
-		}
-		if strings.HasPrefix(cmd, betaEngram+" setup ") {
-			foundSetupWithBetaBinary = true
+	if downloads != 1 {
+		t.Fatalf("descargas de Engram = %d, se esperaba 1", downloads)
+	}
+	for _, cmd := range recorder.get() {
+		if strings.Contains(cmd, "go install") {
+			t.Fatalf("la instalación no debe compilar nada, ejecutó: %s", cmd)
 		}
 	}
-	if !foundGoInstall {
-		t.Fatalf("expected beta engram go install from main, got commands: %v", commands)
+	printed, err := os.ReadFile(stderr.Name())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !foundSetupWithBetaBinary {
-		t.Fatalf("expected setup to use beta engram binary %q, got commands: %v", betaEngram, commands)
-	}
-	if versionCommand != betaEngram {
-		t.Fatalf("expected version gate to use beta engram binary %q, got %q", betaEngram, versionCommand)
-	}
-	if probeCommand != betaEngram {
-		t.Fatalf("expected protocol probe to use beta engram binary %q, got %q", betaEngram, probeCommand)
+	if !strings.Contains(string(printed), "AXIOM_CHANNEL=beta ya no tiene efecto") {
+		t.Fatalf("stderr = %q, falta el aviso del canal retirado", printed)
 	}
 }
 

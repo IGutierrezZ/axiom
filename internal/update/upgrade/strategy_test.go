@@ -1668,18 +1668,16 @@ func TestRunStrategy_ScriptUpgradeExecFailure(t *testing.T) {
 	}
 }
 
-// --- TestEngramBinaryUpgrade_ChannelRouting (Slice 3) ---
-
-// TestEngramBinaryUpgrade_StableChannelCallsDownloadFn verifies that when
-// AXIOM_CHANNEL is unset or "stable", engramBinaryUpgrade delegates to
-// engramDownloadFn (the release-download path) and NOT go install @main.
-func TestEngramBinaryUpgrade_StableChannelCallsDownloadFn(t *testing.T) {
+// TestEngramBinaryUpgrade_AlwaysDownloadsThePinnedBinary: Engram solo se actualiza
+// descargando el binario fijado; AXIOM_CHANNEL=beta ya no lo compila desde main.
+func TestEngramBinaryUpgrade_AlwaysDownloadsThePinnedBinary(t *testing.T) {
 	tests := []struct {
 		name   string
 		envVal string
 	}{
 		{name: "channel unset", envVal: ""},
 		{name: "channel explicit stable", envVal: "stable"},
+		{name: "retired beta channel", envVal: "beta"},
 	}
 
 	for _, tt := range tests {
@@ -1699,56 +1697,20 @@ func TestEngramBinaryUpgrade_StableChannelCallsDownloadFn(t *testing.T) {
 				return "/tmp/engram", nil
 			}
 
-			// go install must NOT be called for stable channel.
+			// No debe lanzarse ningún proceso: tampoco go install.
 			execCommand = func(name string, args ...string) *exec.Cmd {
-				t.Errorf("execCommand called unexpectedly for stable channel: %s %v", name, args)
+				t.Errorf("execCommand called unexpectedly: %s %v", name, args)
 				return mockCmd("echo", "unexpected")
 			}
 
 			profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
 			err := engramBinaryUpgrade(profile)
 			if err != nil {
-				t.Fatalf("engramBinaryUpgrade stable: unexpected error: %v", err)
+				t.Fatalf("engramBinaryUpgrade: unexpected error: %v", err)
 			}
 			if !downloadCalled {
-				t.Error("expected engramDownloadFn to be called for stable channel, but it was not")
+				t.Error("expected engramDownloadFn to be called, but it was not")
 			}
 		})
-	}
-}
-
-// TestEngramBinaryUpgrade_BetaChannelUsesGoInstallMain verifies that when
-// AXIOM_CHANNEL=beta, engramBinaryUpgrade delegates to
-// engramBetaInstallFn (the consolidated beta path, backed by
-// engram.DownloadPinnedBinary(profile, true) in production). The stable
-// engramDownloadFn must NOT be called.
-func TestEngramBinaryUpgrade_BetaChannelUsesGoInstallMain(t *testing.T) {
-	t.Setenv("AXIOM_CHANNEL", "beta")
-
-	origDownloadFn := engramDownloadFn
-	origBetaFn := engramBetaInstallFn
-	t.Cleanup(func() {
-		engramDownloadFn = origDownloadFn
-		engramBetaInstallFn = origBetaFn
-	})
-
-	engramDownloadFn = func(profile system.PlatformProfile) (string, error) {
-		t.Error("engramDownloadFn (stable path) must NOT be called for beta channel")
-		return "", nil
-	}
-
-	var betaCalled bool
-	engramBetaInstallFn = func(profile system.PlatformProfile) (string, error) {
-		betaCalled = true
-		return "/tmp/engram-beta", nil
-	}
-
-	profile := system.PlatformProfile{OS: "linux", PackageManager: "apt"}
-	err := engramBinaryUpgrade(profile)
-	if err != nil {
-		t.Fatalf("engramBinaryUpgrade beta: unexpected error: %v", err)
-	}
-	if !betaCalled {
-		t.Fatal("expected engramBetaInstallFn (beta path) to be called, but it was not")
 	}
 }

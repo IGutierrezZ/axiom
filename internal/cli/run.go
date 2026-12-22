@@ -21,7 +21,6 @@ import (
 	opencodeagent "github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 	"github.com/IGutierrezZ/axiom/v4/internal/backup"
-	"github.com/IGutierrezZ/axiom/v4/internal/channel"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/agentguidance"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/communitytool"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
@@ -63,7 +62,6 @@ var (
 	runCommand                   = executeCommand
 	cmdLookPath                  = exec.LookPath
 	streamCommandOutput          = true
-	goEnv                        = defaultGoEnv
 	installCommunityTool         = communitytool.Install
 	installCommunityToolWithHome = communitytool.InstallWithHome
 	injectSDD                    = sdd.Inject
@@ -76,11 +74,7 @@ var (
 
 	// engramDownloadFn is the function used to download the engram binary on non-brew platforms.
 	// Package-level var for testability — tests can replace this to avoid real HTTP calls.
-	// Always uses the stable (release) path; beta channel at install time is handled
-	// separately via installBetaEngramFromMain.
-	engramDownloadFn = func(profile system.PlatformProfile) (string, error) {
-		return engram.DownloadPinnedBinary(profile, false)
-	}
+	engramDownloadFn = engram.DownloadPinnedBinary
 
 	// verifyEngramVersion resolves the installed engram binary version, threaded
 	// into InjectOptions.Version (Decision 1 gate) and used to compute the
@@ -108,6 +102,9 @@ func RunInstall(args []string, detection system.DetectionResult) (InstallResult,
 	flags, err := ParseInstallFlags(args)
 	if err != nil {
 		return InstallResult{}, err
+	}
+	if notice := system.RetiredChannelNotice(); notice != "" {
+		fmt.Fprintln(os.Stderr, "AVISO: "+notice)
 	}
 
 	input, err := NormalizeInstallFlags(flags, detection)
@@ -238,7 +235,7 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 				"To install only into the current workspace, rerun with --scope=workspace.\n\n")
 	}
 	noteWorkspaceRoot(rootNotice)
-	runtime, err := newInstallRuntimeAt(homeDir, workspaceDir, input.Scope, input.Channel, input.Selection, resolved, profile)
+	runtime, err := newInstallRuntimeAt(homeDir, workspaceDir, input.Scope, input.Selection, resolved, profile)
 	if err != nil {
 		return result, err
 	}
@@ -450,39 +447,6 @@ func goInstallBinDir() string {
 	return filepath.Join("~", "go", "bin")
 }
 
-func defaultGoEnv(keys ...string) (map[string]string, error) {
-	args := append([]string{"env"}, keys...)
-	cmd := exec.Command("go", args...)
-	system.EnsureCommandDir(cmd)
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, err
-	}
-
-	lines := strings.Split(strings.TrimRight(string(out), "\r\n"), "\n")
-	values := make(map[string]string, len(keys))
-	for i, key := range keys {
-		if i < len(lines) {
-			values[key] = strings.TrimSpace(lines[i])
-		}
-	}
-	return values, nil
-}
-
-func prependToPath(dir string) error {
-	if dir == "" {
-		return nil
-	}
-	if isInPATH(dir) {
-		return nil
-	}
-	path := os.Getenv("PATH")
-	if path == "" {
-		return osSetenv("PATH", dir)
-	}
-	return osSetenv("PATH", dir+string(os.PathListSeparator)+path)
-}
-
 // isInPATH reports whether dir is present in the current PATH.
 func isInPATH(dir string) bool {
 	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
@@ -521,7 +485,6 @@ type installRuntime struct {
 	selection    model.Selection
 	resolved     planner.ResolvedPlan
 	profile      system.PlatformProfile
-	channel      channel.InstallChannel
 	backupRoot   string
 	state        *runtimeState
 
@@ -601,7 +564,7 @@ func (s *runtimeState) compatibilityChangedFiles() []string {
 }
 
 // newInstallRuntimeAt es newInstallRuntime con la raíz del workspace ya resuelta.
-func newInstallRuntimeAt(homeDir, workspaceDir string, scope InstallScope, channel channel.InstallChannel, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
+func newInstallRuntimeAt(homeDir, workspaceDir string, scope InstallScope, selection model.Selection, resolved planner.ResolvedPlan, profile system.PlatformProfile) (*installRuntime, error) {
 	backupRoot := backup.BackupRootFor(homeDir)
 	// En ámbito workspace no se abre la transacción de ~/.agents/skills: esa copia
 	// de compatibilidad no se refresca y no hay nada que anclar ni capturar.
@@ -626,7 +589,6 @@ func newInstallRuntimeAt(homeDir, workspaceDir string, scope InstallScope, chann
 		selection:    selection,
 		resolved:     resolved,
 		profile:      profile,
-		channel:      channel,
 		backupRoot:   backupRoot,
 		state:        state,
 	}, nil
@@ -663,7 +625,6 @@ func (r *installRuntime) stagePlan() pipeline.StagePlan {
 			agents:       r.resolved.Agents,
 			selection:    r.selection,
 			profile:      r.profile,
-			channel:      r.channel,
 			state:        r.state,
 		}
 		step.backgroundPolicy = r.backgroundActivation != nil && r.backgroundActivation.Capability().Ready() && r.background.Effective == model.OpenCodeBackgroundOn
@@ -972,7 +933,6 @@ type componentApplyStep struct {
 	agents       []model.AgentID
 	selection    model.Selection
 	profile      system.PlatformProfile
-	channel      channel.InstallChannel
 	state        *runtimeState
 
 	backgroundPolicy bool
@@ -1138,13 +1098,7 @@ func (s componentApplyStep) Run() error {
 	case model.ComponentEngram:
 		engramCommand := "engram"
 		var installErr error
-		if s.channel.IsBeta() {
-			binaryPath, err := installBetaEngramFromMain()
-			if err != nil {
-				return fmt.Errorf("install beta engram from main: %w", err)
-			}
-			engramCommand = binaryPath
-		} else if installedPath, found := resolveEngramInstalledPath(s.profile); !found {
+		if installedPath, found := resolveEngramInstalledPath(s.profile); !found {
 			// Engram not on PATH — install it.
 			if s.profile.PackageManager == "brew" {
 				// macOS (or Linux with Homebrew): use brew tap + brew install.

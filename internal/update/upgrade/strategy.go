@@ -15,26 +15,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IGutierrezZ/axiom/v4/internal/channel"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
 	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
 
-// engramDownloadFn is the function used to download the engram binary on the stable channel.
+// engramDownloadFn descarga el binario fijado de Engram (versión y huella del manifiesto).
 // Package-level var for testability — swapped in tests to avoid real network calls.
-var engramDownloadFn = func(profile system.PlatformProfile) (string, error) {
-	return engram.DownloadPinnedBinary(profile, false)
-}
-
-// engramBetaInstallFn installs engram from HEAD via `go install @main` (beta channel).
-// It delegates to engram.DownloadPinnedBinary(profile, true), which is the single
-// canonical beta path shared with the install-time flow. Package-level var for
-// testability — swapped in tests to avoid real go install/network calls.
-var engramBetaInstallFn = func(profile system.PlatformProfile) (string, error) {
-	return engram.DownloadPinnedBinary(profile, true)
-}
+var engramDownloadFn = engram.DownloadPinnedBinary
 
 // execCommand is a package-level var declared in executor.go (same package).
 
@@ -736,46 +725,18 @@ func binaryUpgrade(ctx context.Context, r update.UpdateResult, profile system.Pl
 	return downloadAndReplace(ctx, r, profile)
 }
 
-// engramBinaryUpgrade downloads or installs the latest engram binary.
-// It honors AXIOM_CHANNEL: when the channel is beta, engram is installed
-// from source via `go install @main`. For stable (the default when the env var
-// is unset or unknown), the pre-built release binary is downloaded via
-// engramDownloadFn. On Windows, PATH changes are persisted to the user registry
-// via PowerShell.
+// engramBinaryUpgrade descarga el binario fijado de Engram y añade su carpeta al PATH.
+// En Windows el cambio de PATH se guarda en el registro del usuario con PowerShell.
 func engramBinaryUpgrade(profile system.PlatformProfile) error {
-	// Resolve the install channel from the environment. Unknown values fall back
-	// to stable (ResolveInstallChannel returns an error for truly unrecognized
-	// values; we treat those as stable and emit a warning so users are not silently
-	// misrouted).
-	installChannel, err := channel.ResolveInstallChannel("")
+	binaryPath, err := engramDownloadFn(profile)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "WARNING: unrecognized AXIOM_CHANNEL value (%v); defaulting to stable\n", err)
-		installChannel = channel.ChannelStable
-	}
-
-	var binaryPath string
-	if installChannel.IsBeta() {
-		// Beta channel: install engram from HEAD via engramBetaInstallFn, which
-		// delegates to engram.DownloadPinnedBinary(profile, true). This is the
-		// single canonical beta path shared with the install-time flow in
-		// internal/cli/run.go (installBetaEngramFromMain). The previous inline
-		// `go install` block is removed — all beta logic lives in download.go.
-		binaryPath, err = engramBetaInstallFn(profile)
-		if err != nil {
-			return fmt.Errorf("install engram from main (beta): %w", err)
-		}
-	} else {
-		// Stable channel (default): download the latest release binary.
-		binaryPath, err = engramDownloadFn(profile)
-		if err != nil {
-			return fmt.Errorf("download engram binary: %w", err)
-		}
+		return fmt.Errorf("download engram binary: %w", err)
 	}
 
 	// Add install dir to PATH. On Windows this also persists via PowerShell (user registry).
 	binDir := filepath.Dir(binaryPath)
 	if err := system.AddToUserPath(binDir); err != nil {
-		// Non-fatal: the binary was downloaded or installed successfully. Warn and continue.
+		// Non-fatal: the binary was downloaded successfully. Warn and continue.
 		fmt.Fprintf(os.Stderr, "WARNING: could not add %s to PATH: %v\n", binDir, err)
 	}
 	return nil
