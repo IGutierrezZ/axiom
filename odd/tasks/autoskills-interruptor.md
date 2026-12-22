@@ -52,11 +52,15 @@ Fuera de alcance: activarlo en `.goreleaser.yaml`, la pipeline corporativa, `int
   - Commit: `9ee6f2445`.
 - T2: `gofmt -l` y `go vet ./internal/dashboard` limpios. El manejador del escaneo pasa a `server_skills.go` (`server.go`, 1192 → 1174 líneas, línea base ajustada). Pruebas de Go y de Node escritas y pendientes de la CI; la pantalla no se ha abierto en un navegador.
   - Commit: `c07733e14`.
-- T3: `docs/usage.md` (sección «Compilar Axiom sin autoskills»), `docs/privacidad.md`, `docs/manual-de-inicio.md` y `docs/manual/index.html`. Spec viva integrada con `axiom archive integrate --odd autoskills-interruptor`.
+- T3: `docs/usage.md` (sección «Compilar Axiom sin autoskills»), `docs/privacidad.md`, `docs/manual-de-inicio.md` y `docs/manual/index.html`. Spec viva integrada con `axiom archive integrate --odd autoskills-interruptor` (RF-ASK-14 nuevo; RF-ASK-12 y RF-ASK-13 ampliados).
+  - Commit: `e092a3709`.
+- Comprobación visual en el navegador, con los assets del worktree y una API simulada. Encendido: el botón «Analizar stack» aparece y escanea. Apagado: no hay botón, el aviso muestra el motivo, el buzón permite aprobar y el foco pasa al título.
+- PR IGutierrezZ/axiom#559. Las pruebas de Go y de Node las valida su CI, que tiene que estar en verde para fusionar.
+- Sin verificar: no se ha compilado un binario con el `-X`. Es el mismo mecanismo que `releaseMinisignPublicKeys`, y la comprobación del binario queda documentada para la pipeline.
 
 ## Siguiente paso
 
-PR abierta para revisión. Queda para la pipeline corporativa: añadir el `-X`, comprobar el binario con `axiom skill scan --offline` y servir sus propias actualizaciones.
+Trabajo cerrado; se fusiona con merge commit cuando la CI esté en verde. Queda para la pipeline corporativa: añadir el `-X`, comprobar el binario con `axiom skill scan --offline` y servir sus propias actualizaciones.
 
 ## Spec viva
 
