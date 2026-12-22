@@ -874,7 +874,9 @@ func (s *Service) SwitchWorkspace(targetPath string) (*WorkspaceDTO, error) {
 	return s.GetWorkspace()
 }
 
-// GetProjects obtiene la lista de proyectos registrados en el Hub global y el activo.
+// GetProjects obtiene la lista de proyectos registrados en el Hub global y marca como activo el que
+// el dashboard sirve, no el `active_workspace` del hub (H-250). Si la carpeta servida no está
+// registrada, no marca ninguno. Solo lee el hub.
 func (s *Service) GetProjects() (*ProjectListDTO, error) {
 	if err := s.ensureHubManager(); err != nil {
 		return nil, err
@@ -886,9 +888,8 @@ func (s *Service) GetProjects() (*ProjectListDTO, error) {
 	}
 
 	activeID := ""
-	activeRec, err := s.hubManager.GetActive()
-	if err == nil && activeRec != nil {
-		activeID = activeRec.ID
+	if served := recordForRoot(projects, s.getRootPath()); served != nil {
+		activeID = served.ID
 	}
 
 	projInterfaces := make([]interface{}, len(projects))
