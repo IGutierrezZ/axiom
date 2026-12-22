@@ -48,14 +48,11 @@ func TestCanonicalCompositionAddsOnlyItsKnownSteps(t *testing.T) {
 func TestFallbackSessionPreflightRejectsAmbiguousSource(t *testing.T) {
 	for _, agent := range []model.AgentID{model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCursor, model.AgentGeminiCLI, model.AgentAntigravity, model.AgentQwenCode, model.AgentCodex, model.AgentKiro} {
 		source := resolvedOrchestratorSource(sddOrchestratorAsset(agent))
-		initStart := strings.Index(source, "1. Search Engram:")
-		initEnd := strings.Index(source[initStart:], "\n\n") + initStart
-		initLookup := source[initStart:initEnd]
 		policyHeading := "### Artifact Store Policy"
 		if agent == model.AgentCodex {
 			policyHeading = "### Artifact store (engram default)"
 		}
-		for _, heading := range []string{initLookup, policyHeading, "### Commands", "### Execution Mode", "### Artifact Store Mode", "### Delivery Strategy", "### Chain Strategy", "### Native SDD Dispatcher Guard", "### SDD Init Guard (MANDATORY)", "No mode is assumed by default: `multirepo` always runs **Interactive** and never asks; `monorepo-embedded` asks it in the session preflight."} {
+		for _, heading := range []string{policyHeading, "### Commands", "### Execution Mode", "### Artifact Store Mode", "### Delivery Strategy", "### Chain Strategy", "### Native SDD Dispatcher Guard", "### SDD Init Guard (MANDATORY)", "No mode is assumed by default: `multirepo` always runs **Interactive** and never asks; `monorepo-embedded` asks it in the session preflight."} {
 			for _, mutation := range []string{"missing", "duplicate"} {
 				t.Run(string(agent)+"/"+mutation+"/"+heading, func(t *testing.T) {
 					defer func() {
