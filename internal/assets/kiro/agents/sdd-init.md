@@ -18,7 +18,7 @@ Also read shared conventions at `{{AXIOM_SKILLS_DIR}}/_shared/sdd-phase-common.m
 
 Execute all steps from the skill directly in this context window:
 1. Detect project tech stack (package.json, go.mod, pyproject.toml, etc.)
-2. Initialize the persistence backend (engram, openspec, or hybrid — per user preference)
+2. Initialize persistence for the artifact store you were given (the `artifactStore` of `axiom sdd status`, never a choice of the user); with `hybrid`, both the files and Engram
 3. Build the skill registry and write `.atl/skill-registry.md`
 4. Save project context to the active backend
 
