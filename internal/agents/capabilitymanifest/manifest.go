@@ -255,9 +255,6 @@ var featureClaimsByAgent = map[model.AgentID]AgentFeatureClaims{
 	model.AgentOpenCode: {
 		SlashCommands: true, Skills: true, SystemPrompt: true, MCP: true,
 	},
-	model.AgentPi: {
-		SystemPrompt: false, MCP: true,
-	},
 	model.AgentQwenCode: {
 		SlashCommands: true, Skills: true, SystemPrompt: true, MCP: true,
 	},

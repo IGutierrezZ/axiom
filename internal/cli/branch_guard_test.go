@@ -88,7 +88,7 @@ func TestBranchGuardRejectsUsageErrorsWithCode2WithoutReadingTheInput(t *testing
 		"sin --agent":                                    {},
 		"--agent vacío":                                  {"--agent", ""},
 		"--agent desconocido":                            {"--agent", "vim"},
-		"--agent de otro runtime (pi)":                   {"--agent", "pi"},
+		"--agent de otro runtime (cursor)":               {"--agent", "cursor"},
 		"argumento suelto":                               {"--agent", "codex", "sobra"},
 		"bandera desconocida":                            {"--agent", "codex", "--json"},
 		"--agent sin valor":                              {"--agent"},

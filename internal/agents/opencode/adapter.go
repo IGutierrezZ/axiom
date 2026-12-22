@@ -12,10 +12,8 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/sharedskills"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v4/internal/installcmd"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	config "github.com/IGutierrezZ/axiom/v4/internal/opencode"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 var LookPathOverride = exec.LookPath
@@ -28,7 +26,6 @@ type statResult struct {
 type Adapter struct {
 	lookPath func(string) (string, error)
 	statPath func(string) statResult
-	resolver installcmd.Resolver
 
 	// workspaceRoot, cuando no está vacío, es la raíz del proyecto a la que se
 	// ha ligado el adaptador (WithWorkspace).
@@ -39,7 +36,6 @@ func NewAdapter() *Adapter {
 	return &Adapter{
 		lookPath: LookPathOverride,
 		statPath: defaultStat,
-		resolver: installcmd.NewResolver(),
 	}
 }
 
@@ -76,15 +72,6 @@ func (a *Adapter) Detect(_ context.Context, homeDir string) (bool, string, strin
 
 func (a *Adapter) CapabilityManifest() capabilitymanifest.AgentCapabilityManifest {
 	return capabilitymanifest.MustForAgent(model.AgentOpenCode)
-}
-
-func (a *Adapter) InstallCommand(profile system.PlatformProfile) ([][]string, error) {
-	resolver := a.resolver
-	if resolver == nil {
-		resolver = installcmd.NewResolver()
-	}
-
-	return resolver.ResolveAgentInstall(profile, a.Agent())
 }
 
 // --- Config paths ---

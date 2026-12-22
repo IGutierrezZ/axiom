@@ -60,9 +60,6 @@ func mergeFullInstallState(existing, fresh state.InstallState) state.InstallStat
 	if fresh.BackgroundIntent != "" {
 		merged.BackgroundIntent = fresh.BackgroundIntent
 	}
-	if fresh.PiBackgroundIntent != "" {
-		merged.PiBackgroundIntent = fresh.PiBackgroundIntent
-	}
 	return merged
 }
 
@@ -136,9 +133,6 @@ func mergeExplicitAgentInstallState(store state.Store, newState state.InstallSta
 	}
 	if newState.BackgroundIntent != "" {
 		merged.BackgroundIntent = newState.BackgroundIntent
-	}
-	if newState.PiBackgroundIntent != "" {
-		merged.PiBackgroundIntent = newState.PiBackgroundIntent
 	}
 	return merged, nil
 }

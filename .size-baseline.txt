@@ -8,27 +8,25 @@ cmd/axiom/main.go	1864
 cmd/axiom/main.go	main	186
 internal/app/app.go	RunArgsFrom	219
 internal/branch/engine/ensure.go	Engine.Ensure	167
-internal/cli/doctor.go	834
+internal/cli/doctor.go	833
 internal/cli/integrations_time.go	805
-internal/cli/run.go	2881
-internal/cli/run.go	componentApplyStep.Run	273
-internal/cli/run.go	componentPathsWithWorkspaceScoped	218
-internal/cli/run.go	runInstall	186
+internal/cli/run.go	2650
+internal/cli/run.go	componentApplyStep.Run	265
+internal/cli/run.go	componentPathsWithWorkspaceScoped	214
+internal/cli/run.go	runInstall	171
 internal/cli/sdd_gate_core.go	RecordGate	171
-internal/cli/sync.go	2290
-internal/cli/sync.go	componentSyncStep.Run	196
+internal/cli/sync.go	2183
+internal/cli/sync.go	componentSyncStep.Run	186
 internal/cli/sync.go	runSyncResolved	163
-internal/cli/sync.go	runSyncWithSelectionScoped	159
-internal/components/communitytool/pi_codegraph.go	1093
-internal/components/communitytool/tool.go	InstallWithHome	156
-internal/components/engram/inject.go	1121
-internal/components/engram/inject.go	injectWithOptions	273
+internal/cli/sync.go	runSyncWithSelectionScoped	154
+internal/components/engram/inject.go	1109
+internal/components/engram/inject.go	injectWithOptions	265
 internal/components/engram/save.go	saveTopicExchange	169
 internal/components/persona/inject.go	inject	182
-internal/components/sdd/inject.go	3585
+internal/components/sdd/inject.go	3515
 internal/components/sdd/inject.go	Inject	461
 internal/components/sdd/profiles.go	GenerateProfileOverlay	158
-internal/components/uninstall/service.go	2007
+internal/components/uninstall/service.go	1906
 internal/components/uninstall/service.go	Service.componentOperations	311
 internal/components/uninstall/workspace.go	986
 internal/dashboard/server.go	1192

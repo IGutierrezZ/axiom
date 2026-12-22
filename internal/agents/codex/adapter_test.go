@@ -5,11 +5,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 func TestDetect(t *testing.T) {
@@ -83,50 +81,6 @@ func TestDetect(t *testing.T) {
 
 			if configFound != tt.wantConfigFound {
 				t.Fatalf("Detect() configFound = %v, want %v", configFound, tt.wantConfigFound)
-			}
-		})
-	}
-}
-
-func TestInstallCommand(t *testing.T) {
-	a := NewAdapter()
-
-	tests := []struct {
-		name    string
-		profile system.PlatformProfile
-		want    [][]string
-	}{
-		{
-			name:    "darwin uses npm without sudo",
-			profile: system.PlatformProfile{OS: "darwin", PackageManager: "brew"},
-			want:    [][]string{{"npm", "install", "-g", "--ignore-scripts", "@openai/codex@latest"}},
-		},
-		{
-			name:    "linux system npm uses sudo",
-			profile: system.PlatformProfile{OS: "linux", LinuxDistro: system.LinuxDistroUbuntu, PackageManager: "apt"},
-			want:    [][]string{{"sudo", "npm", "install", "-g", "--ignore-scripts", "@openai/codex@latest"}},
-		},
-		{
-			name:    "linux nvm skips sudo",
-			profile: system.PlatformProfile{OS: "linux", LinuxDistro: system.LinuxDistroUbuntu, PackageManager: "apt", NpmWritable: true},
-			want:    [][]string{{"npm", "install", "-g", "--ignore-scripts", "@openai/codex@latest"}},
-		},
-		{
-			name:    "windows uses npm without sudo",
-			profile: system.PlatformProfile{OS: "windows", PackageManager: "winget", NpmWritable: true},
-			want:    [][]string{{"npm", "install", "-g", "--ignore-scripts", "@openai/codex@latest"}},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			command, err := a.InstallCommand(tt.profile)
-			if err != nil {
-				t.Fatalf("InstallCommand() returned error: %v", err)
-			}
-
-			if !reflect.DeepEqual(command, tt.want) {
-				t.Fatalf("InstallCommand() = %v, want %v", command, tt.want)
 			}
 		})
 	}

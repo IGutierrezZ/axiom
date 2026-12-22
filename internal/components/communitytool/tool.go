@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents"
-	piagent "github.com/IGutierrezZ/axiom/v4/internal/agents/pi"
 	"github.com/IGutierrezZ/axiom/v4/internal/catalog"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/toolpins"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
@@ -47,7 +46,6 @@ type Result struct {
 	ManualActions []string
 	StatusBefore  *Status
 	StatusAfter   *Status
-	PiCodeGraph   *PiCodeGraphResult
 }
 
 type Status struct {
@@ -66,7 +64,6 @@ type AgentStatus struct {
 	Configured bool
 	Path       string
 	Reason     string
-	Children   []PiCodeGraphChild
 }
 
 type Detector interface {
@@ -162,14 +159,6 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 		if err != nil {
 			return rollback(err)
 		}
-		piResult, err := reconcileDetectedPiCodeGraph(homeDir, workspaceDir)
-		if err != nil {
-			return rollback(err)
-		}
-		result.PiCodeGraph = piResult
-		if piResult != nil {
-			result.ManualActions = append(result.ManualActions, piResult.ManualActions...)
-		}
 		after := DetectStatus(id, homeDir, detector)
 		result.StatusAfter = &after
 		if err := validateCodeGraphInstallStatus(after); err != nil {
@@ -256,14 +245,6 @@ func InstallWithHome(id model.CommunityToolID, workspaceDir string, homeDir stri
 	if _, err := InjectCodeGraphGuidanceIfSelected(homeDir, []model.CommunityToolID{id}); err != nil {
 		return rollback(err)
 	}
-	piResult, err := reconcileDetectedPiCodeGraph(homeDir, workspaceDir)
-	if err != nil {
-		return rollback(err)
-	}
-	result.PiCodeGraph = piResult
-	if piResult != nil {
-		result.ManualActions = append(result.ManualActions, piResult.ManualActions...)
-	}
 	after := DetectStatus(id, homeDir, detector)
 	result.StatusAfter = &after
 	if err := validateCodeGraphInstallStatus(after); err != nil {
@@ -296,7 +277,7 @@ func codeGraphCanRepairWithoutFullInstall(homeDir string, status Status) bool {
 	}
 	foundMissing := false
 	for _, agent := range status.Agents {
-		if !agent.Detected || agent.Configured || agent.Agent == model.AgentPi {
+		if !agent.Detected || agent.Configured {
 			continue
 		}
 		foundMissing = true
@@ -314,18 +295,6 @@ func codeGraphCanRepairWithoutFullInstall(homeDir string, status Status) bool {
 	return foundMissing
 }
 
-func reconcileDetectedPiCodeGraph(homeDir, workspaceDir string) (*PiCodeGraphResult, error) {
-	paths := piagent.CodeGraphPaths(homeDir)
-	if _, err := os.Stat(paths.AgentDir); os.IsNotExist(err) {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	result, err := ReconcilePiCodeGraph(PiCodeGraphOptions{HomeDir: homeDir, WorkspaceDir: workspaceDir, Selected: true})
-	result, err = PreservePiCodeGraphPending(result, err)
-	return &result, err
-}
-
 func validateCodeGraphInstallStatus(status Status) error {
 	if status.Tool != model.CommunityToolCodeGraph {
 		return nil
@@ -335,9 +304,6 @@ func validateCodeGraphInstallStatus(status Status) error {
 	}
 	missing := make([]string, 0)
 	for _, agent := range status.Agents {
-		if agent.Agent == model.AgentPi {
-			continue
-		}
 		if agent.Detected && !agent.Configured {
 			missing = append(missing, agent.Name)
 		}
@@ -436,9 +402,6 @@ func detectCodeGraphAgents(homeDir string) []AgentStatus {
 		}
 		if detected {
 			configured, markerPath, reason := hasCodeGraphWiring(homeDir, adapter)
-			if id == model.AgentPi {
-				configured, reason, state.Children = inspectPiCodeGraph(homeDir, "")
-			}
 			state.Configured = configured
 			state.Path = markerPath
 			state.Reason = reason
@@ -465,11 +428,6 @@ func codeGraphSupportedAgents() []model.AgentID {
 
 func hasCodeGraphWiring(homeDir string, adapter agents.Adapter) (bool, string, string) {
 	guidancePath := codeGraphGuidancePath(homeDir, adapter)
-	if adapter.Agent() == model.AgentPi {
-		configured, reason := PiCodeGraphConfigured(homeDir, "")
-		return configured, piCodeGraphStatusPath(homeDir), reason
-	}
-
 	toolPath, hasToolWiring := hasCodeGraphToolWiring(homeDir, adapter)
 	if adapter.SupportsSystemPrompt() {
 		if !hasCodeGraphGuidance(guidancePath) {
@@ -484,10 +442,6 @@ func hasCodeGraphWiring(homeDir string, adapter agents.Adapter) (bool, string, s
 		return true, toolPath, "found CodeGraph tool wiring marker"
 	}
 	return false, adapter.GlobalConfigDir(homeDir), "detected agent but no CodeGraph MCP or instruction marker was found"
-}
-
-func piCodeGraphStatusPath(homeDir string) string {
-	return piagent.CodeGraphPaths(homeDir).Manifest
 }
 
 func hasDetectedCodeGraphToolWiring(homeDir string) bool {

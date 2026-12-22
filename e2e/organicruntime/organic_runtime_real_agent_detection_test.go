@@ -8,8 +8,8 @@
 //
 // Claude Code and OpenCode's routing-guidance cases need axiom's real
 // Detect() to find a real installed binary on PATH: install now refuses
-// instead of installing a missing runtime (agentInstallStep in
-// internal/cli/run.go), so without the real binary these cases fail with a
+// instead of installing a missing runtime, so
+// without the real binary these cases fail with a
 // refusal, not a skip. `go test ./...` at the repo root (the Unit Tests CI
 // job) never installs agent runtimes and must not silently pass this file's
 // absence off as full coverage — Cursor's equivalent case, which needs no

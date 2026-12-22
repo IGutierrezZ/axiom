@@ -289,7 +289,7 @@ type ContextModeProjection struct {
 // expose: the repo-relative archive folder for OpenSpec
 // (openspec/changes/archive/YYYY-MM-DD-<change>), the archive report topic key
 // for Engram (sdd/<change>/archive-report). When present, NextRecommended is
-// "archived", no phase remains, and nothing is blocked (#4002; gentle-pi#538
+// "archived", no phase remains, and nothing is blocked (#4002; #538
 // ships the same contract).
 type ArchivedProjection struct {
 	Path string `json:"path"`

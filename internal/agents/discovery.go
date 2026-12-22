@@ -53,6 +53,27 @@ func DiscoverInstalled(reg *Registry, homeDir string) []InstalledAgent {
 	return out
 }
 
+// DetectedOverride sustituye a la detección real en las pruebas, para que las que
+// ejercen otra cosa no dependan de los agentes de la máquina. En producción es nil.
+var DetectedOverride func(id model.AgentID, homeDir string) bool
+
+// IsDetected dice si el agente está en el equipo según su propio adaptador: su
+// ejecutable o su aplicación están instalados, o existe su configuración de usuario.
+// A diferencia de DiscoverInstalled no exige que la carpeta de configuración exista,
+// así que un agente recién instalado y aún sin abrir también cuenta. Un agente
+// desconocido o cuya detección falla no se da por detectado. No lanza subprocesos.
+func IsDetected(id model.AgentID, homeDir string) bool {
+	if DetectedOverride != nil {
+		return DetectedOverride(id, homeDir)
+	}
+	adapter, err := NewAdapter(id)
+	if err != nil {
+		return false
+	}
+	installed, _, _, configFound, err := adapter.Detect(context.Background(), homeDir)
+	return err == nil && (installed || configFound)
+}
+
 // ConfigRootsForBackup returns deduplicated config root directories for all
 // agents in reg whose GlobalConfigDir exists on disk.
 //

@@ -77,7 +77,6 @@ func TestScanConfigs_AgentFieldMatchesModelAgentID(t *testing.T) {
 		"codex":              false,
 		"antigravity":        false,
 		"qwen-code":          false,
-		"pi":                 false,
 		"trae-ide":           false,
 		"github-copilot-cli": false,
 	}

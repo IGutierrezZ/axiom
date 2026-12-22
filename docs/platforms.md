@@ -65,7 +65,7 @@ Restart OpenCode after enabling managed activation. Restart the shell if the lau
 
 ## Windows Config Paths (ámbito global)
 
-Estas son las rutas que usa `--scope global`. El ámbito predeterminado es `workspace`: en él Axiom escribe en la raíz del proyecto (por ejemplo `.claude/`, `.codex/`, `.gemini/`, `.cursor/`, `.kiro/`, `opencode.json` y `.opencode/`, `.mcp.json` y `.github/instructions/`), con las skills compartidas en `.agents/skills/`, y no toca estas carpetas de usuario. Trae, Antigravity, Pi y GitHub Copilot CLI solo tienen configuración global y se omiten en workspace con un aviso. El detalle por agente está en [Agentes](agents.md#modo-workspace-por-agente).
+Estas son las rutas que usa `--scope global`. El ámbito predeterminado es `workspace`: en él Axiom escribe en la raíz del proyecto (por ejemplo `.claude/`, `.codex/`, `.gemini/`, `.cursor/`, `.kiro/`, `opencode.json` y `.opencode/`, `.mcp.json` y `.github/instructions/`), con las skills compartidas en `.agents/skills/`, y no toca estas carpetas de usuario. Trae, Antigravity y GitHub Copilot CLI solo tienen configuración global y se omiten en workspace con un aviso. El detalle por agente está en [Agentes](agents.md#modo-workspace-por-agente).
 
 | Agent | Windows Config Path |
 |-------|-------------------|
@@ -79,4 +79,3 @@ Estas son las rutas que usa `--scope global`. El ámbito predeterminado es `work
 | Kiro (IDE y CLI) | `%USERPROFILE%\.kiro\` (steering, agentes, skills, hooks y `settings\mcp.json`; véase [Kiro](kiro.md)) |
 | Antigravity (solo global) | `%USERPROFILE%\.gemini\antigravity\` |
 | Trae (solo global) | `%USERPROFILE%\.trae\` (skills) + `%APPDATA%\Trae\User\user_rules.md` (rules) + `%APPDATA%\Trae\User\mcp.json` (MCP) |
-| Pi | `%USERPROFILE%\.pi\` (Pi config, project agents/chains, Axiom support assets) |

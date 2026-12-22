@@ -95,7 +95,7 @@ func TestProjectAgentsExplainWhyAnAgentCannotBeInstalled(t *testing.T) {
 	router, _, _ := newPrefsServer(t, newProjectDir(t, "motivos"))
 
 	_, byID := getProjectAgents(t, router)
-	for _, id := range []string{"github-copilot-cli", "pi", "antigravity", "trae-ide"} {
+	for _, id := range []string{"github-copilot-cli", "antigravity", "trae-ide"} {
 		if a, ok := byID[id]; !ok || !a.Supported || a.Workspace || a.Reason == "" {
 			t.Errorf("%s debe ser admitido, sin modo workspace y con motivo: %+v (ok=%v)", id, a, ok)
 		}
@@ -166,6 +166,20 @@ func TestInstallProjectAgentRejectsBeforeWriting(t *testing.T) {
 				t.Errorf("no debe ejecutarse ninguna instalación")
 			}
 		})
+	}
+}
+
+// Un agente que no está en el equipo se rechaza con el motivo y sin instalar nada.
+func TestInstallProjectAgentRejectsAnUndetectedAgent(t *testing.T) {
+	stubDetectAgents(t, model.AgentClaudeCode)
+	stubInstallAdapters(t, func(string, []string) ([]string, error) {
+		t.Error("no debe ejecutarse ninguna instalación")
+		return nil, nil
+	})
+	router, _, _ := newPrefsServer(t, newProjectDir(t, "no-detectado"))
+	rr := request(router, http.MethodPost, "/api/agents/install", `{"agent":"cursor"}`)
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "no se detecta en este equipo") {
+		t.Fatalf("código = %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -259,8 +273,8 @@ func TestEcosystemAgentsBlock(t *testing.T) {
 	// Instalado: nada que ofrecer; sin proyecto: cómo abrir uno; en el resto, el botón.
 	action := functionBody(t, js, "function agentAction(")
 	installed, button := strings.Index(action, "if (a.installed)"), strings.Index(action, "data-install-agent")
-	if installed < 0 || button < 0 || installed > button || !strings.Contains(action, "if (!project)") {
-		t.Errorf("agentAction debe descartar los instalados y los casos sin proyecto antes de ofrecer el botón")
+	if installed < 0 || button < 0 || installed > button || !strings.Contains(action, "if (!project)") || !strings.Contains(action, "if (!a.detected)") {
+		t.Errorf("agentAction debe descartar los instalados, los no detectados y los casos sin proyecto antes de ofrecer el botón")
 	}
 	// Instalar confirma antes de llamar a la API y avisa de dónde escribe.
 	install := functionBody(t, js, "async function installAgent(")

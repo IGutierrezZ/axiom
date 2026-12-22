@@ -56,8 +56,8 @@ func RemoveIfEmpty(dir string) {
 }
 
 // MigrateHome mueve el estado heredado de ~/.gentle-ai a AxiomDir(home):
-// state.json, pi-codegraph.json y las copias de seguridad (`backups`, sin
-// pisar identificadores ya existentes). La caché heredada se descarta porque
+// state.json y las copias de seguridad (`backups`, sin pisar identificadores
+// ya existentes). La caché heredada se descarta porque
 // se regenera. El lanzador `bin` no se toca: lo retira `axiom sync` o el
 // desinstalador. Es idempotente y no hace nada si ~/.gentle-ai no existe.
 func MigrateHome(home string) error {
@@ -71,7 +71,7 @@ func MigrateHome(home string) error {
 		return nil
 	}
 	var errs []error
-	for _, name := range []string{"state.json", "pi-codegraph.json"} {
+	for _, name := range []string{"state.json"} {
 		if _, err := MoveIfAbsent(filepath.Join(legacy, name), filepath.Join(target, name)); err != nil {
 			errs = append(errs, err)
 		}

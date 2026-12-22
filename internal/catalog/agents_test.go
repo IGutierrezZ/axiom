@@ -6,32 +6,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
-func TestAllAgentsIncludesPi(t *testing.T) {
-	agents := AllAgents()
-
-	for _, agent := range agents {
-		if agent.ID != model.AgentPi {
-			continue
-		}
-
-		if agent.Name != "Pi" {
-			t.Fatalf("Pi Name = %q, want Pi", agent.Name)
-		}
-
-		if agent.Tier != model.TierFull {
-			t.Fatalf("Pi Tier = %q, want %q", agent.Tier, model.TierFull)
-		}
-
-		if agent.ConfigPath != "~/.pi" {
-			t.Fatalf("Pi ConfigPath = %q, want ~/.pi", agent.ConfigPath)
-		}
-
-		return
-	}
-
-	t.Fatalf("AllAgents() missing %s", model.AgentPi)
-}
-
 func TestAllAgentsIncludesAntigravity(t *testing.T) {
 	agents := AllAgents()
 
@@ -56,12 +30,6 @@ func TestAllAgentsIncludesAntigravity(t *testing.T) {
 	}
 
 	t.Fatalf("AllAgents() missing %s", model.AgentAntigravity)
-}
-
-func TestIsSupportedAgentAcceptsPi(t *testing.T) {
-	if !IsSupportedAgent(model.AgentPi) {
-		t.Fatalf("IsSupportedAgent(%q) = false, want true", model.AgentPi)
-	}
 }
 
 func TestAllAgentsIncludesGitHubCopilotCLIAsDistinctFromVSCode(t *testing.T) {
@@ -97,13 +65,13 @@ func TestModelKnownAgentsMatchCatalog(t *testing.T) {
 			t.Errorf("model.IsKnownAgentID(%q) = false, pero el catálogo lo admite", agent.ID)
 		}
 	}
-	for _, id := range []model.AgentID{"kiro-ide", "windsurf", "kimi", "hermes", "openclaw", "kilocode", "no-existe"} {
+	for _, id := range []model.AgentID{"kiro-ide", "windsurf", "kimi", "hermes", "pi", "openclaw", "kilocode", "no-existe"} {
 		if model.IsKnownAgentID(id) || IsSupportedAgent(id) {
 			t.Errorf("%q no debe ser un agente admitido", id)
 		}
 	}
 	known := 0
-	for _, id := range []model.AgentID{model.AgentClaudeCode, model.AgentOpenCode, model.AgentGeminiCLI, model.AgentCursor, model.AgentVSCodeCopilot, model.AgentCodex, model.AgentAntigravity, model.AgentQwenCode, model.AgentPi, model.AgentTrae, model.AgentGitHubCopilotCLI, model.AgentKiro} {
+	for _, id := range []model.AgentID{model.AgentClaudeCode, model.AgentOpenCode, model.AgentGeminiCLI, model.AgentCursor, model.AgentVSCodeCopilot, model.AgentCodex, model.AgentAntigravity, model.AgentQwenCode, model.AgentTrae, model.AgentGitHubCopilotCLI, model.AgentKiro} {
 		if model.IsKnownAgentID(id) {
 			known++
 		}

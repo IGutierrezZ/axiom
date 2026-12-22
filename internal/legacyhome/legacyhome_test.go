@@ -36,7 +36,6 @@ func TestMigrateHomeMovesLegacyState(t *testing.T) {
 	home := t.TempDir()
 	legacy := filepath.Join(home, ".gentle-ai")
 	write(t, filepath.Join(legacy, "state.json"), `{"a":1}`)
-	write(t, filepath.Join(legacy, "pi-codegraph.json"), `{"b":2}`)
 	write(t, filepath.Join(legacy, "cache", "x"), "x")
 
 	if err := MigrateHome(home); err != nil {
@@ -44,9 +43,6 @@ func TestMigrateHomeMovesLegacyState(t *testing.T) {
 	}
 	if got := read(t, filepath.Join(home, ".axiom", "state.json")); got != `{"a":1}` {
 		t.Errorf("state.json = %q", got)
-	}
-	if got := read(t, filepath.Join(home, ".axiom", "pi-codegraph.json")); got != `{"b":2}` {
-		t.Errorf("pi-codegraph.json = %q", got)
 	}
 	if exists(legacy) {
 		t.Errorf("~/.gentle-ai debía retirarse al quedar vacío")

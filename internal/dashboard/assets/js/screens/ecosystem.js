@@ -231,17 +231,18 @@ async function loadModels() {
 
 let agentsView = null;   // última respuesta de /api/agents, para la confirmación de instalar
 
-const AGENTS_INTRO = 'Solo se listan los agentes que se pueden instalar en el proyecto. Detectado: su configuración global existe en este equipo. En el proyecto: figura en .axiom/state.json del proyecto activo, que es lo que sincroniza axiom sync.';
+const AGENTS_INTRO = 'Solo se listan los agentes que se pueden instalar en el proyecto. Detectado: el agente está en este equipo (su programa o su configuración de usuario); Axiom solo configura agentes detectados. En el proyecto: figura en .axiom/state.json del proyecto activo, que es lo que sincroniza axiom sync.';
 
 function agentMark(on) {
   return on ? statusPill('ok', 'sí') : '<span class="dim">no</span>';
 }
 
-// agentAction decide qué ofrece cada fila: nada si ya está instalado y el botón en el
-// resto. La tabla solo lista agentes que se pueden instalar en el proyecto (visibleAgents).
+// agentAction decide qué ofrece cada fila: nada si ya está instalado, el motivo si no está
+// en el equipo y el botón en el resto. La tabla solo lista agentes que se pueden instalar en el proyecto (visibleAgents).
 function agentAction(a, project) {
   if (a.installed) return '<span class="dim">—</span>';
   if (!project) return '<span class="eco-note">Abre un proyecto de Axiom para instalarlo.</span>';
+  if (!a.detected) return '<span class="eco-note">Instala antes el agente en este equipo.</span>';
   return `<button type="button" class="btn btn-sm" data-install-agent="${escapeHtml(a.id)}" data-eco-lock${busy ? ' disabled' : ''} aria-label="Instalar ${escapeHtml(a.name)} en el proyecto">${icon('download', 14)}Instalar</button>`;
 }
 

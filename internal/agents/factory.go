@@ -11,7 +11,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/gemini"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/kiro"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v4/internal/agents/pi"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/qwen"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/trae"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
@@ -27,7 +26,6 @@ var defaultAgentIDs = []model.AgentID{
 	model.AgentCodex,
 	model.AgentAntigravity,
 	model.AgentQwenCode,
-	model.AgentPi,
 	model.AgentTrae,
 	model.AgentGitHubCopilotCLI,
 	model.AgentKiro,
@@ -51,8 +49,6 @@ func NewAdapter(agent model.AgentID) (Adapter, error) {
 		return antigravity.NewAdapter(), nil
 	case model.AgentQwenCode:
 		return qwen.NewAdapter(), nil
-	case model.AgentPi:
-		return pi.NewAdapter(), nil
 	case model.AgentTrae:
 		return trae.NewAdapter(), nil
 	case model.AgentGitHubCopilotCLI:

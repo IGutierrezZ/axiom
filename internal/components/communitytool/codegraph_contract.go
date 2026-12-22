@@ -41,7 +41,6 @@ var codeGraphCompatibilityTable = map[model.AgentID]codeGraphCompatibility{
 	model.AgentCodex:         nativeCompatibility(model.AgentCodex, "codex"),
 	model.AgentAntigravity:   nativeCompatibility(model.AgentAntigravity, "antigravity"),
 	model.AgentQwenCode:      excludedCompatibility(model.AgentQwenCode),
-	model.AgentPi:            reconciledCompatibility(model.AgentPi, ""),
 	model.AgentTrae:          excludedCompatibility(model.AgentTrae),
 	// CodeGraph tiene el destino `copilot-cli` (comprobado con `codegraph install
 	// --print-config copilot-cli`, 1.6.2): escribe <COPILOT_HOME|~/.copilot>/mcp-config.json.
@@ -75,7 +74,7 @@ func isCodeGraphCompatibleAgent(id model.AgentID) bool {
 
 func codeGraphOwnedPaths(homeDir string, adapter agents.Adapter) []string {
 	paths := codeGraphToolWiringPaths(homeDir, adapter)
-	if adapter.SupportsSystemPrompt() && adapter.Agent() != model.AgentPi {
+	if adapter.SupportsSystemPrompt() {
 		paths = append(paths, adapter.SystemPromptFile(homeDir))
 	}
 	return paths

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/agents"
+	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/testenv"
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace"
@@ -76,6 +78,10 @@ func runTests(m *testing.M) int {
 	// en las pruebas es el propio binario de pruebas: se sustituye por una sonda que
 	// no lee nada (las pruebas que la necesitan inyectan la suya en el comprobador).
 	installedVersionFn = noInstalledVersion
+
+	// Los agentes se dan por detectados, también en la CLI real que ejecutan las pruebas;
+	// las que prueban la detección la fijan (stubDetectAgents).
+	agents.DetectedOverride = func(model.AgentID, string) bool { return true }
 
 	guard := newRepoGuard()
 	// Las órdenes de la CLI que cmd/axiom inyecta en producción.

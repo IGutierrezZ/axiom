@@ -4,13 +4,12 @@
 // `// renovate: datasource=<ds> depName=<name>` immediately above each const.
 //
 // ClaudeCode, QwenCode, Codex, and GeminiCLI pins were removed here:
-// axiom no longer installs agent runtimes on the user's behalf (see
-// agentInstallStep in internal/cli/run.go), and the display-only refusal
-// commands that used to read these pins now advise "latest" instead, since a
-// human runs them and a frozen version goes stale as soon as a newer release
-// ships. OpenCode keeps its pin below: it is a real, separate owner (a CI
-// workflow install and the organic-runtime E2E), unrelated to the refusal
-// text axiom prints when OpenCode isn't detected.
+// axiom no longer installs agent runtimes on the user's behalf, and the
+// display-only refusal commands that used to read these pins now advise
+// "latest" instead, since a human runs them and a frozen version goes stale
+// as soon as a newer release ships. OpenCode keeps its pin below: it is a
+// real, separate owner (a CI workflow install and the organic-runtime E2E),
+// unrelated to the refusal text axiom prints when OpenCode isn't detected.
 //
 // Context7 no tiene pin: todos los agentes usan su servidor remoto
 // (https://mcp.context7.com/mcp), no un paquete local lanzado con npx.

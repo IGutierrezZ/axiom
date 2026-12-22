@@ -48,31 +48,6 @@ func TestRunSyncWarnsAboutRetiredPersonaInState(t *testing.T) {
 	}
 }
 
-// TestRunSyncWithSelectionPiWritesAxiomPersona comprueba que la persona de Pi es
-// siempre la de Axiom y que no se toca la configuración del proyecto.
-func TestRunSyncWithSelectionPiWritesAxiomPersona(t *testing.T) {
-	home := t.TempDir()
-	workspace := t.TempDir()
-	t.Chdir(workspace)
-	piPath := filepath.Join(workspace, ".pi", "axiom", "persona.json")
-	mustWriteFile(t, piPath, []byte("{\n  \"mode\": \"gentleman\"\n}\n"))
-	mustWriteFile(t, state.Path(home), []byte(`{"installed_agents":["pi"]}`))
-
-	if _, err := RunSyncWithSelection(home, model.Selection{
-		Agents:     []model.AgentID{model.AgentPi},
-		Components: []model.ComponentID{model.ComponentPersona},
-	}); err != nil {
-		t.Fatalf("RunSyncWithSelection() error = %v", err)
-	}
-	homePiPath := filepath.Join(home, ".pi", "axiom", "persona.json")
-	if got, want := readTextFile(t, homePiPath), "{\n  \"mode\": \"axiom\"\n}\n"; got != want {
-		t.Fatalf("global Pi persona config = %q, want %q", got, want)
-	}
-	if got, want := readTextFile(t, piPath), "{\n  \"mode\": \"gentleman\"\n}\n"; got != want {
-		t.Fatalf("workspace Pi persona config changed = %q, want %q", got, want)
-	}
-}
-
 // TestRunSyncWarnsAboutRetiredPresetInState verifica el lector tolerante: un
 // estado con un preset retirado carga, sync avisa y la escritura posterior del
 // estado ya no conserva la clave ni deja de sincronizar la selección guardada.

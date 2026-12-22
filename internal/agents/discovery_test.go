@@ -10,7 +10,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // stubAdapter is a minimal Adapter implementation for discovery tests.
@@ -29,7 +28,6 @@ func (s stubAdapter) Detect(_ context.Context, _ string) (bool, string, string, 
 	info, err := os.Stat(s.configDir)
 	return false, "", s.configDir, err == nil && info.IsDir(), nil
 }
-func (s stubAdapter) InstallCommand(system.PlatformProfile) ([][]string, error) { return nil, nil }
 
 // GlobalConfigDir returns the pre-configured dir for the stub — ignores homeDir
 // so tests can control the path exactly.
@@ -434,5 +432,22 @@ func TestReadSelectionScope(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Un agente se da por detectado por su carpeta de usuario; uno ausente o desconocido, no.
+func TestIsDetected(t *testing.T) {
+	home := t.TempDir()
+	if IsDetected(model.AgentCursor, home) {
+		t.Error("sin ~/.cursor, Cursor no debe darse por detectado")
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".cursor"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !IsDetected(model.AgentCursor, home) {
+		t.Error("con ~/.cursor, Cursor debe darse por detectado")
+	}
+	if IsDetected("desconocido", home) {
+		t.Error("un agente desconocido no debe darse por detectado")
 	}
 }

@@ -4,59 +4,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
-	"github.com/IGutierrezZ/axiom/v4/internal/legacyhome"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
 type InjectionResult struct {
 	Changed bool
 	Files   []string
-}
-
-// PiPersonaConfigPath returns the managed Pi persona state path beneath rootDir.
-// Pi resolves this file relative to the active agent configuration root, which
-// is the user's home for global install and the workspace for workspace install.
-func PiPersonaConfigPath(rootDir string) string {
-	return filepath.Join(rootDir, ".pi", "axiom", "persona.json")
-}
-
-// legacyPiPersonaConfigPath es la ruta heredada .pi/gentle-ai/persona.json. Solo
-// se usa para migrarla a PiPersonaConfigPath.
-func legacyPiPersonaConfigPath(rootDir string) string {
-	return filepath.Join(rootDir, ".pi", "gentle-ai", "persona.json")
-}
-
-// InjectPiPersona writes the small runtime config consumed by gentle-pi. El
-// modo es siempre el de Axiom.
-func InjectPiPersona(rootDir string) (InjectionResult, error) {
-	if strings.TrimSpace(rootDir) == "" {
-		return InjectionResult{}, fmt.Errorf("Pi persona root must not be empty")
-	}
-	if _, err := legacyhome.MoveIfAbsent(legacyPiPersonaConfigPath(rootDir), PiPersonaConfigPath(rootDir)); err != nil {
-		return InjectionResult{}, fmt.Errorf("migrate legacy Pi persona config: %w", err)
-	}
-
-	mode := "axiom"
-	content, err := json.MarshalIndent(struct {
-		Mode string `json:"mode"`
-	}{Mode: mode}, "", "  ")
-	if err != nil {
-		return InjectionResult{}, fmt.Errorf("encode Pi persona config: %w", err)
-	}
-	content = append(content, '\n')
-
-	path := PiPersonaConfigPath(rootDir)
-	writeResult, err := filemerge.WriteFileAtomic(path, content, 0o644)
-	if err != nil {
-		return InjectionResult{}, err
-	}
-	return InjectionResult{Changed: writeResult.Changed, Files: []string{path}}, nil
 }
 
 // outputStyleOverlayJSON is the settings.json overlay to enable the selected

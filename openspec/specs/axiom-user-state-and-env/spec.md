@@ -33,7 +33,7 @@ El sistema DEBE utilizar la carpeta `~/.axiom/` para almacenar `state.json`, los
 Migración transparente y sin pérdida de datos para entornos preexistentes.
 
 ### Requirement: Migración defensiva desde ~/.gentle-ai (RF-UST-02)
-Al arrancar, el sistema DEBE mover una sola vez el estado heredado de `~/.gentle-ai/` a `~/.axiom/`: `state.json`, `pi-codegraph.json` y `backups/` (cada respaldo por su id, sin pisar los existentes). Solo mueve lo que no existe ya en el destino, es idempotente, descarta la caché heredada, no toca `bin/` y retira `~/.gentle-ai` únicamente si queda vacío. Tras migrar, ninguna ruta de lectura DEBE consultar `~/.gentle-ai/`.
+Al arrancar, el sistema DEBE mover una sola vez el estado heredado de `~/.gentle-ai/` a `~/.axiom/`: `state.json` y `backups/` (cada respaldo por su id, sin pisar los existentes). Solo mueve lo que no existe ya en el destino, es idempotente, descarta la caché heredada, no toca `bin/` y retira `~/.gentle-ai` únicamente si queda vacío. Tras migrar, ninguna ruta de lectura DEBE consultar `~/.gentle-ai/`.
 
 #### Scenario: Migración automática en el primer arranque
 - **DADO** un equipo con `~/.gentle-ai/state.json` configurado y sin `~/.axiom/state.json`

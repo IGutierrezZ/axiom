@@ -27,7 +27,7 @@ func TestDefaultContext7ServerJSONIsTheRemoteServer(t *testing.T) {
 func TestInjectContext7NeverWritesNpx(t *testing.T) {
 	for _, agent := range []model.AgentID{
 		model.AgentClaudeCode, model.AgentOpenCode, model.AgentGeminiCLI, model.AgentQwenCode,
-		model.AgentCursor, model.AgentKiro, model.AgentTrae, model.AgentPi, model.AgentAntigravity,
+		model.AgentCursor, model.AgentKiro, model.AgentTrae, model.AgentAntigravity,
 		model.AgentVSCodeCopilot, model.AgentGitHubCopilotCLI, model.AgentCodex,
 	} {
 		for _, workspace := range []bool{false, true} {

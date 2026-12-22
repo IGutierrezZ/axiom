@@ -8,7 +8,7 @@ Axiom es el producto de este repositorio. Esta guía cubre la instalación con u
 - Windows: solo PowerShell; el instalador descarga el `zip` de la última release. No hacen falta Go ni Git, pero sí `minisign` (`winget install jedisct1.minisign`), con el que el instalador verifica la firma (ver [`release-signing.md`](release-signing.md#windows-distribution-unsigned-binary)).
 - Go 1.27.5 o posterior y Git 2.38 o posterior solo si vas a contribuir o compilar desde el checkout (sección «Contribuir / desarrollo»).
 - Node.js 18 y npm. Axiom los comprueba y muestra una advertencia con una sugerencia si faltan; no los instala. Son necesarios para CodeGraph y para las integraciones que usan paquetes npm.
-- Pi disponible como `pi` en `PATH` si vas a seleccionar esa integración.
+- Al menos un agente compatible instalado: Axiom no instala agentes, solo configura los que detecta en el equipo.
 - Axiom admite macOS, Linux y Windows. En Linux, la compatibilidad de instalación se limita a Ubuntu/Debian, Arch y Fedora/RHEL y sus derivados indicados por el diagnóstico.
 
 ## Instalar Axiom
@@ -77,7 +77,7 @@ axiom install
 
 Por defecto, `axiom install` escribe en el proyecto (`--scope workspace`) y no en tu carpeta de usuario; para instalar en la configuración global de los agentes hay que pedir `--scope global`. Detalle en [Uso](usage.md#install).
 
-Axiom configura los agentes detectados o seleccionados. Algunas integraciones admiten aprovisionar su runtime, mientras que otras requieren instalación manual; los detalles por agente figuran en [Agentes compatibles](agents.md). La selección de agentes no instala ni sincroniza temas visuales.
+Axiom no instala ni proporciona agentes: configura los que detecta en el equipo, y pedir con `--agent` uno que no está falla sin escribir nada. Los detalles por agente figuran en [Agentes compatibles](agents.md). La selección de agentes no instala ni sincroniza temas visuales.
 
 Los agentes seleccionados durante la instalación se convierten en el ámbito predeterminado de `axiom sync`. Para comprobar los cambios previstos antes de sincronizar:
 

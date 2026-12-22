@@ -26,8 +26,8 @@ func renderedOrchestratorForStops(t *testing.T, agent model.AgentID) string {
 }
 
 // TestEveryOrchestratorRendersTheSingleStopExitsText guards RF-GAT-14: the twelve
-// composed orchestrator templates (every runtime that shares them, Pi through the
-// generic one included) carry the very text agentguidance.StopExits returns, once,
+// composed orchestrator templates (every runtime that shares them, including those on
+// the generic one) carry the very text agentguidance.StopExits returns, once,
 // with the marker resolved.
 func TestEveryOrchestratorRendersTheSingleStopExitsText(t *testing.T) {
 	want := agentguidance.StopExits()

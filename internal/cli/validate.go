@@ -35,9 +35,6 @@ func NormalizeInstallFlags(flags InstallFlags, detection system.DetectionResult)
 	if err != nil {
 		return InstallInput{}, err
 	}
-	if len(flags.Components) == 0 && isPiOnlyAgents(selection.Agents) {
-		components = piOnlyComponents()
-	}
 
 	selection.Components = components
 
@@ -123,6 +120,8 @@ func normalizeSDDMode(value string) (model.SDDModeID, error) {
 	}
 }
 
+// defaultAgentsFromDetection devuelve los agentes que configura un install sin --agent:
+// los seleccionables que se detectan en el equipo, y ninguno más.
 func defaultAgentsFromDetection(detection system.DetectionResult) []model.AgentID {
 	agents := []model.AgentID{}
 	for _, state := range detection.Configs {
@@ -147,8 +146,6 @@ func defaultAgentsFromDetection(detection system.DetectionResult) []model.AgentI
 			agents = append(agents, model.AgentCodex)
 		case string(model.AgentAntigravity):
 			agents = append(agents, model.AgentAntigravity)
-		case string(model.AgentPi):
-			agents = append(agents, model.AgentPi)
 		case string(model.AgentTrae):
 			agents = append(agents, model.AgentTrae)
 		case string(model.AgentKiro):
@@ -157,17 +154,8 @@ func defaultAgentsFromDetection(detection system.DetectionResult) []model.AgentI
 	}
 
 	// Qwen Code no se detecta aquí: no es seleccionable (véase
-	// catalog.IsSelectableAgent), aunque tenga carpeta en HOME.
-	if len(agents) > 0 {
-		return agents
-	}
-
-	catalogAgents := catalog.SelectableAgents()
-	agents = make([]model.AgentID, 0, len(catalogAgents))
-	for _, agent := range catalogAgents {
-		agents = append(agents, agent.ID)
-	}
-
+	// catalog.IsSelectableAgent), aunque tenga carpeta en HOME. Sin ningún agente
+	// detectado la lista queda vacía y la instalación se rechaza (requireInstallAgents).
 	return agents
 }
 
@@ -217,14 +205,6 @@ func asInstallAgentIDs(values []string) ([]model.AgentID, error) {
 		}
 	}
 	return agents, nil
-}
-
-func isPiOnlyAgents(agents []model.AgentID) bool {
-	return len(agents) == 1 && agents[0] == model.AgentPi
-}
-
-func piOnlyComponents() []model.ComponentID {
-	return []model.ComponentID{model.ComponentEngram, model.ComponentPersona}
 }
 
 func unique[T comparable](items []T) []T {
