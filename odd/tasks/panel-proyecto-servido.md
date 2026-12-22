@@ -34,7 +34,11 @@ Modo: activado para este cambio por instrucción del encargo (RED observado ante
   - RED observado: `go test ./internal/dashboard/ -count=1 -run 'TestProjectsMark|TestDoctorReportBelongs'` → 3 fallos: `active_workspace = "demo-app-2", quiero el proyecto servido "demo-app"`; `active_workspace = "demo-app", quiero vacío`; `el panel compara el diagnóstico de …\uno con el proyecto marcado …\dos y lo rechaza`.
   - GREEN observado: `go test ./internal/dashboard/ -count=1 -run 'Project|Prefs|Doctor|Switch|Hub'` → `ok`; `go vet ./internal/dashboard` limpio.
   - Sospecha de `core/overview.js:55-60`: **confirmada**. `isReportForProject` compara la raíz del diagnóstico (la servida) con la ruta del proyecto marcado (la del activo del hub) y publica «El diagnóstico recibido no corresponde al proyecto abierto.». En la primera carga no se ve, porque el diagnóstico se pide antes de tener la lista de proyectos y sin ella se acepta; falla con «Actualizar», al entrar en Ecosistema y tras una operación. Se arregla con el mismo cambio, sin tocar el JS.
-- [ ] **T2 · H-237.** Ruta abreviada en el botón con nombres repetidos. Ruta: inline.
+  - Commit: `12a4daac1`.
+- [x] **T2 · H-237.** Ruta abreviada en el botón con nombres repetidos. Ruta: inline.
+  - RED observado: `node --test internal/dashboard/jstest/project-trigger.test.mjs` → `SyntaxError: The requested module '../assets/js/core/projects.js' does not provide an export named 'projectTrigger'`.
+  - GREEN observado: `node --test "internal/dashboard/jstest/*.test.mjs"` → 153 pruebas, 153 pasan (5 nuevas; una pinta el botón real con `renderProjectBlock`); `go test ./internal/dashboard/ -count=1 -run 'Asset|Project|Shell|Home|Session|Settings|PWA|Static|Index|Platform'` → `ok`.
+  - Comprobación visual en el navegador con los assets del worktree y una API simulada (puerto 47931, dos «Demo App»): el botón muestra `…/uno/Demo App` y el check está en ese proyecto. No se ha compilado ni abierto `axiom ui` real: el banco en vivo con dos proyectos homónimos queda para F7.
 - [ ] **T3 · Cierre.** Integrar RF-HUB-06 y comprobaciones de entrega. Ruta: inline.
 
 ## Criterios de aceptación
@@ -47,8 +51,8 @@ Modo: activado para este cambio por instrucción del encargo (RED observado ante
 ## Progreso
 
 - 2026-12-22: exploración hecha; documento creado con 3 tareas.
-- 2026-12-22: T1 hecha.
+- 2026-12-22: T1 y T2 hechas.
 
 ## Siguiente paso
 
-T2.
+T3.
