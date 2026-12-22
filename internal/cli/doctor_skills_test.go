@@ -64,18 +64,6 @@ func TestProjectSkillsColisionYRegistroDesactualizado(t *testing.T) {
 	}
 }
 
-func TestProjectSkillsPiSoloInformaYNoAvisa(t *testing.T) {
-	stubDoctorWorld(t)
-	home, root := t.TempDir(), t.TempDir()
-	t.Chdir(t.TempDir())
-	writeDoctorSkill(t, filepath.Join(root, ".pi", "skills"), "solo-pi", okSkill("solo-pi"))
-
-	r := runDoctorChecks(t, doctor.Options{Home: home, Root: root})[doctor.CheckProjectSkills]
-	if r.Status != doctor.StatusPass || !strings.Contains(r.Detail, "gentle-pi") {
-		t.Fatalf("project:skills = %+v, want pass con el aviso de Pi", r)
-	}
-}
-
 func TestSkillFolderRuntimesPorCarpeta(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	m := SkillFolderRuntimes(home, root)
@@ -86,11 +74,5 @@ func TestSkillFolderRuntimesPorCarpeta(t *testing.T) {
 	}
 	if got := m[filepath.Join(root, ".claude", "skills")]; len(got) != 1 || got[0] != "claude-code" {
 		t.Errorf(".claude/skills = %v, want [claude-code]", got)
-	}
-	if got := m[filepath.Join(root, ".pi", "skills")]; len(got) != 1 || got[0] != "pi" {
-		t.Errorf(".pi/skills = %v, want [pi]", got)
-	}
-	if got := m[filepath.Join(home, ".pi", "agent", "skills")]; len(got) != 1 || got[0] != "pi" {
-		t.Errorf("~/.pi/agent/skills = %v, want [pi]", got)
 	}
 }

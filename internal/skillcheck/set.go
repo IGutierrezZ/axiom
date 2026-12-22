@@ -17,10 +17,7 @@ const (
 	RuleCollision      = "collision"
 	RuleReservedDrop   = "reserved-dropped"
 	RuleFolderScope    = "folder-scope"
-	RulePiNotice       = "pi-notice"
 	RuleRegistryState  = "registry-freshness"
-	PiRuntime          = "pi"
-	piNoticeMessage    = "Pi: las skills llegan por gentle-pi, fuera de Axiom (Axiom no instala skills en Pi)"
 	registryRefreshCmd = "`axiom skill index refresh`"
 )
 
@@ -32,9 +29,6 @@ type SetOptions struct {
 	// comparten una (p. ej. `.agents/skills`). Con nil no se emiten avisos de
 	// alcance.
 	FolderRuntimes map[string][]string
-	// PiRelevant fuerza el aviso informativo de Pi (p. ej. Pi está instalado).
-	// También se emite cuando alguna skill vive en una carpeta de Pi.
-	PiRelevant bool
 }
 
 // SetReport es el resultado de escanear el conjunto de skills visibles.
@@ -65,7 +59,7 @@ type scanned struct {
 // ScanSet comprueba, con el perfil portable, cada skill de las carpetas que el
 // registro escanea (proyecto y usuario, un nivel de profundidad como el
 // registro) y añade los hallazgos de conjunto: colisiones, nombres reservados
-// que el registro descarta, alcance por carpeta, aviso de Pi y frescura del
+// que el registro descarta, alcance por carpeta y frescura del
 // registro. Nunca escribe nada y los hallazgos de conjunto nunca son errores.
 func ScanSet(cwd, home string, opts SetOptions) SetReport {
 	var items []scanned
@@ -155,7 +149,7 @@ func reservedFindings(items []scanned) []Finding {
 }
 
 func scopeFindings(items []scanned, opts SetOptions) []Finding {
-	if opts.FolderRuntimes == nil && !opts.PiRelevant {
+	if opts.FolderRuntimes == nil {
 		return nil
 	}
 	perFolder := map[string]int{}
@@ -169,17 +163,8 @@ func scopeFindings(items []scanned, opts SetOptions) []Finding {
 	sort.Strings(folders)
 
 	var out []Finding
-	pi := opts.PiRelevant
 	for _, folder := range folders {
 		runtimes := lookupRuntimes(opts.FolderRuntimes, folder)
-		for _, r := range runtimes {
-			if r == PiRuntime {
-				pi = true
-			}
-		}
-		if opts.FolderRuntimes == nil {
-			continue
-		}
 		msg := fmt.Sprintf("%s (%d skills): ", folder, perFolder[folder])
 		if len(runtimes) == 0 {
 			msg += "ningún runtime la carga directamente; solo la indexa el registro de skills"
@@ -187,9 +172,6 @@ func scopeFindings(items []scanned, opts SetOptions) []Finding {
 			msg += "la cargan " + strings.Join(runtimes, ", ")
 		}
 		out = append(out, Finding{Rule: RuleFolderScope, Severity: SeverityInfo, Message: msg})
-	}
-	if pi {
-		out = append(out, Finding{Rule: RulePiNotice, Severity: SeverityInfo, Message: piNoticeMessage})
 	}
 	return out
 }

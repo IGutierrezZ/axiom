@@ -165,7 +165,6 @@ func TestEveryManifestKeepsWorkRoutingDormantAndHashesCanonically(t *testing.T) 
 		model.AgentGeminiCLI:        "sha256:32e03065615b5ef3b790310637c226833688c30130c9632ebba86145fd35f644",
 		model.AgentGitHubCopilotCLI: "sha256:43d174deebc551fc4436f919de41a093884b6eef15e2d21a40afb09bcc44ea26",
 		model.AgentOpenCode:         "sha256:81864464d366d6324745a56c8909ca9241b9822b551a51a811d5136723b2b904",
-		model.AgentPi:               "sha256:17121ab9c73594bfa9c518e617b6314ed80fe81da564c16f1ed709c8292ca6ce",
 		model.AgentQwenCode:         "sha256:a48c55be99e8d4371d0883811edb2e0e2319049bc728a598629f3d3d3bdb65c1",
 		model.AgentTrae:             "sha256:eaecdec856d7c7aeadb9832857692162508212d6f94efead51a9ff92f7d6cb97",
 		model.AgentVSCodeCopilot:    "sha256:39b13327a98a30dbb1076910b84c27068386ef95622282fd21f896f16e266a1c",

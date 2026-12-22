@@ -275,7 +275,7 @@ var organicRoutingGuidanceForbiddenFragments = []string{
 // Claude Code and OpenCode's equivalent cases used to live in this same
 // table-driven test, but their detection follows the inherited PATH to a
 // real installed binary — install refuses instead of installing a missing
-// runtime now (agentInstallStep in internal/cli/run.go) — so running them
+// runtime now — so running them
 // here depended on those binaries happening to be on the machine running
 // `go test ./...`, which is true on developer machines but not on every CI
 // runner. They now live in

@@ -134,11 +134,11 @@ test('violationsFromError prefiere las violaciones del servidor', () => {
 test('adapterOptions deshabilita los adaptadores sin modo workspace', () => {
   assert.deepEqual(adapterOptions([
     { id: 'claude-code', name: 'Claude Code', workspace: true },
-    { id: 'pi', workspace: false },
+    { id: 'trae-ide', workspace: false },
     { id: 'kiro', workspace: false, reason: 'solo global' }
   ]), [
     { id: 'claude-code', name: 'Claude Code', disabled: false, reason: '' },
-    { id: 'pi', name: 'pi', disabled: true, reason: 'no admite el modo workspace' },
+    { id: 'trae-ide', name: 'trae-ide', disabled: true, reason: 'no admite el modo workspace' },
     { id: 'kiro', name: 'kiro', disabled: true, reason: 'solo global' }
   ]);
   assert.deepEqual(adapterOptions(null), []);

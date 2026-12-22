@@ -274,7 +274,7 @@ func injectMCPConfigFile(homeDir string, adapter agents.Adapter) (InjectionResul
 		legacyPath = provider.LegacyMCPConfigPath(homeDir)
 	}
 
-	// Cursor, Kiro, Trae y Pi: `url`. VS Code comparte
+	// Cursor, Kiro y Trae: `url`. VS Code comparte
 	// <COPILOT_HOME|~/.copilot>/mcp-config.json con Copilot CLI y
 	// <proyecto>/.mcp.json con Claude Code; Antigravity usa `serverUrl`.
 	copilot := adapter.Agent() == model.AgentVSCodeCopilot || adapter.Agent() == model.AgentGitHubCopilotCLI

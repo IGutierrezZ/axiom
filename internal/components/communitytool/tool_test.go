@@ -1,8 +1,6 @@
 package communitytool
 
 import (
-	"bufio"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -10,7 +8,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
@@ -21,10 +18,6 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if mode := os.Getenv("AXIOM_CODEGRAPH_TEST_HELPER"); mode != "" {
-		runCodeGraphTestHelper(mode)
-		os.Exit(0)
-	}
 	codeGraphPackageLookPath = func(name string) (string, error) {
 		if name == "npm" {
 			return "/bin/npm", nil
@@ -36,44 +29,7 @@ func TestMain(m *testing.M) {
 	}
 	codeGraphCLIUsable = func(string) bool { return true }
 	installFakeCodeGraphPackage(testCodeGraphPackage)
-	piCodeGraphEffectiveMCPProbe = func(string) (PiCodeGraphMCPProbeResult, error) {
-		return PiCodeGraphMCPProbeResult{
-			AdapterAvailable: true,
-			Initialized:      true,
-			Tools: []PiCodeGraphMCPTool{{
-				Name: "codegraph_explore",
-				InputSchema: map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"query":       map[string]any{"type": "string"},
-						"maxFiles":    map[string]any{"type": "integer"},
-						"projectPath": map[string]any{"type": "string"},
-					},
-					"required": []any{"query"},
-				},
-			}},
-		}, nil
-	}
 	os.Exit(m.Run())
-}
-
-func runCodeGraphTestHelper(mode string) {
-	scanner := bufio.NewScanner(os.Stdin)
-	for scanner.Scan() {
-		request := scanner.Text()
-		if mode == "stall-initialize" || mode == "stall-tools-list" && strings.Contains(request, `"id":2`) {
-			time.Sleep(24 * time.Hour)
-		}
-		response := os.Getenv("AXIOM_CODEGRAPH_TEST_RESPONSE")
-		if response == "" && strings.Contains(request, `"id":1`) {
-			response = `{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{},"serverInfo":{"name":"fake","version":"1"}}}`
-		} else if response == "" && strings.Contains(request, `"id":2`) {
-			response = `{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"codegraph_explore","inputSchema":{"type":"object","properties":{"query":{"type":"string"},"maxFiles":{"type":"integer"},"projectPath":{"type":"string"}},"required":["query"]}}]}}`
-		}
-		if response != "" {
-			fmt.Fprintln(os.Stdout, response)
-		}
-	}
 }
 
 func TestDefinitionsIncludesCodeGraph(t *testing.T) {
@@ -197,111 +153,6 @@ func TestInstallUsesPnpmWhenNpmIsUnavailable(t *testing.T) {
 	}
 	if !reflect.DeepEqual(commands, want) {
 		t.Fatalf("commands = %#v, want %#v", commands, want)
-	}
-}
-
-func TestInstallWithHomeReportsPiChildClassifications(t *testing.T) {
-	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{}`)
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "subagents", "worker.md"), "---\ntools: bash\n---\nwork\n")
-	installed := false
-	var commands []string
-	result, err := InstallWithHome(model.CommunityToolCodeGraph, "", home, RunnerFunc(func(name string, args ...string) error {
-		commands = append(commands, recordedCommand(name, args))
-		installed = true
-		return nil
-	}), DetectorFunc(func(string) (string, error) {
-		if installed {
-			return "/bin/codegraph", nil
-		}
-		return "", errors.New("not found")
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.PiCodeGraph == nil || len(result.PiCodeGraph.Children) != 1 || result.PiCodeGraph.Children[0].Classification != PiChildCompatible {
-		t.Fatalf("PiCodeGraph classifications = %#v", result.PiCodeGraph)
-	}
-	if !reflect.DeepEqual(commands, []string{"npm install -g --ignore-scripts " + verifiedPackage}) {
-		t.Fatalf("Pi-only commands = %#v, want package install without synthetic target", commands)
-	}
-}
-
-func TestInstallWithHomeReportsWorkspaceChildAndOwnershipTarget(t *testing.T) {
-	home := t.TempDir()
-	workspace := filepath.Join(home, "workspace")
-	target := filepath.Join(workspace, ".pi", "subagents", "worker.md")
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{}`)
-	mustWrite(t, target, "---\ntools: bash\n---\nworkspace work\n")
-
-	installed := false
-	result, err := InstallWithHome(model.CommunityToolCodeGraph, workspace, home, RunnerFunc(func(string, ...string) error {
-		installed = true
-		return nil
-	}), DetectorFunc(func(string) (string, error) {
-		if installed {
-			return "/bin/codegraph", nil
-		}
-		return "", errors.New("not found")
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.PiCodeGraph == nil || len(result.PiCodeGraph.Children) != 1 || result.PiCodeGraph.Children[0].Target != target {
-		t.Fatalf("workspace Pi result = %#v, want target %q", result.PiCodeGraph, target)
-	}
-	manifestData, err := os.ReadFile(filepath.Join(home, ".axiom", "pi-codegraph.json"))
-	var manifest piCodeGraphManifest
-	if err != nil || json.Unmarshal(manifestData, &manifest) != nil {
-		t.Fatalf("ownership manifest = %q, err=%v", manifestData, err)
-	}
-	if _, ok := manifest.Children[target]; !ok {
-		t.Fatalf("ownership manifest children = %v, want workspace target %q", manifest.Children, target)
-	}
-}
-
-func TestInstallWithHomeReportsEffectiveMCPAdapterSchema(t *testing.T) {
-	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{}`)
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "subagents", "worker.md"), "---\ntools: bash\n---\nwork\n")
-	installed := false
-	result, err := InstallWithHome(model.CommunityToolCodeGraph, "", home, RunnerFunc(func(string, ...string) error {
-		installed = true
-		return nil
-	}), DetectorFunc(func(string) (string, error) {
-		if installed {
-			return "/bin/codegraph", nil
-		}
-		return "", errors.New("not found")
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.PiCodeGraph == nil || !result.PiCodeGraph.MCP.Adapter || !result.PiCodeGraph.MCP.ReadOnlyExplore {
-		t.Fatalf("effective MCP verification = %#v, want adapter and read-only explore schema", result.PiCodeGraph)
-	}
-}
-
-func TestInstallWithHomeFailsClosedForEmptyPiSettingsWithoutMCPProcess(t *testing.T) {
-	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{}`)
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "subagents", "worker.md"), "---\ntools: bash\n---\nwork\n")
-	previous := piCodeGraphEffectiveMCPProbe
-	piCodeGraphEffectiveMCPProbe = probePiCodeGraphMCP
-	t.Cleanup(func() { piCodeGraphEffectiveMCPProbe = previous })
-
-	installed := false
-	_, err := InstallWithHome(model.CommunityToolCodeGraph, "", home, RunnerFunc(func(string, ...string) error {
-		installed = true
-		return nil
-	}), DetectorFunc(func(string) (string, error) {
-		if installed {
-			return "/bin/codegraph", nil
-		}
-		return "", errors.New("not found")
-	}))
-	if err == nil || !strings.Contains(err.Error(), "capability probe") {
-		t.Fatalf("InstallWithHome() error = %v, want failed effective MCP capability probe", err)
 	}
 }
 
@@ -435,7 +286,6 @@ func TestCodeGraphGuidanceInjectsForRepresentativeAgents(t *testing.T) {
 	mustWrite(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{"agent":{"worker":{"prompt":"use codegraph_explore"}}}`)
 	mustWrite(t, filepath.Join(home, ".claude", "settings.json"), `{}`)
 	mustWrite(t, filepath.Join(home, ".codex", "config.toml"), `[mcp_servers.codegraph]`)
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{}`)
 
 	installed := false
 	result, err := InstallWithHome(model.CommunityToolCodeGraph, "/work/project", home, RunnerFunc(func(string, ...string) error {
@@ -823,43 +673,6 @@ func TestInstallRunsCommandsAndReturnsLazyProjectIndexManualAction(t *testing.T)
 	}
 }
 
-func TestInstallLeavesPiPendingWhenAdapterHealthIsNotMachineVerifiable(t *testing.T) {
-	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "npm", "node_modules", "pi-mcp-adapter", "index.ts"), "export default {}\n")
-	previousProbe := piCodeGraphEffectiveMCPProbe
-	piCodeGraphEffectiveMCPProbe = func(path string) (PiCodeGraphMCPProbeResult, error) {
-		result, _ := piProbeForTest(path)
-		return result, ErrPiCodeGraphAdapterHealthUnavailable
-	}
-	t.Cleanup(func() {
-		piCodeGraphEffectiveMCPProbe = previousProbe
-	})
-
-	installed := false
-	result, err := InstallWithHome(model.CommunityToolCodeGraph, "", home, RunnerFunc(func(string, ...string) error {
-		installed = true
-		return nil
-	}), DetectorFunc(func(string) (string, error) {
-		if installed {
-			return "/bin/codegraph", nil
-		}
-		return "", errors.New("not found")
-	}))
-	if err != nil {
-		t.Fatalf("InstallWithHome() error = %v", err)
-	}
-	if result.PiCodeGraph == nil || len(result.PiCodeGraph.ManualActions) != 1 {
-		t.Fatalf("Pi result = %#v, want pending guidance", result.PiCodeGraph)
-	}
-	if !strings.Contains(result.PiCodeGraph.ManualActions[0], "pending") {
-		t.Fatalf("Pi manual action = %q, want pending state", result.PiCodeGraph.ManualActions[0])
-	}
-	pi := findAgentStatus(t, *result.StatusAfter, model.AgentPi)
-	if pi.Configured || pi.Status != AgentStatusMissing {
-		t.Fatalf("Pi status = %#v, want unconfigured pending state", pi)
-	}
-}
-
 func TestDetectStatusReportsCLIAndPerAgentWiring(t *testing.T) {
 	home := t.TempDir()
 	mustWrite(t, filepath.Join(home, ".claude.json"), `{"mcpServers":{"codegraph":{"command":"codegraph"}}}`)
@@ -1163,85 +976,6 @@ func TestDetectStatusReportsMissingCLIThroughMock(t *testing.T) {
 	}))
 	if status.CLI != AvailabilityMissing {
 		t.Fatalf("CLI = %s, want missing", status.CLI)
-	}
-}
-
-func TestDetectStatusReportsPiRuntimeMissingWhenAppendSystemHasNoMarker(t *testing.T) {
-	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{}`)
-
-	status := DetectStatus(model.CommunityToolCodeGraph, home, DetectorFunc(func(string) (string, error) {
-		return "/bin/codegraph", nil
-	}))
-	pi := findAgentStatus(t, status, model.AgentPi)
-	if !pi.Detected || pi.Configured || pi.Status != AgentStatusMissing {
-		t.Fatalf("Pi status = %#v, want detected missing", pi)
-	}
-	if pi.Path != filepath.Join(home, ".axiom", "pi-codegraph.json") {
-		t.Fatalf("Pi path = %q, want ownership manifest path", pi.Path)
-	}
-}
-
-func TestDetectStatusRejectsPiParentMarkerAsCapabilityEvidence(t *testing.T) {
-	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "APPEND_SYSTEM.md"), strings.Join([]string{
-		"existing Pi guidance",
-		"<!-- gentle-ai:codegraph-guidance -->",
-		"CodeGraph guidance with `gentle-ai codegraph init --cwd <project-root>`",
-		"<!-- /gentle-ai:codegraph-guidance -->",
-	}, "\n"))
-
-	status := DetectStatus(model.CommunityToolCodeGraph, home, DetectorFunc(func(string) (string, error) {
-		return "/bin/codegraph", nil
-	}))
-	pi := findAgentStatus(t, status, model.AgentPi)
-	if !pi.Detected || pi.Configured || pi.Status != AgentStatusMissing {
-		t.Fatalf("Pi status = %#v, want marker-only Pi missing", pi)
-	}
-}
-
-func TestDetectStatusReportsPiChildClassifications(t *testing.T) {
-	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{}`)
-	mustWrite(t, filepath.Join(home, ".pi", "agent", "subagents", "worker.md"), "---\ntools: bash\n---\nwork\n")
-	if _, err := ReconcilePiCodeGraph(PiCodeGraphOptions{HomeDir: home, Selected: true}); err != nil {
-		t.Fatal(err)
-	}
-	status := DetectStatus(model.CommunityToolCodeGraph, home, DetectorFunc(func(string) (string, error) { return "/bin/codegraph", nil }))
-	pi := findAgentStatus(t, status, model.AgentPi)
-	if len(pi.Children) != 1 || pi.Children[0].Classification != PiChildCompatible {
-		t.Fatalf("Pi classifications = %#v", pi.Children)
-	}
-}
-
-func TestInjectCodeGraphGuidanceDoesNotUsePiParentMarker(t *testing.T) {
-	home := t.TempDir()
-	appendSystemPath := filepath.Join(home, ".pi", "agent", "APPEND_SYSTEM.md")
-	mustWrite(t, appendSystemPath, "existing Pi instructions\n")
-
-	result, err := InjectCodeGraphGuidance(home)
-	if err != nil {
-		t.Fatalf("InjectCodeGraphGuidance() error = %v", err)
-	}
-	if result.Changed {
-		t.Fatalf("InjectCodeGraphGuidance() Changed = true, want Pi parent no-op")
-	}
-
-	content, err := os.ReadFile(appendSystemPath)
-	if err != nil {
-		t.Fatalf("ReadFile(%q) error = %v", appendSystemPath, err)
-	}
-	text := string(content)
-	if text != "existing Pi instructions\n" {
-		t.Fatalf("APPEND_SYSTEM.md changed:\n%s", text)
-	}
-	for _, path := range result.Files {
-		if path != appendSystemPath {
-			t.Fatalf("InjectCodeGraphGuidance() file = %q, want only %q", path, appendSystemPath)
-		}
-		if strings.Contains(path, "node_modules") || strings.Contains(path, string(filepath.Separator)+"agents"+string(filepath.Separator)) || strings.Contains(path, string(filepath.Separator)+"chains"+string(filepath.Separator)) {
-			t.Fatalf("guidance mutated forbidden package path %q", path)
-		}
 	}
 }
 

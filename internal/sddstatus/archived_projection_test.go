@@ -11,7 +11,7 @@ import (
 // openspec/changes/archive/YYYY-MM-DD-<change>; naming that change used to
 // answer "Active OpenSpec change not found" through the blocked channel, so an
 // orchestrator could not tell a finished change from a typo. These tests pin
-// the positive projection gentle-pi already ships (gentle-pi#538): terminal,
+// the positive projection upstream already ships (#538): terminal,
 // unblocked, nextRecommended "archived", and the archive location on the wire.
 
 func allDoneStatusDependencies() Dependencies {

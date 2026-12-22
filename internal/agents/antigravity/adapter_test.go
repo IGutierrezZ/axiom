@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // makeStatFn returns a statPath function that reports the given paths as existing
@@ -266,24 +265,6 @@ func TestConfigPathsStaticPaths(t *testing.T) {
 }
 
 // --- Installation ---
-
-func TestInstallCommand(t *testing.T) {
-	a := NewAdapter()
-
-	_, err := a.InstallCommand(system.PlatformProfile{OS: "darwin"})
-	if err == nil {
-		t.Fatal("InstallCommand() expected error for CLI agent, got nil")
-	}
-
-	var notInstallable AgentNotInstallableError
-	if !errors.As(err, &notInstallable) {
-		t.Fatalf("InstallCommand() error type = %T, want AgentNotInstallableError", err)
-	}
-
-	if notInstallable.Agent != model.AgentAntigravity {
-		t.Fatalf("AgentNotInstallableError.Agent = %q, want %q", notInstallable.Agent, model.AgentAntigravity)
-	}
-}
 
 // --- Capabilities ---
 

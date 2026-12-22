@@ -221,7 +221,7 @@ func TestProjectFormAdaptersRuntime(t *testing.T) {
 	out := runNodeModules(t, []string{"projectform"},
 		"import { adapterOptions, adapterWarning } from './projectform.mjs';\n"+
 			"console.log(JSON.stringify({\n"+
-			"  options: adapterOptions([{ id: 'claude-code', name: 'Claude Code', workspace: true }, { id: 'pi', name: 'Pi', workspace: false, reason: 'solo usuario' }, { id: 'x', workspace: false }]),\n"+
+			"  options: adapterOptions([{ id: 'claude-code', name: 'Claude Code', workspace: true }, { id: 'trae-ide', name: 'Trae', workspace: false, reason: 'solo usuario' }, { id: 'x', workspace: false }]),\n"+
 			"  none: adapterOptions(undefined),\n"+
 			"  ok: adapterWarning({ adapters: { requested: ['a'], installed: ['a'] } }),\n"+
 			"  noAdapters: adapterWarning({}),\n"+

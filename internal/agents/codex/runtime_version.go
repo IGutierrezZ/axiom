@@ -14,7 +14,7 @@ const (
 	MinimumGPT56RuntimeVersion = "0.144.0"
 	// codexUpdateCommand advises the latest release rather than pinning to
 	// the floor above. axiom no longer installs anything on the user's
-	// behalf (see agentInstallStep in internal/cli/run.go), so this string is
+	// behalf, so this string is
 	// advice a human reads and runs themselves — pinning it to the exact
 	// floor value would go stale the moment a newer Codex ships and would
 	// tell users to downgrade to years-old releases as time passes.

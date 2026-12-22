@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -50,9 +49,6 @@ type SyncFlags struct {
 
 	OpenCodeBackgroundSubagents    string
 	OpenCodeBackgroundSubagentsSet bool
-
-	PiBackgroundSubagents    string
-	PiBackgroundSubagentsSet bool
 	// Profiles holds named SDD profiles parsed from --profile flags.
 	// Each entry is populated by parseProfileFlag and augmented by
 	// parseProfilePhaseFlag.
@@ -101,8 +97,6 @@ type SyncResult struct {
 	Background              OpenCodeBackgroundResolution
 	BackgroundPolicyEnabled bool
 
-	PiBackground PiBackgroundResolution
-
 	SkillsIndexed          int
 	SkillRegistryRefreshed bool
 	SkillRegistryError     string
@@ -130,7 +124,6 @@ func ParseSyncFlags(args []string) (SyncFlags, error) {
 	fs.BoolVar(&opts.StrictTDD, "strict-tdd", false, "enable strict TDD mode for SDD agents (RED → GREEN → REFACTOR)")
 	fs.BoolVar(&opts.IncludePermissions, "include-permissions", false, "include permissions component in sync")
 	fs.StringVar(&opts.OpenCodeBackgroundSubagents, "opencode-background-subagents", "", "--opencode-background-subagents=auto|on|off; env: AXIOM_OPENCODE_BACKGROUND_SUBAGENTS; eligible versions use a managed launcher")
-	fs.StringVar(&opts.PiBackgroundSubagents, "pi-background-subagents", "", "--pi-background-subagents=auto|on|off; env: AXIOM_PI_BACKGROUND_SUBAGENTS; the resolved policy is projected for gentle-pi")
 	fs.StringVar(&opts.Scope, "scope", "", "sync scope: workspace (default) or global (only as an explicit flag) — env: AXIOM_INSTALL_SCOPE (workspace only)")
 	fs.BoolVar(&opts.DryRun, "dry-run", false, "preview plan without executing")
 	registerListFlag(fs, "profile", &opts.rawProfiles)
@@ -162,8 +155,6 @@ func ParseSyncFlags(args []string) (SyncFlags, error) {
 			opts.permissionsSet = true
 		case "opencode-background-subagents":
 			opts.OpenCodeBackgroundSubagentsSet = true
-		case "pi-background-subagents":
-			opts.PiBackgroundSubagentsSet = true
 		}
 	})
 
@@ -206,9 +197,6 @@ FLAGS
   --opencode-background-subagents=auto|on|off
                                      Resolve OpenCode capability and manage a launcher when eligible; env: AXIOM_OPENCODE_BACKGROUND_SUBAGENTS
                                      auto inherits managed on/off, unsupported/unknown stays foreground, off removes only owned launchers
-  --pi-background-subagents=auto|on|off
-                                     Project the resolved Pi background-subagent policy for gentle-pi; env: AXIOM_PI_BACKGROUND_SUBAGENTS
-                                     auto inherits managed on/off and never enables by itself; only managed policy files are ever overwritten
   --dry-run                          Preview plan without executing
   --help, -h                         Show this help
 `)
@@ -524,7 +512,7 @@ func DiscoverAgents(store state.Store) []model.AgentID {
 
 // syncRuntime mirrors installRuntime but builds a sync-scoped StagePlan.
 // It reuses backup/rollback infrastructure but only calls inject functions —
-// no agentInstallStep, no engram setup, no persona.
+// no engram setup, no persona.
 type syncRuntime struct {
 	homeDir              string
 	workspaceDir         string
@@ -538,8 +526,6 @@ type syncRuntime struct {
 	backgroundPolicy     bool
 	backgroundActivation *opencodeactivation.ActivationPlan
 	runtimeReady         bool
-
-	piBackgroundProjection *piBackgroundProjectionPlan
 }
 
 func newSyncRuntime(homeDir string, selection model.Selection) (*syncRuntime, error) {
@@ -594,9 +580,6 @@ func (r *syncRuntime) stagePlan() pipeline.StagePlan {
 	})
 	if r.backgroundActivation != nil {
 		apply = append(apply, openCodeBackgroundActivationStep{id: "sync:opencode:background-activation", plan: r.backgroundActivation, state: r.state, ready: &r.runtimeReady})
-	}
-	if r.piBackgroundProjection != nil {
-		apply = append(apply, piBackgroundProjectionStep{id: "sync:pi:background-projection", plan: r.piBackgroundProjection})
 	}
 
 	for _, component := range installOrderedComponents(r.selection.Components) {
@@ -669,7 +652,6 @@ func (r *syncRuntime) stagePlan() pipeline.StagePlan {
 			notes:              &r.state.retirementNotes,
 			guidanceBeforeSync: communitytool.HasAnyCodeGraphGuidance(r.homeDir),
 		})
-		apply = append(apply, piCodeGraphSyncStep{id: "sync:community-tool:pi-codegraph", homeDir: r.homeDir, workspaceDir: r.workspaceDir, changedFiles: &r.changedFiles})
 	}
 
 	if legacy := legacyPromptAdapters(adapters); len(legacy) > 0 {
@@ -734,11 +716,6 @@ func syncBackupTargetsScoped(homeDir, workspaceDir string, scope InstallScope, s
 		if component == model.ComponentPersona {
 			plan := persona.ResourcePlanFor()
 			for _, adapter := range adapters {
-				if adapter.Agent() == model.AgentPi {
-					for _, rootDir := range piPersonaConfigRoots(homeDir, workspaceDir, scope) {
-						paths[adapter.SystemPromptFile(rootDir)] = struct{}{}
-					}
-				}
 				if adapter.Agent() == model.AgentOpenCode {
 					// Persona sync can remove stale managed agent state from settings.
 					// This target is backup-only: syncPersonaPaths intentionally does
@@ -775,13 +752,6 @@ func syncBackupTargetsScoped(homeDir, workspaceDir string, scope InstallScope, s
 	// La migración de skills de proyecto también borra ficheros.
 	for _, path := range legacySkillsBackupPaths(workspaceDir, scope, adapters) {
 		paths[path] = struct{}{}
-	}
-	for _, adapter := range adapters {
-		if adapter.Agent() == model.AgentPi {
-			for _, rootDir := range piPersonaConfigRoots(homeDir, workspaceDir, scope) {
-				paths[adapter.SystemPromptFile(rootDir)] = struct{}{}
-			}
-		}
 	}
 	// Managed OpenCode-compatible plugin paths are part of sync's
 	// backup/snapshot contract whenever a plugin-receiving agent (OpenCode)
@@ -822,11 +792,6 @@ func syncBackupTargetsScoped(homeDir, workspaceDir string, scope InstallScope, s
 	}
 	if scope != ScopeWorkspace && selection.HasCommunityTool(model.CommunityToolCodeGraph) {
 		for _, path := range communitytool.CodeGraphManagedPaths(homeDir) {
-			paths[path] = struct{}{}
-		}
-	}
-	if scope != ScopeWorkspace && containsAgent(selection.Agents, model.AgentPi) {
-		for _, path := range communitytool.PiCodeGraphPaths(homeDir, workspaceDir) {
 			paths[path] = struct{}{}
 		}
 	}
@@ -906,11 +871,10 @@ func syncComponentPathsWithWorkspaceScoped(homeDir, workspaceDir string, scope I
 }
 
 // syncPersonaPaths returns the file paths that ComponentPersona writes during
-// sync. Mirrors persona.InjectForSync and the Pi runtime config writer:
+// sync. Mirrors persona.InjectForSync:
 //   - Step 1: SystemPromptFile (the marker-bound markdown block — CLAUDE.md /
 //     AGENTS.md / equivalent).
 //   - Step 3: managed output-style overlay (only when the agent supports it).
-//   - Pi: the project-local gentle-pi persona state file.
 //
 // Step 2 does not merge OpenCode persona definitions during sync. A
 // narrow stale-state cleanup is tracked separately as a backup-only target.
@@ -925,12 +889,6 @@ func syncPersonaPathsWithWorkspace(homeDir, workspaceDir string, selection model
 func syncPersonaPathsWithWorkspaceScoped(homeDir, workspaceDir string, scope InstallScope, selection model.Selection, adapters []agents.Adapter) []string {
 	paths := []string{}
 	for _, adapter := range adapters {
-		if adapter.Agent() == model.AgentPi {
-			for _, rootDir := range piPersonaConfigRoots(homeDir, workspaceDir, scope) {
-				paths = append(paths, persona.PiPersonaConfigPath(rootDir))
-			}
-			continue
-		}
 		targetDir := componentInjectionDirScoped(homeDir, workspaceDir, scope, adapter)
 		if !adapter.SupportsSystemPrompt() {
 			continue
@@ -1030,11 +988,6 @@ func retiredSkillRoots(homeDir, workspaceDir string, scope InstallScope, adapter
 	return roots
 }
 
-type piCodeGraphSyncStep struct {
-	id, homeDir, workspaceDir string
-	changedFiles              *[]string
-}
-
 // openCodePluginRefreshSyncStep refreshes already-installed managed
 // OpenCode-compatible plugins (OpenCode) from the embedded assets
 // when the SDD component is not part of the sync selection (issue #1440).
@@ -1073,20 +1026,6 @@ func anyAgentReceivesManagedOpenCodePlugins(agentIDs []model.AgentID) bool {
 		}
 	}
 	return false
-}
-
-var refreshPiCodeGraphIfConfigured = communitytool.RefreshPiCodeGraphIfConfigured
-
-func (s piCodeGraphSyncStep) ID() string { return s.id }
-func (s piCodeGraphSyncStep) Run() error {
-	result, configured, err := refreshPiCodeGraphIfConfigured(s.homeDir, s.workspaceDir)
-	if err != nil {
-		return fmt.Errorf("sync Pi CodeGraph: %w", err)
-	}
-	if configured && result.Changed && s.changedFiles != nil {
-		*s.changedFiles = append(*s.changedFiles, result.Files...)
-	}
-	return nil
 }
 
 type codeGraphHomeRunner struct {
@@ -1311,16 +1250,6 @@ func (s componentSyncStep) Run() error {
 		// <!-- gentle-ai:persona --> markers and (when supported) refreshes
 		// the Axiom output-style overlay.
 		for _, adapter := range adapters {
-			if adapter.Agent() == model.AgentPi {
-				for _, rootDir := range piPersonaConfigRoots(s.homeDir, s.workspaceDir, s.scope) {
-					res, err := persona.InjectPiPersona(rootDir)
-					if err != nil {
-						return fmt.Errorf("sync persona for %q: %w", adapter.Agent(), err)
-					}
-					s.countChanged(boolToInt(res.Changed), res.Files...)
-				}
-				continue
-			}
 			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)
 			res, err := persona.InjectForSync(targetDir, adapter)
 			if err != nil {
@@ -1555,11 +1484,11 @@ func validatePersistedSyncState(persisted state.InstallState, readErr error) err
 	return nil
 }
 
-func runSyncWithSelection(homeDir string, selection model.Selection, background OpenCodeBackgroundResolution, piBackground PiBackgroundResolution) (SyncResult, error) {
-	return runSyncWithSelectionScoped(homeDir, "", ScopeGlobal, selection, background, piBackground)
+func runSyncWithSelection(homeDir string, selection model.Selection, background OpenCodeBackgroundResolution) (SyncResult, error) {
+	return runSyncWithSelectionScoped(homeDir, "", ScopeGlobal, selection, background)
 }
 
-func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope, selection model.Selection, background OpenCodeBackgroundResolution, piBackground PiBackgroundResolution) (SyncResult, error) {
+func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope, selection model.Selection, background OpenCodeBackgroundResolution) (SyncResult, error) {
 	// Punto de entrada común de la CLI y la TUI. RunSync ya filtró y avisó por
 	// stderr, así que aquí solo llegan agentes omitidos desde la TUI o desde quien
 	// llame directamente: no se imprime nada (la TUI ocupa la terminal) y el aviso
@@ -1592,7 +1521,6 @@ func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope
 		Scope:         scope,
 		ScopeRoot:     ResolveAgentConfigDir(scope, homeDir, workspaceDir),
 		Background:    background,
-		PiBackground:  piBackground,
 	}
 
 	result, noOp, err := zeroAgentSyncNoOp(homeDir, scope, selection, result)
@@ -1617,7 +1545,6 @@ func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope
 		// supplies an activation plan; direct callers do not.
 		rt.backgroundPolicy = background.Effective == model.OpenCodeBackgroundOn
 	}
-	rt.piBackgroundProjection = piBackground.projectionPlan
 
 	stagePlan := rt.stagePlan()
 	result.Plan = stagePlan
@@ -1648,9 +1575,6 @@ func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope
 	result.Execution.ManualActions = append(result.Execution.ManualActions, workspaceTrustNotes(scope, agentIDs)...)
 	if background.activationPlan != nil {
 		result.ChangedFiles = dedupPaths(append(result.ChangedFiles, background.activationPlan.ChangedPaths()...))
-	}
-	if piBackground.projectionPlan != nil {
-		result.ChangedFiles = dedupPaths(append(result.ChangedFiles, piBackground.projectionPlan.ChangedPaths()...))
 	}
 	result.FilesChanged = len(result.ChangedFiles)
 
@@ -1686,7 +1610,7 @@ func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope
 	if err != nil {
 		return result, fmt.Errorf("derive managed asset writer identity: %w", err)
 	}
-	if err := persistSyncStateAndExclusions(rt, stateStore, selection, writer, background.Persist, piBackground.Persist); err != nil {
+	if err := persistSyncStateAndExclusions(rt, stateStore, selection, writer, background.Persist); err != nil {
 		persistErr := fmt.Errorf("persist sync managed asset state: %w", err)
 		rollback := orchestrator.Rollback(result.Execution)
 		if rollback.Err != nil {
@@ -1735,7 +1659,7 @@ func defaultPostSyncSkillRegenerator(workspaceDir, homeDir string) (int, error) 
 	return res.SkillCount, nil
 }
 
-func persistSyncManagedAssetStateWithBackground(store state.Store, selection model.Selection, writer string, background model.OpenCodeBackgroundIntent, piBackground model.PiBackgroundIntent) error {
+func persistSyncManagedAssetStateWithBackground(store state.Store, selection model.Selection, writer string, background model.OpenCodeBackgroundIntent) error {
 	return withStateStoreLock(store, func() error {
 		latest, err := store.Read()
 		if errors.Is(err, os.ErrNotExist) {
@@ -1765,10 +1689,6 @@ func persistSyncManagedAssetStateWithBackground(store state.Store, selection mod
 		}
 		if background != "" && latest.BackgroundIntent != background {
 			latest.BackgroundIntent = background
-			shouldWrite = true
-		}
-		if piBackground != "" && latest.PiBackgroundIntent != piBackground {
-			latest.PiBackgroundIntent = piBackground
 			shouldWrite = true
 		}
 		if !shouldWrite {
@@ -1863,10 +1783,6 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 	if err != nil {
 		return SyncResult{Agents: agentIDs, Selection: selection}, err
 	}
-	piBackground, err := resolvePiBackgroundCLI(flags.PiBackgroundSubagentsSet, flags.PiBackgroundSubagents, persistedState)
-	if err != nil {
-		return SyncResult{Agents: agentIDs, Selection: selection}, err
-	}
 	restoreProjectSelection(&selection, persistedState, flags, scope, workspaceDir)
 	restorePersistedCommunityTools(homeDir, &selection, persistedState)
 
@@ -1937,13 +1853,12 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 	if flags.DryRun {
 		// Build the plan for inspection, skip execution.
 		result := SyncResult{
-			Agents:       agentIDs,
-			Selection:    selection,
-			DryRun:       true,
-			Scope:        scope,
-			ScopeRoot:    ResolveAgentConfigDir(scope, homeDir, workspaceDir),
-			Background:   background,
-			PiBackground: piBackground,
+			Agents:     agentIDs,
+			Selection:  selection,
+			DryRun:     true,
+			Scope:      scope,
+			ScopeRoot:  ResolveAgentConfigDir(scope, homeDir, workspaceDir),
+			Background: background,
 		}
 		result, noOp, err := zeroAgentSyncNoOp(homeDir, scope, selection, result)
 		if err != nil || noOp {
@@ -1964,8 +1879,6 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 		rt.backgroundPolicy = rt.runtimeReady && background.Effective == model.OpenCodeBackgroundOn
 		result.Background = background
 		result.BackgroundPolicyEnabled = rt.backgroundPolicy
-		rt.piBackgroundProjection = preparePiBackgroundProjection(homeDir, &piBackground, containsAgent(agentIDs, model.AgentPi))
-		result.PiBackground = piBackground
 		result.Plan = rt.stagePlan()
 		for _, step := range result.Plan.Prepare {
 			if prepare, ok := step.(prepareBackupStep); ok && prepare.targetErr != nil {
@@ -1980,8 +1893,7 @@ func runSyncResolved(flags SyncFlags, scope InstallScope, homeDir, workspaceDir 
 		return SyncResult{Agents: agentIDs, Selection: selection, Background: background}, fmt.Errorf("prepare OpenCode background activation: %w", err)
 	}
 	background.activationPlan = backgroundActivation
-	preparePiBackgroundProjection(homeDir, &piBackground, containsAgent(agentIDs, model.AgentPi))
-	result, err := runSyncWithSelectionScoped(homeDir, workspaceDir, scope, selection, background, piBackground)
+	result, err := runSyncWithSelectionScoped(homeDir, workspaceDir, scope, selection, background)
 	if err != nil {
 		return result, err
 	}
@@ -2060,28 +1972,9 @@ func restorePersistedCommunityTools(homeDir string, selection *model.Selection, 
 		}
 		return
 	}
-	if communitytool.HasManagedCodeGraphGuidance(homeDir) || hasManagedPiCodeGraphManifest(homeDir) {
+	if communitytool.HasManagedCodeGraphGuidance(homeDir) {
 		selection.CommunityTools = []model.CommunityToolID{model.CommunityToolCodeGraph}
 	}
-}
-
-func hasManagedPiCodeGraphManifest(homeDir string) bool {
-	path := filepath.Join(system.AxiomDir(homeDir), "pi-codegraph.json")
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
-		return false
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	var manifest struct {
-		MCPPath string `json:"mcpPath"`
-		MCP     *struct {
-			AfterHash string `json:"afterHash"`
-		} `json:"mcp"`
-	}
-	return json.Unmarshal(data, &manifest) == nil && filepath.IsAbs(manifest.MCPPath) && manifest.MCP != nil && manifest.MCP.AfterHash != ""
 }
 
 func skillIndexRefreshWarning(detail string) string {
@@ -2114,14 +2007,6 @@ func RenderSyncReport(result SyncResult) string {
 	backgroundReport := func() {
 		for _, warning := range result.noteWarnings() {
 			fmt.Fprintf(&b, "WARNING: %s\n", warning)
-		}
-		if containsAgent(result.Agents, model.AgentPi) && result.PiBackground.Intent != "" {
-			fmt.Fprintf(&b, "Pi background intent: %s (policy effective: %s)\n", result.PiBackground.Intent, result.PiBackground.Effective)
-			if !result.PiBackground.managed {
-				fmt.Fprintln(&b, "Pi background projection: unmanaged (no explicit policy)")
-			} else if plan := result.PiBackground.projectionPlan; plan != nil && plan.skipReason != "" {
-				fmt.Fprintln(&b, "Pi background projection skipped: "+plan.skipReason)
-			}
 		}
 		if !containsAgent(result.Agents, model.AgentOpenCode) || result.Background.Intent == "" {
 			return

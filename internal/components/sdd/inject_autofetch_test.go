@@ -261,7 +261,7 @@ func TestEnsureAutofetchHookRejectsUnexpectedShapeWithoutTouchingFile(t *testing
 	}
 }
 
-// Solo Claude Code y Codex reciben el hook; Pi y los demás no escriben nada.
+// Solo Claude Code y Codex reciben el hook; los demás no escriben nada.
 func TestInstallSkillRegistryAutomationAutofetchReachesClaudeAndCodexOnly(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

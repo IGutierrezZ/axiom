@@ -19,7 +19,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/codex"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/gemini"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
-	"github.com/IGutierrezZ/axiom/v4/internal/agents/pi"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/qwen"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/vscode"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
@@ -38,8 +37,6 @@ func qwenAdapter() agents.Adapter   { return qwen.NewAdapter() }
 func antigravityAdapter() agents.Adapter {
 	return antigravity.NewAdapter()
 }
-
-func piAdapter() agents.Adapter { return pi.NewAdapter() }
 
 func containsEngramMarker(text string) bool {
 	return strings.Contains(text, "<!-- axiom:engram-protocol -->") || strings.Contains(text, "<!-- gentle-ai:engram-protocol -->")
@@ -270,86 +267,6 @@ func TestInjectOpenCodeIsIdempotent(t *testing.T) {
 	if second.Changed {
 		t.Fatalf("Inject() second changed = true")
 	}
-}
-
-func TestInjectPiProvisioningCreatesMissingMCPAdapterFiles(t *testing.T) {
-	home := t.TempDir()
-
-	result, err := Inject(home, piAdapter())
-	if err != nil {
-		t.Fatalf("Inject() error = %v", err)
-	}
-	if !result.Changed {
-		t.Fatalf("Inject() changed = false")
-	}
-
-	settings := readJSONFile(t, filepath.Join(home, ".pi", "agent", "settings.json"))
-	assertNestedStrings(t, settings, []string{"npm:pi-mcp-adapter"}, "packages")
-
-	npmPackage := readJSONFile(t, filepath.Join(home, ".pi", "npm", "package.json"))
-	assertNestedString(t, npmPackage, "^2.6.0", "dependencies", "pi-mcp-adapter")
-}
-
-func TestInjectPiProvisioningPreservesUnrelatedContent(t *testing.T) {
-	home := t.TempDir()
-	writeFile(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{"theme":"kanagawa","packages":["npm:other@1.0.0"]}`)
-	writeFile(t, filepath.Join(home, ".pi", "npm", "package.json"), `{"name":"pi-user","dependencies":{"left-pad":"^1.0.0"},"devDependencies":{"vitest":"^1.0.0"}}`)
-
-	_, err := Inject(home, piAdapter())
-	if err != nil {
-		t.Fatalf("Inject() error = %v", err)
-	}
-
-	settings := readJSONFile(t, filepath.Join(home, ".pi", "agent", "settings.json"))
-	assertNestedString(t, settings, "kanagawa", "theme")
-	assertNestedStringsUnordered(t, settings, []string{"npm:other@1.0.0", "npm:pi-mcp-adapter"}, "packages")
-
-	npmPackage := readJSONFile(t, filepath.Join(home, ".pi", "npm", "package.json"))
-	assertNestedString(t, npmPackage, "pi-user", "name")
-	assertNestedString(t, npmPackage, "^1.0.0", "dependencies", "left-pad")
-	assertNestedString(t, npmPackage, "^2.6.0", "dependencies", "pi-mcp-adapter")
-	assertNestedString(t, npmPackage, "^1.0.0", "devDependencies", "vitest")
-}
-
-func TestInjectPiProvisioningCanonicalizesExistingEntriesAndIsIdempotent(t *testing.T) {
-	home := t.TempDir()
-	writeFile(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{"packages":["npm:pi-mcp-adapter@2.0.0"]}`)
-	writeFile(t, filepath.Join(home, ".pi", "npm", "package.json"), `{"dependencies":{"pi-mcp-adapter":"^2.0.0"}}`)
-
-	first, err := Inject(home, piAdapter())
-	if err != nil {
-		t.Fatalf("Inject() first error = %v", err)
-	}
-	if !first.Changed {
-		t.Fatalf("Inject() first changed = false")
-	}
-
-	settings := readJSONFile(t, filepath.Join(home, ".pi", "agent", "settings.json"))
-	assertNestedStrings(t, settings, []string{"npm:pi-mcp-adapter"}, "packages")
-	npmPackage := readJSONFile(t, filepath.Join(home, ".pi", "npm", "package.json"))
-	assertNestedString(t, npmPackage, "^2.6.0", "dependencies", "pi-mcp-adapter")
-
-	second, err := Inject(home, piAdapter())
-	if err != nil {
-		t.Fatalf("Inject() second error = %v", err)
-	}
-	if second.Changed {
-		t.Fatalf("Inject() second changed = true")
-	}
-}
-
-func TestInjectPiProvisioningMigratesLegacyObjectPackages(t *testing.T) {
-	home := t.TempDir()
-	writeFile(t, filepath.Join(home, ".pi", "agent", "settings.json"), `{"theme":"kanagawa","packages":{"npm:other":"1.0.0","npm:pi-mcp-adapter":"2.0.0"}}`)
-
-	_, err := Inject(home, piAdapter())
-	if err != nil {
-		t.Fatalf("Inject() error = %v", err)
-	}
-
-	settings := readJSONFile(t, filepath.Join(home, ".pi", "agent", "settings.json"))
-	assertNestedString(t, settings, "kanagawa", "theme")
-	assertNestedStringsUnordered(t, settings, []string{"npm:other@1.0.0", "npm:pi-mcp-adapter"}, "packages")
 }
 
 // TestInjectOpenCodeMigratesFromOldFormat verifies that when a user's
@@ -2182,9 +2099,7 @@ const aboveFloorVersion = "1.18.0"
 
 // TestProtocolForSelectsSlimOrFullPerDecision1Matrix is the 16-row table test
 // required by task 1.2: Claude Code -> slim (gated on engram >= v1.4.0), all
-// other adapters with a setup slug or system-prompt surface -> full. Pi is
-// covered separately below since it never renders protocol text at all
-// (existing MCP-only precedent, unchanged by this change).
+// other adapters with a setup slug or system-prompt surface -> full.
 func TestProtocolForSelectsSlimOrFullPerDecision1Matrix(t *testing.T) {
 	tests := []struct {
 		agent    model.AgentID
@@ -2204,7 +2119,7 @@ func TestProtocolForSelectsSlimOrFullPerDecision1Matrix(t *testing.T) {
 	}
 
 	if len(tests) != 11 {
-		t.Fatalf("expected 11 non-Pi adapters in the Decision 1 matrix, got %d", len(tests))
+		t.Fatalf("expected 11 adapters in the Decision 1 matrix, got %d", len(tests))
 	}
 
 	slim := protocolSlim(true)
@@ -2228,29 +2143,6 @@ func TestProtocolForSelectsSlimOrFullPerDecision1Matrix(t *testing.T) {
 				t.Fatalf("protocolFor(%s, above-floor version) = %s section, want %s section", tt.agent, gotKind, wantKind)
 			}
 		})
-	}
-}
-
-// TestProtocolForPiRendersNoProtocolText asserts the existing MCP-only
-// precedent: Pi never writes protocol text via Inject(), regardless of
-// version, because piEngramProvisioner short-circuits before protocolFor is
-// ever consulted.
-func TestProtocolForPiRendersNoProtocolText(t *testing.T) {
-	home := t.TempDir()
-
-	result, err := InjectWithOptions(home, piAdapter(), InjectOptions{Version: aboveFloorVersion})
-	if err != nil {
-		t.Fatalf("InjectWithOptions(pi) error = %v", err)
-	}
-
-	for _, path := range result.Files {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("ReadFile(%q) error = %v", path, err)
-		}
-		if strings.Contains(string(content), "mem_save") || strings.Contains(string(content), "Engram Persistent Memory") {
-			t.Fatalf("Pi file %q unexpectedly contains protocol text; got:\n%s", path, content)
-		}
 	}
 }
 

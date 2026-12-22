@@ -97,7 +97,6 @@ func TestProjectSkillDirsEmptyCwdUnchanged(t *testing.T) {
 		filepath.Join(".qwen", "skills"),
 		filepath.Join(".kiro", "skills"),
 		filepath.Join(".trae", "skills"),
-		filepath.Join(".pi", "skills"),
 		filepath.Join(".agent", "skills"),
 		filepath.Join(".agents", "skills"),
 		filepath.Join(".atl", "skills"),

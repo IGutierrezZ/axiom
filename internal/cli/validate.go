@@ -35,9 +35,6 @@ func NormalizeInstallFlags(flags InstallFlags, detection system.DetectionResult)
 	if err != nil {
 		return InstallInput{}, err
 	}
-	if len(flags.Components) == 0 && isPiOnlyAgents(selection.Agents) {
-		components = piOnlyComponents()
-	}
 
 	selection.Components = components
 
@@ -147,8 +144,6 @@ func defaultAgentsFromDetection(detection system.DetectionResult) []model.AgentI
 			agents = append(agents, model.AgentCodex)
 		case string(model.AgentAntigravity):
 			agents = append(agents, model.AgentAntigravity)
-		case string(model.AgentPi):
-			agents = append(agents, model.AgentPi)
 		case string(model.AgentTrae):
 			agents = append(agents, model.AgentTrae)
 		case string(model.AgentKiro):
@@ -217,14 +212,6 @@ func asInstallAgentIDs(values []string) ([]model.AgentID, error) {
 		}
 	}
 	return agents, nil
-}
-
-func isPiOnlyAgents(agents []model.AgentID) bool {
-	return len(agents) == 1 && agents[0] == model.AgentPi
-}
-
-func piOnlyComponents() []model.ComponentID {
-	return []model.ComponentID{model.ComponentEngram, model.ComponentPersona}
 }
 
 func unique[T comparable](items []T) []T {

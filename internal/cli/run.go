@@ -33,7 +33,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/components/persona"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/skills"
-	"github.com/IGutierrezZ/axiom/v4/internal/installcmd"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	opencodeactivation "github.com/IGutierrezZ/axiom/v4/internal/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/pipeline"
@@ -51,13 +50,10 @@ type InstallResult struct {
 	Execution    pipeline.ExecutionResult
 	Verify       verify.Report
 	Dependencies system.DependencyReport
-	PiCodeGraph  *communitytool.PiCodeGraphResult
 	DryRun       bool
 
 	Background              OpenCodeBackgroundResolution
 	BackgroundPolicyEnabled bool
-
-	PiBackground PiBackgroundResolution
 }
 
 var (
@@ -207,19 +203,10 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	if err != nil {
 		return InstallResult{}, fmt.Errorf("prepare OpenCode background activation: %w", err)
 	}
-	piBackground, err := resolvePiBackgroundCLI(flags.PiBackgroundSubagentsSet, flags.PiBackgroundSubagents, persistedState)
-	if err != nil {
-		return InstallResult{}, err
-	}
-	piBackgroundProjection := preparePiBackgroundProjection(homeDir, &piBackground, containsAgent(resolved.Agents, model.AgentPi))
-
 	review := planner.BuildReviewPayload(input.Selection, resolved)
 	stagePlan := buildStagePlan(input.Selection, resolved)
 	if backgroundActivation != nil {
 		stagePlan.Apply = append(stagePlan.Apply, noopStep{id: "opencode:background-activation"})
-	}
-	if piBackgroundProjection != nil {
-		stagePlan.Apply = append(stagePlan.Apply, noopStep{id: "pi:background-projection"})
 	}
 
 	result := InstallResult{
@@ -230,7 +217,6 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 		Dependencies: detection.Dependencies,
 		DryRun:       input.DryRun,
 		Background:   background,
-		PiBackground: piBackground,
 	}
 	result.Background.activationPlan = backgroundActivation
 	if backgroundActivation != nil {
@@ -265,7 +251,6 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	runtime.background = background
 	runtime.backgroundActivation = backgroundActivation
 	runtime.runtimeReady = backgroundActivation != nil && backgroundActivation.Capability().Ready()
-	runtime.piBackgroundProjection = piBackgroundProjection
 
 	stagePlan = runtime.stagePlan()
 	result.Plan = stagePlan
@@ -276,7 +261,6 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	if result.Execution.Err != nil {
 		return result, fmt.Errorf("execute install pipeline: %w", result.Execution.Err)
 	}
-	result.PiCodeGraph = runtime.state.piCodeGraph
 	result.Execution.ManualActions = append(result.Execution.ManualActions, runtime.state.retirementNotes...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, engramSetupSkippedNote(input.Scope, resolved.OrderedComponents, resolved.Agents)...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, optInFootprintNotes(input.Scope, homeDir, resolved.OrderedComponents, resolved.Agents, input.Selection)...)
@@ -292,9 +276,6 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	result.Verify = withPostInstallNotes(result.Verify, resolved)
 	result.Verify = withOpenCodeBackgroundPending(result.Verify, background, runtime.runtimeReady, resolved.Agents)
 	result.Verify = withOpenCodeBackgroundActivationNote(result.Verify, background, resolved.Agents)
-	if plan := piBackground.projectionPlan; plan != nil && plan.skipReason != "" {
-		result.Verify.FinalNote += "\n\nPi background projection skipped: " + plan.skipReason
-	}
 	result.BackgroundPolicyEnabled = runtime.runtimeReady && background.Effective == model.OpenCodeBackgroundOn
 	if backgroundActivation != nil {
 		result.Background.Activation = backgroundActivation.Report()
@@ -337,9 +318,6 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	newState.SetSelection(input.Selection)
 	if background.Persist != "" {
 		newState.BackgroundIntent = background.Persist
-	}
-	if piBackground.Persist != "" {
-		newState.PiBackgroundIntent = piBackground.Persist
 	}
 	writer, err := managedAssetDigest()
 	if err != nil {
@@ -547,9 +525,6 @@ type installRuntime struct {
 	background           OpenCodeBackgroundResolution
 	runtimeReady         bool
 	backgroundActivation *opencodeactivation.ActivationPlan
-
-	piBackgroundProjection *piBackgroundProjectionPlan
-	progress               pipeline.ProgressFunc
 }
 
 type runtimeState struct {
@@ -563,7 +538,6 @@ type runtimeState struct {
 	// createdBackupDir es la copia de respaldo que esta ejecución dejó en la raíz
 	// de respaldos. Queda vacía cuando se reutilizó la última por ser idéntica.
 	createdBackupDir         string
-	piCodeGraph              *communitytool.PiCodeGraphResult
 	compatibilityTransaction compatibilityRefreshTransaction
 	// engramVersionResolved, engramVersion, and engramVersionErr cache the
 	// single `engram version` invocation performed by componentApplyStep.Run
@@ -658,29 +632,16 @@ func newInstallRuntimeAt(homeDir, workspaceDir string, scope InstallScope, chann
 func (r *installRuntime) stagePlan() pipeline.StagePlan {
 	targets, targetErr := backupTargets(r.homeDir, r.workspaceDir, r.scope, r.selection, r.resolved)
 	prepare := []pipeline.Step{
-		checkDependenciesStep{id: "prepare:check-dependencies", profile: r.profile, homeDir: r.homeDir, selection: r.selection},
+		checkDependenciesStep{id: "prepare:check-dependencies", profile: r.profile},
 		newPrepareBackupStep(r.homeDir, r.workspaceDir, r.backupRoot, targets, targetErr, r.state, backup.BackupSourceInstall, "pre-install snapshot"),
 	}
 	prepare = withWorkspaceSettingsPreflight(prepare, r.scope, r.workspaceDir, r.resolved.Agents)
 
-	apply := make([]pipeline.Step, 0, len(r.resolved.Agents)+len(r.selection.CommunityTools)+len(r.resolved.OrderedComponents)+1)
+	apply := make([]pipeline.Step, 0, len(r.selection.CommunityTools)+len(r.resolved.OrderedComponents)+1)
 	openCodeDir := openCodeGlobalConfigDir(r.homeDir, r.workspaceDir, r.scope, r.resolved.Agents)
 	apply = append(apply, rollbackRestoreStep{id: "apply:rollback-restore", state: r.state, homeDir: r.homeDir, workspaceDir: r.workspaceDir, openCodeConfigDir: openCodeDir})
 	if r.backgroundActivation != nil {
 		apply = append(apply, openCodeBackgroundActivationStep{id: "opencode:background-activation", plan: r.backgroundActivation, state: r.state, ready: &r.runtimeReady})
-	}
-	if r.piBackgroundProjection != nil {
-		apply = append(apply, piBackgroundProjectionStep{id: "pi:background-projection", plan: r.piBackgroundProjection})
-	}
-
-	for _, agent := range r.resolved.Agents {
-		apply = append(apply, agentInstallStep{
-			id:       "agent:" + string(agent),
-			agent:    agent,
-			homeDir:  r.homeDir,
-			profile:  r.profile,
-			progress: r.progress,
-		})
 	}
 
 	if containsAgent(r.resolved.Agents, model.AgentOpenCode) {
@@ -723,7 +684,7 @@ func (r *installRuntime) stagePlan() pipeline.StagePlan {
 	// persona replaces whole prompt files for some agents, so CodeGraph guidance
 	// injected before it would be dropped and re-added by the first sync.
 	for _, tool := range r.selection.CommunityTools {
-		apply = append(apply, communityToolInstallStep{id: "community-tool:" + string(tool), tool: tool, workspaceDir: r.workspaceDir, homeDir: r.homeDir, state: r.state})
+		apply = append(apply, communityToolInstallStep{id: "community-tool:" + string(tool), tool: tool, workspaceDir: r.workspaceDir, homeDir: r.homeDir})
 	}
 	// En workspace, OpenCode y Gemini solo cargan el fichero de instrucciones
 	// de Axiom si está registrado en su configuración de proyecto (instructions o
@@ -741,14 +702,6 @@ func (r *installRuntime) stagePlan() pipeline.StagePlan {
 			transaction: r.state.compatibilityTransaction,
 			anchored:    usesAnchoredCompatibilityTransaction(),
 		})
-	}
-	if containsAgent(r.resolved.Agents, model.AgentPi) {
-		selected := r.selection.HasCommunityTool(model.CommunityToolCodeGraph)
-		stepID := "community-tool:pi-codegraph-reconcile"
-		if !selected {
-			stepID = "community-tool:pi-codegraph-deselect"
-		}
-		apply = append(apply, piCodeGraphReconcileStep{id: stepID, homeDir: r.homeDir, workspaceDir: r.workspaceDir, selected: selected, state: r.state})
 	}
 	if legacy := legacyPromptAdapters(resolveAdaptersScoped(r.scope, r.workspaceDir, r.resolved.Agents)); len(legacy) > 0 {
 		apply = append(apply, legacyPromptRetirementStep{
@@ -804,19 +757,6 @@ func (s agentRoutingGuidanceStep) Run() error {
 		return fmt.Errorf("create adapter for %q: %w", s.agent, err)
 	}
 
-	// Pi owns its prompt delivery, but old installs left only allowlisted
-	// Gentle AI sections in APPEND_SYSTEM.md. Retire those before skipping prompt
-	// injection so install and every sync path converge without recreating routing.
-	if adapter.Agent() == model.AgentPi {
-		result, err := sdd.RetirePiSystemPromptBlocks(s.homeDir, adapter)
-		if err != nil {
-			return fmt.Errorf("retire stale Pi system prompt blocks: %w", err)
-		}
-		if s.changedFiles != nil && result.Changed {
-			*s.changedFiles = append(*s.changedFiles, result.Files...)
-		}
-		return nil
-	}
 	if !adapter.SupportsSystemPrompt() {
 		return nil
 	}
@@ -975,32 +915,6 @@ func managedOrchestratorPromptFromSettings(raw []byte) (string, bool) {
 	return prompt, ok
 }
 
-type piCodeGraphReconcileStep struct {
-	id, homeDir, workspaceDir string
-	selected                  bool
-	state                     *runtimeState
-}
-
-var reconcilePiCodeGraph = communitytool.ReconcilePiCodeGraph
-
-func (s piCodeGraphReconcileStep) ID() string { return s.id }
-func (s piCodeGraphReconcileStep) Run() error {
-	result, err := reconcilePiCodeGraph(communitytool.PiCodeGraphOptions{HomeDir: s.homeDir, WorkspaceDir: s.workspaceDir, Selected: s.selected})
-	result, err = communitytool.PreservePiCodeGraphPending(result, err)
-	if err == nil && s.state != nil {
-		s.state.piCodeGraph = &result
-	}
-	return err
-}
-
-// Rollback removes only the manifest-owned Pi CodeGraph artifacts created by
-// this late pipeline step. This covers overlays discovered after package
-// installation, which cannot be part of the pre-install static snapshot.
-func (s piCodeGraphReconcileStep) Rollback() error {
-	_, err := communitytool.UninstallPiCodeGraph(s.homeDir)
-	return err
-}
-
 type openCodeBackgroundActivationStep struct {
 	id    string
 	plan  *opencodeactivation.ActivationPlan
@@ -1021,14 +935,6 @@ func (s openCodeBackgroundActivationStep) Run() error {
 }
 
 func (s openCodeBackgroundActivationStep) Rollback() error { return s.plan.Rollback() }
-
-type agentInstallStep struct {
-	id       string
-	agent    model.AgentID
-	homeDir  string
-	profile  system.PlatformProfile
-	progress pipeline.ProgressFunc
-}
 
 // openCodeGlobalConfigDir resolves the selected OpenCode global config
 // directory, or "" when OpenCode is not selected. XDG_CONFIG_HOME can place it
@@ -1054,46 +960,6 @@ func (s openCodePluginInstallStep) Run() error {
 	return err
 }
 
-func (s agentInstallStep) ID() string {
-	return s.id
-}
-
-// Run executes Pi's package installation commands only. Other selected
-// agents remain config targets regardless of whether their runtime is present.
-//
-// The `pi` binary itself is never installed by axiom
-// (validatePiInstallPreflight refuses if it is not already on PATH), but once
-// it is present, its own `pi install ...` subcommands install axiom's Pi
-// package stack through that already-present tool.
-func (s agentInstallStep) Run() error {
-	if s.agent != model.AgentPi {
-		return nil
-	}
-
-	adapter, err := agents.NewAdapter(s.agent)
-	if err != nil {
-		return fmt.Errorf("create adapter for %q: %w", s.agent, err)
-	}
-
-	if _, _, _, _, err := adapter.Detect(context.Background(), s.homeDir); err != nil {
-		return fmt.Errorf("detect agent %q: %w", s.agent, err)
-	}
-
-	if err := installcmd.ValidateAgentInstallPreflight(s.profile, s.agent); err != nil {
-		return fmt.Errorf("preflight for agent %q: %w", s.agent, err)
-	}
-
-	commands, err := adapter.InstallCommand(s.profile)
-	if err != nil {
-		return fmt.Errorf("resolve install command for %q: %w", s.agent, err)
-	}
-	if len(commands) == 0 {
-		return fmt.Errorf("install command for %q resolved to an empty sequence (unsupported platform or resolver misconfiguration)", s.agent)
-	}
-
-	return runCommandSequenceWithProgress(commands, s.progress, s.id)
-}
-
 type componentApplyStep struct {
 	id           string
 	component    model.ComponentID
@@ -1114,18 +980,14 @@ type communityToolInstallStep struct {
 	tool         model.CommunityToolID
 	workspaceDir string
 	homeDir      string
-	state        *runtimeState
 }
 
 func (s communityToolInstallStep) ID() string { return s.id }
 
 func (s communityToolInstallStep) Run() error {
-	result, err := installCommunityToolWithHome(s.tool, s.workspaceDir, s.homeDir, communitytool.RunnerFunc(runCommand), communitytool.DetectorFunc(cmdLookPath))
+	_, err := installCommunityToolWithHome(s.tool, s.workspaceDir, s.homeDir, communitytool.RunnerFunc(runCommand), communitytool.DetectorFunc(cmdLookPath))
 	if err != nil {
 		return fmt.Errorf("install community tool %q: %w", s.tool, err)
-	}
-	if result.PiCodeGraph != nil && s.state != nil {
-		s.state.piCodeGraph = result.PiCodeGraph
 	}
 	return nil
 }
@@ -1460,14 +1322,6 @@ func (s componentApplyStep) Run() error {
 		return nil
 	case model.ComponentPersona:
 		for _, adapter := range adapters {
-			if adapter.Agent() == model.AgentPi {
-				for _, rootDir := range piPersonaConfigRoots(s.homeDir, s.workspaceDir, s.scope) {
-					if _, err := persona.InjectPiPersona(rootDir); err != nil {
-						return fmt.Errorf("inject persona for %q: %w", adapter.Agent(), err)
-					}
-				}
-				continue
-			}
 			targetDir := componentInjectionDirScoped(s.homeDir, s.workspaceDir, s.scope, adapter)
 			if _, err := persona.Inject(targetDir, adapter); err != nil {
 				return fmt.Errorf("inject persona for %q: %w", adapter.Agent(), err)
@@ -1587,9 +1441,6 @@ var tuiInstallStagePlan = func(runtime *installRuntime) pipeline.StagePlan {
 // normal verification report so CLI users receive the same drift guidance.
 func RenderInstallManualActions(result InstallResult) string {
 	var actions []string
-	if result.PiCodeGraph != nil {
-		actions = append(actions, result.PiCodeGraph.ManualActions...)
-	}
 	actions = append(actions, result.Execution.ManualActions...)
 	if len(actions) == 0 {
 		return ""
@@ -1680,15 +1531,6 @@ func withResolvedBrewCommand(commands [][]string) [][]string {
 
 // runCommandSequence runs each command in the sequence one at a time, stopping on first error.
 func runCommandSequence(commands [][]string) error {
-	return runCommandSequenceWithProgress(commands, nil, "")
-}
-
-// runCommandSequenceWithProgress is the common command runner used by agent
-// installation steps. The optional callback reports each command as a generic
-// pipeline progress event; the command producer remains responsible for the
-// command content, so the pipeline does not need to know any agent-specific
-// package names.
-func runCommandSequenceWithProgress(commands [][]string, progress pipeline.ProgressFunc, stepPrefix string) error {
 	if len(commands) == 0 {
 		return fmt.Errorf("empty command sequence")
 	}
@@ -1697,24 +1539,8 @@ func runCommandSequenceWithProgress(commands [][]string, progress pipeline.Progr
 		if len(command) == 0 {
 			return fmt.Errorf("empty command in sequence")
 		}
-
-		stepID := ""
-		if stepPrefix != "" {
-			stepID = stepPrefix + ":" + strings.Join(command, " ")
-		}
-		if progress != nil {
-			progress(pipeline.ProgressEvent{StepID: stepID, Status: pipeline.StepStatusRunning})
-		}
-
-		err := runCommand(command[0], command[1:]...)
-		if err != nil {
-			if progress != nil {
-				progress(pipeline.ProgressEvent{StepID: stepID, Status: pipeline.StepStatusFailed, Err: err})
-			}
+		if err := runCommand(command[0], command[1:]...); err != nil {
 			return fmt.Errorf("run command %q: %w", strings.Join(command, " "), err)
-		}
-		if progress != nil {
-			progress(pipeline.ProgressEvent{StepID: stepID, Status: pipeline.StepStatusSucceeded})
 		}
 	}
 
@@ -1889,16 +1715,6 @@ func backupTargets(homeDir, workspaceDir string, scope InstallScope, selection m
 			}
 		}
 	}
-	if containsAgent(resolved.Agents, model.AgentPi) {
-		for _, adapter := range adapters {
-			if adapter.Agent() == model.AgentPi {
-				paths[adapter.SystemPromptFile(homeDir)] = struct{}{}
-			}
-		}
-		for _, path := range communitytool.PiCodeGraphPaths(homeDir, workspaceDir) {
-			paths[path] = struct{}{}
-		}
-	}
 	if selection.HasCommunityTool(model.CommunityToolCodeGraph) {
 		for _, path := range communitytool.CodeGraphManagedPaths(homeDir) {
 			paths[path] = struct{}{}
@@ -2008,7 +1824,7 @@ func routingGuidancePaths(homeDir, workspaceDir string, scope InstallScope, adap
 	paths := []string{}
 	for _, adapter := range adapters {
 		// Mirrors the same skip agentRoutingGuidanceStep.Run() applies: an
-		// agent without a managed system prompt (Pi) gets no routing guidance
+		// agent without a managed system prompt gets no routing guidance
 		// write, so it must not be declared as a backup target either.
 		if !adapter.SupportsSystemPrompt() {
 			continue
@@ -2226,10 +2042,6 @@ func componentPathsWithWorkspaceScoped(homeDir, workspaceDir string, scope Insta
 				}
 			}
 		case model.ComponentPersona:
-			if adapter.Agent() == model.AgentPi {
-				paths = append(paths, piPersonaConfigPaths(homeDir, workspaceDir, scope)...)
-				break
-			}
 			if adapter.SupportsSystemPrompt() {
 				paths = append(paths, adapter.SystemPromptFile(targetDir))
 			}
@@ -2403,21 +2215,6 @@ func adapterSupportsWorkspace(adapter agents.Adapter) bool {
 		return false
 	}
 	return agentSupportsWorkspace(adapter.Agent())
-}
-
-// piPersonaConfigRoots returns the roots whose Pi persona state is managed by
-// install. Like every scoped component, global install writes only to home.
-func piPersonaConfigRoots(homeDir, workspaceDir string, scope InstallScope) []string {
-	return []string{ResolveAgentConfigDir(scope, homeDir, workspaceDir)}
-}
-
-func piPersonaConfigPaths(homeDir, workspaceDir string, scope InstallScope) []string {
-	roots := piPersonaConfigRoots(homeDir, workspaceDir, scope)
-	paths := make([]string, 0, len(roots))
-	for _, root := range roots {
-		paths = append(paths, persona.PiPersonaConfigPath(root))
-	}
-	return paths
 }
 
 func codeGraphGuidanceMarkdownForSDD(homeDir string, selected []model.CommunityToolID) string {
@@ -2737,10 +2534,8 @@ func engramPathGuidance(shellPath string) string {
 // checkDependenciesStep verifies that required system dependencies are present.
 // It logs warnings for missing optional deps but only fails if required deps are missing.
 type checkDependenciesStep struct {
-	id        string
-	profile   system.PlatformProfile
-	homeDir   string
-	selection model.Selection
+	id      string
+	profile system.PlatformProfile
 }
 
 func (s checkDependenciesStep) ID() string {
@@ -2754,35 +2549,6 @@ func (s checkDependenciesStep) Run() error {
 	// surfaced on the TUI complete screen and by the actual install steps
 	// failing with real error messages.
 	_ = system.DetectDependencies(context.Background(), s.profile)
-	for _, agent := range s.selection.Agents {
-		// Only Pi executes package commands (its already-present `pi`
-		// subcommands and npm-based Engram initialization — see
-		// agentInstallStep). Other selected agents receive configuration without
-		// runtime acquisition, so their missing package managers must not block
-		// this pipeline.
-		if agent != model.AgentPi {
-			continue
-		}
-
-		adapter, err := agents.NewAdapter(agent)
-		if err != nil {
-			return fmt.Errorf("create adapter for %q: %w", agent, err)
-		}
-
-		if s.homeDir != "" {
-			installed, _, _, _, err := adapter.Detect(context.Background(), s.homeDir)
-			if err != nil {
-				return fmt.Errorf("detect agent %q: %w", agent, err)
-			}
-			if installed {
-				continue
-			}
-		}
-
-		if err := installcmd.ValidateAgentInstallPreflight(s.profile, agent); err != nil {
-			return fmt.Errorf("preflight for agent %q: %w", agent, err)
-		}
-	}
 	return nil
 }
 

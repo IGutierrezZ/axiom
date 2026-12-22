@@ -16,9 +16,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 	"github.com/IGutierrezZ/axiom/v4/internal/copilotconfig"
-	"github.com/IGutierrezZ/axiom/v4/internal/installcmd"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // LookPathOverride permite a los tests sustituir la búsqueda del binario.
@@ -37,7 +35,6 @@ type Adapter struct {
 	lookPath func(string) (string, error)
 	statPath func(string) statResult
 	hasState func(string) bool
-	resolver installcmd.Resolver
 }
 
 func NewAdapter() *Adapter {
@@ -73,14 +70,6 @@ func (a *Adapter) Detect(_ context.Context, homeDir string) (bool, string, strin
 
 func (a *Adapter) CapabilityManifest() capabilitymanifest.AgentCapabilityManifest {
 	return capabilitymanifest.MustForAgent(model.AgentGitHubCopilotCLI)
-}
-
-func (a *Adapter) InstallCommand(profile system.PlatformProfile) ([][]string, error) {
-	resolver := a.resolver
-	if resolver == nil {
-		resolver = installcmd.NewResolver()
-	}
-	return resolver.ResolveAgentInstall(profile, a.Agent())
 }
 
 // --- Config paths ---

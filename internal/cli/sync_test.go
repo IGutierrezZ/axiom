@@ -740,169 +740,6 @@ func TestComponentSyncStepRunsPersonaInjectForSync(t *testing.T) {
 	}
 }
 
-func TestComponentSyncStepWritesPiPersonaToHomeAndReportsChangedFile(t *testing.T) {
-	home := t.TempDir()
-	workspace := t.TempDir()
-	path := filepath.Join(home, ".pi", "axiom", "persona.json")
-	var changed []string
-	step := componentSyncStep{
-		id:           "sync:persona",
-		component:    model.ComponentPersona,
-		homeDir:      home,
-		workspaceDir: workspace,
-		agents:       []model.AgentID{model.AgentPi},
-		selection:    model.Selection{},
-		changedFiles: &changed,
-	}
-
-	if err := step.Run(); err != nil {
-		t.Fatalf("first Pi persona sync error = %v", err)
-	}
-	if !containsPath(changed, path) {
-		t.Fatalf("first Pi persona sync changed files = %v, missing %q", changed, path)
-	}
-	if _, err := os.Stat(filepath.Join(workspace, ".pi", "axiom", "persona.json")); !os.IsNotExist(err) {
-		t.Fatalf("Pi sync wrote a workspace persona config; stat err = %v", err)
-	}
-	if got := readTextFile(t, path); got != "{\n  \"mode\": \"axiom\"\n}\n" {
-		t.Fatalf("Pi persona config = %q, want axiom mode", got)
-	}
-
-	changed = nil
-	if err := step.Run(); err != nil {
-		t.Fatalf("second Pi persona sync error = %v", err)
-	}
-	if len(changed) != 0 {
-		t.Fatalf("second Pi persona sync changed files = %v, want none", changed)
-	}
-}
-
-func TestSyncPersonaPathsAndBackupTargetsTrackOnlyPiGlobalConfig(t *testing.T) {
-	home := t.TempDir()
-	workspace := t.TempDir()
-	selection := model.Selection{
-		Agents:     []model.AgentID{model.AgentPi},
-		Components: []model.ComponentID{model.ComponentPersona},
-	}
-	adapters := resolveAdapters(selection.Agents)
-	want := filepath.Join(home, ".pi", "axiom", "persona.json")
-	unwanted := filepath.Join(workspace, ".pi", "axiom", "persona.json")
-	prompt := systemPromptFileFor(t, home, model.AgentPi)
-
-	paths := syncPersonaPathsWithWorkspace(home, workspace, selection, adapters)
-	if !containsPath(paths, want) || containsPath(paths, unwanted) {
-		t.Fatalf("sync persona paths = %v, want only global Pi config %q", paths, want)
-	}
-	targets, err := syncBackupTargets(home, workspace, selection, adapters)
-	if err != nil {
-		t.Fatalf("syncBackupTargets() error = %v", err)
-	}
-	if !containsPath(targets, want) || !containsPath(targets, prompt) || containsPath(targets, unwanted) {
-		t.Fatalf("sync backup targets = %v, want global Pi config %q and cleanup path %q", targets, want, prompt)
-	}
-}
-
-func TestSyncRoutingCleanupReportsPiPromptForNormalAndExplicitSync(t *testing.T) {
-	for _, components := range [][]model.ComponentID{nil, {model.ComponentPersona}} {
-		home := t.TempDir()
-		path := systemPromptFileFor(t, home, model.AgentPi)
-		mustWriteFile(t, path, []byte("user\n<!-- gentle-ai:agent-routing -->\nstale\n<!-- /gentle-ai:agent-routing -->\n"))
-		changed := runSyncInjectionSteps(t, home, model.Selection{Agents: []model.AgentID{model.AgentPi}, Components: components})
-		if !containsPath(changed, path) || strings.Contains(readTextFile(t, path), "gentle-ai:agent-routing") {
-			t.Fatalf("sync components %v changed=%v prompt=%q", components, changed, path)
-		}
-	}
-}
-
-func TestRunSyncExplicitPiRetiresStaleRoutingAndReportsIt(t *testing.T) {
-	home := t.TempDir()
-	previous := osUserHomeDir
-	osUserHomeDir = func() (string, error) { return home, nil }
-	t.Cleanup(func() { osUserHomeDir = previous })
-	path := systemPromptFileFor(t, home, model.AgentPi)
-	mustWriteFile(t, path, []byte("user\n<!-- gentle-ai:agent-routing -->\nstale\n<!-- /gentle-ai:agent-routing -->\n"))
-	result, err := RunSync([]string{"--agent", "pi"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !containsPath(result.ChangedFiles, path) || strings.Contains(readTextFile(t, path), "gentle-ai:agent-routing") {
-		t.Fatalf("explicit sync changed=%v prompt=%q", result.ChangedFiles, path)
-	}
-}
-
-func TestPiPersonaSyncSnapshotRestoresGlobalConfig(t *testing.T) {
-	home := t.TempDir()
-	workspace := t.TempDir()
-	path := filepath.Join(home, ".pi", "axiom", "persona.json")
-	mustWriteFile(t, path, []byte("{\n  \"mode\": \"gentleman\"\n}\n"))
-
-	selection := model.Selection{
-		Agents:     []model.AgentID{model.AgentPi},
-		Components: []model.ComponentID{model.ComponentPersona},
-	}
-	targets, err := syncBackupTargets(home, workspace, selection, resolveAdapters(selection.Agents))
-	if err != nil {
-		t.Fatalf("syncBackupTargets() error = %v", err)
-	}
-	before, err := snapshotSyncFiles(targets)
-	if err != nil {
-		t.Fatalf("snapshotSyncFiles() error = %v", err)
-	}
-	step := componentSyncStep{
-		component:    model.ComponentPersona,
-		homeDir:      home,
-		workspaceDir: workspace,
-		agents:       selection.Agents,
-		selection:    selection,
-	}
-	if err := step.Run(); err != nil {
-		t.Fatalf("Pi persona sync error = %v", err)
-	}
-	if got := readTextFile(t, path); got == "{\n  \"mode\": \"gentleman\"\n}\n" {
-		t.Fatal("Pi persona sync did not change the global config before rollback")
-	}
-	if err := restoreSyncFiles(before); err != nil {
-		t.Fatalf("restoreSyncFiles() error = %v", err)
-	}
-	if got, want := readTextFile(t, path), "{\n  \"mode\": \"gentleman\"\n}\n"; got != want {
-		t.Fatalf("restored Pi persona config = %q, want %q", got, want)
-	}
-}
-
-func TestSyncPersonaRollbackRestoresPiSystemPromptFile(t *testing.T) {
-	home := t.TempDir()
-	appendSystemPath := systemPromptFileFor(t, home, model.AgentPi)
-	before := []byte("user text before\n\n<!-- gentle-ai:persona -->\nstale persona\n<!-- /gentle-ai:persona -->\n\nuser text after\n")
-	mustWriteFile(t, appendSystemPath, before)
-	mustWriteFile(t, state.Path(home), []byte(`{"installed_agents":["pi"]}`))
-
-	selection := model.Selection{
-		Agents:     []model.AgentID{model.AgentPi},
-		Components: []model.ComponentID{model.ComponentPersona, model.ComponentID("later-failure")},
-	}
-	targets, err := syncBackupTargets(home, "", selection, resolveAdapters(selection.Agents))
-	if err != nil {
-		t.Fatalf("syncBackupTargets() error = %v", err)
-	}
-	if !containsPath(targets, appendSystemPath) {
-		t.Fatalf("sync backup targets omit Pi system prompt file: %v", targets)
-	}
-	if containsPath(syncPersonaPathsWithWorkspace(home, "", selection, resolveAdapters(selection.Agents)), appendSystemPath) {
-		t.Fatalf("sync persona paths include backup-only Pi system prompt file")
-	}
-
-	if _, err := RunSyncWithSelection(home, selection); err == nil {
-		t.Fatal("RunSyncWithSelection() error = nil, want later pipeline failure")
-	}
-	after, err := os.ReadFile(appendSystemPath)
-	if err != nil {
-		t.Fatalf("ReadFile(Pi system prompt) error = %v", err)
-	}
-	if !bytes.Equal(after, before) {
-		t.Fatalf("Pi system prompt after rollback = %q, want exact before-image %q", after, before)
-	}
-}
-
 func TestComponentSyncStepRunsSDDInject(t *testing.T) {
 	home := t.TempDir()
 
@@ -2268,9 +2105,6 @@ func TestSyncRuntimeAddsCodeGraphStepsOnlyWhenSelected(t *testing.T) {
 	if !hasStepID(plan.Apply, "sync:community-tool:codegraph-guidance") {
 		t.Fatal("sync plan missing selected CodeGraph guidance step")
 	}
-	if !hasStepID(plan.Apply, "sync:community-tool:pi-codegraph") {
-		t.Fatal("sync plan missing selected Pi CodeGraph step")
-	}
 
 	rt, err = newSyncRuntime(home, model.Selection{Agents: []model.AgentID{model.AgentOpenCode}})
 	if err != nil {
@@ -2279,9 +2113,6 @@ func TestSyncRuntimeAddsCodeGraphStepsOnlyWhenSelected(t *testing.T) {
 	plan = rt.stagePlan()
 	if hasStepID(plan.Apply, "sync:community-tool:codegraph-guidance") {
 		t.Fatal("sync plan included CodeGraph guidance without explicit selection")
-	}
-	if hasStepID(plan.Apply, "sync:community-tool:pi-codegraph") {
-		t.Fatal("sync plan included Pi CodeGraph without explicit selection")
 	}
 
 	paths, err := syncBackupTargets(home, "", selected, resolveAdapters([]model.AgentID{model.AgentOpenCode}))
@@ -2347,7 +2178,6 @@ func TestRestorePersistedCommunityToolsRequiresInstallerSelection(t *testing.T) 
 func TestRestorePersistedCommunityToolsDoesNotAdoptExternalWiring(t *testing.T) {
 	home := t.TempDir()
 	mustWriteFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), []byte(`{"mcp":{"codegraph":{"type":"local","command":["codegraph","serve","--mcp"],"enabled":true}}}`))
-	mustWriteFile(t, filepath.Join(home, ".pi", "agent", "mcp.json"), []byte(`{"mcpServers":{"codegraph":{"command":"codegraph"}}}`))
 
 	selection := model.Selection{}
 	restorePersistedCommunityTools(home, &selection, state.InstallState{})
@@ -2384,43 +2214,6 @@ func TestRunSyncMigratesLegacyManagedCodeGraphSelection(t *testing.T) {
 	}
 }
 
-func TestRunSyncMigratesLegacyManagedPiCodeGraphSelection(t *testing.T) {
-	home := t.TempDir()
-	if err := state.Write(home, state.InstallState{InstalledAgents: []string{"opencode"}}); err != nil {
-		t.Fatal(err)
-	}
-	writeManagedPiCodeGraphManifest(t, home)
-
-	// The assertion is the Pi selection migration, so the host's codegraph
-	// CLI must not drive the OpenCode reconcile installer.
-	restoreLookPath := cmdLookPath
-	t.Cleanup(func() { cmdLookPath = restoreLookPath })
-	cmdLookPath = func(string) (string, error) { return "", os.ErrNotExist }
-
-	previousRefresh := refreshPiCodeGraphIfConfigured
-	refreshed := false
-	refreshPiCodeGraphIfConfigured = func(string, string) (communitytool.PiCodeGraphResult, bool, error) {
-		refreshed = true
-		return communitytool.PiCodeGraphResult{}, true, nil
-	}
-	t.Cleanup(func() { refreshPiCodeGraphIfConfigured = previousRefresh })
-
-	result, err := RunSyncWithSelection(home, model.Selection{Agents: []model.AgentID{model.AgentOpenCode}})
-	if err != nil {
-		t.Fatalf("RunSyncWithSelection() error = %v", err)
-	}
-	if !result.Selection.HasCommunityTool(model.CommunityToolCodeGraph) || !refreshed {
-		t.Fatalf("legacy Pi selection = %v, refreshed = %t; want selected and reconciled", result.Selection.CommunityTools, refreshed)
-	}
-	persisted, err := state.Read(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !persisted.CommunityToolsConfigured || !reflect.DeepEqual(persisted.CommunityTools, []string{"codegraph"}) {
-		t.Fatalf("persisted community tools = (%v, %t), want migrated CodeGraph selection", persisted.CommunityTools, persisted.CommunityToolsConfigured)
-	}
-}
-
 // TestRunSyncReportsLegacySelectionMigrationPersistenceFailure verifies that
 // failed legacy migration persistence restores both managed assets and state.
 func TestRunSyncReportsLegacySelectionMigrationPersistenceFailure(t *testing.T) {
@@ -2436,7 +2229,14 @@ func TestRunSyncReportsLegacySelectionMigrationPersistenceFailure(t *testing.T) 
 		t.Fatal(readErr)
 	}
 	opencodeConfig := filepath.Join(home, ".config", "opencode", "opencode.json")
-	piMCP := filepath.Join(home, ".pi", "agent", "mcp.json")
+	opencodePrompt := filepath.Join(home, ".config", "opencode", "AGENTS.md")
+	seeded := map[string]string{
+		opencodeConfig: `{"mcp":{"codegraph":{"type":"local","command":["codegraph","serve","--mcp"],"enabled":true}}}`,
+		opencodePrompt: "<!-- gentle-ai:codegraph-guidance -->\nmanaged\n<!-- /gentle-ai:codegraph-guidance -->\n",
+	}
+	for path, content := range seeded {
+		mustWriteFile(t, path, []byte(content))
+	}
 	statePath := state.Path(home)
 	// Deliberately off the state directory: the point is that state.json is a
 	// symlink pointing somewhere else. Since the rename of the state directory
@@ -2451,18 +2251,9 @@ func TestRunSyncReportsLegacySelectionMigrationPersistenceFailure(t *testing.T) 
 	if err := os.Symlink(stateTarget, statePath); err != nil {
 		t.Skipf("state symlink unavailable: %v", err)
 	}
-	writeManagedPiCodeGraphManifest(t, home)
-
-	previousRefresh := refreshPiCodeGraphIfConfigured
 	previousLookPath := cmdLookPath
-	refreshPiCodeGraphIfConfigured = func(string, string) (communitytool.PiCodeGraphResult, bool, error) {
-		return communitytool.PiCodeGraphResult{}, true, nil
-	}
-	cmdLookPath = func(string) (string, error) { return "", os.ErrNotExist }
-	t.Cleanup(func() {
-		refreshPiCodeGraphIfConfigured = previousRefresh
-		cmdLookPath = previousLookPath
-	})
+	cmdLookPath = func(string) (string, error) { return "/bin/codegraph", nil }
+	t.Cleanup(func() { cmdLookPath = previousLookPath })
 
 	result, err := RunSyncWithSelection(home, model.Selection{Agents: []model.AgentID{model.AgentOpenCode}})
 	if err == nil || !strings.Contains(err.Error(), "persist managed asset provenance") {
@@ -2485,20 +2276,10 @@ func TestRunSyncReportsLegacySelectionMigrationPersistenceFailure(t *testing.T) 
 	if string(finalState) != string(originalState) {
 		t.Fatalf("state bytes after failed migration changed:\n got %s\nwant %s", finalState, originalState)
 	}
-	for _, path := range []string{opencodeConfig, piMCP} {
-		if _, assetErr := os.ReadFile(path); !os.IsNotExist(assetErr) {
-			t.Fatalf("asset %q after failed migration read error = %v, want absent", path, assetErr)
+	for path, want := range seeded {
+		if got, assetErr := os.ReadFile(path); assetErr != nil || string(got) != want {
+			t.Fatalf("asset %q after failed migration = %q, %v; want the seeded content", path, got, assetErr)
 		}
-	}
-}
-
-func writeManagedPiCodeGraphManifest(t *testing.T, home string) {
-	t.Helper()
-	manifestPath := filepath.Join(home, ".axiom", "pi-codegraph.json")
-	mcpPath := filepath.Join(home, ".pi", "agent", "mcp.json")
-	mustWriteFile(t, manifestPath, []byte(`{"mcpPath":`+strconv.Quote(mcpPath)+`,"mcp":{"afterHash":"managed"},"children":{}}`))
-	if err := os.Chmod(manifestPath, 0o600); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -4559,118 +4340,6 @@ func TestRunSyncRegeneratesPersonaBlockBetweenMarkers(t *testing.T) {
 	}
 	if !strings.Contains(got, "Contextual Skill Loading (MANDATORY)") {
 		t.Errorf("CLAUDE.md missing the new Contextual Skill Loading directive; got:\n%s", got)
-	}
-}
-
-// TestRunSyncWithSelectionPiRetiresStaleSystemPromptBlocks covers issue #4057:
-// a Pi install made before the capability manifest flipped
-// SupportsSystemPrompt()==false for Pi left axiom managed blocks in
-// ~/.pi/agent/APPEND_SYSTEM.md. Nothing reads or rewrites that file for Pi
-// anymore, so sync must retire those stale blocks directly.
-func TestRunSyncWithSelectionPiRetiresStaleSystemPromptBlocks(t *testing.T) {
-	home := t.TempDir()
-	appendSystemPath := systemPromptFileFor(t, home, model.AgentPi)
-	stale := "user text before\n" +
-		"\n" +
-		"<!-- gentle-ai:sdd-orchestrator -->\n" +
-		"SDD body\n" +
-		"<!-- /gentle-ai:sdd-orchestrator -->\n" +
-		"\n" +
-		"<!-- gentle-ai:persona -->\n" +
-		"persona body\n" +
-		"<!-- /gentle-ai:persona -->\n" +
-		"\n" +
-		"user text after\n"
-	mustWriteFile(t, appendSystemPath, []byte(stale))
-	mustWriteFile(t, state.Path(home), []byte(`{"installed_agents":["pi"]}`))
-
-	result, err := RunSyncWithSelection(home, model.Selection{
-		Agents:     []model.AgentID{model.AgentPi},
-		Components: []model.ComponentID{model.ComponentPersona},
-	})
-	if err != nil {
-		t.Fatalf("RunSyncWithSelection() error = %v", err)
-	}
-
-	// Routing cleanup removes only paired markers; Pi still never receives a
-	// newly injected agent-routing block.
-	want := "user text before\n\n\n\n\n\nuser text after\n"
-	got := readTextFile(t, appendSystemPath)
-	if got != want {
-		t.Fatalf("APPEND_SYSTEM.md = %q, want %q", got, want)
-	}
-	if strings.Contains(got, "sdd-orchestrator") || strings.Contains(got, "gentle-ai:persona") {
-		t.Fatalf("APPEND_SYSTEM.md still carries a stale managed block: %q", got)
-	}
-	if result.FilesChanged < 1 {
-		t.Fatalf("FilesChanged = %d, want >= 1", result.FilesChanged)
-	}
-}
-
-// TestRunSyncWithSelectionPiRoutingGuidanceIsNotRewritten covers issue #4063:
-// a sync with Pi selected must not write, or leave behind, a
-// gentle-ai:agent-routing block in ~/.pi/agent/APPEND_SYSTEM.md. Before the
-// fix, agentRoutingGuidanceStep ran for every agent unconditionally, so a
-// pre-existing agent-routing block was rewritten instead of stripped and
-// left alone.
-func TestRunSyncWithSelectionPiRoutingGuidanceIsNotRewritten(t *testing.T) {
-	home := t.TempDir()
-	appendSystemPath := systemPromptFileFor(t, home, model.AgentPi)
-	stale := "user text before\n" +
-		"\n" +
-		"<!-- gentle-ai:agent-routing -->\n" +
-		"stale routing body\n" +
-		"<!-- /gentle-ai:agent-routing -->\n" +
-		"\n" +
-		"user text after\n"
-	mustWriteFile(t, appendSystemPath, []byte(stale))
-	mustWriteFile(t, state.Path(home), []byte(`{"installed_agents":["pi"]}`))
-
-	if _, err := RunSyncWithSelection(home, model.Selection{
-		Agents:     []model.AgentID{model.AgentPi},
-		Components: []model.ComponentID{model.ComponentPersona},
-	}); err != nil {
-		t.Fatalf("RunSyncWithSelection() error = %v", err)
-	}
-
-	got := readTextFile(t, appendSystemPath)
-	if strings.Contains(got, "gentle-ai:agent-routing") {
-		t.Fatalf("APPEND_SYSTEM.md still carries an agent-routing block: %q", got)
-	}
-	want := "user text before\n\n\n\nuser text after\n"
-	if got != want {
-		t.Fatalf("APPEND_SYSTEM.md = %q, want %q", got, want)
-	}
-}
-
-// TestRunSyncWithSelectionPiRetirementDoesNotTouchOtherAgents guards against
-// the Pi-only stale-block cleanup leaking to other agents' prompt files
-// selected in the same sync run.
-func TestRunSyncWithSelectionPiRetirementDoesNotTouchOtherAgents(t *testing.T) {
-	home := t.TempDir()
-	appendSystemPath := systemPromptFileFor(t, home, model.AgentPi)
-	mustWriteFile(t, appendSystemPath, []byte(
-		"<!-- gentle-ai:sdd-orchestrator -->\nSDD body\n<!-- /gentle-ai:sdd-orchestrator -->\n"))
-
-	claudePath := systemPromptFileFor(t, home, model.AgentClaudeCode)
-	claudeContent := "user preamble\n\n" +
-		"<!-- gentle-ai:sdd-orchestrator -->\nKEEP-CLAUDE-SDD\n<!-- /gentle-ai:sdd-orchestrator -->\n"
-	mustWriteFile(t, claudePath, []byte(claudeContent))
-
-	mustWriteFile(t, state.Path(home), []byte(`{"installed_agents":["pi","claude-code"]}`))
-
-	if _, err := RunSyncWithSelection(home, model.Selection{
-		Agents:     []model.AgentID{model.AgentPi, model.AgentClaudeCode},
-		Components: []model.ComponentID{model.ComponentPersona},
-	}); err != nil {
-		t.Fatalf("RunSyncWithSelection() error = %v", err)
-	}
-
-	if _, err := os.Lstat(appendSystemPath); !os.IsNotExist(err) {
-		t.Fatalf("Pi APPEND_SYSTEM.md remains after owned-only cleanup: %v", err)
-	}
-	if got := readTextFile(t, claudePath); !strings.Contains(got, "KEEP-CLAUDE-SDD") {
-		t.Fatalf("Claude system prompt lost unrelated content: %q", got)
 	}
 }
 

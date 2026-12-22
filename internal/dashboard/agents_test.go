@@ -95,7 +95,7 @@ func TestProjectAgentsExplainWhyAnAgentCannotBeInstalled(t *testing.T) {
 	router, _, _ := newPrefsServer(t, newProjectDir(t, "motivos"))
 
 	_, byID := getProjectAgents(t, router)
-	for _, id := range []string{"github-copilot-cli", "pi", "antigravity", "trae-ide"} {
+	for _, id := range []string{"github-copilot-cli", "antigravity", "trae-ide"} {
 		if a, ok := byID[id]; !ok || !a.Supported || a.Workspace || a.Reason == "" {
 			t.Errorf("%s debe ser admitido, sin modo workspace y con motivo: %+v (ok=%v)", id, a, ok)
 		}

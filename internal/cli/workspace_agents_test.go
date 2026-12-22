@@ -113,83 +113,6 @@ func TestSplitAgentsForScope(t *testing.T) {
 	}
 }
 
-// Pi no tiene configuración de proyecto que Axiom pueda respaldar con la
-// documentación oficial: en workspace se omiten enteros, sin plan ni escritura.
-func TestSplitAgentsForScopeOmitsPiInWorkspace(t *testing.T) {
-	selected := []model.AgentID{model.AgentClaudeCode, model.AgentPi, model.AgentCodex}
-
-	kept, omitted := splitAgentsForScope(ScopeWorkspace, selected)
-	if want := []model.AgentID{model.AgentClaudeCode, model.AgentCodex}; !slices.Equal(kept, want) {
-		t.Errorf("workspace conserva %v, want %v", kept, want)
-	}
-	if want := []model.AgentID{model.AgentPi}; !slices.Equal(omitted, want) {
-		t.Errorf("workspace omite %v, want %v", omitted, want)
-	}
-	for _, id := range []model.AgentID{model.AgentPi} {
-		if agentSupportsWorkspace(id) {
-			t.Errorf("%s no debe declarar modo workspace", id)
-		}
-	}
-
-	kept, omitted = splitAgentsForScope(ScopeGlobal, selected)
-	if !slices.Equal(kept, selected) || omitted != nil {
-		t.Errorf("global no filtra: kept=%v omitted=%v", kept, omitted)
-	}
-}
-
-// install --scope workspace con Pi seleccionado lo omite con el aviso
-// común, no lanza ningún comando de Pi (`pi install`, `pi-engram init`) y deja HOME y
-// el proyecto sin tocar.
-func TestRunInstallWorkspaceOmitsPiWithoutTouchingHome(t *testing.T) {
-	home, workspace, commands := footprintEnv(t)
-	t.Setenv("AXIOM_STATE_DIR", "")
-	seedFootprintHome(t, home)
-	mustWriteFile(t, filepath.Join(home, ".pi", "agent", "settings.json"), []byte("{}\n"))
-	notices := captureWorkspaceAgentsNotice(t)
-	before := homeSnapshotWithoutState(t, home)
-
-	_, err := RunInstall([]string{"--scope", "workspace", "--agent", "pi"}, macOSDetectionResult())
-	if err == nil {
-		t.Fatal("RunInstall() debe fallar cuando ningún agente admite workspace")
-	}
-	assertOmittedNotices(t, notices.String(), model.AgentPi)
-	assertSameTree(t, "home", before, homeSnapshotWithoutState(t, home))
-	if recorded := commands.get(); len(recorded) != 0 {
-		t.Errorf("no debe lanzarse ningún comando, se lanzaron %v", recorded)
-	}
-	assertNothingUnder(t, workspace, "AGENTS.md", ".pi", ".mcp.json")
-	if entries, _ := os.ReadDir(workspace); len(entries) != 0 {
-		t.Errorf("el proyecto debe quedar vacío, contiene %v", entries)
-	}
-}
-
-// Con Claude Code además de Pi, solo Claude Code se instala en el proyecto.
-func TestRunInstallWorkspaceKeepsClaudeAndOmitsPi(t *testing.T) {
-	home, workspace, commands := footprintEnv(t)
-	t.Setenv("AXIOM_STATE_DIR", "")
-	seedFootprintHome(t, home)
-	notices := captureWorkspaceAgentsNotice(t)
-	before := homeSnapshotWithoutState(t, home)
-
-	result, err := RunInstall([]string{"--scope", "workspace", "--agent", "claude-code,pi"}, macOSDetectionResult())
-	if err != nil {
-		t.Fatalf("RunInstall() error = %v", err)
-	}
-
-	assertSameTree(t, "home", before, homeSnapshotWithoutState(t, home))
-	assertOmittedNotices(t, notices.String(), model.AgentPi)
-	if want := []model.AgentID{model.AgentClaudeCode}; !slices.Equal(result.Resolved.Agents, want) {
-		t.Errorf("agentes del plan = %v, want %v", result.Resolved.Agents, want)
-	}
-	for _, command := range commands.get() {
-		joined := command
-		if strings.Contains(joined, "pi-engram") || strings.HasPrefix(joined, "pi ") {
-			t.Errorf("no debe lanzarse un comando de Pi: %q", joined)
-		}
-	}
-	assertNothingUnder(t, workspace, ".pi")
-}
-
 // Ningún adaptador sin modo workspace puede resolver una ruta en HOME con el
 // ámbito workspace: la salvaguarda queda confinada al proyecto.
 func TestComponentInjectionDirScopedNeverResolvesHomeInWorkspace(t *testing.T) {
@@ -496,7 +419,7 @@ func TestErrNoWorkspaceAgentsNamesEveryOmittedAgent(t *testing.T) {
 func TestRunSyncWithRetiredAgentInStateWarnsAndSyncsTheRest(t *testing.T) {
 	root, _, home := workspaceAgentsFixture(t)
 	t.Chdir(root)
-	if err := state.ProjectStore(home, root).Write(persistedAgents("windsurf", "claude-code")); err != nil {
+	if err := state.ProjectStore(home, root).Write(persistedAgents("windsurf", "pi", "claude-code")); err != nil {
 		t.Fatal(err)
 	}
 	notices := captureWorkspaceAgentsNotice(t)
@@ -506,7 +429,7 @@ func TestRunSyncWithRetiredAgentInStateWarnsAndSyncsTheRest(t *testing.T) {
 		t.Fatalf("RunSync() error = %v", err)
 	}
 
-	if !strings.Contains(notices.String(), `"windsurf"`) || !strings.Contains(notices.String(), "se ignora") {
+	if !strings.Contains(notices.String(), `"windsurf"`) || !strings.Contains(notices.String(), `"pi"`) || !strings.Contains(notices.String(), "se ignora") {
 		t.Errorf("falta el aviso del agente retirado:\n%s", notices.String())
 	}
 	if want := []model.AgentID{model.AgentClaudeCode}; !slices.Equal(result.Agents, want) {

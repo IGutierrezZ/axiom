@@ -13,14 +13,6 @@ func OverrideGoVersion(fn func() ([]byte, error)) (restore func()) {
 	return func() { cmdGoVersion = prev }
 }
 
-// OverrideLookPath replaces cmdLookPath (installcmd's internal lookup, independent from
-// cli.cmdLookPath) with fn and returns a restore function.
-func OverrideLookPath(fn func(string) (string, error)) (restore func()) {
-	prev := cmdLookPath
-	cmdLookPath = fn
-	return func() { cmdLookPath = prev }
-}
-
 // OverrideGetenv replaces osGetenv with fn and returns a restore function.
 func OverrideGetenv(fn func(string) string) (restore func()) {
 	prev := osGetenv

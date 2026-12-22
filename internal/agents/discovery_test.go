@@ -10,7 +10,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/capabilitymanifest"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/state"
-	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
 // stubAdapter is a minimal Adapter implementation for discovery tests.
@@ -29,7 +28,6 @@ func (s stubAdapter) Detect(_ context.Context, _ string) (bool, string, string, 
 	info, err := os.Stat(s.configDir)
 	return false, "", s.configDir, err == nil && info.IsDir(), nil
 }
-func (s stubAdapter) InstallCommand(system.PlatformProfile) ([][]string, error) { return nil, nil }
 
 // GlobalConfigDir returns the pre-configured dir for the stub — ignores homeDir
 // so tests can control the path exactly.

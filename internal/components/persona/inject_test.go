@@ -221,38 +221,6 @@ func TestInjectClaudeReturnsAllFiles(t *testing.T) {
 	}
 }
 
-func TestInjectPiPersonaWritesSelectedModeAndIsIdempotent(t *testing.T) {
-	root := t.TempDir()
-	path := PiPersonaConfigPath(root)
-
-	result, err := InjectPiPersona(root)
-	if err != nil {
-		t.Fatalf("InjectPiPersona() error = %v", err)
-	}
-	if !result.Changed {
-		t.Fatal("first Pi persona injection changed = false, want true")
-	}
-	if len(result.Files) != 1 || result.Files[0] != path {
-		t.Fatalf("first Pi persona injection files = %v, want [%q]", result.Files, path)
-	}
-
-	content, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("ReadFile(%q) error = %v", path, err)
-	}
-	if got, want := string(content), "{\n  \"mode\": \"axiom\"\n}\n"; got != want {
-		t.Fatalf("Pi persona config = %q, want %q", got, want)
-	}
-
-	second, err := InjectPiPersona(root)
-	if err != nil {
-		t.Fatalf("second InjectPiPersona() error = %v", err)
-	}
-	if second.Changed {
-		t.Fatalf("second Pi persona injection changed = true, want false")
-	}
-}
-
 func TestInjectOpenCodeWritesAgentsFile(t *testing.T) {
 	home := t.TempDir()
 
@@ -1030,7 +998,6 @@ func TestResidualChannelAllAgents(t *testing.T) {
 		model.AgentCodex,
 		model.AgentAntigravity,
 		model.AgentQwenCode,
-		model.AgentPi,
 		model.AgentTrae,
 	}
 
@@ -1096,7 +1063,6 @@ func TestPersonaContentResidualDispatchAllAgents(t *testing.T) {
 		model.AgentCodex,
 		model.AgentAntigravity,
 		model.AgentQwenCode,
-		model.AgentPi,
 		model.AgentTrae,
 	}
 
@@ -1157,41 +1123,5 @@ func TestInjectClaudeOutputStylePreservesSettingsAndIsIdempotent(t *testing.T) {
 	}
 	if second.Changed {
 		t.Fatal("second Claude inject changed = true, want idempotent false")
-	}
-}
-
-func TestInjectPiPersonaMigratesLegacyPath(t *testing.T) {
-	root := t.TempDir()
-	legacy := filepath.Join(root, ".pi", "gentle-ai", "persona.json")
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacy, []byte("{\n  \"mode\": \"gentleman\"\n}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := InjectPiPersona(root); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("la ruta heredada debía moverse: %v", err)
-	}
-	got, err := os.ReadFile(PiPersonaConfigPath(root))
-	if err != nil || !strings.Contains(string(got), "axiom") {
-		t.Fatalf("la ruta nueva no se escribió: %q, %v", got, err)
-	}
-
-	// Con ambas rutas, se conserva la nueva y la heredada queda intacta.
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacy, []byte("viejo"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := InjectPiPersona(root); err != nil {
-		t.Fatal(err)
-	}
-	if left, err := os.ReadFile(legacy); err != nil || string(left) != "viejo" {
-		t.Fatalf("la ruta heredada no debía tocarse: %q, %v", left, err)
 	}
 }

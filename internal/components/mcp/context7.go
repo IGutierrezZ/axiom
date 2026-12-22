@@ -79,7 +79,7 @@ func context7HTTPURLEntry() map[string]any {
 	return map[string]any{"httpUrl": context7RemoteURL}
 }
 
-// context7URLEntry es la forma de Cursor, Kiro, Trae y Pi (pi-mcp-adapter): `url`.
+// context7URLEntry es la forma de Cursor, Kiro y Trae: `url`.
 func context7URLEntry() map[string]any {
 	return map[string]any{"url": context7RemoteURL}
 }
