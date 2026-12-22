@@ -345,6 +345,34 @@ Los clientes de escritorio (Claude Code de escritorio, la ventana de agentes de 
 - Para probar una versión concreta, lanza el cliente desde esa misma consola (`code .` o `claude`) o instala ese binario. Si el cliente ya estaba abierto, ciérralo antes.
 - Un `PATH` modificado solo en la consola vale para esa consola y sus procesos hijos. No hace falta tocar el `PATH` persistente para probar.
 
+#### Compilar Axiom sin autoskills
+
+Una organización que no admita skills de fuentes no revisadas puede compilar Axiom con autoskills apagado. Es una decisión de compilación: ninguna opción, variable de entorno ni fichero del usuario lo vuelve a encender. La versión pública lo lleva encendido.
+
+```bash
+go build -trimpath -ldflags "-s -w -X github.com/IGutierrezZ/axiom/v4/internal/autoskill.RegistryMode=disabled" -o axiom ./cmd/axiom
+```
+
+En una pipeline, añade a sus `ldflags` este valor exacto:
+
+```text
+-X github.com/IGutierrezZ/axiom/v4/internal/autoskill.RegistryMode=disabled
+```
+
+Solo el valor `enabled`, que es el de por defecto, usa el registro; cualquier otro lo apaga. En cambio, si la ruta de la variable está mal escrita, el enlazador no avisa y autoskills queda encendido. Por eso la pipeline debe comprobar el binario: `axiom skill scan --offline` tiene que terminar con código 1 y el mensaje «autoskills está desactivado en esta versión de Axiom».
+
+Con autoskills apagado:
+
+| Qué | Comportamiento |
+| :--- | :--- |
+| `axiom skill scan`, también con `--offline` | Falla con código 1 y explica el motivo. No consulta el registro ni su caché |
+| `POST /api/skills/scan` | Responde 403 con `code: autoskills_disabled` |
+| Pantalla **Skills** del panel | No muestra «Analizar stack» y un aviso explica por qué (`GET /api/skills/status`) |
+| Propuestas que ya estaban en el buzón | Se conservan. `axiom skill approve` instala la copia local, sin descargar nada, y `axiom skill reject` la descarta |
+| Skills instaladas, `skill list`, `skill index` y `skill check` | Funcionan igual |
+
+El interruptor vale para ese binario. Si se sustituye por la release pública, por ejemplo con `axiom upgrade`, autoskills vuelve a estar encendido: una distribución corporativa tiene que servir también sus actualizaciones.
+
 ### ui
 
 Inicia el panel web local en `http://127.0.0.1:47700` (puerto fijo). Si el directorio actual no tiene `axiom.yaml`, usa el workspace activo del hub.

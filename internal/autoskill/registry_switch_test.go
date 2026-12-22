@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -165,6 +166,21 @@ func TestRegistroApagadoConservaElBuzon(t *testing.T) {
 	}
 	if got := requests.Load(); got != 0 {
 		t.Errorf("aprobar y rechazar hicieron %d peticiones al registro", got)
+	}
+}
+
+// El enlazador ignora en silencio un -X cuya ruta no existe: autoskills quedaría encendido. Esta
+// prueba ata la ruta documentada a la del paquete, que cambia con la versión mayor del módulo.
+func TestLaDocumentacionDaElLdflagsExacto(t *testing.T) {
+	want := "-X " + reflect.TypeOf(Manager{}).PkgPath() + ".RegistryMode=disabled"
+	for _, path := range []string{filepath.Join("..", "..", "docs", "usage.md"), "registry_switch.go"} {
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(body), want) {
+			t.Errorf("%s no contiene %q", path, want)
+		}
 	}
 }
 
