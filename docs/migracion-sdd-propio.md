@@ -111,6 +111,7 @@ Claude Code no carga los servidores MCP del `.mcp.json` de un proyecto hasta que
 - `axiom doctor` lo detecta (`project:mcp_approval`) y nombra los servidores pendientes.
 - Apruébalos en una sesión del proyecto con `/mcp`, o añádelos a `enabledMcpjsonServers` en `.claude/settings.local.json`.
 - En VS Code, el `.mcp.json` depende de la confianza del espacio de trabajo (Workspace Trust), que `setup` ya avisa al instalar.
+- En Copilot CLI depende de que confíes en la carpeta al abrirlo, y `axiom doctor` no lo comprueba: [GitHub Copilot CLI](agents.md#github-copilot-cli).
 - Si Claude Code avisa de que `engram` está definido en el ámbito de usuario y en el de proyecto, es lo esperado en un multirepo: la de proyecto fija el proyecto de Engram con `--project`. Qué comprobar y cuándo importa: [Dos definiciones de Engram en Claude Code](engram.md#dos-definiciones-de-engram-en-claude-code-es-lo-esperado).
 
 ## 4. Skills de dominio y convivencia con el SDD previo
