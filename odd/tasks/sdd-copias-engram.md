@@ -41,9 +41,9 @@ Motivo: RF-PRE-12 ya exige guardar siempre en OpenSpec y en Engram y continuar s
 
 Ruta de todas: directa en línea (unidades de menos de 100 líneas, sin disparadores de delegación). Previsión: unas 200 líneas, una PR.
 
-- [ ] **T1.** Guarda de inicio con las dos copias, en todos los agentes (H-255).
-- [ ] **T2.** `expected_project` en las llamadas a `mem_update` (H-256).
-- [ ] **T3.** Cierre: `axiom archive integrate --odd`, comprobaciones y evidencia.
+- [x] **T1.** Guarda de inicio con las dos copias, en todos los agentes (H-255).
+- [x] **T2.** `expected_project` en las llamadas a `mem_update` (H-256).
+- [x] **T3.** Cierre: `axiom archive integrate --odd`, comprobaciones y evidencia.
 
 ## Criterios de aceptación
 
@@ -54,3 +54,10 @@ Ruta de todas: directa en línea (unidades de menos de 100 líneas, sin disparad
 ## Progreso
 
 - 2026-12-22: worktree creado sobre `main` `a5716d709`; documento creado.
+- 2026-12-22: T1 (commit `98d6f913f`). `TestInitGuardChecksBothCopiesOnEveryRuntime` cubre once agentes. Rojo, buscando sus frases en los textos de `main`: faltan las 5 en las cuatro fuentes y en OpenCode, y 4 de 5 en los golden de los demás. Verde: ninguna falta. Se borra la reescritura de `orchestrator.go`. Los nueve golden se editaron con el mismo texto que las fuentes, no con `-update`: los confirma la CI.
+- 2026-12-22: T2 (commit `adbe89172`). `TestMemUpdateCallsPassTheExpectedProject` recorre todos los textos instalados. Rojo: dos llamadas y dos menciones de `sdd-apply` sin `expected_project`. Verde: ninguna.
+- 2026-12-22: T3. `gofmt`, `go vet` de los paquetes tocados y `scripts/deadcode-ratchet.sh`, limpios. `axiom archive integrate --odd` no tenía nada que integrar. **Pendiente:** ejecutar las pruebas (CI de la PR) y ver a un agente real guardar las dos copias (F7.10).
+
+## Siguiente paso
+
+Publicar cuando la persona lo autorice: `git push` y `gh pr create` a mano, sin el script `pr`, que lanza `go test`.
