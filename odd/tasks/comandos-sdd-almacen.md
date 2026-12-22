@@ -47,7 +47,7 @@ Ruta de todas: directa en línea (textos y una prueba, sin disparadores de deleg
 
 - [x] **T1.** Prueba de contrato, los seis comandos y sus golden.
 - [x] **T2.** Paso 2 de los agentes `sdd-init` de Claude, Copilot, Cursor y Kiro, con su prueba.
-- [ ] **T3.** Cierre local: comprobaciones, `axiom archive integrate --odd` y diff listo para revisar.
+- [x] **T3.** Cierre local: comprobaciones, `axiom archive integrate --odd` y diff listo para revisar.
 
 ## Criterios de aceptación
 
@@ -62,7 +62,9 @@ Ruta de todas: directa en línea (textos y una prueba, sin disparadores de deleg
 - 2026-12-22: T1. Rojo observado con `go test ./internal/assets -count=1 -run 'TestSDDCommandsDoNotFixAnArtifactStore|TestClaudePersistingSDDCommandsFollowTheReportedStore'`: los seis comandos de Claude con «fija un almacén: "Artifact store mode: engram"» y los seis sin `artifactStore`, `axiom sdd status`, `persistence-contract.md` ni la orden de escribir las dos copias. Los de OpenCode ya cumplían. Verde después, y golden regenerados con `go test ./internal/components -run '^TestGoldenSDD_Claude$' -update`: solo cambian los seis `sdd-claude-cmd-sdd-*.golden` de estos comandos.
 - 2026-12-22: T1 en el commit `9177b0b95`.
 - 2026-12-22: T2. Rojo observado con `go test ./internal/assets -count=1 -run TestSDDInitAgentsDoNot`: los agentes de Claude, Copilot, Cursor y Kiro. Verde después. Ningún golden incrusta ese texto.
+- 2026-12-22: T2 en el commit `907052746`.
+- 2026-12-22: T3. `go test ./internal/assets -count=1` → `ok`; `go test ./internal/components -count=1 -run '^TestGolden'` → `ok`; `go test ./internal/components/sdd -count=1 -run 'Agent|Command|Claude|Copilot|Cursor|Kiro'` → `ok`; `gofmt -l` y `go vet ./internal/assets` limpios. `axiom archive integrate --odd comandos-sdd-almacen` → «No había nada que integrar: la spec viva no cambia». Sin ejecutar: `scripts/pre-pr-check.sh` (lo lanza el script `pr`), la batería completa (CI) y la prueba con Claude Code real (F7.10).
 
 ## Siguiente paso
 
-T3.
+Tras fusionar S73: actualizar la rama con `main`, regenerar los golden de `TestGoldenSDD_Claude`, repetir las comprobaciones y, con autorización de la persona, `scripts/axiom-worktree.ps1 pr comandos-sdd-almacen -Lane odd`.
