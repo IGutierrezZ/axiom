@@ -260,3 +260,40 @@ Las descargas de `axiom upgrade` (el archivo de la release, `checksums.txt` y su
 - **CUANDO** se ejecuta `axiom upgrade`
 - **ENTONCES** se descarga y verifica el binario publicado de `v4.1.1` y sustituye al instalado
 
+### Requirement: Origen de las versiones de Axiom fijado al compilar (RF-UPD-20)
+
+El origen de las versiones de Axiom DEBE fijarse al compilar con la variable `GitLabProject` del paquete `internal/releaseorigin`. Vacía, el valor de la versión pública, Axiom DEBE usar GitHub. Con `<host>/<grupo>/<proyecto>`, la comprobación de versión, `axiom upgrade`, `axiom upgrade --to`, los vídeos del manual y los enlaces DEBEN usar ese proyecto de GitLab, y Axiom NO DEBE pedir a GitHub nada relativo a sí mismo. Con un valor mal formado, la comprobación y la descarga DEBEN fallar sin hacer peticiones ni volver a GitHub. Ninguna opción, variable de entorno ni fichero DEBE cambiar el origen, y `axiom help` DEBE mostrarlo. Las herramientas de terceros DEBEN conservar el suyo.
+
+Con origen GitLab:
+- El token DEBE ser `GITLAB_TOKEN` o, sin ella, el que `glab` guarda para el host del proyecto. DEBE enviarse solo por HTTPS y a ese host, y una redirección de HTTPS a HTTP DEBE rechazarse. Sin token, la petición DEBE hacerse sin credenciales.
+- Una respuesta 401, 403 o 404 DEBE explicar cómo identificarse.
+- La firma del manifiesto DEBE llevar el comentario de confianza `repo=<host>/<grupo>/<proyecto>;tag=vX.Y.Z`; cualquier otro DEBE rechazarse sin cambiar el binario instalado.
+- Una última release cuya etiqueta no sea `vX.Y.Z` NO DEBE ofrecerse.
+- El panel DEBE proponer `axiom upgrade` como orden manual, y NO DEBE proponer `go install`.
+
+#### Scenario: Versión pública
+- **DADO** un binario compilado sin fijar `GitLabProject`
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** la release se busca, se descarga y se verifica en GitHub como hasta ahora
+
+#### Scenario: Actualización desde el proyecto de GitLab
+- **DADO** un binario compilado con un proyecto de GitLab y un usuario con acceso a él
+- **CUANDO** se ejecuta `axiom upgrade` y hay una release estable posterior
+- **ENTONCES** se descarga de ese proyecto, se comprueban su firma y su SHA-256 y se sustituye el binario
+- **Y** no se hace ninguna petición a GitHub relativa a Axiom
+
+#### Scenario: Usuario sin acceso al proyecto
+- **DADO** un binario compilado con un proyecto de GitLab privado y un usuario sin token
+- **CUANDO** se ejecuta `axiom update`
+- **ENTONCES** el error nombra `GITLAB_TOKEN` y `glab auth login --hostname <host>`
+
+#### Scenario: Release firmada para otro origen
+- **DADO** una release en el proyecto de GitLab cuyo manifiesto está firmado para `IGutierrezZ/axiom`
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** la verificación falla y el binario instalado no cambia
+
+#### Scenario: Origen mal formado
+- **DADO** un binario compilado con un `GitLabProject` que no es `<host>/<grupo>/<proyecto>`
+- **CUANDO** se comprueba si hay una versión nueva
+- **ENTONCES** la comprobación falla y explica que el origen no es válido, sin hacer ninguna petición
+

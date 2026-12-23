@@ -165,6 +165,21 @@ func TestAccessHint(t *testing.T) {
 	}
 }
 
+// TestLaRutaDocumentadaEsLaDeLaVariable ata el `-X` que se documenta al paquete: una ruta
+// equivocada no da error al enlazar y dejaría el binario con GitHub.
+func TestLaRutaDocumentadaEsLaDeLaVariable(t *testing.T) {
+	want := "-X " + reflect.TypeOf(Project{}).PkgPath() + ".GitLabProject="
+	for _, path := range []string{filepath.Join("..", "..", "docs", "usage.md"), "releaseorigin.go"} {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(content), want) {
+			t.Errorf("%s no contiene %q", path, want)
+		}
+	}
+}
+
 // TestSoloElOrigenNombraGitLabProject impide que otro código de producción lea o cambie el
 // origen: solo lo asignan el enlazador y las pruebas.
 func TestSoloElOrigenNombraGitLabProject(t *testing.T) {

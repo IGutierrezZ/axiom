@@ -37,10 +37,10 @@ Fuera de alcance: publicar en GitLab, `.gitlab-ci.yml`, `.goreleaser.yaml`, los 
 
 ## Tareas
 
-- [ ] T1 · Origen fijado al compilar, token y comprobación de versión en GitLab; retirada de `advisory.go`. Ruta: inline.
-- [ ] T2 · Descarga y verificación desde GitLab. Ruta: inline.
-- [ ] T3 · Panel (orden manual y vídeos) y ayuda. Ruta: inline.
-- [ ] T4 · Documentación y spec viva integrada. Ruta: inline.
+- [x] T1 · Origen fijado al compilar, token y comprobación de versión en GitLab; retirada de `advisory.go`. Ruta: inline.
+- [x] T2 · Descarga y verificación desde GitLab. Ruta: inline.
+- [x] T3 · Panel (orden manual y vídeos) y ayuda. Ruta: inline.
+- [x] T4 · Documentación y spec viva integrada. Ruta: inline.
 
 ## Criterios de aceptación
 
@@ -53,6 +53,73 @@ Fuera de alcance: publicar en GitLab, `.gitlab-ci.yml`, `.goreleaser.yaml`, los 
 
 - Contratos de la API contrastados con la documentación de GitLab (releases, ficheros del repositorio y autenticación REST), de `glab config get` y con el cliente GitLab de GoReleaser.
 
+- T1: `gofmt -l` y `go vet` limpios. Pruebas escritas y pendientes de la CI.
+  - Commit: `c4f0ea545`.
+- T2: la descarga usa la misma verificación (firma, huella y sustitución) que en GitHub; solo cambian las URL y la identidad firmada. Pruebas pendientes de la CI.
+  - Commit: `da04f49ba`.
+- T3: pruebas de Node, 156 en verde en local; `scripts/deadcode-ratchet.sh` sin funciones nuevas; `go vet` limpio en Windows y en Linux. Pruebas de Go pendientes de la CI.
+  - Commit: `7b5d9df69`.
+- T4: `docs/usage.md` («Compilar Axiom con las actualizaciones en GitLab»), `docs/privacidad.md` y spec viva integrada con `axiom archive integrate --odd actualizaciones-gitlab`.
+- Sin verificar: no se ha compilado un binario con el `-X` ni se ha probado contra un GitLab real; las pruebas simulan sus respuestas a partir de la documentación. Tampoco se ha probado con un `glab` que guarde el token en el llavero del sistema.
+- Observado y fuera de alcance: los dos plugins de OpenCode del registro de herramientas siguen comparándose con la última release de GitHub, sin versión fijada.
+
 ## Siguiente paso
 
-T1.
+Abrir la PR y dejar la CI en verde. Queda para la fase de la pipeline: el `-X`, la firma con la identidad de GitLab y los enlaces con `direct_asset_path`.
+
+## Spec viva
+
+### Capacidad: axiom-updater-resilience
+
+```openspec
+## ADDED Requirements
+
+### Requirement: Origen de las versiones de Axiom fijado al compilar (RF-UPD-20)
+
+El origen de las versiones de Axiom DEBE fijarse al compilar con la variable `GitLabProject` del paquete `internal/releaseorigin`. Vacía, el valor de la versión pública, Axiom DEBE usar GitHub. Con `<host>/<grupo>/<proyecto>`, la comprobación de versión, `axiom upgrade`, `axiom upgrade --to`, los vídeos del manual y los enlaces DEBEN usar ese proyecto de GitLab, y Axiom NO DEBE pedir a GitHub nada relativo a sí mismo. Con un valor mal formado, la comprobación y la descarga DEBEN fallar sin hacer peticiones ni volver a GitHub. Ninguna opción, variable de entorno ni fichero DEBE cambiar el origen, y `axiom help` DEBE mostrarlo. Las herramientas de terceros DEBEN conservar el suyo.
+
+Con origen GitLab:
+- El token DEBE ser `GITLAB_TOKEN` o, sin ella, el que `glab` guarda para el host del proyecto. DEBE enviarse solo por HTTPS y a ese host, y una redirección de HTTPS a HTTP DEBE rechazarse. Sin token, la petición DEBE hacerse sin credenciales.
+- Una respuesta 401, 403 o 404 DEBE explicar cómo identificarse.
+- La firma del manifiesto DEBE llevar el comentario de confianza `repo=<host>/<grupo>/<proyecto>;tag=vX.Y.Z`; cualquier otro DEBE rechazarse sin cambiar el binario instalado.
+- Una última release cuya etiqueta no sea `vX.Y.Z` NO DEBE ofrecerse.
+- El panel DEBE proponer `axiom upgrade` como orden manual, y NO DEBE proponer `go install`.
+
+#### Scenario: Versión pública
+- **DADO** un binario compilado sin fijar `GitLabProject`
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** la release se busca, se descarga y se verifica en GitHub como hasta ahora
+
+#### Scenario: Actualización desde el proyecto de GitLab
+- **DADO** un binario compilado con un proyecto de GitLab y un usuario con acceso a él
+- **CUANDO** se ejecuta `axiom upgrade` y hay una release estable posterior
+- **ENTONCES** se descarga de ese proyecto, se comprueban su firma y su SHA-256 y se sustituye el binario
+- **Y** no se hace ninguna petición a GitHub relativa a Axiom
+
+#### Scenario: Usuario sin acceso al proyecto
+- **DADO** un binario compilado con un proyecto de GitLab privado y un usuario sin token
+- **CUANDO** se ejecuta `axiom update`
+- **ENTONCES** el error nombra `GITLAB_TOKEN` y `glab auth login --hostname <host>`
+
+#### Scenario: Release firmada para otro origen
+- **DADO** una release en el proyecto de GitLab cuyo manifiesto está firmado para `IGutierrezZ/axiom`
+- **CUANDO** se ejecuta `axiom upgrade`
+- **ENTONCES** la verificación falla y el binario instalado no cambia
+
+#### Scenario: Origen mal formado
+- **DADO** un binario compilado con un `GitLabProject` que no es `<host>/<grupo>/<proyecto>`
+- **CUANDO** se comprueba si hay una versión nueva
+- **ENTONCES** la comprobación falla y explica que el origen no es válido, sin hacer ninguna petición
+```
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:UPD:1
+    definitive: RF-UPD-20
+    capability: axiom-updater-resilience
+    requirement: Origen de las versiones de Axiom fijado al compilar (RF-UPD-20)
+```
