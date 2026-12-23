@@ -130,6 +130,26 @@ func TestContextDuplicatesSkills(t *testing.T) {
 	}
 }
 
+// Las fases SDD de Claude Code se guardan en PHASE.md: es el fichero que se compara.
+func TestContextDuplicatesClaudePhaseSkills(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	user, project := duplicateAdapters(t, model.AgentClaudeCode, root)
+	userFile := filepath.Join(user.SkillsDir(home), "sdd-init", "PHASE.md")
+	projectFile := filepath.Join(project.SkillsDir(root), "sdd-init", "PHASE.md")
+
+	for _, tc := range []struct {
+		project  string
+		diverges bool
+	}{{"v1", false}, {"v2", true}} {
+		writeGlobalFile(t, userFile, "v1")
+		writeGlobalFile(t, projectFile, tc.project)
+		duplicate, ok := findDuplicate(ContextDuplicates(home, root), model.AgentClaudeCode, DuplicateSkills)
+		if !ok || !slices.Equal(duplicate.Items, []string{"sdd-init"}) || duplicate.Diverges != tc.diverges {
+			t.Errorf("proyecto %s: ok=%v %+v, quiero sdd-init con Diverges=%v", tc.project, ok, duplicate, tc.diverges)
+		}
+	}
+}
+
 func TestContextDuplicatesSubAgentsCommandsAndOutputStyles(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	user, project := duplicateAdapters(t, model.AgentClaudeCode, root)

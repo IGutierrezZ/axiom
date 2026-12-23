@@ -478,7 +478,7 @@ func TestInjectClaudeWritesCommandFiles(t *testing.T) {
 	if strings.Contains(text, "agent: sdd-orchestrator") {
 		t.Fatal("sdd-init.md contains OpenCode-specific agent frontmatter")
 	}
-	if !strings.Contains(text, "~/.claude/skills/sdd-init/SKILL.md") {
+	if !strings.Contains(text, "~/.claude/skills/sdd-init/PHASE.md") {
 		t.Fatal("sdd-init.md missing Claude skill path")
 	}
 }
@@ -7203,10 +7203,14 @@ func TestInjectRefreshesStaleArchiveSkillWithFinalStateAuthority(t *testing.T) {
 	if !result.Changed {
 		t.Fatal("Inject() over a stale archive skill reported no change")
 	}
+	if _, err := os.Stat(skillPath); !os.IsNotExist(err) {
+		t.Fatalf("the former SKILL.md still shadows /sdd-archive: %v", err)
+	}
 
-	content, err := os.ReadFile(skillPath)
+	phasePath := filepath.Join(filepath.Dir(skillPath), "PHASE.md")
+	content, err := os.ReadFile(phasePath)
 	if err != nil {
-		t.Fatalf("ReadFile(%q) error = %v", skillPath, err)
+		t.Fatalf("ReadFile(%q) error = %v", phasePath, err)
 	}
 	text := string(content)
 	for _, want := range []string{

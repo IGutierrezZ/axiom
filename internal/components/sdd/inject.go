@@ -148,9 +148,9 @@ var compatibilitySDDSkillIDs = []model.SkillID{
 }
 
 // SkillDirectoryPaths returns every file that InjectSkillDirectoryForAgent may write or
-// remove. The legacy marker remains a transaction target so a failed refresh can
-// restore it from the compatibility backup.
-func SkillDirectoryPaths(skillDir, capability string) ([]string, error) {
+// remove for agent. The legacy marker and the SKILL.md that a renamed phase file replaces
+// remain transaction targets so a failed refresh can restore them from the backup.
+func SkillDirectoryPaths(skillDir, capability string, agent model.AgentID) ([]string, error) {
 	sharedFiles, err := assets.SharedSkillFileNames()
 	if err != nil {
 		return nil, fmt.Errorf("resolve SDD shared files: %w", err)
@@ -170,7 +170,7 @@ func SkillDirectoryPaths(skillDir, capability string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("enumerate SDD skills: %w", err)
 	}
-	return append(paths, skillPaths...), nil
+	return append(paths, withInstalledPhasePaths(skillPaths, agent)...), nil
 }
 
 // InjectSkillDirectoryForAgent refreshes SDD skills for one runtime, binding
@@ -240,7 +240,7 @@ func injectSkillDirectoryWithWriter(skillDir, capability string, agent model.Age
 	if capability == "" {
 		capability = "capable"
 	}
-	sddResult, err := skills.InjectDirectoryWithCapabilityWithWriter(skillDir, compatibilitySDDSkillIDs, capability, writeFile)
+	sddResult, err := injectPhaseSkills(skillDir, capability, agent, writeFile, removeLegacyMarker)
 	if err != nil {
 		return InjectionResult{}, fmt.Errorf("inject SDD skills: %w", err)
 	}
@@ -249,23 +249,23 @@ func injectSkillDirectoryWithWriter(skillDir, capability string, agent model.Age
 	return result, nil
 }
 
-// removeLegacySharedSkillMarker removes the obsolete generated file that made
-// the _shared support directory look like an invokable skill. It never touches
-// README.md or shared reference files, and rejects non-regular paths rather than
-// following or removing them.
+// removeLegacySharedSkillMarker removes an obsolete generated SKILL.md that made a
+// directory look like an invokable skill: the _shared support directory, or an SDD
+// phase in Claude Code. It never touches README.md or reference files, and rejects
+// non-regular paths rather than following or removing them.
 func removeLegacySharedSkillMarker(markerPath string) (bool, error) {
 	info, err := os.Lstat(markerPath)
 	if os.IsNotExist(err) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("stat legacy shared skill marker %s: %w", markerPath, err)
+		return false, fmt.Errorf("stat legacy skill marker %s: %w", markerPath, err)
 	}
 	if !info.Mode().IsRegular() {
-		return false, fmt.Errorf("legacy shared skill marker %s is not a regular file", markerPath) // refusal:by-design world-action: replace or remove the non-regular legacy marker before refreshing shared SDD assets
+		return false, fmt.Errorf("legacy skill marker %s is not a regular file", markerPath) // refusal:by-design world-action: replace or remove the non-regular legacy marker before refreshing shared SDD assets
 	}
 	if err := os.Remove(markerPath); err != nil {
-		return false, fmt.Errorf("remove legacy shared skill marker %s: %w", markerPath, err)
+		return false, fmt.Errorf("remove legacy skill marker %s: %w", markerPath, err)
 	}
 	return true, nil
 }
@@ -735,7 +735,7 @@ func Inject(homeDir string, adapter agents.Adapter, sddMode model.SDDModeID, opt
 		skillDir := adapter.SkillsDir(homeDir)
 		if skillDir != "" {
 			for _, skill := range []string{"sdd-init", "sdd-research", "sdd-apply", "sdd-verify"} {
-				path := filepath.Join(skillDir, skill, "SKILL.md")
+				path := filepath.Join(skillDir, skill, PhaseSkillFileName(adapter.Agent()))
 				info, err := os.Stat(path)
 				if err != nil {
 					return InjectionResult{}, fmt.Errorf("post-check: SDD skill %q not found on disk: %w", skill, err)

@@ -4,9 +4,11 @@ import (
 	"io"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/agents/claude"
 	"github.com/IGutierrezZ/axiom/v4/internal/agents/opencode"
 	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 )
@@ -54,6 +56,19 @@ func TestManagedSkillBackupPathsCoverEveryEmbeddedSharedFile(t *testing.T) {
 		want := filepath.Join(skillDir, "_shared", name)
 		if _, ok := got[want]; !ok {
 			t.Errorf("managedSkillBackupPaths missing embedded shared file %q (%s)", name, want)
+		}
+	}
+}
+
+// H-259: en Claude Code las fases SDD se instalan en PHASE.md y sync retira el SKILL.md
+// anterior; la copia previa a la actualización incluye los dos.
+func TestManagedSkillBackupPathsCoverBothClaudePhaseFiles(t *testing.T) {
+	home := t.TempDir()
+	adapter := claude.NewAdapter()
+	paths := managedSkillBackupPaths(home, adapter, io.Discard)
+	for _, name := range []string{"SKILL.md", "PHASE.md"} {
+		if want := filepath.Join(adapter.SkillsDir(home), "sdd-init", name); !slices.Contains(paths, want) {
+			t.Errorf("managedSkillBackupPaths no incluye %s", want)
 		}
 	}
 }

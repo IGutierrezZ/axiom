@@ -51,6 +51,9 @@ func workspaceRootFor(rootDir string, opts InjectOptions) string {
 // usuario con prefijo `~/`. Con una raíz de proyecto es la ruta relativa a esa
 // raíz, tal como la resuelve el adaptador para el proyecto (OpenCode la
 // tiene en .opencode/skills y no bajo .config).
+//
+// La ruta del SKILL.md de una fase SDD toma además el nombre de fichero con el que
+// ese agente la instala (PhaseSkillFileName).
 func resolveSkillsDirPlaceholders(content string, adapter agents.Adapter, workspaceRoot string) string {
 	if !strings.Contains(content, "{{AXIOM_SKILLS_DIR") {
 		return content
@@ -72,6 +75,7 @@ func resolveSkillsDirPlaceholders(content string, adapter agents.Adapter, worksp
 	if workspace {
 		posix = rel
 	}
+	content = phaseSkillReference.ReplaceAllString(content, skillsDirPlaceholder+"/$1/"+PhaseSkillFileName(adapter.Agent()))
 	return strings.ReplaceAll(content, skillsDirPlaceholder, posix)
 }
 

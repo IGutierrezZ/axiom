@@ -12,6 +12,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/agents"
 	"github.com/IGutierrezZ/axiom/v4/internal/assets"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/persona"
+	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
@@ -97,19 +98,21 @@ func ContextDuplicates(homeDir, root string) []ContextDuplicate {
 		}
 
 		if user.SupportsSkills() {
-			if duplicate, ok := duplicateAssets(DuplicateSkills, user.SkillsDir(homeDir), project.SkillsDir(root), embeddedDirNames("skills"), "SKILL.md"); ok {
+			if duplicate, ok := duplicateAssets(DuplicateSkills, user.SkillsDir(homeDir), project.SkillsDir(root), embeddedDirNames("skills"), func(item string) string {
+				return sdd.InstalledSkillPath(filepath.Join(item, "SKILL.md"), agent)
+			}); ok {
 				add(agent, duplicate)
 			}
 		}
 		if user.SupportsSubAgents() {
 			names := embeddedFileNames(user.EmbeddedSubAgentsDir())
-			if duplicate, ok := duplicateAssets(DuplicateSubAgents, user.SubAgentsDir(homeDir), project.SubAgentsDir(root), names, ""); ok {
+			if duplicate, ok := duplicateAssets(DuplicateSubAgents, user.SubAgentsDir(homeDir), project.SubAgentsDir(root), names, nil); ok {
 				add(agent, duplicate)
 			}
 		}
 		if user.SupportsSlashCommands() {
 			names := embeddedFileNames(assets.SDDCommandsAssetDir(agent))
-			if duplicate, ok := duplicateAssets(DuplicateCommands, user.CommandsDir(homeDir), project.CommandsDir(root), names, ""); ok {
+			if duplicate, ok := duplicateAssets(DuplicateCommands, user.CommandsDir(homeDir), project.CommandsDir(root), names, nil); ok {
 				add(agent, duplicate)
 			}
 		}
@@ -118,7 +121,7 @@ func ContextDuplicates(homeDir, root string) []ContextDuplicate {
 			for _, style := range persona.ManagedOutputStyles() {
 				names = append(names, style.File)
 			}
-			if duplicate, ok := duplicateAssets(DuplicateOutputStyles, user.OutputStyleDir(homeDir), project.OutputStyleDir(root), names, ""); ok {
+			if duplicate, ok := duplicateAssets(DuplicateOutputStyles, user.OutputStyleDir(homeDir), project.OutputStyleDir(root), names, nil); ok {
 				add(agent, duplicate)
 			}
 		}
@@ -127,9 +130,9 @@ func ContextDuplicates(homeDir, root string) []ContextDuplicate {
 }
 
 // duplicateAssets busca, entre los nombres que Axiom incrusta, los que existen en
-// las dos carpetas. Si compareFile no está vacío, cada nombre es una carpeta y se
-// compara ese fichero; si lo está, cada nombre es un fichero.
-func duplicateAssets(kind, userDir, projectDir string, names []string, compareFile string) (ContextDuplicate, bool) {
+// las dos carpetas. Si compareFile no es nil, cada nombre es una carpeta y se compara
+// el fichero que devuelve para ella; si lo es, cada nombre es un fichero.
+func duplicateAssets(kind, userDir, projectDir string, names []string, compareFile func(item string) string) (ContextDuplicate, bool) {
 	if userDir == "" || projectDir == "" || filepath.Clean(userDir) == filepath.Clean(projectDir) {
 		return ContextDuplicate{}, false
 	}
@@ -141,8 +144,8 @@ func duplicateAssets(kind, userDir, projectDir string, names []string, compareFi
 		}
 		duplicate.Items = append(duplicate.Items, strings.TrimSuffix(name, ".md"))
 		userCompare, projectCompare := userItem, projectItem
-		if compareFile != "" {
-			userCompare, projectCompare = filepath.Join(userItem, compareFile), filepath.Join(projectItem, compareFile)
+		if compareFile != nil {
+			userCompare, projectCompare = compareFile(userItem), compareFile(projectItem)
 		}
 		if !sameFileContent(userCompare, projectCompare) {
 			duplicate.Diverges = true

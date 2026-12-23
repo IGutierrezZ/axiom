@@ -37,13 +37,25 @@ Si un archivo `opencode.json` existente contiene asignaciones de modelo para `ge
 Provisión de comandos slash limpios y estandarizados para Claude Code.
 
 ### Requirement: Comandos slash sin prefijo en Claude Code (RF-MRK-03)
-Los comandos slash instalados en `~/.claude/commands/` DEBEN utilizar la convención directa `/sdd-*` sin prefijos propietarios.
+Los comandos slash instalados en `~/.claude/commands/` DEBEN utilizar la convención directa `/sdd-*` sin prefijos propietarios, y la persona DEBE poder ejecutarlos por su nombre. Claude Code da prioridad a una skill sobre un comando con el mismo nombre; por eso, en Claude Code, en el ámbito global y en el de proyecto, las instrucciones de cada fase SDD DEBEN instalarse en `skills/sdd-*/PHASE.md` y NO DEBEN instalarse como `SKILL.md`. Los subagentes y comandos de Claude Code DEBEN nombrar ese fichero. `install` y `sync` DEBEN retirar el `SKILL.md` de fase que dejó una instalación anterior, incluirlo en la copia de seguridad previa y conservar los demás ficheros de la carpeta. Los demás agentes conservan `SKILL.md`.
 
 #### Scenario: Nombres de comandos slash en Claude Code
 - **DADO** la instalación de comandos para Claude Code
 - **CUANDO** se despliegan en el directorio de comandos del usuario
 - **ENTONCES** los archivos creados son `sdd-apply.md`, `sdd-verify.md`, `sdd-archive.md`, `sdd-status.md`, `sdd-continue.md`, etc.
 - **Y** no se crea ningún archivo con el prefijo `gentle-sdd-`
+
+#### Scenario: Ninguna skill tapa un comando
+- **DADO** una instalación de Axiom para Claude Code
+- **CUANDO** termina `install` o `sync`
+- **ENTONCES** ningún comando de `commands/` comparte nombre con una carpeta de `skills/` que contenga `SKILL.md`
+- **Y** el subagente `sdd-init` lee `skills/sdd-init/PHASE.md`, que existe
+
+#### Scenario: Migración de una instalación anterior
+- **DADO** una instalación de Claude Code con `skills/sdd-init/SKILL.md` y un fichero propio del usuario en esa carpeta
+- **CUANDO** se ejecuta `sync`
+- **ENTONCES** `SKILL.md` se retira y `PHASE.md` contiene las instrucciones de la fase
+- **Y** el fichero del usuario se conserva
 
 ---
 

@@ -3,7 +3,7 @@ description: Validate implementation matches specs, design, and tasks
 ---
 
 If the native `sdd-verify` sub-agent is available, delegate this command to it.
-Otherwise, read the skill file at `~/.claude/skills/sdd-verify/SKILL.md` FIRST, then follow its instructions exactly inline.
+Otherwise, read the skill file at `~/.claude/skills/sdd-verify/PHASE.md` FIRST, then follow its instructions exactly inline.
 
 CONTEXT:
 - Working directory: Detect agent-side before proceeding by running `git rev-parse --show-toplevel` with the Bash tool; if that fails, run `pwd` with the Bash tool.

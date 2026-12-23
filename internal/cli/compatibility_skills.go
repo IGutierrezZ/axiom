@@ -110,7 +110,7 @@ func compatibilitySkillPaths(skillDir string, components []model.ComponentID, se
 		}
 	}
 	if slices.Contains(components, model.ComponentSDD) {
-		prospective, err := sdd.SkillDirectoryPaths(skillDir, "")
+		prospective, err := sdd.SkillDirectoryPaths(skillDir, "", "")
 		if err != nil {
 			return nil, fmt.Errorf("enumerate compatibility SDD skills: %w", err)
 		}

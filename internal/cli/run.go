@@ -1720,7 +1720,7 @@ func adapterSkillBackupTargets(homeDir, workspaceDir string, scope InstallScope,
 			paths = append(paths, ordinary...)
 		}
 		if slices.Contains(selection.Components, model.ComponentSDD) {
-			sddPaths, err := sdd.SkillDirectoryPaths(skillDir, "")
+			sddPaths, err := sdd.SkillDirectoryPaths(skillDir, "", adapter.Agent())
 			if err != nil {
 				return nil, fmt.Errorf("enumerate %s SDD backup targets: %w", adapter.Agent(), err)
 			}
@@ -1917,17 +1917,9 @@ func componentPathsWithWorkspaceScoped(homeDir, workspaceDir string, scope Insta
 					for _, relPath := range sharedFiles {
 						paths = append(paths, filepath.Join(skillDir, "_shared", filepath.FromSlash(relPath)))
 					}
-					paths = append(paths,
-						filepath.Join(skillDir, "sdd-init", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-explore", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-propose", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-spec", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-design", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-tasks", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-apply", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-verify", "SKILL.md"),
-						filepath.Join(skillDir, "sdd-archive", "SKILL.md"),
-					)
+					for _, phase := range []string{"sdd-init", "sdd-explore", "sdd-propose", "sdd-spec", "sdd-design", "sdd-tasks", "sdd-apply", "sdd-verify", "sdd-archive"} {
+						paths = append(paths, filepath.Join(skillDir, phase, sdd.PhaseSkillFileName(adapter.Agent())))
+					}
 					if adapter.Agent() == model.AgentClaudeCode {
 						paths = append(paths, filepath.Join(skillDir, "_shared", "sdd-orchestrator-workflow.md"))
 					}

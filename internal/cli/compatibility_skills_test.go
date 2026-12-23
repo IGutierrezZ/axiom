@@ -551,6 +551,8 @@ func TestAdapterSkillFilesAreBackupTargets(t *testing.T) {
 			"go-testing/references/examples.md",
 			// The obsolete marker is a backup target because sync removes it.
 			"_shared/SKILL.md",
+			"sdd-onboard/PHASE.md",
+			// The former phase file is a backup target because sync removes it (H-259).
 			"sdd-onboard/SKILL.md",
 			"judgment-day/SKILL.md",
 		} {
