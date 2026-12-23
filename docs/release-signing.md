@@ -18,6 +18,8 @@ Axiom releases only when the protected `release` environment provides a real Min
    sha256sum --check --strict --ignore-missing checksums.txt
    ```
 
+To get the SHA-256 of the uncompressed executable (the one an EDR sees) and check it with `Get-FileHash`, administrators can follow [Autorizar el ejecutable por su SHA-256](autorizar-ejecutable.md) (in Spanish).
+
 The public key is not secret, but its provenance is security-critical. A key fetched only from the release page cannot authenticate that same page.
 
 The installers do this for you. `scripts/install.sh` requires `minisign` (it stops and prints how to install it when it is missing), verifies `checksums.txt.minisig` with the keys pinned in the script (`RELEASE_MINISIGN_PUBLIC_KEYS`), requires the trusted comment `repo=IGutierrezZ/axiom;tag=<release tag>` and then checks the archive against the one line of `checksums.txt` whose second field is exactly its name. Any failure installs nothing, and no option skips it (`--insecure` was removed). `scripts/install.ps1` pins the same keys (`$RELEASE_MINISIGN_PUBLIC_KEYS`) and verifies the signature when `minisign.exe` is available; see [Windows distribution](#windows-distribution-unsigned-binary).
@@ -26,7 +28,7 @@ The installers do this for you. `scripts/install.sh` requires `minisign` (it sto
 
 Each stable release also publishes, for every platform archive, an SPDX JSON SBOM named `<archive>.sbom.json` (for example `axiom_X.Y.Z_linux_amd64.tar.gz.sbom.json`). GoReleaser generates it with syft, pinned by version and SHA-256 in `scripts/install-syft.sh`. The SBOMs are listed in `checksums.txt`, so the minisign signature above covers them too. The release provenance archive has no SBOM: it only carries a manifest.
 
-Every file in `checksums.txt` (the six archives, the provenance archive and the six SBOMs) also gets a [GitHub build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (SLSA v1), signed through Sigstore with the OIDC identity of the publishing workflow. Verify it with the GitHub CLI, which needs no key of its own:
+Every file in `checksums.txt` (the six archives, the provenance archive, the six SBOMs and `executable-checksums.txt`) also gets a [GitHub build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (SLSA v1), signed through Sigstore with the OIDC identity of the publishing workflow. Verify it with the GitHub CLI, which needs no key of its own:
 
 ```bash
 gh attestation verify axiom_X.Y.Z_linux_amd64.tar.gz \
@@ -41,13 +43,26 @@ gh attestation verify axiom_X.Y.Z_linux_amd64.tar.gz.sbom.json \
   --source-ref refs/tags/vX.Y.Z
 ```
 
-Stable releases are published only by `release.yml` from a `vX.Y.Z` tag on `main`; the asset verification rejects any other signer workflow. The attestation proves which workflow, commit and runner built the file; the minisign signature remains the trust anchor the updater and the installers check. The post-publication `verify` job runs the same `gh attestation verify` on every archive and SBOM, bound to its own workflow and ref, and fails the release when any of them does not verify.
+Stable releases are published only by `release.yml` from a `vX.Y.Z` tag on `main`; the asset verification rejects any other signer workflow. The attestation proves which workflow, commit and runner built the file; the minisign signature remains the trust anchor the updater and the installers check. The post-publication `verify` job runs the same `gh attestation verify` on every file listed in `checksums.txt`, bound to its own workflow and ref, and fails the release when any of them does not verify.
 
-The first release after this change is the real end-to-end check; it was not exercised by publishing a test release. On that release, confirm that:
+### SHA-256 of the uncompressed executables
 
-1. the `preflight` job passes "Verify release distribution policy" with the six SBOMs in `dist/artifacts.json`;
-2. the `release` job summary lists the attestation of the 13 subjects in `checksums.txt`;
-3. the `verify` job ends with `remote release verification: authenticated 7 archives and 6 SBOMs for vX.Y.Z`.
+`executable-checksums.txt` lists the SHA-256 of the six executables as they are inside their archives, one line per target in `sha256sum` format:
+
+```text
+<sha256>  axiom_X.Y.Z_windows_amd64/axiom.exe
+```
+
+- **Origin.** The `post` build hook of each target (`scripts/release-executable-checksum.sh`) hashes the binary in `dist/` that GoReleaser archives afterwards. Targets build in parallel, so the line order is not fixed.
+- **Authentication.** The file is listed in `checksums.txt`, so the minisign signature and the attestation cover it. It has no signature of its own.
+- **Compatibility.** The updater and the installers look for the line of `checksums.txt` whose name is exactly their archive, so the extra entry does not affect installed versions.
+- **Checks.** The distribution policy recomputes the six digests on the snapshot before publishing. The `verify` job extracts each executable from its published archive and fails when a digest differs.
+
+The first release that carries this file is its real end-to-end check. On that release, confirm that:
+
+1. the `preflight` job passes "Verify release distribution policy";
+2. the `release` job summary lists the attestation of the 14 subjects in `checksums.txt`;
+3. the `verify` job ends with `remote release verification: autenticados 7 archivos, 6 SBOM y 6 ejecutables de vX.Y.Z`.
 
 ## Provision the first signed release
 
@@ -118,7 +133,9 @@ integrity comes from the same place as every other target: the SHA-256 of each
 zip is listed in `checksums.txt`, and that manifest is signed with minisign and
 bound to `repo=IGutierrezZ/axiom;tag=vX.Y.Z`. Every release has one Windows
 fingerprint per architecture, the same for every user, which security teams can
-analyze and allow (for example in an EDR such as Cortex) before it is rolled out.
+analyze and allow (for example in an EDR such as Cortex) before it is rolled out:
+the SHA-256 of each `axiom.exe` is in `executable-checksums.txt`
+([guide for administrators](autorizar-ejecutable.md)).
 
 - **Before publishing.** The manual workflow `.github/workflows/windows-artifact.yml`
   builds the Windows zips of any ref as a snapshot, with the release trust
@@ -143,10 +160,12 @@ analyze and allow (for example in an EDR such as Cortex) before it is rolled out
 `scripts/verify-release-distribution-policy.sh` requires exactly the six targets
 (linux, darwin and windows on amd64 and arm64), the Windows zip format and no
 Scoop entry, and the remote asset check accepts exactly the six archives, their
-six SBOMs, the release provenance archive and the signed checksum manifest.
+six SBOMs, the release provenance archive, `executable-checksums.txt` and the
+signed checksum manifest.
 
 Publicly trusted Authenticode signing (for example Azure Artifact Signing with
-GitHub OIDC, signing both executables before archive and checksum generation)
+GitHub OIDC, signing both executables before the hook that hashes them and before
+archive and checksum generation)
 remains a later improvement, not a precondition. Adding it would not change the
 minisign chain above.
 
@@ -161,7 +180,8 @@ The tag workflow fails unless all of these hold:
 - the release distribution policy (six targets, Windows as zip, one SBOM per platform archive, no Scoop) passes before any publication;
 - GoReleaser signs the full `${artifact}` path with the exact trusted comment;
 - `actions/attest-build-provenance` attests every file listed in `checksums.txt`, from the publishing job only (`id-token: write` and `attestations: write` exist nowhere else);
-- every archive and SBOM has a build provenance attestation from the same workflow and ref (`gh attestation verify`, in the read-only `verify` job);
+- every executable extracted from its published archive matches its digest in `executable-checksums.txt`;
+- every file listed in `checksums.txt` has a build provenance attestation from the same workflow and ref (`gh attestation verify`, in the read-only `verify` job);
 - the published GitHub asset set is exact, the remote signature is valid, and every remote checksum verifies.
 
 ### Before tagging: a green CI run on the exact SHA
