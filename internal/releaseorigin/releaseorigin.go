@@ -128,7 +128,7 @@ func AccessHint(status int) string {
 	}
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
-		return fmt.Sprintf("la release no existe en %s o no tienes acceso: define GITLAB_TOKEN con un token con permiso read_api, o ejecuta `glab auth login --hostname %s`, y repite `axiom upgrade`", project.Identity(), project.Host)
+		return fmt.Sprintf("no existe en %s o no tienes acceso: define GITLAB_TOKEN con un token con permiso read_api, o ejecuta `glab auth login --hostname %s`, y vuelve a intentarlo", project.Identity(), project.Host)
 	}
 	return ""
 }

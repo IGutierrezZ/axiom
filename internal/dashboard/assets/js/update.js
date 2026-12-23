@@ -352,16 +352,13 @@ async function pollUpdate() {
       set('updateJob', {
         phase: 'failed', running: false, sync: null,
         message: 'Se perdió la conexión con el dashboard durante la actualización.',
-        manual_hint: MANUAL_UPDATE
+        manual_hint: (state.version && state.version.manual_update) || 'axiom upgrade'
       });
       return;
     }
     pollTimer = setTimeout(pollUpdate, POLL_MS);
   }
 }
-
-// MANUAL_UPDATE es el comando manual que se ofrece cuando el trabajo no trae uno propio.
-const MANUAL_UPDATE = 'go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest';
 
 // launchJob lanza el trabajo de actualización o de reinicio y sigue su estado.
 async function launchJob(btn, url, busyLabel, failure) {

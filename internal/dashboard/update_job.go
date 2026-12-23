@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/IGutierrezZ/axiom/v4/internal/hub"
+	"github.com/IGutierrezZ/axiom/v4/internal/releaseorigin"
 	"github.com/IGutierrezZ/axiom/v4/internal/upgradereport"
 )
 
@@ -23,7 +24,16 @@ const (
 
 // manualUpdateHint es el comando manual que se ofrece cuando la actualización
 // automática no puede completarse y la herramienta no aporta uno propio.
-const manualUpdateHint = "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest"
+var manualUpdateHint = defaultManualUpdateHint()
+
+// defaultManualUpdateHint es manualUpdateHint según el origen fijado al compilar: con un
+// proyecto de GitLab no se propone compilar en el equipo ni salir a GitHub.
+func defaultManualUpdateHint() string {
+	if releaseorigin.WebURL() != "" {
+		return "axiom upgrade"
+	}
+	return "go install github.com/IGutierrezZ/axiom/v4/cmd/axiom@latest"
+}
 
 // UpdateSyncSummary es el resultado de la sincronización del workspace asociada a
 // la actualización. Executed es false cuando se omitió (y SkippedReason dice por qué).

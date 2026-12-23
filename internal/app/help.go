@@ -3,6 +3,8 @@ package app
 import (
 	"fmt"
 	"io"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/releaseorigin"
 )
 
 func printHelp(w io.Writer, version string) {
@@ -37,6 +39,15 @@ FLAGS
   --help, -h    Show global help
 
 Run 'axiom help' for this message.
-Documentation: https://github.com/IGutierrezZ/axiom
-`, version)
+Documentation: %s
+`, version, projectURL())
+}
+
+// projectURL es la página del proyecto del que este binario toma sus versiones. La ayuda la
+// muestra: es también la forma de comprobar con qué origen se compiló.
+func projectURL() string {
+	if web := releaseorigin.WebURL(); web != "" {
+		return web
+	}
+	return "https://github.com/IGutierrezZ/axiom"
 }
