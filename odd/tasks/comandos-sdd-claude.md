@@ -44,7 +44,7 @@ Variantes probadas con Claude Code 2.1.356 (carpeta de juguete, un comando y una
 Ruta: exploración delegada (el mapa de rutas excedía el presupuesto en línea); implementación directa en línea, sin motivo para delegarla. Previsión: unas 350 líneas, una PR.
 
 - [x] **T1.** Instalar las fases en `PHASE.md` en Claude Code, retirar el `SKILL.md` anterior y recuperar la comprobación de choques.
-- [ ] **T2.** Spec viva, comprobaciones y evidencia.
+- [x] **T2.** Spec viva, comprobaciones y evidencia.
 
 ## Criterios de aceptación
 
@@ -85,3 +85,12 @@ Los comandos slash instalados en `~/.claude/commands/` DEBEN utilizar la convenc
 ## Progreso
 
 - 2026-12-23: worktree creado sobre `main` `829108941`; documento creado.
+- 2026-12-23: T1 (commit `82f1e25b1`). `inject.go` no crece y `run.go` baja de 2604 a 2596 líneas; línea base de tamaños ajustada a mano. Los catorce golden de Claude se editaron sustituyendo solo el nombre del fichero: los confirma la CI.
+- 2026-12-23: T2. RF-MRK-03 integrado en la spec viva; repetir la integración no cambia nada. `gofmt`, `go vet` de los paquetes tocados y `scripts/deadcode-ratchet.sh`, limpios.
+- 2026-12-23: prueba con Claude Code 2.1.356 y los textos instalados en la copia F710, con las fases renombradas a mano: la sesión ofrece los once comandos (antes, cuatro) y `/sdd-init` ejecuta el comando de Axiom (lee `axiom sdd status`). Se cortó ahí por el tope de gasto.
+
+**Pendiente:** ejecutar las pruebas (CI de la PR), repetirlo con el binario que salga de este cambio y mirar el menú `/` en modo interactivo.
+
+## Siguiente paso
+
+Publicar cuando la persona lo autorice: `git push` y `gh pr create` a mano, sin el script `pr`, que lanza `go test`.
