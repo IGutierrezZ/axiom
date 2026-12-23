@@ -59,6 +59,7 @@ Fuera de alcance: publicar en GitLab, `.gitlab-ci.yml`, `.goreleaser.yaml`, los 
   - Commit: `da04f49ba`.
 - T3: pruebas de Node, 156 en verde en local; `scripts/deadcode-ratchet.sh` sin funciones nuevas; `go vet` limpio en Windows y en Linux. Pruebas de Go pendientes de la CI.
   - Commit: `7b5d9df69`.
+- Primera pasada de la CI: `TestUpdateBannerOffersRestartWhenTheInstalledBinaryDiffers` exigía `axiom@latest` en `update.js`; ahora comprueba que la orden manual sale del servidor. El resto de `internal/dashboard` pasó.
 - T4: `docs/usage.md` («Compilar Axiom con las actualizaciones en GitLab»), `docs/privacidad.md` y spec viva integrada con `axiom archive integrate --odd actualizaciones-gitlab`.
 - Sin verificar: no se ha compilado un binario con el `-X` ni se ha probado contra un GitLab real; las pruebas simulan sus respuestas a partir de la documentación. Tampoco se ha probado con un `glab` que guarde el token en el llavero del sistema.
 - Observado y fuera de alcance: los dos plugins de OpenCode del registro de herramientas siguen comparándose con la última release de GitHub, sin versión fijada.
