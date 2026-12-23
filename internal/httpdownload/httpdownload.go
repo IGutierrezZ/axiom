@@ -37,11 +37,32 @@ var errIdle = errors.New("descarga detenida: no se recibieron datos durante el t
 
 // NewClient devuelve el cliente HTTP de las descargas de artefactos: los tiempos
 // de conexión y TLS del transporte por defecto, 30 s para las cabeceras, 60 s de
-// inactividad como máximo en el cuerpo y un tope de 30 minutos por petición.
+// inactividad como máximo en el cuerpo y un tope de 30 minutos por petición. No
+// sigue redirecciones de HTTPS a HTTP.
 func NewClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = headerTimeout
-	return &http.Client{Timeout: ceiling, Transport: &idleTransport{base: transport, idle: idleTimeout}}
+	return &http.Client{
+		Timeout:       ceiling,
+		Transport:     &idleTransport{base: transport, idle: idleTimeout},
+		CheckRedirect: RefuseDowngrade,
+	}
+}
+
+// maxRedirects es el tope de saltos que aplica net/http por defecto.
+const maxRedirects = 10
+
+// RefuseDowngrade es la política de redirecciones (http.Client.CheckRedirect) de las
+// peticiones que pueden llevar un token: rechaza pasar de HTTPS a HTTP, porque net/http
+// reenvía la cabecera Authorization si el host no cambia.
+func RefuseDowngrade(req *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return fmt.Errorf("más de %d redirecciones", maxRedirects)
+	}
+	if len(via) > 0 && via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return fmt.Errorf("redirección de HTTPS a %s rechazada", req.URL.Scheme)
+	}
+	return nil
 }
 
 // StatusError es una respuesta distinta de 200. Solo 5xx y 429 son pasajeros.

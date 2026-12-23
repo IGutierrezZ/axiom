@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/releaseorigin"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
@@ -44,6 +45,10 @@ func openCodeRegisteredNotMaterializedHint(tool ToolInfo) string {
 func selfToolHint(tool ToolInfo, profile system.PlatformProfile) string {
 	switch profile.OS {
 	case "linux":
+		if releaseorigin.WebURL() != "" {
+			// install.sh descarga de GitHub: con origen GitLab solo sirve el actualizador.
+			return tool.Name + " upgrade (downloads pre-built binary)"
+		}
 		return "curl -fsSL https://raw.githubusercontent.com/" + tool.Owner + "/" + tool.Repo + "/main/scripts/install.sh | bash"
 	case "darwin", "windows":
 		// Windows downloads its published zip too (F1-10).
