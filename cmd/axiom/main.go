@@ -122,7 +122,7 @@ COMANDOS DE GOBERNANZA Y WORKSPACE:
   role list            Lista los roles asignados en el diseño y su política de compuerta
   role status          Muestra el progreso de tareas y verificación de cada rol
   role barrier         Evalúa la barrera de sincronización multi-rol antes de archivar o abrir PR
-  skill scan           Detecta el stack de todos los repositorios y propone skills del catálogo de autoskills en el buzón
+` + skillScanHelpLine() + `
   skill list           Lista las skills activas o propuestas pendientes en el buzón transitorio (--inbox)
   skill index          Regenera (refresh) o consulta (list) el índice unificado de skills
   skill approve        Aprueba e instala formalmente una skill desde el buzón transitorio a skills/
@@ -1221,71 +1221,6 @@ func openBrowser(url string) error {
 	return cmd.Start()
 }
 
-func runSkillScan(args []string) {
-	fs := flag.NewFlagSet("skill scan", flag.ExitOnError)
-	pathFlag := fs.String("path", ".", "Ruta a la carpeta maestra del espacio de trabajo")
-	roleFlag := fs.String("role", "", "Filtrar escaneo por un rol específico")
-	offlineFlag := fs.Bool("offline", false, "Operar sin consultar la red, leyendo el registro solo de la caché local")
-
-	if err := fs.Parse(args); err != nil {
-		fmt.Printf("Error al analizar banderas: %v\n", err)
-		os.Exit(1)
-	}
-
-	baseDir, err := filepath.Abs(*pathFlag)
-	if err != nil {
-		fmt.Printf("Error obteniendo ruta absoluta: %v\n", err)
-		os.Exit(1)
-	}
-
-	manager := autoskill.NewManager(baseDir, nil, nil)
-	fmt.Println("================================================================================")
-	fmt.Println("       Axiom — Escaneo de Autoskills (stack → catálogo de skills)")
-	fmt.Println("================================================================================")
-	fmt.Printf("  Espacio de Trabajo: %s\n", baseDir)
-	if *roleFlag != "" {
-		fmt.Printf("  Rol objetivo:       %s\n", *roleFlag)
-	}
-	modeStr := "Online (Registro midudev/autoskills)"
-	if *offlineFlag {
-		modeStr = "Offline (Caché del registro)"
-	}
-	fmt.Printf("  Modo:               %s\n", modeStr)
-	fmt.Println("  Analizando dependencias y configuraciones de todos los repositorios del proyecto...")
-	fmt.Println("--------------------------------------------------------------------------------")
-
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-	defer cancel()
-
-	report, err := manager.Scan(ctx, *roleFlag, *offlineFlag)
-	if err != nil {
-		fmt.Printf("\nError ejecutando escaneo: %v\n", err)
-		os.Exit(1)
-	}
-
-	fmt.Printf("  Tecnologías Detectadas: %s\n", strings.Join(report.DetectedTechnologies, ", "))
-	fmt.Printf("  Nuevas Skills Propuestas: %d (%d de midudev auditado)\n",
-		len(report.SkillsProposed), report.RegistrySkillsCount)
-	fmt.Printf("  Total en Buzón Transitorio: %d\n", report.TotalInInbox)
-
-	if len(report.SkillsProposed) > 0 {
-		fmt.Println("\nPropuestas añadidas al buzón (.axiom/skills/inbox/):")
-		for _, p := range report.SkillsProposed {
-			verifiedStr := "[SHA-256 VERIFICADO]"
-			if !p.Metadata.Verified {
-				verifiedStr = "[SIN VERIFICAR]"
-			}
-			fmt.Printf("  • %-30s | Origen: %-8s | %s | %s\n",
-				p.Metadata.Name, p.Metadata.Origin, verifiedStr, p.Metadata.Justification)
-		}
-		fmt.Println("\nPara revisar y aprobar una skill:")
-		fmt.Println("  axiom skill approve <nombre>")
-	} else {
-		fmt.Println("\nNo se detectaron nuevas directrices para añadir al buzón.")
-	}
-	fmt.Println("================================================================================")
-}
-
 func runSkillList(args []string) {
 	fs := flag.NewFlagSet("skill list", flag.ExitOnError)
 	pathFlag := fs.String("path", ".", "Ruta a la carpeta maestra del espacio de trabajo")
@@ -1314,7 +1249,7 @@ func runSkillList(args []string) {
 		fmt.Println("            Axiom — Buzón de Propuestas Transitorias (.axiom/skills/inbox/)")
 		fmt.Println("================================================================================")
 		if len(inbox) == 0 {
-			fmt.Println("El buzón está vacío. Ejecuta 'axiom skill scan' para detectar directrices.")
+			fmt.Println(emptyInboxHint())
 			fmt.Println("================================================================================")
 			return
 		}
@@ -1377,7 +1312,7 @@ func runSkillGroup(args []string, stdout, stderr io.Writer) int {
 
 	switch args[0] {
 	case "scan":
-		runSkillScan(args[1:])
+		return runSkillScan(args[1:], stdout, stderr)
 	case "list":
 		runSkillList(args[1:])
 	case "index":

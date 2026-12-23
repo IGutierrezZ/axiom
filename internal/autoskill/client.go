@@ -60,6 +60,9 @@ func NewClient(opts ClientOptions) *Client {
 
 // FetchIndex obtiene el manifiesto index.json, recurriendo a caché si opera en modo offline o ante fallos de red.
 func (c *Client) FetchIndex(ctx context.Context) (*RegistryIndex, error) {
+	if !RegistryEnabled() {
+		return nil, ErrRegistryDisabled
+	}
 	manifestRel := "index.json"
 
 	// 1. Si está en modo offline, buscar directamente en caché
@@ -118,6 +121,9 @@ func (c *Client) FetchIndex(ctx context.Context) (*RegistryIndex, error) {
 
 // FetchSkillFile descarga un archivo individual de una skill.
 func (c *Client) FetchSkillFile(ctx context.Context, skillPath, filePath string) ([]byte, error) {
+	if !RegistryEnabled() {
+		return nil, ErrRegistryDisabled
+	}
 	cachePath := ""
 	if c.cacheDir != nilString() {
 		cachePath = filepath.Join(c.cacheDir, skillPath, filePath)

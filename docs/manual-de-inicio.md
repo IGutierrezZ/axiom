@@ -633,6 +633,8 @@ acceptance_tests:
 
 Axiom integra un ecosistema de habilidades (*skills*) basado en el registro oficial auditado de `midudev/autoskills` (verificado criptográficamente con SHA-256). El análisis detecta el stack de todos los repositorios del proyecto (los de todos los roles en multirepo; el único repositorio en monorepo-embedded) y propone las skills del catálogo que le corresponden. Axiom no genera skills a partir de patrones del código.
 
+> Tu organización puede distribuir Axiom [compilado sin autoskills](usage.md#compilar-axiom-sin-autoskills). En esa versión `axiom skill scan` y el botón «Analizar stack» no están disponibles; el resto de esta sección funciona igual, también para las propuestas que ya estén en el buzón.
+
 ### Flujo Human-in-the-Loop
 
 Axiom nunca instala una habilidad de IA a ciegas en tu proyecto. Sigue un flujo riguroso:
