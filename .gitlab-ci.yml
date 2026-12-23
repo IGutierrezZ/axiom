@@ -1,0 +1,168 @@
+# BORRADOR. Pipeline de la distribución corporativa de Axiom en GitLab.
+#
+# En GitHub este fichero no hace nada. Aún no se ha ejecutado en ningún GitLab: el
+# primer push de la fase B es su primera prueba. Variables, ajustes del proyecto y
+# lo que falta por decidir: docs/pipeline-gitlab.md.
+#
+#   Solicitud de fusión y rama por defecto: pruebas, análisis y una compilación sin firmar.
+#   Etiqueta vX.Y.Z: además firma, busca malware en lo firmado y publica esos mismos bytes.
+
+stages:
+  - test # nombre obligado: lo usan las plantillas de seguridad de GitLab
+  - compilar
+  - analizar
+  - publicar
+  - verificar
+
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
+
+variables:
+  # La versión de Go es la de go.mod; una prueba impide que se separen.
+  IMAGEN_GO: golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
+  IMAGEN_NODE: node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+  IMAGEN_CLAMAV: clamav/clamav:1.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+  GOTOOLCHAIN: local
+  GIT_DEPTH: "0"
+  AST_ENABLE_MR_PIPELINES: "true"
+  # Procedencia de los artefactos que genera el propio runner de GitLab.
+  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
+
+# Sin caché a propósito: una release no debe usar nada que haya dejado otra pipeline.
+.go:
+  image: $IMAGEN_GO
+
+.solo-etiqueta:
+  rules:
+    - if: $CI_COMMIT_TAG
+
+.salvo-etiqueta:
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+
+# --- test ---------------------------------------------------------------------
+
+estatico:
+  extends: .go
+  stage: test
+  script:
+    - go run ./internal/gofmtcheck
+    - go vet ./...
+    - GOOS=windows GOARCH=amd64 go vet ./...
+    - go run ./cmd/axiom archive check-ids --path .
+    - ./scripts/deadcode-ratchet.sh
+
+pruebas:
+  extends: .go
+  stage: test
+  script:
+    # Hay pruebas de permisos de fichero, que root se salta, y pruebas que usan jq.
+    - apt-get update -qq && apt-get install -qq -y --no-install-recommends jq unzip
+    - useradd --create-home probador && chown -R probador "$CI_PROJECT_DIR"
+    - su probador -c 'export PATH=/usr/local/go/bin:$PATH GOPATH=$HOME/go; go test ./...'
+
+pruebas-panel:
+  image: $IMAGEN_NODE
+  stage: test
+  script:
+    - node --test "internal/dashboard/jstest/*.test.mjs"
+
+# Vulnerabilidades conocidas en dependencias y biblioteca estándar. Bloquea.
+dependencias:
+  extends: .go
+  stage: test
+  script:
+    - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+# --- compilar -----------------------------------------------------------------
+
+.compilar:
+  extends: .go
+  stage: compilar
+  before_script:
+    - source ./scripts/gitlab-release.sh herramientas
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+
+# La misma compilación que la release, sin firma ni publicación.
+compilar-prueba:
+  extends:
+    - .compilar
+    - .salvo-etiqueta
+  script:
+    - export MINISIGN_PUBLIC_KEYS_CANONICAL=compilacion-de-prueba
+    - ./scripts/gitlab-release.sh configuracion /tmp/goreleaser.yaml
+    - goreleaser release --config /tmp/goreleaser.yaml --snapshot --clean --skip=sign,publish
+    - ./scripts/gitlab-release.sh comprobar-binario
+
+compilar-y-firmar:
+  extends:
+    - .compilar
+    - .solo-etiqueta
+  environment:
+    name: release
+    action: prepare
+  script:
+    - ./scripts/gitlab-release.sh comprobar-etiqueta
+    - export MINISIGN_PUBLIC_KEYS_CANONICAL="$(./scripts/canonicalize-release-public-keys.sh)"
+    - export MINISIGN_SECRET_KEY_FILE=/tmp/axiom-release.key MINISIGN_SIGNING_PUBLIC_KEY_FILE=/tmp/axiom-release.pub
+    - (umask 077 && printf '%s' "$MINISIGN_SECRET_KEY_BASE64" | base64 --decode >"$MINISIGN_SECRET_KEY_FILE")
+    - GITHUB_REPOSITORY="$CI_SERVER_HOST/$CI_PROJECT_PATH" RELEASE_SIGNING_TAG="$CI_COMMIT_TAG" ./scripts/release-signing-preflight.sh
+    - ./scripts/gitlab-release.sh configuracion /tmp/goreleaser.yaml
+    - goreleaser release --config /tmp/goreleaser.yaml --clean --skip=publish
+    - ./scripts/gitlab-release.sh comprobar-binario
+    - ./scripts/gitlab-release.sh comprobar-firma dist
+  after_script:
+    - rm -f /tmp/axiom-release.key
+
+# --- analizar -----------------------------------------------------------------
+
+# Falla si encuentra malware y también si un fichero supera los límites del
+# analizador, que si no lo daría por limpio sin haberlo leído.
+malware:
+  image:
+    name: $IMAGEN_CLAMAV
+    entrypoint: [""]
+  stage: analizar
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - freshclam --stdout
+    - clamscan --recursive --infected --alert-exceeds-max=yes --max-filesize=500M --max-scansize=2000M dist
+
+# --- publicar y verificar -----------------------------------------------------
+
+publicar:
+  extends:
+    - .go
+    - .solo-etiqueta
+  stage: publicar
+  environment:
+    name: release
+  before_script:
+    - source ./scripts/gitlab-release.sh herramientas
+  script:
+    - ./scripts/gitlab-release.sh publicar
+
+# Descarga lo publicado por la misma ruta que `axiom upgrade` y lo comprueba.
+verificar:
+  extends:
+    - .go
+    - .solo-etiqueta
+  stage: verificar
+  dependencies: []
+  before_script:
+    - source ./scripts/gitlab-release.sh herramientas
+  script:
+    - ./scripts/gitlab-release.sh verificar

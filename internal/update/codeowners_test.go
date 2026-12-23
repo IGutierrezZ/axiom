@@ -80,6 +80,8 @@ func TestCodeownersCoverCriticalPaths(t *testing.T) {
 		"scripts/install-syft.sh",
 		"scripts/verify-release-assets.sh",
 		".goreleaser.yaml",
+		".gitlab-ci.yml",
+		"scripts/gitlab-release.sh",
 		"internal/components/permissions/inject.go",
 		".github/CODEOWNERS",
 		"SECURITY.md",
