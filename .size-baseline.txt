@@ -10,9 +10,9 @@ internal/app/app.go	RunArgsFrom	219
 internal/branch/engine/ensure.go	Engine.Ensure	167
 internal/cli/doctor.go	833
 internal/cli/integrations_time.go	805
-internal/cli/run.go	2604
+internal/cli/run.go	2596
 internal/cli/run.go	componentApplyStep.Run	259
-internal/cli/run.go	componentPathsWithWorkspaceScoped	214
+internal/cli/run.go	componentPathsWithWorkspaceScoped	206
 internal/cli/run.go	runInstall	171
 internal/cli/sdd_gate_core.go	RecordGate	171
 internal/cli/sync.go	2183

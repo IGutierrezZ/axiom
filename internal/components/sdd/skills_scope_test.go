@@ -140,8 +140,8 @@ func TestClaudeSubAgentsReadSkillsFromInstallScope(t *testing.T) {
 		want      string
 		forbidden string
 	}{
-		{"workspace", true, "`.claude/skills/sdd-apply/SKILL.md`", "~/.claude/skills"},
-		{"global", false, "`~/.claude/skills/sdd-apply/SKILL.md`", ""},
+		{"workspace", true, "`.claude/skills/sdd-apply/PHASE.md`", "~/.claude/skills"},
+		{"global", false, "`~/.claude/skills/sdd-apply/PHASE.md`", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

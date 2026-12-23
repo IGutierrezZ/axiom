@@ -147,7 +147,7 @@ func TestWorkspaceSharedSkillsWithClaudeAddsOnlyClaudeDir(t *testing.T) {
 	}
 
 	assertSharedSkillsCopy(t, workspace)
-	if _, err := os.Stat(filepath.Join(workspace, ".claude", "skills", "sdd-init", "SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(workspace, ".claude", "skills", "sdd-init", "PHASE.md")); err != nil {
 		t.Errorf("falta .claude/skills/sdd-init: %v", err)
 	}
 	assertNothingUnder(t, workspace, legacyAgentSkillDirs...)
@@ -162,7 +162,7 @@ func TestWorkspaceSharedSkillsClaudeOnlyDoesNotCreateAgentsDir(t *testing.T) {
 		t.Fatalf("RunInstall() error = %v", err)
 	}
 
-	if _, err := os.Stat(filepath.Join(workspace, ".claude", "skills", "sdd-init", "SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(workspace, ".claude", "skills", "sdd-init", "PHASE.md")); err != nil {
 		t.Errorf("falta .claude/skills/sdd-init: %v", err)
 	}
 	assertNothingUnder(t, workspace, append([]string{filepath.Join(".agents", "skills")}, legacyAgentSkillDirs...)...)

@@ -159,7 +159,7 @@ func (f *teamFlow) initAndSync(t *testing.T) {
 	if err := app.RunArgsFrom([]string{"sync", "--agent", "claude-code"}, &out, f.repo); err != nil {
 		t.Fatalf("sync --agent claude-code: %v\n%s", err, out.String())
 	}
-	for _, managed := range []string{".claude/CLAUDE.md", ".claude/settings.json", ".claude/skills/sdd-apply/SKILL.md", ".mcp.json"} {
+	for _, managed := range []string{".claude/CLAUDE.md", ".claude/settings.json", ".claude/skills/sdd-apply/PHASE.md", ".mcp.json"} {
 		requireTeamFile(t, filepath.Join(f.repo, filepath.FromSlash(managed)))
 	}
 	f.commit(t, "chore: inicializar axiom y sincronizar claude code")

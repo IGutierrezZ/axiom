@@ -376,7 +376,7 @@ func TestUninstallWorkspacePartialKeepsTheOtherAgentsAndTheSharedSkills(t *testi
 	}
 	for _, rel := range []string{
 		filepath.Join(".agents", "skills", "sdd-init", "SKILL.md"),
-		filepath.Join(".claude", "skills", "sdd-init", "SKILL.md"),
+		filepath.Join(".claude", "skills", "sdd-init", "PHASE.md"),
 		"opencode.json",
 	} {
 		if _, err := os.Stat(filepath.Join(workspace, rel)); err != nil {

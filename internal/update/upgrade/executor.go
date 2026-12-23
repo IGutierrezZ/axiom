@@ -255,7 +255,11 @@ func managedSkillBackupPaths(homeDir string, adapter agents.Adapter, diagnostics
 	for _, id := range skills.AllSkillIDs() {
 		embedDir := filepath.ToSlash(filepath.Join("skills", string(id)))
 		walkEmbeddedFiles(embedDir, diagnostics, func(relPath string) {
-			paths = append(paths, filepath.Join(skillDir, string(id), relPath))
+			path := filepath.Join(skillDir, string(id), relPath)
+			paths = append(paths, path)
+			if installed := sdd.InstalledSkillPath(path, adapter.Agent()); installed != path {
+				paths = append(paths, installed)
+			}
 		})
 	}
 

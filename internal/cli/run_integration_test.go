@@ -1820,7 +1820,7 @@ func TestRunInstallExplicitSkillsFlagPopulatesSelection(t *testing.T) {
 	// `sdd` in the planner graph, so selecting only the skills component must
 	// NOT auto-resolve SDD (or Engram). sdd-init and the rest of the SDD
 	// orchestrator suite are installed only by the SDD component itself.
-	sddInitPath := filepath.Join(home, ".claude", "skills", "sdd-init", "SKILL.md")
+	sddInitPath := filepath.Join(home, ".claude", "skills", "sdd-init")
 	if _, err := os.Stat(sddInitPath); !os.IsNotExist(err) {
 		t.Fatalf("sdd-init skill should NOT be installed (skills has no hard dependency on sdd): err=%v", err)
 	}
@@ -1918,18 +1918,21 @@ func TestRunInstallSkillsAndSDDBothSelectedNoDuplicateSkillFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadDir(%q) error = %v", skillsDir, err)
 	}
-	var skillCount int
+	var skillCount, phaseCount int
 	for _, entry := range entries {
 		if _, statErr := os.Stat(filepath.Join(skillsDir, entry.Name(), "SKILL.md")); statErr == nil {
 			skillCount++
 		}
+		if _, statErr := os.Stat(filepath.Join(skillsDir, entry.Name(), "PHASE.md")); statErr == nil {
+			phaseCount++
+		}
 	}
-	if skillCount != 13 {
-		t.Fatalf("expected 13 skill files (12 SDD + go-testing, no duplicates), got %d", skillCount)
+	if skillCount != 2 || phaseCount != 11 {
+		t.Fatalf("expected 2 skill files (judgment-day + go-testing) and 11 SDD phase files, got %d and %d", skillCount, phaseCount)
 	}
-	for _, id := range []string{"sdd-init", "go-testing"} {
-		if _, err := os.Stat(filepath.Join(skillsDir, id, "SKILL.md")); err != nil {
-			t.Fatalf("expected %s skill file: %v", id, err)
+	for _, path := range []string{filepath.Join("sdd-init", "PHASE.md"), filepath.Join("go-testing", "SKILL.md")} {
+		if _, err := os.Stat(filepath.Join(skillsDir, path)); err != nil {
+			t.Fatalf("expected %s: %v", path, err)
 		}
 	}
 }
