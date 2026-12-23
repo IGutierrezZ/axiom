@@ -56,7 +56,7 @@ func signTestManifest(t *testing.T, secret minisign.PrivateKey, manifest []byte,
 	signature, err := secret.Sign(manifest, minisign.SignOptions{
 		Hashed:           true,
 		UntrustedComment: "axiom test signature",
-		TrustedComment:   releaseTrustedComment(owner, repo, version),
+		TrustedComment:   releaseTrustedComment(owner+"/"+repo, version),
 	})
 	if err != nil {
 		t.Fatalf("sign test manifest: %v", err)
@@ -123,7 +123,7 @@ func TestVerifyChecksumsSignatureFailsClosed(t *testing.T) {
 			original := releaseMinisignPublicKeys
 			releaseMinisignPublicKeys = tc.keys
 			t.Cleanup(func() { releaseMinisignPublicKeys = original })
-			err := verifyChecksumsSignature(tc.manifest, tc.signature, tc.owner, tc.repo, tc.version)
+			err := verifyChecksumsSignature(tc.manifest, tc.signature, tc.owner+"/"+tc.repo, tc.version)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("verifyChecksumsSignature() error = %v, wantErr %v", err, tc.wantErr)
 			}

@@ -23,6 +23,7 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v4/internal/fileprim"
 	"github.com/IGutierrezZ/axiom/v4/internal/httpdownload"
+	"github.com/IGutierrezZ/axiom/v4/internal/releaseorigin"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 	"github.com/IGutierrezZ/axiom/v4/internal/update"
 )
@@ -94,11 +95,12 @@ var (
 
 var (
 	exactReleaseVersionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-	githubSlugPattern          = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+	releaseIdentityPattern     = regexp.MustCompile(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$`)
 	canonicalPublicKeysPattern = regexp.MustCompile(`^[A-Za-z0-9+/]{56}(,[A-Za-z0-9+/]{56})?$`)
 )
 
-// Download downloads the GitHub release binary for the given tool, verifies its
+// Download downloads the release binary for the given tool (from GitHub, or from the
+// GitLab project fixed at build time for Axiom itself: resolveReleaseSource), verifies its
 // SHA256 checksum against an authenticated checksums.txt, and replaces the
 // installed binary atomically.
 //
@@ -119,7 +121,8 @@ func Download(ctx context.Context, r update.UpdateResult, profile system.Platfor
 		}
 		return fmt.Errorf("upgrade %q on Windows requires manual update — %s", r.Tool.Name, hint)
 	}
-	if err := validateReleaseIdentity(r.Tool.Owner, r.Tool.Repo, r.LatestVersion); err != nil {
+	source, err := resolveReleaseSource(r, profile.OS, runtime.GOARCH)
+	if err != nil {
 		return fmt.Errorf("authenticate release: %w", err)
 	}
 	if _, err := configuredReleasePublicKeys(); err != nil {
@@ -133,19 +136,15 @@ func Download(ctx context.Context, r update.UpdateResult, profile system.Platfor
 	}
 
 	archiveName := resolveArchiveName(r.Tool.Repo, r.LatestVersion, profile.OS, runtime.GOARCH)
-	assetURL := resolveAssetURLFn(r.Tool.Owner, r.Tool.Repo, r.LatestVersion, profile.OS, runtime.GOARCH)
-	checksumURL := resolveChecksumURLFn(r.Tool.Owner, r.Tool.Repo, r.LatestVersion)
-	signatureURL := resolveSignatureURLFn(r.Tool.Owner, r.Tool.Repo, r.LatestVersion)
-
-	checksumsContent, err := fetchChecksums(ctx, checksumURL)
+	checksumsContent, err := fetchChecksums(ctx, source.checksumURL)
 	if err != nil {
-		return fmt.Errorf("authenticate release: fetch checksums.txt: %w", err)
+		return fmt.Errorf("authenticate release: fetch checksums.txt: %w", explainAccess(r.Tool, err))
 	}
-	signature, err := fetchChecksumSignature(ctx, signatureURL)
+	signature, err := fetchChecksumSignature(ctx, source.signatureURL)
 	if err != nil {
-		return fmt.Errorf("authenticate release: fetch checksums.txt.minisig: %w", err)
+		return fmt.Errorf("authenticate release: fetch checksums.txt.minisig: %w", explainAccess(r.Tool, err))
 	}
-	if err := verifyChecksumsSignature([]byte(checksumsContent), signature, r.Tool.Owner, r.Tool.Repo, r.LatestVersion); err != nil {
+	if err := verifyChecksumsSignature([]byte(checksumsContent), signature, source.identity, r.LatestVersion); err != nil {
 		return fmt.Errorf("authenticate release: %w", err)
 	}
 	expectedDigest, err := expectedChecksumFor(checksumsContent, archiveName)
@@ -161,9 +160,9 @@ func Download(ctx context.Context, r update.UpdateResult, profile system.Platfor
 	defer os.RemoveAll(tmpDir)
 
 	archivePath := filepath.Join(tmpDir, archiveName)
-	actualDigest, err := downloadToFile(ctx, assetURL, archivePath, maxReleaseArchiveBytes)
+	actualDigest, err := downloadToFile(ctx, source.assetURL, archivePath, maxReleaseArchiveBytes)
 	if err != nil {
-		return fmt.Errorf("download %s: %w", r.Tool.Name, err)
+		return fmt.Errorf("download %s: %w", r.Tool.Name, explainAccess(r.Tool, err))
 	}
 	if actualDigest != expectedDigest {
 		return fmt.Errorf("checksum mismatch for %s:\n  expected: %s\n  got:      %s",
@@ -265,6 +264,7 @@ func downloadToFileOnce(ctx context.Context, url string, outPath string, maxByte
 	if err != nil {
 		return "", fmt.Errorf("build request: %w", err)
 	}
+	releaseorigin.Authorize(req)
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("download %s: %w", url, err)
@@ -326,6 +326,7 @@ func fetchBoundedOnce(ctx context.Context, url, assetName string, maxBytes int64
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
+	releaseorigin.Authorize(req)
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", assetName, err)
@@ -501,9 +502,11 @@ func atomicReplace(src, dst string) error {
 	return nil
 }
 
-func validateReleaseIdentity(owner, repo, version string) error {
-	if !githubSlugPattern.MatchString(owner) || !githubSlugPattern.MatchString(repo) {
-		return fmt.Errorf("invalid GitHub repository identity %q", owner+"/"+repo)
+// validateReleaseIdentity comprueba la identidad que firma la release (releaseSource) y
+// que la versión sea estable y exacta.
+func validateReleaseIdentity(identity, version string) error {
+	if !releaseIdentityPattern.MatchString(identity) {
+		return fmt.Errorf("invalid release repository identity %q", identity)
 	}
 	if !exactReleaseVersionPattern.MatchString(version) {
 		return fmt.Errorf("release version %q is not exact stable semver", version)
@@ -511,8 +514,8 @@ func validateReleaseIdentity(owner, repo, version string) error {
 	return nil
 }
 
-func releaseTrustedComment(owner, repo, version string) string {
-	return fmt.Sprintf("repo=%s/%s;tag=v%s", owner, repo, version)
+func releaseTrustedComment(identity, version string) string {
+	return fmt.Sprintf("repo=%s;tag=v%s", identity, version)
 }
 
 func configuredReleasePublicKeys() ([]minisign.PublicKey, error) {
@@ -547,8 +550,8 @@ func configuredReleasePublicKeys() ([]minisign.PublicKey, error) {
 	return keys, nil
 }
 
-func verifyChecksumsSignature(manifest, signatureBlob []byte, owner, repo, version string) error {
-	if err := validateReleaseIdentity(owner, repo, version); err != nil {
+func verifyChecksumsSignature(manifest, signatureBlob []byte, identity, version string) error {
+	if err := validateReleaseIdentity(identity, version); err != nil {
 		return err
 	}
 	keys, err := configuredReleasePublicKeys()
@@ -564,7 +567,7 @@ func verifyChecksumsSignature(manifest, signatureBlob []byte, owner, repo, versi
 		if verifyErr != nil || !verified {
 			continue
 		}
-		expected := "trusted comment: " + releaseTrustedComment(owner, repo, version)
+		expected := "trusted comment: " + releaseTrustedComment(identity, version)
 		if signature.TrustedComment != expected {
 			return fmt.Errorf("%w: got %q, want %q", ErrSignatureIdentityMismatch, signature.TrustedComment, expected)
 		}
