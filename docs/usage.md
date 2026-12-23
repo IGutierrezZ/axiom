@@ -371,7 +371,38 @@ Con autoskills apagado:
 | Propuestas que ya estaban en el buzón | Se conservan. `axiom skill approve` instala la copia local, sin descargar nada, y `axiom skill reject` la descarta |
 | Skills instaladas, `skill list`, `skill index` y `skill check` | Funcionan igual |
 
-El interruptor vale para ese binario. Si se sustituye por la release pública, por ejemplo con `axiom upgrade`, autoskills vuelve a estar encendido: una distribución corporativa tiene que servir también sus actualizaciones.
+El interruptor vale para ese binario. Si se sustituye por la release pública, por ejemplo con `axiom upgrade`, autoskills vuelve a estar encendido: una distribución corporativa tiene que servir también sus actualizaciones, como explica el apartado siguiente.
+
+#### Compilar Axiom con las actualizaciones en GitLab
+
+La versión pública toma sus versiones de GitHub. Una organización puede compilar un Axiom que las tome de un proyecto suyo de GitLab. Es una decisión de compilación: ninguna opción, variable de entorno ni fichero del usuario la cambia. En la pipeline, añade a sus `ldflags` este valor, con el host y la ruta de tu proyecto:
+
+```text
+-X github.com/IGutierrezZ/axiom/v4/internal/releaseorigin.GitLabProject=gitlab.example.com/grupo/axiom
+```
+
+Un valor mal formado (con `https://`, puerto o sin grupo) desactiva las actualizaciones; nunca vuelve a GitHub. En cambio, si la ruta de la variable está mal escrita, el enlazador no avisa y el binario queda con GitHub. Por eso la pipeline debe comprobarlo: la última línea de `axiom help` tiene que mostrar la dirección del proyecto de GitLab.
+
+**Acceso de cada usuario.** Si el proyecto es privado o interno, Axiom necesita un token con permiso `read_api`:
+
+1. La variable `GITLAB_TOKEN`, si está definida.
+2. Si no, el token que guarda `glab` para ese host (`glab auth login --hostname gitlab.example.com`).
+
+El token solo se envía por HTTPS y a ese host. Axiom no lo guarda. El panel lee `GITLAB_TOKEN` al arrancar: si la defines después, reinícialo.
+
+**Qué tiene que publicar la pipeline** en cada release `vX.Y.Z`:
+
+| Requisito | Detalle |
+| :--- | :--- |
+| Ficheros | Los mismos que en GitHub: los archivos por plataforma, `checksums.txt` y `checksums.txt.minisig` |
+| Enlace de cada fichero | Con `direct_asset_path` igual a `/<nombre del fichero>`. GoReleaser lo hace así |
+| Firma minisign de `checksums.txt` | Con el comentario de confianza `repo=gitlab.example.com/grupo/axiom;tag=vX.Y.Z`. Una release firmada para otro origen se rechaza |
+| Clave pública | En `releaseMinisignPublicKeys`, como en la [release pública](release-signing.md) |
+| Releases del proyecto | Solo versiones estables: si la última por fecha no es `vX.Y.Z`, la comprobación falla |
+
+**Qué cambia en ese binario:** `axiom update`, `axiom upgrade`, `axiom upgrade --to`, el aviso del panel, los vídeos del manual y los enlaces usan el proyecto de GitLab, y el panel propone `axiom upgrade` como orden manual en lugar de `go install`.
+
+**Qué no cambia:** Engram, CodeGraph y los plugins de OpenCode se siguen descargando de su origen. Los instaladores `install.sh` e `install.ps1` descargan siempre de GitHub: no sirven para esta distribución.
 
 ### ui
 

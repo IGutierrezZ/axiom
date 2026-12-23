@@ -160,3 +160,33 @@ func TestNewClientBoundsTheBodyByInactivity(t *testing.T) {
 		t.Fatalf("base = %#v; want ResponseHeaderTimeout %v", transport.base, headerTimeout)
 	}
 }
+
+func TestRefuseDowngrade(t *testing.T) {
+	request := func(url string) *http.Request {
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return req
+	}
+	secure, plain := request("https://a.test/x"), request("http://a.test/x")
+	for _, tc := range []struct {
+		name    string
+		req     *http.Request
+		via     []*http.Request
+		refused bool
+	}{
+		{"https a https", secure, []*http.Request{secure}, false},
+		{"http a https", secure, []*http.Request{plain}, false},
+		{"http a http", plain, []*http.Request{plain}, false},
+		{"https a http", plain, []*http.Request{secure}, true},
+		{"demasiados saltos", secure, make([]*http.Request, maxRedirects), true},
+	} {
+		if err := RefuseDowngrade(tc.req, tc.via); (err != nil) != tc.refused {
+			t.Errorf("%s: err = %v, se esperaba rechazo = %v", tc.name, err, tc.refused)
+		}
+	}
+	if NewClient().CheckRedirect == nil {
+		t.Error("NewClient debe aplicar RefuseDowngrade")
+	}
+}

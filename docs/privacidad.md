@@ -59,6 +59,7 @@ Límites que conviene conocer:
 
 - **El proveedor de tu agente** (Anthropic, OpenAI, GitHub y otros) recibe lo que el agente le envía: prompts, código y el contexto que lea, incluidos los work items adoptados. Eso lo rige tu contrato con ese proveedor, no Axiom.
 - **GitHub**: Axiom consulta la última versión publicada (como mucho cada 6 horas) y descarga las actualizaciones que aceptes, Engram y, cuando lanzas el análisis de skills, el registro público de autoskills. Una versión [compilada sin autoskills](usage.md#compilar-axiom-sin-autoskills) nunca consulta ese registro.
+- **Tu GitLab**, solo si tu organización distribuye un Axiom [compilado con las actualizaciones en GitLab](usage.md#compilar-axiom-con-las-actualizaciones-en-gitlab): ese proyecto, y no GitHub, recibe la consulta de versión y las descargas de Axiom, con tu token (`GITLAB_TOKEN` o el de `glab`). El token no se envía a ningún otro sitio ni se guarda.
 - **npm**: CodeGraph, con versión fijada, y el servidor MCP de Azure DevOps (`npm ci --ignore-scripts`).
 - **Context7**: el agente consulta su servidor remoto (`https://mcp.context7.com/mcp`) con las búsquedas de documentación que haga. Axiom solo lo registra.
 - **Azure DevOps**, si activas el plugin: Axiom lee el work item y sus adjuntos y escribe el enlace de vuelta. El token se toma de una variable de entorno o del llavero del sistema; Axiom no lo guarda en ficheros ([proteccion-credenciales.md](proteccion-credenciales.md)).

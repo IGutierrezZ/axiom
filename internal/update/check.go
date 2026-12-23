@@ -108,7 +108,9 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	go func() {
 		defer wg.Done()
 		if target != "" {
-			release = taggedRelease(tool, target)
+			if _, fetchErr = selfGitLabProject(tool); fetchErr == nil {
+				release = taggedRelease(tool, target)
+			}
 			return
 		}
 		release, fetchErr = latestReleaseForTool(ctx, tool)
@@ -218,10 +220,18 @@ func MainBuildNotice(results []UpdateResult) string {
 // latestReleaseForTool devuelve la release contra la que se compara la herramienta.
 // Con versión fijada por Axiom (PinnedVersion) es la fijada, sin consultar la red: una
 // actualización disponible es solo una versión fijada más nueva que la instalada. Sin
-// ella, la última release publicada upstream.
+// ella, la última release publicada upstream: la de Axiom, en GitHub o en el proyecto de
+// GitLab fijado al compilar (releaseorigin).
 func latestReleaseForTool(ctx context.Context, tool ToolInfo) (githubRelease, error) {
 	if pinned := strings.TrimPrefix(strings.TrimSpace(tool.PinnedVersion), "v"); pinned != "" {
 		return taggedRelease(tool, pinned), nil
+	}
+	project, err := selfGitLabProject(tool)
+	if err != nil {
+		return githubRelease{}, err
+	}
+	if project != nil {
+		return fetchLatestGitLabRelease(ctx, project)
 	}
 	return fetchLatestRelease(ctx, tool.Owner, tool.Repo)
 }
@@ -232,7 +242,7 @@ func taggedRelease(tool ToolInfo, version string) githubRelease {
 	tag := "v" + version
 	return githubRelease{
 		TagName: tag,
-		HTMLURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/%s", tool.Owner, tool.Repo, tag),
+		HTMLURL: releasePage(tool, tag),
 	}
 }
 

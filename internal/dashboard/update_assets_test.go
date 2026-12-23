@@ -71,7 +71,7 @@ func TestUpdateBannerOffersRestartWhenTheInstalledBinaryDiffers(t *testing.T) {
 		`label: 'Reiniciar'`,
 		"info.status === 'update_available' || info.status === 'restart_required'",
 		"const from = info.installed || info.current;",
-		"axiom@latest",
+		"state.version.manual_update",
 	} {
 		if !strings.Contains(src, marker) {
 			t.Errorf("js/update.js no contiene %q", marker)

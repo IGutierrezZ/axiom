@@ -10,11 +10,13 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/IGutierrezZ/axiom/v4/internal/httpdownload"
 )
 
-// httpClient is the HTTP client used for GitHub API calls.
+// httpClient is the HTTP client used for GitHub and GitLab API calls.
 // Package-level var for testability (swap in tests via t.Cleanup).
-var httpClient = &http.Client{Timeout: 5 * time.Second}
+var httpClient = &http.Client{Timeout: 5 * time.Second, CheckRedirect: httpdownload.RefuseDowngrade}
 
 // ghLookPath is exec.LookPath for "gh". Package-level for testability.
 var ghLookPath = exec.LookPath

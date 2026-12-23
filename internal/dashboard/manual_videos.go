@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/IGutierrezZ/axiom/v4/internal/httpdownload"
+	"github.com/IGutierrezZ/axiom/v4/internal/releaseorigin"
 	"github.com/IGutierrezZ/axiom/v4/internal/system"
 )
 
@@ -27,7 +29,8 @@ const (
 	manualVideoFailed      = "failed"
 )
 
-// manualRawBase es el origen de los vídeos: el repositorio público, a una etiqueta o a main.
+// manualRawBase es el origen de los vídeos en la versión pública: el repositorio de GitHub, a
+// una etiqueta o a main. Con un proyecto de GitLab fijado al compilar salen de él.
 const manualRawBase = "https://raw.githubusercontent.com/IGutierrezZ/axiom"
 
 // manualVideoTimeout es el plazo de la descarga de un vídeo, cuerpo incluido.
@@ -59,7 +62,8 @@ type manualDownloads struct {
 	// se deduce del disco.
 	progress map[string]ManualVideoStatus
 
-	// baseURL y client los sustituyen las pruebas; vacío y nil usan GitHub y el cliente por defecto.
+	// baseURL y client los sustituyen las pruebas; vacío y nil usan el origen de esta versión y el
+	// cliente por defecto.
 	baseURL string
 	client  *http.Client
 }
@@ -211,18 +215,34 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
+// manualVideoURL es la descarga de un vídeo en ref y el nombre de quien la sirve. base es "" en
+// producción: el proyecto de GitLab fijado al compilar o, sin él, GitHub.
+func manualVideoURL(base, ref, id string) (url, server string, err error) {
+	path := "docs/manual/videos/" + id + ".mp4"
+	if base == "" {
+		project, err := releaseorigin.GitLab()
+		if err != nil {
+			return "", "", err
+		}
+		if project != nil {
+			return project.RawFileURL(ref, path), project.Host, nil
+		}
+		base = manualRawBase
+	}
+	return strings.TrimRight(base, "/") + "/" + ref + "/" + path, "GitHub", nil
+}
+
 // fetch descarga un vídeo a un temporal del mismo directorio, comprueba tamaño y SHA-256 y lo
 // renombra. Ante cualquier fallo no deja fichero final ni temporal.
 func (d *manualDownloads) fetch(v manualVideo, dir, ref string) (err error) {
-	base := d.baseURL
-	if base == "" {
-		base = manualRawBase
+	url, server, err := manualVideoURL(d.baseURL, ref, v.ID)
+	if err != nil {
+		return err
 	}
 	client := d.client
 	if client == nil {
-		client = &http.Client{Timeout: manualVideoTimeout}
+		client = &http.Client{Timeout: manualVideoTimeout, CheckRedirect: httpdownload.RefuseDowngrade}
 	}
-	url := strings.TrimRight(base, "/") + "/" + ref + "/docs/manual/videos/" + v.ID + ".mp4"
 
 	ctx, cancel := context.WithTimeout(context.Background(), manualVideoTimeout)
 	defer cancel()
@@ -230,13 +250,17 @@ func (d *manualDownloads) fetch(v manualVideo, dir, ref string) (err error) {
 	if err != nil {
 		return err
 	}
+	releaseorigin.Authorize(req)
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("no se pudo conectar con GitHub: %w", err)
+		return fmt.Errorf("no se pudo conectar con %s: %w", server, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("GitHub respondió %d al pedir %s.mp4", resp.StatusCode, v.ID)
+		if hint := releaseorigin.AccessHint(resp.StatusCode); hint != "" {
+			return fmt.Errorf("%s respondió %d al pedir %s.mp4: %s", server, resp.StatusCode, v.ID, hint)
+		}
+		return fmt.Errorf("%s respondió %d al pedir %s.mp4", server, resp.StatusCode, v.ID)
 	}
 	if resp.ContentLength > v.Bytes {
 		return fmt.Errorf("el vídeo %s supera el tamaño esperado (%d bytes)", v.ID, v.Bytes)
