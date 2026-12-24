@@ -175,6 +175,7 @@ Después, usa el agente con normalidad. Para un recorrido visual de todo (instal
 | **[Routing](docs/trigger-rules.md)** | How the agent picks direct, delegated or SDD |
 | **[Versionado](docs/versionado.md)** | Qué rompe una versión mayor, cómo se agrupan las notas de cada release, cómo se retira algo y qué versiones reciben correcciones. |
 | **[Autorizar el ejecutable](docs/autorizar-ejecutable.md)** | Para administradores: dónde publica cada release el SHA-256 de `axiom.exe` y cómo comprobarlo antes de autorizarlo en un EDR. |
+| **[Pipeline en GitLab](docs/pipeline-gitlab.md)** | Borrador de la distribución corporativa: qué hace la pipeline, cómo preparar el proyecto y qué falta por decidir |
 | **[Retirada de RDD](docs/releases/notas-retirada-rdd.md)** | Notas de migración: qué limpiar a mano antes de instalar la versión que retira `axiom review` y `bench/`. |
 | **[Engram](docs/engram.md)** · **[Components](docs/components.md)** | Memory commands, components and skills |
 | **[Codebase Guide](docs/CODEBASE-GUIDE.md)** | How the codebase is organised and how to extend it |

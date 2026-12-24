@@ -390,7 +390,7 @@ Un valor mal formado (con `https://`, puerto o sin grupo) desactiva las actualiz
 
 El token solo se envía por HTTPS y a ese host. Axiom no lo guarda. El panel lee `GITLAB_TOKEN` al arrancar: si la defines después, reinícialo.
 
-**Qué tiene que publicar la pipeline** en cada release `vX.Y.Z`:
+**Qué tiene que publicar la pipeline** en cada release `vX.Y.Z` (hay un borrador en [Pipeline en GitLab](pipeline-gitlab.md)):
 
 | Requisito | Detalle |
 | :--- | :--- |

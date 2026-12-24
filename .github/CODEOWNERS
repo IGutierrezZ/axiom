@@ -27,6 +27,7 @@
 /scripts/install*                    @IGutierrezZ
 /scripts/*release*                   @IGutierrezZ
 /.goreleaser.yaml                    @IGutierrezZ
+/.gitlab-ci.yml                      @IGutierrezZ
 
 # Permisos que Axiom escribe en los agentes.
 /internal/components/permissions/    @IGutierrezZ
