@@ -114,12 +114,3 @@ func (major RuntimeMajor) PluginAssetDirectory() (string, error) {
 	}
 	return "", errors.New("OpenCode runtime major is unknown")
 }
-func (major RuntimeMajor) PluginDependency() (string, error) {
-	switch major {
-	case RuntimeV1:
-		return "@opencode-ai/plugin@latest", nil
-	case RuntimeV2:
-		return "@opencode/plugin@2.0.4", nil
-	}
-	return "", errors.New("OpenCode runtime major is unknown")
-}

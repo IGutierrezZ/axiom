@@ -23,10 +23,6 @@ func TestAxiomWindowsStableUpgradeRoutesToBinaryDownload(t *testing.T) {
 		return nil
 	}
 
-	originalLookPathCommand := lookPathCommand
-	t.Cleanup(func() { lookPathCommand = originalLookPathCommand })
-	lookPathCommand = func(string) (string, error) { return "", exec.ErrNotFound }
-
 	originalLookPath := lookPathFn
 	t.Cleanup(func() { lookPathFn = originalLookPath })
 	lookPathFn = func(string) (string, error) { return t.TempDir() + `\axiom.exe`, nil }
