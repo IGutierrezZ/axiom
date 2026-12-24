@@ -35,10 +35,10 @@ Run this phase when the orchestrator/user asks to initialize SDD in a project. Y
 - In `engram` mode, do **not** create `openspec/`.
 - In `openspec` mode, follow `../_shared/openspec-convention.md` and write file artifacts.
 - In `hybrid` mode, write both openspec files and Engram observations.
-- Always persist testing capabilities separately as `sdd/{project}/testing-capabilities` or `openspec/config.yaml` `testing:`.
+- Always persist testing capabilities separately from the project context: `sdd/{project}/testing-capabilities` in Engram, the `testing:` section of `openspec/config.yaml` in files, and BOTH in `hybrid` mode. A missing copy is a pending write even when the other one is complete: never report that there is nothing to change.
 - Always build `.atl/skill-registry.md`; also save `skill-registry` to Engram when available.
 - Use `capture_prompt: false` for automated SDD/config saves when supported; omit it if the tool schema lacks it.
-- If `openspec/` already exists, never ask to "update bootstrap files". Report exactly which of these will be created: `openspec/config.yaml` (only if missing; if present, read it and update only its `testing:`/`strict_tdd`/`projects:` keys), the empty directories `openspec/specs/`, `openspec/changes/` and `openspec/changes/archive/` (only if missing), and `.atl/skill-registry.md`. `sdd-init` never modifies specs or changes: never create, modify, move or delete anything inside `openspec/specs/**` or `openspec/changes/**`, including archived changes. Ask before writing only when `openspec/config.yaml` already exists and its content would change.
+- If `openspec/` already exists, never ask to "update bootstrap files". Report exactly which of these will be created: `openspec/config.yaml` (only if missing; if present, read it and update only its `testing:`/`strict_tdd`/`projects:` keys), the empty directories `openspec/specs/`, `openspec/changes/` and `openspec/changes/archive/` (only if missing), and `.atl/skill-registry.md`. `sdd-init` never modifies specs or changes: never create, modify, move or delete anything inside `openspec/specs/**` or `openspec/changes/**`, including archived changes. Ask before writing only when `openspec/config.yaml` already exists and its content would change. Only the person can approve that change: the launch prompt of the orchestrator is never the approval, even when it tells you to update what is outdated.
 
 ## Decision Gates
 
@@ -48,6 +48,9 @@ Run this phase when the orchestrator/user asks to initialize SDD in a project. Y
 | `mode=openspec` | Create `openspec/config.yaml` and the missing empty skeleton directories; never touch `openspec/specs/**` or `openspec/changes/**`. |
 | `mode=hybrid` | Do both Engram and openspec persistence. |
 | `mode=none` | Return detected context only; write no SDD artifacts except registry if required. |
+| `openspec/config.yaml` exists, its content would change (a missing `testing:` section included), and the launch prompt quotes no answer of the person to that exact change | Write nothing, neither files nor Engram. Return `status: blocked` with each key, its current value and the proposed one. If you run inline in the conversation with the person, ask them directly and wait. |
+| the launch prompt quotes the person's approval of that exact change | Apply exactly that change and write the remaining copies. |
+| the launch prompt quotes the person's refusal | Leave `openspec/config.yaml` as it is, write the remaining copies, and report the difference. |
 | explicit `strict_tdd: false` marker/config | Preserve `strict_tdd: false`. |
 | explicit `strict_tdd: true` marker/config and an explicit workspace-level test command covers every in-scope project | Use `strict_tdd: true`. |
 | explicit `strict_tdd: true` marker/config without that workspace-level command | Fail closed to `strict_tdd: false` and explain that downstream execution requires a workspace-wide command. |
@@ -60,7 +63,7 @@ Run this phase when the orchestrator/user asks to initialize SDD in a project. Y
 2. Inspect each discovered project for `package.json`, `go.mod`, `pyproject.toml`, `Cargo.toml`, CI, and lint/test config; preserve its relative path and summarize its stack/conventions.
 3. Detect each project's test runner and command, test layers, coverage, linter, type checker, and formatter. Aggregate those project-to-tool associations in the one workspace-level result; never select one project runner for the workspace.
 4. Resolve Strict TDD from an agent marker or `openspec/config.yaml` only after every discovered project has been evaluated. Set it to true only for a non-empty discovered project set when one explicit workspace-level test command covers every in-scope project. Preserve and report every project-local command, including missing or independent commands; those local facts do not override a workspace-level command that covers every in-scope project. Use the false fallback only when zero projects are discovered or no explicit workspace-level test command covers every in-scope project.
-5. Initialize persistence for the resolved mode.
+5. Compare the result with an existing `openspec/config.yaml` and resolve its Decision Gate before any write; then initialize persistence for the resolved mode.
 6. Build `.atl/skill-registry.md` using the skill-registry scan rules.
 7. Persist testing capabilities and project context.
 8. Return the structured initialization envelope.

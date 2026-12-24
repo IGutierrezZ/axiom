@@ -963,3 +963,39 @@ La pregunta NO DEBE formularse: con `always` o `never` (se sella `yes` o `no` si
 - **CUANDO** se sella con `--role spec-only --role backend`, o con `--role spec-only` en `monorepo-embedded`
 - **ENTONCES** el sellado falla con un mensaje que nombra la regla y no escribe `kickoff.yaml`
 
+### Requirement: `sdd-init` No Cambia un `config.yaml` Existente sin la Aprobación de la Persona (RF-PRE-18)
+
+Cuando `openspec/config.yaml` ya existe y su contenido cambiaría, la fase `sdd-init` NO DEBE escribir ninguna copia: DEBE devolver `blocked` con cada clave afectada, su valor actual y el propuesto. El orquestador DEBE presentar ese cambio completo a la persona y esperar su respuesta, también con ritmo automático, y relanzar `sdd-init` citándola. El encargo del orquestador, el ritmo de la sesión y una aprobación anterior NO DEBEN valer como aprobación. Si la persona lo rechaza, `sdd-init` DEBE dejar el fichero como está y escribir lo demás. Crear un `config.yaml` que no existe no requiere aprobación. Esta regla DEBE estar en la guarda de inicio de todos los runtimes, en los comandos `sdd-init` y en la skill.
+
+#### Scenario: Un dato desactualizado se propone, no se escribe
+- **DADO** un `openspec/config.yaml` cuyo comando de pruebas no coincide con el repositorio
+- **CUANDO** la persona lanza `/sdd-init`
+- **ENTONCES** la persona recibe la clave, el valor actual y el propuesto, con la pregunta
+- **Y** ni el fichero ni Engram cambian hasta que responde
+
+#### Scenario: La persona rechaza el cambio
+- **DADO** un cambio propuesto por `sdd-init`
+- **CUANDO** la persona responde que no
+- **ENTONCES** `openspec/config.yaml` queda igual
+- **Y** se escriben las demás copias que falten
+
+### Requirement: Inicialización y TDD se Resuelven con las Dos Copias (RF-PRE-19)
+
+Con el almacén `hybrid`, `sdd-init` DEBE guardar las capacidades de prueba en Engram y en la sección `testing:` de `openspec/config.yaml`; si falta una de las dos, DEBE tratarla como escritura pendiente aunque la otra esté completa. La guarda de inicio DEBE aplicarse antes de lanzar una fase, también cuando la persona escribe el comando de esa fase, y los límites de ficheros de un comando de fase NO DEBEN impedir la recuperación con `sdd-init`. El orquestador DEBE resolver `strict_tdd` y el comando de pruebas leyendo primero `openspec/config.yaml` con `openspec` e `hybrid`, y Engram con `engram` o para lo que el fichero no declare. Una búsqueda fallida en Engram NO DEBE desactivar el TDD que declara el fichero.
+
+#### Scenario: Falta `config.yaml` y la persona escribe `/sdd-explore`
+- **DADO** un proyecto con las observaciones de `sdd-init` en Engram y sin `openspec/config.yaml`
+- **CUANDO** la persona escribe `/sdd-explore <cambio>`
+- **ENTONCES** el orquestador lanza `sdd-init`, que crea el fichero
+- **Y** después lanza la exploración
+
+#### Scenario: Engram no responde y el fichero declara TDD estricto
+- **DADO** un `openspec/config.yaml` con `strict_tdd: true` y Engram no disponible
+- **CUANDO** el orquestador lanza `sdd-apply`
+- **ENTONCES** reenvía el modo TDD estricto con el comando de pruebas del fichero
+
+#### Scenario: Falta la sección `testing:`
+- **DADO** un `openspec/config.yaml` sin `testing:` y Engram con las capacidades de prueba
+- **CUANDO** se ejecuta `sdd-init`
+- **ENTONCES** propone añadir la sección y no informa de que no hay nada que cambiar
+

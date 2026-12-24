@@ -57,6 +57,7 @@ Before executing any SDD command or meta-command, check whether `sdd-init` has r
 1. Use the `artifactStore` that `axiom sdd status` reports. In `openspec` mode, check project context and testing capabilities in `openspec/config.yaml` without calling Engram. In `engram` mode, search `sdd-init/{project}` in Engram. In `hybrid` mode, check both copies.
 2. If every copy you checked contains initialized project context and testing capabilities, proceed normally; a directory alone is not initialization evidence.
 3. If any of those copies is missing, delegate to `sdd-init` with the reported `artifactStore` as `artifact_store.mode`, then proceed. If Engram is unavailable in `hybrid` mode, rely on the files, report the Engram copy as pending, and continue. If the only selected store is unavailable, STOP and report it. Never silently change the reported store.
+4. `sdd-init` never changes an existing `openspec/config.yaml` without the person's approval: when it needs to, it writes nothing and returns `blocked` with the proposed change. Present that change in full, ask the person and STOP, also with an automatic pace; then relaunch `sdd-init` quoting the answer. Your delegation, the session pace and earlier approvals are never that approval.
 
 This ensures testing capabilities, Strict TDD mode, and project context are available to later phases.
 
@@ -169,7 +170,7 @@ For SDD phases, sub-agents read/write the active backend directly using artifact
 
 ### Strict TDD Forwarding (MANDATORY)
 
-When launching `sdd-apply` or `sdd-verify`, search for testing capabilities (`sdd-init/{project}`). If `strict_tdd: true`, add: `STRICT TDD MODE IS ACTIVE. Test runner: {test_command}. You MUST follow strict-tdd.md. Do NOT fall back to Standard Mode.`
+When launching `sdd-apply` or `sdd-verify`, resolve `strict_tdd` and the test command from the `artifactStore` that `axiom sdd status` reports. With `openspec` or `hybrid`, read `openspec/config.yaml` first. With `engram`, or in `hybrid` for a value the file does not declare, use `mem_search(query: "sdd-init/{project}", project: "{project}")` and then `mem_get_observation(id)`. A failed Engram search never turns off the TDD that `openspec/config.yaml` declares. If `strict_tdd: true`, add: `STRICT TDD MODE IS ACTIVE. Test runner: {test_command}. You MUST follow strict-tdd.md. Do NOT fall back to Standard Mode.`
 
 ### Apply-Progress Continuity (MANDATORY)
 

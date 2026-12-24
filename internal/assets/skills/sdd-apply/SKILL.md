@@ -119,8 +119,8 @@ Read the cached testing capabilities to determine implementation mode:
 
 ```
 Read testing capabilities from:
-├── engram: mem_search("sdd/{project}/testing-capabilities") → mem_get_observation(id)
-├── openspec: openspec/config.yaml → strict_tdd + testing section
+├── openspec or hybrid: openspec/config.yaml → strict_tdd + testing section (read it first)
+├── engram, or hybrid for a value the file does not declare: mem_search("sdd/{project}/testing-capabilities") → mem_get_observation(id)
 └── Fallback: check project files directly (package.json, go.mod, etc.)
 
 Resolve mode:

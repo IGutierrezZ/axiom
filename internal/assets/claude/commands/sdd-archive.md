@@ -2,6 +2,9 @@
 description: Archive a completed SDD change — syncs specs and closes the cycle
 ---
 
+INIT GUARD:
+Before launching this phase, apply the "SDD Init Guard" of `.claude/skills/_shared/sdd-orchestrator-workflow.md` under the workspace; if absent, read `~/.claude/skills/_shared/sdd-orchestrator-workflow.md`. If a copy of the initialization is missing, run `sdd-init` first. The file limits of this command apply to its own phase, never to `sdd-init`; creating a missing `openspec/config.yaml` needs no permission.
+
 If the native `sdd-archive` sub-agent is available, delegate this command to it.
 Otherwise, read the skill file at `{{AXIOM_SKILLS_DIR}}/sdd-archive/SKILL.md` FIRST, then follow its instructions exactly inline.
 

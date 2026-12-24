@@ -2,6 +2,9 @@
 description: Explore and investigate an idea or feature — reads codebase and compares approaches
 ---
 
+INIT GUARD:
+Before launching this phase, apply the "SDD Init Guard" of `.claude/skills/_shared/sdd-orchestrator-workflow.md` under the workspace; if absent, read `~/.claude/skills/_shared/sdd-orchestrator-workflow.md`. If a copy of the initialization is missing, run `sdd-init` first. The file limits of this command apply to its own phase, never to `sdd-init`; creating a missing `openspec/config.yaml` needs no permission.
+
 If the native `sdd-explore` sub-agent is available, delegate this command to it.
 Otherwise, read the skill file at `{{AXIOM_SKILLS_DIR}}/sdd-explore/SKILL.md` FIRST, then follow its instructions exactly inline.
 
@@ -23,6 +26,6 @@ Engram copy:
   mem_save(title: "sdd/$ARGUMENTS/explore", topic_key: "sdd/$ARGUMENTS/explore", type: "architecture", project: "{project}", capture_prompt: false, content: "{exploration}")
   Set capture_prompt: false when the Engram tool schema supports it; if an older schema rejects or does not expose the field, omit it rather than failing.
 
-This is an exploration only — do NOT modify code. `exploration.md` is the only file you may create. Research, save the result as above, and return your analysis.
+This is an exploration only — do NOT modify code. During the exploration, `exploration.md` is the only file you may create; `sdd-init` runs before it and is not bound by this limit. Research, save the result as above, and return your analysis.
 
 Return a structured result with: status, executive_summary, detailed_report, artifacts, and next_recommended.
