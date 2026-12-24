@@ -1,17 +1,15 @@
+// Package opencodeplugin removes the OpenCode community plugins that earlier
+// Axiom versions registered. Axiom no longer installs or updates them.
 package opencodeplugin
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
-	"github.com/IGutierrezZ/axiom/v4/internal/opencode"
 )
 
 type Definition struct {
@@ -19,14 +17,6 @@ type Definition struct {
 	Name        string
 	PackageName string
 	RepoURL     string
-	Owner       string
-	Repo        string
-	Description string
-}
-
-type Result struct {
-	Changed bool
-	Files   []string
 }
 
 var definitions = []Definition{
@@ -35,18 +25,12 @@ var definitions = []Definition{
 		Name:        "Sub-agent Statusline",
 		PackageName: "opencode-subagent-statusline",
 		RepoURL:     "https://github.com/Joaquinvesapa/sub-agent-statusline",
-		Owner:       "Joaquinvesapa",
-		Repo:        "sub-agent-statusline",
-		Description: "OpenCode sidebar/statusline for sub-agent activity",
 	},
 	{
 		ID:          model.OpenCodePluginSDDEngramManage,
 		Name:        "SDD Engram Manager",
 		PackageName: "opencode-sdd-engram-manage",
 		RepoURL:     "https://github.com/j0k3r-dev-rgl/sdd-engram-plugin",
-		Owner:       "j0k3r-dev-rgl",
-		Repo:        "sdd-engram-plugin",
-		Description: "OpenCode TUI for SDD profiles and Engram memories",
 	},
 }
 
@@ -59,94 +43,9 @@ func DefinitionFor(id model.OpenCodeCommunityPluginID) (Definition, bool) {
 	return Definition{}, false
 }
 
-// InstallPaths returns every path a selected plugin installation can mutate.
-// The outer install snapshot uses this before apply so later failures restore
-// plugin registration and plugin-owned assets together.
-func InstallPaths(homeDir string, selected []model.OpenCodeCommunityPluginID) ([]string, error) {
-	opencodeDir := filepath.Join(homeDir, ".config", "opencode")
-	tuiPath := filepath.Join(opencodeDir, "tui.json")
-	paths := make([]string, 0, len(selected)+1)
-	seen := map[string]struct{}{}
-	addPath := func(path string) {
-		if _, ok := seen[path]; ok {
-			return
-		}
-		seen[path] = struct{}{}
-		paths = append(paths, path)
-	}
-
-	for _, id := range selected {
-		if _, ok := DefinitionFor(id); !ok {
-			return nil, fmt.Errorf("unknown OpenCode community plugin %q", id)
-		}
-		addPath(tuiPath)
-	}
-
-	return paths, nil
-}
-
-func Install(homeDir string, id model.OpenCodeCommunityPluginID) (Result, error) {
-	major, err := opencode.DetectRuntimeMajor(context.Background())
-	if err != nil {
-		return Result{}, err
-	}
-	if major == opencode.RuntimeV2 {
-		return Result{}, fmt.Errorf("OpenCode community plugin V2 compatibility is unverified; existing configuration preserved")
-	}
-
-	def, ok := DefinitionFor(id)
-	if !ok {
-		return Result{}, fmt.Errorf("unknown OpenCode community plugin %q", id)
-	}
-
-	opencodeDir := filepath.Join(homeDir, ".config", "opencode")
-	if err := os.MkdirAll(opencodeDir, 0o755); err != nil {
-		return Result{}, fmt.Errorf("create OpenCode config dir: %w", err)
-	}
-
-	tuiPath := filepath.Join(opencodeDir, "tui.json")
-	written, err := ensureTUIPlugin(tuiPath, def.PackageName)
-	if err != nil {
-		return Result{}, err
-	}
-
-	return Result{Changed: written, Files: []string{tuiPath}}, nil
-}
-
-func ensureTUIPlugin(path, pkg string) (bool, error) {
-	root := map[string]any{"$schema": "https://opencode.ai/tui.json"}
-	if data, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(data)) > 0 {
-		if err := json.Unmarshal(data, &root); err != nil {
-			return false, fmt.Errorf("parse OpenCode TUI config %q: %w", path, err)
-		}
-	} else if err != nil && !os.IsNotExist(err) {
-		return false, fmt.Errorf("read OpenCode TUI config %q: %w", path, err)
-	}
-
-	plugins := stringSlice(root["plugin"])
-	for _, existing := range plugins {
-		if existing == pkg {
-			return false, nil
-		}
-	}
-	plugins = append(plugins, pkg)
-	root["plugin"] = plugins
-
-	out, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return false, err
-	}
-	out = append(out, '\n')
-	wr, err := filemerge.WriteFileAtomic(path, out, 0o644)
-	if err != nil {
-		return false, err
-	}
-	return wr.Changed, nil
-}
-
-// removeTUIPlugin is the uninstall-side mirror of ensureTUIPlugin. It removes
-// every occurrence of pkg from tui.json's plugin[] list. It returns the exact
-// replacement bytes without writing so the caller can perform a guarded write.
+// removeTUIPlugin removes every occurrence of pkg from tui.json's plugin[] list
+// and keeps every other entry as it was. It returns the exact replacement bytes
+// without writing so the caller can perform a guarded write.
 // If the file is missing or pkg is not present, it returns (false, nil, nil).
 func removeTUIPlugin(path, pkg string) (bool, []byte, error) {
 	root := map[string]any{"$schema": "https://opencode.ai/tui.json"}
@@ -160,11 +59,11 @@ func removeTUIPlugin(path, pkg string) (bool, []byte, error) {
 		return false, nil, fmt.Errorf("read OpenCode TUI config %q: %w", path, readErr)
 	}
 
-	plugins := stringSlice(root["plugin"])
-	kept := make([]string, 0, len(plugins))
+	plugins, _ := root["plugin"].([]any)
+	kept := make([]any, 0, len(plugins))
 	changedAny := false
 	for _, existing := range plugins {
-		if existing == pkg {
+		if isTUIPluginEntry(existing, pkg) {
 			changedAny = true
 			continue
 		}
@@ -183,16 +82,13 @@ func removeTUIPlugin(path, pkg string) (bool, []byte, error) {
 	return true, out, nil
 }
 
-func stringSlice(value any) []string {
-	items, ok := value.([]any)
-	if !ok {
-		return nil
+// isTUIPluginEntry reports whether a plugin[] entry loads pkg. OpenCode accepts
+// "pkg", "pkg@version" and [spec, options].
+func isTUIPluginEntry(entry any, pkg string) bool {
+	if tuple, ok := entry.([]any); ok && len(tuple) > 0 {
+		entry = tuple[0]
 	}
-	out := make([]string, 0, len(items))
-	for _, item := range items {
-		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-			out = append(out, s)
-		}
-	}
-	return out
+	spec, _ := entry.(string)
+	spec = strings.TrimSpace(spec)
+	return spec == pkg || strings.HasPrefix(spec, pkg+"@")
 }

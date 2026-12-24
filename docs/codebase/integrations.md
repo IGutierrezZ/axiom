@@ -16,7 +16,7 @@ Axiom integration code should stay thin: adapters describe where and how an agen
 | Skills | `internal/components/skills/`, `internal/assets/skills/` | Copy curated skill files. |
 | Skill registry | `internal/skillregistry/`, `internal/app/` | Refresh or list `.atl/skill-registry.md` entries. |
 | Community tools | `internal/components/communitytool/` | Orchestrate community tool installation plus managed guidance/config/MCP reconciliation; do not own external runtime implementation. |
-| OpenCode plugins | `internal/components/opencodeplugin/` | Register external OpenCode plugin package names. |
+| OpenCode community plugins (retired) | `internal/components/opencodeplugin/` | Uninstall only: remove the plugins that earlier versions registered. |
 
 ## Setup boundaries
 
@@ -27,7 +27,7 @@ Axiom integration code should stay thin: adapters describe where and how an agen
 | MCP wiring | Use adapter MCP strategy instead of custom JSON writes in feature code. |
 | Prompt injection | Use component/filemerge helpers to preserve user content when strategy requires it. |
 | Community tool orchestration | Keep install commands, generated guidance/config, and MCP reconciliation thin and traceable to the selected external tool. |
-| Plugin registration | Add external package names or managed local plugin paths; let OpenCode load them at runtime. |
+| Plugin registration | Write only the plugins Axiom ships; never register third-party OpenCode packages. |
 
 ## Community tools vs OpenCode plugins
 
@@ -36,19 +36,11 @@ Community tools and OpenCode plugins are different integration paths:
 | Path | Axiom owns | Runtime owner |
 |---|---|---|
 | `internal/components/communitytool/` | Installation orchestration plus managed guidance/config/MCP reconciliation, such as CodeGraph setup and guidance. | The external tool runtime. |
-| `internal/components/opencodeplugin/` | External plugin package-name registration. | OpenCode and the plugin package. |
+| `internal/components/opencodeplugin/` | Removal of the plugins that earlier versions registered. | OpenCode and the plugin package. |
 
-## Thin plugin principle
+## Retired OpenCode community plugins
 
-OpenCode community plugins are optional integrations. Axiom ensures `~/.config/opencode/tui.json` exists and contains the plugin package name. OpenCode owns runtime loading.
-
-```text
-Plugin selection
-  -> opencodeplugin.Install
-  -> ensure ~/.config/opencode/tui.json
-  -> append external package name to plugin array
-  -> OpenCode owns runtime loading later
-```
+Axiom no longer installs, checks, or updates OpenCode community plugins. `axiom uninstall opencode-plugin <id>` removes the ones an earlier version registered and keeps every other `tui.json` entry. See the [retirement note](../releases/notas-retirada-plugins-opencode.md).
 
 ## Contributor checklist
 
@@ -57,7 +49,7 @@ Plugin selection
 - [ ] Add golden tests when generated config changes.
 - [ ] Update [Agents](../agents.md) for user-visible agent capabilities.
 - [ ] Keep optional community integrations thin and reversible.
-- [ ] Do not mix community tool guidance with OpenCode plugin package registration.
+- [ ] Do not register or update third-party OpenCode plugin packages.
 
 ## Navigation
 

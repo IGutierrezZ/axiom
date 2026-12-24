@@ -38,7 +38,7 @@ This appendix maps main docs and source files to responsibilities. Use it to mak
 | `internal/components/engram/` | Engram install, setup, MCP injection, and verification wiring. |
 | `internal/components/sdd/` | SDD prompt/profile generation and injection. |
 | `internal/components/communitytool/` | Community tool installation orchestration plus managed guidance/config/MCP reconciliation, including CodeGraph. |
-| `internal/components/opencodeplugin/` | Optional OpenCode TUI plugin registration for external package names. |
+| `internal/components/opencodeplugin/` | Uninstall of retired OpenCode community plugins. |
 | `internal/components/uninstall/` | Managed component cleanup services for uninstall flows. |
 | `internal/skillregistry/` | Skill registry scanning, cache behavior, and markdown generation. |
 | `internal/agents/` | Per-agent adapter strategies and paths. |

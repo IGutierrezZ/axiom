@@ -253,93 +253,6 @@ func TestDetectInstalledVersionFallbackPathsNoFallbackDefined(t *testing.T) {
 	}
 }
 
-func TestDetectInstalledVersionFromOpenCodeNodeModulePackageJSON(t *testing.T) {
-	home := t.TempDir()
-	pkgDir := filepath.Join(home, ".config", "opencode", "node_modules", "opencode-sdd-engram-manage")
-	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(pkgDir, "package.json"), []byte(`{"version":"1.1.7"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	origHome := userHomeDir
-	userHomeDir = func() (string, error) { return home, nil }
-	t.Cleanup(func() { userHomeDir = origHome })
-
-	tool := ToolInfo{Name: "sdd-engram-plugin", NpmPackage: "opencode-sdd-engram-manage"}
-	if got := detectInstalledVersion(context.Background(), tool, "dev"); got != "1.1.7" {
-		t.Fatalf("detectInstalledVersion() = %q, want 1.1.7", got)
-	}
-}
-
-func TestDetectInstalledVersionFromOpenCodePackageJSONDependency(t *testing.T) {
-	home := t.TempDir()
-	opencodeDir := filepath.Join(home, ".config", "opencode")
-	if err := os.MkdirAll(opencodeDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(opencodeDir, "package.json"), []byte(`{"dependencies":{"opencode-sdd-engram-manage":"^1.3.3"}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	origHome := userHomeDir
-	userHomeDir = func() (string, error) { return home, nil }
-	t.Cleanup(func() { userHomeDir = origHome })
-
-	tool := ToolInfo{Name: "sdd-engram-plugin", NpmPackage: "opencode-sdd-engram-manage"}
-	if got := detectInstalledVersion(context.Background(), tool, "dev"); got != "1.3.3" {
-		t.Fatalf("detectInstalledVersion() = %q, want 1.3.3", got)
-	}
-}
-
-func TestCheckSingleToolOpenCodePluginRegisteredNotMaterialized(t *testing.T) {
-	home := t.TempDir()
-	opencodeDir := filepath.Join(home, ".config", "opencode")
-	if err := os.MkdirAll(opencodeDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(opencodeDir, "tui.json"), []byte(`{"plugin":["opencode-sdd-engram-manage"]}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	origHome := userHomeDir
-	origClient := httpClient
-	t.Cleanup(func() {
-		userHomeDir = origHome
-		httpClient = origClient
-	})
-	userHomeDir = func() (string, error) { return home, nil }
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(githubRelease{TagName: "v1.2.3", HTMLURL: "https://example.test/release"})
-	}))
-	defer server.Close()
-	httpClient = server.Client()
-	httpClient.Transport = &testTransport{server: server}
-
-	tool := ToolInfo{
-		Name:          "opencode-sdd-engram-manage",
-		Owner:         "owner",
-		Repo:          "repo",
-		InstallMethod: InstallOpenCodePlugin,
-		NpmPackage:    "opencode-sdd-engram-manage",
-	}
-
-	result := checkSingleTool(context.Background(), tool, "dev", system.PlatformProfile{}, CheckOptions{})
-	if result.Status != RegisteredNotMaterialized {
-		t.Fatalf("status = %q, want %q", result.Status, RegisteredNotMaterialized)
-	}
-	if result.InstalledVersion != "" {
-		t.Fatalf("InstalledVersion = %q, want empty while package.json is missing", result.InstalledVersion)
-	}
-	if !strings.Contains(strings.ToLower(result.UpdateHint), "restart or reload opencode") {
-		t.Fatalf("UpdateHint should tell the user to restart/reload OpenCode, got %q", result.UpdateHint)
-	}
-	if !strings.Contains(result.UpdateHint, "peer dependency") {
-		t.Fatalf("UpdateHint should mention checking logs for dependency errors, got %q", result.UpdateHint)
-	}
-}
-
 func TestCheckSingleToolAxiomStableVersionWithoutChannelComparesLatestRelease(t *testing.T) {
 	unsetUpdateChannelEnv(t)
 
@@ -700,10 +613,6 @@ func TestCheckAll(t *testing.T) {
 		switch {
 		case contains(path, "axiom") || contains(path, "IGutierrezZ/axiom"):
 			release = githubRelease{TagName: "v1.5.0", HTMLURL: "https://github.com/Gentleman-Programming/gentle-ai/releases/tag/v1.5.0"}
-		case contains(path, "sub-agent-statusline"):
-			release = githubRelease{TagName: "v0.4.0", HTMLURL: "https://github.com/Joaquinvesapa/sub-agent-statusline/releases/tag/v0.4.0"}
-		case contains(path, "sdd-engram-plugin"):
-			release = githubRelease{TagName: "v1.1.7", HTMLURL: "https://github.com/j0k3r-dev-rgl/sdd-engram-plugin/releases/tag/v1.1.7"}
 		}
 		json.NewEncoder(w).Encode(release)
 	}))
@@ -738,14 +647,12 @@ func TestCheckAll(t *testing.T) {
 		}
 		return mockCmd("false")
 	}
-	pluginHome := t.TempDir()
-	userHomeDir = func() (string, error) { return pluginHome, nil }
 
 	profile := system.PlatformProfile{OS: "darwin", PackageManager: "brew", Supported: true}
 	results := CheckAll(context.Background(), "1.5.0", profile)
 
-	if len(results) != 5 {
-		t.Fatalf("len(results) = %d, want 5", len(results))
+	if len(results) != 3 {
+		t.Fatalf("len(results) = %d, want 3", len(results))
 	}
 
 	// axiom: 1.5.0 local == 1.5.0 remote → UpToDate
@@ -754,9 +661,7 @@ func TestCheckAll(t *testing.T) {
 	// engram: 0.3.2 local < versión fijada por Axiom → UpdateAvailable (sin consultar la red)
 	assertResult(t, results[1], "engram", UpdateAvailable, "0.3.2", toolpins.Engram.Version)
 
-	assertResult(t, results[2], "opencode-subagent-statusline", NotInstalled, "", "0.4.0")
-	assertResult(t, results[3], "opencode-sdd-engram-manage", NotInstalled, "", "1.1.7")
-	assertResult(t, results[4], "codegraph", NotInstalled, "", toolpins.CodeGraph.Version)
+	assertResult(t, results[2], "codegraph", NotInstalled, "", toolpins.CodeGraph.Version)
 }
 
 // TestCheckSingleTool_EngramComparesWithPinnedVersion fija que la comprobación de
@@ -1147,19 +1052,17 @@ func TestParseVersionFromOutput(t *testing.T) {
 
 // TestRegistryContents verifies the registry has all expected tools.
 func TestRegistryContents(t *testing.T) {
-	if len(Tools) != 5 {
-		t.Fatalf("len(Tools) = %d, want 5", len(Tools))
+	if len(Tools) != 3 {
+		t.Fatalf("len(Tools) = %d, want 3", len(Tools))
 	}
 
 	expected := map[string]struct {
 		owner string
 		repo  string
 	}{
-		"axiom":                        {owner: "IGutierrezZ", repo: "axiom"},
-		"engram":                       {owner: "Gentleman-Programming", repo: "engram"},
-		"opencode-subagent-statusline": {owner: "Joaquinvesapa", repo: "sub-agent-statusline"},
-		"opencode-sdd-engram-manage":   {owner: "j0k3r-dev-rgl", repo: "sdd-engram-plugin"},
-		"codegraph":                    {owner: "colbymchenry", repo: "codegraph"},
+		"axiom":     {owner: "IGutierrezZ", repo: "axiom"},
+		"engram":    {owner: "Gentleman-Programming", repo: "engram"},
+		"codegraph": {owner: "colbymchenry", repo: "codegraph"},
 	}
 
 	for _, tool := range Tools {
@@ -1187,11 +1090,8 @@ func TestRegistryContents(t *testing.T) {
 	if Tools[1].PinnedVersion != toolpins.Engram.Version {
 		t.Fatalf("engram PinnedVersion = %q, want %q (manifiesto de Axiom)", Tools[1].PinnedVersion, toolpins.Engram.Version)
 	}
-	if Tools[4].PinnedVersion != toolpins.CodeGraph.Version || Tools[4].InstallMethod != InstallCommunityTool {
-		t.Fatalf("codegraph debe llevar la versión fijada de Axiom y el método community-tool, tiene %q y %q", Tools[4].PinnedVersion, Tools[4].InstallMethod)
-	}
-	if Tools[2].NpmPackage == "" || Tools[3].NpmPackage == "" {
-		t.Fatalf("OpenCode plugin tools should declare NpmPackage")
+	if Tools[2].PinnedVersion != toolpins.CodeGraph.Version || Tools[2].InstallMethod != InstallCommunityTool {
+		t.Fatalf("codegraph debe llevar la versión fijada de Axiom y el método community-tool, tiene %q y %q", Tools[2].PinnedVersion, Tools[2].InstallMethod)
 	}
 }
 

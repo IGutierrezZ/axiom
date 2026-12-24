@@ -22,7 +22,7 @@ internal/
   components/              Per-component install/inject logic
     engram/  sdd/  skills/  mcp/  persona/  permissions/
     communitytool/         Community tool install/guidance/config orchestration
-    opencodeplugin/        OpenCode TUI plugin registration/local plugin helpers
+    opencodeplugin/        Uninstall of retired OpenCode community plugins
     uninstall/             Managed uninstall cleanup service
     filemerge/             Marker-based file merging (inject without clobbering)
   skillregistry/           .atl skill registry refresh/list support

@@ -394,7 +394,6 @@ func writeBackupDiagnostic(w io.Writer, format string, args ...any) {
 //   - Status UpdateAvailable → attempt upgrade; report Succeeded/Failed/Skipped(manual)
 //   - Status DevBuild → report as UpgradeSkipped with ManualHint (dev/source build)
 //   - Status VersionUnknown → report as UpgradeSkipped with ManualHint (manual attention required)
-//   - Status RegisteredNotMaterialized → attempt OpenCode npm dependency installation/update
 //   - Status UpToDate, NotInstalled, CheckFailed → omitted from report
 //   - dryRun=true → no exec; eligible tools reported as UpgradeSkipped
 //
@@ -411,7 +410,7 @@ func Execute(ctx context.Context, results []update.UpdateResult, profile system.
 func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, profile system.PlatformProfile, homeDir string, dryRun bool, options ExecuteOptions) UpgradeReport {
 	// progress writer for real-time status output (optional, defaults to no-op).
 	pw := firstWriter(options.Progress)
-	// Separate tools into executable (UpdateAvailable and OpenCode registered-pending),
+	// Separate tools into executable (UpdateAvailable),
 	// dev-build (DevBuild), and version-unknown tools. Non-actionable but user-visible
 	// states are included in the report as UpgradeSkipped so the upgrade flow never
 	// fails silently.
@@ -420,7 +419,7 @@ func ExecuteWithOptions(ctx context.Context, results []update.UpdateResult, prof
 	var versionUnknowns []update.UpdateResult
 	for _, r := range results {
 		switch r.Status {
-		case update.UpdateAvailable, update.RegisteredNotMaterialized:
+		case update.UpdateAvailable:
 			executable = append(executable, r)
 		case update.DevBuild:
 			devBuilds = append(devBuilds, r)
@@ -573,11 +572,8 @@ func executeOne(ctx context.Context, r update.UpdateResult, profile system.Platf
 		base.Status = UpgradeSkipped
 		return base
 	}
-	if base.Method == update.InstallOpenCodePlugin {
-		base.NewVersion = ""
-	}
 
-	outcome, err := runStrategyWithOutcome(ctx, r, profile)
+	exitRequested, err := runStrategy(ctx, r, profile)
 	if err != nil {
 		// Distinguish manual fallback (informational skip) from real failures.
 		if hint, ok := AsManualFallback(err); ok {
@@ -589,22 +585,18 @@ func executeOne(ctx context.Context, r update.UpdateResult, profile system.Platf
 			base.Err = err
 		}
 	} else {
-		base.NewVersion = r.LatestVersion
-		if outcome.observedVersion != "" {
-			base.NewVersion = outcome.observedVersion
-		}
 		base.Status = UpgradeSucceeded
-		base.ExitRequested = outcome.exitRequested
+		base.ExitRequested = exitRequested
 	}
 
 	return base
 }
 
 // effectiveMethod resolves the actual upgrade strategy for a tool on a given platform.
-// Priority order: plugin → axiom self-upgrade policy → brew-owned package →
-// go-install → declared method.
+// Priority order: community tool → axiom self-upgrade policy → brew-owned
+// package → go-install → declared method.
 //
-//  1. OpenCode plugins are always handled by their own method — never overridden.
+//  1. Community tools are always handled by their own method — never overridden.
 //  2. axiom (Axiom) never uses Homebrew: it has no formula of its own.
 //     For every other tool, Homebrew is used only when it confirms it owns it.
 //  3. axiom's own upgrade never falls through to the generic rules below: on
@@ -617,9 +609,6 @@ func executeOne(ctx context.Context, r update.UpdateResult, profile system.Platf
 func effectiveMethod(tool update.ToolInfo, profile system.PlatformProfile) update.InstallMethod {
 	if tool.InstallMethod == update.InstallCommunityTool {
 		return update.InstallCommunityTool
-	}
-	if tool.InstallMethod == update.InstallOpenCodePlugin {
-		return update.InstallOpenCodePlugin
 	}
 	// Axiom has no Homebrew formula (a same-named one belongs to Gentleman-Programming),
 	// so the self tool is resolved before any Homebrew ownership check.

@@ -77,7 +77,7 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	homebrewOwnership := HomebrewNone
 	// Axiom itself has no Homebrew formula: never probe ownership for it, so no
 	// brew hint can name Gentleman-Programming's same-named formula.
-	if profile.PackageManager == "brew" && strings.TrimSpace(tool.NpmPackage) == "" && tool.InstallMethod != InstallCommunityTool && !IsSelfToolName(tool.Name) {
+	if profile.PackageManager == "brew" && tool.InstallMethod != InstallCommunityTool && !IsSelfToolName(tool.Name) {
 		var err error
 		homebrewOwnership, err = homebrewOwnershipDetector(tool.Name)
 		if err != nil {
@@ -90,7 +90,6 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 	// Run local detection and remote fetch concurrently.
 	var wg sync.WaitGroup
 	var localVersion string
-	var pluginRegistered bool
 	var release githubRelease
 	var fetchErr error
 
@@ -98,10 +97,6 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 
 	go func() {
 		defer wg.Done()
-		if strings.TrimSpace(tool.NpmPackage) != "" {
-			localVersion, pluginRegistered = detectOpenCodePluginPackage(tool.NpmPackage)
-			return
-		}
 		localVersion = detectInstalledVersion(ctx, tool, currentBuildVersion)
 	}()
 
@@ -133,15 +128,6 @@ func checkSingleTool(ctx context.Context, tool ToolInfo, currentBuildVersion str
 
 	// Determine status based on local version.
 	if localVersion == "" {
-		if strings.TrimSpace(tool.NpmPackage) != "" {
-			if pluginRegistered {
-				result.Status = RegisteredNotMaterialized
-				result.UpdateHint = openCodeRegisteredNotMaterializedHint(tool)
-				return result
-			}
-			result.Status = NotInstalled
-			return result
-		}
 		if tool.DetectCmd == nil {
 			// axiom with no build version (shouldn't happen, but handle gracefully).
 			result.Status = VersionUnknown

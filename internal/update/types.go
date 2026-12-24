@@ -23,12 +23,8 @@ const (
 	UpToDate        UpdateStatus = "up-to-date"
 	UpdateAvailable UpdateStatus = "update-available"
 	NotInstalled    UpdateStatus = "not-installed"
-	// RegisteredNotMaterialized means an OpenCode community plugin is listed in
-	// ~/.config/opencode/tui.json, but OpenCode has not yet materialized it under
-	// ~/.config/opencode/node_modules/<pkg>/package.json.
-	RegisteredNotMaterialized UpdateStatus = "registered-not-materialized"
-	VersionUnknown            UpdateStatus = "version-unknown"
-	CheckFailed               UpdateStatus = "check-failed"
+	VersionUnknown  UpdateStatus = "version-unknown"
+	CheckFailed     UpdateStatus = "check-failed"
 	// DevBuild is used when the installed version is the sentinel "dev" string,
 	// indicating a source-built binary. Such builds are not auto-targeted for upgrade.
 	DevBuild UpdateStatus = "dev-build"
@@ -45,9 +41,6 @@ const (
 	// InstallScript downloads and executes the project's install.sh via pipe.
 	// Used for tools that distribute via shell scripts rather than pre-built binaries.
 	InstallScript InstallMethod = "script"
-	// InstallOpenCodePlugin is a manual upgrade method: Axiom registers the
-	// package in tui.json, and OpenCode owns package resolution on restart/reload.
-	InstallOpenCodePlugin InstallMethod = "opencode-plugin"
 	// InstallCommunityTool actualiza la herramienta con el instalador de herramientas de
 	// la comunidad de Axiom: instala la versión fijada, verificada, y reconcilia los agentes.
 	InstallCommunityTool InstallMethod = "community-tool"
@@ -63,7 +56,6 @@ type ToolInfo struct {
 	PinnedVersion string        // versión fijada por Axiom: si está, es el destino de la comprobación en vez de la última release upstream
 	InstallMethod InstallMethod // how this tool is installed (used by upgrade executor)
 	GoImportPath  string        // for go-install tools (e.g. "github.com/.../cmd/engram")
-	NpmPackage    string        // for OpenCode community plugins installed in ~/.config/opencode/node_modules
 
 	// FallbackPaths returns a list of absolute paths to check when exec.LookPath
 	// fails. This covers the Windows scenario where AddToUserPath updates the

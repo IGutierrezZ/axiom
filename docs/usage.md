@@ -146,6 +146,8 @@ axiom uninstall --agent cursor --component skills --yes
 
 En una desinstalación parcial sin `--component`, Axiom retira todos los componentes desinstalables que gestiona para los agentes seleccionados.
 
+Los plugins comunitarios de OpenCode que registraron versiones anteriores se quitan con `axiom uninstall opencode-plugin sub-agent-statusline` y `axiom uninstall opencode-plugin sdd-engram-plugin`. Axiom ya no los instala ni los actualiza: véase la [nota de retirada](releases/notas-retirada-plugins-opencode.md).
+
 #### Ámbito workspace
 
 La raíz del proyecto es la misma que usa `install` (el `axiom.yaml` más cercano o, si no hay, la raíz git), así que lanzar el comando desde una subcarpeta revierte el proyecto entero y avisa de ello. `HOME` no se toca. Por agente, `uninstall` retira lo que `install` y `sync` escriben en el proyecto:
@@ -402,7 +404,7 @@ El token solo se envía por HTTPS y a ese host. Axiom no lo guarda. El panel lee
 
 **Qué cambia en ese binario:** `axiom update`, `axiom upgrade`, `axiom upgrade --to`, el aviso del panel, los vídeos del manual y los enlaces usan el proyecto de GitLab, y el panel propone `axiom upgrade` como orden manual en lugar de `go install`.
 
-**Qué no cambia:** Engram, CodeGraph y los plugins de OpenCode se siguen descargando de su origen. Los instaladores `install.sh` e `install.ps1` descargan siempre de GitHub: no sirven para esta distribución.
+**Qué no cambia:** Engram y CodeGraph se siguen descargando de su origen. Los instaladores `install.sh` e `install.ps1` descargan siempre de GitHub: no sirven para esta distribución.
 
 ### ui
 
@@ -681,7 +683,7 @@ roles:
 | Limpieza de skills retiradas | Proyecto y HOME | Solo el proyecto |
 | Refresco de plugins de OpenCode en HOME | Se refresca | No se toca; SDD escribe los plugins en el proyecto |
 
-Lo que eliges de forma explícita (CodeGraph, plugins comunitarios de OpenCode) conserva su huella en HOME, porque es consentimiento expreso, pero Axiom la declara con un aviso al terminar: lista las rutas de HOME y, en Windows, la modificación del PATH de usuario. CodeGraph no tiene ubicación de proyecto en Axiom, así que también se declara.
+Lo que eliges de forma explícita (CodeGraph) conserva su huella en HOME, porque es consentimiento expreso, pero Axiom la declara con un aviso al terminar: lista las rutas de HOME y, en Windows, la modificación del PATH de usuario. CodeGraph no tiene ubicación de proyecto en Axiom, así que también se declara.
 
 **Raíz de estado de máquina.** Todo lo que Axiom guarda a nivel de máquina cuelga de una única raíz, `~/.axiom` por defecto, que `AXIOM_STATE_DIR` mueve entera:
 
