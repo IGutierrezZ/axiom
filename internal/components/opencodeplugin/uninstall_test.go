@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -503,6 +504,43 @@ func TestUninstallRemovesAllDuplicateTUIEntries(t *testing.T) {
 	want := []string{"unrelated-plugin"}
 	if len(got) != len(want) || got[0] != want[0] {
 		t.Fatalf("tui.json plugin list after uninstall = %#v, want %#v", got, want)
+	}
+}
+
+// TestUninstallKeepsOtherTUIEntriesVerbatim: entries with options or a pinned
+// version are removed when they load the plugin and kept untouched otherwise.
+func TestUninstallKeepsOtherTUIEntriesVerbatim(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "opencode")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := `{"theme":"dark","plugin":[
+		["other-plugin",{"side":"left"}],
+		"opencode-subagent-statusline@1.3.1",
+		["opencode-subagent-statusline",{"compact":true}],
+		"opencode-subagent-statusline-extra"
+	]}`
+	path := filepath.Join(dir, "tui.json")
+	if err := os.WriteFile(path, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Uninstall(home, model.OpenCodePluginSubAgentStatusline)
+	if err != nil || !res.ChangedTUI {
+		t.Fatalf("Uninstall() = %+v, %v; want tui.json changed", res, err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	want := []any{[]any{"other-plugin", map[string]any{"side": "left"}}, "opencode-subagent-statusline-extra"}
+	if !reflect.DeepEqual(got["plugin"], want) || got["theme"] != "dark" {
+		t.Fatalf("tui.json after uninstall = %s", data)
 	}
 }
 

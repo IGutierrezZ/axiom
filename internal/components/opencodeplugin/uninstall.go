@@ -43,10 +43,6 @@ func Uninstall(homeDir string, id model.OpenCodeCommunityPluginID) (UninstallRes
 		return result, fmt.Errorf("uninstall opencode plugin: unknown id %q", id)
 	}
 
-	// targetInTUI is the literal string Install() registered inside tui.json's
-	// plugin[] list: the NPM package name.
-	targetInTUI := def.PackageName
-
 	opencodeDir := filepath.Join(homeDir, ".config", "opencode")
 	tuiPath := filepath.Join(opencodeDir, "tui.json")
 	packagePath := filepath.Join(opencodeDir, "package.json")
@@ -63,7 +59,7 @@ func Uninstall(homeDir string, id model.OpenCodeCommunityPluginID) (UninstallRes
 	if err := journal.Capture(tuiPath); err != nil {
 		return result, fmt.Errorf("uninstall layer 1 (tui.json capture): %w", err)
 	}
-	tuiChanged, tuiAfter, err := removeTUIPlugin(tuiPath, targetInTUI)
+	tuiChanged, tuiAfter, err := removeTUIPlugin(tuiPath, def.PackageName)
 	if err != nil {
 		return rollback(fmt.Errorf("uninstall layer 1 (tui.json): %w", err), "layer 1", result)
 	}

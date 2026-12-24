@@ -242,27 +242,16 @@ func TestOptInFootprintNotes(t *testing.T) {
 	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 
 	// CodeGraph no admite ubicación de proyecto en Axiom: se declara igual.
-	notes := optInFootprintNotes(ScopeWorkspace, home, nil, nil, model.Selection{CommunityTools: []model.CommunityToolID{model.CommunityToolCodeGraph}})
+	notes := optInFootprintNotes(ScopeWorkspace, home, model.Selection{CommunityTools: []model.CommunityToolID{model.CommunityToolCodeGraph}})
 	if len(notes) != 1 || !strings.Contains(notes[0], "CodeGraph") || !strings.Contains(notes[0], "paquete global") {
 		t.Errorf("CodeGraph explícito debe declarar su huella global, got %v", notes)
 	}
 
-	// Plugins de OpenCode elegidos: rutas de la configuración de usuario, y solo
-	// si OpenCode está entre los agentes.
-	selection := model.Selection{OpenCodePlugins: []model.OpenCodeCommunityPluginID{model.OpenCodePluginSDDEngramManage}}
-	if got := optInFootprintNotes(ScopeWorkspace, home, nil, []model.AgentID{model.AgentClaudeCode}, selection); len(got) != 0 {
-		t.Errorf("sin OpenCode no se instalan plugins, got %v", got)
-	}
-	notes = optInFootprintNotes(ScopeWorkspace, home, nil, []model.AgentID{model.AgentOpenCode}, selection)
-	if len(notes) != 1 || !strings.Contains(notes[0], filepath.Join(home, ".config", "opencode")) {
-		t.Errorf("los plugins de OpenCode deben declarar rutas de HOME, got %v", notes)
-	}
-
 	// Sin elecciones explícitas, o con ámbito global, no hay nada que declarar.
-	if got := optInFootprintNotes(ScopeWorkspace, home, []model.ComponentID{model.ComponentSDD}, []model.AgentID{model.AgentOpenCode}, model.Selection{}); len(got) != 0 {
+	if got := optInFootprintNotes(ScopeWorkspace, home, model.Selection{}); len(got) != 0 {
 		t.Errorf("sin opt-in no hay avisos, got %v", got)
 	}
-	if got := optInFootprintNotes(ScopeGlobal, home, nil, nil, model.Selection{CommunityTools: []model.CommunityToolID{model.CommunityToolCodeGraph}}); len(got) != 0 {
+	if got := optInFootprintNotes(ScopeGlobal, home, model.Selection{CommunityTools: []model.CommunityToolID{model.CommunityToolCodeGraph}}); len(got) != 0 {
 		t.Errorf("con ámbito global no hay avisos, got %v", got)
 	}
 }

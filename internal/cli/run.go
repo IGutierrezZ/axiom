@@ -27,7 +27,6 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/components/filemerge"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/mcp"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/opencodedefault"
-	"github.com/IGutierrezZ/axiom/v4/internal/components/opencodeplugin"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/permissions"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/persona"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/sdd"
@@ -263,7 +262,7 @@ func runInstall(flags InstallFlags, input InstallInput, detection system.Detecti
 	}
 	result.Execution.ManualActions = append(result.Execution.ManualActions, runtime.state.retirementNotes...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, engramSetupSkippedNote(input.Scope, resolved.OrderedComponents, resolved.Agents)...)
-	result.Execution.ManualActions = append(result.Execution.ManualActions, optInFootprintNotes(input.Scope, homeDir, resolved.OrderedComponents, resolved.Agents, input.Selection)...)
+	result.Execution.ManualActions = append(result.Execution.ManualActions, optInFootprintNotes(input.Scope, homeDir, input.Selection)...)
 	result.Execution.ManualActions = append(result.Execution.ManualActions, workspaceProjectNotes(input.Scope, workspaceDir, resolved.Agents)...)
 	result.Verify = runPostApplyVerification(postApplyVerificationInput{
 		HomeDir:      homeDir,
@@ -609,12 +608,6 @@ func (r *installRuntime) stagePlan() pipeline.StagePlan {
 		apply = append(apply, openCodeBackgroundActivationStep{id: "opencode:background-activation", plan: r.backgroundActivation, state: r.state, ready: &r.runtimeReady})
 	}
 
-	if containsAgent(r.resolved.Agents, model.AgentOpenCode) {
-		for _, plugin := range r.selection.OpenCodePlugins {
-			apply = append(apply, openCodePluginInstallStep{id: "opencode-plugin:" + string(plugin), plugin: plugin, homeDir: r.homeDir})
-		}
-	}
-
 	for _, component := range r.resolved.OrderedComponents {
 		step := componentApplyStep{
 			id:           "component:" + string(component),
@@ -909,19 +902,6 @@ func openCodeGlobalConfigDir(home, workspace string, scope InstallScope, agentID
 	}
 	adapter := scopedAdapter(scope, workspace, opencodeagent.NewAdapter())
 	return adapter.GlobalConfigDir(componentInjectionDirScoped(home, workspace, scope, adapter))
-}
-
-type openCodePluginInstallStep struct {
-	id      string
-	plugin  model.OpenCodeCommunityPluginID
-	homeDir string
-}
-
-func (s openCodePluginInstallStep) ID() string { return s.id }
-
-func (s openCodePluginInstallStep) Run() error {
-	_, err := opencodeplugin.Install(s.homeDir, s.plugin)
-	return err
 }
 
 type componentApplyStep struct {
@@ -1676,13 +1656,6 @@ func backupTargets(homeDir, workspaceDir string, scope InstallScope, selection m
 		for _, path := range communitytool.CodeGraphManagedPaths(homeDir) {
 			paths[path] = struct{}{}
 		}
-	}
-	pluginPaths, err := opencodeplugin.InstallPaths(homeDir, selection.OpenCodePlugins)
-	if err != nil {
-		return nil, err
-	}
-	for _, path := range pluginPaths {
-		paths[path] = struct{}{}
 	}
 	if containsAgent(resolved.Agents, model.AgentOpenCode) {
 		for _, path := range opencodeactivation.LauncherPaths(homeDir, runtime.GOOS) {

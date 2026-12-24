@@ -7,7 +7,6 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/components/communitytool"
 	"github.com/IGutierrezZ/axiom/v4/internal/components/engram"
-	"github.com/IGutierrezZ/axiom/v4/internal/components/opencodeplugin"
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 )
 
@@ -59,7 +58,7 @@ func engramSetupSkippedNote(scope InstallScope, components []model.ComponentID, 
 // componentes que el usuario ha elegido de forma explícita y que, con el ámbito
 // workspace, siguen escribiendo fuera del proyecto. Con ámbito global la huella
 // ya es la esperada y no se avisa.
-func optInFootprintNotes(scope InstallScope, homeDir string, components []model.ComponentID, agentIDs []model.AgentID, selection model.Selection) []string {
+func optInFootprintNotes(scope InstallScope, homeDir string, selection model.Selection) []string {
 	if scope != ScopeWorkspace {
 		return nil
 	}
@@ -71,28 +70,5 @@ func optInFootprintNotes(scope InstallScope, homeDir string, components []model.
 		}
 		notes = append(notes, note+". Es la huella de máquina declarada de CodeGraph.")
 	}
-	if paths := openCodeUserPluginPaths(homeDir, agentIDs, selection); len(paths) > 0 {
-		notes = append(notes, fmt.Sprintf(
-			"Los plugins de OpenCode elegidos de forma explícita se instalan en la configuración de usuario de OpenCode, fuera del proyecto: %s.",
-			strings.Join(paths, ", ")))
-	}
 	return notes
-}
-
-// openCodeUserPluginPaths devuelve las rutas de HOME donde se instalan los
-// plugins de OpenCode elegidos de forma explícita: los comunitarios de la
-// selección. Sin OpenCode entre los agentes no se instala ninguno.
-func openCodeUserPluginPaths(homeDir string, agentIDs []model.AgentID, selection model.Selection) []string {
-	if !containsAgent(agentIDs, model.AgentOpenCode) {
-		return nil
-	}
-	plugins := slices.Clone(selection.OpenCodePlugins)
-	if len(plugins) == 0 {
-		return nil
-	}
-	paths, err := opencodeplugin.InstallPaths(homeDir, plugins)
-	if err != nil {
-		return nil
-	}
-	return paths
 }
