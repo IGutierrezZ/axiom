@@ -116,6 +116,7 @@ After the SDD Session Preflight is complete and before executing ANY SDD command
 1. Use the `artifactStore` that `axiom sdd status` reports. In `openspec` mode, check project context and testing capabilities in `openspec/config.yaml` without calling Engram. In `engram` mode, search `sdd-init/{project}` in Engram. In `hybrid` mode, check both copies.
 2. If every copy you checked contains initialized project context and testing capabilities, proceed normally; a directory alone is not initialization evidence.
 3. If any of those copies is missing, delegate to `sdd-init` with the reported `artifactStore` as `artifact_store.mode`, then proceed. If Engram is unavailable in `hybrid` mode, rely on the files, report the Engram copy as pending, and continue. If the only selected store is unavailable, STOP and report it. Never silently change the reported store.
+4. `sdd-init` never changes an existing `openspec/config.yaml` without the person's approval: when it needs to, it writes nothing and returns `blocked` with the proposed change. Present that change in full, ask the person and STOP, also with an automatic pace; then relaunch `sdd-init` quoting the answer. Your delegation, the session pace and earlier approvals are never that approval.
 
 This ensures:
 

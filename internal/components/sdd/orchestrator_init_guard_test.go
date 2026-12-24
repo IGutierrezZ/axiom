@@ -35,6 +35,11 @@ func TestInitGuardChecksBothCopiesOnEveryRuntime(t *testing.T) {
 				"If every copy you checked contains initialized project context and testing capabilities, proceed normally",
 				"If any of those copies is missing, ",
 				"If Engram is unavailable in `hybrid` mode, rely on the files, report the Engram copy as pending, and continue.",
+				// H-260: un config.yaml existente solo lo cambia la persona.
+				"`sdd-init` never changes an existing `openspec/config.yaml` without the person's approval",
+				"it writes nothing and returns `blocked` with the proposed change",
+				"ask the person and STOP, also with an automatic pace",
+				"Your delegation, the session pace and earlier approvals are never that approval.",
 			} {
 				if !strings.Contains(guard, required) {
 					t.Errorf("falta %q", required)
@@ -42,6 +47,9 @@ func TestInitGuardChecksBothCopiesOnEveryRuntime(t *testing.T) {
 			}
 			if strings.Contains(guard, "1. Search Engram:") {
 				t.Error("la guarda decide mirando solo Engram")
+			}
+			if strings.Contains(guard, "just run init silently") {
+				t.Error("la guarda manda inicializar en silencio, sin la excepción de config.yaml")
 			}
 		})
 	}

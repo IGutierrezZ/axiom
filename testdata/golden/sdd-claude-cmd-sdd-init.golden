@@ -16,6 +16,7 @@ Initialize Spec-Driven Development in this project. Detect the tech stack, exist
 PERSISTENCE:
 Follow `~/.claude/skills/_shared/persistence-contract.md` for the reported `artifactStore`. With `hybrid`, write BOTH copies, the files and the Engram observation, and read each one back. If one write fails, keep the other and report the missing copy as partial persistence.
 Files copy: `openspec/config.yaml` and the missing skeleton directories, as the sdd-init skill describes.
+An existing `openspec/config.yaml` changes only with the person's approval of that exact change. When delegating, never authorize it yourself, not even to update what is outdated. If the sub-agent returns `blocked` with a proposed change, present it in full, ask the person and STOP; then relaunch quoting the answer.
 Engram copy, after detecting the project context:
   mem_save(title: "sdd-init/{project}", topic_key: "sdd-init/{project}", type: "architecture", project: "{project}", capture_prompt: false, content: "{detected context}")
   Set capture_prompt: false when the Engram tool schema supports it; if an older schema rejects or does not expose the field, omit it rather than failing.
