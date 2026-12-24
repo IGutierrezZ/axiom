@@ -13,7 +13,8 @@ CONTEXT:
 HARD GATES:
 
 1. SDD Session Preflight must already be complete for this session: the pace the topology asks (the artifact store is always `hybrid` and delivery is `single-pr` unless the person asks for chained PRs). If missing, ask the exact orchestrator preflight prompt and STOP. Do not start onboarding in the same turn.
-2. Use the resolved artifact store from session preflight; do not hardcode Engram.
+2. `sdd-init` must already exist or be run after preflight, per the orchestrator init guard.
+3. Use the resolved artifact store from session preflight; do not hardcode Engram.
 
 TASK:
 If all gates pass, launch the hidden `sdd-onboard` sub-agent to guide the user through a real SDD cycle. Keep user-facing pauses in interactive mode.

@@ -170,7 +170,7 @@ For SDD phases, sub-agents read/write the active backend directly using artifact
 
 ### Strict TDD Forwarding (MANDATORY)
 
-When launching `sdd-apply` or `sdd-verify`, search for testing capabilities (`sdd-init/{project}`). If `strict_tdd: true`, add: `STRICT TDD MODE IS ACTIVE. Test runner: {test_command}. You MUST follow strict-tdd.md. Do NOT fall back to Standard Mode.`
+When launching `sdd-apply` or `sdd-verify`, resolve `strict_tdd` and the test command from the `artifactStore` that `axiom sdd status` reports. With `openspec` or `hybrid`, read `openspec/config.yaml` first. With `engram`, or in `hybrid` for a value the file does not declare, use `mem_search(query: "sdd-init/{project}", project: "{project}")` and then `mem_get_observation(id)`. A failed Engram search never turns off the TDD that `openspec/config.yaml` declares. If `strict_tdd: true`, add: `STRICT TDD MODE IS ACTIVE. Test runner: {test_command}. You MUST follow strict-tdd.md. Do NOT fall back to Standard Mode.`
 
 ### Apply-Progress Continuity (MANDATORY)
 

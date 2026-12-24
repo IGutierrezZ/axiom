@@ -465,7 +465,7 @@ When `delivery_strategy` is `chained`, treat `chained-pr` (registry skill `chain
 
 Before spawning each delegated `sdd-apply` or `sdd-verify` phase:
 
-1. Search `mem_search(query: "sdd-init/{project}", project: "{project}")`, then call `mem_get_observation(id)` for the matching ID and read the full project init. Search previews are not sufficient. Resolve the exact `strict_tdd` value and `test_command`; if the full project init cannot be retrieved, STOP instead of inferring Standard Mode.
+1. Resolve the exact `strict_tdd` value and `test_command` from the `artifactStore` that `axiom sdd status` reports. With `openspec` or `hybrid`, read `openspec/config.yaml` first. With `engram`, or in `hybrid` for a value the file does not declare, search `mem_search(query: "sdd-init/{project}", project: "{project}")`, then call `mem_get_observation(id)` for the matching ID and read the full project init. Search previews are not sufficient. A failed Engram search never turns off the TDD that `openspec/config.yaml` declares; if no copy can be read, STOP instead of inferring Standard Mode.
 2. Search `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")`. When it exists, call `mem_get_observation(id)` and read the full prior apply-progress before launch. Record an explicit `none` when it does not exist.
 3. Add both resolved values to the Codex phase prompt for apply **and** verify:
    - `strict_tdd: true|false` plus the exact test command. When active, state that RED → GREEN → REFACTOR is non-negotiable and Standard Mode is forbidden.

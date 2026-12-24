@@ -82,3 +82,25 @@ func TestSDDInitAgentsDoNotTreatTheStoreAsAPreference(t *testing.T) {
 		t.Error("no se encontró ningún agente sdd-init")
 	}
 }
+
+// H-262: `/sdd-explore` leía la guarda de inicio y no lanzaba `sdd-init`, porque el comando
+// limitaba los ficheros que podía crear. Los comandos de fase aplican la guarda antes de la
+// fase, y ese límite no alcanza a `sdd-init`.
+func TestPhaseCommandsApplyTheInitGuardFirst(t *testing.T) {
+	for _, name := range []string{"apply", "archive", "explore", "onboard", "verify"} {
+		claude := "claude/commands/sdd-" + name + ".md"
+		content := MustRead(claude)
+		requireContains(t, claude, content,
+			"INIT GUARD:\nBefore launching this phase, apply the \"SDD Init Guard\"",
+			"run `sdd-init` first",
+			"The file limits of this command apply to its own phase, never to `sdd-init`",
+		)
+		if strings.Index(content, "INIT GUARD:") > strings.Index(content, "delegate this command to it") {
+			t.Errorf("%s delega la fase antes de aplicar la guarda", claude)
+		}
+		opencode := "opencode/commands/sdd-" + name + ".md"
+		requireContains(t, opencode, MustRead(opencode),
+			"`sdd-init` must already exist or be run after preflight, per the orchestrator init guard.",
+		)
+	}
+}

@@ -287,9 +287,9 @@ For phases with required dependencies, sub-agents read directly from the backend
 
 When launching `sdd-apply` or `sdd-verify`, the orchestrator MUST:
 
-1. Search for testing capabilities: `mem_search(query: "sdd-init/{project}", project: "{project}")`
-2. If the result contains `strict_tdd: true`, add: `"STRICT TDD MODE IS ACTIVE. Test runner: {test_command}. You MUST follow strict-tdd.md. Do NOT fall back to Standard Mode."`
-3. If the search fails or `strict_tdd` is not found, do NOT add the TDD instruction
+1. Resolve `strict_tdd` and the test command from the `artifactStore` that `axiom sdd status` reports. With `openspec` or `hybrid`, read `openspec/config.yaml` first. With `engram`, or in `hybrid` for a value the file does not declare, use `mem_search(query: "sdd-init/{project}", project: "{project}")` and then `mem_get_observation(id)`.
+2. If the resolved value is `strict_tdd: true`, add: `"STRICT TDD MODE IS ACTIVE. Test runner: {test_command}. You MUST follow strict-tdd.md. Do NOT fall back to Standard Mode."`
+3. A failed Engram search never turns off the TDD that `openspec/config.yaml` declares. Only when no available copy declares `strict_tdd: true`, do NOT add the TDD instruction
 
 #### Apply-Progress Continuity (MANDATORY)
 
