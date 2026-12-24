@@ -42,9 +42,9 @@ Vistos en la prueba F7.10 con Claude Code 2.1.356, salvo H-257, detectado por le
 
 Ruta de todas: directa en línea; son textos ya localizados y no hay motivo para delegar. Previsión: unas 350 líneas sin contar los golden, una PR.
 
-- [ ] **T1.** `sdd-init` pide permiso y guarda las capacidades en las dos copias (H-260, H-261).
-- [ ] **T2.** Guarda antes de la fase y TDD leído de las dos copias (H-257, H-262).
-- [ ] **T3.** Spec viva, comprobaciones y evidencia.
+- [x] **T1.** `sdd-init` pide permiso y guarda las capacidades en las dos copias (H-260, H-261).
+- [x] **T2.** Guarda antes de la fase y TDD leído de las dos copias (H-257, H-262).
+- [x] **T3.** Spec viva, comprobaciones y evidencia.
 
 ## Criterios de aceptación
 
@@ -60,7 +60,7 @@ Ruta de todas: directa en línea; son textos ya localizados y no hay motivo para
 ```openspec
 ## ADDED Requirements
 
-### Requirement: `sdd-init` No Cambia un `config.yaml` Existente sin la Aprobación de la Persona (prov:PRE:1)
+### Requirement: `sdd-init` No Cambia un `config.yaml` Existente sin la Aprobación de la Persona (RF-PRE-18)
 
 Cuando `openspec/config.yaml` ya existe y su contenido cambiaría, la fase `sdd-init` NO DEBE escribir ninguna copia: DEBE devolver `blocked` con cada clave afectada, su valor actual y el propuesto. El orquestador DEBE presentar ese cambio completo a la persona y esperar su respuesta, también con ritmo automático, y relanzar `sdd-init` citándola. El encargo del orquestador, el ritmo de la sesión y una aprobación anterior NO DEBEN valer como aprobación. Si la persona lo rechaza, `sdd-init` DEBE dejar el fichero como está y escribir lo demás. Crear un `config.yaml` que no existe no requiere aprobación. Esta regla DEBE estar en la guarda de inicio de todos los runtimes, en los comandos `sdd-init` y en la skill.
 
@@ -76,7 +76,7 @@ Cuando `openspec/config.yaml` ya existe y su contenido cambiaría, la fase `sdd-
 - **ENTONCES** `openspec/config.yaml` queda igual
 - **Y** se escriben las demás copias que falten
 
-### Requirement: Inicialización y TDD se Resuelven con las Dos Copias (prov:PRE:2)
+### Requirement: Inicialización y TDD se Resuelven con las Dos Copias (RF-PRE-19)
 
 Con el almacén `hybrid`, `sdd-init` DEBE guardar las capacidades de prueba en Engram y en la sección `testing:` de `openspec/config.yaml`; si falta una de las dos, DEBE tratarla como escritura pendiente aunque la otra esté completa. La guarda de inicio DEBE aplicarse antes de lanzar una fase, también cuando la persona escribe el comando de esa fase, y los límites de ficheros de un comando de fase NO DEBEN impedir la recuperación con `sdd-init`. El orquestador DEBE resolver `strict_tdd` y el comando de pruebas leyendo primero `openspec/config.yaml` con `openspec` e `hybrid`, y Engram con `engram` o para lo que el fichero no declare. Una búsqueda fallida en Engram NO DEBE desactivar el TDD que declara el fichero.
 
@@ -100,3 +100,22 @@ Con el almacén `hybrid`, `sdd-init` DEBE guardar las capacidades de prueba en E
 ## Progreso
 
 - 2026-12-24: worktree creado sobre `main` `cd084f039`; documento creado.
+- 2026-12-24: T1 (commit `c541bd507`). Pruebas nuevas: `TestSDDInitAsksThePersonBeforeChangingConfig` y `TestSDDInitPersistsTestingCapabilitiesInBothCopies`; `TestInitGuardChecksBothCopiesOnEveryRuntime` exige además la regla del permiso y prohíbe «just run init silently».
+- 2026-12-24: T2 (commit `4ecc2df3b`). Pruebas nuevas: `TestStrictTDDIsResolvedFromTheReportedStoreOnEveryRuntime` y `TestPhaseCommandsApplyTheInitGuardFirst`. `/sdd-onboard` de OpenCode tampoco nombraba la guarda y ahora la nombra.
+- 2026-12-24: T3. Spec integrada: RF-PRE-18 y RF-PRE-19. `docs/openspec-config.md` describe la aprobación. `gofmt`, `go vet` de los paquetes tocados y `scripts/deadcode-ratchet.sh`, limpios. Las frases que exigen las pruebas están en los textos, y los golden de `sdd-init` y de los comandos coinciden con sus fuentes. Los golden se editaron con un script, no con `-update`. **Pendiente:** ejecutar las pruebas (CI de la PR) y repetir P3b y P5a de F7.10 con un binario nuevo.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:PRE:1
+    definitive: RF-PRE-18
+    capability: sdd-preflight-configuration
+    requirement: '`sdd-init` No Cambia un `config.yaml` Existente sin la Aprobación de la Persona (RF-PRE-18)'
+  - provisional: prov:PRE:2
+    definitive: RF-PRE-19
+    capability: sdd-preflight-configuration
+    requirement: Inicialización y TDD se Resuelven con las Dos Copias (RF-PRE-19)
+```

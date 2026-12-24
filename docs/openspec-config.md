@@ -36,7 +36,7 @@ The following SDD phases explicitly reference `openspec/config.yaml` in the curr
 
 | Phase | How it uses the config |
 |-------|-------------------------|
-| `sdd-init` | In OpenSpec mode, prompt instructions tell the agent to create the file and write detected `context`, `rules`, and `testing` sections. |
+| `sdd-init` | In OpenSpec and hybrid modes, prompt instructions tell the agent to create the file and write detected `context`, `rules`, and `testing` sections. An existing file changes only with your approval: the agent shows each key with its current and proposed value first. |
 | `sdd-explore` | Reads it as part of project context discovery. |
 | `sdd-propose` | Applies `rules.proposal` if present. |
 | `sdd-design` | Applies `rules.design` if present. |
