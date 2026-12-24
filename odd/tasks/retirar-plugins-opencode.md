@@ -35,6 +35,16 @@ Decisión del usuario (2026-12-23): retirarlos en lugar de fijarlos.
 
 ## Tareas
 
-- [ ] T1 · Retirar la comprobación y la actualización (`internal/update`). Ruta: inline.
-- [ ] T2 · Retirar la instalación y corregir la desinstalación (`opencodeplugin`, `internal/cli`, `internal/model`). Ruta: inline.
-- [ ] T3 · Documentación. Ruta: inline.
+- [x] T1 · Retirar la comprobación y la actualización (`internal/update`). Ruta: inline. Commit: `ae250858e`.
+- [x] T2 · Retirar la instalación y corregir la desinstalación (`opencodeplugin`, `internal/cli`, `internal/model`). Ruta: inline. Commit: `73d98d678`.
+  - Prueba nueva: `TestUninstallKeepsOtherTUIEntriesVerbatim` (entradas con opciones, con versión y de nombre parecido).
+- [x] T3 · Nota de retirada, `versionado.md`, `usage.md` y guías del código. Ruta: inline.
+
+## Comprobaciones
+
+En local: `gofmt -l`, `go vet` y `scripts/deadcode-ratchet.sh`. Las pruebas de Go, en la CI.
+
+## Impacto en la spec
+
+Sin impacto en la spec
+Motivo: ningún requisito vivo menciona estos plugins.

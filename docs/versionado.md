@@ -52,6 +52,7 @@ Cada retirada publica una nota en `docs/releases/notas-retirada-<tema>.md` con:
 | `axiom knowledge` y `axiom semantic` | v3.10.0 | [notas-retirada-knowledge-semantic.md](releases/notas-retirada-knowledge-semantic.md) |
 | Pi, y configurar agentes que no están en el equipo | pendiente | [notas-retirada-pi.md](releases/notas-retirada-pi.md) |
 | Canal beta (`AXIOM_CHANNEL`, `--channel` y «Main» en el panel) | pendiente | [notas-retirada-canal-beta.md](releases/notas-retirada-canal-beta.md) |
+| Plugins comunitarios de OpenCode (`opencode-subagent-statusline` y `opencode-sdd-engram-manage`) | pendiente | [notas-retirada-plugins-opencode.md](releases/notas-retirada-plugins-opencode.md) |
 
 ## Notas de cambio de comportamiento
 
