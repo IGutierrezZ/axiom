@@ -365,7 +365,7 @@ axiom version</pre></div>
     <tr><td><code>axiom project list</code></td><td>Lista los proyectos registrados y marca el activo.</td></tr>
     <tr><td><code>axiom project switch &lt;nombre|ruta&gt;</code></td><td>Cambia el proyecto activo (el que abre el panel por defecto).</td></tr>
     <tr><td><code>axiom project remove &lt;nombre&gt;</code></td><td>Lo quita del registro. No borra ficheros.</td></tr>
-    <tr><td><code>axiom project prune</code></td><td>Limpia registros cuyas carpetas ya no existen.</td></tr>
+    <tr><td><code>axiom project prune</code></td><td>Limpia los registros cuyas carpetas ya no existen y los de worktrees. No tiene ensayo: con <code>--dry-run</code> o cualquier otra opción se detiene sin tocar nada.</td></tr>
     <tr><td><code>axiom workspace validate</code></td><td>Valida el <code>axiom.yaml</code> del proyecto.</td></tr>
   </table></div>
   <div class="note">En el panel, el selector de proyecto (arriba a la izquierda) tiene <b>Añadir proyecto…</b>, que abre «Vincular o inicializar proyecto en Axiom». Si el repositorio no está gobernado, Inicio ofrece <b>Inicializar proyecto con Axiom (1 clic)</b>.</div>

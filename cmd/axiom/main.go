@@ -1598,60 +1598,15 @@ func initCommand(args []string, stdout, stderr io.Writer) int {
 }
 
 func runProjectList(args []string) {
-	hubMgr, err := hub.NewManager("")
-	if err != nil {
-		fmt.Printf("[ERROR] No se pudo cargar el gestor de Hub: %v\n", err)
-		os.Exit(1)
+	if code := projectListCommand(args, os.Stdout, os.Stderr); code != 0 {
+		os.Exit(code)
 	}
-
-	cfg, err := hubMgr.Load()
-	if err != nil {
-		fmt.Printf("[ERROR] Error cargando catálogo de proyectos: %v\n", err)
-		os.Exit(1)
-	}
-
-	if len(cfg.Workspaces) == 0 {
-		fmt.Println("\nNo hay proyectos registrados en el Hub global de Axiom (~/.axiom/workspaces.json).")
-		fmt.Println("Usa 'axiom init' o 'axiom project add <ruta>' para incorporar proyectos.")
-		return
-	}
-
-	fmt.Printf("\nCatálogo Global de Proyectos de Axiom (%d registrados):\n", len(cfg.Workspaces))
-	fmt.Printf("%-18s %-20s %-8s %-20s %-14s %s\n", "ID", "NOMBRE", "ACTIVO", "TOPOLOGÍA", "ESTADO", "RUTA")
-	fmt.Println(strings.Repeat("-", 100))
-	for _, w := range cfg.Workspaces {
-		activeMark := ""
-		if w.ID == cfg.ActiveWorkspace || w.Path == cfg.ActiveWorkspace {
-			activeMark = "★ SÍ"
-		}
-		fmt.Printf("%-18s %-20s %-8s %-20s %-14s %s\n", w.ID, w.Name, activeMark, w.Topology, projectConfigStatus(w.Path), w.Path)
-	}
-	fmt.Println()
 }
 
 func runProjectSwitch(args []string) {
-	if len(args) == 0 {
-		fmt.Println("Error: debes especificar el ID, nombre o ruta del proyecto. Ej: 'axiom project switch ludeka'")
-		os.Exit(1)
+	if code := projectSwitchCommand(args, os.Stdout, os.Stderr); code != 0 {
+		os.Exit(code)
 	}
-	target := args[0]
-
-	hubMgr, err := hub.NewManager("")
-	if err != nil {
-		fmt.Printf("[ERROR] No se pudo cargar el gestor de Hub: %v\n", err)
-		os.Exit(1)
-	}
-
-	rec, err := hubMgr.SetActive(target)
-	if err != nil {
-		fmt.Printf("[ERROR] No se pudo conmutar el proyecto: %v\n", err)
-		os.Exit(1)
-	}
-
-	fmt.Printf("[OK] Proyecto activo conmutado exitosamente:\n")
-	fmt.Printf("  - ID:     %s\n", rec.ID)
-	fmt.Printf("  - Nombre: %s\n", rec.Name)
-	fmt.Printf("  - Ruta:   %s\n", rec.Path)
 }
 
 func runProjectAdd(args []string) {
@@ -1661,47 +1616,14 @@ func runProjectAdd(args []string) {
 }
 
 func runProjectRemove(args []string) {
-	if len(args) == 0 {
-		fmt.Println("Error: debes especificar el ID o ruta del proyecto a desvincular. Ej: 'axiom project remove ludeka'")
-		os.Exit(1)
+	if code := projectRemoveCommand(args, os.Stdout, os.Stderr); code != 0 {
+		os.Exit(code)
 	}
-	target := args[0]
-
-	hubMgr, err := hub.NewManager("")
-	if err != nil {
-		fmt.Printf("[ERROR] No se pudo cargar el gestor de Hub: %v\n", err)
-		os.Exit(1)
-	}
-
-	if err := hubMgr.Unregister(target); err != nil {
-		fmt.Printf("[ERROR] Error al desvincular proyecto: %v\n", err)
-		os.Exit(1)
-	}
-
-	fmt.Printf("[OK] Proyecto '%s' desvinculado del Hub global (los archivos en disco no fueron alterados).\n", target)
 }
 
 func runProjectPrune(args []string) {
-	hubMgr, err := hub.NewManager("")
-	if err != nil {
-		fmt.Printf("[ERROR] No se pudo cargar el gestor de Hub: %v\n", err)
-		os.Exit(1)
-	}
-
-	pruned, err := hubMgr.Prune()
-	if err != nil {
-		fmt.Printf("[ERROR] Error purgando proyectos del Hub: %v\n", err)
-		os.Exit(1)
-	}
-
-	if len(pruned) == 0 {
-		fmt.Println("[OK] El catálogo global del Hub está limpio; no hay rutas huérfanas ni worktrees registrados.")
-		return
-	}
-
-	fmt.Printf("[OK] Se purgaron %d proyecto(s) inválidos o correspondientes a worktrees del Hub global:\n", len(pruned))
-	for _, id := range pruned {
-		fmt.Printf("  - %s\n", id)
+	if code := projectPruneCommand(args, os.Stdout, os.Stderr); code != 0 {
+		os.Exit(code)
 	}
 }
 
