@@ -86,3 +86,38 @@ func TestStrictTDDIsResolvedFromTheReportedStoreOnEveryRuntime(t *testing.T) {
 		})
 	}
 }
+
+// H-263: el orquestador buscaba el progreso anterior de `sdd-apply` solo con `mem_search`. Sin
+// Engram, la segunda tanda no recibía el aviso aunque existiera `apply-progress.md`.
+func TestApplyProgressIsResolvedFromEveryCopyOnEveryRuntime(t *testing.T) {
+	for name, content := range orchestratorTextsByRuntime() {
+		t.Run(name, func(t *testing.T) {
+			_, section, found := strings.Cut(content, "Apply-Progress Continuity (MANDATORY)\n")
+			if !found {
+				// Codex reúne el TDD y el progreso previo en una sola sección.
+				_, section, found = strings.Cut(content, "Apply/Verify Context Forwarding (MANDATORY)\n")
+			}
+			if !found {
+				t.Fatal("falta la sección que reenvía el progreso anterior")
+			}
+			section, _, _ = strings.Cut(section, "\n###")
+			for _, required := range []string{
+				"the file at `artifactPaths.applyProgress` with `openspec` or `hybrid`",
+				"mem_search(query: \"sdd/{change-name}/apply-progress\", project: \"{project}\")",
+				"with `engram` or `hybrid`",
+				"In `hybrid` one copy is enough",
+				"n empty or failed Engram search never means there is no progress while the file exists",
+				"in every copy the reported store keeps, BOTH with",
+			} {
+				if !strings.Contains(section, required) {
+					t.Errorf("falta %q", required)
+				}
+			}
+			for _, old := range []string{"EXISTS at topic_key", "1. Search for existing apply-progress"} {
+				if strings.Contains(section, old) {
+					t.Errorf("todavía busca el progreso anterior solo en Engram: %q", old)
+				}
+			}
+		})
+	}
+}

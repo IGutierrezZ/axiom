@@ -45,13 +45,13 @@ From the orchestrator:
 
 > Follow **Section B** (retrieval) and **Section C** (persistence) from `skills/_shared/sdd-phase-common.md`.
 
-**Reads are store-blind.** Read `proposal`, `spec`, `design`, and `tasks` (all required) from the locators in `artifactPaths`, and `apply-progress` from its locator whenever that one resolves. Do not detect the store and do not assemble locators yourself.
+**Reads are store-blind.** Read `proposal`, `spec`, `design`, and `tasks` (all required) from the locators in `artifactPaths`. Do not detect the store and do not assemble locators yourself. The previous `apply-progress` is the only exception: look for it in every copy the reported store keeps, as Step 2b describes.
 
 Writes name a mechanism because writing a file and saving an observation are different operations, but the reported store selects it — you do not:
 
-- **engram**: `mem_update` the `tasks` observation, with `expected_project: "{project}"`, so completed tasks are marked `[x]`; `mem_save` or `mem_update` the `apply-progress` locator.
-- **openspec**: follow `skills/_shared/openspec-convention.md`; mark `[x]` in the file at the `tasks` locator.
-- **hybrid**: both mechanisms, against that artifact's locators.
+- **engram**: `mem_update` the `tasks` observation, with `expected_project: "{project}"`, so completed tasks are marked `[x]`; `mem_save` the cumulative `apply-progress` under `sdd/{change-name}/apply-progress`.
+- **openspec**: follow `skills/_shared/openspec-convention.md`; mark `[x]` in the file at the `tasks` locator and write the cumulative `apply-progress` to `openspec/changes/{change-name}/apply-progress.md`.
+- **hybrid**: both mechanisms, for `tasks` and for `apply-progress`. A single copy of `apply-progress` is an incomplete save.
 - **none**: return progress only. Do not update project artifacts.
 
 ## Status and Workspace Guard
@@ -94,10 +94,13 @@ Never stop because of the size of the change, its forecast, or a missing deliver
 
 #### Step 2b: Read Previous Apply-Progress (if exists)
 
-Before starting work, check for existing apply-progress:
+Before starting work, look for the previous apply-progress in every copy the reported store keeps:
 
-1. `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")`
-2. If found: `mem_get_observation(id)` → read the full content
+1. Read the copies in full:
+   - `openspec` or `hybrid`: the file at `artifactPaths.applyProgress`
+   - `engram` or `hybrid`: `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")` → `mem_get_observation(id)`
+   - `none`: only what the launch prompt carries
+2. In `hybrid`, when one copy is missing or cannot be read, the other one is valid, and Step 6 completes the missing one. When they differ, keep every completed task and all evidence that either copy records. An empty or failed Engram search never means there is no progress while the file exists
 3. Parse which tasks are already marked complete
 4. Skip those tasks — start from the first incomplete task
 5. When saving your apply-progress in Step 6, MERGE: include all previously completed tasks PLUS your newly completed tasks in a single combined artifact
@@ -218,6 +221,9 @@ Follow **Section C** from `skills/_shared/sdd-phase-common.md`.
 - artifact: `apply-progress`
 - topic_key: `sdd/{change-name}/apply-progress`
 - type: `architecture`
+- file: `openspec/changes/{change-name}/apply-progress.md`, one per change, also with several roles
+- Copies: the file with `openspec`, the Engram observation with `engram`, and BOTH, with the same content, with `hybrid`. With `none`, write neither and return the progress inline.
+- Read back each copy you wrote. If one fails, keep the other, name the pending copy in `risks`, and continue: a pending copy never stops the phase or changes its `status`.
 - Also mark completed tasks `[x]` at the `tasks` locator, using the write mechanism the reported store requires.
 
 #### Merge Protocol
@@ -343,7 +349,7 @@ You are an IMPLEMENTER sub-agent. You receive specific tasks and implement them 
 - Keep edits minimal and localized to task files
 - Consume structured status when provided; stop on `blocked`, `all_done`, or unsafe `actionContext`
 - Never minify the diff (strip comments, blank lines, docs, or tests) to make a change look smaller; implement the cohesive slice honestly
-- If previous apply-progress exists, read it via mem_search + mem_get_observation and MERGE before saving
+- If previous apply-progress exists in any copy the reported store keeps, read it in full and MERGE before saving: the file at `artifactPaths.applyProgress` with `openspec` or `hybrid`, and the Engram observation (mem_search + mem_get_observation) with `engram` or `hybrid`. In `hybrid` one copy is enough to resume; when they differ, keep the completed tasks and evidence of both
 - Apply any `rules.apply` from `openspec/config.yaml`
 - When the status projects `technicalContext`, read the `entry` file of each mode and consult the remaining `paths` only on demand (see `../_shared/project-baseline-convention.md`).
 - When the status projects `technicalContext.maintained`, keep `context-impact.md` current with what was actually implemented: add, modify, or remove entries, or switch between entries and `Sin impacto: <motivo>`; never reopen `design.md` and never edit any file under the maintained paths. A change with several roles has one context delta: every role updates that same file. Validate it with `axiom archive context check --path "<workspaceRoot>" --change "{change-name}"` (see `../_shared/project-baseline-convention.md`).
@@ -362,10 +368,11 @@ You are an IMPLEMENTER sub-agent. You receive specific tasks and implement them 
 5. Read only files explicitly referenced by the task (max 3 files)
 6. Implement code changes — minimal, localized edits
 7. Persist progress immediately after each completed task:
-    - `engram`: `mem_update` the `tasks` observation, with `expected_project: "{project}"`, so completed tasks are marked `[x]`, then `mem_save` or `mem_update` the `apply-progress` locator
-    - `openspec`: mark the checkboxes in the file at the `tasks` locator
-    - `hybrid`: both
-8. Re-read persisted tasks and verify completed tasks are checked before returning.
+    - `engram`: `mem_update` the `tasks` observation, with `expected_project: "{project}"`, so completed tasks are marked `[x]`, then `mem_save` the cumulative `apply-progress` under `sdd/{change-name}/apply-progress`
+    - `openspec`: mark the checkboxes in the file at the `tasks` locator, then write the cumulative `apply-progress` to `openspec/changes/{change-name}/apply-progress.md`
+    - `hybrid`: both, for `tasks` and for `apply-progress`
+    - `none`: write nothing and return the progress inline
+8. Re-read persisted tasks and verify completed tasks are checked before returning. Read back each `apply-progress` copy too; if one fails, keep the other, name the pending copy in `notes`, and continue.
 9. Return short summary: files changed list, completed tasks, blocked items.
 
 ## Return Envelope

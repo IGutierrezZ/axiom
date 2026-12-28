@@ -22,6 +22,7 @@ openspec/
         │       └── spec.md  <- Delta spec
         ├── design.md        <- from sdd-design
         ├── tasks.md         <- from sdd-tasks (updated by sdd-apply); or tasks.<role>.md per role when kickoff.yaml seals more than one role (RF-GAT-04)
+        ├── apply-progress.md <- from sdd-apply: cumulative progress of every batch; one per change, also with several roles
         ├── verify-report.md <- from sdd-verify; or verify-report.<role>.md per role (a per-role verify; `fullstack` keeps verify-report.md)
         ├── review-ledger.md <- optional judgment ledger of the single role; review-ledger.<role>.md per role (written by the orchestrator)
         ├── coverage-review.spec.md <- optional coverage review after spec (informational; never digested by a gate)
@@ -46,6 +47,7 @@ openspec/
 | sdd-design | Creates | `openspec/changes/{change-name}/design.md` |
 | sdd-tasks | Creates | `openspec/changes/{change-name}/tasks.md`, or `tasks.<role>.md` per role when `kickoff.yaml` seals more than one role |
 | sdd-apply | Updates | `openspec/changes/{change-name}/tasks.md` (marks `[x]`) |
+| sdd-apply | Creates, then merges every batch (Engram: `sdd/{change-name}/apply-progress`) | `openspec/changes/{change-name}/apply-progress.md` |
 | sdd-verify | Creates | `openspec/changes/{change-name}/verify-report.md` |
 | sdd-verify (per role) | Creates (informational; Engram: `sdd/{change-name}/verify-report/{role}`, and `sdd/{change-name}/verify-report` for `fullstack`) | `openspec/changes/{change-name}/verify-report.<role>.md` for a role other than `fullstack` |
 | orchestrator (judgment) | Writes (informational; Engram: `sdd/{change-name}/review-ledger`, and `sdd/{change-name}/review-ledger/{role}` for a role other than `fullstack`) | `openspec/changes/{change-name}/review-ledger.md`, or `review-ledger.<role>.md` for a role other than `fullstack` |
@@ -63,6 +65,7 @@ Proposal:   openspec/changes/{change-name}/proposal.md
 Specs:      openspec/changes/{change-name}/specs/  (all domain subdirectories)
 Design:     openspec/changes/{change-name}/design.md
 Tasks:      openspec/changes/{change-name}/tasks.md
+Progress:   openspec/changes/{change-name}/apply-progress.md
 Verify:     openspec/changes/{change-name}/verify-report.md
 Config:     openspec/config.yaml
 Main specs: openspec/specs/{domain}/spec.md

@@ -270,11 +270,11 @@ The gatekeeper runs in addition to the Mandatory Delegation Triggers; it never r
 Before spawning each delegated `sdd-apply` or `sdd-verify` phase:
 
 1. Resolve the exact `strict_tdd` value and `test_command` from the `artifactStore` that `axiom sdd status` reports. With `openspec` or `hybrid`, read `openspec/config.yaml` first. With `engram`, or in `hybrid` for a value the file does not declare, search `mem_search(query: "sdd-init/{project}", project: "{project}")`, then call `mem_get_observation(id)` for the matching ID and read the full project init. Search previews are not sufficient. A failed Engram search never turns off the TDD that `openspec/config.yaml` declares; if no copy can be read, STOP instead of inferring Standard Mode.
-2. Search `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")`. When it exists, call `mem_get_observation(id)` and read the full prior apply-progress before launch. Record an explicit `none` when it does not exist.
+2. Look for previous apply-progress in every copy of that `artifactStore`: the file at `artifactPaths.applyProgress` with `openspec` or `hybrid`, and `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")` followed by `mem_get_observation(id)` with `engram` or `hybrid`. Read the full prior apply-progress before launch. In `hybrid` one copy is enough; when they differ, forward the completed tasks and evidence of both. An empty or failed Engram search never means there is no progress while the file exists. Record an explicit `none` only when no copy exists.
 3. Add both resolved values to the Codex phase prompt for apply **and** verify:
    - `strict_tdd: true|false` plus the exact test command. When active, state that RED → GREEN → REFACTOR is non-negotiable and Standard Mode is forbidden.
    - `previous_apply_progress: <full prior apply-progress | none>`. Verify consumes it as evidence; apply treats it as cumulative state.
-4. For `sdd-apply`, add: `READ-MERGE-WRITE the apply-progress artifact. Preserve every prior completed task, merge this batch, and persist the full combined apply-progress. Do NOT overwrite prior progress.`
+4. For `sdd-apply`, add: `READ-MERGE-WRITE the apply-progress artifact. Preserve every prior completed task, merge this batch, and persist the full combined apply-progress in every copy the reported store keeps, BOTH with hybrid. Do NOT overwrite prior progress.`
 
 The phase result must prove that persistence contract. Refresh prior progress before every apply/verify launch; do not rely on a cached search preview or conversation history.
 

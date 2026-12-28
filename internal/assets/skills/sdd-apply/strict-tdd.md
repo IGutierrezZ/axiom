@@ -177,7 +177,7 @@ BEFORE touching production code:
 
 ## Return Summary Extension
 
-When Strict TDD Mode is active, your return summary MUST include this section:
+When Strict TDD Mode is active, your return summary MUST include this section, and so MUST the cumulative `apply-progress`, in every copy the reported store keeps:
 
 ```markdown
 ### TDD Cycle Evidence

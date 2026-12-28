@@ -118,7 +118,7 @@ Quick delegation rules:
 
 **SDD-only execution rules, after SDD was explicitly selected:**
 
-- **sdd-apply**: Read spec + design + tasks. Read max 3 files at a time. Write code changes. Mark tasks complete in tasks.md or via mem_update. Return short progress summary.
+- **sdd-apply**: Read spec + design + tasks. Read max 3 files at a time. Write code changes. Mark tasks complete and save the cumulative apply-progress in every copy the reported store keeps: files, Engram, or BOTH with `hybrid`. Return short progress summary.
 - **sdd-verify**: Read spec + apply-progress. Inspect changed files listed. Run tests if provided. Return PASS/FAIL per acceptance criterion.
 
 SDD phases (short): proposal -> spec -> design -> tasks -> apply -> verify -> archive

@@ -25,12 +25,12 @@ PERSISTENCE:
 Follow `{{AXIOM_SKILLS_DIR}}/_shared/persistence-contract.md` for the reported `artifactStore`. With `hybrid`, write BOTH copies, the files and the Engram observation, and read each one back. If one write fails, keep the other and report the missing copy as partial persistence.
 Read each dependency at the locator native status reports in `artifactPaths`: a path is read as a file; a topic key needs mem_search followed by mem_get_observation(id), because mem_search returns 300-char PREVIEWS, not full content.
 Required: spec, design, and tasks (topic keys `sdd/{change-name}/spec`, `sdd/{change-name}/design`, `sdd/{change-name}/tasks`).
-Previous progress, before starting work: if apply-progress exists (topic key `sdd/{change-name}/apply-progress`), read it in full, skip completed tasks, and MERGE it when saving.
-Files copy: mark each completed task [x] in the tasks file and save the progress report as `apply-progress.md` in the change folder.
+Previous progress, before starting work: look for apply-progress in every copy the reported store keeps, the file at `artifactPaths.applyProgress` and the topic key `sdd/{change-name}/apply-progress`. With `hybrid`, one copy is enough when the other is missing. Read it in full, skip completed tasks, and MERGE it when saving.
+Files copy: mark each completed task [x] in the tasks file and save the cumulative progress report as `openspec/changes/{change-name}/apply-progress.md`.
 Engram copy, as you complete tasks:
   mem_search(query: "sdd/{change-name}/tasks", project: "{project}") → tasks_id
   mem_update(id: {tasks_id}, expected_project: "{project}", content: "{updated tasks with [x] marks}")
-  mem_save(title: "sdd/{change-name}/apply-progress", topic_key: "sdd/{change-name}/apply-progress", type: "architecture", project: "{project}", capture_prompt: false, content: "{progress report}")
+  mem_save(title: "sdd/{change-name}/apply-progress", topic_key: "sdd/{change-name}/apply-progress", type: "architecture", project: "{project}", capture_prompt: false, content: "{cumulative progress report}")
   Set capture_prompt: false when the Engram tool schema supports it; if an older schema rejects or does not expose the field, omit it rather than failing.
 
 For each task:

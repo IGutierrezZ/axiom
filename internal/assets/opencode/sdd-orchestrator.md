@@ -295,9 +295,9 @@ When launching `sdd-apply` or `sdd-verify`, the orchestrator MUST:
 
 When launching `sdd-apply` for a continuation batch:
 
-1. Search for existing apply-progress: `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")`
-2. If found, add: `"PREVIOUS APPLY-PROGRESS EXISTS at topic_key 'sdd/{change-name}/apply-progress'. You MUST read it first via mem_search + mem_get_observation, merge your new progress with the existing progress, and save the combined result. Do NOT overwrite - MERGE."`
-3. If not found, no extra instruction is needed
+1. Look for previous apply-progress in every copy of the `artifactStore` that `axiom sdd status` reports: the file at `artifactPaths.applyProgress` with `openspec` or `hybrid`, and `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")` with `engram` or `hybrid`. In `hybrid` one copy is enough; an empty or failed Engram search never means there is no progress while the file exists.
+2. If any copy exists, add: `"PREVIOUS APPLY-PROGRESS EXISTS at {every copy found: file path, topic key 'sdd/{change-name}/apply-progress'}. You MUST read it in full first (a topic key needs mem_search + mem_get_observation), merge your new progress with the existing progress, and save the combined result in every copy the reported store keeps, BOTH with hybrid. Do NOT overwrite - MERGE."`
+3. If no copy exists, no extra instruction is needed
 
 #### Engram Topic Key Format
 

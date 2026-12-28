@@ -38,6 +38,8 @@ For each artifact your phase requires, read its locator:
 
 A required locator reported as `<unresolved>` means the artifact does not exist. Report it as a blocker. Never substitute another store's copy, and never go looking for one.
 
+**The only exception is `apply-progress` in `hybrid`**, because it is cumulative: read both the file at `artifactPaths.applyProgress` and the observation `sdd/{change-name}/apply-progress`. One copy is enough when the other is missing or cannot be read. Neither copy means no batch has been saved yet, not a blocker.
+
 ## C. Artifact Persistence
 
 Every artifact-producing phase other than the output-only `sdd-research` collector MUST persist it. Skipping this BREAKS the pipeline — downstream phases will not find your output.
