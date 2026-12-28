@@ -41,9 +41,9 @@ En Axiom los artefactos SDD se guardan siempre en OpenSpec y en Engram (RF-PRE-1
 
 Ruta de todas: directa en línea; son textos ya localizados. Previsión: unas 150 líneas sin contar los golden, una PR.
 
-- [ ] **T1.** La regla de las dos copias en todos los orquestadores, con su prueba (H-265).
-- [ ] **T2.** Antigravity pasa las referencias del almacén informado (H-264).
-- [ ] **T3.** Spec viva, comprobaciones y evidencia.
+- [x] **T1.** La regla de las dos copias en todos los orquestadores, con su prueba (H-265).
+- [x] **T2.** Antigravity pasa las referencias del almacén informado (H-264).
+- [x] **T3.** Spec viva, comprobaciones y evidencia.
 
 ## Criterios de aceptación
 
@@ -59,7 +59,7 @@ Ruta de todas: directa en línea; son textos ya localizados. Previsión: unas 15
 ```openspec
 ## ADDED Requirements
 
-### Requirement: La Comprobación entre Fases Exige Todas las Copias del Almacén (prov:PRE:1)
+### Requirement: La Comprobación entre Fases Exige Todas las Copias del Almacén (RF-PRE-21)
 
 Cuando termina una fase que guarda un artefacto en el cambio, y antes de mostrar su resultado o lanzar la siguiente, el orquestador SDD DEBE comprobar que existe cada copia que guarda el almacén que informa `axiom sdd status` y que es la de esa ejecución: el fichero con `openspec` e `hybrid`, y la observación con `engram` e `hybrid`. Con `hybrid`, una sola copia NO DEBE bastar. La comprobación DEBE hacerse en los dos ritmos, automático e interactivo, y NO DEBE exigir cargar los dos cuerpos para compararlos.
 
@@ -86,3 +86,18 @@ Si Engram no está disponible o la fase declaró su copia como pendiente, el orq
 ## Progreso
 
 - 2026-12-28: worktree creado sobre `main` `88602b83a`; documento creado.
+- 2026-12-28: T1 (commit `ba8c58331`). Prueba nueva `TestArtifactCopyCheckRunsInBothModesOnEveryRuntime`, sobre los once runtimes. Los textos de la rama la cumplen y los de `main` fallan en todos: no tienen la sección. Los golden se editaron con un script, con el mismo cambio que sus fuentes; el JSON de OpenCode sigue siendo válido.
+- 2026-12-28: T2 (commit `d4c13ef70`). Prueba nueva `TestNoRuntimeTakesArtifactReferencesOnlyFromEngram`; con el texto de `main` falla en Antigravity.
+- 2026-12-28: T3. Spec integrada. `gofmt`, `go vet` de `internal/assets` e `internal/components/sdd` y `scripts/deadcode-ratchet.sh`, limpios. **Pendiente:** ejecutar las pruebas (CI de la PR) y observar la comprobación en un ciclo SDD real; las pruebas solo fijan el texto.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:PRE:1
+    definitive: RF-PRE-21
+    capability: sdd-preflight-configuration
+    requirement: La Comprobación entre Fases Exige Todas las Copias del Almacén (RF-PRE-21)
+```

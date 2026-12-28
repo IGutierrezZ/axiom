@@ -1028,3 +1028,26 @@ El progreso anterior DEBE buscarse en el almacén informado: el fichero de `arti
 - **CUANDO** `sdd-apply` guarda el progreso
 - **ENTONCES** escribe `apply-progress.md` y no llama a Engram
 
+### Requirement: La Comprobación entre Fases Exige Todas las Copias del Almacén (RF-PRE-21)
+
+Cuando termina una fase que guarda un artefacto en el cambio, y antes de mostrar su resultado o lanzar la siguiente, el orquestador SDD DEBE comprobar que existe cada copia que guarda el almacén que informa `axiom sdd status` y que es la de esa ejecución: el fichero con `openspec` e `hybrid`, y la observación con `engram` e `hybrid`. Con `hybrid`, una sola copia NO DEBE bastar. La comprobación DEBE hacerse en los dos ritmos, automático e interactivo, y NO DEBE exigir cargar los dos cuerpos para compararlos.
+
+Si Engram no está disponible o la fase declaró su copia como pendiente, el orquestador DEBE nombrar la copia pendiente y seguir; eso por sí solo NO DEBE contar como un fallo de la fase, aunque esta termine en `partial` solo por ese motivo. Si falta una copia que la fase no declaró, DEBE relanzar la fase una sola vez para completarla desde la que existe, sin rehacer el trabajo. Si después sigue faltando el fichero, DEBE detenerse e informar; si solo falta la de Engram, DEBE declararla pendiente y seguir. Si no existe ninguna copia, la fase DEBE tratarse como fallida. Las referencias de los artefactos que recibe cada fase DEBEN salir del almacén y las rutas que informa el estado, nunca solo de Engram. Esta regla DEBE estar en los orquestadores de todos los runtimes.
+
+#### Scenario: Una fase deja una sola copia sin avisar
+- **DADO** un cambio `hybrid` cuya fase terminó con éxito y guardó el artefacto solo en Engram
+- **CUANDO** el orquestador la comprueba, en cualquiera de los dos ritmos
+- **ENTONCES** relanza la fase una vez para escribir el fichero desde la observación, sin rehacer el trabajo
+- **Y** no lanza la fase siguiente mientras falte el fichero
+
+#### Scenario: Engram no está disponible
+- **DADO** un cambio `hybrid` y una fase que guardó el fichero y declaró pendiente la copia de Engram
+- **CUANDO** el orquestador la comprueba
+- **ENTONCES** nombra la copia pendiente y sigue
+- **Y** no repite la fase ni la da por fallida
+
+#### Scenario: Un proyecto multirepo, siempre interactivo
+- **DADO** un proyecto `multirepo`
+- **CUANDO** termina una fase
+- **ENTONCES** el orquestador comprueba las dos copias antes de mostrar el resultado y preguntar si se continúa
+
