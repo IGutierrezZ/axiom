@@ -79,6 +79,10 @@ Use the platform's native bounded worker for delegated-direct work; reserve `sdd
 
 {{AXIOM_SDD_SECTION:Automatic Mode Gatekeeper (MANDATORY)}}
 
+### Artifact Copy Check (MANDATORY)
+
+{{AXIOM_SDD_SECTION:Artifact Copy Check (MANDATORY)}}
+
 ### Artifact Store Mode
 
 {{AXIOM_SDD_SECTION:Artifact Store Mode}}

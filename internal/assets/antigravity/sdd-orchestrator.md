@@ -150,7 +150,7 @@ In **Automatic** mode the orchestrator is the gatekeeper between phases. The gat
 **What the gatekeeper checks (every phase, against the Result Contract):**
 
 - **Contract conformance:** the phase returned `status`, `executive_summary`, `artifacts`, `next_recommended`, `risks`, and `skill_resolution`, and `status` indicates success (not partial, failed, or blocked).
-- **Artifact existence:** the declared artifact actually exists and is readable in the active backend — read it back (engram: `mem_search` + `mem_get_observation` on the topic key; openspec: read the file path). A phase that reports success but produced no retrievable artifact FAILS the gate.
+- **Artifact existence:** the declared artifact actually exists and is readable, and it passes the `Artifact Copy Check` in every copy the reported `artifactStore` keeps. Read one copy back to validate its content. A phase that reports success but produced no retrievable artifact FAILS the gate.
 - **No hallucination:** every file path, symbol, command, or artifact the phase claims it created or referenced must actually exist; spot-check the concrete claims. A referenced path that does not resolve FAILS the gate. A path the artifact explicitly marks as planned (to be created by a later apply) is not required to exist yet; only paths claimed as already created or read must resolve.
 - **No drift from inputs:** the output is consistent with the phase's required inputs per the Dependency Graph — spec stays within the proposal's scope, design answers the proposal, tasks cover spec and design, apply implements the tasks. Invented requirements, scope creep, or dropped requirements FAIL the gate.
 - **Routing coherence:** `next_recommended` follows the Dependency Graph and `risks` are within tolerance (no unaddressed CRITICAL).
@@ -166,6 +166,10 @@ In **Automatic** mode the orchestrator is the gatekeeper between phases. The gat
 **On gate FAIL:** re-run the same phase exactly once with corrective feedback that names the specific failures the gatekeeper found (do not blanket-retry). Re-run the gate on the new result. If it passes, continue the chain. If it fails again, STOP the automatic chain and surface a report to the user naming the phase, what the gatekeeper caught, both attempts, and the recommended fix. Do not advance to dependent phases on a failed gate — a bad artifact compounds downstream.
 
 The gatekeeper runs in addition to the Mandatory Delegation Triggers; it never relaxes them and never auto-marks anything reviewed in engram.
+
+### Artifact Copy Check (MANDATORY)
+
+{{AXIOM_SDD_SECTION:Artifact Copy Check (MANDATORY)}}
 
 ### Artifact Store Mode
 
@@ -274,7 +278,7 @@ SDD phases run in dynamically defined phase subagents. The orchestrator provides
 | `sdd-verify` | spec + tasks + **apply-progress** | `verify-report` |
 | `sdd-archive` | all artifacts | `archive-report` |
 
-For phases with required dependencies, retrieve artifact references from Engram using topic keys before invoking the phase. Pass artifact references (topic keys), NOT full content. The phase subagent retrieves full content only when actively working on that phase — do not inline entire specs or designs into the orchestrator conversation. Do NOT rely on conversation history alone — conversation context is lossy across sessions.
+For phases with required dependencies, pass the `artifactStore` and `artifactPaths` that `axiom sdd status` reports before invoking the phase: file paths with `openspec` or `hybrid`, topic keys with `engram`. Never look for those references only in Engram. Pass artifact references, NOT full content. The phase subagent retrieves full content only when actively working on that phase — do not inline entire specs or designs into the orchestrator conversation. Do NOT rely on conversation history alone — conversation context is lossy across sessions.
 
 #### Archive Final-State Handoff (MANDATORY)
 

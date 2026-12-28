@@ -47,6 +47,7 @@ var orchestratorSectionDriftRatchet = []struct {
 	{"SDD Workflow (Spec-Driven Development)", 2},
 	{"Native SDD Dispatcher Guard", 1},
 	{"SDD Independent Review", 1},
+	{"Artifact Copy Check (MANDATORY)", 1},
 }
 
 var orchestratorHeading = regexp.MustCompile(`(?m)^#{2,3} .+$`)

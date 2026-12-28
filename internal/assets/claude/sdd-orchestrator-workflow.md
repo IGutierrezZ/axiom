@@ -79,7 +79,7 @@ In Automatic mode, the orchestrator validates every delegated phase result befor
 Gate checks:
 
 - **Contract conformance:** returned `status`, `executive_summary`, `artifacts`, `next_recommended`, `risks`, and `skill_resolution`; status is not partial/failed/blocked.
-- **Artifact existence:** declared artifact is readable in the active backend.
+- **Artifact existence:** declared artifact is readable and passes the `Artifact Copy Check` in every copy the reported `artifactStore` keeps.
 - **No hallucination:** claimed files, symbols, commands, and artifacts exist.
 - **No drift from inputs:** proposal/spec/design/tasks/apply outputs stay consistent with their dependencies.
 - **Routing coherence:** `next_recommended` follows the dependency graph and no unaddressed CRITICAL risk remains.
@@ -91,6 +91,14 @@ Hybrid validation:
 - Escalate to fresh-context review when an inline gate smells wrong.
 
 On gate failure, re-run the same phase exactly once with specific corrective feedback. If the second result fails, STOP the automatic chain and report; do not advance dependent phases.
+
+### Artifact Copy Check (MANDATORY)
+
+This check runs after every phase, in both execution modes, **Automatic** and **Interactive**. When a phase that saves an artifact in the change returns, and before you show its result or launch the next phase, confirm that every copy the reported `artifactStore` keeps exists and comes from this run, without loading both bodies just to compare them: the file with `openspec` or `hybrid`, and the `sdd/{change-name}/{artifact}` observation, found with `mem_search`, with `engram` or `hybrid`. With `hybrid`, one copy is not enough.
+
+- Engram is unavailable, or the phase reported its Engram copy as pending: name the pending copy to the person and continue. That alone never fails the phase, even when it returned `partial` only for that reason.
+- A copy is missing and the phase did not report it: relaunch the phase once, only to save the missing copy from the one that exists, without redoing its work. If the file is still missing, STOP and report it; if only the Engram copy is, report it as pending and continue.
+- No copy exists: the phase produced no artifact; treat it as failed.
 
 ### Artifact Store Mode
 
