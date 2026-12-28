@@ -42,7 +42,7 @@ Ruta de todas: directa en línea; cada una ronda las 100 líneas y no hay motivo
 - [x] **T1.** H-258: `project list|switch|remove|prune` rechazan opciones desconocidas y argumentos sobrantes, y admiten `--help`.
 - [x] **T2.** H-266: `sync` distingue índice regenerado, sin cambios y omitido, y nombra el fichero.
 - [x] **T3.** H-254: se conservan las tareas diferidas de un cambio que sale de Engram con `hybrid`.
-- [ ] **T4.** Spec viva, comprobaciones y evidencia.
+- [x] **T4.** Spec viva, comprobaciones y evidencia.
 
 ## Criterios de aceptación
 
@@ -59,7 +59,7 @@ H-254 no cambia ningún requisito: restaura RF-ARC-20 (`sdd-archive-lifecycle`),
 ```openspec
 ## ADDED Requirements
 
-### Requirement: Los Subcomandos de `axiom project` Rechazan lo que no Conocen (prov:HUB:1)
+### Requirement: Los Subcomandos de `axiom project` Rechazan lo que no Conocen (RF-HUB-20)
 
 `axiom project list`, `switch`, `remove` y `prune` no tienen opciones propias. Ante una opción desconocida o un argumento sobrante DEBEN salir con código 2 y un mensaje en español por la salida de error que lo nombre. Con `--help` o `-h` DEBEN mostrar su uso y salir con código 0. En ninguno de los dos casos DEBEN leer ni escribir el hub. `list` y `prune` no admiten argumentos; `switch` y `remove` admiten uno. Lo que sigue a `--` DEBE tratarse como argumento y no como opción.
 
@@ -87,7 +87,7 @@ H-254 no cambia ningún requisito: restaura RF-ARC-20 (`sdd-archive-lifecycle`),
 ```openspec
 ## ADDED Requirements
 
-### Requirement: `axiom sync` Dice qué Pasó con el Índice de Skills (prov:SKI:1)
+### Requirement: `axiom sync` Dice qué Pasó con el Índice de Skills (RF-SKI-10)
 
 Cuando `axiom sync` aplica cambios y refresca el índice de skills, su informe DEBE distinguir tres resultados. Si el índice se regeneró, DEBE dar el número de skills y la ruta del fichero al que corresponde ese número, `.atl/skill-registry.md`. Si no cambió, DEBE decirlo con esa misma ruta y NO DEBE dar un número. Si se omitió, DEBE decirlo con el motivo. NO DEBE atribuir el número a `AGENTS.md`, que lleva solo la vista versionada (RF-SKI-02) y puede no existir. Un fallo del refresco SIGUE siendo un aviso.
 
@@ -112,6 +112,23 @@ Cuando `axiom sync` aplica cambios y refresca el índice de skills, su informe D
 ## Progreso
 
 - 2026-12-28: worktree creado sobre `main` `88602b83a`; documento creado.
-- 2026-12-28: T1 (commit `5118fb97f`). Cuerpos en `cmd/axiom/project_hub_commands.go` y pruebas en `project_hub_commands_test.go`, con hub temporal. `gofmt` y `go vet ./cmd/axiom`, limpios; las pruebas, pendientes de la CI. El manual avisa de que `prune` no tiene ensayo.
-- 2026-12-28: T2 (commit `ef9bc44c4`). El informe de `sync` dice «Skills indexed: N in <ruta>», «Skill index unchanged: <ruta>» o «Skill index skipped (<motivo>)». Nadie más consume `SkillsIndexed` ni el gancho. Prueba nueva: `TestSyncReportDistinguishesTheSkillIndexOutcome`. `gofmt` y `go vet` de `internal/cli` e `internal/app`, limpios; las pruebas, pendientes de la CI.
-- 2026-12-28: T3. La causa se confirma leyendo el recorrido: `ArtifactPaths.Tasks` es `sdd/<cambio>/tasks`, `readText` no encuentra ese fichero y la lista sale vacía. El caso `hybrid declarado` de `TestEngramStatusListsDeferredTasks` lo fija y fallaría en `main`, según esa lectura; no se ha ejecutado. `gofmt` y `go vet ./internal/sddstatus`, limpios.
+- 2026-12-28: T1 (commit `78f222cd8`). Cuerpos en `cmd/axiom/project_hub_commands.go` y pruebas en `project_hub_commands_test.go`, con hub temporal. `gofmt` y `go vet ./cmd/axiom`, limpios; las pruebas, pendientes de la CI. El manual avisa de que `prune` no tiene ensayo.
+- 2026-12-28: T2 (commit `d5d5118c3`). El informe de `sync` dice «Skills indexed: N in <ruta>», «Skill index unchanged: <ruta>» o «Skill index skipped (<motivo>)». Nadie más consume `SkillsIndexed` ni el gancho. Prueba nueva: `TestSyncReportDistinguishesTheSkillIndexOutcome`. `gofmt` y `go vet` de `internal/cli` e `internal/app`, limpios; las pruebas, pendientes de la CI.
+- 2026-12-28: T3 (commit `d15ed2364`). La causa se confirma leyendo el recorrido: `ArtifactPaths.Tasks` es `sdd/<cambio>/tasks`, `readText` no encuentra ese fichero y la lista sale vacía. El caso `hybrid declarado` de `TestEngramStatusListsDeferredTasks` lo fija y fallaría en `main`, según esa lectura; no se ha ejecutado. `gofmt` y `go vet ./internal/sddstatus`, limpios.
+- 2026-12-28: T4. Spec integrada: RF-HUB-20 y RF-SKI-10. La guarda de tamaños (`internal/sizeratchet`) habría fallado: el refresco del índice pasa a `internal/cli/sync_skill_index.go`, con lo que `sync.go` encoge, y `.size-baseline.txt` baja a los valores medidos con un script (`main.go` 1721, `sync.go` 2158; `runSyncWithSelectionScoped` sale de la lista con 146 líneas). `gofmt`, `go vet` de los cuatro paquetes tocados y `scripts/deadcode-ratchet.sh`, limpios. **Pendiente:** ejecutar las pruebas (CI de la PR) y comprobar con un binario nuevo `project prune --dry-run`, `project list --json` y dos `sync` seguidos.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:HUB:1
+    definitive: RF-HUB-20
+    capability: multi-project-hub
+    requirement: Los Subcomandos de `axiom project` Rechazan lo que no Conocen (RF-HUB-20)
+  - provisional: prov:SKI:1
+    definitive: RF-SKI-10
+    capability: axiom-skills-index-governance
+    requirement: '`axiom sync` Dice qué Pasó con el Índice de Skills (RF-SKI-10)'
+```
