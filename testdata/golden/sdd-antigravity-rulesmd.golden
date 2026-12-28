@@ -467,9 +467,9 @@ The orchestrator resolves TDD status ONCE per session (at first apply/verify lau
 
 When invoking `sdd-apply` for a continuation batch (not the first batch):
 
-1. Search for existing apply-progress: `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")`
-2. If found, instruct the `sdd-apply` subagent to read it first via `mem_search` + `mem_get_observation`, merge new progress with existing progress, and save the combined result. Do NOT overwrite — MERGE.
-3. If not found (first batch), no special handling needed.
+1. Look for previous apply-progress in every copy of the `artifactStore` that `axiom sdd status` reports: the file at `artifactPaths.applyProgress` with `openspec` or `hybrid`, and `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")` with `engram` or `hybrid`. In `hybrid` one copy is enough; an empty or failed Engram search never means there is no progress while the file exists.
+2. If any copy exists, tell the `sdd-apply` subagent which copies you found and instruct it to read them in full first (a topic key needs `mem_search` + `mem_get_observation`), merge new progress with existing progress, and save the combined result in every copy the reported store keeps, BOTH with `hybrid`. Do NOT overwrite — MERGE.
+3. If no copy exists (first batch), no special handling needed.
 
 This prevents progress loss across batches. Read-merge-write is mandatory for continuation batches.
 

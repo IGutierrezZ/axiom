@@ -174,7 +174,7 @@ When launching `sdd-apply` or `sdd-verify`, resolve `strict_tdd` and the test co
 
 ### Apply-Progress Continuity (MANDATORY)
 
-When launching `sdd-apply` after prior batches, search for `sdd/{change-name}/apply-progress`. If it exists, tell the sub-agent to read it first, merge new progress into it, and save the combined result. Do not overwrite.
+When launching `sdd-apply` after prior batches, look for previous apply-progress in every copy of the `artifactStore` that `axiom sdd status` reports: the file at `artifactPaths.applyProgress` with `openspec` or `hybrid`, and `mem_search(query: "sdd/{change-name}/apply-progress", project: "{project}")` with `engram` or `hybrid`. In `hybrid` one copy is enough; an empty or failed Engram search never means there is no progress while the file exists. If any copy exists, tell the sub-agent which ones you found and to read them in full first, merge new progress into them, and save the combined result in every copy the reported store keeps, BOTH with `hybrid`. Do not overwrite.
 
 ### Archive Final-State Handoff (MANDATORY)
 
