@@ -10,14 +10,17 @@ import (
 	"github.com/IGutierrezZ/axiom/v4/internal/workspace/workspacetest"
 )
 
-// slowGatesGateway es la pasarela doble con una parada que tarda delay en resolverse.
+// slowGatesGateway es la pasarela doble con una parada que se resuelve cuando ya se agotó el límite
+// de la ronda. Espera al contexto y no un tiempo fijo, para no depender de la carga del equipo (H-253).
 type slowGatesGateway struct {
 	*fakeGatesGateway
-	delay time.Duration
 }
 
 func (g slowGatesGateway) Stop(ctx context.Context, cwd, change string) (sddgate.GateStop, error) {
-	time.Sleep(g.delay)
+	select {
+	case <-ctx.Done():
+	case <-time.After(30 * time.Second): // sin límite en el contexto, la prueba falla en vez de colgarse
+	}
 	return g.fakeGatesGateway.Stop(ctx, cwd, change)
 }
 
@@ -35,8 +38,9 @@ func TestIncrementsListingStatusHasATimeBudgetPerRound(t *testing.T) {
 	}
 	svc := NewServiceWithHub(ws.Master, nil)
 	fake := &fakeGatesGateway{stop: gateStopFor("", "spec")}
-	svc.SetGatesGateway(slowGatesGateway{fakeGatesGateway: fake, delay: 60 * time.Millisecond})
-	svc.listingStatusBudget = 40 * time.Millisecond
+	svc.SetGatesGateway(slowGatesGateway{fakeGatesGateway: fake})
+	// El límite empieza antes de leer las carpetas: debe sobrar para llegar a la primera consulta.
+	svc.listingStatusBudget = time.Second
 
 	resolved := func() int {
 		list, _, err := svc.GetIncrements()

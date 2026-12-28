@@ -369,6 +369,7 @@ switch ($Verb) {
         Info "Esperando a que la PR de $branch se pueda fusionar (consulta cada $poll s)..."
         $state = ''
         $errors = 0
+        $checksWarning = ''
         for ($i = 1; $i -le $limit; $i++) {
             # `state` distingue una PR abierta de una fusionada o cerrada, cuyo `mergeStateStatus`
             # nunca llega a CLEAN: sin él, `wait` agotaba las consultas sin decir nada. La expresión
@@ -414,10 +415,25 @@ switch ($Verb) {
                 'BEHIND' { Fail "La PR de $branch está desfasada de su base y la política exige actualizarla." }
                 'DRAFT'  { Fail "La PR de $branch es un borrador: márcala como lista para revisión." }
             }
-            $failed = @(@(& gh pr checks $branch --repo $ghRepo --required --json name,bucket --jq '.[] | select(.bucket == "fail" or .bucket == "cancel") | .name' 2>$null) |
-                Where-Object { "$_".Trim() })
+            # H-252: la misma expresión sin comillas de Show-FailedChecks. Mandan las filas, no el código
+            # de salida: `gh` sale con error y sin filas mientras no hay checks obligatorios, que es normal.
+            $output = @(& gh pr checks $branch --repo $ghRepo --required --json 'name,bucket' --jq '.[] | [.bucket, .name] | @tsv' 2>&1)
+            $checksCode = $LASTEXITCODE
+            $rows = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] -and "$_".Trim() })
+            $failed = @($rows | ForEach-Object {
+                $bucket, $name = "$_" -split "`t", 2
+                if ($name -and $bucket -in 'fail', 'cancel') { $name }
+            })
             if ($failed.Count -gt 0) {
                 Fail "Falló un check obligatorio de la PR de $branch`: $($failed -join ', ')."
+            }
+            if ($checksCode -ne 0 -and $rows.Count -eq 0) {
+                $reason = (@($output | ForEach-Object { "$_".Trim() }) -join ' ').Trim()
+                # El mismo motivo se avisa una sola vez, no en cada consulta.
+                if ($reason -notmatch 'no (required )?checks reported' -and $reason -ne $checksWarning) {
+                    Warn "No he podido consultar los checks obligatorios de la PR de $branch`: $reason. Se sigue esperando."
+                    $checksWarning = $reason
+                }
             }
             if ($i -lt $limit) { Start-Sleep -Seconds $poll }
         }
