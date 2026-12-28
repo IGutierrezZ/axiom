@@ -29,7 +29,8 @@ If all gates pass, launch the hidden `sdd-apply` sub-agent with:
 
 - The resolved artifact store from session preflight; do not hardcode Engram.
 - The structured status: schemaName, planningHome/changeRoot, artifactPaths/contextFiles, task progress, applyState, dependency states, and actionContext.
-- References to the spec, design, tasks, and any apply-progress artifacts.
+- References to the spec, design, and tasks artifacts, and to every existing apply-progress copy: the file at `artifactPaths.applyProgress` with `openspec` or `hybrid`, and the topic key `sdd/{change-name}/apply-progress` with `engram` or `hybrid`.
+- The order to save the cumulative apply-progress in every copy the reported store keeps, BOTH with `hybrid`, and to report a copy that fails as pending.
 - The resolved `delivery_strategy` and, when `chained`, its `chain_strategy`.
 - Strict TDD instructions if `sdd-init` detected strict TDD.
 

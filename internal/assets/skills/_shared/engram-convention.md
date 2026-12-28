@@ -26,7 +26,7 @@ Set `capture_prompt: false` when the Engram tool schema supports it; if an older
 | `spec` | sdd-spec | Delta specifications (all domains concatenated) |
 | `design` | sdd-design | Technical design |
 | `tasks` | sdd-tasks | Task breakdown |
-| `apply-progress` | sdd-apply | Implementation progress (one per batch) |
+| `apply-progress` | sdd-apply | Implementation progress (one per change, cumulative across batches) |
 | `verify-report` | sdd-verify | Verification report |
 | `archive-report` | sdd-archive | Archive closure with lineage |
 | `state` | orchestrator | Optional recovery hint; actual artifacts remain authoritative |

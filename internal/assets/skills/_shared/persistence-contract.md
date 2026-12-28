@@ -37,7 +37,7 @@ Engram uses `topic_key`-based upserts. Re-running a phase for the same change **
 
 ### Hybrid Mode
 
-Use the declared `artifactStore` and resolved `artifactPaths` from the orchestrator, as defined in `sdd-phase-common.md`. Read each resolved locator, not an Engram-first or filesystem fallback. Never silently substitute another store's copy.
+Use the declared `artifactStore` and resolved `artifactPaths` from the orchestrator, as defined in `sdd-phase-common.md`. Read each resolved locator, not an Engram-first or filesystem fallback. Never silently substitute another store's copy. The only exception is `apply-progress`, described under Recovery.
 
 Attempt both declared writes, following the Engram and OpenSpec conventions, and read back each successful write. Hybrid writes are not atomic: preserve successful writes, report any failed or unavailable mirror as partial, and name the outstanding locator. Do not claim synchronization or roll back valid progress. Preserve both versions of a genuine content conflict; ask only when it affects the next decision.
 
@@ -50,6 +50,8 @@ The output-only collector returns findings to the orchestrator. Persist useful r
 Recover from native status and the actual artifacts at its resolved locators, including full `mem_get_observation` content for topic keys. Existing `state.yaml` and `sdd/{change-name}/state` snapshots are optional recovery hints, not required per-phase writes or a second state authority. Missing or stale snapshots do not replace actual task progress or archive closure. Preserve existing snapshots, including `dependsOn` metadata, and historical artifacts.
 
 READ-MERGE-WRITE cumulative tasks and apply-progress: retrieve the full current artifact, preserve prior completed and unrelated work, merge this batch, then persist and read back the full result.
+
+`apply-progress` is one artifact per change, also with several roles: the file `openspec/changes/{change-name}/apply-progress.md` and the observation `sdd/{change-name}/apply-progress`. In `hybrid`, look for the previous progress in both copies. If one is missing or cannot be read, the other one is valid, and the next save completes the missing copy. If they differ, keep every completed task and all evidence that either records. A copy that cannot be written is reported as pending and never stops the phase.
 
 ## Common Rules
 
