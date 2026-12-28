@@ -41,7 +41,7 @@ Ruta de todas: directa en línea; cada una ronda las 100 líneas y no hay motivo
 
 - [x] **T1.** H-258: `project list|switch|remove|prune` rechazan opciones desconocidas y argumentos sobrantes, y admiten `--help`.
 - [x] **T2.** H-266: `sync` distingue índice regenerado, sin cambios y omitido, y nombra el fichero.
-- [ ] **T3.** H-254: se conservan las tareas diferidas de un cambio que sale de Engram con `hybrid`.
+- [x] **T3.** H-254: se conservan las tareas diferidas de un cambio que sale de Engram con `hybrid`.
 - [ ] **T4.** Spec viva, comprobaciones y evidencia.
 
 ## Criterios de aceptación
@@ -113,4 +113,5 @@ Cuando `axiom sync` aplica cambios y refresca el índice de skills, su informe D
 
 - 2026-12-28: worktree creado sobre `main` `88602b83a`; documento creado.
 - 2026-12-28: T1 (commit `5118fb97f`). Cuerpos en `cmd/axiom/project_hub_commands.go` y pruebas en `project_hub_commands_test.go`, con hub temporal. `gofmt` y `go vet ./cmd/axiom`, limpios; las pruebas, pendientes de la CI. El manual avisa de que `prune` no tiene ensayo.
-- 2026-12-28: T2. El informe de `sync` dice «Skills indexed: N in <ruta>», «Skill index unchanged: <ruta>» o «Skill index skipped (<motivo>)». Nadie más consume `SkillsIndexed` ni el gancho. Prueba nueva: `TestSyncReportDistinguishesTheSkillIndexOutcome`. `gofmt` y `go vet` de `internal/cli` e `internal/app`, limpios; las pruebas, pendientes de la CI.
+- 2026-12-28: T2 (commit `ef9bc44c4`). El informe de `sync` dice «Skills indexed: N in <ruta>», «Skill index unchanged: <ruta>» o «Skill index skipped (<motivo>)». Nadie más consume `SkillsIndexed` ni el gancho. Prueba nueva: `TestSyncReportDistinguishesTheSkillIndexOutcome`. `gofmt` y `go vet` de `internal/cli` e `internal/app`, limpios; las pruebas, pendientes de la CI.
+- 2026-12-28: T3. La causa se confirma leyendo el recorrido: `ArtifactPaths.Tasks` es `sdd/<cambio>/tasks`, `readText` no encuentra ese fichero y la lista sale vacía. El caso `hybrid declarado` de `TestEngramStatusListsDeferredTasks` lo fija y fallaría en `main`, según esa lectura; no se ha ejecutado. `gofmt` y `go vet ./internal/sddstatus`, limpios.

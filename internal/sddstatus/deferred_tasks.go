@@ -1,6 +1,8 @@
 package sddstatus
 
 import (
+	"strings"
+
 	"github.com/IGutierrezZ/axiom/v4/internal/kickoff"
 	"github.com/IGutierrezZ/axiom/v4/internal/multirole"
 )
@@ -53,10 +55,12 @@ func scanTaskPlan(content string) (TaskProgress, []DeferredTask) {
 }
 
 // decorateDeferredTasks lists the deferred tasks of the change's task files (H-42/H-45) with the
-// state the integration gate gives them. The Engram store has no task files: resolveEngramStatus
-// lists them from the tasks observation's text (H-87), and this decorator keeps that list.
+// state the integration gate gives them. A change resolved from Engram has no task files:
+// resolveEngramStatus lists them from the tasks observation's text (H-87), and this decorator keeps
+// that list. The change root tells where it was resolved from; the store does not, because a declared
+// hybrid is reported as such also for a change that only exists in Engram (H-254).
 func decorateDeferredTasks(status *Status) {
-	if status.ArtifactStore == ArtifactStoreEngram {
+	if status.ChangeRoot != nil && strings.HasPrefix(*status.ChangeRoot, "engram:") {
 		return
 	}
 	status.DeferredTasks = deferredTasksOf(roleTaskPlans(status.ArtifactPaths.Tasks), status.Governance)
