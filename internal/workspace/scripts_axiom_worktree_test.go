@@ -159,11 +159,12 @@ case "$1 $2" in
 esac
 `
 	// `pr view` devuelve, consulta a consulta, los estados de AXIOM_STUB_MERGE_STATES (el
-	// último se repite) y `pr checks` los nombres de AXIOM_STUB_FAILED_CHECKS. Un estado
-	// `X:Y` imprime `mergeStateStatus` y `state` en dos líneas, como `--jq '.mergeStateStatus, .state'`;
-	// `ERR503` falla como un error del servidor y `NOTFOUND` como una rama sin PR. Sin
-	// `--required`, `pr checks` devuelve los `resultado:nombre` de AXIOM_STUB_CHECKS, separados
-	// por `;`, como `--jq '.[] | [.bucket, .name] | @tsv'`, o falla si vale `ERR503`.
+	// último se repite). Un estado `X:Y` imprime `mergeStateStatus` y `state` en dos líneas, como `--jq '.mergeStateStatus, .state'`;
+	// `ERR503` falla como un error del servidor y `NOTFOUND` como una rama sin PR.
+	// `pr checks` responde con los `resultado:nombre` de AXIOM_STUB_CHECKS, separados por `;`, en el
+	// formato que pide `--jq` (H-252): resultado y nombre con `@tsv`, o solo los nombres de los
+	// fallidos y cancelados con el `select` del .sh. Cualquier otra expresión falla, como en `gh`.
+	// `ERR503` falla como un error del servidor y, sin checks, falla como `gh` cuando no hay ninguno.
 	gh := `#!/usr/bin/env bash
 echo "gh $*" >> "$AXIOM_STUB_LOG"
 case "$1 $2" in
@@ -178,12 +179,15 @@ case "$1 $2" in
     esac
     echo "$tok" | tr ':' '\n' ;;
   "pr checks")
-    if [[ " $* " != *" --required "* ]]; then
-      if [ "${AXIOM_STUB_CHECKS:-}" = "ERR503" ]; then echo "HTTP 503: Service Unavailable" >&2; exit 1; fi
-      printf '%s' "${AXIOM_STUB_CHECKS:-}" | tr ';' '\n' | sed $'s/:/\t/'
-      exit 0
-    fi
-    if [ -n "${AXIOM_STUB_FAILED_CHECKS:-}" ]; then echo "$AXIOM_STUB_FAILED_CHECKS"; fi ;;
+    if [ "${AXIOM_STUB_CHECKS:-}" = "ERR503" ]; then echo "HTTP 503: Service Unavailable" >&2; exit 1; fi
+    if [ -z "${AXIOM_STUB_CHECKS:-}" ]; then echo "no required checks reported on the '$3' branch" >&2; exit 1; fi
+    rows="$(printf '%s' "$AXIOM_STUB_CHECKS" | tr ';' '\n' | sed $'s/:/\t/')"
+    case "${!#}" in
+      '.[] | [.bucket, .name] | @tsv') printf '%s\n' "$rows" ;;
+      '.[] | select(.bucket == "fail" or .bucket == "cancel") | .name')
+        printf '%s\n' "$rows" | awk -F '\t' '$1 == "fail" || $1 == "cancel" { print $2 }' ;;
+      *) echo "failed to parse jq expression: ${!#}" >&2; exit 1 ;;
+    esac ;;
 esac
 exit 0
 `
@@ -227,12 +231,15 @@ if ($args[0] -eq 'pr' -and $args[1] -eq 'view') {
     if ($token -eq 'NOTFOUND') { Write-Error ('no pull requests found for branch ' + $args[2]); exit 1 }
     $token -split ':'
 }
-if ($args[0] -eq 'pr' -and $args[1] -eq 'checks' -and $args -notcontains '--required') {
+if ($args[0] -eq 'pr' -and $args[1] -eq 'checks') {
+    # A un guion .ps1 le llegan las comillas dobles que PowerShell 5.1 quita al llamar a gh.exe: una
+    # expresión que las lleve falla aquí igual que fallaría en el ejecutable.
+    if ($args[-1] -ne '.[] | [.bucket, .name] | @tsv') { Write-Error ('failed to parse jq expression: ' + $args[-1]); exit 1 }
     if ($env:AXIOM_STUB_CHECKS -eq 'ERR503') { Write-Error 'HTTP 503: Service Unavailable'; exit 1 }
+    if (-not $env:AXIOM_STUB_CHECKS) { Write-Error ('no required checks reported on the ' + $args[2] + ' branch'); exit 1 }
     "$env:AXIOM_STUB_CHECKS" -split ';' | Where-Object { $_ } | ForEach-Object { $_ -replace '^([^:]+):', ('$1' + [char]9) }
     exit 0
 }
-if ($args[0] -eq 'pr' -and $args[1] -eq 'checks' -and $env:AXIOM_STUB_FAILED_CHECKS) { $env:AXIOM_STUB_FAILED_CHECKS }
 exit 0
 `
 	for name, body := range map[string]string{"axiom.ps1": axiom, "gh.ps1": gh} {

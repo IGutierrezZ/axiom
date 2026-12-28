@@ -22,13 +22,16 @@ func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
 	}
 
 	cases := []struct {
-		label, states, failed, limit string
+		label, states, checks, limit string
 		code, views                  int
 		want                         string
 	}{
 		{"bloqueada hasta que existe el agregado", "BLOCKED BLOCKED CLEAN", "", "5", 0, 3, "mergeStateStatus: CLEAN"},
-		{"un informativo fallido no bloquea", "UNSTABLE", "", "5", 0, 1, "mergeStateStatus: UNSTABLE"},
-		{"un obligatorio fallido termina con error", "BLOCKED", "Unit Tests", "5", 1, 1, "Unit Tests"},
+		{"un informativo fallido no bloquea", "UNSTABLE", "fail:CodeQL", "5", 0, 1, "mergeStateStatus: UNSTABLE"},
+		{"un obligatorio fallido termina con error", "BLOCKED", "pass:Lint;fail:Unit Tests", "5", 1, 1, "Falló un check obligatorio de la PR de fix/demo: Unit Tests."},
+		{"un obligatorio cancelado termina con error", "BLOCKED", "cancel:Unit Tests;pending:Lint", "5", 1, 1, "Falló un check obligatorio de la PR de fix/demo: Unit Tests."},
+		{"un obligatorio pendiente sigue esperando", "BLOCKED BLOCKED CLEAN", "pass:Lint;pending:Unit Tests", "5", 0, 3, "mergeStateStatus: CLEAN"},
+		{"si falla la consulta de los obligatorios sigue esperando", "BLOCKED BLOCKED CLEAN", "ERR503", "5", 0, 3, "mergeStateStatus: CLEAN"},
 		{"conflictos con la base", "DIRTY", "", "5", 1, 1, "conflictos"},
 		{"se agotan las consultas", "BLOCKED", "", "2", 1, 2, "tras 2 consultas"},
 		// H-124: una PR ya fusionada o cerrada nunca llega a CLEAN; `wait` no debe agotar las consultas.
@@ -61,7 +64,7 @@ func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
 					}
 					f.env = append(append([]string{}, base...),
 						"AXIOM_STUB_MERGE_STATES="+tc.states,
-						"AXIOM_STUB_FAILED_CHECKS="+tc.failed,
+						"AXIOM_STUB_CHECKS="+tc.checks,
 						"AXIOM_WORKTREE_POLL_SECONDS=0",
 						"AXIOM_WORKTREE_WAIT_LIMIT="+tc.limit,
 						"AXIOM_WORKTREE_ERROR_LIMIT=2",
@@ -85,6 +88,61 @@ func TestScriptsAxiomWorktreeWaitUntilThePRCanBeMerged(t *testing.T) {
 						t.Errorf("wait consultó mergeStateStatus %d veces, se esperaban %d:\n%s", len(views), tc.views, log)
 					}
 				})
+			}
+		})
+	}
+}
+
+// H-252: PowerShell 5.1 quita las comillas dobles al llamar a un ejecutable, así que la consulta de
+// los obligatorios no las lleva. Un fallo de esa consulta se avisa una sola vez por motivo, y que aún
+// no haya checks obligatorios no es un fallo.
+func TestScriptsAxiomWorktreePowerShellWaitReportsAFailedRequiredChecksQuery(t *testing.T) {
+	const warning = "No he podido consultar los checks obligatorios"
+	f := newWrapperFixture(t)
+	f.installPowerShellStubs(t)
+	f.writeJSON(t, "status.json", demoChange(f, "fix/demo", "main", false))
+	base := f.env
+
+	for _, tc := range []struct {
+		label, checks string
+		warnings      int
+	}{
+		{"error del servidor", "ERR503", 1},
+		{"todavía sin checks obligatorios", "", 0},
+		{"obligatorios pendientes", "pending:Unit Tests", 0},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			if err := os.Remove(f.log); err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			f.env = append(append([]string{}, base...),
+				"AXIOM_STUB_MERGE_STATES=BLOCKED",
+				"AXIOM_STUB_CHECKS="+tc.checks,
+				"AXIOM_WORKTREE_POLL_SECONDS=0",
+				"AXIOM_WORKTREE_WAIT_LIMIT=3",
+			)
+			defer func() { f.env = base }()
+
+			stdout, stderr, code := f.run(t, powerShellPath(t), powerShellArgs(filepath.Join("scripts", "axiom-worktree.ps1"), "wait", "demo", "-Lane", "odd")...)
+			out := stdout + stderr
+			if code != 1 || !strings.Contains(out, "tras 3 consultas") {
+				t.Fatalf("wait debía agotar las consultas, salió con %d:\n%s", code, out)
+			}
+			if got := strings.Count(out, warning); got != tc.warnings {
+				t.Errorf("wait avisó %d veces, se esperaban %d:\n%s", got, tc.warnings, out)
+			}
+			if tc.warnings > 0 && !strings.Contains(out, "HTTP 503") {
+				t.Errorf("el aviso no dice el motivo:\n%s", out)
+			}
+			log := f.logText(t)
+			queries := regexp.MustCompile(`(?m)^gh pr checks fix/demo --repo \S+ --required --json name,bucket --jq (.*)$`).FindAllStringSubmatch(log, -1)
+			if len(queries) != 3 {
+				t.Fatalf("wait consultó los obligatorios %d veces, se esperaban 3:\n%s", len(queries), log)
+			}
+			for _, query := range queries {
+				if strings.TrimSpace(query[1]) != ".[] | [.bucket, .name] | @tsv" {
+					t.Errorf("la expresión de --jq no es la que no lleva comillas: %s", query[1])
+				}
 			}
 		})
 	}
