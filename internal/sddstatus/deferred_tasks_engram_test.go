@@ -7,12 +7,29 @@ import (
 
 // TestEngramStatusListsDeferredTasks fija H-87: con almacén Engram el plan es el texto de la
 // observación `sdd/<cambio>/tasks`, no un fichero; `taskProgress.deferredTasks` lista igualmente las
-// diferidas que `taskProgress.deferred` ya cuenta.
+// diferidas que `taskProgress.deferred` ya cuenta. Con `artifact_store: hybrid` declarado, el cambio
+// que solo está en Engram las lista igual, aunque el almacén informado sea `hybrid` (H-254).
 func TestEngramStatusListsDeferredTasks(t *testing.T) {
+	for _, tc := range []struct {
+		name, declared string
+		store          ArtifactStore
+	}{
+		{name: "sin declarar", store: ArtifactStoreEngram},
+		{name: "hybrid declarado", declared: "hybrid", store: ArtifactStoreHybrid},
+	} {
+		t.Run(tc.name, func(t *testing.T) { checkEngramDeferredTasks(t, tc.declared, tc.store) })
+	}
+}
+
+func checkEngramDeferredTasks(t *testing.T, declared string, store ArtifactStore) {
+	t.Helper()
 	workspace := t.TempDir()
 	planning := filepath.Join(workspace, "planning")
 	initEditAuthorityGitRepo(t, planning, true)
 	mkdir(t, filepath.Join(planning, ".engram"))
+	if declared != "" {
+		declareArtifactStore(t, planning, declared)
+	}
 
 	restore := stubEngramExport(t, []engramObservation{
 		{Title: "sdd/diferidas/proposal", Content: "## Proposal\nX", Project: "planning", Scope: "project"},
@@ -26,8 +43,8 @@ func TestEngramStatusListsDeferredTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status.ArtifactStore != ArtifactStoreEngram {
-		t.Fatalf("ArtifactStore = %q, se esperaba %q", status.ArtifactStore, ArtifactStoreEngram)
+	if status.ArtifactStore != store {
+		t.Fatalf("ArtifactStore = %q, se esperaba %q", status.ArtifactStore, store)
 	}
 	if status.TaskProgress.Deferred != 1 {
 		t.Fatalf("taskProgress.deferred = %d, se esperaba 1", status.TaskProgress.Deferred)

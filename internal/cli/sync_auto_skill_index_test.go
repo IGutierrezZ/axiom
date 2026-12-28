@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/IGutierrezZ/axiom/v4/internal/model"
 	"github.com/IGutierrezZ/axiom/v4/internal/pathidentity"
+	"github.com/IGutierrezZ/axiom/v4/internal/skillregistry"
 )
 
 func TestRunSyncAutoRegeneratesSkillIndexInMultirepo(t *testing.T) {
@@ -94,8 +96,56 @@ roles:
 
 	// Comprobar reporte de sync
 	report := RenderSyncReport(result)
-	if !strings.Contains(report, "Skills indexed:") {
-		t.Errorf("RenderSyncReport() no incluye 'Skills indexed:'; reporte:\n%s", report)
+	registryPath := filepath.Join(workspaceDir, skillregistry.RegistryRelPath)
+	if want := fmt.Sprintf("Skills indexed: %d in %s", result.SkillsIndexed, registryPath); !strings.Contains(report, want) {
+		t.Errorf("RenderSyncReport() no incluye %q; reporte:\n%s", want, report)
+	}
+}
+
+// H-266: tras un sync, el índice al día no es un índice con 0 skills, y el número es el del
+// registro local, también sin AGENTS.md.
+func TestSyncReportDistinguishesTheSkillIndexOutcome(t *testing.T) {
+	home := t.TempDir()
+	workspaceDir := t.TempDir()
+	mustWriteFile(t, filepath.Join(workspaceDir, "axiom.yaml"), []byte("workspace:\n  name: indice\n  topology: monorepo-embedded\n"))
+	mustWriteFile(t, filepath.Join(workspaceDir, "skills", "guia", "SKILL.md"), []byte("---\nname: guia\ndescription: Guia\n---\n"))
+	registryPath := filepath.Join(workspaceDir, skillregistry.RegistryRelPath)
+	selection := model.Selection{
+		Agents:     []model.AgentID{model.AgentClaudeCode},
+		Components: []model.ComponentID{model.ComponentSkills},
+	}
+	sync := func() SyncResult {
+		t.Helper()
+		result, err := RunSyncWithSelectionScoped(home, workspaceDir, ScopeWorkspace, selection)
+		if err != nil {
+			t.Fatalf("RunSyncWithSelectionScoped error = %v", err)
+		}
+		// El informe solo habla del índice cuando el sync cambió algo.
+		result.NoOp = false
+		return result
+	}
+	line := func(result SyncResult) string {
+		for _, l := range strings.Split(RenderSyncReport(result), "\n") {
+			if strings.HasPrefix(l, "Skill") {
+				return l
+			}
+		}
+		return ""
+	}
+
+	first := sync()
+	if want := fmt.Sprintf("Skills indexed: %d in %s", first.SkillsIndexed, registryPath); first.SkillsIndexed == 0 || line(first) != want {
+		t.Errorf("índice regenerado: línea = %q, se esperaba %q con alguna skill", line(first), want)
+	}
+	if want := "Skill index unchanged: " + registryPath; line(sync()) != want {
+		t.Errorf("índice al día: línea = %q, se esperaba %q", line(sync()), want)
+	}
+
+	if err := os.Remove(filepath.Join(workspaceDir, "axiom.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Skill index skipped (no-axiom-project)"; line(sync()) != want {
+		t.Errorf("índice omitido: línea = %q, se esperaba %q", line(sync()), want)
 	}
 }
 
@@ -124,12 +174,12 @@ func TestDefaultPostSyncSkillRegeneratorSkipsDifferentlySpelledHome(t *testing.T
 		t.Skipf("the volume is case-sensitive: %q is not an alias of %q", workspace, home)
 	}
 
-	count, err := defaultPostSyncSkillRegenerator(workspace, home)
+	index, skipped, err := defaultPostSyncSkillRegenerator(workspace, home)
 	if err != nil {
 		t.Fatalf("defaultPostSyncSkillRegenerator() error = %v", err)
 	}
-	if count != 0 {
-		t.Errorf("skills indexed = %d, want 0: the home directory must be skipped", count)
+	if skipped != skillregistry.SkipHomeDirectory || index.SkillCount != 0 {
+		t.Errorf("skipped = %q with %d skills, want the home directory skipped", skipped, index.SkillCount)
 	}
 	if _, statErr := os.Stat(filepath.Join(home, ".atl")); !os.IsNotExist(statErr) {
 		t.Errorf("the refresh must not create .atl in the home directory: stat err = %v", statErr)
@@ -161,12 +211,12 @@ func TestDefaultPostSyncSkillRegeneratorIsInertOutsideAxiomProjects(t *testing.T
 		t.Fatal(err)
 	}
 
-	count, err := defaultPostSyncSkillRegenerator(repo, home)
+	index, skipped, err := defaultPostSyncSkillRegenerator(repo, home)
 	if err != nil {
 		t.Fatalf("defaultPostSyncSkillRegenerator() error = %v", err)
 	}
-	if count != 0 {
-		t.Errorf("skills indexed = %d, want 0 outside an Axiom project", count)
+	if skipped != skillregistry.SkipNoAxiomProject || index.SkillCount != 0 {
+		t.Errorf("skipped = %q with %d skills, want it skipped outside an Axiom project", skipped, index.SkillCount)
 	}
 	if _, statErr := os.Stat(filepath.Join(repo, ".atl")); !os.IsNotExist(statErr) {
 		t.Errorf("the refresh must not create .atl: stat err = %v", statErr)

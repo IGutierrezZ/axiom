@@ -4,7 +4,7 @@
 # Ninguna entrada puede crecer y no puede entrar una nueva. Cuando algo encoge,
 # bájala con:
 #   AXIOM_SIZE_BASELINE=update go test ./internal/sizeratchet -run TestProductionSizesDoNotGrow
-cmd/axiom/main.go	1799
+cmd/axiom/main.go	1721
 cmd/axiom/main.go	main	186
 internal/app/app.go	RunArgsFrom	219
 internal/branch/engine/ensure.go	Engine.Ensure	167
@@ -15,10 +15,9 @@ internal/cli/run.go	componentApplyStep.Run	259
 internal/cli/run.go	componentPathsWithWorkspaceScoped	206
 internal/cli/run.go	runInstall	171
 internal/cli/sdd_gate_core.go	RecordGate	171
-internal/cli/sync.go	2183
+internal/cli/sync.go	2158
 internal/cli/sync.go	componentSyncStep.Run	186
 internal/cli/sync.go	runSyncResolved	163
-internal/cli/sync.go	runSyncWithSelectionScoped	154
 internal/components/engram/inject.go	1109
 internal/components/engram/inject.go	injectWithOptions	265
 internal/components/engram/save.go	saveTopicExchange	169

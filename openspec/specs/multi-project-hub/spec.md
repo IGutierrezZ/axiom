@@ -712,3 +712,25 @@ Con la topología `multirepo`, el formulario de alta del dashboard DEBE ofrecer 
 - **ENTONCES** avisa de que `web` no está en ningún rol
 - **Y** el alta se puede enviar
 
+### Requirement: Los Subcomandos de `axiom project` Rechazan lo que no Conocen (RF-HUB-20)
+
+`axiom project list`, `switch`, `remove` y `prune` no tienen opciones propias. Ante una opción desconocida o un argumento sobrante DEBEN salir con código 2 y un mensaje en español por la salida de error que lo nombre. Con `--help` o `-h` DEBEN mostrar su uso y salir con código 0. En ninguno de los dos casos DEBEN leer ni escribir el hub. `list` y `prune` no admiten argumentos; `switch` y `remove` admiten uno. Lo que sigue a `--` DEBE tratarse como argumento y no como opción.
+
+#### Scenario: `prune --dry-run` no purga
+- **DADO** un hub con un proyecto cuya carpeta ya no existe
+- **CUANDO** se ejecuta `axiom project prune --dry-run`
+- **ENTONCES** sale con código 2 y nombra `--dry-run`
+- **Y** el fichero del hub queda idéntico
+
+#### Scenario: La ayuda no tiene efectos
+- **DADO** un hub con un proyecto cuya carpeta ya no existe
+- **CUANDO** se ejecuta `axiom project prune --help`
+- **ENTONCES** muestra el uso y sale con código 0
+- **Y** el fichero del hub queda idéntico
+
+#### Scenario: Un argumento sobrante no cambia el proyecto activo
+- **DADO** un hub con los proyectos `uno`, activo, y `dos`
+- **CUANDO** se ejecuta `axiom project switch dos tres`
+- **ENTONCES** sale con código 2 y nombra `tres`
+- **Y** `uno` sigue siendo el proyecto activo
+

@@ -16,20 +16,13 @@ import (
 )
 
 func init() {
-	cli.PostSyncSkillRegenerator = func(workspaceDir, homeDir string) (int, error) {
-		result, skipped, err := runSharedRefresh(skillIndexRefreshArgs{
+	cli.PostSyncSkillRegenerator = func(workspaceDir, homeDir string) (skillregistry.Result, skillregistry.SkipReason, error) {
+		return runSharedRefresh(skillIndexRefreshArgs{
 			quiet:           true,
 			ensureGitignore: true,
 			cwd:             workspaceDir,
 			home:            homeDir,
 		}, io.Discard)
-		if err != nil {
-			return 0, err
-		}
-		if skipped {
-			return 0, nil
-		}
-		return result.SkillCount, nil
 	}
 }
 
@@ -119,7 +112,7 @@ func runSkillIndexRefresh(surface skillIndexSurface, args []string, stdout, stde
 		fmt.Fprintf(stderr, "Error: %v\n", err)
 		return 1
 	}
-	if skipped {
+	if skipped != skillregistry.SkipNone {
 		return 0
 	}
 	if !parsed.quiet {
@@ -158,7 +151,7 @@ func RegenerateSkillsIndex(cwd, home string) error {
 	if err != nil {
 		return err
 	}
-	if skipped {
+	if skipped != skillregistry.SkipNone {
 		return fmt.Errorf("skill index regeneration skipped: %s is not a project root", filepath.Clean(cwd))
 	}
 	if result.Mirror.Status == skillregistry.MirrorFailed {
@@ -220,11 +213,12 @@ var productionMirrorFn = productionMirror
 
 // runSharedRefresh resolves the workspace, honours the non-project-root skip
 // and drives the unified engine (D-13): one Regenerate call feeds every
-// destination. notice receives the one-line skip notice unless quiet.
-func runSharedRefresh(parsed skillIndexRefreshArgs, notice io.Writer) (skillregistry.Result, bool, error) {
+// destination. notice receives the one-line skip notice unless quiet. The
+// returned reason is SkipNone unless the refresh was skipped.
+func runSharedRefresh(parsed skillIndexRefreshArgs, notice io.Writer) (skillregistry.Result, skillregistry.SkipReason, error) {
 	cwd, home, err := resolveSkillRegistryDirs(parsed.cwd, parsed.home)
 	if err != nil {
-		return skillregistry.Result{}, false, err
+		return skillregistry.Result{}, skillregistry.SkipNone, err
 	}
 	// Startup hooks run refresh from whatever directory the host resolved; a
 	// brand-new non-project directory can resolve to "/", $HOME, or a
@@ -234,18 +228,18 @@ func runSharedRefresh(parsed skillIndexRefreshArgs, notice io.Writer) (skillregi
 		if !parsed.quiet {
 			_, _ = fmt.Fprint(notice, skipNotice(reason, cwd))
 		}
-		return skillregistry.Result{}, true, nil
+		return skillregistry.Result{}, reason, nil
 	}
 	if parsed.ensureGitignore {
 		if err := skillregistry.EnsureATLIgnored(cwd); err != nil {
-			return skillregistry.Result{}, false, err
+			return skillregistry.Result{}, skillregistry.SkipNone, err
 		}
 	}
 	result, err := skillregistry.Regenerate(cwd, home, skillregistry.RegenerateOptions{
 		Force:  parsed.force,
 		Mirror: productionMirrorFn(cwd, home),
 	})
-	return result, false, err
+	return result, skillregistry.SkipNone, err
 }
 
 // skipNotice is the one-line explanation of a skipped refresh. Outside an Axiom

@@ -234,3 +234,24 @@ Cuando el estado de instalación del proyecto guarda una lista de skills explíc
 - **CUANDO** se ejecuta `axiom doctor`
 - **ENTONCES** no hay comprobación `project:skill_stack`
 
+### Requirement: `axiom sync` Dice qué Pasó con el Índice de Skills (RF-SKI-10)
+
+Cuando `axiom sync` aplica cambios y refresca el índice de skills, su informe DEBE distinguir tres resultados. Si el índice se regeneró, DEBE dar el número de skills y la ruta del fichero al que corresponde ese número, `.atl/skill-registry.md`. Si no cambió, DEBE decirlo con esa misma ruta y NO DEBE dar un número. Si se omitió, DEBE decirlo con el motivo. NO DEBE atribuir el número a `AGENTS.md`, que lleva solo la vista versionada (RF-SKI-02) y puede no existir. Un fallo del refresco SIGUE siendo un aviso.
+
+#### Scenario: Índice regenerado sin `AGENTS.md`
+- **DADO** un proyecto de Axiom sin `AGENTS.md` y con skills
+- **CUANDO** `axiom sync` regenera el índice
+- **ENTONCES** el informe da el número de skills y la ruta de `.atl/skill-registry.md`
+- **Y** no menciona `AGENTS.md`
+
+#### Scenario: Índice al día
+- **DADO** un proyecto cuyo índice de skills está al día
+- **CUANDO** `axiom sync` cambia algún fichero gestionado
+- **ENTONCES** el informe dice que el índice no ha cambiado y nombra `.atl/skill-registry.md`
+- **Y** no dice que haya 0 skills
+
+#### Scenario: Índice omitido
+- **DADO** un repositorio sin `axiom.yaml`
+- **CUANDO** `axiom sync` cambia algún fichero gestionado
+- **ENTONCES** el informe dice que el índice se ha omitido, con el motivo `no-axiom-project`
+
