@@ -42,7 +42,7 @@ Motivo: restaura lo que ya exige RF-BRA-25 (`wait` falla ante un obligatorio fal
 Ruta de todas: directa en línea (unidades de unas 100 líneas o menos). Previsión: unas 20 líneas de script y unas 120 de pruebas; una PR.
 
 - [x] **T1.** H-252: `wait` consulta los obligatorios con la expresión sin comillas y avisa si la consulta falla.
-- [ ] **T2.** H-253: la prueba del límite de tiempo no depende de la carga del equipo.
+- [x] **T2.** H-253: la prueba del límite de tiempo no depende de la carga del equipo.
 
 ## Criterios de aceptación
 
@@ -55,8 +55,10 @@ Ruta de todas: directa en línea (unidades de unas 100 líneas o menos). Previsi
 ## Progreso
 
 - 2026-12-28: worktree creado sobre `main` `88602b83a`; documento creado.
-- 2026-12-28: T1. Script ejecutado en Windows PowerShell 5.1 con el `gh` simulado de la prueba Go y un obligatorio fallido: el de `main` agota las 3 consultas sin nombrarlo; el corregido termina a la primera con «Falló un check obligatorio de la PR de fix/demo: Unit Tests.». Comprobados también un cancelado, un pendiente, sin obligatorios (sin avisos), un error 503 (un solo aviso en 3 consultas) y `UNSTABLE`; el `.sh` responde bien a los mismos casos. A un ejecutable real le llega `.bucket == fail` con la expresión de `main` y la nueva intacta. `gofmt` y `go vet ./internal/workspace/`, limpios.
+- 2026-12-28: T1 (commit `035239898`). Script ejecutado en Windows PowerShell 5.1 con el `gh` simulado de la prueba Go y un obligatorio fallido: el de `main` agota las 3 consultas sin nombrarlo; el corregido termina a la primera con «Falló un check obligatorio de la PR de fix/demo: Unit Tests.». Comprobados también un cancelado, un pendiente, sin obligatorios (sin avisos), un error 503 (un solo aviso en 3 consultas) y `UNSTABLE`; el `.sh` responde bien a los mismos casos. A un ejecutable real le llega `.bucket == fail` con la expresión de `main` y la nueva intacta. `gofmt` y `go vet ./internal/workspace/`, limpios.
+- 2026-12-28: T2 (commit que cierra este documento). El límite pasa de 40 ms a 1 s y la consulta simulada espera a que se agote el contexto. La prueba pasará a tardar unos 3 s (cálculo, sin medir), en paralelo con las demás.
+- 2026-12-28: cierre. `gofmt`, `go vet` de `internal/workspace` e `internal/dashboard` y `scripts/deadcode-ratchet.sh`, limpios. `axiom archive integrate --odd`: nada que integrar. **Pendiente:** ejecutar las pruebas Go (CI de la PR); en local no se han ejecutado.
 
 ## Siguiente paso
 
-T2.
+Publicar, con autorización del usuario: `scripts/axiom-worktree.ps1 pr wait-obligatorio-fallido -Lane odd`.
