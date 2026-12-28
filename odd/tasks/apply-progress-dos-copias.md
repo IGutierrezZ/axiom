@@ -41,7 +41,7 @@ Ruta de todas: directa en línea; son textos ya localizados y no hay motivo para
 
 - [x] **T1.** `sdd-apply` guarda el progreso en las dos copias y lo retoma de cualquiera de ellas.
 - [x] **T2.** Los orquestadores buscan el progreso anterior en el almacén informado.
-- [ ] **T3.** Spec viva, documentación, comprobaciones y evidencia.
+- [x] **T3.** Spec viva, documentación, comprobaciones y evidencia.
 
 ## Criterios de aceptación
 
@@ -57,7 +57,7 @@ Ruta de todas: directa en línea; son textos ya localizados y no hay motivo para
 ```openspec
 ## ADDED Requirements
 
-### Requirement: El Progreso de `sdd-apply` se Guarda y se Busca en las Dos Copias (prov:PRE:1)
+### Requirement: El Progreso de `sdd-apply` se Guarda y se Busca en las Dos Copias (RF-PRE-20)
 
 Con el almacén `hybrid`, `sdd-apply` DEBE guardar el progreso acumulado en la observación `sdd/<cambio>/apply-progress` de Engram y en `openspec/changes/<cambio>/apply-progress.md`, lo lance el comando de la fase o el orquestador; con `openspec`, solo en el fichero; con `engram`, solo en la observación; con `none`, en ninguno. DEBE haber un único `apply-progress` por cambio, también con varios roles. Tras guardar, DEBE releer cada copia. Si una falla, DEBE conservar la otra, declarar la que falta como copia pendiente y terminar la fase con normalidad.
 
@@ -91,4 +91,17 @@ El progreso anterior DEBE buscarse en el almacén informado: el fichero de `arti
 
 - 2026-12-28: worktree creado sobre `main` `ebc7764d9`; documento creado.
 - 2026-12-28: T1 (commit `b8e483586`). Pruebas nuevas en `internal/assets/sdd_apply_progress_copies_test.go`: las 55 frases que exigen están en la rama, y cada bloque fallaría con los textos de `main`. Ningún literal de las pruebas existentes se pierde.
-- 2026-12-28: T2. Prueba nueva: `TestApplyProgressIsResolvedFromEveryCopyOnEveryRuntime`, sobre los once runtimes. Los textos de la rama la cumplen y los de `main` fallan en todos. Los golden se editaron con un script y su cambio coincide línea a línea con el de sus fuentes, incluido el JSON de OpenCode.
+- 2026-12-28: T2 (commit `6a102b33d`). Prueba nueva: `TestApplyProgressIsResolvedFromEveryCopyOnEveryRuntime`, sobre los once runtimes. Los textos de la rama la cumplen y los de `main` fallan en todos. Los golden se editaron con un script y su cambio coincide línea a línea con el de sus fuentes, incluido el JSON de OpenCode.
+- 2026-12-28: T3. Spec integrada: RF-PRE-20. `docs/openspec-config.md` describe las dos copias del progreso. `gofmt`, `go vet` de `internal/assets` e `internal/components/sdd` y `scripts/deadcode-ratchet.sh`, limpios. **Pendiente:** ejecutar las pruebas (CI de la PR) y repetir P7 de F7.10 con un binario nuevo.
+
+## Identificadores asignados
+
+```yaml
+schema: axiom.requirement-ids/v1
+pattern: RF-<DOM>-<NN>
+assignments:
+  - provisional: prov:PRE:1
+    definitive: RF-PRE-20
+    capability: sdd-preflight-configuration
+    requirement: El Progreso de `sdd-apply` se Guarda y se Busca en las Dos Copias (RF-PRE-20)
+```

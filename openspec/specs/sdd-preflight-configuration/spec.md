@@ -999,3 +999,32 @@ Con el almacén `hybrid`, `sdd-init` DEBE guardar las capacidades de prueba en E
 - **CUANDO** se ejecuta `sdd-init`
 - **ENTONCES** propone añadir la sección y no informa de que no hay nada que cambiar
 
+### Requirement: El Progreso de `sdd-apply` se Guarda y se Busca en las Dos Copias (RF-PRE-20)
+
+Con el almacén `hybrid`, `sdd-apply` DEBE guardar el progreso acumulado en la observación `sdd/<cambio>/apply-progress` de Engram y en `openspec/changes/<cambio>/apply-progress.md`, lo lance el comando de la fase o el orquestador; con `openspec`, solo en el fichero; con `engram`, solo en la observación; con `none`, en ninguno. DEBE haber un único `apply-progress` por cambio, también con varios roles. Tras guardar, DEBE releer cada copia. Si una falla, DEBE conservar la otra, declarar la que falta como copia pendiente y terminar la fase con normalidad.
+
+El progreso anterior DEBE buscarse en el almacén informado: el fichero de `artifactPaths.applyProgress` con `openspec` e `hybrid`, y la observación con `engram` e `hybrid`. En `hybrid`, si falta una copia vale la que exista, y la otra DEBE completarse al guardar; si difieren, DEBEN conservarse las tareas completadas y las evidencias de ambas. Una búsqueda vacía o fallida en Engram NO DEBE tratarse como ausencia de progreso cuando el fichero existe. Lo guardado DEBE incluir siempre el progreso de las tandas anteriores. Esta regla DEBE estar en la skill, los agentes y los comandos `sdd-apply`, y en los orquestadores de todos los runtimes.
+
+#### Scenario: Un ciclo lanzado por el orquestador deja las dos copias
+- **DADO** un cambio con el almacén `hybrid` iniciado con `/sdd-new`
+- **CUANDO** el orquestador lanza `sdd-apply` y la fase termina
+- **ENTONCES** existen `openspec/changes/<cambio>/apply-progress.md` y la observación `sdd/<cambio>/apply-progress`
+- **Y** `axiom sdd status` informa de `applyProgress: done`
+
+#### Scenario: Una segunda tanda sin Engram retoma el fichero
+- **DADO** un cambio `hybrid` con `apply-progress.md` y Engram no disponible
+- **CUANDO** se lanza otra tanda de `sdd-apply`
+- **ENTONCES** la fase lee el fichero, omite las tareas completadas y guarda en él el progreso de las dos tandas
+- **Y** declara la copia de Engram como pendiente sin detenerse
+
+#### Scenario: Solo existe la copia de Engram
+- **DADO** un cambio `hybrid` con la observación de progreso y sin `apply-progress.md`
+- **CUANDO** se lanza otra tanda de `sdd-apply`
+- **ENTONCES** la fase parte de la observación
+- **Y** al guardar crea el fichero con el progreso acumulado
+
+#### Scenario: Un almacén de una sola copia no escribe en el otro
+- **DADO** un cambio cuyo almacén informado es `openspec`
+- **CUANDO** `sdd-apply` guarda el progreso
+- **ENTONCES** escribe `apply-progress.md` y no llama a Engram
+
