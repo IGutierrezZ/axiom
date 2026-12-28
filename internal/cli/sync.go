@@ -97,8 +97,15 @@ type SyncResult struct {
 	Background              OpenCodeBackgroundResolution
 	BackgroundPolicyEnabled bool
 
+	// The post-sync refresh of the skill index has four outcomes (H-266):
+	// regenerated (SkillRegistryRefreshed, with SkillsIndexed), unchanged (only
+	// SkillRegistryPath), skipped (SkillRegistrySkipped) and failed
+	// (SkillRegistryError). SkillsIndexed counts the skills listed in
+	// SkillRegistryPath, not those in AGENTS.md.
 	SkillsIndexed          int
 	SkillRegistryRefreshed bool
+	SkillRegistryPath      string
+	SkillRegistrySkipped   skillregistry.SkipReason
 	SkillRegistryError     string
 }
 
@@ -1630,33 +1637,9 @@ func runSyncWithSelectionScoped(homeDir, workspaceDir string, scope InstallScope
 	if targetWorkspace == "" {
 		targetWorkspace, _ = resolveWorkspaceDir(scope, homeDir)
 	}
-	if PostSyncSkillRegenerator != nil {
-		count, regErr := PostSyncSkillRegenerator(targetWorkspace, homeDir)
-		if regErr != nil {
-			result.SkillRegistryError = regErr.Error()
-		} else {
-			result.SkillRegistryRefreshed = true
-			result.SkillsIndexed = count
-		}
-	}
+	result.refreshSkillIndex(targetWorkspace, homeDir)
 
 	return result, nil
-}
-
-// PostSyncSkillRegenerator es el gancho invocado tras un sync exitoso para refrescar el índice de skills.
-var PostSyncSkillRegenerator func(workspaceDir, homeDir string) (int, error) = defaultPostSyncSkillRegenerator
-
-func defaultPostSyncSkillRegenerator(workspaceDir, homeDir string) (int, error) {
-	if reason := skillregistry.RefreshSkip(workspaceDir, homeDir); reason != skillregistry.SkipNone {
-		return 0, nil
-	}
-	res, err := skillregistry.Regenerate(workspaceDir, homeDir, skillregistry.RegenerateOptions{
-		Force: false,
-	})
-	if err != nil {
-		return 0, err
-	}
-	return res.SkillCount, nil
 }
 
 func persistSyncManagedAssetStateWithBackground(store state.Store, selection model.Selection, writer string, background model.OpenCodeBackgroundIntent) error {
@@ -1985,10 +1968,6 @@ func restorePersistedCommunityTools(homeDir string, selection *model.Selection, 
 	}
 }
 
-func skillIndexRefreshWarning(detail string) string {
-	return "skill index refresh: " + detail
-}
-
 // noteWarnings returns the manual-action notes (such as retired files that were
 // kept) followed by the warnings raised by post-sync verification.
 func (r SyncResult) noteWarnings() []string {
@@ -2090,11 +2069,7 @@ func RenderSyncReport(result SyncResult) string {
 		}
 	}
 
-	if result.SkillRegistryRefreshed {
-		fmt.Fprintf(&b, "Skills indexed: %d in AGENTS.md\n", result.SkillsIndexed)
-	} else if result.SkillRegistryError != "" {
-		fmt.Fprintf(&b, "WARNING: %s\n", skillIndexRefreshWarning(result.SkillRegistryError))
-	}
+	b.WriteString(result.skillIndexLine())
 
 	if !result.Verify.Ready {
 		fmt.Fprintln(&b, "")

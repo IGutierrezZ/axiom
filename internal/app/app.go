@@ -381,7 +381,7 @@ func runSkillRegistryRefresh(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if skipped || parsed.quiet {
+	if skipped != skillregistry.SkipNone || parsed.quiet {
 		return nil
 	}
 	writePrimaryRefreshLine(stdout, result)
