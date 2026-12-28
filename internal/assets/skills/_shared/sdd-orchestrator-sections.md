@@ -248,7 +248,7 @@ In **Automatic** mode the orchestrator is the gatekeeper between phases. The gat
 **What the gatekeeper checks (every phase, against the Result Contract):**
 
 - **Contract conformance:** the phase returned `status`, `executive_summary`, `artifacts`, `next_recommended`, `risks`, and `skill_resolution`, and `status` indicates success (not partial, failed, or blocked).
-- **Artifact existence:** the declared artifact actually exists and is readable in the active backend — read it back (engram: `mem_search` + `mem_get_observation` on the topic key; openspec: read the file path). A phase that reports success but produced no retrievable artifact FAILS the gate.
+- **Artifact existence:** the declared artifact actually exists and is readable, and it passes the `Artifact Copy Check` in every copy the reported `artifactStore` keeps. Read one copy back to validate its content. A phase that reports success but produced no retrievable artifact FAILS the gate.
 - **No hallucination:** every file path, symbol, command, or artifact the phase claims it created or referenced must actually exist; spot-check the concrete claims. A referenced path that does not resolve FAILS the gate. A path the artifact explicitly marks as planned (to be created by a later apply) is not required to exist yet; only paths claimed as already created or read must resolve.
 - **No drift from inputs:** the output is consistent with the phase's required inputs per the Dependency Graph — spec stays within the proposal's scope, design answers the proposal, tasks cover spec and design, apply implements the tasks. Invented requirements, scope creep, or dropped requirements FAIL the gate.
 - **Routing coherence:** `next_recommended` follows the Dependency Graph and `risks` are within tolerance (no unaddressed CRITICAL).
@@ -265,6 +265,14 @@ In **Automatic** mode the orchestrator is the gatekeeper between phases. The gat
 
 The gatekeeper runs in addition to the Mandatory Delegation Triggers; it never relaxes them and never auto-marks anything reviewed in engram.
 <!-- sdd-orchestrator-section:Automatic Mode Gatekeeper (MANDATORY):end -->
+
+<!-- sdd-orchestrator-section:Artifact Copy Check (MANDATORY):start -->
+This check runs after every phase, in both execution modes, **Automatic** and **Interactive**. When a phase that saves an artifact in the change returns, and before you show its result or launch the next phase, confirm that every copy the reported `artifactStore` keeps exists and comes from this run, without loading both bodies just to compare them: the file with `openspec` or `hybrid`, and the `sdd/{change-name}/{artifact}` observation, found with `mem_search`, with `engram` or `hybrid`. With `hybrid`, one copy is not enough.
+
+- Engram is unavailable, or the phase reported its Engram copy as pending: name the pending copy to the person and continue. That alone never fails the phase, even when it returned `partial` only for that reason.
+- A copy is missing and the phase did not report it: relaunch the phase once, only to save the missing copy from the one that exists, without redoing its work. If the file is still missing, STOP and report it; if only the Engram copy is, report it as pending and continue.
+- No copy exists: the phase produced no artifact; treat it as failed.
+<!-- sdd-orchestrator-section:Artifact Copy Check (MANDATORY):end -->
 
 <!-- sdd-orchestrator-section:Artifact Store Mode:start -->
 The artifact store is never asked: in Axiom SDD artifacts are always saved to both OpenSpec and Engram, `hybrid`. Pass, as `artifact_store.mode` to every phase launch, the `artifactStore` and `artifactPaths` that `axiom sdd status` reports for the change: that native value (`hybrid` when `openspec/config.yaml` declares nothing or declares `openspec`) is the authority phases persist to. When Engram is unavailable, phases keep the files, report the Engram copy as pending, and continue. `axiom workspace validate` rejects a declared `engram` or `none`.

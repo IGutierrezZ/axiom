@@ -121,3 +121,49 @@ func TestApplyProgressIsResolvedFromEveryCopyOnEveryRuntime(t *testing.T) {
 		})
 	}
 }
+
+// H-265: la comprobación entre fases leía «the active backend», así que en `hybrid` pasaba con una
+// sola copia, y en ritmo interactivo (el único de `multirepo`) no había ninguna. La regla es la
+// misma en todos los runtimes: la fija su texto compartido.
+func TestArtifactCopyCheckRunsInBothModesOnEveryRuntime(t *testing.T) {
+	const heading = "### Artifact Copy Check (MANDATORY)\n"
+	want := sharedOrchestratorSection("Artifact Copy Check (MANDATORY)")
+	for _, required := range []string{
+		"in both execution modes, **Automatic** and **Interactive**",
+		"before you show its result or launch the next phase",
+		"the file with `openspec` or `hybrid`",
+		"with `engram` or `hybrid`",
+		"With `hybrid`, one copy is not enough.",
+		// Engram caído no detiene ni repite la fase.
+		"name the pending copy to the person and continue. That alone never fails the phase",
+		"relaunch the phase once, only to save the missing copy from the one that exists, without redoing its work",
+		"If the file is still missing, STOP and report it",
+	} {
+		if !strings.Contains(want, required) {
+			t.Errorf("a la regla compartida le falta %q", required)
+		}
+	}
+	for name, content := range orchestratorTextsByRuntime() {
+		t.Run(name, func(t *testing.T) {
+			_, section, found := strings.Cut(content, heading)
+			if !found {
+				t.Fatal("falta la comprobación de las copias")
+			}
+			section, _, _ = strings.Cut(section, "\n### ")
+			if got := strings.TrimSpace(section); got != want {
+				t.Errorf("la regla difiere de la compartida:\n%s", got)
+			}
+			_, gate, found := strings.Cut(content, "- **Artifact existence:** ")
+			if !found {
+				t.Fatal("falta el punto de existencia del artefacto en la comprobación automática")
+			}
+			gate, _, _ = strings.Cut(gate, "\n")
+			if !strings.Contains(gate, "passes the `Artifact Copy Check` in every copy the reported `artifactStore` keeps") {
+				t.Errorf("la comprobación automática no remite a la regla de las copias: %q", gate)
+			}
+			if strings.Contains(gate, "active backend") {
+				t.Errorf("la comprobación automática se conforma con una copia: %q", gate)
+			}
+		})
+	}
+}
