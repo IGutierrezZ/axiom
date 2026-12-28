@@ -167,3 +167,17 @@ func TestArtifactCopyCheckRunsInBothModesOnEveryRuntime(t *testing.T) {
 		})
 	}
 }
+
+// H-264: Antigravity buscaba las referencias de los artefactos solo en Engram. Salen del almacén y
+// de las rutas que informa el estado.
+func TestNoRuntimeTakesArtifactReferencesOnlyFromEngram(t *testing.T) {
+	for name, content := range orchestratorTextsByRuntime() {
+		if strings.Contains(content, "retrieve artifact references from Engram") {
+			t.Errorf("%s busca las referencias de los artefactos solo en Engram", name)
+		}
+	}
+	const required = "pass the `artifactStore` and `artifactPaths` that `axiom sdd status` reports before invoking the phase"
+	if !strings.Contains(composeOrchestratorPrompt(model.AgentAntigravity), required) {
+		t.Errorf("a Antigravity le falta %q", required)
+	}
+}

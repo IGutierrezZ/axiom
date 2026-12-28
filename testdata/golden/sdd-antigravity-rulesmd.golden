@@ -453,7 +453,7 @@ SDD phases run in dynamically defined phase subagents. The orchestrator provides
 | `sdd-verify` | spec + tasks + **apply-progress** | `verify-report` |
 | `sdd-archive` | all artifacts | `archive-report` |
 
-For phases with required dependencies, retrieve artifact references from Engram using topic keys before invoking the phase. Pass artifact references (topic keys), NOT full content. The phase subagent retrieves full content only when actively working on that phase — do not inline entire specs or designs into the orchestrator conversation. Do NOT rely on conversation history alone — conversation context is lossy across sessions.
+For phases with required dependencies, pass the `artifactStore` and `artifactPaths` that `axiom sdd status` reports before invoking the phase: file paths with `openspec` or `hybrid`, topic keys with `engram`. Never look for those references only in Engram. Pass artifact references, NOT full content. The phase subagent retrieves full content only when actively working on that phase — do not inline entire specs or designs into the orchestrator conversation. Do NOT rely on conversation history alone — conversation context is lossy across sessions.
 
 #### Archive Final-State Handoff (MANDATORY)
 
